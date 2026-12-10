@@ -11,6 +11,574 @@ universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://storefront1.saleor.cloud/graphql/"
+dsl: 2
+
+dslV2:
+  defaults:
+    source:
+      kind: json
+  variants:
+    - when:
+        condition:
+          field: data.products.edges
+          op: lenGte
+          value: "1"
+      extract:
+        collections:
+          validEdges:
+            arrayPath: data.products.edges
+            filter:
+              all:
+                - { field: node.name, op: matches, value: "\\S" }
+          keptEdges:
+            arrayPath: validEdges
+            limit: 25
+        vars:
+          edgesLen:
+            lenOf: data.products.edges
+          totCount:
+            paths: [data.products.totalCount]
+            pathTypes: [number]
+            steps:
+              - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+              - { op: toInt, mode: truncate }
+          effTotal:
+            template: "{edgesLen}"
+            steps:
+              - { op: math, fn: max, args: [".", "{totCount}"], decimals: 0 }
+          rawEndCur:
+            paths: [data.products.pageInfo.endCursor]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: plainField, maxChars: 200 }
+          nextCur:
+            steps:
+              - { op: when, when: { field: data.products.pageInfo.hasNextPage, op: equals, value: "true" }, then: "{rawEndCur}", else: "" }
+          nextCurEsc:
+            template: "{nextCur}"
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          keptLen:
+            lenOf: keptEdges
+          isTrunc:
+            template: "{effTotal}"
+            steps:
+              - { op: math, fn: sub, args: [".", "{keptLen}"], decimals: 0 }
+              - { op: when, when: { op: gt, value: "0" }, then: "1", else: "{nextCur}" }
+          cursorFooter:
+            whenVars: [isTrunc, nextCurEsc]
+            template: "_Next cursor: `{nextCurEsc}`_"
+            markdownFormatted: true
+        emit:
+          titleTemplate: "Saleor Storefront Catalog"
+          bullets:
+            - label: Platform
+              template: Saleor
+            - label: Products Returned
+              template: "{_returned} / {_total}"
+          sections:
+            - arrayPath: validEdges
+              failIfEmptyRows: true
+              limit: 25
+              requireItemVar: pTitle
+              collectLinkVars: [pThumb]
+              itemVars:
+                pTitle:
+                  paths: [node.name]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+                pId:
+                  paths: [node.id]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                pSlug:
+                  paths: [node.slug]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 160 }
+                pSlugEsc:
+                  template: "{pSlug}"
+                  steps:
+                    - { op: urlEncode, mode: path }
+                pProdId:
+                  coalesceVars: [pId, pSlug, pTitle]
+                pHandle:
+                  coalesceVars: [pSlug, pId]
+                pSlugUrl:
+                  whenVars: [origin, pSlugEsc]
+                  template: "{origin}/products/{pSlugEsc}"
+                pUrl:
+                  coalesceVars: [pSlugUrl]
+                  fallbackTemplate: "{requestUrl}"
+                pCell:
+                  template: "[{pTitle}]({pUrl})"
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                pCat:
+                  paths: [node.category.name]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                pThumb:
+                  paths: [node.thumbnail.url]
+                  pathTypes: [string]
+                  steps:
+                    - { op: resolveUrl }
+                pDescRec:
+                  paths: [node.description]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: treeText, mode: editorjs }
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+                baseP2f:
+                  paths: [node.pricing.priceRange.start.gross.amount, node.pricing.priceRange.start.amount]
+                  pathTypes: [number]
+                  steps:
+                    - { op: math, fn: add, args: ["."], decimals: 2 }
+                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                baseCur:
+                  paths: [node.pricing.priceRange.start.gross.currency, node.pricing.priceRange.start.currency]
+                  pathTypes: [string]
+                  steps:
+                    - { op: trim }
+                    - { op: case, case: upper }
+                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                v0Sku:
+                  paths: [node.variants.0.sku]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                v0SkuCell:
+                  whenVars: [v0Sku]
+                  template: "`{v0Sku}`"
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                v0P2f:
+                  paths: [node.variants.0.pricing.price.gross.amount, node.variants.0.pricing.price.amount]
+                  pathTypes: [number]
+                  steps:
+                    - { op: math, fn: add, args: ["."], decimals: 2 }
+                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                v0CurRaw:
+                  paths: [node.variants.0.pricing.price.gross.currency, node.variants.0.pricing.price.currency]
+                  pathTypes: [string]
+                  steps:
+                    - { op: trim }
+                    - { op: case, case: upper }
+                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                rowP2f:
+                  coalesceVars: [v0P2f, baseP2f]
+                rowCur:
+                  coalesceVars: [v0CurRaw, baseCur]
+                rowPriceDisp:
+                  whenVars: [rowP2f]
+                  steps:
+                    - { op: joinNonEmpty, values: ["{rowCur}", "{rowP2f}"], sep: " " }
+                v0AvQty:
+                  paths: [node.variants.0.quantityAvailable]
+                  pathTypes: [number]
+                  steps:
+                    - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+                    - { op: toInt, mode: truncate }
+                v0AvLabel:
+                  whenVars: [v0AvQty]
+                  template: "{v0AvQty}"
+                  steps:
+                    - { op: when, when: { op: gt, value: "0" }, then: "In Stock", else: "Out of Stock" }
+              columns:
+                - header: Product
+                  template: "{pCell}"
+                - header: SKU
+                  template: "{v0SkuCell}"
+                - header: Price
+                  template: "{rowPriceDisp}"
+                - header: Availability
+                  template: "{v0AvLabel}"
+              recordTypes:
+                platform: { type: string, template: saleor, defaultEmpty: true }
+                origin: { type: string, template: "{origin}", defaultEmpty: true }
+                productId: { type: string, template: "{pProdId}", defaultEmpty: true }
+                handle: { type: string, template: "{pHandle}", defaultEmpty: true }
+                url: { type: string, template: "{pUrl}", defaultEmpty: true }
+                title: { type: string, template: "{pTitle}", defaultEmpty: true }
+                vendor: { type: string, keepEmpty: true }
+                productType: { type: string, template: "{pCat}", keepEmpty: true }
+                tags: { type: array, keepEmpty: true }
+                publishedAt: { type: string, keepEmpty: true }
+                updatedAt: { type: string, keepEmpty: true }
+                descriptionText: { type: string, template: "{pDescRec}", omitEmpty: true }
+                images: { type: array, template: "{pThumb}", keepEmpty: true }
+                options: { type: array, defaultEmpty: true }
+                variants:
+                  type: objects
+                  paths: [node.variants, node]
+                  maxItems: 25
+                  defaultEmpty: true
+                  itemVars:
+                    isNodeFallback:
+                      steps:
+                        - { op: when, when: { field: slug, op: exists }, then: "1", else: "" }
+                    vRawId:
+                      paths: [id]
+                      pathTypes: [string, number, bool]
+                      steps:
+                        - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    vRawSku:
+                      paths: [sku]
+                      pathTypes: [string, number, bool]
+                      steps:
+                        - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    vSku:
+                      steps:
+                        - { op: when, when: { var: isNodeFallback, op: truthy, not: true }, then: "{vRawSku}" }
+                    vFallbackSlug:
+                      steps:
+                        - { op: when, when: { var: isNodeFallback, op: truthy }, then: "{pSlug}", else: "" }
+                    vId:
+                      coalesceVars: [vRawId, vSku, vFallbackSlug]
+                      default: default
+                    vRawName:
+                      paths: [name]
+                      pathTypes: [string, number, bool]
+                      steps:
+                        - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    vTitle:
+                      coalesceVars: [vRawName, pTitle]
+                    vp2f:
+                      paths: [pricing.price.gross.amount, pricing.price.amount]
+                      pathTypes: [number]
+                      steps:
+                        - { op: math, fn: add, args: ["."], decimals: 2 }
+                        - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                    vCurRaw:
+                      paths: [pricing.price.gross.currency, pricing.price.currency]
+                      pathTypes: [string]
+                      steps:
+                        - { op: trim }
+                        - { op: case, case: upper }
+                        - { op: regex, pattern: "^[A-Z]{3}$" }
+                    vEffPrice:
+                      coalesceVars: [vp2f, baseP2f]
+                    vEffCur:
+                      coalesceVars: [vCurRaw, baseCur]
+                    vQty:
+                      paths: [quantityAvailable]
+                      pathTypes: [number]
+                      steps:
+                        - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+                        - { op: toInt, mode: truncate }
+                    vAvail:
+                      whenVars: [vQty]
+                      template: "{vQty}"
+                      steps:
+                        - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+                  fields:
+                    variantId: { type: string, template: "{vId}", defaultEmpty: true }
+                    sku: { type: string, template: "{vSku}", keepEmpty: true }
+                    title: { type: string, template: "{vTitle}", keepEmpty: true }
+                    options: { type: array, defaultEmpty: true }
+                    price: { type: number, template: "{vEffPrice}", keepEmpty: true }
+                    compareAt: { type: number, keepEmpty: true }
+                    currency: { type: string, template: "{vEffCur}", keepEmpty: true }
+                    available: { type: bool, template: "{vAvail}", keepEmpty: true }
+                    inventoryQuantity: { type: int, template: "{vQty}" }
+                    grams: { type: number, keepEmpty: true }
+                    image: { type: string, template: "{pThumb}", firstOnly: true, keepEmpty: true }
+            - textVar: cursorFooter
+              whenVar: cursorFooter
+          pagination:
+            totalVar: effTotal
+            truncatedVar: nextCur
+            nextCursorVar: nextCur
+    - when:
+        nonEmptyObjectPaths: [data.product]
+      extract:
+        guard:
+          requireVars: [prodTitle]
+        source:
+          kind: json
+          json:
+            rootPath: data.product
+        vars:
+          prodTitle:
+            paths: [name]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+          pId:
+            paths: [id]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          pSlug:
+            paths: [slug]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 160 }
+          pSlugEsc:
+            template: "{pSlug}"
+            steps:
+              - { op: urlEncode, mode: path }
+          pProdId:
+            coalesceVars: [pId, pSlug, prodTitle]
+          pHandle:
+            coalesceVars: [pSlug, pId]
+          pSlugUrl:
+            whenVars: [origin, pSlugEsc]
+            template: "{origin}/products/{pSlugEsc}"
+          pUrl:
+            coalesceVars: [pSlugUrl]
+            fallbackTemplate: "{requestUrl}"
+          pCat:
+            paths: [category.name]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          pThumb:
+            paths: [thumbnail.url]
+            pathTypes: [string]
+            steps:
+              - { op: resolveUrl }
+          descMd:
+            paths: [description]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: treeText, mode: editorjs }
+          descMeta:
+            template: "{descMd}"
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+          descRec:
+            template: "{descMd}"
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+          baseP2f:
+            paths: [pricing.priceRange.start.gross.amount, pricing.priceRange.start.amount]
+            pathTypes: [number]
+            steps:
+              - { op: math, fn: add, args: ["."], decimals: 2 }
+              - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+          baseCur:
+            paths: [pricing.priceRange.start.gross.currency, pricing.priceRange.start.currency]
+            pathTypes: [string]
+            steps:
+              - { op: trim }
+              - { op: case, case: upper }
+              - { op: regex, pattern: "^[A-Z]{3}$" }
+          v0Sku:
+            paths: [variants.0.sku]
+            pathTypes: [string, number, bool]
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          v0P2f:
+            paths: [variants.0.pricing.price.gross.amount, variants.0.pricing.price.amount]
+            pathTypes: [number]
+            steps:
+              - { op: math, fn: add, args: ["."], decimals: 2 }
+              - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+          v0CurRaw:
+            paths: [variants.0.pricing.price.gross.currency, variants.0.pricing.price.currency]
+            pathTypes: [string]
+            steps:
+              - { op: trim }
+              - { op: case, case: upper }
+              - { op: regex, pattern: "^[A-Z]{3}$" }
+          effP2f:
+            coalesceVars: [v0P2f, baseP2f]
+          effCur:
+            coalesceVars: [v0CurRaw, baseCur]
+          priceDisp:
+            whenVars: [effP2f]
+            steps:
+              - { op: joinNonEmpty, values: ["{effCur}", "{effP2f}"], sep: " " }
+          v0AvailQty:
+            paths: [variants.0.quantityAvailable]
+            pathTypes: [number]
+            steps:
+              - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+              - { op: toInt, mode: truncate }
+          v0AvailLabel:
+            whenVars: [v0AvailQty]
+            template: "{v0AvailQty}"
+            steps:
+              - { op: when, when: { op: gt, value: "0" }, then: "In Stock", else: "Out of Stock" }
+        emit:
+          titleTemplate: "{prodTitle}"
+          descriptionVar: descMeta
+          linksVars: [pThumb]
+          bullets:
+            - label: Category
+              template: "{pCat}"
+              whenVar: pCat
+            - label: SKU
+              template: "`{v0Sku}`"
+              whenVar: v0Sku
+            - label: Price
+              template: "{priceDisp}"
+              whenVar: priceDisp
+            - label: Availability
+              template: "{v0AvailLabel}"
+              whenVar: v0AvailLabel
+          sections:
+            - heading: Variants
+              arrayPath: variants
+              limit: 25
+              itemVars:
+                vRawName:
+                  paths: [name]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                vName:
+                  coalesceVars: [vRawName, prodTitle]
+                vSku:
+                  paths: [sku]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                vSkuOrDash:
+                  coalesceVars: [vSku]
+                  default: "-"
+                vSkuCell:
+                  template: "`{vSkuOrDash}`"
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                vp2f:
+                  paths: [pricing.price.gross.amount, pricing.price.amount]
+                  pathTypes: [number]
+                  steps:
+                    - { op: math, fn: add, args: ["."], decimals: 2 }
+                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                vCurRaw:
+                  paths: [pricing.price.gross.currency, pricing.price.currency]
+                  pathTypes: [string]
+                  steps:
+                    - { op: trim }
+                    - { op: case, case: upper }
+                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                vEffP2f:
+                  coalesceVars: [vp2f, baseP2f]
+                vEffCur:
+                  coalesceVars: [vCurRaw, baseCur]
+                vPriceDisp:
+                  whenVars: [vEffP2f]
+                  steps:
+                    - { op: joinNonEmpty, values: ["{vEffCur}", "{vEffP2f}"], sep: " " }
+                vAvailQty:
+                  paths: [quantityAvailable]
+                  pathTypes: [number]
+                  steps:
+                    - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+                    - { op: toInt, mode: truncate }
+                vAvailLabel:
+                  whenVars: [vAvailQty]
+                  template: "{vAvailQty}"
+                  steps:
+                    - { op: when, when: { op: gt, value: "0" }, then: "In Stock", else: "Out of Stock" }
+              columns:
+                - header: Variant
+                  template: "{vName}"
+                - header: SKU
+                  template: "{vSkuCell}"
+                - header: Price
+                  template: "{vPriceDisp}"
+                - header: Availability
+                  template: "{vAvailLabel}"
+            - heading: Description
+              textVar: descMd
+              whenVar: descMd
+          recordTypes:
+            platform: { type: string, template: saleor, defaultEmpty: true }
+            origin: { type: string, template: "{origin}", defaultEmpty: true }
+            productId: { type: string, template: "{pProdId}", defaultEmpty: true }
+            handle: { type: string, template: "{pHandle}", defaultEmpty: true }
+            url: { type: string, template: "{pUrl}", defaultEmpty: true }
+            title: { type: string, template: "{prodTitle}", defaultEmpty: true }
+            vendor: { type: string, keepEmpty: true }
+            productType: { type: string, template: "{pCat}", keepEmpty: true }
+            tags: { type: array, keepEmpty: true }
+            publishedAt: { type: string, keepEmpty: true }
+            updatedAt: { type: string, keepEmpty: true }
+            descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
+            images: { type: array, template: "{pThumb}", keepEmpty: true }
+            options: { type: array, defaultEmpty: true }
+            variants:
+              type: objects
+              paths: [variants, .]
+              maxItems: 25
+              defaultEmpty: true
+              itemVars:
+                isProdFallback:
+                  steps:
+                    - { op: when, when: { field: slug, op: exists }, then: "1", else: "" }
+                vRawId:
+                  paths: [id]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                vRawSku:
+                  paths: [sku]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                vSku:
+                  steps:
+                    - { op: when, when: { var: isProdFallback, op: truthy, not: true }, then: "{vRawSku}" }
+                vFallbackSlug:
+                  steps:
+                    - { op: when, when: { var: isProdFallback, op: truthy }, then: "{pSlug}", else: "" }
+                vId:
+                  coalesceVars: [vRawId, vSku, vFallbackSlug]
+                  default: default
+                vRawName:
+                  paths: [name]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                vTitle:
+                  coalesceVars: [vRawName, prodTitle]
+                vp2f:
+                  paths: [pricing.price.gross.amount, pricing.price.amount]
+                  pathTypes: [number]
+                  steps:
+                    - { op: math, fn: add, args: ["."], decimals: 2 }
+                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                vCurRaw:
+                  paths: [pricing.price.gross.currency, pricing.price.currency]
+                  pathTypes: [string]
+                  steps:
+                    - { op: trim }
+                    - { op: case, case: upper }
+                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                vEffPrice:
+                  coalesceVars: [vp2f, baseP2f]
+                vEffCur:
+                  coalesceVars: [vCurRaw, baseCur]
+                vQty:
+                  paths: [quantityAvailable]
+                  pathTypes: [number]
+                  steps:
+                    - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+                    - { op: toInt, mode: truncate }
+                vAvail:
+                  whenVars: [vQty]
+                  template: "{vQty}"
+                  steps:
+                    - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+              fields:
+                variantId: { type: string, template: "{vId}", defaultEmpty: true }
+                sku: { type: string, template: "{vSku}", keepEmpty: true }
+                title: { type: string, template: "{vTitle}", keepEmpty: true }
+                options: { type: array, defaultEmpty: true }
+                price: { type: number, template: "{vEffPrice}", keepEmpty: true }
+                compareAt: { type: number, keepEmpty: true }
+                currency: { type: string, template: "{vEffCur}", keepEmpty: true }
+                available: { type: bool, template: "{vAvail}", keepEmpty: true }
+                inventoryQuantity: { type: int, template: "{vQty}" }
+                grams: { type: number, keepEmpty: true }
+                image: { type: string, template: "{pThumb}", firstOnly: true, keepEmpty: true }
 
 routes:
   - match:
@@ -24,8 +592,6 @@ routes:
       method: POST
       contentType: application/json
       requestBody: "{\"query\":\"query EdgeFetchProducts { products(first: 25, channel: \\\"default\\\") { pageInfo { hasNextPage endCursor } edges { node { id slug name description category { name slug } thumbnail { url alt } pricing { priceRange { start { gross { amount currency } } stop { gross { amount currency } } } } variants { id name sku quantityAvailable pricing { price { gross { amount currency } } } } } } } }\"}"
-    uses: legacy/saleor_graphql
-    justification: "Shared Go GraphQL storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: saleor

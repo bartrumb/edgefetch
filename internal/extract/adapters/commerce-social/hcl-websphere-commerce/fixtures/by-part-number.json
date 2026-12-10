@@ -1,0 +1,25 @@
+{
+  "adapterId": "hcl-websphere-commerce",
+  "mode": "twin",
+  "inputUrl": "https://www.childrensplace.com/wcs/resources/store/10151/productview/byPartNumber/3044219_33C4",
+  "expectedFetchUrl": "https://www.childrensplace.com/wcs/resources/store/10151/productview/byPartNumber/3044219_33C4",
+  "mockPayload": "{\"catalogEntryView\":[{\"uniqueID\":\"3044219\",\"partNumber\":\"3044219_33C4\",\"name\":\"Girls Basic Super Skinny Jeans\",\"manufacturer\":\"The Childrens Place\",\"buyable\":\"true\",\"longDescription\":\"<p>Stretch cotton denim with adjustable waist tabs.</p>\",\"price\":[{\"usage\":\"Display\",\"value\":\"24.95\",\"currency\":\"USD\"},{\"usage\":\"Offer\",\"value\":\"14.97\",\"currency\":\"USD\"}],\"attributes\":[{\"name\":\"Fabric\",\"values\":[{\"value\":\"79% Cotton\"},{\"value\":\"20% Recycled Cotton\"}]}]}]}",
+  "expectTitleIncludes": "Girls Basic Super Skinny Jeans",
+  "expectMarkdownIncludes": [
+    "3044219\\_33C4",
+    "USD 14.97",
+    "79% Cotton, 20% Recycled Cotton"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Catalog entry not found.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

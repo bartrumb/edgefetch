@@ -1,0 +1,20 @@
+{
+  "adapterId": "saleor",
+  "mode": "twin",
+  "inputUrl": "https://storefront1.saleor.cloud/graphql/",
+  "expectedFetchUrl": "https://storefront1.saleor.cloud/graphql/",
+  "mockPayload": "{\"data\":{\"product\":{\"id\":\"UHJvZHVjdDoxNDk=\",\"slug\":\"mighty-mug\",\"name\":\"Mighty Mug\",\"description\":\"{\\\"blocks\\\":[{\\\"type\\\":\\\"paragraph\\\",\\\"data\\\":{\\\"text\\\":\\\"Grip-tech <b>insulated</b> travel mug.\\\"}},{\\\"type\\\":\\\"list\\\",\\\"data\\\":{\\\"items\\\":[\\\"BPA-free\\\",\\\"Dishwasher safe\\\"]}}]}\",\"category\":{\"name\":\"Homewares\"},\"thumbnail\":{\"url\":\"https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png\"},\"pricing\":{\"priceRange\":{\"start\":{\"gross\":{\"amount\":11.99,\"currency\":\"USD\"}}}},\"variants\":[{\"id\":\"UHJvZHVjdFZhcmlhbnQ6Mzc4\",\"name\":\"Standard\",\"sku\":\"MM-001\",\"quantityAvailable\":42,\"pricing\":{\"price\":{\"gross\":{\"amount\":11.99,\"currency\":\"USD\"}}}}]}}}",
+  "expectTitleIncludes": "Mighty Mug",
+  "expectMarkdownIncludes": [
+    "MM-001",
+    "USD 11.99",
+    "BPA-free"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>GraphQL endpoint not found.</p></body></html>"
+    }
+  ]
+}

@@ -149,6 +149,9 @@ func ValidateScalarStep(st StepSpec) error {
 			return fmt.Errorf("checkDigit.normalize %q must be gtin14", st.Normalize)
 		}
 	case "treeText":
+		if st.Mode != "" && st.Mode != "editorjs" {
+			return fmt.Errorf("treeText.mode %q must be editorjs", st.Mode)
+		}
 		if len(st.TextKey) > MaxTreeTextKeyBytes || (st.TextKey != "" && strings.TrimSpace(st.TextKey) == "") {
 			return fmt.Errorf("treeText.textKey must be 1..%d bytes when set", MaxTreeTextKeyBytes)
 		}
@@ -183,11 +186,98 @@ const (
 	RegexFindAllErrOnly       = "dedupe, maxMatches and case are only valid on regex mode findAll"
 )
 
-// evalTreeText flattens a bounded rich-text AST (Atlassian ADF, ProseMirror, Lexical, EditorJS) or pass-through
-// string into plain text, visiting at most MaxTreeTextNodes nodes up to MaxDepth (default 8, max 12).
-func evalTreeText(in any, st StepSpec) string {
+var reTreeTextHTMLTagStrip = regexp.MustCompile(`<[^>]{1,400}>`)
+
+func cleanEditorJSFragment(raw string) string {
+	unesc := stdhtml.UnescapeString(raw)
+	unesc = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(unesc, "<br>", " "), "<br/>", " "), "<br />", " ")
+	return strings.TrimSpace(reTreeTextHTMLTagStrip.ReplaceAllString(unesc, ""))
+}
+
+func evalEditorJSTreeText(in any, origURL string, opts ExecuteOptions) string {
 	if in == nil {
 		return ""
+	}
+	var rootObj map[string]any
+	switch tv := in.(type) {
+	case map[string]any:
+		rootObj = tv
+	case string:
+		trimmed := strings.TrimSpace(tv)
+		if trimmed == "" {
+			return ""
+		}
+		if strings.HasPrefix(trimmed, "{") {
+			if parsed, ok := ParseEmbeddedJSON(trimmed, MaxParseJSONBytes, MaxParseJSONDepth).(map[string]any); ok {
+				rootObj = parsed
+			}
+		}
+	}
+	if rootObj != nil {
+		if blocks, ok := rootObj["blocks"].([]any); ok && len(blocks) > 0 {
+			var parts []string
+			visited := 0
+			for _, b := range blocks {
+				if visited >= MaxTreeTextNodes {
+					break
+				}
+				visited++
+				bm, okB := b.(map[string]any)
+				if !okB {
+					continue
+				}
+				data, _ := bm["data"].(map[string]any)
+				if data == nil {
+					continue
+				}
+				if txt := ScalarToString(data["text"]); txt != "" {
+					if clean := cleanEditorJSFragment(txt); clean != "" {
+						parts = append(parts, evalEscapeMarkdownPlainField(clean, 1000))
+					}
+				}
+				if items, okI := data["items"].([]any); okI {
+					for _, it := range items {
+						if visited >= MaxTreeTextNodes {
+							break
+						}
+						visited++
+						itStr := ScalarToString(it)
+						if itStr == "" {
+							if itMap, okM := it.(map[string]any); okM {
+								itStr = ScalarToString(itMap["content"])
+							}
+						}
+						if itStr != "" {
+							if clean := cleanEditorJSFragment(itStr); clean != "" {
+								parts = append(parts, "- "+evalEscapeMarkdownPlainField(clean, 400))
+							}
+						}
+					}
+				}
+			}
+			if len(parts) > 0 {
+				return capScalarOutput(strings.Join(parts, "\n"))
+			}
+		}
+	}
+	trimmed := strings.TrimSpace(ScalarToString(in))
+	if trimmed == "" {
+		return ""
+	}
+	if strings.Contains(trimmed, "<") {
+		return capScalarOutput(convertHTMLScalarToMarkdown(trimmed, origURL, opts))
+	}
+	return capScalarOutput(evalEscapeMarkdownPlainField(trimmed, 2000))
+}
+
+// evalTreeText flattens a bounded rich-text AST (Atlassian ADF, ProseMirror, Lexical, EditorJS) or pass-through
+// string into plain text, visiting at most MaxTreeTextNodes nodes up to MaxDepth (default 8, max 12).
+func evalTreeText(in any, st StepSpec, origURL string, opts ExecuteOptions) string {
+	if in == nil {
+		return ""
+	}
+	if st.Mode == "editorjs" {
+		return evalEditorJSTreeText(in, origURL, opts)
 	}
 	textKey := st.TextKey
 	if textKey == "" {

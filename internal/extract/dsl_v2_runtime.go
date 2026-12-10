@@ -621,6 +621,11 @@ func validateDSLV2RecordTypeStepsGo(scope string, ts dsl.RecordTypeSpec) error {
 			return err
 		}
 	}
+	for _, ivk := range sortedMapKeys(ts.ItemVars) {
+		if err := validateDSLV2VarGo(scope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
+			return err
+		}
+	}
 	for _, fk := range sortedMapKeys(ts.Fields) {
 		if err := validateDSLV2RecordTypeStepsGo(scope+".fields."+fk, ts.Fields[fk]); err != nil {
 			return err
@@ -915,6 +920,16 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil, false
 	}
+	var pag *DeclarativePagination
+	if p := v2Doc.Pagination; p != nil {
+		pag = &DeclarativePagination{
+			Page:     p.Page,
+			Returned: p.Returned,
+			Limit:    p.Limit,
+			HasMore:  p.HasMore,
+			NextURL:  p.NextURL,
+		}
+	}
 	// Stage 3 (`dsl.Execute`) already ran `SanitizeScrapedMeta`, `escapeDangerousRawHTMLOutsideFencesDeclGo`,
 	// `enforceStandaloneMetaInvariants` on `Records`, and `isSafePublicHTTPSFeedURL` on `Links`.
 	return &DeclarativeFormattedDoc{
@@ -929,6 +944,7 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 		Returned:      v2Doc.Returned,
 		Truncated:     v2Doc.Truncated,
 		NextCursor:    v2Doc.NextCursor,
+		Pagination:    pag,
 	}, true
 }
 

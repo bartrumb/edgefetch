@@ -1,0 +1,119 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Master-Touch GBS Premium E-5770 Noir Weber",
+      "author": "Weber",
+      "markdown": "# Master-Touch GBS Premium E-5770 Noir Weber\n\n- **Brand**: Weber\n- **SKU**: `WEB-01059`\n- **GTIN**: `0077924129551`\n- **Price**: EUR 339.15\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Surface de cuisson | 57 cm |",
+      "records": [
+        {
+          "handle": "WEB-01059",
+          "images": null,
+          "options": [],
+          "origin": "https://www.esprit-barbecue.fr",
+          "platform": "prestashop",
+          "productId": "WEB-01059",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Master-Touch GBS Premium E-5770 Noir Weber",
+          "updatedAt": null,
+          "url": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "0077924129551",
+              "compareAt": 399,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 339.15,
+              "sku": "WEB-01059",
+              "title": "Master-Touch GBS Premium E-5770 Noir Weber",
+              "variantId": "WEB-01059"
+            }
+          ],
+          "vendor": "Weber"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "quickview.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Master-Touch GBS Premium E-5770",
+      "description": "Porcelain-enameled bowl and lid with Gourmet BBQ System grate.",
+      "author": "Weber",
+      "markdown": "# Master-Touch GBS Premium E-5770\n\n- **Brand**: Weber\n- **Category**: Charcoal Grills\n- **SKU**: `WEB-01059`\n- **GTIN**: `0077924129551`\n- **Price**: EUR 339.15\n- **Compare At**: EUR 399.00\n- **Availability**: In Stock\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Cooking Surface | 57 cm |\n| Fuel Type | Charcoal |\n\n## Description\n\nPorcelain-enameled bowl and lid with Gourmet BBQ System grate.",
+      "links": [
+        "https://www.esprit-barbecue.fr/12345-large_default/master-touch.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Porcelain-enameled bowl and lid with Gourmet BBQ System grate.",
+          "handle": "WEB-01059",
+          "images": [
+            "https://www.esprit-barbecue.fr/12345-large_default/master-touch.jpg"
+          ],
+          "options": [],
+          "origin": "https://www.esprit-barbecue.fr",
+          "platform": "prestashop",
+          "productId": "3364",
+          "productType": "Charcoal Grills",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Master-Touch GBS Premium E-5770",
+          "updatedAt": null,
+          "url": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch.html?action=quickview",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "0077924129551",
+              "compareAt": 399,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://www.esprit-barbecue.fr/12345-large_default/master-touch.jpg",
+              "inventoryQuantity": 8,
+              "options": [],
+              "price": 339.15,
+              "sku": "WEB-01059",
+              "title": "Master-Touch GBS Premium E-5770",
+              "variantId": "3364"
+            }
+          ],
+          "vendor": "Weber"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "quickview.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

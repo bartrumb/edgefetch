@@ -45,12 +45,16 @@ type RecordTypeSpec struct {
 	Path string `json:"path,omitempty"`
 	// Paths tries candidate dot-paths in order (`<= MaxRecordTypePaths`) and coerces the first one yielding a valid value.
 	Paths []string `json:"paths,omitempty"`
+	// Template expands a plain `{var}` template (as the sole source, or as fallback after `path` / `paths` miss).
+	Template string `json:"template,omitempty"`
 	// Steps applies bounded Stage 2 scalar steps (`<= MaxRecordTypeSteps`) to each candidate value before scalar coercion.
 	Steps []StepSpec `json:"steps,omitempty"`
 	// Sep splits a string source into array elements (array type only); "" keeps one element.
 	Sep string `json:"sep,omitempty"`
 	// KeepEmpty emits JSON null for this field when it has no valid value (instead of omitting it).
 	KeepEmpty bool `json:"keepEmpty,omitempty"`
+	// DefaultEmpty emits the type's empty JSON value (`""` for string, `[]` for array/objects, `{}` for map) when empty.
+	DefaultEmpty bool `json:"defaultEmpty,omitempty"`
 	// OmitEmpty drops this field when it has no valid value even under scope-wide `keepEmptyRecordFields`
 	// (PRIMITIVES-RFC P6: legacy records that keep some empty strings but omit other empty fields).
 	// It cannot be combined with KeepEmpty.
@@ -60,8 +64,14 @@ type RecordTypeSpec struct {
 	PreserveNewlines bool `json:"preserveNewlines,omitempty"`
 	// UnlessField (on `type: objects` sub-fields) skips this sub-field when the named sibling sub-field already has a value.
 	UnlessField string `json:"unlessField,omitempty"`
+	// FirstOnly (on `type: objects` sub-fields) evaluates this sub-field only on the first kept object element (`idx == 0`).
+	FirstOnly bool `json:"firstOnly,omitempty"`
 	// UnwrapField (on `type: objects`) unwraps `el[unwrapField]` when it is a JSON object before reading sub-fields.
 	UnwrapField string `json:"unwrapField,omitempty"`
+	// WhenVar (on `type: objects`) keeps only object elements where the named element/item var resolves non-empty.
+	WhenVar string `json:"whenVar,omitempty"`
+	// ItemVars (on `type: objects`) declares element-local Stage 2 vars (`<= MaxEachVars`) evaluated lazily per object element.
+	ItemVars map[string]VarSpec `json:"itemVars,omitempty"`
 	// Fields types each element of a `type: objects` value: every object element of the array at Path becomes an
 	// object of these sub-fields, each read at its own Path relative to the element and coerced like a top-level
 	// field (so every scalar type, `array`, and one more level of `objects` work inside it).
@@ -100,6 +110,40 @@ func (r *RecordTypeSpec) UnmarshalJSON(b []byte) error {
 // multilineRecordString tags a coerced `preserveNewlines: true` string value so Stage 3 sanitizes it with
 // enforceMultilineRecordStringInvariants and unwraps it back to a plain Go `string` before returning Document.
 type multilineRecordString string
+
+// Tagged values for `defaultEmpty: true` so Stage 3 runs full sanitization on surviving elements/text while keeping
+// the empty zero JSON value (`""`, `[]`, `{}`) when Stage 2 or Stage 3 leaves nothing.
+type (
+	defaultEmptyString string
+	defaultEmptyArray  []any
+	defaultEmptyMap    map[string]any
+)
+
+func wrapDefaultEmptyRecordValue(v any, vok bool, typ string) (any, bool) {
+	switch typ {
+	case "array", "objects":
+		if vok {
+			if arr, ok := v.([]any); ok {
+				return defaultEmptyArray(arr), true
+			}
+		}
+		return defaultEmptyArray{}, true
+	case "map":
+		if vok {
+			if m, ok := v.(map[string]any); ok {
+				return defaultEmptyMap(m), true
+			}
+		}
+		return defaultEmptyMap{}, true
+	default: // "" | "string"
+		if vok {
+			if s, ok := v.(string); ok {
+				return defaultEmptyString(s), true
+			}
+		}
+		return defaultEmptyString(""), true
+	}
+}
 
 // RecordTypes lists the supported `recordTypes[*].type` values in documentation order. Each is one case in
 // coerceRecordValue (scalars and `array`) or coerceRecordObjects (`objects`); a new type is a new entry here plus
@@ -141,6 +185,12 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		}
 	}
 	hasAnyPath := ts.Path != "" || len(ts.Paths) > 0
+	if len(ts.Template) > 256 {
+		return "template must be <= 256 chars"
+	}
+	if ts.Template != "" && (ts.Type == "objects" || ts.Type == "map") {
+		return "template is not allowed with type objects or map"
+	}
 	if len(ts.Steps) > MaxRecordTypeSteps {
 		return fmt.Sprintf("steps has %d entries (max %d)", len(ts.Steps), MaxRecordTypeSteps)
 	}
@@ -153,8 +203,24 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	if ts.KeepEmpty && ts.OmitEmpty {
 		return "keepEmpty and omitEmpty are mutually exclusive"
 	}
+	if ts.DefaultEmpty {
+		if ts.KeepEmpty || ts.OmitEmpty {
+			return "defaultEmpty cannot be combined with keepEmpty or omitEmpty"
+		}
+		switch ts.Type {
+		case "", "string", "array", "objects", "map":
+		default:
+			return "defaultEmpty is only allowed on string, array, objects or map record fields"
+		}
+	}
 	if ts.PreserveNewlines && ts.Type != "" && ts.Type != "string" {
 		return "preserveNewlines is only allowed on string record fields"
+	}
+	if ts.PreserveNewlines && ts.DefaultEmpty {
+		return "preserveNewlines cannot be combined with defaultEmpty"
+	}
+	if ts.FirstOnly && depth == 0 {
+		return "firstOnly is only allowed on objects sub-fields"
 	}
 	if ts.UnlessField != "" && depth == 0 {
 		return "unlessField is only allowed on objects sub-fields"
@@ -163,12 +229,15 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		return fmt.Sprintf("unlessField must be <= %d bytes", MaxRecordObjectKeyBytes)
 	}
 	if depth > 0 {
-		if !hasAnyPath {
-			return "objects sub-fields need a path (relative to the element)"
+		if !hasAnyPath && ts.Template == "" && !ts.KeepEmpty && !ts.DefaultEmpty {
+			return "objects sub-fields need a path or template"
 		}
 		if ts.OmitEmpty {
 			return "omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)"
 		}
+	}
+	if ts.Type != "objects" && (ts.WhenVar != "" || len(ts.ItemVars) > 0) {
+		return "whenVar and itemVars are only allowed with type objects"
 	}
 	if ts.Type != "map" {
 		if ts.KeyField != "" || len(ts.ValuePaths) > 0 || len(ts.ExcludeKeys) > 0 || ts.MergePaths || ts.Inline {
@@ -179,8 +248,8 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		if ts.Inline && depth > 0 {
 			return "inline is not allowed on objects sub-fields"
 		}
-		if ts.Inline && (ts.KeepEmpty || ts.OmitEmpty) {
-			return "inline cannot be combined with keepEmpty or omitEmpty"
+		if ts.Inline && (ts.KeepEmpty || ts.OmitEmpty || ts.DefaultEmpty) {
+			return "inline cannot be combined with keepEmpty or omitEmpty (or defaultEmpty)"
 		}
 		if !hasAnyPath {
 			return "type map needs a path"
@@ -245,6 +314,27 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	if ts.UnwrapField != "" && !validHTMLFragmentName(ts.UnwrapField) {
 		return fmt.Sprintf("unwrapField must be an identifier of at most %d chars", MaxHTMLFragmentNameLen)
 	}
+	if ts.WhenVar != "" && !validHTMLFragmentName(ts.WhenVar) {
+		return fmt.Sprintf("whenVar must be an identifier of at most %d chars", MaxHTMLFragmentNameLen)
+	}
+	if len(ts.ItemVars) > MaxEachVars {
+		return fmt.Sprintf("itemVars allows at most %d entries", MaxEachVars)
+	}
+	for _, ivName := range sortedMapKeys(ts.ItemVars) {
+		if !validHTMLFragmentName(ivName) || ivName == EachScalarKey {
+			return fmt.Sprintf("itemVars: invalid name %q", ivName)
+		}
+		iv := ts.ItemVars[ivName]
+		if iv.CollectLinks {
+			return "itemVars." + ivName + ": collectLinks is top-level only"
+		}
+		if keys := eachPageScopedKeys(iv); len(keys) > 0 {
+			return "itemVars." + ivName + ": page-scoped selector " + keys[0] + " is not allowed inside an element scope"
+		}
+		if msg := ValidateEachSpec(iv, 1); msg != "" {
+			return "itemVars." + ivName + ": " + msg
+		}
+	}
 	if len(ts.Fields) == 0 || len(ts.Fields) > MaxRecordObjectFields {
 		return fmt.Sprintf("type objects needs 1..%d fields", MaxRecordObjectFields)
 	}
@@ -299,7 +389,12 @@ func buildRecordWithOpts(fields map[string]string, types map[string]RecordTypeSp
 	}
 	for _, rk := range sortedMapKeys(types) {
 		ts := types[rk]
-		if v, ok := evalRecordTypeEntry(obj, ts, fields[rk], fields != nil && func() bool { _, h := fields[rk]; return h }(), lookup, 1, &cells, origURL, opts); ok {
+		v, ok := evalRecordTypeEntry(obj, ts, fields[rk], fields != nil && func() bool { _, h := fields[rk]; return h }(), lookup, 1, &cells, origURL, opts)
+		if ts.DefaultEmpty {
+			rec[rk], _ = wrapDefaultEmptyRecordValue(v, ok, ts.Type)
+			continue
+		}
+		if ok {
 			if ts.Type == "map" && ts.Inline {
 				if mv, isMap := v.(map[string]any); isMap {
 					for mk, mval := range mv {
@@ -377,12 +472,21 @@ func evalRecordTypeEntry(obj any, ts RecordTypeSpec, tmpl string, hasTmpl bool, 
 				return v, true
 			}
 		}
+		if ts.Template == "" && !hasTmpl {
+			return nil, false
+		}
+	}
+	if ts.Type == "objects" {
 		return nil, false
 	}
-	if ts.Type == "objects" || !hasTmpl {
-		return nil, false
+	effTmpl := ts.Template
+	if effTmpl == "" {
+		if !hasTmpl {
+			return nil, false
+		}
+		effTmpl = tmpl
 	}
-	src := applySteps(expandPlainTemplate(tmpl, lookup))
+	src := applySteps(expandPlainTemplate(effTmpl, lookup))
 	return coerceTypedRecordValueWithOpts(src, ts, lookup, depth, cells, origURL, opts)
 }
 
@@ -517,6 +621,9 @@ func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) s
 	case []any:
 		elems = t
 	case map[string]any:
+		if len(t) == 0 {
+			return nil, false
+		}
 		elems = []any{t}
 	default:
 		return nil, false
@@ -540,6 +647,14 @@ func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) s
 				m = inner
 			}
 		}
+		elLk := lookup
+		if len(ts.ItemVars) > 0 {
+			elLk = eachVarsLookup(m, ts.ItemVars, lookup, origURL, opts)
+		}
+		if ts.WhenVar != "" && strings.TrimSpace(elLk(ts.WhenVar)) == "" {
+			continue
+		}
+		isFirstKept := len(out) == 0
 		o := make(map[string]any, len(keys))
 		hasValue := false
 		evalSub := func(k string, sub RecordTypeSpec) {
@@ -547,15 +662,22 @@ func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) s
 				return
 			}
 			*cells--
-			val, vok := evalRecordTypeEntry(m, sub, "", false, lookup, depth+1, cells, origURL, opts)
-			if arr, isArr := val.([]any); vok && isArr && sub.Type == "array" {
-				if len(arr) > *cells {
-					arr = arr[:*cells]
+			var val any
+			var vok bool
+			if !sub.FirstOnly || isFirstKept {
+				val, vok = evalRecordTypeEntry(m, sub, "", false, elLk, depth+1, cells, origURL, opts)
+				if arr, isArr := val.([]any); vok && isArr && sub.Type == "array" {
+					if len(arr) > *cells {
+						arr = arr[:*cells]
+					}
+					*cells -= len(arr)
+					val, vok = arr, len(arr) > 0
 				}
-				*cells -= len(arr)
-				val, vok = arr, len(arr) > 0
 			}
-			if vok {
+			if sub.DefaultEmpty {
+				o[k], _ = wrapDefaultEmptyRecordValue(val, vok, sub.Type)
+				hasValue = true
+			} else if vok {
 				o[k] = val
 				hasValue = true
 			} else if sub.KeepEmpty {
@@ -720,6 +842,9 @@ func sanitizeRecordObject(o map[string]any) bool {
 			} else {
 				delete(o, k)
 			}
+		case defaultEmptyString:
+			o[k] = enforceStandaloneRecordStringInvariants(string(t))
+			hasValue = true
 		case multilineRecordString:
 			if sv := enforceMultilineRecordStringInvariants(string(t)); sv != "" {
 				o[k] = sv
@@ -727,6 +852,13 @@ func sanitizeRecordObject(o map[string]any) bool {
 			} else {
 				delete(o, k)
 			}
+		case defaultEmptyArray:
+			cleaned := sanitizeRecordArray([]any(t))
+			if cleaned == nil {
+				cleaned = []any{}
+			}
+			o[k] = cleaned
+			hasValue = true
 		case []any:
 			if cleaned := sanitizeRecordArray(t); len(cleaned) > 0 {
 				o[k] = cleaned
@@ -734,6 +866,14 @@ func sanitizeRecordObject(o map[string]any) bool {
 			} else {
 				delete(o, k)
 			}
+		case defaultEmptyMap:
+			m := map[string]any(t)
+			sanitizeRecordObject(m)
+			if m == nil {
+				m = map[string]any{}
+			}
+			o[k] = m
+			hasValue = true
 		case map[string]any:
 			if sanitizeRecordObject(t) {
 				hasValue = true

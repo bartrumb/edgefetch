@@ -1,0 +1,20 @@
+{
+  "adapterId": "vtex",
+  "mode": "twin",
+  "inputUrl": "https://www.motorola.com.br/api/catalog_system/pub/products/search/motorola-edge-70-pro/p",
+  "expectedFetchUrl": "https://www.motorola.com.br/api/catalog_system/pub/products/search/motorola-edge-70-pro/p",
+  "mockPayload": "[{\"productId\":\"489\",\"productName\":\"Motorola Razr 60 Ultra\",\"brand\":\"Motorola\",\"linkText\":\"motorola-razr-60-ultra\",\"link\":\"https://www.motorola.com.br/motorola-razr-60-ultra/p\",\"currency\":\"BRL\",\"description\":\"<p>Foldable OLED display with Snapdragon flagship performance.</p>\",\"items\":[{\"itemId\":\"1990\",\"nameComplete\":\"Motorola Razr 60 Ultra 512GB\",\"ean\":\"7892597452552\",\"images\":[{\"imageUrl\":\"https://motorolabr.vtexassets.com/arquivos/ids/1990/razr.png\"}],\"sellers\":[{\"commertialOffer\":{\"Price\":6999,\"ListPrice\":7499,\"AvailableQuantity\":15}}]}]}]",
+  "expectTitleIncludes": "Motorola Razr 60 Ultra",
+  "expectMarkdownIncludes": [
+    "Motorola",
+    "7892597452552",
+    "BRL 6999.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    }
+  ]
+}

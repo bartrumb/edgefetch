@@ -1,0 +1,22 @@
+{
+  "adapterId": "prestashop",
+  "mode": "twin",
+  "inputUrl": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch.html?action=quickview",
+  "expectedFetchUrl": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch.html?action=quickview",
+  "mockPayload": "{\"product\":{\"id\":3364,\"name\":\"Master-Touch GBS Premium E-5770\",\"reference\":\"WEB-01059\",\"ean13\":\"0077924129551\",\"manufacturer_name\":\"Weber\",\"category_name\":\"Charcoal Grills\",\"price_amount\":339.15,\"regular_price_amount\":399.0,\"currency_iso_code\":\"EUR\",\"quantity\":8,\"availability\":\"available\",\"description_short\":\"<p>Porcelain-enameled bowl and lid with Gourmet BBQ System grate.</p>\",\"images\":[{\"bySize\":{\"large_default\":{\"url\":\"https://www.esprit-barbecue.fr/12345-large_default/master-touch.jpg\"}}}],\"features\":[{\"name\":\"Cooking Surface\",\"value\":\"57 cm\"},{\"name\":\"Fuel Type\",\"value\":\"Charcoal\"}]}}",
+  "expectTitleIncludes": "Master-Touch GBS Premium E-5770",
+  "expectMarkdownIncludes": [
+    "Weber",
+    "WEB-01059",
+    "0077924129551",
+    "EUR 339.15",
+    "57 cm"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    }
+  ]
+}

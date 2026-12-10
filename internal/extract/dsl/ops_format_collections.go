@@ -1747,23 +1747,46 @@ func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]ma
 
 func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) string {
 	t := strings.TrimSpace(raw)
-	if t == "" || strings.HasPrefix(t, "#") || isDangerousLinkDestination(t) {
+	if t == "" || strings.HasPrefix(t, "#") || strings.IndexByte(t, '\\') >= 0 || strings.ContainsAny(t, " \t\r\n<>()") || (!strings.HasPrefix(t, "//") && isDangerousLinkDestination(t)) {
 		return ""
 	}
 	if strings.HasPrefix(t, "https://") {
-		if isSafePublicHTTPSURL(t, hooks) && !strings.ContainsAny(t, " \t\r\n<>()") {
+		if isSafePublicHTTPSURL(t, hooks) {
 			return t
 		}
 		return ""
+	}
+	canonicalize := func(cand string) string {
+		u, err := url.Parse(cand)
+		if err != nil || !strings.EqualFold(u.Scheme, "https") || u.User != nil {
+			return ""
+		}
+		port := u.Port()
+		if port != "" && port != "443" {
+			return ""
+		}
+		u.Scheme = "https"
+		u.Host = strings.ToLower(u.Hostname())
+		out := u.String()
+		if isSafePublicHTTPSURL(out, hooks) && !strings.ContainsAny(out, " \t\r\n<>()") {
+			return out
+		}
+		return ""
+	}
+	if strings.HasPrefix(t, "//") {
+		if strings.HasPrefix(t, "///") {
+			return ""
+		}
+		return canonicalize("https:" + t)
+	}
+	if len(t) >= 8 && strings.EqualFold(t[:8], "https://") {
+		return canonicalize(t)
 	}
 	if baseURL != "" {
 		bu, err1 := url.Parse(strings.TrimSpace(baseURL))
 		ru, err2 := url.Parse(t)
 		if err1 == nil && err2 == nil {
-			abs := bu.ResolveReference(ru).String()
-			if isSafePublicHTTPSURL(abs, hooks) && !strings.ContainsAny(abs, " \t\r\n<>()") {
-				return abs
-			}
+			return canonicalize(bu.ResolveReference(ru).String())
 		}
 	}
 	return ""
@@ -1835,7 +1858,7 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = ParseEmbeddedJSON(ScalarToString(cur), st.MaxBytes, st.MaxDepth)
 
 		case "treeText":
-			cur = evalTreeText(cur, st)
+			cur = evalTreeText(cur, st, origURL, opts)
 
 		case "path":
 			cur = GetByDotPath(cur, st.Path)
@@ -1931,7 +1954,11 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, convOpts))
 
 		case "plainField":
-			cur = capScalarOutput(evalPlainFieldStep(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
+			if st.Mode == "escapeMarkdown" {
+				cur = capScalarOutput(evalEscapeMarkdownPlainField(ScalarToString(cur), st.MaxChars))
+			} else {
+				cur = capScalarOutput(evalPlainFieldStep(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
+			}
 
 		case "regex":
 			if st.Mode == "findAll" {
@@ -2344,7 +2371,38 @@ func evalStage2Var(
 		}
 	}
 
-	if spec.RegexSplit != nil {
+	whenBlocked := false
+	if len(spec.WhenVars) > 0 || len(spec.WhenAnyVars) > 0 {
+		allPresent := true
+		for _, w := range spec.WhenVars {
+			if varLookup(w) == "" {
+				allPresent = false
+				break
+			}
+		}
+		anyPresent := len(spec.WhenAnyVars) == 0
+		for _, w := range spec.WhenAnyVars {
+			if varLookup(w) != "" {
+				anyPresent = true
+				break
+			}
+		}
+		if !allPresent || !anyPresent {
+			whenBlocked = true
+		}
+	}
+
+	if whenBlocked {
+		if spec.FallbackVar != "" {
+			val = varLookup(spec.FallbackVar)
+			if isComposedParent != nil && isComposedParent(spec.FallbackVar) {
+				composed = true
+			}
+			if isPlainTextParent != nil && isPlainTextParent(spec.FallbackVar) {
+				plainText = true
+			}
+		}
+	} else if spec.RegexSplit != nil {
 		// P33: the split parts are the `each` element list (validation requires `each`).
 		if spec.Each != nil {
 			got, comp := evalEachValue(evalRegexSplit(*spec.RegexSplit, varLookup), spec, varLookup, origURL, opts)
@@ -2364,43 +2422,19 @@ func evalStage2Var(
 	} else if spec.Literal != "" {
 		val = spec.Literal
 	} else if spec.Template != "" {
-		allPresent := true
-		for _, w := range spec.WhenVars {
-			if varLookup(w) == "" {
-				allPresent = false
-				break
-			}
-		}
-		anyPresent := len(spec.WhenAnyVars) == 0
-		for _, w := range spec.WhenAnyVars {
-			if varLookup(w) != "" {
-				anyPresent = true
-				break
-			}
-		}
-		if allPresent && anyPresent {
-			if spec.SafeMarkdownTpl && (strings.Contains(spec.Template, "`") || strings.Contains(spec.Template, "](")) {
-				val = expandSafeMarkdownTemplate(spec.Template, varLookup, isComposedParent)
-				composed = true
-			} else {
-				val = expandPlainTemplate(spec.Template, varLookup)
-				if strings.HasPrefix(spec.Template, "{") && strings.HasSuffix(spec.Template, "}") && strings.Count(spec.Template, "{") == 1 {
-					innerK := spec.Template[1 : len(spec.Template)-1]
-					if isComposedParent != nil && isComposedParent(innerK) {
-						composed = true
-					}
-					if isPlainTextParent != nil && isPlainTextParent(innerK) {
-						plainText = true
-					}
+		if spec.SafeMarkdownTpl && (strings.Contains(spec.Template, "`") || strings.Contains(spec.Template, "](")) {
+			val = expandSafeMarkdownTemplate(spec.Template, varLookup, isComposedParent)
+			composed = true
+		} else {
+			val = expandPlainTemplate(spec.Template, varLookup)
+			if strings.HasPrefix(spec.Template, "{") && strings.HasSuffix(spec.Template, "}") && strings.Count(spec.Template, "{") == 1 {
+				innerK := spec.Template[1 : len(spec.Template)-1]
+				if isComposedParent != nil && isComposedParent(innerK) {
+					composed = true
 				}
-			}
-		} else if spec.FallbackVar != "" {
-			val = varLookup(spec.FallbackVar)
-			if isComposedParent != nil && isComposedParent(spec.FallbackVar) {
-				composed = true
-			}
-			if isPlainTextParent != nil && isPlainTextParent(spec.FallbackVar) {
-				plainText = true
+				if isPlainTextParent != nil && isPlainTextParent(innerK) {
+					plainText = true
+				}
 			}
 		}
 	} else if len(spec.CoalesceVars) > 0 {
@@ -2568,7 +2602,7 @@ func evalStage2Var(
 					continue
 				}
 				if varStepsTakeRawValue(spec) {
-					if spec.Steps[0].Op == "treeText" && evalTreeText(raw, spec.Steps[0]) == "" {
+					if spec.Steps[0].Op == "treeText" && evalTreeText(raw, spec.Steps[0], origURL, opts) == "" {
 						continue
 					}
 					rawSelected = raw
@@ -2592,6 +2626,9 @@ func evalStage2Var(
 					continue
 				}
 				formatted := selectValue(raw, spec)
+				if (spec.Trim || spec.Format == "trim") && strings.TrimSpace(formatted) == "" {
+					continue
+				}
 				if spec.ExcludeEquals != "" && formatted == spec.ExcludeEquals {
 					continue
 				}
@@ -2859,7 +2896,7 @@ func evalStage2Var(
 			stepOut := runStepPipeline(stepIn, spec.Steps, activeObj, varLookup, origURL, opts)
 			val = ScalarToString(stepOut)
 			for _, st := range spec.Steps {
-				if st.Op == "htmlToMd" {
+				if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode == "escapeMarkdown") {
 					composed = true
 				}
 			}
@@ -2940,8 +2977,13 @@ func evalStage2Var(
 	}
 
 	// If Steps were supplied ON TOP of a template/literal/fallback branch, run them here when not already run above.
-	if len(spec.Steps) > 0 && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0 || spec.RegexSplit != nil) {
+	if len(spec.Steps) > 0 && (!whenBlocked || val != "") && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0 || spec.RegexSplit != nil || whenBlocked) {
 		val = ScalarToString(runStepPipeline(val, spec.Steps, activeObj, varLookup, origURL, opts))
+		for _, st := range spec.Steps {
+			if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode == "escapeMarkdown") {
+				composed = true
+			}
+		}
 	}
 
 	if spec.Trim {

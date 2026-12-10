@@ -1,0 +1,19 @@
+{
+  "adapterId": "bigcommerce-store",
+  "mode": "twin",
+  "inputUrl": "https://ascolour.com/xmlsitemap.php",
+  "expectedFetchUrl": "https://ascolour.com/xmlsitemap.php",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <sitemap>\n    <loc>https://ascolour.com/xmlsitemap.php?type=products&amp;page=1</loc>\n    <lastmod>2026-05-14</lastmod>\n  </sitemap>\n  <sitemap>\n    <loc>https://ascolour.com/xmlsitemap.php?type=categories&amp;page=1</loc>\n  </sitemap>\n</sitemapindex>",
+  "expectTitleIncludes": "ascolour.com — BigCommerce XML Sitemap Index (2 sitemaps)",
+  "expectMarkdownIncludes": [
+    "type=products&page=1",
+    "2026-05-14"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Sitemap not found.</p></body></html>"
+    }
+  ]
+}

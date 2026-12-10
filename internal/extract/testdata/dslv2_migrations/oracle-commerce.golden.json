@@ -1,0 +1,192 @@
+[
+  {
+    "fixture": "ccstoreui-product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Heavy-Duty Yard Waste Bags, 5-ct.",
+      "description": "Tear-resistant 39-gallon lawn and leaf bags.",
+      "author": "Good Sense",
+      "markdown": "# Heavy-Duty Yard Waste Bags, 5-ct.\n\n- **Brand**: Good Sense\n- **SKU / ID**: `805938`\n- **Price**: USD 1.25\n\n## Child SKUs\n\n| SKU Name | SKU | Price |\n| --- | --- | --- |\n| 39-Gallon 5-Pack | \\`805938-A\\` | USD 1.25 |\n\n## Description\n\nTear-resistant 39-gallon lawn and leaf bags.",
+      "records": [
+        {
+          "descriptionText": "Tear-resistant 39-gallon lawn and leaf bags.",
+          "handle": "805938",
+          "options": [],
+          "origin": "https://www.dollartree.com",
+          "platform": "oracle-commerce",
+          "productId": "805938",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Heavy-Duty Yard Waste Bags, 5-ct.",
+          "updatedAt": null,
+          "url": "https://www.dollartree.com/ccstoreui/v1/products/805938",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": 1.75,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1.25,
+              "sku": "805938-A",
+              "title": "39-Gallon 5-Pack",
+              "variantId": "805938-A"
+            }
+          ],
+          "vendor": "Good Sense"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "ccstoreui-product.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GoodSense Trash Bags, 30-gal., 9-ct. Packs",
+      "description": "The Good Sense Flap-Ties Large Trash Bags is a must-have household accessory that serves a good purpose. You can add the Good Sense Flap-Ties Large Trash Bags for your trash needs, especially when you are having a party or a family gathering. Gather all the pl",
+      "author": "Good Sense",
+      "markdown": "# GoodSense Trash Bags, 30-gal., 9-ct. Packs\n\n- **Brand**: Good Sense\n- **SKU / ID**: `805937`\n- **Price**: 1.50\n\n## Child SKUs\n\n| SKU Name | SKU | Price |\n| --- | --- | --- |\n| 805937 | \\`805937\\` | 1.50 |\n\n## Description\n\nThe Good Sense Flap-Ties Large Trash Bags is a must-have household accessory that serves a good purpose. You can add the Good Sense Flap-Ties Large Trash Bags for your trash needs, especially when you are having a party or a family gathering. Gather all the plates, cutlery, tumblers, and other items, place them in the trash bag, and tie it properly. You can keep things organized and clutter-free with the large trash bags. Keep the plastic bag out of reach of children, as it will cause choking. Get your pack of trash bags for both household and commercial applications. Exercise caution while disposing of toxic waste.",
+      "records": [
+        {
+          "descriptionText": "The Good Sense Flap-Ties Large Trash Bags is a must-have household accessory that serves a good purpose. You can add the Good Sense Flap-Ties Large Trash Bags for your trash needs, especially when you are having a party or a family gathering. Gather all the plates, cutlery, tumblers, and other items, place them in the trash bag, and tie it properly. You can keep things organized and clutter-free with the large trash bags. Keep the plastic bag out of reach of children, as it will cause choking. Get your pack of trash bags for both household and commercial applications. Exercise caution while di",
+          "handle": "805937",
+          "options": [],
+          "origin": "https://www.dollartree.com",
+          "platform": "oracle-commerce",
+          "productId": "805937",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "GoodSense Trash Bags, 30-gal., 9-ct. Packs",
+          "updatedAt": null,
+          "url": "https://www.dollartree.com/ccstore/v1/products/805937",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": 1.5,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1.5,
+              "sku": "805937",
+              "title": "805937",
+              "variantId": "805937"
+            }
+          ],
+          "vendor": "Good Sense"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GoodSense Trash Bags, 30-gal.",
+      "markdown": "# GoodSense Trash Bags, 30-gal.\n\n| Product | ID | Price |\n| --- | --- | --- |\n| GoodSense Trash Bags, 30-gal. | \\`805937\\` | 1.25 |\n| Heavy-Duty Yard Waste Bags | \\`805938\\` | 1.50 |",
+      "records": [
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.dollartree.com",
+          "platform": "oracle-commerce",
+          "productId": "805937",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "GoodSense Trash Bags, 30-gal.",
+          "updatedAt": null,
+          "url": "https://www.dollartree.com/ccstore/v1/search?Ntt=bag",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1.25,
+              "sku": "805937",
+              "title": "GoodSense Trash Bags, 30-gal.",
+              "variantId": "805937"
+            }
+          ],
+          "vendor": "Good Sense"
+        },
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.dollartree.com",
+          "platform": "oracle-commerce",
+          "productId": "805938",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Heavy-Duty Yard Waste Bags",
+          "updatedAt": null,
+          "url": "https://www.dollartree.com/ccstore/v1/search?Ntt=bag",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1.5,
+              "sku": "805938",
+              "title": "Heavy-Duty Yard Waste Bags",
+              "variantId": "805938"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 58,
+      "returned": 2,
+      "truncated": true,
+      "pagination": {
+        "page": 1,
+        "returned": 2,
+        "limit": 25,
+        "hasMore": true
+      }
+    }
+  },
+  {
+    "fixture": "search.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

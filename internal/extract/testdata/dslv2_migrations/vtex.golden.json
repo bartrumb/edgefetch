@@ -1,0 +1,176 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2",
+      "author": "Motorola",
+      "markdown": "# Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2\n\n- **Brand**: Motorola\n- **Product ID**: `488`\n- **SKU**: `1985`\n- **GTIN**: `7892597452545`\n- **Price**: 3599.00\n\n## Variants \u0026 SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2 - Azul Escuro | \\`1985\\` | 3599.00 | In Stock |",
+      "records": [
+        {
+          "handle": "kit-smartphone-motorola-edge-70-pro-5g-256gb-moto-buds-2",
+          "images": null,
+          "options": [],
+          "origin": "https://www.motorola.com.br",
+          "platform": "vtex",
+          "productId": "488",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2",
+          "updatedAt": null,
+          "url": "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "7892597452545",
+              "compareAt": 4199,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 99999,
+              "options": [],
+              "price": 3599,
+              "sku": "1985",
+              "title": "Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2 - Azul Escuro",
+              "variantId": "1985"
+            }
+          ],
+          "vendor": "Motorola"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-slug.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Motorola Razr 60 Ultra",
+      "description": "Foldable OLED display with Snapdragon flagship performance.",
+      "author": "Motorola",
+      "markdown": "# Motorola Razr 60 Ultra\n\n- **Brand**: Motorola\n- **Product ID**: `489`\n- **SKU**: `1990`\n- **GTIN**: `7892597452552`\n- **Price**: BRL 6999.00\n\n## Variants \u0026 SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Motorola Razr 60 Ultra 512GB | \\`1990\\` | BRL 6999.00 | In Stock |\n\n## Description\n\nFoldable OLED display with Snapdragon flagship performance.",
+      "links": [
+        "https://motorolabr.vtexassets.com/arquivos/ids/1990/razr.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "Foldable OLED display with Snapdragon flagship performance.",
+          "handle": "motorola-razr-60-ultra",
+          "images": [
+            "https://motorolabr.vtexassets.com/arquivos/ids/1990/razr.png"
+          ],
+          "options": [],
+          "origin": "https://www.motorola.com.br",
+          "platform": "vtex",
+          "productId": "489",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Motorola Razr 60 Ultra",
+          "updatedAt": null,
+          "url": "https://www.motorola.com.br/motorola-razr-60-ultra/p",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "7892597452552",
+              "compareAt": 7499,
+              "currency": "BRL",
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 15,
+              "options": [],
+              "price": 6999,
+              "sku": "1990",
+              "title": "Motorola Razr 60 Ultra 512GB",
+              "variantId": "1990"
+            }
+          ],
+          "vendor": "Motorola"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "search-slug.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "variations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "488",
+      "markdown": "# 488\n\n| SKU Name | SKU | Price |\n| --- | --- | --- |\n| 256GB Azul Escuro | \\`1985\\` | BRL 3599.00 |\n| 512GB Preto | \\`1986\\` | BRL 3999.00 |",
+      "records": [
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.motorola.com.br",
+          "platform": "vtex",
+          "productId": "488",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "488",
+          "updatedAt": null,
+          "url": "https://www.motorola.com.br/api/catalog_system/pub/products/variations/488",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "BRL",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 3599,
+              "sku": "1985",
+              "title": "256GB Azul Escuro",
+              "variantId": "1985"
+            },
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "BRL",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 3999,
+              "sku": "1986",
+              "title": "512GB Preto",
+              "variantId": "1986"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "variations.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

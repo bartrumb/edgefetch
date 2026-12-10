@@ -89,12 +89,12 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 		t.Fatalf("expected sec_xbrl_frames_json in text output:\n%s", FormatAdapterWhereText(modeRep))
 	}
 
-	fnRep, err := WhereAdapter("FormatBigCartelJSON", AdapterWhereOptions{RepoRoot: repoRoot})
+	fnRep, err := WhereAdapter("wave3FinFormatSECCompanyFactsStream", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
-		t.Fatalf("WhereAdapter(FormatBigCartelJSON): %v", err)
+		t.Fatalf("WhereAdapter(wave3FinFormatSECCompanyFactsStream): %v", err)
 	}
-	if len(fnRep.FormatterSymbols) == 0 || fnRep.FormatterSymbols[0].Mode != "big_cartel_json" {
-		t.Fatalf("expected big_cartel_json symbol from Go function lookup, got %#v", fnRep.FormatterSymbols)
+	if len(fnRep.FormatterSymbols) == 0 || fnRep.FormatterSymbols[0].Mode != "sec_xbrl_frames_json" {
+		t.Fatalf("expected sec_xbrl_frames_json symbol from Go function lookup, got %#v", fnRep.FormatterSymbols)
 	}
 
 	// 6. Unknown identifier returns clean error

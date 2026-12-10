@@ -336,8 +336,16 @@ func scanDSLV2RecordTypesLiteralsGo(sc *branchLiteralScannerGo, scope string, rt
 	for _, rk := range sortedStringKeysGo(rt) {
 		ts := rt[rk]
 		rScope := scope + "." + rk
+		if err := sc.scanTemplate(rScope+".template", ts.Template); err != nil {
+			return err
+		}
 		if err := scanDSLV2StepsLiteralsGo(sc, rScope, ts.Steps); err != nil {
 			return err
+		}
+		for _, ivk := range sortedStringKeysGo(ts.ItemVars) {
+			if err := scanDSLV2VarLiteralsGo(sc, rScope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
+				return err
+			}
 		}
 		if len(ts.Fields) > 0 {
 			if err := scanDSLV2RecordTypesLiteralsGo(sc, rScope+".fields", ts.Fields); err != nil {

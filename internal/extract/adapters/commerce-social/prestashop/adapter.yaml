@@ -10,6 +10,287 @@ universalEngine: true
 auth_mode: html
 exampleUrls:
   - "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html"
+dsl: 2
+
+dslV2:
+  defaults:
+    guard:
+      requireVars: [title, shapeOk]
+    source:
+      kind: json
+    vars:
+      title:
+        paths: [name]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+      rawProdId:
+        paths: [id, id_product]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+      ref:
+        paths: [reference]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+      hasPriceField:
+        steps:
+          - { op: when, when: { field: price_amount, op: exists }, then: "1", else: "" }
+      shapeOk:
+        coalesceVars: [rawProdId, ref, hasPriceField]
+      prodId:
+        coalesceVars: [rawProdId, ref, title]
+      handleVal:
+        coalesceVars: [ref, rawProdId]
+      varId:
+        coalesceVars: [rawProdId, ref]
+        default: default
+      brand:
+        paths: [manufacturer_name]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 200 }
+      catName:
+        paths: [category_name]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 160 }
+      pa2f:
+        paths: [price_amount]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+      rpaPos2f:
+        paths: [regular_price_amount]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+      price2f:
+        coalesceVars: [pa2f, rpaPos2f]
+      cmpDiff:
+        whenVars: [pa2f, rpaPos2f]
+        template: "{rpaPos2f}"
+        steps:
+          - { op: math, fn: sub, args: [".", "{pa2f}"], decimals: 2 }
+          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+      compare2f:
+        whenVars: [cmpDiff]
+        template: "{rpaPos2f}"
+      cur:
+        paths: [currency, currency_iso_code]
+        pathTypes: [string]
+        trim: true
+        steps:
+          - { op: trim }
+          - { op: case, case: upper }
+          - { op: regex, pattern: "^[A-Z]{3}$" }
+      priceDisp:
+        whenVars: [price2f]
+        steps:
+          - { op: joinNonEmpty, values: ["{cur}", "{price2f}"], sep: " " }
+      compareDisp:
+        whenVars: [compare2f]
+        steps:
+          - { op: joinNonEmpty, values: ["{cur}", "{compare2f}"], sep: " " }
+      qtyInt:
+        paths: [quantity]
+        pathTypes: [number]
+        steps:
+          - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+          - { op: toInt, mode: truncate }
+      availExplicit:
+        paths: [availability]
+        pathTypes: [string]
+        lower: true
+        trim: true
+        steps:
+          - { op: lookup, map: { available: "true", unavailable: "false" } }
+      availFromQty:
+        whenVars: [qtyInt]
+        template: "{qtyInt}"
+        steps:
+          - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+      availBool:
+        coalesceVars: [availExplicit, availFromQty]
+      availLabel:
+        whenVars: [availBool]
+        template: "{availBool}"
+        steps:
+          - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+      gtinEan:
+        paths: [ean13]
+        pathTypes: [string, number]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
+          - { op: checkDigit, scheme: gtin }
+      gtinUpc:
+        paths: [upc]
+        pathTypes: [string, number]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
+          - { op: checkDigit, scheme: gtin }
+      gtinIsbn:
+        paths: [isbn]
+        pathTypes: [string, number]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
+          - { op: checkDigit, scheme: gtin }
+      gtinRaw:
+        paths: [gtin]
+        pathTypes: [string, number]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
+          - { op: checkDigit, scheme: gtin }
+      gtin:
+        coalesceVars: [gtinEan, gtinUpc, gtinIsbn, gtinRaw]
+      imgsJoined:
+        paths: [images]
+        each:
+          paths: [large.url, bySize.large_default.url, url]
+          pathTypes: [string]
+          trim: true
+          steps:
+            - { op: resolveUrl }
+        dedupe: {}
+        join: "\n"
+      firstImg:
+        template: "{imgsJoined}"
+        steps:
+          - { op: regex, pattern: "^[^\\n]+", mode: capture }
+      resolvedProdUrl:
+        paths: [url, link]
+        pathTypes: [string]
+        trim: true
+        steps:
+          - { op: resolveUrl }
+      prodUrl:
+        coalesceVars: [resolvedProdUrl]
+        fallbackTemplate: "{requestUrl}"
+      descHtml:
+        paths: [description_short, description]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: regex, pattern: "<" }
+          - { op: htmlToMd }
+      descPlain:
+        paths: [description_short, description]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+      descMd:
+        coalesceVars: [descHtml, descPlain]
+      descMeta:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+      descRec:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: descMeta
+      authorVar: brand
+      linksVars: [imgsJoined]
+      bullets:
+        - label: Brand
+          template: "{brand}"
+          whenVar: brand
+        - label: Category
+          template: "{catName}"
+          whenVar: catName
+        - label: SKU
+          template: "`{ref}`"
+          whenVar: ref
+        - label: GTIN
+          template: "`{gtin}`"
+          whenVar: gtin
+        - label: Price
+          template: "{priceDisp}"
+          whenVar: priceDisp
+        - label: Compare At
+          template: "{compareDisp}"
+          whenVar: compareDisp
+        - label: Availability
+          template: "{availLabel}"
+          whenVar: availLabel
+      sections:
+        - heading: Specifications
+          arrayPath: features
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: rowOk
+          itemVars:
+            fname:
+              paths: [name]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+            fval:
+              paths: [value]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            rowOk:
+              template: "1"
+              whenVars: [fname, fval]
+          columns:
+            - header: Feature
+              template: "{fname}"
+            - header: Value
+              template: "{fval}"
+        - heading: Description
+          textVar: descMd
+          whenVar: descMd
+      recordTypes:
+        platform: { type: string, template: prestashop, defaultEmpty: true }
+        origin: { type: string, template: "{origin}", defaultEmpty: true }
+        productId: { type: string, template: "{prodId}", defaultEmpty: true }
+        handle: { type: string, template: "{handleVal}", defaultEmpty: true }
+        url: { type: string, template: "{prodUrl}", defaultEmpty: true }
+        title: { type: string, template: "{title}", defaultEmpty: true }
+        vendor: { type: string, template: "{brand}", keepEmpty: true }
+        productType: { type: string, template: "{catName}", keepEmpty: true }
+        tags: { type: array, keepEmpty: true }
+        publishedAt: { type: string, keepEmpty: true }
+        updatedAt: { type: string, keepEmpty: true }
+        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
+        images: { type: array, template: "{imgsJoined}", sep: "\n", keepEmpty: true }
+        options: { type: array, defaultEmpty: true }
+        variants:
+          type: objects
+          path: "."
+          defaultEmpty: true
+          fields:
+            variantId: { type: string, template: "{varId}", defaultEmpty: true }
+            sku: { type: string, template: "{ref}", keepEmpty: true }
+            barcode: { type: string, template: "{gtin}" }
+            title: { type: string, template: "{title}", keepEmpty: true }
+            options: { type: array, defaultEmpty: true }
+            price: { type: number, template: "{price2f}", keepEmpty: true }
+            compareAt: { type: number, template: "{compare2f}", keepEmpty: true }
+            currency: { type: string, template: "{cur}", keepEmpty: true }
+            available: { type: bool, template: "{availBool}", keepEmpty: true }
+            inventoryQuantity: { type: int, template: "{qtyInt}" }
+            grams: { type: number, keepEmpty: true }
+            image: { type: string, template: "{firstImg}", keepEmpty: true }
+  variants:
+    - when:
+        nonEmptyObjectPaths: [product]
+      extract:
+        source:
+          kind: json
+          json:
+            rootPath: product
+  fallback:
+    source:
+      kind: json
 
 routes:
   - match:
@@ -38,8 +319,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/prestashop_quickview
-    justification: "PrestaShop JSON-wrapping-HTML quickview extractor requiring embedded HTML DOM parsing (and lacks twin fixture)."
 
 htmlRoutes:
   - id: prestashop

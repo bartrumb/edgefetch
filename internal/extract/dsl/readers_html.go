@@ -159,6 +159,10 @@ func getCachedLinearRegex(pattern string) *regexp.Regexp {
 }
 
 func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
+	return readHTMLSourceWithEmit(input, spec, EmitSpec{}, opts, vc)
+}
+
+func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
 	var hs HTMLSourceSpec
 	if spec != nil {
 		hs = *spec
@@ -191,7 +195,8 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *
 	}
 
 	if hs.CleanPreset != "" {
-		doc := runCleanPresetHTML(hs.CleanPreset, hctx, opts.Sanitizer)
+		fallbackTitle := strings.TrimSpace(expandPlainTemplate(emit.TitleTemplate, func(k string) string { return input.Params[k] }))
+		doc := runCleanPresetHTML(hs.CleanPreset, hctx, fallbackTitle, opts)
 		if doc == nil {
 			return nil, false
 		}
@@ -3447,8 +3452,34 @@ func cleanMediaWikiMarkdown(rawMD string) string {
 	return strings.TrimSpace(collapseExcessBlankLines(strings.Join(out, "\n")))
 }
 
-func runCleanPresetHTML(preset string, ctx *htmlReadContext, hooks *SanitizerHooks) *Document {
+func runCleanPresetHTML(preset string, ctx *htmlReadContext, fallbackTitle string, opts ExecuteOptions) *Document {
+	hooks := opts.Sanitizer
 	switch preset {
+	case "html_document":
+		trimmed := strings.TrimLeft(ctx.rawHTML, " \t\r\n")
+		if trimmed == "" || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") || strings.IndexByte(trimmed, '<') < 0 {
+			return nil
+		}
+		var doc *Document
+		if opts.ExtractMainDocument != nil {
+			doc = opts.ExtractMainDocument(ctx.rawHTML, ctx.baseURL)
+		} else if opts.HTMLToMarkdown != nil {
+			md, links := opts.HTMLToMarkdown(ctx.rawHTML, ctx.baseURL)
+			rawTitle, _ := findElementInnerLinear(ctx.rawHTML, "title", nil, 0)
+			doc = &Document{
+				Title:    sanitizeMetaField(stripTagsInlineLinear(rawTitle), hooks),
+				Markdown: md,
+				Links:    links,
+			}
+		}
+		if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+			return nil
+		}
+		if strings.TrimSpace(doc.Title) == "" {
+			doc.Title = fallbackTitle
+		}
+		return doc
+
 	case "ietf_rfc":
 		preBlocks := findAllElementInnersLinear(ctx.rawHTML, "pre", func(a string) bool {
 			return attrHasTokenLinear(a, "class", "newpage")

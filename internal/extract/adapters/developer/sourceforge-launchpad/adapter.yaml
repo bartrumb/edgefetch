@@ -15,6 +15,50 @@ exampleUrls:
   - "https://sourceforge.net/projects/sevenzip/"
   - "https://api.launchpad.net/1.0/ubuntu"
   - "https://launchpad.net/ubuntu"
+dslV2:
+  guard: { rejectJsonError: true, requireVars: [ name, shortname ] }
+  source: { kind: json }
+  vars:
+    shortname: { paths: [ shortname ], sliceMax: 120, trim: true }
+    name: { paths: [ name, shortname ], sliceMax: 180, trim: true }
+    summary: { paths: [ short_description, summary ], sliceMax: 1200, trim: true }
+    summaryMeta:
+      template: "{summary}"
+      steps: [ { op: truncate, maxChars: 260 } ]
+    created:
+      paths: [ creation_date ]
+      steps: [ { op: formatDate, date: { output: isoDate } } ]
+    status: { paths: [ status ], sliceMax: 64, trim: true }
+    projUrl: { paths: [ url ], requireHttps: true }
+    homeUrl: { paths: [ external_homepage ], requireHttps: true }
+    catTopic: { paths: [ categories.topic ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
+    catLicense: { paths: [ categories.license ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
+    catOs: { paths: [ categories.os ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
+    catLanguage: { paths: [ categories.language ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
+    categories:
+      template: "{catTopic}|~|{catLicense}|~|{catOs}|~|{catLanguage}"
+      steps: [ { op: split, sep: "|~|" }, { op: join, sep: ", " } ]
+    maintainers: { paths: [ developers ], each: { paths: [ name, username ], sliceMax: 80, trim: true }, limit: 10, join: ", " }
+  emit:
+    titleTemplate: "{name}"
+    descriptionVar: summaryMeta
+    publishedTimeVar: created
+    bullets:
+      - { label: SourceForge Project, template: "`{shortname}`" }
+      - { label: Status, template: "{status}", whenVar: status }
+      - { label: Created, template: "{created}", whenVar: created }
+      - { label: Categories / Licenses, template: "{categories}", whenVar: categories }
+      - { label: Maintainers, template: "{maintainers}", whenVar: maintainers }
+      - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+      - { label: Project URL, template: "{projUrl}", whenVar: projUrl }
+    sections:
+      - { heading: Summary, textVar: summary, whenVar: summary }
+    linksVars: [ projUrl, homeUrl ]
+    recordFields:
+      shortname: "{shortname}"
+      name: "{name}"
+      status: "{status}"
+      created: "{created}"
 
 routes:
   - match:
@@ -26,52 +70,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    # P4: `each` maps categories.{topic,license,os,language}[] and developers[] per element
-    # (fullname || shortname, name || username), replacing the hand-written Go loops.
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ name, shortname ] }
-      source: { kind: json }
-      vars:
-        shortname: { paths: [ shortname ], sliceMax: 120, trim: true }
-        name: { paths: [ name, shortname ], sliceMax: 180, trim: true }
-        summary: { paths: [ short_description, summary ], sliceMax: 1200, trim: true }
-        summaryMeta:
-          template: "{summary}"
-          steps: [ { op: truncate, maxChars: 260 } ]
-        created:
-          paths: [ creation_date ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
-        status: { paths: [ status ], sliceMax: 64, trim: true }
-        projUrl: { paths: [ url ], requireHttps: true }
-        homeUrl: { paths: [ external_homepage ], requireHttps: true }
-        catTopic: { paths: [ categories.topic ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        catLicense: { paths: [ categories.license ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        catOs: { paths: [ categories.os ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        catLanguage: { paths: [ categories.language ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        categories:
-          template: "{catTopic}|~|{catLicense}|~|{catOs}|~|{catLanguage}"
-          steps: [ { op: split, sep: "|~|" }, { op: join, sep: ", " } ]
-        maintainers: { paths: [ developers ], each: { paths: [ name, username ], sliceMax: 80, trim: true }, limit: 10, join: ", " }
-      emit:
-        titleTemplate: "{name}"
-        descriptionVar: summaryMeta
-        publishedTimeVar: created
-        bullets:
-          - { label: SourceForge Project, template: "`{shortname}`" }
-          - { label: Status, template: "{status}", whenVar: status }
-          - { label: Created, template: "{created}", whenVar: created }
-          - { label: Categories / Licenses, template: "{categories}", whenVar: categories }
-          - { label: Maintainers, template: "{maintainers}", whenVar: maintainers }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
-          - { label: Project URL, template: "{projUrl}", whenVar: projUrl }
-        sections:
-          - { heading: Summary, textVar: summary, whenVar: summary }
-        linksVars: [ projUrl, homeUrl ]
-        recordFields:
-          shortname: "{shortname}"
-          name: "{name}"
-          status: "{status}"
-          created: "{created}"
 
   - match:
       hosts:
@@ -86,52 +84,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    # P4: `each` maps categories.{topic,license,os,language}[] and developers[] per element
-    # (fullname || shortname, name || username), replacing the hand-written Go loops.
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ name, shortname ] }
-      source: { kind: json }
-      vars:
-        shortname: { paths: [ shortname ], sliceMax: 120, trim: true }
-        name: { paths: [ name, shortname ], sliceMax: 180, trim: true }
-        summary: { paths: [ short_description, summary ], sliceMax: 1200, trim: true }
-        summaryMeta:
-          template: "{summary}"
-          steps: [ { op: truncate, maxChars: 260 } ]
-        created:
-          paths: [ creation_date ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
-        status: { paths: [ status ], sliceMax: 64, trim: true }
-        projUrl: { paths: [ url ], requireHttps: true }
-        homeUrl: { paths: [ external_homepage ], requireHttps: true }
-        catTopic: { paths: [ categories.topic ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        catLicense: { paths: [ categories.license ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        catOs: { paths: [ categories.os ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        catLanguage: { paths: [ categories.language ], each: { paths: [ fullname, shortname ], sliceMax: 80, trim: true }, limit: 8, join: "|~|" }
-        categories:
-          template: "{catTopic}|~|{catLicense}|~|{catOs}|~|{catLanguage}"
-          steps: [ { op: split, sep: "|~|" }, { op: join, sep: ", " } ]
-        maintainers: { paths: [ developers ], each: { paths: [ name, username ], sliceMax: 80, trim: true }, limit: 10, join: ", " }
-      emit:
-        titleTemplate: "{name}"
-        descriptionVar: summaryMeta
-        publishedTimeVar: created
-        bullets:
-          - { label: SourceForge Project, template: "`{shortname}`" }
-          - { label: Status, template: "{status}", whenVar: status }
-          - { label: Created, template: "{created}", whenVar: created }
-          - { label: Categories / Licenses, template: "{categories}", whenVar: categories }
-          - { label: Maintainers, template: "{maintainers}", whenVar: maintainers }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
-          - { label: Project URL, template: "{projUrl}", whenVar: projUrl }
-        sections:
-          - { heading: Summary, textVar: summary, whenVar: summary }
-        linksVars: [ projUrl, homeUrl ]
-        recordFields:
-          shortname: "{shortname}"
-          name: "{name}"
-          status: "{status}"
-          created: "{created}"
 
   - match:
       hosts:

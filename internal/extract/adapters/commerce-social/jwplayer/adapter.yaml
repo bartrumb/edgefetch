@@ -12,6 +12,41 @@ exampleUrls:
   - "https://cdn.jwplayer.com/v2/media/1b02B03R"
   - "https://cdn.jwplayer.com/previews/1b02B03R"
 dsl: 2
+dslV2:
+  guard: { rejectJsonError: true, requireVars: [ topTitle ] }
+  source: { kind: json }
+  vars:
+    ownTitle: { paths: [ title ], sliceMax: 280, trim: true }
+    firstItemTitle: { paths: [ playlist.0.title ], sliceMax: 240, trim: true }
+    firstItemMid: { paths: [ playlist.0.mediaid ], sliceMax: 32, trim: true }
+    fbTitle: { template: "JW Media {firstItemMid}", whenVars: [ firstItemMid ] }
+    topTitle: { coalesceVars: [ ownTitle, firstItemTitle, fbTitle ] }
+    topDesc: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 1000 } ] }
+    descMeta: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
+    firstPub: { paths: [ playlist.0.pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
+  emit:
+    titleTemplate: "{topTitle}"
+    descriptionVar: descMeta
+    publishedTimeVar: firstPub
+    introVar: topDesc
+    sections:
+      - arrayPath: playlist
+        limit: 25
+        requireItemVar: itemTitle
+        collectLinkVars: [ linkUrl ]
+        itemVars:
+          rawT: { paths: [ title ], sliceMax: 240, trim: true }
+          mid: { paths: [ mediaid ], sliceMax: 32, trim: true }
+          fbT: { template: "JW Media {mid}", whenVars: [ mid ] }
+          itemTitle: { coalesceVars: [ rawT, fbT ] }
+          durRaw: { paths: [ duration ] }
+          dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{durRaw}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+          pubDate: { paths: [ pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
+          linkUrl: { paths: [ link ], requireHttps: true }
+        columns: [ { header: Title, template: "{itemTitle}" }, { header: Media ID, template: "{mid}" }, { header: Duration, template: "{dur}" }, { header: Published, template: "{pubDate}" } ]
+        recordFields: { source: jwplayer, title: "{itemTitle}", mediaId: "{mid}", duration: "{dur}", publishedAt: "{pubDate}", url: "{linkUrl}" }
+    recordFields: { source: jwplayer, title: "{topTitle}" }
+    pagination: { totalFromCollection: true, defaultTotal: 1, cursorMode: offset }
 
 routes:
   - match:
@@ -32,41 +67,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ topTitle ] }
-      source: { kind: json }
-      vars:
-        ownTitle: { paths: [ title ], sliceMax: 280, trim: true }
-        firstItemTitle: { paths: [ playlist.0.title ], sliceMax: 240, trim: true }
-        firstItemMid: { paths: [ playlist.0.mediaid ], sliceMax: 32, trim: true }
-        fbTitle: { template: "JW Media {firstItemMid}", whenVars: [ firstItemMid ] }
-        topTitle: { coalesceVars: [ ownTitle, firstItemTitle, fbTitle ] }
-        topDesc: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 1000 } ] }
-        descMeta: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-        firstPub: { paths: [ playlist.0.pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-      emit:
-        titleTemplate: "{topTitle}"
-        descriptionVar: descMeta
-        publishedTimeVar: firstPub
-        introVar: topDesc
-        sections:
-          - arrayPath: playlist
-            limit: 25
-            requireItemVar: itemTitle
-            collectLinkVars: [ linkUrl ]
-            itemVars:
-              rawT: { paths: [ title ], sliceMax: 240, trim: true }
-              mid: { paths: [ mediaid ], sliceMax: 32, trim: true }
-              fbT: { template: "JW Media {mid}", whenVars: [ mid ] }
-              itemTitle: { coalesceVars: [ rawT, fbT ] }
-              durRaw: { paths: [ duration ] }
-              dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{durRaw}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-              pubDate: { paths: [ pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-              linkUrl: { paths: [ link ], requireHttps: true }
-            columns: [ { header: Title, template: "{itemTitle}" }, { header: Media ID, template: "{mid}" }, { header: Duration, template: "{dur}" }, { header: Published, template: "{pubDate}" } ]
-            recordFields: { source: jwplayer, title: "{itemTitle}", mediaId: "{mid}", duration: "{dur}", publishedAt: "{pubDate}", url: "{linkUrl}" }
-        recordFields: { source: jwplayer, title: "{topTitle}" }
-        pagination: { totalFromCollection: true, defaultTotal: 1, cursorMode: offset }
 
   - match:
       hosts:
@@ -82,41 +82,6 @@ routes:
       fetchUrl: "https://cdn.jwplayer.com/v2/media/{mediaId}"
       kind: json
       accept: application/json
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ topTitle ] }
-      source: { kind: json }
-      vars:
-        ownTitle: { paths: [ title ], sliceMax: 280, trim: true }
-        firstItemTitle: { paths: [ playlist.0.title ], sliceMax: 240, trim: true }
-        firstItemMid: { paths: [ playlist.0.mediaid ], sliceMax: 32, trim: true }
-        fbTitle: { template: "JW Media {firstItemMid}", whenVars: [ firstItemMid ] }
-        topTitle: { coalesceVars: [ ownTitle, firstItemTitle, fbTitle ] }
-        topDesc: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 1000 } ] }
-        descMeta: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-        firstPub: { paths: [ playlist.0.pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-      emit:
-        titleTemplate: "{topTitle}"
-        descriptionVar: descMeta
-        publishedTimeVar: firstPub
-        introVar: topDesc
-        sections:
-          - arrayPath: playlist
-            limit: 25
-            requireItemVar: itemTitle
-            collectLinkVars: [ linkUrl ]
-            itemVars:
-              rawT: { paths: [ title ], sliceMax: 240, trim: true }
-              mid: { paths: [ mediaid ], sliceMax: 32, trim: true }
-              fbT: { template: "JW Media {mid}", whenVars: [ mid ] }
-              itemTitle: { coalesceVars: [ rawT, fbT ] }
-              durRaw: { paths: [ duration ] }
-              dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{durRaw}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-              pubDate: { paths: [ pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-              linkUrl: { paths: [ link ], requireHttps: true }
-            columns: [ { header: Title, template: "{itemTitle}" }, { header: Media ID, template: "{mid}" }, { header: Duration, template: "{dur}" }, { header: Published, template: "{pubDate}" } ]
-            recordFields: { source: jwplayer, title: "{itemTitle}", mediaId: "{mid}", duration: "{dur}", publishedAt: "{pubDate}", url: "{linkUrl}" }
-        recordFields: { source: jwplayer, title: "{topTitle}" }
-        pagination: { totalFromCollection: true, defaultTotal: 1, cursorMode: offset }
 
   - match:
       hosts:
@@ -134,41 +99,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ topTitle ] }
-      source: { kind: json }
-      vars:
-        ownTitle: { paths: [ title ], sliceMax: 280, trim: true }
-        firstItemTitle: { paths: [ playlist.0.title ], sliceMax: 240, trim: true }
-        firstItemMid: { paths: [ playlist.0.mediaid ], sliceMax: 32, trim: true }
-        fbTitle: { template: "JW Media {firstItemMid}", whenVars: [ firstItemMid ] }
-        topTitle: { coalesceVars: [ ownTitle, firstItemTitle, fbTitle ] }
-        topDesc: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 1000 } ] }
-        descMeta: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-        firstPub: { paths: [ playlist.0.pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-      emit:
-        titleTemplate: "{topTitle}"
-        descriptionVar: descMeta
-        publishedTimeVar: firstPub
-        introVar: topDesc
-        sections:
-          - arrayPath: playlist
-            limit: 25
-            requireItemVar: itemTitle
-            collectLinkVars: [ linkUrl ]
-            itemVars:
-              rawT: { paths: [ title ], sliceMax: 240, trim: true }
-              mid: { paths: [ mediaid ], sliceMax: 32, trim: true }
-              fbT: { template: "JW Media {mid}", whenVars: [ mid ] }
-              itemTitle: { coalesceVars: [ rawT, fbT ] }
-              durRaw: { paths: [ duration ] }
-              dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{durRaw}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-              pubDate: { paths: [ pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-              linkUrl: { paths: [ link ], requireHttps: true }
-            columns: [ { header: Title, template: "{itemTitle}" }, { header: Media ID, template: "{mid}" }, { header: Duration, template: "{dur}" }, { header: Published, template: "{pubDate}" } ]
-            recordFields: { source: jwplayer, title: "{itemTitle}", mediaId: "{mid}", duration: "{dur}", publishedAt: "{pubDate}", url: "{linkUrl}" }
-        recordFields: { source: jwplayer, title: "{topTitle}" }
-        pagination: { totalFromCollection: true, defaultTotal: 1, cursorMode: offset }
 
 htmlRoutes:
   - id: jwplayer

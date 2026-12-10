@@ -168,8 +168,15 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// nasdaq_data_link_json (1 route), finra_brokercheck_json (3 routes), imdb_datasets_tsv (1 route),
 	// state_legislatures_json (3 routes), hathitrust_json (2 routes), runsignup_json (2 routes) and bikereg_json
 	// (2 routes; 22 newly pure-data routes total across 13 retired Go entry points) to pure-data dslV2 specs (347 -> 334).
-	if rep1.Summary.DistinctEntryPoints.Total < 334 {
-		t.Fatalf("expected >= 334 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 37 (source.html.cleanPreset html_document, op: treeText, RecordTypeSpec type: map,
+	// collections stopWhere/includeParent/keepLast, source.xml.tree.select.ancestorFields, source.delimited preamble headers
+	// & minNonEmptyCells, plus 27 P35 manifest lifts) moved html_document (4 routes across eur-lex, ietf-rfc, us-cfr-govinfo),
+	// jira_public_json (1 route), hubspot_hubdb_json (2 routes), ffiec_cdr_json (2 routes), boarddocs_text (1 route),
+	// nostr_relay_json (1 route + FormatNostrNIP01Frames), ecfr_api_json (2 routes), loc_gov_json (3 routes),
+	// chronicling_america_json (3 routes), nuget_registration (2 routes), kml_placemarks (1 route) and fed_h15_csv
+	// (1 route; 23 newly pure-data routes total across 12 retired Go entry points) to pure-data dslV2 specs (334 -> 322).
+	if rep1.Summary.DistinctEntryPoints.Total < 322 {
+		t.Fatalf("expected >= 322 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
@@ -190,9 +197,6 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		// formatJSONBytesTwin (so READMEs linked declarative.go and the classifier saw the whole dispatcher).
 		if ep.Function == "(DeclarativeTwinMatch).formatJSONBytesTwin" || ep.Function == "(DeclarativeTwinMatch).formatTextTwin" {
 			t.Fatalf("entry point %s resolved to the root dispatcher %s", ep.ID, ep.Function)
-		}
-		if ep.ID == "jsonMode:ecfr_api_json" && (ep.Function != "wave2cLawFormatECFRJSON" || ep.File != "internal/extract/wave2c_law.go") {
-			t.Fatalf("ecfr_api_json resolved to %s in %s, want wave2cLawFormatECFRJSON in internal/extract/wave2c_law.go", ep.Function, ep.File)
 		}
 	}
 

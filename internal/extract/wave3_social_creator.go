@@ -3,7 +3,6 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	stdhtml "html"
 	"net/url"
 	"strconv"
@@ -323,26 +322,11 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 		return formatAdapterDSLV2CompanionJSON("product-hunt", trimmed, origURL)
 	case "threads_api_json":
 		return formatAdapterDSLV2CompanionJSON("threads-api", trimmed, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	obj, isObj := parsed.(map[string]any)
-	if !isObj || waveCommonIsJSONError(obj, &wave3SocialJSONErrOpts) {
-		return nil, false
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "nostr_relay_json":
-		doc, handled = wave3SocialFormatNostrJSON(obj, origURL)
+		// DSL v2 batch 37: commerce-social/nostr-relays is 100% pure-data dslV2 (NIP-11 metadata & NIP-01 frame envelopes).
+		return formatAdapterDSLV2CompanionJSON("nostr-relays", trimmed, origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3SocialFinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave3SocialCreatorJSONMode formats a Category T JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -868,214 +852,11 @@ func FormatNostrNIP01Frames(origURL, relayURL, subID, nip11Raw string, frames []
 	if nip11Obj != nil {
 		env["nip11"] = nip11Obj
 	}
-	doc, ok := wave3SocialFormatNostrJSON(env, origURL)
-	if !ok || doc == nil {
+	envBytes, err := json.Marshal(env)
+	if err != nil {
 		return nil, false
 	}
-	return sanitizeDeclarativeFormattedDocGo(doc)
-}
-
-func wave3SocialIsNIP11Object(m map[string]any) bool {
-	if m == nil {
-		return false
-	}
-	for _, k := range []string{"name", "description", "pubkey", "supported_nips", "software", "version", "limitation"} {
-		if v, ok := m[k]; ok && v != nil {
-			return true
-		}
-	}
-	return false
-}
-
-func wave3SocialFormatNostrJSON(obj map[string]any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	// Support BOTH plain NIP-11 relay metadata JSON AND Hub TS NIP-01 envelopes {relay, nip11, events[]}
-	var nip11 map[string]any
-	if sub, ok := obj["nip11"].(map[string]any); ok {
-		nip11 = sub
-	} else if wave3SocialIsNIP11Object(obj) {
-		nip11 = obj
-	}
-	rawEvents, _ := obj["events"].([]any)
-	relayRaw := wave3SocialPlain(obj["relay"], 200)
-
-	if nip11 == nil && len(rawEvents) == 0 {
-		return nil, false
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	relayName := wave3SocialPlain(nip11["name"], 160)
-	relayDesc := wave3SocialSanitizeUntrustedContent(jsonScalarToString(nip11["description"]), 800)
-	relayPubkey := wave3SocialPlain(nip11["pubkey"], 80)
-	relayContact := wave3SocialPlain(nip11["contact"], 160)
-	relaySoftware := wave3SocialPlain(nip11["software"], 160)
-	relayVersion := wave3SocialPlain(nip11["version"], 48)
-	if relaySoftware != "" && strings.HasPrefix(relaySoftware, "https://") {
-		wave3SocialAddLink(&links, seenLinks, relaySoftware, origURL)
-	}
-
-	var nipsList []string
-	if rawNips, ok := nip11["supported_nips"].([]any); ok {
-		for _, n := range rawNips {
-			if len(nipsList) >= 40 {
-				break
-			}
-			if s := wave3SocialPlain(n, 16); s != "" {
-				nipsList = append(nipsList, s)
-			}
-		}
-	}
-
-	var limSummary []string
-	if lim, ok := nip11["limitation"].(map[string]any); ok {
-		if mml := wave3SocialPlain(lim["max_message_length"], 24); mml != "" {
-			limSummary = append(limSummary, "max_message_length="+mml)
-		}
-		if ms := wave3SocialPlain(lim["max_subscriptions"], 24); ms != "" {
-			limSummary = append(limSummary, "max_subscriptions="+ms)
-		}
-		if ar, ok := lim["auth_required"].(bool); ok {
-			limSummary = append(limSummary, fmt.Sprintf("auth_required=%t", ar))
-		}
-		if pr, ok := lim["payment_required"].(bool); ok {
-			limSummary = append(limSummary, fmt.Sprintf("payment_required=%t", pr))
-		}
-	}
-
-	var hostLabel string
-	if u, err := url.Parse(origURL); err == nil && u.Hostname() != "" {
-		hostLabel = u.Hostname()
-	}
-	title := wave3SocialFirstNonEmpty(relayName, relayRaw, hostLabel, "Nostr Relay")
-
-	var bullets []string
-	if relayRaw != "" {
-		bullets = append(bullets, "- **Relay**: "+escapeDeclMarkdownBrackets(relayRaw))
-	}
-	if relaySoftware != "" {
-		sw := relaySoftware
-		if relayVersion != "" {
-			sw += " (" + relayVersion + ")"
-		}
-		bullets = append(bullets, "- **Software**: "+escapeDeclMarkdownBrackets(sw))
-	}
-	if len(nipsList) > 0 {
-		bullets = append(bullets, "- **Supported NIPs**: "+escapeDeclMarkdownBrackets(strings.Join(nipsList, ", ")))
-	}
-	if relayPubkey != "" {
-		bullets = append(bullets, "- **Pubkey**: "+escapeDeclMarkdownBrackets(relayPubkey))
-	}
-	if relayContact != "" {
-		bullets = append(bullets, "- **Contact**: "+escapeDeclMarkdownBrackets(relayContact))
-	}
-	if len(limSummary) > 0 {
-		bullets = append(bullets, "- **Limitations**: "+escapeDeclMarkdownBrackets(strings.Join(limSummary, ", ")))
-	}
-
-	var recs []map[string]any
-	var eventRows [][]string
-
-	if len(rawEvents) > 0 {
-		for _, rawEv := range rawEvents {
-			if len(recs) >= wave3SocialMaxNostrEvents {
-				break
-			}
-			ev, ok := rawEv.(map[string]any)
-			if !ok {
-				continue
-			}
-			evID := wave3SocialPlain(ev["id"], 64)
-			pubkey := wave3SocialPlain(ev["pubkey"], 64)
-			kindStr := wave3SocialPlain(ev["kind"], 16)
-			createdAt := ""
-			if ca, okCa := wave3SocialToInt(ev["created_at"]); okCa {
-				createdAt = wave3SocialFormatEpochUTC(ca)
-			}
-			content := wave3SocialSanitizeUntrustedContent(jsonScalarToString(ev["content"]), 600)
-			if evID == "" && pubkey == "" && content == "" {
-				continue
-			}
-			// Extract safe HTTPS URLs from NIP-01 tags (e.g. ["r", "https://..."])
-			if tags, ok := ev["tags"].([]any); ok {
-				for _, rawTag := range tags {
-					if arr, ok := rawTag.([]any); ok && len(arr) >= 2 {
-						tagKey := wave3SocialPlain(arr[0], 16)
-						if tagKey == "r" || tagKey == "url" {
-							if u := SanitizeSchemaHTTPSURL(jsonScalarToString(arr[1]), origURL); u != "" {
-								wave3SocialAddLink(&links, seenLinks, u, origURL)
-							}
-						}
-					}
-				}
-			}
-			rec := map[string]any{}
-			if evID != "" {
-				rec["id"] = evID
-			}
-			if pubkey != "" {
-				rec["pubkey"] = pubkey
-			}
-			if kindStr != "" {
-				rec["kind"] = kindStr
-			}
-			if createdAt != "" {
-				rec["createdAt"] = createdAt
-			}
-			if content != "" {
-				rec["content"] = content
-			}
-			recs = append(recs, rec)
-
-			shortPub := pubkey
-			if len(shortPub) > 12 {
-				shortPub = shortPub[:12] + "..."
-			}
-			eventRows = append(eventRows, []string{
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(kindStr), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(shortPub), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(createdAt), "-"),
-				wave3SocialFirstNonEmpty(wave3SocialTableCell(content, 160), "-"),
-			})
-		}
-	}
-
-	if len(recs) == 0 && nip11 != nil {
-		rec := map[string]any{"name": title}
-		if relaySoftware != "" {
-			rec["software"] = relaySoftware
-		}
-		if relayVersion != "" {
-			rec["version"] = relayVersion
-		}
-		if relayPubkey != "" {
-			rec["pubkey"] = relayPubkey
-		}
-		if len(nipsList) > 0 {
-			rec["supportedNips"] = nipsList
-		}
-		recs = append(recs, rec)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if relayDesc != "" {
-		blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(relayDesc))
-	}
-	if len(eventRows) > 0 {
-		blocks = append(blocks, "## Recent Nostr Events\n\n"+formatDeclarativeGFMTable([]string{"Kind", "Pubkey", "Created At", "Content"}, eventRows))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: sliceRunesMax(relayDesc, 260),
-		Author:      relayPubkey,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-	}, true
+	return formatAdapterDSLV2CompanionJSON("nostr-relays", envBytes, origURL)
 }
 
 // ── #398 Product Hunt GraphQL & HTML (`product_hunt_json` / `product_hunt_html`) ─────────────────

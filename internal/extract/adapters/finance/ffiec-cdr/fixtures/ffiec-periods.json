@@ -1,0 +1,20 @@
+{
+  "adapterId": "ffiec-cdr",
+  "mode": "twin",
+  "inputUrl": "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods",
+  "expectedFetchUrl": "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods",
+  "mockPayload": "[\"2026-09-30\",\"2026-06-30\",\"2026-03-31\"]",
+  "expectTitleIncludes": "FFIEC CDR Public Web Service",
+  "expectMarkdownIncludes": [
+    "Reporting Periods",
+    "2026-09-30",
+    "Total Items:"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-array",
+      "status": 404,
+      "payload": "[]"
+    }
+  ]
+}

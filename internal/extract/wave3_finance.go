@@ -2,7 +2,6 @@ package extract
 
 import (
 	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -211,6 +210,10 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 		// DSL v2 batch 36: finance/nasdaq-data-link is 100% pure-data dslV2 (`tupleRows` dataset & datatable variants).
 		return formatAdapterDSLV2CompanionJSONParams("nasdaq-data-link", trimmed, origURL, params)
 	}
+	if mode == "ffiec_cdr_json" {
+		// DSL v2 batch 37: finance/ffiec-cdr twin routes share one P35 pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSONParams("ffiec-cdr", trimmed, origURL, params)
+	}
 	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {
 		headProbe := trimmed
 		if len(headProbe) > 16_384 {
@@ -237,8 +240,6 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	switch mode {
 	case "sec_xbrl_frames_json":
 		doc, handled = wave3FinFormatSECXBRLFramesJSON(parsed, origURL)
-	case "ffiec_cdr_json":
-		doc, handled = wave3FinFormatFFIECCDRJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -267,11 +268,8 @@ func FormatWave3FinanceTextDoc(mode, rawBody string, params map[string]string, o
 	if len(rawBody) > wave3FinanceMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3FinanceMaxTextBytes)
 	}
-	doc, handled := wave3FinFormatFedH15CSV(rawBody, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
+	// DSL v2 batch 37: finance/fed-h15-datadownload CSV twin route uses pure-data dslV2 (`source.delimited` preamble headers).
+	return formatAdapterDSLV2DelimitedRouteParams("fed-h15-datadownload", rawBody, origURL, params)
 }
 
 // FormatWave3FinanceTextMode formats a Category S text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -465,242 +463,7 @@ func wave3FinIsValidDateToken(s string) bool {
 	return ok
 }
 
-// ── #387 Federal Reserve H.15 DataDownload (CSV + HTML) ──────────────────────────────────────────
-
-func wave3FinFormatFedH15CSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))
-	if trimmed == "" || trimmed[0] == '<' || trimmed[0] == '{' || trimmed[0] == '[' {
-		return nil, false
-	}
-	lowHead := trimmed
-	if len(lowHead) > 1024 {
-		lowHead = lowHead[:1024]
-	}
-	lowHeadLower := asciiLowerExtractString(lowHead)
-	if strings.Contains(lowHeadLower, "<html") || strings.Contains(lowHeadLower, "<!doctype") {
-		return nil, false
-	}
-
-	r := csv.NewReader(strings.NewReader(trimmed))
-	r.FieldsPerRecord = -1
-	r.LazyQuotes = true
-	records, err := r.ReadAll()
-	if err != nil || len(records) < 2 {
-		return nil, false
-	}
-
-	var seriesDescs []string
-	var units []string
-	var multipliers []string
-	var currencies []string
-	var uniqueIDs []string
-	var timeHeaders []string
-	dataStartIdx := -1
-	hasH15Meta := false
-
-	for idx, row := range records {
-		if len(row) == 0 {
-			continue
-		}
-		k := strings.TrimSpace(strings.TrimSuffix(row[0], ":"))
-		kl := strings.ToLower(k)
-		switch kl {
-		case "series description":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				seriesDescs = append(seriesDescs, SanitizeSchemaPlainField(v, 180))
-			}
-		case "unit":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				units = append(units, SanitizeSchemaPlainField(v, 60))
-			}
-		case "multiplier":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				multipliers = append(multipliers, SanitizeSchemaPlainField(v, 30))
-			}
-		case "currency":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				currencies = append(currencies, SanitizeSchemaPlainField(v, 30))
-			}
-		case "unique identifier":
-			hasH15Meta = true
-			for _, v := range row[1:] {
-				uniqueIDs = append(uniqueIDs, SanitizeSchemaPlainField(v, 80))
-			}
-		case "time period", "date":
-			if kl == "time period" {
-				hasH15Meta = true
-			}
-			for _, v := range row[1:] {
-				timeHeaders = append(timeHeaders, SanitizeSchemaPlainField(v, 80))
-			}
-			dataStartIdx = idx + 1
-		}
-		if dataStartIdx >= 0 {
-			break
-		}
-	}
-
-	if !hasH15Meta || dataStartIdx < 0 || dataStartIdx >= len(records) {
-		return nil, false
-	}
-
-	colNames := timeHeaders
-	if len(colNames) == 0 {
-		colNames = uniqueIDs
-	}
-	if len(colNames) == 0 {
-		colNames = seriesDescs
-	}
-	if len(colNames) == 0 {
-		return nil, false
-	}
-	if len(colNames) > 6 {
-		colNames = colNames[:6]
-	}
-
-	type obsRow struct {
-		date string
-		vals []string
-	}
-	var allObs []obsRow
-	for _, row := range records[dataStartIdx:] {
-		if len(row) < 2 {
-			continue
-		}
-		dt := strings.TrimSpace(row[0])
-		if !wave3FinIsValidDateToken(dt) {
-			continue
-		}
-		vals := make([]string, len(colNames))
-		hasVal := false
-		for ci := range colNames {
-			if ci+1 < len(row) {
-				v := SanitizeSchemaPlainField(row[ci+1], 40)
-				if v != "" {
-					vals[ci] = v
-					hasVal = true
-				}
-			}
-		}
-		if hasVal {
-			allObs = append(allObs, obsRow{date: dt, vals: vals})
-		}
-	}
-	if len(allObs) == 0 {
-		return nil, false
-	}
-
-	totalObs := len(allObs)
-	truncated := false
-	shownObs := allObs
-	if len(shownObs) > wave3FinanceMaxRecords {
-		// Keep the most recent 25 chronological observations.
-		shownObs = shownObs[len(shownObs)-wave3FinanceMaxRecords:]
-		truncated = true
-	}
-
-	title := "Federal Reserve H.15 Selected Interest Rates"
-	if len(seriesDescs) == 1 && seriesDescs[0] != "" {
-		title = "Federal Reserve H.15: " + seriesDescs[0]
-	} else if len(uniqueIDs) == 1 && uniqueIDs[0] != "" {
-		title = "Federal Reserve H.15: " + uniqueIDs[0]
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(escapeDeclMarkdownBrackets(title))
-	md.WriteString("\n\n")
-	if len(seriesDescs) > 0 {
-		var nonEmpty []string
-		for _, sd := range seriesDescs {
-			if sd != "" {
-				nonEmpty = append(nonEmpty, sd)
-			}
-		}
-		if len(nonEmpty) > 0 {
-			md.WriteString("- **Series:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(strings.Join(nonEmpty, "; ")))
-			md.WriteByte('\n')
-		}
-	}
-	if len(uniqueIDs) > 0 {
-		md.WriteString("- **Unique Identifier:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(strings.Join(uniqueIDs, ", ")))
-		md.WriteByte('\n')
-	}
-	if len(units) > 0 && units[0] != "" {
-		md.WriteString("- **Unit:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(units[0]))
-		if len(multipliers) > 0 && multipliers[0] != "" && multipliers[0] != "1" {
-			md.WriteString(" (x")
-			md.WriteString(escapeDeclMarkdownBrackets(multipliers[0]))
-			md.WriteByte(')')
-		}
-		md.WriteByte('\n')
-	}
-	if len(currencies) > 0 && currencies[0] != "" && !strings.EqualFold(currencies[0], "NA") {
-		md.WriteString("- **Currency:** ")
-		md.WriteString(escapeDeclMarkdownBrackets(currencies[0]))
-		md.WriteByte('\n')
-	}
-	md.WriteString(fmt.Sprintf("- **Observations:** %d (showing %d)\n\n", totalObs, len(shownObs)))
-
-	headers := append([]string{"Time Period"}, colNames...)
-	tblRows := make([][]string, 0, len(shownObs))
-	outRecords := make([]map[string]any, 0, len(shownObs))
-
-	for _, o := range shownObs {
-		rowCells := make([]string, 0, 1+len(colNames))
-		rowCells = append(rowCells, o.date)
-		rec := map[string]any{
-			"date": o.date,
-		}
-		for ci, cname := range colNames {
-			val := o.vals[ci]
-			rowCells = append(rowCells, val)
-			if len(colNames) == 1 {
-				rec["value"] = val
-				rec["series"] = cname
-			} else {
-				rec[cname] = val
-			}
-		}
-		if len(uniqueIDs) == 1 && uniqueIDs[0] != "" {
-			rec["uniqueId"] = uniqueIDs[0]
-		}
-		if len(units) == 1 && units[0] != "" {
-			rec["unit"] = units[0]
-		}
-		tblRows = append(tblRows, rowCells)
-		outRecords = append(outRecords, rec)
-	}
-
-	md.WriteString("## Observations\n\n")
-	md.WriteString(waveCommonBuildGFMTable(headers, tblRows))
-
-	doc := &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: fmt.Sprintf("Federal Reserve H.15 interest rate observations (%d records).", totalObs),
-		Markdown:    md.String(),
-		Records:     outRecords,
-		Total:       wave3FinIntPtr(totalObs),
-		Returned:    wave3FinIntPtr(len(outRecords)),
-	}
-	if origURL != "" {
-		if safe := wave3FinSafeHTTPSLink(origURL, ""); safe != "" {
-			doc.Links = []string{safe}
-		}
-	}
-	if truncated {
-		doc.Truncated = wave3FinBoolPtr(true)
-		doc.NextCursor = strconv.Itoa(len(outRecords))
-	}
-	return doc, true
-}
+// ── #387 Federal Reserve H.15 DataDownload (`fed_h15_csv` migrated to pure-data dslV2 in batch 37; HTML below) ──
 
 func wave3FinExtractFedH15HTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3FinanceMaxHTMLBytes)
@@ -1775,117 +1538,4 @@ func wave3FinExtractFFIECCDRHTML(rawHTML, baseURL, extractorID string) *Declarat
 		}
 	}
 	return res
-}
-
-func wave3FinFormatFFIECCDRJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		total := len(arr)
-		var records []map[string]any
-		var periodStrs []string
-		var tblRows [][]string
-		var tblHeaders []string
-
-		for i, item := range arr {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			switch tv := item.(type) {
-			case string:
-				p := SanitizeSchemaPlainField(tv, 40)
-				if p != "" {
-					periodStrs = append(periodStrs, p)
-					records = append(records, map[string]any{"reportingPeriod": p})
-				}
-			case map[string]any:
-				if len(tblHeaders) == 0 {
-					for _, k := range wave3FinSortedStringKeys(tv) {
-						if len(tblHeaders) < 6 {
-							tblHeaders = append(tblHeaders, k)
-						}
-					}
-				}
-				row := make([]string, len(tblHeaders))
-				rec := map[string]any{}
-				for ci, k := range tblHeaders {
-					v := wave3FinPlain(tv[k], 120)
-					row[ci] = v
-					if v != "" {
-						rec[k] = v
-					}
-				}
-				if len(rec) > 0 {
-					tblRows = append(tblRows, row)
-					records = append(records, rec)
-				}
-			}
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "FFIEC CDR Public Web Service"
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		md.WriteString(fmt.Sprintf("- **Total Items:** %d\n\n", total))
-		if len(periodStrs) > 0 {
-			md.WriteString("## Reporting Periods\n\n")
-			for _, p := range periodStrs {
-				md.WriteString("- ")
-				md.WriteString(escapeDeclMarkdownBrackets(p))
-				md.WriteByte('\n')
-			}
-		} else if len(tblRows) > 0 {
-			md.WriteString(waveCommonBuildGFMTable(tblHeaders, tblRows))
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.TrimSpace(md.String()),
-			Records:  records,
-			Total:    wave3FinIntPtr(total),
-			Returned: wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = strconv.Itoa(len(records))
-		}
-		return doc, true
-	}
-
-	if obj, isObj := parsed.(map[string]any); isObj {
-		keys := wave3FinSortedStringKeys(obj)
-		if len(keys) == 0 {
-			return nil, false
-		}
-		title := "FFIEC CDR Public Web Service Record"
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(title)
-		md.WriteString("\n\n")
-		rec := map[string]any{}
-		for _, k := range keys {
-			if val := wave3FinPlain(obj[k], 160); val != "" {
-				md.WriteString("- **")
-				md.WriteString(escapeDeclMarkdownBrackets(SanitizeSchemaPlainField(k, 60)))
-				md.WriteString(":** ")
-				md.WriteString(escapeDeclMarkdownBrackets(val))
-				md.WriteByte('\n')
-				rec[k] = val
-			}
-		}
-		if len(rec) == 0 {
-			return nil, false
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.TrimSpace(md.String()),
-			Records:  []map[string]any{rec},
-			Total:    wave3FinIntPtr(1),
-			Returned: wave3FinIntPtr(1),
-		}, true
-	}
-	return nil, false
 }

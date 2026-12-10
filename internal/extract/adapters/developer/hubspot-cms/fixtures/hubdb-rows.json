@@ -1,0 +1,25 @@
+{
+  "adapterId": "hubspot-cms",
+  "mode": "twin",
+  "inputUrl": "https://www.hubspot.com/_hcms/api/hubdb/v3/tables/12345/rows",
+  "expectedFetchUrl": "https://www.hubspot.com/_hcms/api/hubdb/v3/tables/12345/rows",
+  "mockPayload": "{\"total\":2,\"results\":[{\"id\":\"101\",\"name\":\"Starter Plan\",\"path\":\"starter-plan\",\"updatedAt\":1732838400000,\"values\":{\"tier\":{\"label\":\"Starter\",\"name\":\"starter\"},\"price\":\"$20/mo\",\"active\":true}},{\"id\":\"102\",\"path\":\"enterprise-plan\",\"createdAt\":\"2025-11-15T10:00:00Z\",\"values\":{\"tier\":{\"name\":\"enterprise\"},\"seats\":50}}]}",
+  "expectTitleIncludes": "HubSpot HubDB Table",
+  "expectMarkdownIncludes": [
+    "Starter Plan",
+    "enterprise-plan",
+    "tier: Starter"
+  ],
+  "negativeCases": [
+    {
+      "name": "status-error",
+      "status": 400,
+      "payload": "{\"status\":\"error\",\"message\":\"Table not found\"}"
+    },
+    {
+      "name": "empty-results",
+      "status": 404,
+      "payload": "{\"total\":0,\"results\":[]}"
+    }
+  ]
+}

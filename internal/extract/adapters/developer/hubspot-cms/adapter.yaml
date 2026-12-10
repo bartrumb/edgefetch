@@ -13,6 +13,136 @@ auth_mode: pub
 exampleUrls:
   - "https://www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-what-each-one-costs"
 
+# Was legacy/hubspot_hubdb_json (DSL v2 batch 37): shared P35 spec formatting HubDB v2/v3 rows with sorted dynamic values maps.
+dsl: 2
+dslV2:
+  source: { kind: json }
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+      - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: status, op: equals, value: error, ignoreCase: true }
+      - { field: results, op: lenEq, num: 0, fieldTypes: [ array ] }
+  collections:
+    rows:
+      arrayPaths: [ results, objects ]
+  vars:
+    slugTitle:
+      template: "{requestUrl}"
+      steps:
+        - { op: urlSlugTitle }
+        - { op: regex, mode: replace, pattern: '(?i)^rows$', to: "" }
+    docTitle:
+      coalesceVars: [ slugTitle ]
+      fallbackTemplate: "HubSpot HubDB Table"
+    totInt:
+      paths: [ total ]
+      pathTypes: [ number ]
+      steps: [ { op: toInt, mode: truncate } ]
+  emit:
+    titleTemplate: "{docTitle}"
+    sections:
+      - arrayPath: rows
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: rname
+        failIfEmptyRows: true
+        itemVars:
+          rid:
+            paths: [ id ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 64 } ]
+          rawName:
+            paths: [ name ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: trim } ]
+          rawPath:
+            paths: [ path ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: trim } ]
+          rname:
+            coalesceVars: [ rawName, rawPath, rid ]
+            steps: [ { op: plainField, maxChars: 200 } ]
+          rpath:
+            paths: [ path ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 160 } ]
+          updMs:
+            paths: [ updatedAt ]
+            pathTypes: [ number ]
+            steps:
+              - { op: when, when: { op: gt, num: 1000000000000 }, else: "" }
+              - { op: formatDate, date: { output: isoDateTime, epochUnit: ms } }
+          updIso:
+            paths: [ updatedAt ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
+          creMs:
+            paths: [ createdAt ]
+            pathTypes: [ number ]
+            steps:
+              - { op: when, when: { op: gt, num: 1000000000000 }, else: "" }
+              - { op: formatDate, date: { output: isoDateTime, epochUnit: ms } }
+          creIso:
+            paths: [ createdAt ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
+          updated:
+            coalesceVars: [ updMs, updIso, creMs, creIso ]
+          valSummary:
+            paths: [ values ]
+            eachEntries: true
+            limit: 8
+            join: "; "
+            eachVars:
+              ek: { paths: [ _key ] }
+              evScalar:
+                paths: [ _value ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: plainField, maxChars: 160 } ]
+              evObj:
+                paths: [ _value.label, _value.name ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: plainField, maxChars: 160 } ]
+              ev: { coalesceVars: [ evScalar, evObj ] }
+            each:
+              template: "{ek}: {ev}"
+              whenVars: [ ek, ev ]
+            steps: [ { op: plainField, maxChars: 180 } ]
+        columns:
+          - { header: ID, template: "{rid}" }
+          - { header: Name, template: "{rname}" }
+          - { header: Values, template: "{valSummary}" }
+          - { header: Updated, template: "{updated}" }
+        recordFields:
+          id: "{rid}"
+          name: "{rname}"
+          path: "{rpath}"
+          updatedAt: "{updated}"
+        recordTypes:
+          values:
+            type: map
+            path: values
+            maxItems: 8
+            valuePaths: [ "", label, name ]
+            steps: [ { op: plainField, maxChars: 160 } ]
+    pagination:
+      totalVar: totInt
+      totalFromCollection: true
+      cursorMode: offset
+
 routes:
   - match:
       exactSegments: true
@@ -31,8 +161,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/hubspot_hubdb_json
-    justification: "Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go."
 
   - match:
       exactSegments: true
@@ -51,8 +179,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/hubspot_hubdb_json
-    justification: "Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go."
 
 htmlRoutes:
   - id: hubspot-cms

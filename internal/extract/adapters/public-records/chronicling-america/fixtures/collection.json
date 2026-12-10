@@ -1,0 +1,12 @@
+{
+  "adapterId": "chronicling-america",
+  "mode": "twin",
+  "inputUrl": "https://www.loc.gov/collections/chronicling-america/",
+  "expectedFetchUrl": "https://www.loc.gov/collections/chronicling-america/?fo=json",
+  "mockPayload": "{\"title\":\"Chronicling America\",\"pagination\":{\"total\":15},\"results\":[{\"title\":\"New-York tribune. [volume]\",\"date\":\"1866-04-10\",\"id\":\"https://www.loc.gov/item/sn83030214/\",\"contributor\":[\"New York, N.Y.\"]}]}",
+  "expectTitleIncludes": "Chronicling America",
+  "expectMarkdownIncludes": [
+    "New-York tribune",
+    "1 of 15 items"
+  ]
+}

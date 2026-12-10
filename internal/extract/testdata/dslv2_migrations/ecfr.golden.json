@@ -1,0 +1,206 @@
+[
+  {
+    "fixture": "agencies.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Federal Agencies",
+      "markdown": "# eCFR Federal Agencies\n\n- **Returned**: 1 of 1\n\n## Agencies\n\n| Agency | Short Name | Slug |\n| --- | --- | --- |\n| Consumer Product Safety Commission | CPSC | consumer-product-safety-commission |",
+      "records": [
+        {
+          "name": "Consumer Product Safety Commission",
+          "shortName": "CPSC",
+          "slug": "consumer-product-safety-commission",
+          "source": "ecfr"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "current-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Search: Search results for title 16",
+      "markdown": "# eCFR Search: Search results for title 16\n\n- **Returned**: 1 of 1\n\n## Results\n\n| Citation | Heading | Effective | Excerpt |\n| --- | --- | --- | --- |\n| 16 CFR 1512.4 | § 1512.4 Mechanical requirements. | 2024-05-01 | Every **bicycle** shall meet brake and steering requirements. |",
+      "records": [
+        {
+          "citation": "16 CFR 1512.4",
+          "excerpt": "Every **bicycle** shall meet brake and steering requirements.",
+          "heading": "§ 1512.4 Mechanical requirements.",
+          "source": "ecfr",
+          "startsOn": "2024-05-01",
+          "type": "Section"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Ancestry: Part 1512",
+      "markdown": "# eCFR Ancestry: Part 1512\n\n## Hierarchy\n\n| Type | Identifier | Heading |\n| --- | --- | --- |\n| title | 16 | Title 16 — Commercial Practices |\n| chapter | II | Chapter II — Consumer Product Safety Commission |\n| part | 1512 | Part 1512 — Requirements for Bicycles |",
+      "records": [
+        {
+          "description": "Commercial Practices",
+          "identifier": "16",
+          "label": "Title 16",
+          "source": "ecfr",
+          "type": "title"
+        },
+        {
+          "description": "Consumer Product Safety Commission",
+          "identifier": "II",
+          "label": "Chapter II",
+          "source": "ecfr",
+          "type": "chapter"
+        },
+        {
+          "description": "Requirements for Bicycles",
+          "identifier": "1512",
+          "label": "Part 1512",
+          "source": "ecfr",
+          "type": "part"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-unblock-cross-origin",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Search: Search results for bicycle",
+      "markdown": "# eCFR Search: Search results for bicycle\n\n- **Returned**: 1 of 12\n\n## Results\n\n| Citation | Heading | Effective | Excerpt |\n| --- | --- | --- | --- |\n| 16 CFR 1512.4 | § 1512.4 Mechanical requirements. | 2024-05-01 | Every **bicycle** shall meet brake and steering requirements. |",
+      "records": [
+        {
+          "citation": "16 CFR 1512.4",
+          "excerpt": "Every **bicycle** shall meet brake and steering requirements.",
+          "heading": "§ 1512.4 Mechanical requirements.",
+          "source": "ecfr",
+          "startsOn": "2024-05-01",
+          "type": "Section"
+        }
+      ],
+      "total": 12,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "structure.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Title 16 — Commercial Practices",
+      "markdown": "# Title 16 — Commercial Practices\n\n- **Returned**: 3 of 3\n\n## Structure\n\n| Type | Identifier | Heading |\n| --- | --- | --- |\n| chapter | II | Consumer Product Safety Commission |\n| subchapter | C | Subchapter C |\n| part | 1512 | Requirements for Bicycles |",
+      "records": [
+        {
+          "description": "Consumer Product Safety Commission",
+          "identifier": "II",
+          "label": "Chapter II",
+          "source": "ecfr",
+          "type": "chapter"
+        },
+        {
+          "identifier": "C",
+          "label": "Subchapter C",
+          "source": "ecfr",
+          "type": "subchapter"
+        },
+        {
+          "description": "Requirements for Bicycles",
+          "identifier": "1512",
+          "label": "Part 1512",
+          "source": "ecfr",
+          "type": "part"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "titles.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Titles Index",
+      "markdown": "# eCFR Titles Index\n\n- **Returned**: 2 of 2\n\n## Titles\n\n| Title | Name | Latest Amended | Up To Date |\n| --- | --- | --- | --- |\n| 1 | General Provisions | 2025-01-15 | 2025-03-01 |\n| 2 | Grants and Agreements | - | - |",
+      "records": [
+        {
+          "latestAmendedOn": "2025-01-15",
+          "name": "General Provisions",
+          "number": "1",
+          "reserved": false,
+          "source": "ecfr",
+          "upToDateAsOf": "2025-03-01"
+        },
+        {
+          "name": "Grants and Agreements",
+          "number": "2",
+          "reserved": false,
+          "source": "ecfr"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "versions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Content Versions",
+      "markdown": "# eCFR Content Versions\n\n- **Returned**: 1 of 1\n\n## Versions\n\n| Date | Identifier | Section |\n| --- | --- | --- |\n| 2024-05-01 | 1512.4 | § 1512.4 Mechanical requirements. |",
+      "records": [
+        {
+          "date": "2024-05-01",
+          "identifier": "1512.4",
+          "name": "§ 1512.4 Mechanical requirements.",
+          "part": "1512",
+          "section": "1512.4",
+          "source": "ecfr"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

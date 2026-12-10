@@ -1,0 +1,80 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "[MDEV-30000] Optimize InnoDB adaptive hash index contention",
+      "description": "Reduce latch contention on multi-core ARM64 workloads.",
+      "author": "MariaDB Engineer",
+      "publishedTime": "2026-11-01",
+      "markdown": "# \\[MDEV-30000\\] Optimize InnoDB adaptive hash index contention\n\n- **Issue Key**: `MDEV-30000`\n- **Project**: MariaDB Server\n- **Type**: Bug\n- **Status**: Closed (Fixed)\n- **Priority**: Major\n- **Reporter**: MariaDB Engineer\n- **Created**: 2023-01-15\n- **Updated**: 2026-11-01\n\n## Description\n\nReduce latch contention on multi-core ARM64 workloads.\n\n## Comments\n\n| Date | Author | Comment |\n| --- | --- | --- |\n| 2026-11-01 | Reviewer | Merged into 11.4. |",
+      "links": [
+        "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"
+      ],
+      "records": [
+        {
+          "key": "MDEV-30000",
+          "project": "MariaDB Server",
+          "status": "Closed",
+          "summary": "Optimize InnoDB adaptive hash index contention",
+          "type": "Bug"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:login-wall-or-401",
+    "ok": false
+  },
+  {
+    "fixture": "jira-browse-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "[MDEV-30000] make mariadb-backup to force an innodb checkpoint",
+      "description": "Since ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint). One way to s",
+      "markdown": "# \\[MDEV-30000\\] make mariadb-backup to force an innodb checkpoint\n\n- **Issue Key**: `MDEV-30000`\n- **Type**: Bug\n- **Status**: Closed\n- **Priority**: Critical\n- **Resolution**: Fixed\n\n## Description\n\nSince ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint).\n\nOne way to solve it would be to let mariadb-backup to force an InnoDB checkpoint before a backup. There are many ways of doing it, innodb.page_cleaner test shows one of them, [marko](https://jira.mariadb.org/secure/ViewProfile.jspa?name=marko) knows more. Perhaps it should be optional, but, likely, enabled by default.\n\nAlternatively, InnoDB can force a checkpoint automatically when entering a certain backup stage."
+    }
+  },
+  {
+    "fixture": "jira-v3-adf.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "[JRASERVER-71500] Support OAuth 2.0 incoming mail",
+      "description": "Enable modern OAuth 2.0 authentication for IMAP mail handlers.",
+      "author": "Alice Reporter",
+      "publishedTime": "2025-06-15",
+      "markdown": "# \\[JRASERVER-71500\\] Support OAuth 2.0 incoming mail\n\n- **Issue Key**: `JRASERVER-71500`\n- **Project**: Jira Server and Data Center\n- **Type**: Suggestion\n- **Status**: Resolved (Done)\n- **Priority**: High\n- **Reporter**: Alice Reporter\n- **Assignee**: Bob Assignee\n- **Created**: 2024-02-10\n- **Updated**: 2025-06-15\n\n## Description\n\nEnable modern OAuth 2.0 authentication for IMAP mail handlers.\n\n## Comments\n\n| Date | Author | Comment |\n| --- | --- | --- |\n| 2025-06-15 | Bob Assignee | Shipped in LTS release. |",
+      "links": [
+        "https://jira.atlassian.com/rest/api/3/issue/JRASERVER-71500"
+      ],
+      "records": [
+        {
+          "key": "JRASERVER-71500",
+          "project": "Jira Server and Data Center",
+          "status": "Resolved",
+          "summary": "Support OAuth 2.0 incoming mail",
+          "type": "Suggestion"
+        }
+      ]
+    }
+  }
+]

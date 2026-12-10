@@ -1,0 +1,12 @@
+{
+  "adapterId": "ffiec-cdr",
+  "mode": "twin",
+  "inputUrl": "https://ffieccdr.azure-api.us/public/v1/RetrieveFilers",
+  "expectedFetchUrl": "https://ffieccdr.azure-api.us/public/v1/RetrieveFilers",
+  "mockPayload": "[{\"idRssd\":480228,\"name\":\"JPMORGAN CHASE BANK, NATIONAL ASSOCIATION\",\"state\":\"OH\",\"city\":\"COLUMBUS\"},{\"idRssd\":852218,\"name\":\"BANK OF AMERICA, NATIONAL ASSOCIATION\",\"state\":\"NC\",\"city\":\"CHARLOTTE\"}]",
+  "expectTitleIncludes": "FFIEC CDR Public Web Service",
+  "expectMarkdownIncludes": [
+    "JPMORGAN CHASE BANK",
+    "BANK OF AMERICA"
+  ]
+}

@@ -1151,6 +1151,20 @@ func ApplyFilter(items []map[string]any, flt *FilterSpec, params map[string]stri
 	return filtered
 }
 
+// ApplyStopWhere truncates items strictly before the first element matching cond (`maxItems <= 2000`).
+func ApplyStopWhere(items []map[string]any, cond *ConditionSpec, varLookup func(string) string) []map[string]any {
+	if cond == nil || len(items) == 0 {
+		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	for i, it := range items[:capLen] {
+		if EvalCondition(*cond, it, it, varLookup) {
+			return items[:i]
+		}
+	}
+	return items[:capLen]
+}
+
 // ApplyDedupeBy deduplicates and merges items by `KeyPaths` (`#7`, `maxItems <= 2000`).
 func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 	if len(items) == 0 {
@@ -1783,6 +1797,9 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 	if len(cp.Concat) > 0 {
 		rawArr = appendConcatRows(rawArr, rootObj, cp.Concat)
 	}
+	if cp.StopWhere != nil {
+		rawArr = ApplyStopWhere(rawArr, cp.StopWhere, varLookup)
+	}
 	if cp.Filter != nil {
 		rawArr = ApplyFilter(rawArr, cp.Filter, params, varLookup)
 	}
@@ -1799,7 +1816,11 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 		rawArr = ApplyPinFirst(rawArr, rootObj, cp.PinFirst, varLookup)
 	}
 	if cp.Limit > 0 && len(rawArr) > cp.Limit {
-		rawArr = rawArr[:cp.Limit]
+		if cp.KeepLast {
+			rawArr = rawArr[len(rawArr)-cp.Limit:]
+		} else {
+			rawArr = rawArr[:cp.Limit]
+		}
 	}
 	return rawArr, tupleCols
 }
@@ -1812,6 +1833,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		switch st.Op {
 		case "parseJson":
 			cur = ParseEmbeddedJSON(ScalarToString(cur), st.MaxBytes, st.MaxDepth)
+
+		case "treeText":
+			cur = evalTreeText(cur, st)
 
 		case "path":
 			cur = GetByDotPath(cur, st.Path)
@@ -2061,7 +2085,7 @@ func varStepsTakeRawValue(spec VarSpec) bool {
 		return false
 	}
 	switch op := spec.Steps[0].Op; op {
-	case "parseJson", "count", "sum", "path":
+	case "parseJson", "count", "sum", "path", "treeText":
 		return true
 	default:
 		return IsAggregateOp(op) && spec.Each == nil
@@ -2544,6 +2568,9 @@ func evalStage2Var(
 					continue
 				}
 				if varStepsTakeRawValue(spec) {
+					if spec.Steps[0].Op == "treeText" && evalTreeText(raw, spec.Steps[0]) == "" {
+						continue
+					}
 					rawSelected = raw
 					hasRawSelected = true
 					break

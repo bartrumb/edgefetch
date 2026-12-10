@@ -104,6 +104,8 @@ func TestDSLV2ScalarOpsSchemaAndCompilerAgree(t *testing.T) {
 		"joinNonEmptyValues": dsl.MaxJoinNonEmptyValues,
 		"argBytes":           dsl.MaxScalarArgBytes,
 		"sepBytes":           dsl.MaxScalarSepBytes,
+		"treeTextDepth":      dsl.MaxTreeTextDepth,
+		"treeTextKeyBytes":   dsl.MaxTreeTextKeyBytes,
 	}
 	block := regexp.MustCompile(`DSL_V2_SCALAR_LIMITS = \{([^}]*)\}`).FindSubmatch(src)
 	if block == nil {

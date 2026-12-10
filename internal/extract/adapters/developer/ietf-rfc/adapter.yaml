@@ -3,6 +3,7 @@
 id: ietf-rfc
 name: "IETF Datatracker & RFC Editor"
 category: developer
+dsl: 2
 description: "Strips ASCII RFC running page headers/footers ([Page N]) and promotes numbered section headings to Markdown headings."
 domains:
   - datatracker.ietf.org
@@ -32,10 +33,10 @@ routes:
       kind: text
       accept: text/html
       maxBytes: 4194304
-    uses: legacy/html_document
-    justification: "Runs full-document main-content HTML extraction with ietf_rfc cleanPreset post-processing on twin .html responses."
-    params:
-      titleTemplate: RFC {rfcId}
+    # Was legacy/html_document (DSL v2 batch 37): full-document Readability/GFM HTML twin extraction.
+    dslV2:
+      source: { kind: html, html: { cleanPreset: html_document } }
+      emit: { titleTemplate: "RFC {rfcId}" }
 
 htmlRoutes:
   - match:

@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hydranty",
+      "markdown": "# Hydranty\n\n- **Total Placemarks**: 1\n\n## Placemarks\n\n| Name | Folder | Coordinates | Details |\n| --- | --- | --- | --- |\n| 1. Sportowa - stadion | Warstwa bez nazwy | 53.15248, 15.43468 | Tabliczka: + TYP: 80 |",
+      "links": [
+        "https://lh3.googleusercontent.com/sample"
+      ],
+      "records": [
+        {
+          "description": "Tabliczka: + TYP: 80",
+          "folder": "Warstwa bez nazwy",
+          "lat": 53.152478,
+          "lng": 15.434675,
+          "name": "1. Sportowa - stadion"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

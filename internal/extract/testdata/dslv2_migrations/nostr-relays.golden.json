@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "nos.lol",
+      "description": "A public Nostr relay running strfry.",
+      "author": "f86e7c5a1f0b1234567890abcdef1234567890abcdef1234567890abcdef1234",
+      "markdown": "# nos.lol\n\n- **Relay**: https://nos.lol/\n- **Software**: https://github.com/hoytech/strfry (1.0.0)\n- **Supported NIPs**: 1, 2, 4, 9, 11, 12, 15, 16, 20, 22, 28, 33, 40\n- **Pubkey**: f86e7c5a1f0b1234567890abcdef1234567890abcdef1234567890abcdef1234\n- **Contact**: mailto:admin@nos.lol\n- **Limitations**: max_message_length=65536, max_subscriptions=20, auth_required=false, payment_required=false\n\nA public Nostr relay running strfry.\n\n## Recent Nostr Events\n\n| Kind | Pubkey | Created At | Content |\n| --- | --- | --- | --- |\n| 1 | 111122223333... | 2024-11-29T00:00:00Z | Hello Nostr! alert(1) Testing bounded NIP-01 REQ extraction. |",
+      "links": [
+        "https://github.com/hoytech/strfry",
+        "https://nos.lol/"
+      ],
+      "records": [
+        {
+          "content": "Hello Nostr! alert(1) Testing bounded NIP-01 REQ extraction.",
+          "createdAt": "2024-11-29T00:00:00Z",
+          "id": "aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff66667777888899990000",
+          "kind": "1",
+          "pubkey": "1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-nip11-object",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell-njump",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:njump-not-found-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "fiatjaf",
+      "description": "https://forum.fiatjaf.com/",
+      "author": "npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6 fiatjaf",
+      "markdown": "# fiatjaf\n\n- **Author**: npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6 fiatjaf\n\nhttps://forum.fiatjaf.com/",
+      "records": [
+        {
+          "author": "npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6 fiatjaf",
+          "content": "https://forum.fiatjaf.com/",
+          "title": "fiatjaf"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "nip11-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Damus Relay",
+      "description": "Public Nostr relay operated by Damus.",
+      "author": "abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234",
+      "markdown": "# Damus Relay\n\n- **Software**: https://github.com/scsibug/nostr-rs-relay (0.8.13)\n- **Supported NIPs**: 1, 4, 9, 11, 42\n- **Pubkey**: abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234\n- **Contact**: mailto:ops@damus.io\n- **Limitations**: max_message_length=131072, auth_required=false, payment_required=true\n\nPublic Nostr relay operated by Damus.",
+      "links": [
+        "https://github.com/scsibug/nostr-rs-relay"
+      ],
+      "records": [
+        {
+          "name": "Damus Relay",
+          "pubkey": "abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234",
+          "software": "https://github.com/scsibug/nostr-rs-relay",
+          "supportedNips": [
+            "1",
+            "4",
+            "9",
+            "11",
+            "42"
+          ],
+          "version": "0.8.13"
+        }
+      ],
+      "returned": 1
+    }
+  }
+]

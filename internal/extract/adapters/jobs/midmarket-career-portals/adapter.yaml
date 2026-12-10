@@ -14,6 +14,54 @@ universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5"
+dsl: 2
+dslV2:
+  guard:
+    rejectWhen:
+      - { field: error, op: exists }
+      - { field: message, op: matches, ignoreCase: true, value: 'does not exist|unavailable' }
+  source:
+    kind: json
+    json: { wrapRootArrayAs: jobs }
+  collections:
+    all: { arrayPaths: [ jobs, data, results, postings, items ] }
+    rows: { arrayPath: all, limit: 25 }
+  vars:
+    metaTotal: { paths: [ total ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+    itemCount: { paths: [ all ], steps: [ { op: count } ] }
+    total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
+  emit:
+    titleTemplate: "Paycom Open Positions ({total} total)"
+    sections:
+      - arrayPath: rows
+        requireItemVar: title
+        failIfEmptyRows: true
+        collectLinkVars: [ url ]
+        itemVars:
+          rawTitle: { paths: [ title, jobTitle, name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
+          noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+          normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+          title:
+            template: "{noSfx}"
+            steps:
+              - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+              - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
+                op: when
+                else: ""
+          dept: { paths: [ department, category ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
+          loc: { paths: [ location, city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          url: { paths: [ url, applyUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+        columns:
+          - { header: Title, template: "{title}" }
+          - { header: Department, template: "{dept}" }
+          - { header: Location, template: "{loc}" }
+          - { header: URL, template: "{url}" }
+        recordFields:
+          title: "{title}"
+          department: "{dept}"
+          location: "{loc}"
+          url: "{url}"
+    pagination: { totalVar: total, cursorMode: offset }
 
 routes:
   - match:
@@ -31,54 +79,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/paycom_json: a root array, or the first non-empty jobs / data / results / postings / items array.
-    dslV2:
-      guard:
-        rejectWhen:
-          - { field: error, op: exists }
-          - { field: message, op: matches, ignoreCase: true, value: 'does not exist|unavailable' }
-      source:
-        kind: json
-        json: { wrapRootArrayAs: jobs }
-      collections:
-        all: { arrayPaths: [ jobs, data, results, postings, items ] }
-        rows: { arrayPath: all, limit: 25 }
-      vars:
-        metaTotal: { paths: [ total ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
-        itemCount: { paths: [ all ], steps: [ { op: count } ] }
-        total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
-      emit:
-        titleTemplate: "Paycom Open Positions ({total} total)"
-        sections:
-          - arrayPath: rows
-            requireItemVar: title
-            failIfEmptyRows: true
-            collectLinkVars: [ url ]
-            itemVars:
-              rawTitle: { paths: [ title, jobTitle, name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
-              noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-              normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-              title:
-                template: "{noSfx}"
-                steps:
-                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
-                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
-                    op: when
-                    else: ""
-              dept: { paths: [ department, category ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
-              loc: { paths: [ location, city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              url: { paths: [ url, applyUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-            columns:
-              - { header: Title, template: "{title}" }
-              - { header: Department, template: "{dept}" }
-              - { header: Location, template: "{loc}" }
-              - { header: URL, template: "{url}" }
-            recordFields:
-              title: "{title}"
-              department: "{dept}"
-              location: "{loc}"
-              url: "{url}"
-        pagination: { totalVar: total, cursorMode: offset }
 
   - match:
       hostSubdomain:
@@ -95,54 +95,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/paycom_json: a root array, or the first non-empty jobs / data / results / postings / items array.
-    dslV2:
-      guard:
-        rejectWhen:
-          - { field: error, op: exists }
-          - { field: message, op: matches, ignoreCase: true, value: 'does not exist|unavailable' }
-      source:
-        kind: json
-        json: { wrapRootArrayAs: jobs }
-      collections:
-        all: { arrayPaths: [ jobs, data, results, postings, items ] }
-        rows: { arrayPath: all, limit: 25 }
-      vars:
-        metaTotal: { paths: [ total ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
-        itemCount: { paths: [ all ], steps: [ { op: count } ] }
-        total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
-      emit:
-        titleTemplate: "Paycom Open Positions ({total} total)"
-        sections:
-          - arrayPath: rows
-            requireItemVar: title
-            failIfEmptyRows: true
-            collectLinkVars: [ url ]
-            itemVars:
-              rawTitle: { paths: [ title, jobTitle, name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
-              noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-              normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-              title:
-                template: "{noSfx}"
-                steps:
-                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
-                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
-                    op: when
-                    else: ""
-              dept: { paths: [ department, category ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
-              loc: { paths: [ location, city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              url: { paths: [ url, applyUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-            columns:
-              - { header: Title, template: "{title}" }
-              - { header: Department, template: "{dept}" }
-              - { header: Location, template: "{loc}" }
-              - { header: URL, template: "{url}" }
-            recordFields:
-              title: "{title}"
-              department: "{dept}"
-              location: "{loc}"
-              url: "{url}"
-        pagination: { totalVar: total, cursorMode: offset }
 
   - match:
       hosts:

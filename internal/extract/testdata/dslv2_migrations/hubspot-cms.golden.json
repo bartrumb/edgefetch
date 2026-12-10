@@ -1,0 +1,101 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Content Hub CMS",
+      "description": "Build and manage content pages with HubSpot CMS and HubDB.",
+      "markdown": "# Content Hub CMS\n\n# Content Hub CMS\n\nCreate dynamic data-driven pages powered by HubDB tables and serverless functions."
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-page-id-zero",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "hubdb-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HubSpot HubDB Table",
+      "markdown": "# HubSpot HubDB Table\n\n| ID | Name | Values | Updated |\n| --- | --- | --- | --- |\n| 101 | Starter Plan | active: true; price: $20/mo; tier: Starter | 2024-11-29T00:00:00Z |\n| 102 | enterprise-plan | seats: 50; tier: enterprise | 2025-11-15T10:00:00Z |",
+      "records": [
+        {
+          "id": "101",
+          "name": "Starter Plan",
+          "path": "starter-plan",
+          "updatedAt": "2024-11-29T00:00:00Z",
+          "values": {
+            "active": "true",
+            "price": "$20/mo",
+            "tier": "Starter"
+          }
+        },
+        {
+          "id": "102",
+          "name": "enterprise-plan",
+          "path": "enterprise-plan",
+          "updatedAt": "2025-11-15T10:00:00Z",
+          "values": {
+            "seats": "50",
+            "tier": "enterprise"
+          }
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "hubdb-rows.json",
+    "case": "negative:status-error",
+    "ok": false
+  },
+  {
+    "fixture": "hubdb-rows.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "hubdb-v2-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HubSpot HubDB Table",
+      "markdown": "# HubSpot HubDB Table\n\n| ID | Name | Values | Updated |\n| --- | --- | --- | --- |\n| 101 | Starter Plan | price: $20/mo; tier: Starter | 2024-11-29T00:00:00Z |",
+      "records": [
+        {
+          "id": "101",
+          "name": "Starter Plan",
+          "path": "starter-plan",
+          "updatedAt": "2024-11-29T00:00:00Z",
+          "values": {
+            "price": "$20/mo",
+            "tier": "Starter"
+          }
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

@@ -12,6 +12,43 @@ exampleUrls:
   - "https://endoflife.date/api/python.json"
   - "https://endoflife.date/api/v1/products/python/"
   - "https://endoflife.date/python"
+dslV2:
+  guard: { rejectJsonError: true, requireVars: [ label ] }
+  source: { kind: json }
+  vars:
+    name: { paths: [ result.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+    labelRaw: { paths: [ result.label ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+    label: { coalesceVars: [ labelRaw, name ] }
+    cat: { paths: [ result.category ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+    link: { paths: [ result.link ], requireHttps: true }
+  emit:
+    titleTemplate: "{label} Lifecycle (endoflife.date)"
+    bullets:
+      - { label: Product, template: "`{name}`", whenVar: name }
+      - { label: Category, template: "{cat}", whenVar: cat }
+    sections:
+      - arrayPath: result.releases
+        limit: 25
+        requireItemVar: cycle
+        failIfEmptyRows: true
+        itemVars:
+          cycle: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+          rel: { paths: [ releaseDate ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+          eolFrom: { paths: [ eolFrom ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+          latestV: { paths: [ latest.name ], steps: [ { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+          latestP: { paths: [ latest.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+          latest: { coalesceVars: [ latestV, latestP ] }
+          lts: { paths: [ isLts ], steps: [ { op: lookup, map: { "true": LTS }, default: "-" } ] }
+        columns:
+          - { header: Cycle, template: "{cycle}" }
+          - { header: Release Date, template: "{rel}" }
+          - { header: EOL From, template: "{eolFrom}" }
+          - { header: Latest, template: "{latest}" }
+          - { header: LTS, template: "{lts}" }
+        keepEmptyRecordFields: true
+        recordFields: { cycle: "{cycle}", releaseDate: "{rel}", eolFrom: "{eolFrom}", latest: "{latest}" }
+    linksVars: [ link ]
+    pagination: { totalPath: result.releases, totalOnly: true }
 
 routes:
   - match:
@@ -23,43 +60,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ label ] }
-      source: { kind: json }
-      vars:
-        name: { paths: [ result.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
-        labelRaw: { paths: [ result.label ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
-        label: { coalesceVars: [ labelRaw, name ] }
-        cat: { paths: [ result.category ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
-        link: { paths: [ result.link ], requireHttps: true }
-      emit:
-        titleTemplate: "{label} Lifecycle (endoflife.date)"
-        bullets:
-          - { label: Product, template: "`{name}`", whenVar: name }
-          - { label: Category, template: "{cat}", whenVar: cat }
-        sections:
-          - arrayPath: result.releases
-            limit: 25
-            requireItemVar: cycle
-            failIfEmptyRows: true
-            itemVars:
-              cycle: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
-              rel: { paths: [ releaseDate ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
-              eolFrom: { paths: [ eolFrom ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
-              latestV: { paths: [ latest.name ], steps: [ { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
-              latestP: { paths: [ latest.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
-              latest: { coalesceVars: [ latestV, latestP ] }
-              lts: { paths: [ isLts ], steps: [ { op: lookup, map: { "true": LTS }, default: "-" } ] }
-            columns:
-              - { header: Cycle, template: "{cycle}" }
-              - { header: Release Date, template: "{rel}" }
-              - { header: EOL From, template: "{eolFrom}" }
-              - { header: Latest, template: "{latest}" }
-              - { header: LTS, template: "{lts}" }
-            keepEmptyRecordFields: true
-            recordFields: { cycle: "{cycle}", releaseDate: "{rel}", eolFrom: "{eolFrom}", latest: "{latest}" }
-        linksVars: [ link ]
-        pagination: { totalPath: result.releases, totalOnly: true }
 
   - match:
       hosts:
@@ -132,43 +132,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ label ] }
-      source: { kind: json }
-      vars:
-        name: { paths: [ result.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
-        labelRaw: { paths: [ result.label ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
-        label: { coalesceVars: [ labelRaw, name ] }
-        cat: { paths: [ result.category ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
-        link: { paths: [ result.link ], requireHttps: true }
-      emit:
-        titleTemplate: "{label} Lifecycle (endoflife.date)"
-        bullets:
-          - { label: Product, template: "`{name}`", whenVar: name }
-          - { label: Category, template: "{cat}", whenVar: cat }
-        sections:
-          - arrayPath: result.releases
-            limit: 25
-            requireItemVar: cycle
-            failIfEmptyRows: true
-            itemVars:
-              cycle: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
-              rel: { paths: [ releaseDate ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
-              eolFrom: { paths: [ eolFrom ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
-              latestV: { paths: [ latest.name ], steps: [ { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
-              latestP: { paths: [ latest.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
-              latest: { coalesceVars: [ latestV, latestP ] }
-              lts: { paths: [ isLts ], steps: [ { op: lookup, map: { "true": LTS }, default: "-" } ] }
-            columns:
-              - { header: Cycle, template: "{cycle}" }
-              - { header: Release Date, template: "{rel}" }
-              - { header: EOL From, template: "{eolFrom}" }
-              - { header: Latest, template: "{latest}" }
-              - { header: LTS, template: "{lts}" }
-            keepEmptyRecordFields: true
-            recordFields: { cycle: "{cycle}", releaseDate: "{rel}", eolFrom: "{eolFrom}", latest: "{latest}" }
-        linksVars: [ link ]
-        pagination: { totalPath: result.releases, totalOnly: true }
 
 htmlRoutes:
   - id: endoflife-date

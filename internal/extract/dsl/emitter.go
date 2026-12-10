@@ -79,7 +79,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	case "json", "":
 		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, opts, vc)
 	case "html":
-		s1, ok = readHTMLSource(input, spec.Source.HTML, opts, vc)
+		s1, ok = readHTMLSourceWithEmit(input, spec.Source.HTML, spec.Emit, opts, vc)
 		if ok && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.doc != nil && !vc.hasDoc {
 			vc.hasDoc = true
 			vc.doc = s1.htmlCtx.doc
@@ -132,7 +132,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if ord, has := s1.fragOrderedKeys[relPath]; has {
 			return ord
 		}
-		if len(s1.delimitedColOrder) > 0 && isDirectArrayElemPath(relPath, s1.delimitedInto) {
+		if len(s1.delimitedColOrder) > 0 {
 			if obj, okObj := GetByDotPath(rootObj, relPath).(map[string]any); okObj && len(obj) > 0 {
 				ord := make([]string, 0, len(obj))
 				for _, k := range s1.delimitedColOrder {
@@ -2545,6 +2545,10 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 				} else {
 					delete(rec, k)
 				}
+			case map[string]any:
+				if !sanitizeRecordObject(tv) {
+					delete(rec, k)
+				}
 			}
 		}
 	}
@@ -2762,22 +2766,6 @@ func enforceMultilineRecordStringInvariants(s string) string {
 	clean = multilineRecordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.TrimSpace(clean)
-}
-
-func isDirectArrayElemPath(relPath, arrayName string) bool {
-	if arrayName == "" || len(relPath) <= len(arrayName)+1 {
-		return false
-	}
-	if !strings.HasPrefix(relPath, arrayName) || relPath[len(arrayName)] != '.' {
-		return false
-	}
-	rest := relPath[len(arrayName)+1:]
-	for i := 0; i < len(rest); i++ {
-		if rest[i] < '0' || rest[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 func formatItemTemplateLine(listStyle, indent string, ordinal int, rendered string) string {

@@ -11,6 +11,102 @@ strict_robots: true
 exampleUrls:
   - "https://apps.irs.gov/app/eos/allSearch?ein=521693387"
   - "https://apps.irs.gov/app/eos/details/521693387"
+dsl: 2
+dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+      # Legacy rejects error envelopes even when data keys are also present.
+      rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+    source: { kind: json }
+    emit:
+      titleTemplate: "IRS Tax Exempt Organization Search (TEOS)"
+      bullets:
+        - { label: Returned, template: "{_returned} of {_total}" }
+      pagination: { totalVar: rawTotal }
+    section:
+      heading: Organizations
+      limit: 25
+      requireItemVar: hasKey
+      failIfEmptyRows: true
+      itemVars:
+        # XX-XXXXXXX when the EIN has 9 digits (optional dash), else the plain value.
+        ein: { paths: [ ein ], steps: [ { op: stripTags }, { op: trim }, { op: regex, mode: replace, pattern: '^(\d{2})-?(\d{7})$', to: "$1-$2" } ], sliceMax: 24, markdownFormatted: true }
+        nameA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+        nameB: { paths: [ organizationName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+        name: { coalesceVars: [ nameA, nameB ] }
+        hasKey: { coalesceVars: [ ein, name ] }
+        city: { paths: [ city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+        state: { paths: [ state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+        loc: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{state}" ], sep: ", " } ], markdownFormatted: true }
+        dedA: { paths: [ deductibilityStatus ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+        dedB: { paths: [ deductibility ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+        deduct: { coalesceVars: [ dedA, dedB ], markdownFormatted: true }
+      columns:
+        - { header: EIN, template: "{ein}" }
+        - { header: Organization, template: "{name}" }
+        - { header: Location, template: "{loc}" }
+        - { header: Deductibility, template: "{deduct}" }
+      recordFields:
+        source: irs-teos
+        ein: "{ein}"
+        name: "{name}"
+        city: "{city}"
+        state: "{state}"
+        deductibilityStatus: "{deduct}"
+  # Legacy reads the first of organizations / items / results / data that is an array; an empty one rejects.
+  variants:
+    - when: { isArray: organizations }
+      extract:
+        vars: { rawTotal: { lenOf: organizations } }
+        collections: { kept: { arrayPath: organizations, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
+        emit: { sections: [ { arrayPath: kept } ] }
+    - when: { isArray: items }
+      extract:
+        vars: { rawTotal: { lenOf: items } }
+        collections: { kept: { arrayPath: items, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
+        emit: { sections: [ { arrayPath: kept } ] }
+    - when: { isArray: results }
+      extract:
+        vars: { rawTotal: { lenOf: results } }
+        collections: { kept: { arrayPath: results, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
+        emit: { sections: [ { arrayPath: kept } ] }
+    - when: { isArray: data }
+      extract:
+        vars: { rawTotal: { lenOf: data } }
+        collections: { kept: { arrayPath: data, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
+        emit: { sections: [ { arrayPath: kept } ] }
+    # Canonical `{ id, title, summary, updatedAt }` record summary.
+    - when: { hasPath: id }
+      extract:
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+          requireVars: [ id, title ]
+        vars:
+          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+          summaryDesc: { template: "{summary}", sliceMax: 280 }
+          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: summaryDesc
+          publishedTimeVar: updatedAt
+          bullets:
+            - { label: Record ID, template: "`{id}`" }
+            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+          bodyVar: summary
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: irs-teos
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
 
 routes:
   - match:
@@ -23,101 +119,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      defaults:
-        guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-        source: { kind: json }
-        emit:
-          titleTemplate: "IRS Tax Exempt Organization Search (TEOS)"
-          bullets:
-            - { label: Returned, template: "{_returned} of {_total}" }
-          pagination: { totalVar: rawTotal }
-        section:
-          heading: Organizations
-          limit: 25
-          requireItemVar: hasKey
-          failIfEmptyRows: true
-          itemVars:
-            # XX-XXXXXXX when the EIN has 9 digits (optional dash), else the plain value.
-            ein: { paths: [ ein ], steps: [ { op: stripTags }, { op: trim }, { op: regex, mode: replace, pattern: '^(\d{2})-?(\d{7})$', to: "$1-$2" } ], sliceMax: 24, markdownFormatted: true }
-            nameA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-            nameB: { paths: [ organizationName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-            name: { coalesceVars: [ nameA, nameB ] }
-            hasKey: { coalesceVars: [ ein, name ] }
-            city: { paths: [ city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-            state: { paths: [ state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-            loc: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{state}" ], sep: ", " } ], markdownFormatted: true }
-            dedA: { paths: [ deductibilityStatus ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-            dedB: { paths: [ deductibility ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-            deduct: { coalesceVars: [ dedA, dedB ], markdownFormatted: true }
-          columns:
-            - { header: EIN, template: "{ein}" }
-            - { header: Organization, template: "{name}" }
-            - { header: Location, template: "{loc}" }
-            - { header: Deductibility, template: "{deduct}" }
-          recordFields:
-            source: irs-teos
-            ein: "{ein}"
-            name: "{name}"
-            city: "{city}"
-            state: "{state}"
-            deductibilityStatus: "{deduct}"
-      # Legacy reads the first of organizations / items / results / data that is an array; an empty one rejects.
-      variants:
-        - when: { isArray: organizations }
-          extract:
-            vars: { rawTotal: { lenOf: organizations } }
-            collections: { kept: { arrayPath: organizations, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { isArray: items }
-          extract:
-            vars: { rawTotal: { lenOf: items } }
-            collections: { kept: { arrayPath: items, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { isArray: results }
-          extract:
-            vars: { rawTotal: { lenOf: results } }
-            collections: { kept: { arrayPath: results, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { isArray: data }
-          extract:
-            vars: { rawTotal: { lenOf: data } }
-            collections: { kept: { arrayPath: data, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when: { hasPath: id }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - { label: Record ID, template: "`{id}`" }
-                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: irs-teos
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -137,101 +138,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      defaults:
-        guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-        source: { kind: json }
-        emit:
-          titleTemplate: "IRS Tax Exempt Organization Search (TEOS)"
-          bullets:
-            - { label: Returned, template: "{_returned} of {_total}" }
-          pagination: { totalVar: rawTotal }
-        section:
-          heading: Organizations
-          limit: 25
-          requireItemVar: hasKey
-          failIfEmptyRows: true
-          itemVars:
-            # XX-XXXXXXX when the EIN has 9 digits (optional dash), else the plain value.
-            ein: { paths: [ ein ], steps: [ { op: stripTags }, { op: trim }, { op: regex, mode: replace, pattern: '^(\d{2})-?(\d{7})$', to: "$1-$2" } ], sliceMax: 24, markdownFormatted: true }
-            nameA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-            nameB: { paths: [ organizationName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-            name: { coalesceVars: [ nameA, nameB ] }
-            hasKey: { coalesceVars: [ ein, name ] }
-            city: { paths: [ city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-            state: { paths: [ state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-            loc: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{state}" ], sep: ", " } ], markdownFormatted: true }
-            dedA: { paths: [ deductibilityStatus ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-            dedB: { paths: [ deductibility ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-            deduct: { coalesceVars: [ dedA, dedB ], markdownFormatted: true }
-          columns:
-            - { header: EIN, template: "{ein}" }
-            - { header: Organization, template: "{name}" }
-            - { header: Location, template: "{loc}" }
-            - { header: Deductibility, template: "{deduct}" }
-          recordFields:
-            source: irs-teos
-            ein: "{ein}"
-            name: "{name}"
-            city: "{city}"
-            state: "{state}"
-            deductibilityStatus: "{deduct}"
-      # Legacy reads the first of organizations / items / results / data that is an array; an empty one rejects.
-      variants:
-        - when: { isArray: organizations }
-          extract:
-            vars: { rawTotal: { lenOf: organizations } }
-            collections: { kept: { arrayPath: organizations, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { isArray: items }
-          extract:
-            vars: { rawTotal: { lenOf: items } }
-            collections: { kept: { arrayPath: items, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { isArray: results }
-          extract:
-            vars: { rawTotal: { lenOf: results } }
-            collections: { kept: { arrayPath: results, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { isArray: data }
-          extract:
-            vars: { rawTotal: { lenOf: data } }
-            collections: { kept: { arrayPath: data, filter: { any: [ { field: ein, op: truthy }, { field: name, op: truthy }, { field: organizationName, op: truthy } ] }, limit: 25 } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when: { hasPath: id }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - { label: Record ID, template: "`{id}`" }
-                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: irs-teos
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
 htmlRoutes:
   - id: irs-teos

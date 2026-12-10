@@ -1,0 +1,24 @@
+{
+  "adapterId": "ietf-rfc",
+  "mode": "twin",
+  "inputUrl": "https://www.rfc-editor.org/rfc/rfc9110",
+  "expectedFetchUrl": "https://www.rfc-editor.org/rfc/rfc9110.html",
+  "mockPayload": "<!doctype html><html><head><title>RFC 9110: HTTP Semantics</title></head><body><main><h1>RFC 9110: HTTP Semantics</h1><p>The Hypertext Transfer Protocol (HTTP) is a stateless application-level protocol for distributed, collaborative, hypertext information systems.</p></main></body></html>",
+  "expectTitleIncludes": "RFC 9110",
+  "expectMarkdownIncludes": [
+    "HTTP Semantics",
+    "stateless application-level protocol"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body></body></html>"
+    },
+    {
+      "name": "json-error",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    }
+  ]
+}

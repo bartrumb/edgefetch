@@ -253,16 +253,19 @@ test('WAVE2A-4: renderAdapterReadme emits tier badge, Go file#Lstart-Lend links,
             kind: 'json',
             accept: 'application/json',
           },
-          uses: 'legacy/ecfr_api_json',
+          uses: 'legacy/sec_xbrl_frames_json',
         },
       ],
     },
     { repoRoot },
   );
   assert.match(readmeGo, /\*\*Go-Backed\*\*/);
-  // ecfr_api_json is a needs-code entry point that stays in Go (congress_gov_json moves to a dslV2 spec), so the
-  // route links its own formatter (never the formatJSONBytesTwin root dispatcher) and carries a plain note.
-  assert.match(readmeGo, /`legacy\/ecfr_api_json` \(\[wave2cLawFormatECFRJSON\]\(\.\.\/\.\.\/\.\.\/wave2c_law\.go#L\d+-L\d+\)\)/);
+  // sec_xbrl_frames_json is a needs-code streaming entry point that stays in Go (congress_gov_json and ecfr_api_json
+  // moved to dslV2 specs), so the route links its own formatter (never formatJSONBytesTwin) and carries a plain note.
+  assert.match(
+    readmeGo,
+    /`legacy\/sec_xbrl_frames_json` \(\[wave3FinFormatSECCompanyFactsStream\]\(\.\.\/\.\.\/\.\.\/wave3_finance\.go#L\d+-L\d+\)\)/,
+  );
   assert.match(readmeGo, /\| `needs-code:[a-z0-9-]+` \|/);
   assert.doesNotMatch(readmeGo, /declarative\.go#L/);
 

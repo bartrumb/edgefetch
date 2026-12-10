@@ -86,7 +86,10 @@ type ExecuteOptions struct {
 	HTMLToMarkdown HTMLToMarkdownFunc
 	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
 	HTMLToMarkdownNoImages HTMLToMarkdownFunc
-	Sanitizer              *SanitizerHooks
+	// ExtractMainDocument backs `source.html.cleanPreset: "html_document"` with full main-content HTML-to-Markdown
+	// extraction (Title, Description, Author, PublishedTime, Markdown, Links). Nil falls back to HTMLToMarkdown.
+	ExtractMainDocument func(rawHTML, baseURL string) *Document
+	Sanitizer           *SanitizerHooks
 
 	// eachLeft / eachDepth carry the P4 `each` budget into nested element scopes. They are
 	// unexported, so callers cannot set them; nil means "start a fresh per-var budget".
@@ -258,7 +261,7 @@ type HTMLSourceSpec struct {
 	SelectAll           map[string]HTMLSelectAllSpec `json:"selectAll,omitempty"`
 	Tables              map[string]HTMLTableSpec     `json:"tables,omitempty"`
 	DLKv                map[string]HTMLDLKvSpec      `json:"dlKv,omitempty"`
-	CleanPreset         string                       `json:"cleanPreset,omitempty"` // "ietf_rfc", "jsr_io", "mediawiki"
+	CleanPreset         string                       `json:"cleanPreset,omitempty"` // "ietf_rfc", "jsr_io", "mediawiki", "html_document"
 	// JSONLd (PRIMITIVES-RFC P25) writes, under each name, the array of every JSON-LD node whose `@type` matches.
 	JSONLd map[string]HTMLJSONLdSpec `json:"jsonLd,omitempty"`
 	// JSObjects (PRIMITIVES-RFC P26) writes, under each name, the first balanced JSON object a locator finds in
@@ -417,6 +420,7 @@ type DelimitedSpec struct {
 	RequireHeaders      []string       `json:"requireHeaders,omitempty"`      // every name must be a header key
 	RequireAnyHeaders   []string       `json:"requireAnyHeaders,omitempty"`   // at least one name must be a header key
 	MinColumns          int            `json:"minColumns,omitempty"`          // the header row needs at least this many fields
+	MinNonEmptyCells    int            `json:"minNonEmptyCells,omitempty"`    // skip data rows with fewer than this many non-empty trimmed cells (default 1)
 	Comment             string         `json:"comment,omitempty"`             // one character; lines starting with it are skipped
 	SkipRows            int            `json:"skipRows,omitempty"`            // data rows dropped right after the header
 	StrictQuotes        bool           `json:"strictQuotes,omitempty"`        // a malformed quote ends the read (default: lazy quotes)
@@ -424,6 +428,9 @@ type DelimitedSpec struct {
 	FixedFields         bool           `json:"fixedFields,omitempty"`         // a row whose field count differs from the first record ends the read
 	SkipShortRows       bool           `json:"skipShortRows,omitempty"`       // skip data rows with fewer fields than the header row
 	NullValues          []string       `json:"nullValues,omitempty"`          // sentinel cell tokens (e.g. `\N`, `NA`) normalized to "" after blank-row detection
+	HeaderFirstCell     []string       `json:"headerFirstCell,omitempty"`     // scan preamble rows until cell 0 (trimmed, trailing ':' stripped) matches an entry case-insensitively
+	PreambleField       string         `json:"preambleField,omitempty"`       // write preceding preamble rows into rootObj[preambleField] as lower(key) -> []string(row[1:])
+	HeaderFallbackKeys  []string       `json:"headerFallbackKeys,omitempty"`  // fallback preamble keys supplying col 1..N names when the matched header row's col 1..N are blank
 	Where               *ConditionSpec `json:"where,omitempty"`               // row filter (fields only): failing rows are neither kept nor counted
 	DropPartialLastLine bool           `json:"dropPartialLastLine,omitempty"` // drop an unterminated last line (Range-cut bodies)
 }
@@ -680,13 +687,16 @@ type StepSpec struct {
 	//   "checkDigit" (PRIMITIVES-RFC P8, ops_scalar.go),
 	//   "sanitizeUntrusted" (PRIMITIVES-RFC P17, ops_scalar.go),
 	//   "toInt" (PRIMITIVES-RFC P34, int_coerce.go),
-	//   "max", "min" (PRIMITIVES-RFC P9 list aggregation, aggregate.go)
+	//   "max", "min" (PRIMITIVES-RFC P9 list aggregation, aggregate.go),
+	//   "treeText" (bounded rich-text AST text flattener, ops_scalar.go)
 	Op string `json:"op"`
 
-	// Path / parseJson options:
-	Path     string `json:"path,omitempty"`
-	MaxBytes int    `json:"maxBytes,omitempty"`
-	MaxDepth int    `json:"maxDepth,omitempty"`
+	// Path / parseJson / treeText options:
+	Path        string `json:"path,omitempty"`
+	MaxBytes    int    `json:"maxBytes,omitempty"`
+	MaxDepth    int    `json:"maxDepth,omitempty"`
+	TextKey     string `json:"textKey,omitempty"`     // treeText: leaf string key (default "text")
+	ChildrenKey string `json:"childrenKey,omitempty"` // treeText: child array key (default "content")
 
 	// Text op options (zero-regex):
 	Sep        string `json:"sep,omitempty"`
@@ -883,12 +893,14 @@ type CollectionPipelineSpec struct {
 	// FindArray (PRIMITIVES-RFC P22) searches the JSON tree for the first array whose objects carry one of
 	// `itemKeys` (find_array.go). It is a source like `arrayPath`, so the later stages apply to its rows.
 	FindArray *FindArraySpec `json:"findArray,omitempty"`
+	StopWhere *ConditionSpec `json:"stopWhere,omitempty"` // stop before the first row matching this condition (evaluated right before filter)
 	Filter    *FilterSpec    `json:"filter,omitempty"`
 	DedupeBy  *DedupeSpec    `json:"dedupeBy,omitempty"`
 	Sort      []SortKeySpec  `json:"sort,omitempty"`
 	Reverse   bool           `json:"reverse,omitempty"`
 	PinFirst  *PinFirstSpec  `json:"pinFirst,omitempty"`
 	Limit     int            `json:"limit,omitempty"`
+	KeepLast  bool           `json:"keepLast,omitempty"` // keep the last `limit` rows in original order instead of the first `limit`
 }
 
 // PinFirstSpec moves or places a selected row at index 0 of a collection (after sort and reverse, before limit).
@@ -924,10 +936,11 @@ type TupleRowsSpec struct {
 // which are written last and therefore win over same-named child keys. With `KeepParent`, a parent row that
 // yields zero child rows is kept as a shallow copy of itself (plus `ParentFields`) instead of being dropped.
 type UnnestSpec struct {
-	ChildPath    string            `json:"childPath"`
-	ParentFields map[string]string `json:"parentFields,omitempty"`
-	KeyField     string            `json:"keyField,omitempty"`
-	KeepParent   bool              `json:"keepParent,omitempty"`
+	ChildPath     string            `json:"childPath"`
+	ParentFields  map[string]string `json:"parentFields,omitempty"`
+	KeyField      string            `json:"keyField,omitempty"`
+	KeepParent    bool              `json:"keepParent,omitempty"`
+	IncludeParent bool              `json:"includeParent,omitempty"` // emit parent (without childPath) immediately before its unnested children
 }
 
 // FilterSpec filters array elements in O(n) bounded time (`#13`).

@@ -1,0 +1,13 @@
+{
+  "adapterId": "loc-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.loc.gov/resource/ds.05251/",
+  "expectedFetchUrl": "https://www.loc.gov/resource/ds.05251/?fo=json",
+  "mockPayload": "{\"item\":{\"id\":\"https://www.loc.gov/resource/ds.05251/\",\"title\":\"Declaration of Independence rough draft\",\"date\":\"1776-06\",\"call_number\":\"MSS27532\",\"format_headings\":[\"Manuscripts\"],\"contributor_names\":[\"Jefferson, Thomas\"],\"description\":[\"Original rough draught of the Declaration of Independence.\"]}}",
+  "expectTitleIncludes": "Declaration of Independence",
+  "expectMarkdownIncludes": [
+    "Declaration of Independence",
+    "Jefferson, Thomas",
+    "MSS27532"
+  ]
+}

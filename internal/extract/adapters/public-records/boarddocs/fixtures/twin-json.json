@@ -1,0 +1,19 @@
+{
+  "adapterId": "boarddocs",
+  "mode": "twin",
+  "inputUrl": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList",
+  "expectedFetchUrl": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList",
+  "mockPayload": "{\"meetings\":[{\"name\":\"Regular Board Meeting\",\"date\":\"2026-10-14\",\"url\":\"https://go.boarddocs.com/ca/sandi/Board.nsf/goto?open&id=D9KL23\"},{\"title\":\"Special Workshop\",\"startDate\":\"2026-10-21\"}]}",
+  "expectTitleIncludes": "BoardDocs Meetings: SANDI",
+  "expectMarkdownIncludes": [
+    "Regular Board Meeting",
+    "Special Workshop"
+  ],
+  "negativeCases": [
+    {
+      "name": "cloudfront-block",
+      "status": 403,
+      "payload": "<html><body><h1>403 ERROR</h1><p>Error from cloudfront: The request could not be satisfied.</p></body></html>"
+    }
+  ]
+}

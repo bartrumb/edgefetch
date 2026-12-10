@@ -16,6 +16,59 @@ exampleUrls:
   - "https://api.reverb.com/api/listings?query=fender+stratocaster&per_page=2"
   - "https://reverb.com/marketplace?query=fender+stratocaster"
 dsl: 2
+dslV2:
+  guard: { rejectJsonError: true, requireVars: [ title, idStr ] }
+  source: { kind: json }
+  vars:
+    title: { paths: [ title ], sliceMax: 240, trim: true }
+    idStr: { paths: [ id ], sliceMax: 48, trim: true }
+    makeName: { paths: [ make ], sliceMax: 120, trim: true }
+    modelName: { paths: [ model ], sliceMax: 120, trim: true }
+    makeModel: { coalesceVars: [ modelName, makeName ], steps: [ { op: when, when: { op: prefix, var: modelName, valueVar: makeName, ignoreCase: true }, then: "{modelName}", else: "{makeName} {modelName}" }, { op: trim } ] }
+    finish: { paths: [ finish ], sliceMax: 120, trim: true }
+    year: { paths: [ year ], sliceMax: 32, trim: true }
+    shopName: { paths: [ shop_name, shop.name ], sliceMax: 120, trim: true }
+    cond: { paths: [ condition.display_name, condition.name, condition ], sliceMax: 80, trim: true }
+    priceCur: { paths: [ price.currency ], upper: true, minLen: 3, sliceMax: 3, trim: true }
+    priceNum: { paths: [ price.amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
+    priceDisp: { template: "{priceNum} {priceCur}", whenVars: [ priceNum, priceCur ], fallbackVar: priceNum }
+    shipCur: { paths: [ shipping.rate.currency ], upper: true, minLen: 3, sliceMax: 3, trim: true }
+    shipNum: { paths: [ shipping.rate.amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
+    shipWithCur: { template: "{shipNum} {shipCur}", whenVars: [ shipNum, shipCur ], fallbackVar: shipNum }
+    shipFreeExp: { paths: [ shipping.free_expedited_shipping ], format: bool_map, trueValue: "Free Expedited Shipping", falseValue: "" }
+    shipDisp: { coalesceVars: [ shipWithCur, shipFreeExp ] }
+    location: { paths: [ location.display_location, location.locality ], sliceMax: 140, trim: true }
+    cats: { paths: [ categories ], subFieldsJoin: { fields: [ full_name ], sep: "", fallbackField: name }, join: " | " }
+    inventory: { paths: [ inventory ], sliceMax: 32, trim: true }
+    stateStr: { paths: [ state.description, state.slug, state ], sliceMax: 64, trim: true }
+    upcRaw: { paths: [ upc ], minLen: 8, sliceMax: 14, trim: true }
+    upc: { coalesceVars: [ upcRaw ], whenVars: [ upcRaw ], steps: [ { op: when, when: { op: gte, num: 1000000 }, then: "{upcRaw}", else: "" }, { op: when, when: { op: contains, value: "." }, then: "", else: "{upcRaw}" }, { op: when, when: { op: contains, value: "-" }, then: "", else: "{upcRaw}" } ] }
+    desc: { paths: [ description ], format: strip_tags, sliceMax: 1800, trim: true }
+    descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
+    webUrl: { paths: [ _links.web.href ], requireHttps: true }
+  emit:
+    titleTemplate: "{title}"
+    descriptionVar: descMeta
+    authorVar: shopName
+    bullets:
+      - { label: Listing ID, template: "{idStr}" }
+      - { label: "Make / Model", template: "{makeModel}", whenVar: makeModel }
+      - { label: Finish, template: "{finish}", whenVar: finish }
+      - { label: Year, template: "{year}", whenVar: year }
+      - { label: Condition, template: "{cond}", whenVar: cond }
+      - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
+      - { label: Shipping, template: "{shipDisp}", whenVar: shipDisp }
+      - { label: "Seller / Shop", template: "{shopName}", whenVar: shopName }
+      - { label: Location, template: "{location}", whenVar: location }
+      - { label: Categories, template: "{cats}", whenVar: cats }
+      - { label: Inventory, template: "{inventory}", whenVar: inventory }
+      - { label: State, template: "{stateStr}", whenVar: stateStr }
+      - { label: "GTIN / UPC", template: "{upc}", whenVar: upc }
+      - { label: Listing URL, template: "{webUrl}", whenVar: webUrl }
+    sections:
+      - { heading: Description, textVar: desc, whenVar: desc }
+    linksVars: [ webUrl ]
+    recordFields: { id: "{idStr}", title: "{title}", make: "{makeName}", model: "{modelName}", price: "{priceNum}", currency: "{priceCur}", condition: "{cond}", gtin: "{upc}", url: "{webUrl}" }
 
 routes:
   - match:
@@ -38,59 +91,6 @@ routes:
       headers:
         Accept-Version: "3.0"
       maxBytes: 2097152
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ title, idStr ] }
-      source: { kind: json }
-      vars:
-        title: { paths: [ title ], sliceMax: 240, trim: true }
-        idStr: { paths: [ id ], sliceMax: 48, trim: true }
-        makeName: { paths: [ make ], sliceMax: 120, trim: true }
-        modelName: { paths: [ model ], sliceMax: 120, trim: true }
-        makeModel: { coalesceVars: [ modelName, makeName ], steps: [ { op: when, when: { op: prefix, var: modelName, valueVar: makeName, ignoreCase: true }, then: "{modelName}", else: "{makeName} {modelName}" }, { op: trim } ] }
-        finish: { paths: [ finish ], sliceMax: 120, trim: true }
-        year: { paths: [ year ], sliceMax: 32, trim: true }
-        shopName: { paths: [ shop_name, shop.name ], sliceMax: 120, trim: true }
-        cond: { paths: [ condition.display_name, condition.name, condition ], sliceMax: 80, trim: true }
-        priceCur: { paths: [ price.currency ], upper: true, minLen: 3, sliceMax: 3, trim: true }
-        priceNum: { paths: [ price.amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
-        priceDisp: { template: "{priceNum} {priceCur}", whenVars: [ priceNum, priceCur ], fallbackVar: priceNum }
-        shipCur: { paths: [ shipping.rate.currency ], upper: true, minLen: 3, sliceMax: 3, trim: true }
-        shipNum: { paths: [ shipping.rate.amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
-        shipWithCur: { template: "{shipNum} {shipCur}", whenVars: [ shipNum, shipCur ], fallbackVar: shipNum }
-        shipFreeExp: { paths: [ shipping.free_expedited_shipping ], format: bool_map, trueValue: "Free Expedited Shipping", falseValue: "" }
-        shipDisp: { coalesceVars: [ shipWithCur, shipFreeExp ] }
-        location: { paths: [ location.display_location, location.locality ], sliceMax: 140, trim: true }
-        cats: { paths: [ categories ], subFieldsJoin: { fields: [ full_name ], sep: "", fallbackField: name }, join: " | " }
-        inventory: { paths: [ inventory ], sliceMax: 32, trim: true }
-        stateStr: { paths: [ state.description, state.slug, state ], sliceMax: 64, trim: true }
-        upcRaw: { paths: [ upc ], minLen: 8, sliceMax: 14, trim: true }
-        upc: { coalesceVars: [ upcRaw ], whenVars: [ upcRaw ], steps: [ { op: when, when: { op: gte, num: 1000000 }, then: "{upcRaw}", else: "" }, { op: when, when: { op: contains, value: "." }, then: "", else: "{upcRaw}" }, { op: when, when: { op: contains, value: "-" }, then: "", else: "{upcRaw}" } ] }
-        desc: { paths: [ description ], format: strip_tags, sliceMax: 1800, trim: true }
-        descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
-        webUrl: { paths: [ _links.web.href ], requireHttps: true }
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descMeta
-        authorVar: shopName
-        bullets:
-          - { label: Listing ID, template: "{idStr}" }
-          - { label: "Make / Model", template: "{makeModel}", whenVar: makeModel }
-          - { label: Finish, template: "{finish}", whenVar: finish }
-          - { label: Year, template: "{year}", whenVar: year }
-          - { label: Condition, template: "{cond}", whenVar: cond }
-          - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
-          - { label: Shipping, template: "{shipDisp}", whenVar: shipDisp }
-          - { label: "Seller / Shop", template: "{shopName}", whenVar: shopName }
-          - { label: Location, template: "{location}", whenVar: location }
-          - { label: Categories, template: "{cats}", whenVar: cats }
-          - { label: Inventory, template: "{inventory}", whenVar: inventory }
-          - { label: State, template: "{stateStr}", whenVar: stateStr }
-          - { label: "GTIN / UPC", template: "{upc}", whenVar: upc }
-          - { label: Listing URL, template: "{webUrl}", whenVar: webUrl }
-        sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ webUrl ]
-        recordFields: { id: "{idStr}", title: "{title}", make: "{makeName}", model: "{modelName}", price: "{priceNum}", currency: "{priceCur}", condition: "{cond}", gtin: "{upc}", url: "{webUrl}" }
 
   - match:
       hosts:
@@ -110,59 +110,6 @@ routes:
       headers:
         Accept-Version: "3.0"
       maxBytes: 2097152
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ title, idStr ] }
-      source: { kind: json }
-      vars:
-        title: { paths: [ title ], sliceMax: 240, trim: true }
-        idStr: { paths: [ id ], sliceMax: 48, trim: true }
-        makeName: { paths: [ make ], sliceMax: 120, trim: true }
-        modelName: { paths: [ model ], sliceMax: 120, trim: true }
-        makeModel: { coalesceVars: [ modelName, makeName ], steps: [ { op: when, when: { op: prefix, var: modelName, valueVar: makeName, ignoreCase: true }, then: "{modelName}", else: "{makeName} {modelName}" }, { op: trim } ] }
-        finish: { paths: [ finish ], sliceMax: 120, trim: true }
-        year: { paths: [ year ], sliceMax: 32, trim: true }
-        shopName: { paths: [ shop_name, shop.name ], sliceMax: 120, trim: true }
-        cond: { paths: [ condition.display_name, condition.name, condition ], sliceMax: 80, trim: true }
-        priceCur: { paths: [ price.currency ], upper: true, minLen: 3, sliceMax: 3, trim: true }
-        priceNum: { paths: [ price.amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
-        priceDisp: { template: "{priceNum} {priceCur}", whenVars: [ priceNum, priceCur ], fallbackVar: priceNum }
-        shipCur: { paths: [ shipping.rate.currency ], upper: true, minLen: 3, sliceMax: 3, trim: true }
-        shipNum: { paths: [ shipping.rate.amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
-        shipWithCur: { template: "{shipNum} {shipCur}", whenVars: [ shipNum, shipCur ], fallbackVar: shipNum }
-        shipFreeExp: { paths: [ shipping.free_expedited_shipping ], format: bool_map, trueValue: "Free Expedited Shipping", falseValue: "" }
-        shipDisp: { coalesceVars: [ shipWithCur, shipFreeExp ] }
-        location: { paths: [ location.display_location, location.locality ], sliceMax: 140, trim: true }
-        cats: { paths: [ categories ], subFieldsJoin: { fields: [ full_name ], sep: "", fallbackField: name }, join: " | " }
-        inventory: { paths: [ inventory ], sliceMax: 32, trim: true }
-        stateStr: { paths: [ state.description, state.slug, state ], sliceMax: 64, trim: true }
-        upcRaw: { paths: [ upc ], minLen: 8, sliceMax: 14, trim: true }
-        upc: { coalesceVars: [ upcRaw ], whenVars: [ upcRaw ], steps: [ { op: when, when: { op: gte, num: 1000000 }, then: "{upcRaw}", else: "" }, { op: when, when: { op: contains, value: "." }, then: "", else: "{upcRaw}" }, { op: when, when: { op: contains, value: "-" }, then: "", else: "{upcRaw}" } ] }
-        desc: { paths: [ description ], format: strip_tags, sliceMax: 1800, trim: true }
-        descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
-        webUrl: { paths: [ _links.web.href ], requireHttps: true }
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descMeta
-        authorVar: shopName
-        bullets:
-          - { label: Listing ID, template: "{idStr}" }
-          - { label: "Make / Model", template: "{makeModel}", whenVar: makeModel }
-          - { label: Finish, template: "{finish}", whenVar: finish }
-          - { label: Year, template: "{year}", whenVar: year }
-          - { label: Condition, template: "{cond}", whenVar: cond }
-          - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
-          - { label: Shipping, template: "{shipDisp}", whenVar: shipDisp }
-          - { label: "Seller / Shop", template: "{shopName}", whenVar: shopName }
-          - { label: Location, template: "{location}", whenVar: location }
-          - { label: Categories, template: "{cats}", whenVar: cats }
-          - { label: Inventory, template: "{inventory}", whenVar: inventory }
-          - { label: State, template: "{stateStr}", whenVar: stateStr }
-          - { label: "GTIN / UPC", template: "{upc}", whenVar: upc }
-          - { label: Listing URL, template: "{webUrl}", whenVar: webUrl }
-        sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ webUrl ]
-        recordFields: { id: "{idStr}", title: "{title}", make: "{makeName}", model: "{modelName}", price: "{priceNum}", currency: "{priceCur}", condition: "{cond}", gtin: "{upc}", url: "{webUrl}" }
 
   - match:
       hosts:

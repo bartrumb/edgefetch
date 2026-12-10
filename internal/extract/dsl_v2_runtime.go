@@ -420,7 +420,7 @@ func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int)
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum", "max", "min",
 			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode",
-			"checkDigit", "sanitizeUntrusted", "plainField", "toInt":
+			"checkDigit", "sanitizeUntrusted", "plainField", "toInt", "treeText":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
 		}
@@ -692,7 +692,7 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	}
 	if hs := spec.Source.HTML; hs != nil {
 		switch hs.CleanPreset {
-		case "", "ietf_rfc", "jsr_io", "mediawiki":
+		case "", "ietf_rfc", "jsr_io", "mediawiki", "html_document":
 		default:
 			return fmt.Errorf("%s.source.html.cleanPreset %q is invalid", scope, hs.CleanPreset)
 		}
@@ -909,6 +909,7 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:         htmlToMD,
 		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,
+		ExtractMainDocument:    dslExtractMainHTMLDocumentGo,
 		Sanitizer:              hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
@@ -976,6 +977,7 @@ func executeDSLV2HTMLRouteGo(
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:         htmlToMD,
 		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,
+		ExtractMainDocument:    dslExtractMainHTMLDocumentGo,
 		Sanitizer:              hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
@@ -1003,6 +1005,26 @@ func executeDSLV2HTMLRouteGo(
 // removal, whitespace collapse, Markdown-link neutralization and cap.
 func dslPlainFieldHookGo(s string, maxChars int) string {
 	return SanitizeSchemaPlainField(s, maxChars)
+}
+
+// dslExtractMainHTMLDocumentGo backs `source.html.cleanPreset: "html_document"` with the shared main-content
+// Readability/GFM HTML document pipeline (`OnlyMainContent: true, IncludeImages: true, SkipUniversalExtractors: true, SkipPlainText: true`).
+func dslExtractMainHTMLDocumentGo(rawHTML, baseURL string) *dsl.Document {
+	extDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
+		BaseURL:                 baseURL,
+		OnlyMainContent:         true,
+		IncludeImages:           true,
+		SkipUniversalExtractors: true,
+		SkipPlainText:           true,
+	})
+	return &dsl.Document{
+		Title:         strings.TrimSpace(extDoc.Title),
+		Description:   extDoc.Description,
+		Author:        extDoc.Author,
+		PublishedTime: extDoc.PublishedTime,
+		Markdown:      extDoc.Markdown,
+		Links:         extDoc.Links,
+	}
 }
 
 // dslHTMLToMarkdownNoImagesGo backs the P29 `htmlToMd` `noImages` option: an HTML fragment converted without

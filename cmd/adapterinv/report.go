@@ -157,6 +157,7 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 	}
 
 	var picked []EntryPoint
+	pickedIDs := make(map[string]bool, 20)
 	for _, q := range quotas {
 		var pool []EntryPoint
 		for _, ep := range eps {
@@ -175,7 +176,32 @@ func selectDeterministicSample20(eps []EntryPoint) []EntryPoint {
 		if len(pool) < take {
 			take = len(pool)
 		}
-		picked = append(picked, pool[:take]...)
+		for _, ep := range pool[:take] {
+			picked = append(picked, ep)
+			pickedIDs[ep.ID] = true
+		}
+	}
+	// Backfill any quota shortfall (e.g. once DSL v2 migrations shrink remaining jsonMode entry points below 7)
+	// deterministically from the remaining unpicked entry points so the audit stays at 20 samples whenever len(eps) >= 20.
+	if len(picked) < 20 && len(eps) > len(picked) {
+		var rest []EntryPoint
+		for _, ep := range eps {
+			if !pickedIDs[ep.ID] {
+				rest = append(rest, ep)
+			}
+		}
+		sort.Slice(rest, func(i, j int) bool {
+			si, sj := scoreOf(rest[i].ID), scoreOf(rest[j].ID)
+			if si != sj {
+				return si < sj
+			}
+			return rest[i].ID < rest[j].ID
+		})
+		need := 20 - len(picked)
+		if len(rest) < need {
+			need = len(rest)
+		}
+		picked = append(picked, rest[:need]...)
 	}
 	return picked
 }

@@ -1,0 +1,11 @@
+{
+  "adapterId": "boarddocs",
+  "mode": "twin",
+  "inputUrl": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetAgendaItem",
+  "expectedFetchUrl": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetAgendaItem",
+  "mockPayload": "<div class=\"agenda\"><ul><li><a href=\"https://go.boarddocs.com/ca/sandi/Board.nsf/files/ABC/$file/budget.pdf\">FY2027 Budget Presentation</a></li></ul></div>",
+  "expectTitleIncludes": "BoardDocs Meetings: SANDI",
+  "expectMarkdownIncludes": [
+    "FY2027 Budget Presentation"
+  ]
+}

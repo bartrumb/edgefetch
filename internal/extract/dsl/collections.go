@@ -282,6 +282,32 @@ func rowsFromTupleArray(rootObj map[string]any, arr []any, tr TupleRowsSpec, get
 	return rows, cols
 }
 
+// cloneWithoutChildPath returns a shallow copy of parent with childPath removed so chained `includeParent`
+// unnest stages do not re-expand an already-emitted ancestor node.
+func cloneWithoutChildPath(parent map[string]any, childPath string) map[string]any {
+	cp := make(map[string]any, len(parent))
+	dot := strings.IndexByte(childPath, '.')
+	if dot < 0 {
+		for k, v := range parent {
+			if k != childPath {
+				cp[k] = v
+			}
+		}
+		return cp
+	}
+	head, rest := childPath[:dot], childPath[dot+1:]
+	for k, v := range parent {
+		if k == head {
+			if sub, ok := v.(map[string]any); ok {
+				cp[k] = cloneWithoutChildPath(sub, rest)
+				continue
+			}
+		}
+		cp[k] = v
+	}
+	return cp
+}
+
 // applyUnnestStage expands every parent row into its child rows (one level deep).
 func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any {
 	if st.ChildPath == "" {
@@ -320,6 +346,12 @@ func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any 
 		return true
 	}
 	for _, parent := range parents {
+		if st.IncludeParent && len(parent) > 0 {
+			stripped := cloneWithoutChildPath(parent, st.ChildPath)
+			if !emit(parent, stripped, "", "") {
+				return out
+			}
+		}
 		before := len(out)
 		switch child := GetByDotPath(parent, st.ChildPath).(type) {
 		case []any:
@@ -559,6 +591,9 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 		if strings.TrimSpace(st.ChildPath) == "" {
 			return fmt.Sprintf("collections.%s.unnest[%d].childPath is required", name, i)
 		}
+		if st.KeepParent && st.IncludeParent {
+			return fmt.Sprintf("collections.%s.unnest[%d]: keepParent and includeParent are mutually exclusive", name, i)
+		}
 		if len(st.ParentFields) > MaxUnnestParentFields {
 			return fmt.Sprintf("collections.%s.unnest[%d].parentFields has %d keys (max %d)", name, i, len(st.ParentFields), MaxUnnestParentFields)
 		}
@@ -599,6 +634,9 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 				return fmt.Sprintf("collections.%s.pinFirst.fromCollection %q is not a declared collection", name, cp.PinFirst.FromCollection)
 			}
 		}
+	}
+	if cp.KeepLast && cp.Limit <= 0 {
+		return fmt.Sprintf("collections.%s.keepLast requires limit > 0", name)
 	}
 	return ""
 }

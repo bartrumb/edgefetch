@@ -123,7 +123,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 
 	// #331 jira-public: must NOT rewrite /browse/ -> /rest/api/
 	jira := byID["jira-public"]
-	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.ExtractMode() != "jira_public_json" {
+	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("jira /rest/api/2/issue/ route failed: ok=%v", ok)
 	}
 	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/browse/MDEV-30000"); ok || tm != nil {

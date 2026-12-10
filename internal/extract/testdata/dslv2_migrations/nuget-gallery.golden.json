@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "catalog-pages.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "serilog — up to v4.1.0 (NuGet)",
+      "markdown": "# serilog — up to v4.1.0 (NuGet)\n\n- **Install**: `dotnet add package serilog`\n- **Latest Version**: `4.1.0`\n- **Total Versions**: 84\n- **Registration Pages**: 2\n\n## Registration Pages\n\n| Version Range | Versions | Catalog Page |\n| --- | --- | --- |\n| `3.0.0` .. `4.1.0` | 20 | https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/1.json |\n| `1.0.0` .. `2.12.0` | 64 | https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/0.json |",
+      "links": [
+        "https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/1.json",
+        "https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/0.json"
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Newtonsoft.Json v13.0.3 (NuGet)",
+      "description": "Json.NET is a popular high-performance JSON framework for .NET",
+      "author": "Author One",
+      "publishedTime": "2023-03-08T07:42:00Z",
+      "markdown": "# Newtonsoft.Json v13.0.3 (NuGet)\n\nJson.NET is a popular high-performance JSON framework for .NET\n\n- **Install**: `dotnet add package Newtonsoft.Json --version 13.0.3`\n- **Version**: `13.0.3`\n- **Authors**: Author One\n- **License**: MIT\n- **Project URL**: https://www.newtonsoft.com/json\n- **Published**: 2023-03-08\n- **Total Versions**: 1\n\n## Description\n\nJson.NET is a popular high-performance JSON framework for .NET\n\n## Recent Releases\n\n| Version | Published | Status |\n| --- | --- | --- |\n| `13.0.3` | 2023-03-08 | Listed |",
+      "links": [
+        "https://www.newtonsoft.com/json"
+      ]
+    }
+  },
+  {
+    "fixture": "versioned.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Newtonsoft.Json v13.0.1 (NuGet)",
+      "description": "Json.NET 13.0.1 release",
+      "author": "James Newton-King",
+      "publishedTime": "2021-03-22T20:10:00Z",
+      "markdown": "# Newtonsoft.Json v13.0.1 (NuGet)\n\nJson.NET 13.0.1 release\n\n- **Install**: `dotnet add package Newtonsoft.Json --version 13.0.1`\n- **Version**: `13.0.1`\n- **Authors**: James Newton-King\n- **License**: MIT\n- **Project URL**: https://www.newtonsoft.com/json\n- **Published**: 2021-03-22\n- **Total Versions**: 2\n- **Tags**: json, serialization\n\n## Description\n\nJson.NET 13.0.1 release\n\n## Dependencies\n\n- **.NETStandard2.0**: `Microsoft.CSharp` (\\[4.7.0, ))\n\n## Recent Releases\n\n| Version | Published | Status |\n| --- | --- | --- |\n| `13.0.3` | 2023-03-08 | Listed |\n| `13.0.1` | 2021-03-22 | Listed |",
+      "links": [
+        "https://www.newtonsoft.com/json"
+      ]
+    }
+  }
+]

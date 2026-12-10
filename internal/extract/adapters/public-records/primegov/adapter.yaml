@@ -11,6 +11,41 @@ strict_robots: true
 exampleUrls:
   - "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"
   - "https://okc.primegov.com/public/portal"
+dsl: 2
+dslV2:
+  guard:
+    rejectJsonError: true
+  # PublicPortal list endpoints return a root array; an OData `{ value: [...] }` envelope reads the same way.
+  source: { kind: json, json: { wrapRootArrayAs: value } }
+  emit:
+    titleTemplate: "PrimeGov Meetings ({host})"
+    sections:
+      - arrayPath: value
+        limit: 25
+        requireItemVar: meeting
+        failIfEmptyRows: true
+        tableSeparator: compact
+        itemVars:
+          meeting: { paths: [ title, meetingName, committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+          date: { paths: [ dateTime, meetingDate, date ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+          committee: { paths: [ committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+          meetingId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+          agendaUrl: { paths: [ agendaUrl ], steps: [ { op: resolveUrl } ] }
+        collectLinkVars: [ agendaUrl ]
+        columns:
+          - { header: Meeting, template: "{meeting}" }
+          - { header: Date, template: "{date}", emptyValue: "-" }
+          - { header: Committee, template: "{committee}", emptyValue: "-" }
+        recordFields:
+          source: "primegov"
+          title: "{meeting}"
+          id: "{meetingId}"
+          date: "{date}"
+          committee: "{committee}"
+          url: "{agendaUrl}"
+    pagination:
+      totalFromCollection: true
+      omitFalseTruncated: true
 
 routes:
   - match:
@@ -20,40 +55,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    dslV2:
-      guard:
-        rejectJsonError: true
-      # PublicPortal list endpoints return a root array; an OData `{ value: [...] }` envelope reads the same way.
-      source: { kind: json, json: { wrapRootArrayAs: value } }
-      emit:
-        titleTemplate: "PrimeGov Meetings ({host})"
-        sections:
-          - arrayPath: value
-            limit: 25
-            requireItemVar: meeting
-            failIfEmptyRows: true
-            tableSeparator: compact
-            itemVars:
-              meeting: { paths: [ title, meetingName, committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-              date: { paths: [ dateTime, meetingDate, date ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-              committee: { paths: [ committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-              meetingId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              agendaUrl: { paths: [ agendaUrl ], steps: [ { op: resolveUrl } ] }
-            collectLinkVars: [ agendaUrl ]
-            columns:
-              - { header: Meeting, template: "{meeting}" }
-              - { header: Date, template: "{date}", emptyValue: "-" }
-              - { header: Committee, template: "{committee}", emptyValue: "-" }
-            recordFields:
-              source: "primegov"
-              title: "{meeting}"
-              id: "{meetingId}"
-              date: "{date}"
-              committee: "{committee}"
-              url: "{agendaUrl}"
-        pagination:
-          totalFromCollection: true
-          omitFalseTruncated: true
 
   - match:
       pathEquals:
@@ -64,41 +65,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    dslV2:
-      guard:
-        rejectJsonError: true
-      # PublicPortal list endpoints return a root array; an OData `{ value: [...] }` envelope reads the same way.
-      source: { kind: json, json: { wrapRootArrayAs: value } }
-      emit:
-        titleTemplate: "PrimeGov Meetings ({host})"
-        sections:
-          - arrayPath: value
-            limit: 25
-            requireItemVar: meeting
-            failIfEmptyRows: true
-            tableSeparator: compact
-            itemVars:
-              meeting: { paths: [ title, meetingName, committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-              date: { paths: [ dateTime, meetingDate, date ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-              committee: { paths: [ committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-              meetingId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              agendaUrl: { paths: [ agendaUrl ], steps: [ { op: resolveUrl } ] }
-            collectLinkVars: [ agendaUrl ]
-            columns:
-              - { header: Meeting, template: "{meeting}" }
-              - { header: Date, template: "{date}", emptyValue: "-" }
-              - { header: Committee, template: "{committee}", emptyValue: "-" }
-            recordFields:
-              source: "primegov"
-              title: "{meeting}"
-              id: "{meetingId}"
-              date: "{date}"
-              committee: "{committee}"
-              url: "{agendaUrl}"
-        pagination:
-          totalFromCollection: true
-          omitFalseTruncated: true
-
 
 htmlRoutes:
   - id: primegov

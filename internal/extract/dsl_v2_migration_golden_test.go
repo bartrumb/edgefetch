@@ -322,6 +322,21 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/hathitrust",
 	"commerce-social/runsignup",
 	"commerce-social/bikereg-usacycling",
+	// Batch 37: unnest.includeParent, collections.keepLast, recordTypes type:map, op:treeText, xml.tree.select.ancestorFields,
+	// delimited headerFirstCell/preambleField/headerFallbackKeys, and cleanPreset:html_document (boarddocs is already listed above).
+	"public-records/eur-lex",
+	"developer/ietf-rfc",
+	"public-records/us-cfr-govinfo",
+	"developer/jira-public",
+	"developer/hubspot-cms",
+	"finance/ffiec-cdr",
+	"commerce-social/nostr-relays",
+	"public-records/ecfr",
+	"public-records/loc-gov",
+	"public-records/chronicling-america",
+	"developer/nuget-gallery",
+	"commerce-social/google-my-maps-kml",
+	"finance/fed-h15-datadownload",
 }
 
 type dslV2MigrationGoldenCase struct {

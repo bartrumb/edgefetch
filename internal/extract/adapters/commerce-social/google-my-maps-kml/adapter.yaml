@@ -3,6 +3,7 @@
 id: google-my-maps-kml
 name: Google My Maps KML
 category: commerce-social
+dsl: 2
 description: "Upgrades public Google My Maps /maps/d/ viewer, embed, and KML links to bounded KML placemark extraction with validated coordinates."
 domains:
   - google.com
@@ -62,5 +63,202 @@ routes:
       fetchUrl: "https://www.google.com/maps/d/kml?mid={mid}&forcekml=1"
       kind: text
       accept: application/xml
-    uses: legacy/kml_placemarks
-    justification: "Parses KML XML <Placemark>/<Point>/<LineString>/<Polygon> coordinate tuples and emits typed float64 lat/lng in records[]."
+    # Was legacy/kml_placemarks (DSL v2 batch 37): bounded XML tree reader with Folder ancestor inheritance, coordinate validation, and ExtendedData maps.
+    dslV2:
+      guard:
+        requireAnyProbe: [ "<kml", "<placemark" ]
+        requireVars: [ docTitle, hasDocOrRows ]
+      source:
+        kind: xml
+        xml:
+          mode: tree
+          tree:
+            foldCase: true
+            alwaysArray: [ data, simpledata ]
+            select:
+              placemarks:
+                tags: [ placemark ]
+                maxItems: 1000
+                ancestorFields:
+                  _folder: { tag: folder, field: name }
+      collections:
+        pms:
+          arrayPath: placemarks
+      vars:
+        docName:
+          paths: [ kml.document.name, document.name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 240 } ]
+        docDesc:
+          paths: [ kml.document.description, document.description ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ]
+        slugTitle:
+          template: "{requestUrl}"
+          steps: [ { op: urlSlugTitle } ]
+        docTitle: { coalesceVars: [ docName, slugTitle ] }
+        hasPmName:
+          paths: [ placemarks ]
+          join: ""
+          each:
+            paths: [ name ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 8 } ]
+        hasValidCoord:
+          paths: [ placemarks ]
+          join: ""
+          eachVars:
+            cf:
+              paths: [ point.coordinates ]
+              pathTypes: [ string, number ]
+              steps:
+                - { op: plainField, maxChars: 160 }
+                - { op: split, sep: " ", index: 0 }
+            lng:
+              coalesceVars: [ cf ]
+              steps:
+                - { op: regex, mode: capture, pattern: '^([+-]?(?:\d+\.?\d*|\.\d+)),([+-]?(?:\d+\.?\d*|\.\d+))(?:,.*)?$', group: 1 }
+                - { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] }, else: "" }
+            lat:
+              coalesceVars: [ cf ]
+              steps:
+                - { op: regex, mode: capture, pattern: '^([+-]?(?:\d+\.?\d*|\.\d+)),([+-]?(?:\d+\.?\d*|\.\d+))(?:,.*)?$', group: 2 }
+                - { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] }, else: "" }
+          each:
+            template: "1"
+            whenVars: [ lat, lng ]
+        hasExtName1:
+          paths: [ placemarks ]
+          join: ""
+          each:
+            paths: [ extendeddata.data ]
+            preferWhere:
+              when: { field: "@name", op: in, values: [ name, Name, title, Title ] }
+            subField: value
+            steps: [ { op: stripTags }, { op: plainField, maxChars: 8 } ]
+        hasExtName2:
+          paths: [ placemarks ]
+          join: ""
+          each:
+            paths: [ extendeddata.schemadata.simpledata ]
+            preferWhere:
+              when: { field: "@name", op: in, values: [ name, Name, title, Title ] }
+            subField: "#text"
+            steps: [ { op: stripTags }, { op: plainField, maxChars: 8 } ]
+        hasDocOrRows: { coalesceVars: [ docName, hasPmName, hasValidCoord, hasExtName1, hasExtName2 ] }
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: docDesc
+        introVar: docDesc
+        bullets:
+          - { label: Total Placemarks, template: "{_total}" }
+        sections:
+          - heading: Placemarks
+            arrayPath: pms
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: pmName
+            collectLinkVars: [ mediaLinks ]
+            itemVars:
+              rawName:
+                paths: [ name ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: plainField, maxChars: 200 } ]
+              folder:
+                paths: [ _folder ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: plainField, maxChars: 160 } ]
+              desc:
+                paths: [ description ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 320 } ]
+              coordFirst:
+                paths: [ point.coordinates ]
+                pathTypes: [ string, number ]
+                steps:
+                  - { op: plainField, maxChars: 160 }
+                  - { op: split, sep: " ", index: 0 }
+              lngCand:
+                coalesceVars: [ coordFirst ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '^([+-]?(?:\d+\.?\d*|\.\d+)),([+-]?(?:\d+\.?\d*|\.\d+))(?:,.*)?$', group: 1 }
+                  - { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] }, else: "" }
+              latCand:
+                coalesceVars: [ coordFirst ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '^([+-]?(?:\d+\.?\d*|\.\d+)),([+-]?(?:\d+\.?\d*|\.\d+))(?:,.*)?$', group: 2 }
+                  - { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] }, else: "" }
+              latOk:
+                coalesceVars: [ latCand ]
+                whenVars: [ latCand, lngCand ]
+              lngOk:
+                coalesceVars: [ lngCand ]
+                whenVars: [ latCand, lngCand ]
+              lat5:
+                coalesceVars: [ latOk ]
+                steps: [ { op: math, fn: round, args: [ "." ], decimals: 5 } ]
+              lng5:
+                coalesceVars: [ lngOk ]
+                steps: [ { op: math, fn: round, args: [ "." ], decimals: 5 } ]
+              coords5:
+                template: "{lat5}, {lng5}"
+                whenVars: [ lat5, lng5 ]
+              extName1:
+                paths: [ extendeddata.data ]
+                preferWhere:
+                  when: { field: "@name", op: in, values: [ name, Name, title, Title ] }
+                subField: value
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+              extName2:
+                paths: [ extendeddata.schemadata.simpledata ]
+                preferWhere:
+                  when: { field: "@name", op: in, values: [ name, Name, title, Title ] }
+                subField: "#text"
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+              pmName: { coalesceVars: [ rawName, extName1, extName2, coords5 ] }
+              mediaRaw1:
+                paths: [ extendeddata.data ]
+                preferWhere:
+                  when: { field: "@name", op: equals, value: gx_media_links, ignoreCase: true }
+                subField: value
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 600 } ]
+              mediaRaw2:
+                paths: [ extendeddata.schemadata.simpledata ]
+                preferWhere:
+                  when: { field: "@name", op: equals, value: gx_media_links, ignoreCase: true }
+                subField: "#text"
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 600 } ]
+              mediaRaw: { coalesceVars: [ mediaRaw1, mediaRaw2 ] }
+              mediaLinks:
+                regexSplit: { template: "{mediaRaw}", pattern: '\s+', limit: 16 }
+                join: "\n"
+                each:
+                  paths: [ _value ]
+                  steps: [ { op: resolveUrl } ]
+            columns:
+              - { header: Name, template: "{pmName}" }
+              - { header: Folder, template: "{folder}" }
+              - { header: Coordinates, template: "{coords5}" }
+              - { header: Details, template: "{desc}" }
+            recordFields:
+              name: "{pmName}"
+              folder: "{folder}"
+              lat: "{latOk}"
+              lng: "{lngOk}"
+              description: "{desc}"
+            recordTypes:
+              lat: { type: number }
+              lng: { type: number }
+              extendedData:
+                type: map
+                paths: [ extendeddata.data, extendeddata.schemadata.simpledata ]
+                mergePaths: true
+                keyField: "@name"
+                valuePaths: [ value, "#text" ]
+                excludeKeys: [ gx_media_links ]
+                maxItems: 8
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+        pagination:
+          totalFromCollection: true
+          omitFalseTruncated: true
+          cursorMode: offset

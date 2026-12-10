@@ -77,16 +77,16 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 5. Identifier lookup by mode name and Go function name
-	// congress_gov_json moved to a dslV2 spec (DSL v2 batch 21); ecfr_api_json is still a Go formatter mode.
-	modeRep, err := WhereAdapter("ecfr_api_json", AdapterWhereOptions{RepoRoot: repoRoot})
+	// congress_gov_json (batch 21) and ecfr_api_json (batch 37) moved to pure-data dslV2 specs; sec_xbrl_frames_json is still a Go formatter mode.
+	modeRep, err := WhereAdapter("sec_xbrl_frames_json", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
-		t.Fatalf("WhereAdapter(ecfr_api_json): %v", err)
+		t.Fatalf("WhereAdapter(sec_xbrl_frames_json): %v", err)
 	}
 	if modeRep.QueryKind != "formatter" || len(modeRep.FormatterSymbols) == 0 || len(modeRep.Adapters) == 0 {
 		t.Fatalf("unexpected formatter report: %#v", modeRep)
 	}
-	if !strings.Contains(FormatAdapterWhereText(modeRep), "ecfr_api_json") {
-		t.Fatalf("expected ecfr_api_json in text output:\n%s", FormatAdapterWhereText(modeRep))
+	if !strings.Contains(FormatAdapterWhereText(modeRep), "sec_xbrl_frames_json") {
+		t.Fatalf("expected sec_xbrl_frames_json in text output:\n%s", FormatAdapterWhereText(modeRep))
 	}
 
 	fnRep, err := WhereAdapter("FormatBigCartelJSON", AdapterWhereOptions{RepoRoot: repoRoot})

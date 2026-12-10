@@ -11,6 +11,435 @@ exampleUrls:
   - "https://www.nuget.org/packages/Newtonsoft.Json"
   - "https://www.nuget.org/packages/Newtonsoft.Json/13.0.3"
 
+# Was legacy/nuget_registration (DSL v2 batch 37): shared P35 spec for NuGet v3 registration leaves (versioned/latest) and CatalogPage stubs.
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      requireWhen:
+        - { field: items, op: lenGte, num: 1, fieldTypes: [ array ] }
+  guard:
+    requireVars: [ branch1Ok ]
+    fallbackUnlessVars: [ hasEntries ]
+  collections:
+    leafEntries:
+      arrayPath: items
+      unnest:
+        - { childPath: items }
+      filter:
+        all:
+          - { field: catalogEntry, op: lenGte, num: 0, fieldTypes: [ object ] }
+    entries:
+      arrayPath: leafEntries
+      unnest:
+        - { childPath: catalogEntry, keepParent: true }
+    revEntries:
+      arrayPath: entries
+      reverse: true
+    candReq:
+      arrayPath: revEntries
+      filter:
+        all:
+          - { var: reqVer, op: matches, value: '\S' }
+          - { field: version, op: equals, valueVar: reqVer, ignoreCase: true }
+      limit: 1
+    listedStable:
+      arrayPath: revEntries
+      filter:
+        all:
+          - { var: reqVer, op: equals, value: "" }
+          - not: true
+            any:
+              - { field: listed, op: equals, value: "false", fieldTypes: [ bool ] }
+              - { field: listed, op: equals, value: "0", fieldTypes: [ number ] }
+              - { field: listed, op: equals, value: "", fieldTypes: [ string ] }
+          - { field: version, op: matches, value: '^[^+]+\-[^+]', not: true }
+      limit: 1
+    listedAny:
+      arrayPath: revEntries
+      filter:
+        all:
+          - { var: reqVer, op: equals, value: "" }
+          - not: true
+            any:
+              - { field: listed, op: equals, value: "false", fieldTypes: [ bool ] }
+              - { field: listed, op: equals, value: "0", fieldTypes: [ number ] }
+              - { field: listed, op: equals, value: "", fieldTypes: [ string ] }
+      limit: 1
+    latestAny:
+      arrayPath: revEntries
+      filter:
+        all:
+          - { var: reqVer, op: equals, value: "" }
+      limit: 1
+    selectedList:
+      arrayPaths: [ candReq, listedStable, listedAny, latestAny ]
+      limit: 1
+    newerPre:
+      arrayPath: revEntries
+      stopWhere:
+        all:
+          - not: true
+            any:
+              - { field: listed, op: equals, value: "false", fieldTypes: [ bool ] }
+              - { field: listed, op: equals, value: "0", fieldTypes: [ number ] }
+              - { field: listed, op: equals, value: "", fieldTypes: [ string ] }
+          - { field: version, op: matches, value: '^[^+]+\-[^+]', not: true }
+      filter:
+        all:
+          - { var: reqVer, op: equals, value: "" }
+          - not: true
+            any:
+              - { field: listed, op: equals, value: "false", fieldTypes: [ bool ] }
+              - { field: listed, op: equals, value: "0", fieldTypes: [ number ] }
+              - { field: listed, op: equals, value: "", fieldTypes: [ string ] }
+          - { field: version, op: matches, value: '^[^+]+\-[^+]' }
+      limit: 1
+    depGroups:
+      arrayPath: "selectedList[0].dependencyGroups"
+      limit: 20
+    recentListed:
+      arrayPath: revEntries
+      filter:
+        all:
+          - not: true
+            any:
+              - { field: listed, op: equals, value: "false", fieldTypes: [ bool ] }
+              - { field: listed, op: equals, value: "0", fieldTypes: [ number ] }
+              - { field: listed, op: equals, value: "", fieldTypes: [ string ] }
+    recentSource:
+      arrayPaths: [ recentListed, revEntries ]
+  vars:
+    hasEntries:
+      lenOf: entries
+      steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+    reqVer:
+      template: "{ver}"
+      steps: [ { op: trim } ]
+    paramPkg:
+      template: "{pkgId}"
+      steps: [ { op: trim } ]
+    selId:
+      paths: [ "selectedList[0].id" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: trim } ]
+    pkgIdOut:
+      coalesceVars: [ selId, paramPkg ]
+      steps:
+        - { op: replaceLiteral, from: "`", to: "'" }
+        - { op: replaceLiteral, from: "|", to: "\\|" }
+    selVer:
+      paths: [ "selectedList[0].version" ]
+      pathTypes: [ string, number, bool ]
+      steps:
+        - { op: trim }
+        - { op: replaceLiteral, from: "`", to: "'" }
+        - { op: replaceLiteral, from: "|", to: "\\|" }
+    preCand:
+      paths: [ "newerPre[0].version" ]
+      pathTypes: [ string, number, bool ]
+      steps:
+        - { op: trim }
+        - { op: replaceLiteral, from: "`", to: "'" }
+        - { op: replaceLiteral, from: "|", to: "\\|" }
+    latestPre:
+      coalesceVars: [ preCand ]
+      steps:
+        - op: when
+          when: { var: selVer, op: equals, valueVar: preCand, ignoreCase: true, not: true }
+          else: ""
+    descPrimary:
+      paths: [ "selectedList[0].description" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: trim } ]
+    descFallback:
+      paths: [ "selectedList[0].summary" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: trim } ]
+    desc: { coalesceVars: [ descPrimary, descFallback ] }
+    descShort:
+      coalesceVars: [ desc ]
+      sliceMax: 260
+    authStr:
+      paths: [ "selectedList[0].authors" ]
+      pathTypes: [ string ]
+      steps: [ { op: trim } ]
+    authArr:
+      paths: [ "selectedList[0].authors" ]
+      pathTypes: [ array ]
+      limit: 12
+      join: ", "
+      each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+    authors: { coalesceVars: [ authStr, authArr ] }
+    licExpr:
+      paths: [ "selectedList[0].licenseExpression" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: trim } ]
+    licUrl:
+      paths: [ "selectedList[0].licenseUrl" ]
+      pathTypes: [ string ]
+      requireHttps: true
+      steps:
+        - { op: regex, pattern: '^https://' }
+        - { op: resolveUrl }
+    licenseDisp: { coalesceVars: [ licExpr, licUrl ] }
+    projUrl:
+      paths: [ "selectedList[0].projectUrl" ]
+      pathTypes: [ string ]
+      requireHttps: true
+      steps:
+        - { op: regex, pattern: '^https://' }
+        - { op: resolveUrl }
+    published:
+      paths: [ "selectedList[0].published" ]
+      pathTypes: [ string ]
+      steps: [ { op: trim } ]
+    publishedDate:
+      coalesceVars: [ published ]
+      sliceMax: 10
+    tagsStr:
+      paths: [ "selectedList[0].tags" ]
+      pathTypes: [ string ]
+      steps: [ { op: trim } ]
+    tagsArr:
+      paths: [ "selectedList[0].tags" ]
+      pathTypes: [ array ]
+      limit: 12
+      join: ", "
+      each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+    tags: { coalesceVars: [ tagsStr, tagsArr ] }
+    sumCountsRaw:
+      paths: [ items ]
+      steps: [ { op: sum, path: count } ]
+    sumCounts: { coalesceVars: [ sumCountsRaw ], fallbackTemplate: "0" }
+    leafCount: { lenOf: entries }
+    totalVerNum:
+      literal: "_"
+      steps:
+        - { op: math, fn: max, args: [ "{sumCounts}", "{leafCount}" ], decimals: 0 }
+        - { op: when, when: { op: gt, num: 0 }, else: "" }
+        - { op: formatNumber, number: { decimals: 0, thousandsSep: "," } }
+    selVerOk:
+      template: "{selVer}"
+      whenVars: [ pkgIdOut, selVer ]
+    noEntries:
+      literal: "1"
+      steps:
+        - op: when
+          when: { var: hasEntries, op: equals, value: "" }
+          else: ""
+    branch1Ok: { coalesceVars: [ selVerOk, noEntries ] }
+  emit:
+    titleWhenVar: selVerOk
+    titleTemplate: "{pkgIdOut} v{selVer} (NuGet)"
+    descriptionVar: descShort
+    authorVar: authors
+    publishedTimeVar: published
+    introVar: descShort
+    bullets:
+      - { label: Install, template: "`dotnet add package {pkgIdOut} --version {selVer}`" }
+      - { label: Version, template: "`{selVer}`" }
+      - { label: Latest Prerelease, template: "`{latestPre}`", whenVar: latestPre }
+      - { label: Authors, template: "{authors}", whenVar: authors }
+      - { label: License, template: "{licenseDisp}", whenVar: licenseDisp }
+      - { label: Project URL, template: "{projUrl}", whenVar: projUrl }
+      - { label: Published, template: "{publishedDate}", whenVar: publishedDate }
+      - { label: Total Versions, template: "{totalVerNum}", whenVar: totalVerNum }
+      - { label: Tags, template: "{tags}", whenVar: tags }
+    sections:
+      - { heading: Description, textVar: desc, whenVar: desc }
+      - heading: Dependencies
+        arrayPath: depGroups
+        limit: 20
+        requireItemVar: depList
+        listStyle: bullet
+        itemVars:
+          tfmRaw:
+            paths: [ targetFramework ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: trim } ]
+          tfm:
+            coalesceVars: [ tfmRaw ]
+            fallbackTemplate: "Any"
+          depList:
+            paths: [ dependencies ]
+            limit: 60
+            join: ", "
+            eachVars:
+              did:
+                paths: [ id ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: trim }
+                  - { op: replaceLiteral, from: "`", to: "'" }
+                  - { op: replaceLiteral, from: "|", to: "\\|" }
+              drange:
+                paths: [ range ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: trim } ]
+              withRange:
+                template: "`{did}` ({drange})"
+                whenVars: [ did, drange ]
+              idOnly:
+                template: "`{did}`"
+                whenVars: [ did ]
+            each: { coalesceVars: [ withRange, idOnly ] }
+        itemTemplate: "**{tfm}**: {depList}"
+      - heading: Recent Releases
+        arrayPath: recentSource
+        limit: 15
+        requireItemVar: ev
+        itemVars:
+          ev:
+            paths: [ version ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: trim }
+              - { op: replaceLiteral, from: "`", to: "'" }
+              - { op: replaceLiteral, from: "|", to: "\\|" }
+          ep:
+            paths: [ published ]
+            pathTypes: [ string ]
+            steps: [ { op: trim } ]
+            sliceMax: 10
+          unlistedFlag:
+            paths: [ listed ]
+            steps:
+              - op: when
+                when:
+                  any:
+                    - { op: equals, value: "false" }
+                    - { op: equals, value: "0" }
+                    - { op: equals, value: "" }
+                then: "Unlisted"
+                else: ""
+          statusLabel:
+            coalesceVars: [ unlistedFlag ]
+            fallbackTemplate: "Listed"
+        columns:
+          - { header: Version, template: "`{ev}`" }
+          - { header: Published, template: "{ep}" }
+          - { header: Status, template: "{statusLabel}" }
+    linksVars: [ projUrl, licUrl ]
+  fallback:
+    collections:
+      validPages:
+        arrayPath: items
+        filter:
+          any:
+            - { field: "@id", op: matches, value: '\S' }
+            - { field: lower, op: matches, value: '\S' }
+            - { field: upper, op: matches, value: '\S' }
+            - { field: count, op: gt, num: 0 }
+      revPages:
+        arrayPath: validPages
+        reverse: true
+    vars:
+      paramPkg:
+        template: "{pkgId}"
+        steps:
+          - { op: trim }
+          - { op: replaceLiteral, from: "`", to: "'" }
+          - { op: replaceLiteral, from: "|", to: "\\|" }
+      pkgDisp:
+        coalesceVars: [ paramPkg ]
+        fallbackTemplate: "nuget-package"
+      reqVer:
+        template: "{ver}"
+        steps:
+          - { op: trim }
+          - { op: replaceLiteral, from: "`", to: "'" }
+          - { op: replaceLiteral, from: "|", to: "\\|" }
+      latestUpper:
+        paths: [ "validPages[-1].upper" ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: plainField, maxChars: 128 }
+          - { op: replaceLiteral, from: "`", to: "'" }
+          - { op: replaceLiteral, from: "|", to: "\\|" }
+      upperIsPre:
+        coalesceVars: [ latestUpper ]
+        steps: [ { op: regex, pattern: '^[^+]+\-[^+]' } ]
+      upperStable:
+        coalesceVars: [ latestUpper ]
+        steps:
+          - op: when
+            when: { var: upperIsPre, op: truthy, not: true }
+            else: ""
+      instWithVer:
+        template: "dotnet add package {pkgDisp} --version {reqVer}"
+        whenVars: [ reqVer ]
+      instBase:
+        template: "dotnet add package {pkgDisp}"
+      installCmd: { coalesceVars: [ instWithVer, instBase ] }
+      pageCount: { lenOf: validPages }
+      totalVerNum:
+        paths: [ validPages ]
+        steps:
+          - { op: sum, path: count }
+          - { op: when, when: { op: gt, num: 0 }, else: "" }
+          - { op: formatNumber, number: { decimals: 0, thousandsSep: "," } }
+    emit:
+      titleWhenVar: latestUpper
+      titleTemplate: "{pkgDisp} — up to v{latestUpper} (NuGet)"
+      titleFallbackTemplate: "{pkgDisp} (NuGet)"
+      bullets:
+        - { label: Install, template: "`{installCmd}`" }
+        - { label: Requested Version, template: "`{reqVer}`", whenVar: reqVer }
+        - { label: Latest Prerelease, template: "`{upperIsPre}`", whenVar: upperIsPre }
+        - { label: Latest Version, template: "`{upperStable}`", whenVar: upperStable }
+        - { label: Total Versions, template: "{totalVerNum}", whenVar: totalVerNum }
+        - { label: Registration Pages, template: "{pageCount}" }
+      sections:
+        - heading: Registration Pages
+          arrayPath: revPages
+          limit: 30
+          failIfEmptyRows: true
+          collectLinkVars: [ pgLink ]
+          itemVars:
+            lo:
+              paths: [ lower ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: trim }
+                - { op: replaceLiteral, from: "`", to: "'" }
+                - { op: replaceLiteral, from: "|", to: "\\|" }
+            up:
+              paths: [ upper ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: trim }
+                - { op: replaceLiteral, from: "`", to: "'" }
+                - { op: replaceLiteral, from: "|", to: "\\|" }
+            rBoth:
+              template: "`{lo}` .. `{up}`"
+              whenVars: [ lo, up ]
+            rUp:
+              template: ".. `{up}`"
+              whenVars: [ up ]
+            rLo:
+              template: "`{lo}` .."
+              whenVars: [ lo ]
+            rng: { coalesceVars: [ rBoth, rUp, rLo ] }
+            cnt:
+              paths: [ count ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { op: gt, num: 0 }, else: "" }
+                - { op: formatNumber, number: { decimals: 0, thousandsSep: "," } }
+            pgLink:
+              paths: [ "@id" ]
+              pathTypes: [ string ]
+              requireHttps: true
+              steps:
+                - { op: regex, pattern: '^https://' }
+                - { op: resolveUrl }
+          columns:
+            - { header: Version Range, template: "{rng}" }
+            - { header: Versions, template: "{cnt}" }
+            - { header: Catalog Page, template: "{pgLink}" }
+
 routes:
   # Route 1: Versioned NuGet package /packages/<pkgId>/<ver>
   - match:
@@ -35,8 +464,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/nuget_registration
-    justification: "Traverses paged NuGet v3 registration catalog leaves (inline items or leaf page URLs) to select newest listed semver."
 
   # Route 2: Latest NuGet package /packages/<pkgId>
   - match:
@@ -53,5 +480,3 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/nuget_registration
-    justification: "Traverses paged NuGet v3 registration catalog leaves (inline items or leaf page URLs) to select newest listed semver."

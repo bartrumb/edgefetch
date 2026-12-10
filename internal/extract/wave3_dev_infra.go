@@ -344,6 +344,9 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	case "endoflife_json":
 		// The v1 object and the root-array shapes live on separate routes; the mode accepts both.
 		return formatAdapterDSLV2AnyRouteJSON("endoflife-date", trimmed, origURL)
+	case "jira_public_json":
+		// DSL v2 batch 37: developer/jira-public twin route uses pure-data dslV2 (`op: treeText` for Jira v3 ADF).
+		return formatAdapterDSLV2CompanionJSON("jira-public", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
@@ -353,8 +356,6 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "jira_public_json":
-		doc, handled = wave3DevFormatJiraJSON(parsed, origURL)
 	case "web_compat_json":
 		doc, handled = wave3DevFormatWebCompatJSON(parsed, origURL)
 	}
@@ -657,162 +658,7 @@ func wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID string) *Declarat
 	}
 }
 
-// ── #331 Jira Public JSON & HTML ─────────────────────────────────────────────────────────────────
-
-func wave3DevExtractJiraADFText(v any, depth int) string {
-	if v == nil || depth > 8 {
-		return ""
-	}
-	switch tv := v.(type) {
-	case string:
-		return strings.TrimSpace(tv)
-	case map[string]any:
-		if txt := wave3DevStringVal(tv["text"]); txt != "" {
-			return txt
-		}
-		if arr, ok := tv["content"].([]any); ok {
-			var parts []string
-			for _, child := range arr {
-				if ct := wave3DevExtractJiraADFText(child, depth+1); ct != "" {
-					parts = append(parts, ct)
-				}
-			}
-			return strings.Join(parts, " ")
-		}
-	case []any:
-		var parts []string
-		for _, child := range tv {
-			if ct := wave3DevExtractJiraADFText(child, depth+1); ct != "" {
-				parts = append(parts, ct)
-			}
-		}
-		return strings.Join(parts, " ")
-	}
-	return ""
-}
-
-func wave3DevFormatJiraJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	key := wave3DevPlain(obj["key"], 64)
-	fields := wave3DevNestedMap(obj, "fields")
-	if key == "" || fields == nil {
-		return nil, false
-	}
-	summary := wave3DevPlain(fields["summary"], 240)
-	if summary == "" {
-		return nil, false
-	}
-	var issueType, status, priority, resolution, project, reporter, assignee string
-	if it := wave3DevNestedMap(fields, "issuetype"); it != nil {
-		issueType = wave3DevPlain(it["name"], 64)
-	}
-	if st := wave3DevNestedMap(fields, "status"); st != nil {
-		status = wave3DevPlain(st["name"], 64)
-	}
-	if pr := wave3DevNestedMap(fields, "priority"); pr != nil {
-		priority = wave3DevPlain(pr["name"], 64)
-	}
-	if rs := wave3DevNestedMap(fields, "resolution"); rs != nil {
-		resolution = wave3DevPlain(rs["name"], 64)
-	}
-	if pj := wave3DevNestedMap(fields, "project"); pj != nil {
-		project = wave3DevFirstNonEmpty(wave3DevPlain(pj["name"], 120), wave3DevPlain(pj["key"], 48))
-	}
-	if rp := wave3DevNestedMap(fields, "reporter"); rp != nil {
-		reporter = wave3DevPlain(rp["displayName"], 120)
-	}
-	if as := wave3DevNestedMap(fields, "assignee"); as != nil {
-		assignee = wave3DevPlain(as["displayName"], 120)
-	}
-	created := wave3DevNormalizeISODate(wave3DevStringVal(fields["created"]))
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(fields["updated"]))
-	desc := SanitizeSchemaPlainField(wave3DevExtractJiraADFText(fields["description"], 0), 2500)
-
-	title := fmt.Sprintf("[%s] %s", key, summary)
-	var bullets []string
-	bullets = append(bullets, "- **Issue Key**: `"+key+"`")
-	if project != "" {
-		bullets = append(bullets, "- **Project**: "+project)
-	}
-	if issueType != "" {
-		bullets = append(bullets, "- **Type**: "+issueType)
-	}
-	if status != "" {
-		st := status
-		if resolution != "" {
-			st += " (" + resolution + ")"
-		}
-		bullets = append(bullets, "- **Status**: "+st)
-	}
-	if priority != "" {
-		bullets = append(bullets, "- **Priority**: "+priority)
-	}
-	if reporter != "" {
-		bullets = append(bullets, "- **Reporter**: "+reporter)
-	}
-	if assignee != "" {
-		bullets = append(bullets, "- **Assignee**: "+assignee)
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Updated**: "+updated)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	if cmObj := wave3DevNestedMap(fields, "comment"); cmObj != nil {
-		if comments, isC := cmObj["comments"].([]any); isC && len(comments) > 0 {
-			var cRows [][]string
-			for i, rc := range comments {
-				if i >= 10 {
-					break
-				}
-				cm, okCM := rc.(map[string]any)
-				if !okCM {
-					continue
-				}
-				cDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(cm["created"])), "-")
-				var cAuth string
-				if am := wave3DevNestedMap(cm, "author"); am != nil {
-					cAuth = wave3DevFirstNonEmpty(wave3DevPlain(am["displayName"], 80), "-")
-				}
-				cBody := SanitizeSchemaPlainField(wave3DevExtractJiraADFText(cm["body"], 0), 220)
-				if cBody != "" {
-					cRows = append(cRows, []string{cDate, escapeDeclMarkdownBrackets(cAuth), escapeDeclMarkdownBrackets(cBody)})
-				}
-			}
-			if len(cRows) > 0 {
-				blocks = append(blocks, "## Comments\n\n"+formatDeclarativeGFMTable([]string{"Date", "Author", "Comment"}, cRows))
-			}
-		}
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, origURL, origURL)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        reporter,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records: []map[string]any{{
-			"key":     key,
-			"summary": summary,
-			"type":    issueType,
-			"status":  status,
-			"project": project,
-		}},
-	}, true
-}
+// ── #331 Jira Public (`jira_public_json` migrated to pure-data dslV2 in batch 37; `jira_public_html` below) ──
 
 // ── #332 WordPress.org Plugins ───────────────────────────────────────────────────────────────────
 

@@ -130,6 +130,14 @@ func TestBoardDiscoveryStatusAndIdentity(t *testing.T) {
 	if got := ClassifyATSBoardStatus(ClassifyBoardStatusParams{HTTPStatus: 403, RequestedURL: "https://jobs.ashbyhq.com/acme"}); got != BoardStatusBlockedOrDown {
 		t.Fatalf("expected 403 classified as blocked_or_down, got %q", got)
 	}
+	for _, status := range []int{403, 429, 503} { // a bot challenge can arrive with any of these
+		if got := ClassifyATSBoardStatus(ClassifyBoardStatusParams{HTTPStatus: status, RequestedURL: "https://acme.wd5.myworkdayjobs.com/Careers", Outcome: "challenge"}); got != BoardStatusChallenged {
+			t.Fatalf("expected a %d challenge classified as challenged, got %q", status, got)
+		}
+	}
+	if got := ClassifyATSBoardStatus(ClassifyBoardStatusParams{HTTPStatus: 429, RequestedURL: "https://acme.wd5.myworkdayjobs.com/Careers", Outcome: "rate_limited"}); got != BoardStatusBlockedOrDown {
+		t.Fatalf("expected an ordinary 429 classified as blocked_or_down, got %q", got)
+	}
 
 	careersHTML := strings.Join([]string{
 		`<script src="https://boards.greenhouse.io/embed/job_board/js?for=ffive"></script>`,

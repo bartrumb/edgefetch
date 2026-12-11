@@ -154,3 +154,13 @@ func TestAssessJobsCoverage_GuessedBoardVerification(t *testing.T) {
 		t.Fatalf("small guessed board with remaining candidates: got %+v, want none", got)
 	}
 }
+
+func TestAssessJobsCoverageNamesBotChallenge(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{CandidatesChecked: 1, BoardStatuses: []ATSBoardStatus{BoardStatusChallenged}})
+	if got.Coverage != CoverageNone || got.Complete {
+		t.Fatalf("coverage = %q complete = %v, want none/false", got.Coverage, got.Complete)
+	}
+	if joined := strings.Join(got.Reasons, "\n"); !strings.Contains(joined, "1 challenged") || !strings.Contains(joined, "bot challenge") {
+		t.Fatalf("reasons do not name the challenge: %q", joined)
+	}
+}

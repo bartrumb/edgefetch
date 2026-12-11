@@ -138,237 +138,78 @@ dslV2:
         - title
       rejectWhen:
         - any:
-            - field: error
-              op: matches
-              value: \S
+            - fields:
+                - error
+                - errors
+                - errorMessages
+                - error_message
+                - errorMessage
               fieldTypes:
                 - string
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error
-              op: equals
-              value: "true"
-              fieldTypes:
-                - bool
-            - field: errors
               op: matches
               value: \S
-              fieldTypes:
-                - string
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errors
-              op: equals
-              value: "true"
+            - fields:
+                - error
+                - errors
+                - errorMessages
+                - error_message
+                - errorMessage
               fieldTypes:
                 - bool
-            - field: errorMessages
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: errorMessages
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessages
               op: equals
               value: "true"
-              fieldTypes:
-                - bool
-            - field: error_message
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: equals
-              value: "true"
-              fieldTypes:
-                - bool
-            - field: errorMessage
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: equals
-              value: "true"
-              fieldTypes:
-                - bool
         - any:
-            - field: errorCode
-              op: matches
-              value: \S
+            - fields:
+                - errorCode
+                - error-code
+                - error_description
               fieldTypes:
                 - string
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: equals
-              value: "true"
+              op: matches
+              value: \S
+            - fields:
+                - errorCode
+                - error-code
+                - error_description
               fieldTypes:
                 - bool
-            - field: errorCode
+              op: equals
+              value: "true"
+            - fields:
+                - errorCode
+                - error-code
+              fieldTypes:
+                - number
+              num: 0
               op: gt
-              num: 0
+            - fields:
+                - errorCode
+                - error-code
               fieldTypes:
                 - number
-            - field: errorCode
+              num: 0
               op: lt
-              num: 0
-              fieldTypes:
-                - number
-            - field: error-code
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: error-code
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error-code
-              op: equals
-              value: "true"
-              fieldTypes:
-                - bool
-            - field: error-code
-              op: gt
-              num: 0
-              fieldTypes:
-                - number
-            - field: error-code
-              op: lt
-              num: 0
-              fieldTypes:
-                - number
-            - field: error_description
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: error_description
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_description
-              op: equals
-              value: "true"
-              fieldTypes:
-                - bool
         - any:
-            - field: developer-message
-              op: matches
-              value: \S
+            - fields:
+                - developer-message
+                - fault
+                - exception
               fieldTypes:
                 - string
-            - field: developer-message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: developer-message
-              op: equals
-              value: "true"
-              fieldTypes:
-                - bool
-            - field: fault
               op: matches
               value: \S
-              fieldTypes:
-                - string
-            - field: fault
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: fault
-              op: equals
-              value: "true"
+            - fields:
+                - developer-message
+                - fault
+                - exception
               fieldTypes:
                 - bool
-            - field: exception
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: exception
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: exception
               op: equals
               value: "true"
-              fieldTypes:
-                - bool
-        - any:
-            - field: error_code
-              op: gte
-              num: 400
-            - field: statusCode
-              op: gte
-              num: 400
-            - field: status_code
-              op: gte
-              num: 400
-            - field: HTTP_status_code
-              op: gte
-              num: 400
-            - field: status-code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
-            - field: data.status
-              op: gte
-              num: 400
-        - field: success
-          op: equals
-          value: "false"
-          fieldTypes:
-            - bool
-        - field: code
-          op: matches
-          value: ^\s*rest_
+        - field: data.status
+          op: gte
+          num: 400
+      rejectStrictJsonError: true
     source:
       json:
         embeddedFrom: xssi
@@ -2802,7 +2643,6 @@ htmlRoutes:
       guard:
         rejectWafProbe: true
         rejectAnyProbe:
-          - just a moment...
           - we're unable to allow access
           - sign in to your wistia account
           - geo.captcha-delivery.com
@@ -2839,13 +2679,9 @@ htmlRoutes:
           arrayPath: arts
           filter:
             any:
-              - field: headline
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
-                op: truthy
-              - field: name
+              - fields:
+                  - headline
+                  - name
                 fieldTypes:
                   - string
                   - number

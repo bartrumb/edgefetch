@@ -3,7 +3,7 @@
 id: headless-cms-delivery
 name: Headless CMS Delivery
 category: developer
-description: "Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful, Builder.io, and Strapi (gated by allowPageKeyTwins; falls back to HTML/JSON-LD when OFF)."
+description: Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful, Builder.io, and Strapi (gated by allowPageKeyTwins; falls back to HTML/JSON-LD when OFF).
 domains:
   - 3do82whm.apicdn.sanity.io
   - www.sanity.io
@@ -19,628 +19,1298 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D"
-  - "https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D"
-  - "https://cdn.builder.io/api/v3/content/docs/9f6f5d07-9c2e-4b44-983a-3f065151247f?apiKey=YJIGb4i01jvw0SRdL5Bt"
-  - "https://www.sanity.io/docs/content-lake"
-
+  - https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D
+  - https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D
+  - https://cdn.builder.io/api/v3/content/docs/9f6f5d07-9c2e-4b44-983a-3f065151247f?apiKey=YJIGb4i01jvw0SRdL5Bt
+  - https://www.sanity.io/docs/content-lake
 dsl: 2
 dslV2:
   dsl: 2
   defaults:
-    source: {kind: json}
+    source:
+      kind: json
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - {field: meta.responseCode, op: gte, num: 400}
-      requireVars: [title]
+        - field: meta.responseCode
+          op: gte
+          num: 400
+      requireVars:
+        - title
     vars:
       tF_title_s:
-        paths: [F.0.title]
-        pathTypes: [string]
+        paths:
+          - F.0.title
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_title_c:
-        paths: [F.0.title.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.title.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_title_t:
-        paths: [F.0.title.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.title.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_title_a:
-        paths: ['F.0.title[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.title[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_headline_s:
-        paths: [F.0.headline]
-        pathTypes: [string]
+        paths:
+          - F.0.headline
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_headline_c:
-        paths: [F.0.headline.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.headline.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_headline_t:
-        paths: [F.0.headline.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.headline.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_headline_a:
-        paths: ['F.0.headline[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.headline[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_name_s:
-        paths: [F.0.name]
-        pathTypes: [string]
+        paths:
+          - F.0.name
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_name_c:
-        paths: [F.0.name.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.name.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_name_t:
-        paths: [F.0.name.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.name.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_name_a:
-        paths: ['F.0.name[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.name[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_heading_s:
-        paths: [F.0.heading]
-        pathTypes: [string]
+        paths:
+          - F.0.heading
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_heading_c:
-        paths: [F.0.heading.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.heading.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_heading_t:
-        paths: [F.0.heading.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.heading.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_heading_a:
-        paths: ['F.0.heading[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.heading[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_label_s:
-        paths: [F.0.label]
-        pathTypes: [string]
+        paths:
+          - F.0.label
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_label_c:
-        paths: [F.0.label.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.label.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_label_t:
-        paths: [F.0.label.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.label.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_label_a:
-        paths: ['F.0.label[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.label[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_slug_s:
-        paths: [F.0.slug]
-        pathTypes: [string]
+        paths:
+          - F.0.slug
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_slug_c:
-        paths: [F.0.slug.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.slug.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_slug_t:
-        paths: [F.0.slug.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.slug.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tF_slug_a:
-        paths: ['F.0.slug[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - F.0.slug[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_title_s:
-        paths: [M.0.title]
-        pathTypes: [string]
+        paths:
+          - M.0.title
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_title_c:
-        paths: [M.0.title.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.title.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_title_t:
-        paths: [M.0.title.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.title.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_title_a:
-        paths: ['M.0.title[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.title[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_headline_s:
-        paths: [M.0.headline]
-        pathTypes: [string]
+        paths:
+          - M.0.headline
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_headline_c:
-        paths: [M.0.headline.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.headline.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_headline_t:
-        paths: [M.0.headline.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.headline.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_headline_a:
-        paths: ['M.0.headline[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.headline[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_name_s:
-        paths: [M.0.name]
-        pathTypes: [string]
+        paths:
+          - M.0.name
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_name_c:
-        paths: [M.0.name.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.name.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_name_t:
-        paths: [M.0.name.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.name.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_name_a:
-        paths: ['M.0.name[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.name[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_heading_s:
-        paths: [M.0.heading]
-        pathTypes: [string]
+        paths:
+          - M.0.heading
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_heading_c:
-        paths: [M.0.heading.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.heading.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_heading_t:
-        paths: [M.0.heading.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.heading.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_heading_a:
-        paths: ['M.0.heading[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.heading[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_label_s:
-        paths: [M.0.label]
-        pathTypes: [string]
+        paths:
+          - M.0.label
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_label_c:
-        paths: [M.0.label.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.label.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_label_t:
-        paths: [M.0.label.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.label.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_label_a:
-        paths: ['M.0.label[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.label[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_slug_s:
-        paths: [M.0.slug]
-        pathTypes: [string]
+        paths:
+          - M.0.slug
+        pathTypes:
+          - string
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_slug_c:
-        paths: [M.0.slug.current]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.slug.current
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_slug_t:
-        paths: [M.0.slug.text]
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.slug.text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
+          - op: plainField
+            maxChars: 260
       tM_slug_a:
-        paths: ['M.0.slug[0].text']
-        pathTypes: [string, number, bool]
+        paths:
+          - M.0.slug[0].text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-        - {op: plainField, maxChars: 260}
-      reqUrl: {template: '{requestUrl}'}
+          - op: plainField
+            maxChars: 260
+      reqUrl:
+        template: "{requestUrl}"
       urlOk:
-        coalesceVars: [reqUrl]
+        coalesceVars:
+          - reqUrl
         steps:
-        - {op: regex, mode: match, pattern: '^[^%?#]*(?:%[0-9A-Fa-f]{2}[^%?#]*)*(?:\?[^#]*)?(?:#[^%]*(?:%[0-9A-Fa-f]{2}[^%]*)*)?$'}
+          - op: regex
+            mode: match
+            pattern: ^[^%?#]*(?:%[0-9A-Fa-f]{2}[^%?#]*)*(?:\?[^#]*)?(?:#[^%]*(?:%[0-9A-Fa-f]{2}[^%]*)*)?$
       urlPath:
-        template: '{urlOk}'
+        template: "{urlOk}"
         steps:
-        - {op: regex, mode: capture, group: 1, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*([^?#]*)'}
-        - {op: urlDecode, mode: path}
+          - op: regex
+            mode: capture
+            group: 1
+            pattern: ^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*([^?#]*)
+          - op: urlDecode
+            mode: path
       slugSegs:
-        regexSplit: {template: '{urlPath}', pattern: /, limit: 64}
-        each: {coalesceVars: [sgOk]}
+        regexSplit:
+          template: "{urlPath}"
+          pattern: /
+          limit: 64
+        each:
+          coalesceVars:
+            - sgOk
         eachVars:
           sgT:
-            paths: [_value]
+            paths:
+              - _value
             steps:
-            - {op: trim}
+              - op: trim
           sgD:
-            template: '{sgT}'
+            template: "{sgT}"
             steps:
-            - {op: urlDecode, mode: path}
+              - op: urlDecode
+                mode: path
           sg:
-            coalesceVars: [sgD, sgT]
+            coalesceVars:
+              - sgD
+              - sgT
             steps:
-            - {op: regex, mode: replace, pattern: '(?i)\.(?:html?|json|xml)$', to: ''}
-            - {op: regex, mode: replace, to: '', pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$'}
-            - {op: regex, mode: match, pattern: '[A-Za-z]'}
-            - {op: regex, mode: match, pattern: '^(?:[\s\S]{3,}|[\s\S]?[^\x00-\x7f][\s\S]?)$'}
-            - {op: regex, mode: replace, pattern: '[-_]', to: ' '}
-            - {op: plainField, maxChars: 160}
-          sgOk: {coalesceVars: [sg]}
-        join: "\n"
+              - op: regex
+                mode: replace
+                pattern: (?i)\.(?:html?|json|xml)$
+                to: ""
+              - op: regex
+                mode: replace
+                to: ""
+                pattern: ^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$
+              - op: regex
+                mode: match
+                pattern: "[A-Za-z]"
+              - op: regex
+                mode: match
+                pattern: ^(?:[\s\S]{3,}|[\s\S]?[^\x00-\x7f][\s\S]?)$
+              - op: regex
+                mode: replace
+                pattern: "[-_]"
+                to: " "
+              - op: plainField
+                maxChars: 160
+          sgOk:
+            coalesceVars:
+              - sg
+        join: |+
+          
       slugTitle:
-        coalesceVars: [slugSegs]
+        coalesceVars:
+          - slugSegs
         steps:
-        - {op: regex, mode: replace, pattern: '(?s)^.*\n', to: ''}
+          - op: regex
+            mode: replace
+            pattern: (?s)^.*\n
+            to: ""
       hostTitle:
-        template: '{urlOk}'
+        template: "{urlOk}"
         steps:
-        - {op: regex, mode: capture, group: 1, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/?#@]*@)?([^/?#:]*)'}
-        - {op: case, case: lower}
-        - {op: regex, mode: replace, pattern: \.$, to: ''}
-      title: {coalesceVars: [tF_title_s, tF_title_c, tF_title_t, tF_title_a, tF_headline_s, tF_headline_c, tF_headline_t, tF_headline_a, tF_name_s, tF_name_c, tF_name_t, tF_name_a, tF_heading_s, tF_heading_c,
-          tF_heading_t, tF_heading_a, tF_label_s, tF_label_c, tF_label_t, tF_label_a, tF_slug_s, tF_slug_c, tF_slug_t, tF_slug_a, tM_title_s, tM_title_c, tM_title_t, tM_title_a, tM_headline_s, tM_headline_c,
-          tM_headline_t, tM_headline_a, tM_name_s, tM_name_c, tM_name_t, tM_name_a, tM_heading_s, tM_heading_c, tM_heading_t, tM_heading_a, tM_label_s, tM_label_c, tM_label_t, tM_label_a, tM_slug_s, tM_slug_c,
-          tM_slug_t, tM_slug_a, slugTitle, hostTitle]}
+          - op: regex
+            mode: capture
+            group: 1
+            pattern: ^[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/?#@]*@)?([^/?#:]*)
+          - op: case
+            case: lower
+          - op: regex
+            mode: replace
+            pattern: \.$
+            to: ""
+      title:
+        coalesceVars:
+          - tF_title_s
+          - tF_title_c
+          - tF_title_t
+          - tF_title_a
+          - tF_headline_s
+          - tF_headline_c
+          - tF_headline_t
+          - tF_headline_a
+          - tF_name_s
+          - tF_name_c
+          - tF_name_t
+          - tF_name_a
+          - tF_heading_s
+          - tF_heading_c
+          - tF_heading_t
+          - tF_heading_a
+          - tF_label_s
+          - tF_label_c
+          - tF_label_t
+          - tF_label_a
+          - tF_slug_s
+          - tF_slug_c
+          - tF_slug_t
+          - tF_slug_a
+          - tM_title_s
+          - tM_title_c
+          - tM_title_t
+          - tM_title_a
+          - tM_headline_s
+          - tM_headline_c
+          - tM_headline_t
+          - tM_headline_a
+          - tM_name_s
+          - tM_name_c
+          - tM_name_t
+          - tM_name_a
+          - tM_heading_s
+          - tM_heading_c
+          - tM_heading_t
+          - tM_heading_a
+          - tM_label_s
+          - tM_label_c
+          - tM_label_t
+          - tM_label_a
+          - tM_slug_s
+          - tM_slug_c
+          - tM_slug_t
+          - tM_slug_a
+          - slugTitle
+          - hostTitle
       b_body:
-        paths: [F.0.body]
-        pathTypes: [string]
+        paths:
+          - F.0.body
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
+          - op: trim
       b_content:
-        paths: [F.0.content]
-        pathTypes: [string]
+        paths:
+          - F.0.content
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
+          - op: trim
       b_description:
-        paths: [F.0.description]
-        pathTypes: [string]
+        paths:
+          - F.0.description
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
+          - op: trim
       b_summary:
-        paths: [F.0.summary]
-        pathTypes: [string]
+        paths:
+          - F.0.summary
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
+          - op: trim
       b_text:
-        paths: [F.0.text]
-        pathTypes: [string]
+        paths:
+          - F.0.text
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
+          - op: trim
       b_markdown:
-        paths: [F.0.markdown]
-        pathTypes: [string]
+        paths:
+          - F.0.markdown
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
+          - op: trim
       b_excerpt:
-        paths: [F.0.excerpt]
-        pathTypes: [string]
+        paths:
+          - F.0.excerpt
+        pathTypes:
+          - string
         steps:
-        - {op: trim}
-      bodyRaw: {coalesceVars: [b_body, b_content, b_description, b_summary, b_text, b_markdown, b_excerpt]}
+          - op: trim
+      bodyRaw:
+        coalesceVars:
+          - b_body
+          - b_content
+          - b_description
+          - b_summary
+          - b_text
+          - b_markdown
+          - b_excerpt
       bodyHtml:
-        coalesceVars: [bodyRaw]
+        coalesceVars:
+          - bodyRaw
         steps:
-        - {op: regex, mode: match, pattern: <}
-        - {op: htmlToMd}
+          - op: regex
+            mode: match
+            pattern: <
+          - op: htmlToMd
         collectLinks: true
         markdownFormatted: true
       bodyPlain:
-        coalesceVars: [bodyRaw]
+        coalesceVars:
+          - bodyRaw
         steps:
-        - {op: regex, mode: match, pattern: '^[^<]*$'}
-        - {op: plainField, maxChars: 8000}
+          - op: regex
+            mode: match
+            pattern: ^[^<]*$
+          - op: plainField
+            maxChars: 8000
         markdownFormatted: true
-      body: {coalesceVars: [bodyHtml, bodyPlain], markdownFormatted: true}
-      providerMd: {coalesceVars: [provider], markdownFormatted: true}
-      docIdMd: {coalesceVars: [docId], markdownFormatted: true}
-      publishedMd: {coalesceVars: [published], markdownFormatted: true}
+      body:
+        coalesceVars:
+          - bodyHtml
+          - bodyPlain
+        markdownFormatted: true
+      providerMd:
+        coalesceVars:
+          - provider
+        markdownFormatted: true
+      docIdMd:
+        coalesceVars:
+          - docId
+        markdownFormatted: true
+      publishedMd:
+        coalesceVars:
+          - published
+        markdownFormatted: true
     emit:
-      titleTemplate: '{title}'
+      titleTemplate: "{title}"
       publishedTimeVar: published
       bullets:
-      - {label: CMS Provider, template: '{providerMd}'}
-      - {label: Document ID, template: '{docIdMd}', whenVar: docId}
-      - {label: Published, template: '{publishedMd}', whenVar: published}
+        - label: CMS Provider
+          template: "{providerMd}"
+        - label: Document ID
+          template: "{docIdMd}"
+          whenVar: docId
+        - label: Published
+          template: "{publishedMd}"
+          whenVar: published
       bodyVar: body
-      recordFields: {provider: '{providerMd}', title: '{title}', id: '{docId}', publishedAt: '{published}'}
+      recordFields:
+        provider: "{providerMd}"
+        title: "{title}"
+        id: "{docId}"
+        publishedAt: "{published}"
   variants:
-  - when:
-      condition:
-        all:
-        - {field: sys, fieldTypes: [object], op: lenGte, num: 0}
-        any:
-        - {field: sys.type, op: in, values: [Error, Array, Entry]}
-        - {field: items, fieldTypes: [array], op: lenGte, num: 0}
-    extract:
-      collections:
-        F: {arrayPaths: [fields, .], asArray: true}
-        M: {arrayPath: ., asArray: true}
-      vars:
-        provider: {literal: contentful}
-        di0:
-          paths: [sys.id]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 120}
-        docId: {coalesceVars: [di0]}
-        pd0:
-          paths: [sys.updatedAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd1:
-          paths: [sys.createdAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        published:
-          coalesceVars: [pd0, pd1]
-          steps:
-          - {op: plainField, maxChars: 64}
-          - op: formatDate
-            date: {output: isoPassThrough}
-      guard:
-        requireWhen:
-        - {field: sys.type, op: equals, value: Entry}
-        - {not: true, field: items, fieldTypes: [array], op: lenGte, num: 0}
-  - when:
-      condition:
-        any:
-        - {field: stories, fieldTypes: [array], op: lenGte, num: 0}
-        - {field: story, fieldTypes: [object], op: lenGte, num: 0}
-    extract:
-      collections:
-        F: {arrayPaths: [story.content, story], asArray: true}
-        M: {arrayPath: story, asArray: true}
-      vars:
-        provider: {literal: storyblok}
-        di0:
-          paths: [story.uuid]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 120}
-        di1:
-          paths: [story.id]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 64}
-        docId: {coalesceVars: [di0, di1]}
-        pd0:
-          paths: [story.published_at]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd1:
-          paths: [story.created_at]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        published:
-          coalesceVars: [pd0, pd1]
-          steps:
-          - {op: plainField, maxChars: 64}
-          - op: formatDate
-            date: {output: isoPassThrough}
-      guard:
-        requireWhen:
-        - {not: true, field: stories, fieldTypes: [array], op: lenGte, num: 0}
-  - when:
-      condition: {field: results, fieldTypes: [array], op: lenGte, num: 0}
-    extract:
-      collections:
-        F: {arrayPaths: [results.0.data, results.0], asArray: true}
-        M: {arrayPath: results.0, asArray: true}
-      vars:
-        provider: {literal: prismic}
-        di0:
-          paths: [results.0.id]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 120}
-        docId: {coalesceVars: [di0]}
-        pd0:
-          paths: [results.0.last_publication_date]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd1:
-          paths: [results.0.first_publication_date]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        published:
-          coalesceVars: [pd0, pd1]
-          steps:
-          - {op: plainField, maxChars: 64}
-          - op: formatDate
-            date: {output: isoPassThrough}
-      guard:
-        requireWhen:
-        - {field: results, op: lenEq, num: 1}
-        - {field: results.0, fieldTypes: [object], op: lenGte, num: 0}
-        - any:
-          - {field: results_size, fieldTypes: [string, number, bool, array, object], op: lenGte, num: 0}
-          - {field: results.0.first_publication_date, fieldTypes: [string, number, bool, array, object], op: lenGte, num: 0}
-          - {field: results.0.uid, fieldTypes: [string, number, bool, array, object], op: lenGte, num: 0}
-  - when:
-      condition: {field: result, fieldTypes: [string, number, bool, array, object], op: lenGte, num: 0}
-    extract:
-      collections:
-        F: {arrayPath: result, asArray: true}
-        M: {arrayPath: result, asArray: true}
-      vars:
-        provider: {literal: sanity}
-        di0:
-          paths: [F.0._id]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 120}
-        docId: {coalesceVars: [di0]}
-        pd0:
-          paths: [F.0._updatedAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd1:
-          paths: [F.0.publishedAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd2:
-          paths: [F.0._createdAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        published:
-          coalesceVars: [pd0, pd1, pd2]
-          steps:
-          - {op: plainField, maxChars: 64}
-          - op: formatDate
-            date: {output: isoPassThrough}
-      guard:
-        requireWhen:
-        - any:
-          - {field: result, fieldTypes: [object], op: lenGte, num: 0}
-          - all:
-            - {field: result, fieldTypes: [array], op: lenEq, num: 1}
-            - {field: result.0, fieldTypes: [object], op: lenGte, num: 0}
-  - when:
-      condition:
-        all:
-        - {field: id, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-        - any:
-          - {field: modelId, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-          - {field: published, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-          - {field: lastUpdated, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-          - {field: name, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-    extract:
-      collections:
-        F: {arrayPaths: [data, .], asArray: true}
-        M: {arrayPath: ., asArray: true}
-      vars:
-        provider: {literal: builder-io}
-        di0:
-          paths: [id]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 120}
-        docId: {coalesceVars: [di0]}
-        pd0:
-          paths: [lastUpdated]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd1:
-          paths: [createdDate]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        published:
-          coalesceVars: [pd0, pd1]
-          steps:
-          - {op: plainField, maxChars: 64}
-          - op: formatDate
-            date: {output: isoPassThrough}
-  - when:
-      condition: {field: data, fieldTypes: [string, number, bool, array, object], op: lenGte, num: 0}
-    extract:
-      collections:
-        F: {arrayPaths: [data.attributes, data], asArray: true}
-        M: {arrayPath: data, asArray: true}
-      vars:
-        provider: {literal: strapi}
-        di0:
-          paths: [data.documentId]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 120}
-        di1:
-          paths: [data.id]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: plainField, maxChars: 64}
-        docId: {coalesceVars: [di0, di1]}
-        v5Doc:
-          paths: [data.documentId]
-          pathTypes: [string]
-          steps:
-          - {op: regex, mode: match, pattern: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]'}
-        v5Key: {coalesceVars: [v5Doc, di1]}
-        pd0:
-          paths: [F.0.publishedAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd1:
-          paths: [F.0.updatedAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        pd2:
-          paths: [F.0.createdAt]
-          pathTypes: [string, number, bool]
-          steps:
-          - {op: trim}
-        published:
-          coalesceVars: [pd0, pd1, pd2]
-          steps:
-          - {op: plainField, maxChars: 64}
-          - op: formatDate
-            date: {output: isoPassThrough}
-      guard:
-        requireWhen:
-        - {not: true, field: errors, fieldTypes: [string, number, bool, array, object], op: lenGte, num: 0}
-        - {field: data, fieldTypes: [object], op: lenGte, num: 0}
-        - any:
-          - {field: data.documentId, fieldTypes: [string], op: truthy}
-          - {field: data.attributes, fieldTypes: [object], op: lenGte, num: 0}
-          - {field: data.createdAt, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-          - {field: data.updatedAt, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-          - {field: data.publishedAt, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-          - {field: data.locale, fieldTypes: [string, number, bool], op: lenGte, num: 1}
-        requireVars: [title, v5Key]
-
+    - when:
+        condition:
+          all:
+            - field: sys
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 0
+          any:
+            - field: sys.type
+              op: in
+              values:
+                - Error
+                - Array
+                - Entry
+            - field: items
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 0
+      extract:
+        collections:
+          F:
+            arrayPaths:
+              - fields
+              - .
+            asArray: true
+          M:
+            arrayPath: .
+            asArray: true
+        vars:
+          provider:
+            literal: contentful
+          di0:
+            paths:
+              - sys.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          docId:
+            coalesceVars:
+              - di0
+          pd0:
+            paths:
+              - sys.updatedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd1:
+            paths:
+              - sys.createdAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          published:
+            coalesceVars:
+              - pd0
+              - pd1
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+        guard:
+          requireWhen:
+            - field: sys.type
+              op: equals
+              value: Entry
+            - not: true
+              field: items
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 0
+    - when:
+        condition:
+          any:
+            - field: stories
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 0
+            - field: story
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 0
+      extract:
+        collections:
+          F:
+            arrayPaths:
+              - story.content
+              - story
+            asArray: true
+          M:
+            arrayPath: story
+            asArray: true
+        vars:
+          provider:
+            literal: storyblok
+          di0:
+            paths:
+              - story.uuid
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          di1:
+            paths:
+              - story.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          docId:
+            coalesceVars:
+              - di0
+              - di1
+          pd0:
+            paths:
+              - story.published_at
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd1:
+            paths:
+              - story.created_at
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          published:
+            coalesceVars:
+              - pd0
+              - pd1
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+        guard:
+          requireWhen:
+            - not: true
+              field: stories
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 0
+    - when:
+        condition:
+          field: results
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 0
+      extract:
+        collections:
+          F:
+            arrayPaths:
+              - results.0.data
+              - results.0
+            asArray: true
+          M:
+            arrayPath: results.0
+            asArray: true
+        vars:
+          provider:
+            literal: prismic
+          di0:
+            paths:
+              - results.0.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          docId:
+            coalesceVars:
+              - di0
+          pd0:
+            paths:
+              - results.0.last_publication_date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd1:
+            paths:
+              - results.0.first_publication_date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          published:
+            coalesceVars:
+              - pd0
+              - pd1
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+        guard:
+          requireWhen:
+            - field: results
+              op: lenEq
+              num: 1
+            - field: results.0
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 0
+            - any:
+                - fields:
+                    - results_size
+                    - results.0.first_publication_date
+                    - results.0.uid
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  num: 0
+                  op: lenGte
+    - when:
+        condition:
+          field: result
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
+          op: lenGte
+          num: 0
+      extract:
+        collections:
+          F:
+            arrayPath: result
+            asArray: true
+          M:
+            arrayPath: result
+            asArray: true
+        vars:
+          provider:
+            literal: sanity
+          di0:
+            paths:
+              - F.0._id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          docId:
+            coalesceVars:
+              - di0
+          pd0:
+            paths:
+              - F.0._updatedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd1:
+            paths:
+              - F.0.publishedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd2:
+            paths:
+              - F.0._createdAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          published:
+            coalesceVars:
+              - pd0
+              - pd1
+              - pd2
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+        guard:
+          requireWhen:
+            - any:
+                - field: result
+                  fieldTypes:
+                    - object
+                  op: lenGte
+                  num: 0
+                - all:
+                    - field: result
+                      fieldTypes:
+                        - array
+                      op: lenEq
+                      num: 1
+                    - field: result.0
+                      fieldTypes:
+                        - object
+                      op: lenGte
+                      num: 0
+    - when:
+        condition:
+          all:
+            - field: id
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: lenGte
+              num: 1
+            - any:
+                - fields:
+                    - modelId
+                    - published
+                    - lastUpdated
+                    - name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  num: 1
+                  op: lenGte
+      extract:
+        collections:
+          F:
+            arrayPaths:
+              - data
+              - .
+            asArray: true
+          M:
+            arrayPath: .
+            asArray: true
+        vars:
+          provider:
+            literal: builder-io
+          di0:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          docId:
+            coalesceVars:
+              - di0
+          pd0:
+            paths:
+              - lastUpdated
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd1:
+            paths:
+              - createdDate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          published:
+            coalesceVars:
+              - pd0
+              - pd1
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+    - when:
+        condition:
+          field: data
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
+          op: lenGte
+          num: 0
+      extract:
+        collections:
+          F:
+            arrayPaths:
+              - data.attributes
+              - data
+            asArray: true
+          M:
+            arrayPath: data
+            asArray: true
+        vars:
+          provider:
+            literal: strapi
+          di0:
+            paths:
+              - data.documentId
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          di1:
+            paths:
+              - data.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          docId:
+            coalesceVars:
+              - di0
+              - di1
+          v5Doc:
+            paths:
+              - data.documentId
+            pathTypes:
+              - string
+            steps:
+              - op: regex
+                mode: match
+                pattern: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+          v5Key:
+            coalesceVars:
+              - v5Doc
+              - di1
+          pd0:
+            paths:
+              - F.0.publishedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd1:
+            paths:
+              - F.0.updatedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          pd2:
+            paths:
+              - F.0.createdAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          published:
+            coalesceVars:
+              - pd0
+              - pd1
+              - pd2
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+        guard:
+          requireWhen:
+            - not: true
+              field: errors
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              op: lenGte
+              num: 0
+            - field: data
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 0
+            - any:
+                - field: data.documentId
+                  fieldTypes:
+                    - string
+                  op: truthy
+                - field: data.attributes
+                  fieldTypes:
+                    - object
+                  op: lenGte
+                  num: 0
+                - fields:
+                    - data.createdAt
+                    - data.updatedAt
+                    - data.publishedAt
+                    - data.locale
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  num: 1
+                  op: lenGte
+          requireVars:
+            - title
+            - v5Key
 routes:
   - match:
       hosts:
@@ -668,10 +1338,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # Was legacy/headless_cms_doc (DSL v2 batch 19). The formatter's shape cascade is six variants in legacy
-    # order; `defaults` holds the shared title / body / bullet builder and each variant names its fields (F)
-    # and metadata (M) objects as one-row collections. Generated from one source and repeated per route.
-
   - match:
       hosts:
         - api.storyblok.com
@@ -692,10 +1358,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # Was legacy/headless_cms_doc (DSL v2 batch 19). The formatter's shape cascade is six variants in legacy
-    # order; `defaults` holds the shared title / body / bullet builder and each variant names its fields (F)
-    # and metadata (M) objects as one-row collections. Generated from one source and repeated per route.
-
   - match:
       hosts:
         - cdn.builder.io
@@ -718,10 +1380,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # Was legacy/headless_cms_doc (DSL v2 batch 19). The formatter's shape cascade is six variants in legacy
-    # order; `defaults` holds the shared title / body / bullet builder and each variant names its fields (F)
-    # and metadata (M) objects as one-row collections. Generated from one source and repeated per route.
-
   - match:
       hostSubdomain:
         suffix: .apicdn.sanity.io
@@ -750,10 +1408,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # Was legacy/headless_cms_doc (DSL v2 batch 19). The formatter's shape cascade is six variants in legacy
-    # order; `defaults` holds the shared title / body / bullet builder and each variant names its fields (F)
-    # and metadata (M) objects as one-row collections. Generated from one source and repeated per route.
-
   - match:
       hostSubdomain:
         suffix: .cdn.prismic.io
@@ -776,10 +1430,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # Was legacy/headless_cms_doc (DSL v2 batch 19). The formatter's shape cascade is six variants in legacy
-    # order; `defaults` holds the shared title / body / bullet builder and each variant names its fields (F)
-    # and metadata (M) objects as one-row collections. Generated from one source and repeated per route.
-
   - match:
       exactSegments: true
       excludeSegmentSuffixes:
@@ -829,10 +1479,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # Was legacy/headless_cms_doc (DSL v2 batch 19). The formatter's shape cascade is six variants in legacy
-    # order; `defaults` holds the shared title / body / bullet builder and each variant names its fields (F)
-    # and metadata (M) objects as one-row collections. Generated from one source and repeated per route.
-
 htmlRoutes:
   - id: headless-cms-delivery
     match:
@@ -840,56 +1486,121 @@ htmlRoutes:
     mode: dsl_v2
     dslV2:
       dsl: 2
-      source: { kind: html, html: { jsonLdTypes: [ techarticle, article, blogposting, webpage ] } }
-      guard: { rejectNegativeShell: true, requireVars: [ cmsAllowed, title, body ] }
+      source:
+        kind: html
+        html:
+          jsonLdTypes:
+            - techarticle
+            - article
+            - blogposting
+            - webpage
+      guard:
+        rejectNegativeShell: true
+        requireVars:
+          - cmsAllowed
+          - title
+          - body
       vars:
         hostCheck:
           template: "{host}"
           steps:
-            - { op: replaceLiteral, from: "www.sanity.io", to: "__CMS__" }
-            - { op: replaceLiteral, from: ".sanity.io", to: "__CMS__" }
-            - { op: replaceLiteral, from: "www.storyblok.com", to: "__CMS__" }
-            - { op: replaceLiteral, from: ".storyblok.com", to: "__CMS__" }
-            - { op: replaceLiteral, from: "prismic.io", to: "__CMS__" }
-            - { op: replaceLiteral, from: ".prismic.io", to: "__CMS__" }
-            - { op: replaceLiteral, from: "www.builder.io", to: "__CMS__" }
-            - { op: replaceLiteral, from: "strapi.io", to: "__CMS__" }
-            - { op: when, when: { op: contains, value: "__CMS__" }, then: "ok", else: "" }
+            - op: replaceLiteral
+              from: www.sanity.io
+              to: __CMS__
+            - op: replaceLiteral
+              from: .sanity.io
+              to: __CMS__
+            - op: replaceLiteral
+              from: www.storyblok.com
+              to: __CMS__
+            - op: replaceLiteral
+              from: .storyblok.com
+              to: __CMS__
+            - op: replaceLiteral
+              from: prismic.io
+              to: __CMS__
+            - op: replaceLiteral
+              from: .prismic.io
+              to: __CMS__
+            - op: replaceLiteral
+              from: www.builder.io
+              to: __CMS__
+            - op: replaceLiteral
+              from: strapi.io
+              to: __CMS__
+            - op: when
+              when:
+                op: contains
+                value: __CMS__
+              then: ok
+              else: ""
         cmsAllowed:
-          coalesceVars: [ hostCheck ]
+          coalesceVars:
+            - hostCheck
         domH1:
-          cssText: [ "main h1", "article h1", h1 ]
+          cssText:
+            - main h1
+            - article h1
+            - h1
           sliceMax: 280
         ldTitle:
-          jsonLdPaths: [ headline, name ]
+          jsonLdPaths:
+            - headline
+            - name
           sliceMax: 280
         ogTitle:
-          metaKeys: [ og:title, title ]
+          metaKeys:
+            - og:title
+            - title
           sliceMax: 280
-        title: { coalesceVars: [ domH1, ldTitle, ogTitle ] }
+        title:
+          coalesceVars:
+            - domH1
+            - ldTitle
+            - ogTitle
         ldDesc:
-          jsonLdPaths: [ description ]
+          jsonLdPaths:
+            - description
           sliceMax: 400
         ldAuthor:
-          jsonLdPaths: [ "author.name", "author.0.name", author ]
+          jsonLdPaths:
+            - author.name
+            - author.0.name
+            - author
           sliceMax: 120
         ldDate:
-          jsonLdPaths: [ dateModified, datePublished ]
-          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+          jsonLdPaths:
+            - dateModified
+            - datePublished
+          steps:
+            - op: formatDate
+              date:
+                output: isoDateTime
         domBody:
-          cssHtmlToMd: [ article, main ]
+          cssHtmlToMd:
+            - article
+            - main
         ldBody:
-          jsonLdPaths: [ articleBody ]
-          steps: [ { op: htmlToMd } ]
+          jsonLdPaths:
+            - articleBody
+          steps:
+            - op: htmlToMd
         body:
-          coalesceVars: [ domBody, ldBody, ldDesc ]
+          coalesceVars:
+            - domBody
+            - ldBody
+            - ldDesc
       emit:
         titleTemplate: "{title}"
         descriptionVar: ldDesc
         authorVar: ldAuthor
         publishedTimeVar: ldDate
         bullets:
-          - { label: Author, template: "{ldAuthor}", whenVar: ldAuthor }
-          - { label: Published, template: "{ldDate}", whenVar: ldDate }
+          - label: Author
+            template: "{ldAuthor}"
+            whenVar: ldAuthor
+          - label: Published
+            template: "{ldDate}"
+            whenVar: ldDate
         bodyVar: body
         preserveBodyLinksFromVar: domBody

@@ -150,6 +150,58 @@
     }
   },
   {
+    "fixture": "jotform-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Conference Speaker Proposal",
+      "description": "Submit a 30-minute technical session proposal for EdgeConf.",
+      "markdown": "# Conference Speaker Proposal\n\nSubmit a 30-minute technical session proposal for EdgeConf.\n\n## Fields\n\n| Field | Type | Required |\n| --- | --- | --- |\n| Speaker Name | control_textbox | yes |\n| Session Abstract | control_textarea | no |",
+      "links": [
+        "https://form.jotform.com/240123456789012"
+      ],
+      "records": [
+        {
+          "label": "Speaker Name",
+          "platform": "jotform",
+          "required": true,
+          "source": "public-forms",
+          "type": "control_textbox"
+        },
+        {
+          "label": "Session Abstract",
+          "platform": "jotform",
+          "required": false,
+          "source": "public-forms",
+          "type": "control_textarea"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "jotform-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "jotform-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "jotform-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "jotform-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "twin-api-no-fields.json",
     "case": "positive",
     "ok": true,

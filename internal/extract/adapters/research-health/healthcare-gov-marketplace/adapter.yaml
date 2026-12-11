@@ -16,100 +16,369 @@ exampleUrls:
 dsl: 2
 dslV2:
   defaults:
-    guard: { rejectJsonError: true }
-    source: { kind: json }
+    guard:
+      rejectJsonError: true
+    source:
+      kind: json
   variants:
-    - when: { nonEmptyArray: plans }
+    - when:
+        nonEmptyArray: plans
       extract:
         emit:
-          titleTemplate: "HealthCare.gov Marketplace Plans"
+          titleTemplate: HealthCare.gov Marketplace Plans
           sections:
             - arrayPath: plans
-              filter: { any: [ { field: id, op: truthy }, { field: name, op: truthy } ] }
+              filter:
+                any:
+                  - fields:
+                      - id
+                      - name
+                    op: truthy
               limit: 25
               failIfEmptyRows: true
               itemVars:
-                id: { paths: [ id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
-                name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
-                metal: { paths: [ metal_level ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
-                ptype: { paths: [ type ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
-                issuer: { paths: [ issuer.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
-                prem: { paths: [ premium ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
-                credit: { paths: [ premium_w_credit ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
-                shown: { coalesceVars: [ credit, prem ] }
-                link: { paths: [ benefits_url, brochure_url ], requireHttps: true }
+                id:
+                  paths:
+                    - id
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 64
+                name:
+                  paths:
+                    - name
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 200
+                metal:
+                  paths:
+                    - metal_level
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 32
+                ptype:
+                  paths:
+                    - type
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 32
+                issuer:
+                  paths:
+                    - issuer.name
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 120
+                prem:
+                  paths:
+                    - premium
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 24
+                credit:
+                  paths:
+                    - premium_w_credit
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 24
+                shown:
+                  coalesceVars:
+                    - credit
+                    - prem
+                link:
+                  paths:
+                    - benefits_url
+                    - brochure_url
+                  requireHttps: true
               columns:
-                - { header: Plan ID, template: "`{id}`" }
-                - { header: Plan Name, template: "{name}" }
-                - { header: Issuer, template: "{issuer}" }
-                - { header: Metal, template: "{metal}" }
-                - { header: Type, template: "{ptype}" }
-                - { header: Premium, template: "{shown}" }
-              collectLinkVars: [ link ]
+                - header: Plan ID
+                  template: "`{id}`"
+                - header: Plan Name
+                  template: "{name}"
+                - header: Issuer
+                  template: "{issuer}"
+                - header: Metal
+                  template: "{metal}"
+                - header: Type
+                  template: "{ptype}"
+                - header: Premium
+                  template: "{shown}"
+              collectLinkVars:
+                - link
               keepEmptyRecordFields: true
-              recordFields: { id: "{id}", name: "{name}", issuer: "{issuer}", metalLevel: "{metal}", planType: "{ptype}", premium: "{prem}", premiumWithCredit: "{credit}" }
-          pagination: { totalPath: plans }
-    - when: { nonEmptyObjectPaths: [ plan ] }
+              recordFields:
+                id: "{id}"
+                name: "{name}"
+                issuer: "{issuer}"
+                metalLevel: "{metal}"
+                planType: "{ptype}"
+                premium: "{prem}"
+                premiumWithCredit: "{credit}"
+          pagination:
+            totalPath: plans
+    - when:
+        nonEmptyObjectPaths:
+          - plan
       extract:
-        guard: { rejectJsonError: true, requireVars: [ title ] }
+        guard:
+          rejectJsonError: true
+          requireVars:
+            - title
         vars:
-          id: { paths: [ plan.id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
-          name: { paths: [ plan.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
-          metal: { paths: [ plan.metal_level ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
-          ptype: { paths: [ plan.type ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
-          prem: { paths: [ plan.premium ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
-          title: { coalesceVars: [ name, id ] }
+          id:
+            paths:
+              - plan.id
+            steps:
+              - op: regex
+                pattern: \s+
+                mode: replace
+                to: " "
+              - op: trim
+              - op: truncate
+                maxChars: 64
+          name:
+            paths:
+              - plan.name
+            steps:
+              - op: regex
+                pattern: \s+
+                mode: replace
+                to: " "
+              - op: trim
+              - op: truncate
+                maxChars: 200
+          metal:
+            paths:
+              - plan.metal_level
+            steps:
+              - op: regex
+                pattern: \s+
+                mode: replace
+                to: " "
+              - op: trim
+              - op: truncate
+                maxChars: 32
+          ptype:
+            paths:
+              - plan.type
+            steps:
+              - op: regex
+                pattern: \s+
+                mode: replace
+                to: " "
+              - op: trim
+              - op: truncate
+                maxChars: 32
+          prem:
+            paths:
+              - plan.premium
+            steps:
+              - op: regex
+                pattern: \s+
+                mode: replace
+                to: " "
+              - op: trim
+              - op: truncate
+                maxChars: 24
+          title:
+            coalesceVars:
+              - name
+              - id
         emit:
           titleTemplate: "{title}"
           bullets:
-            - { label: Plan ID, template: "`{id}`", whenVar: id }
-            - { label: Metal Level, template: "{metal}", whenVar: metal }
-            - { label: Plan Type, template: "{ptype}", whenVar: ptype }
-            - { label: Premium, template: "${prem}", whenVar: prem }
+            - label: Plan ID
+              template: "`{id}`"
+              whenVar: id
+            - label: Metal Level
+              template: "{metal}"
+              whenVar: metal
+            - label: Plan Type
+              template: "{ptype}"
+              whenVar: ptype
+            - label: Premium
+              template: ${prem}
+              whenVar: prem
           keepEmptyRecordFields: true
-          recordFields: { id: "{id}", name: "{name}", metalLevel: "{metal}", planType: "{ptype}", premium: "{prem}" }
-    - when: { nonEmptyArray: states }
+          recordFields:
+            id: "{id}"
+            name: "{name}"
+            metalLevel: "{metal}"
+            planType: "{ptype}"
+            premium: "{prem}"
+    - when:
+        nonEmptyArray: states
       extract:
         emit:
-          titleTemplate: "HealthCare.gov Marketplace States"
+          titleTemplate: HealthCare.gov Marketplace States
           sections:
             - arrayPath: states
-              filter: { any: [ { field: abbrev, op: truthy }, { field: name, op: truthy } ] }
+              filter:
+                any:
+                  - fields:
+                      - abbrev
+                      - name
+                    op: truthy
               limit: 25
               failIfEmptyRows: true
               itemVars:
-                abbr: { paths: [ abbrev ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
-                name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
-                model: { paths: [ marketplace_model ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                abbr:
+                  paths:
+                    - abbrev
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 16
+                name:
+                  paths:
+                    - name
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 120
+                model:
+                  paths:
+                    - marketplace_model
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 64
               columns:
-                - { header: State, template: "{abbr}" }
-                - { header: Name, template: "{name}" }
-                - { header: Model, template: "{model}" }
+                - header: State
+                  template: "{abbr}"
+                - header: Name
+                  template: "{name}"
+                - header: Model
+                  template: "{model}"
               keepEmptyRecordFields: true
-              recordFields: { abbrev: "{abbr}", name: "{name}", marketplaceModel: "{model}" }
-          pagination: { totalPath: states }
-    - when: { nonEmptyArray: counties }
+              recordFields:
+                abbrev: "{abbr}"
+                name: "{name}"
+                marketplaceModel: "{model}"
+          pagination:
+            totalPath: states
+    - when:
+        nonEmptyArray: counties
       extract:
         emit:
-          titleTemplate: "HealthCare.gov Marketplace Counties"
+          titleTemplate: HealthCare.gov Marketplace Counties
           sections:
             - arrayPath: counties
-              filter: { any: [ { field: fips, op: truthy }, { field: name, op: truthy } ] }
+              filter:
+                any:
+                  - fields:
+                      - fips
+                      - name
+                    op: truthy
               limit: 25
               failIfEmptyRows: true
               itemVars:
-                fips: { paths: [ fips ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
-                name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
-                state: { paths: [ state ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
-                zip: { paths: [ zipcode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                fips:
+                  paths:
+                    - fips
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 16
+                name:
+                  paths:
+                    - name
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 120
+                state:
+                  paths:
+                    - state
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 16
+                zip:
+                  paths:
+                    - zipcode
+                  steps:
+                    - op: regex
+                      pattern: \s+
+                      mode: replace
+                      to: " "
+                    - op: trim
+                    - op: truncate
+                      maxChars: 16
               columns:
-                - { header: FIPS, template: "`{fips}`" }
-                - { header: County, template: "{name}" }
-                - { header: State, template: "{state}" }
-                - { header: ZIP, template: "{zip}" }
+                - header: FIPS
+                  template: "`{fips}`"
+                - header: County
+                  template: "{name}"
+                - header: State
+                  template: "{state}"
+                - header: ZIP
+                  template: "{zip}"
               keepEmptyRecordFields: true
-              recordFields: { fips: "{fips}", name: "{name}", state: "{state}", zipcode: "{zip}" }
-          pagination: { totalPath: counties }
+              recordFields:
+                fips: "{fips}"
+                name: "{name}"
+                state: "{state}"
+                zipcode: "{zip}"
+          pagination:
+            totalPath: counties
 routes:
   - match:
       hosts:
@@ -146,26 +415,66 @@ htmlRoutes:
         - healthcare.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/healthcare_gov_html: help page, h1 > og:title > <title> minus "| HealthCare.gov", main/article/body Markdown.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-        genericTitles: [ "search", "healthcare.gov" ]
-        requireVars: [ title, body ]
-      source: { kind: html }
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        genericTitles:
+          - search
+          - healthcare.gov
+        requireVars:
+          - title
+          - body
+        rejectWafProbe: true
+      source:
+        kind: html
       vars:
-        h1: { cssText: [ "h1" ] }
-        ogTitle: { metaKeys: [ "og:title" ] }
-        docTitle: { cssText: [ "title" ] }
+        h1:
+          cssText:
+            - h1
+        ogTitle:
+          metaKeys:
+            - og:title
+        docTitle:
+          cssText:
+            - title
         title:
-          coalesceVars: [ h1, ogTitle, docTitle ]
-          steps: [ { op: trimSuffix, suffix: "| HealthCare.gov" }, { op: trim } ]
-        desc: { metaKeys: [ "description" ] }
-        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+          steps:
+            - op: trimSuffix
+              suffix: "| HealthCare.gov"
+            - op: trim
+        desc:
+          metaKeys:
+            - description
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         bullets:
-          - { label: Source, template: "HealthCare.gov" }
+          - label: Source
+            template: HealthCare.gov
         bodyVar: body

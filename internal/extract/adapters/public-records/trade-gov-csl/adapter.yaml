@@ -3,7 +3,7 @@
 id: trade-gov-csl
 name: Trade.gov Consolidated Screening List
 category: public-records
-description: "Official keyed Trade.gov Consolidated Screening List (CSL) API adapter (TRADE_GOV_CSL_API_KEY via subscription-key header) with HTML fallback on www.trade.gov."
+description: Official keyed Trade.gov Consolidated Screening List (CSL) API adapter (TRADE_GOV_CSL_API_KEY via subscription-key header) with HTML fallback on www.trade.gov.
 domains:
   - data.trade.gov
   - api.trade.gov
@@ -11,9 +11,8 @@ domains:
   - trade.gov
 auth_mode: key
 exampleUrls:
-  - "https://data.trade.gov/consolidated_screening_list/v1/search?q=huawei"
-  - "https://www.trade.gov/consolidated-screening-list"
-
+  - https://data.trade.gov/consolidated_screening_list/v1/search?q=huawei
+  - https://www.trade.gov/consolidated-screening-list
 routes:
   - match:
       hosts:
@@ -26,73 +25,126 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    # Was legacy/trade_gov_csl_json (DSL v2 batch 32).
     dslV2:
-      source: { kind: json }
+      source:
+        kind: json
       guard:
         requireWhen:
-          - { field: results, fieldTypes: [ array ], op: lenGte, num: 1 }
+          - field: results
+            fieldTypes:
+              - array
+            op: lenGte
+            num: 1
         rejectWhen:
-          - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+          - field: err
+            fieldTypes:
+              - string
+              - number
+              - bool
+              - array
+              - object
+            op: lenGte
+            num: 0
           - any:
-              - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - any:
-              - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - any:
-              - { field: error_code, op: gte, num: 400 }
-              - { field: statusCode, op: gte, num: 400 }
-              - { field: status_code, op: gte, num: 400 }
-              - { field: HTTP_status_code, op: gte, num: 400 }
-              - { field: status-code, op: gte, num: 400 }
-              - { field: status, op: gte, num: 400 }
-              - { field: code, op: gte, num: 400 }
-              - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+              - field: WebServiceError
+                op: truthy
+                fieldTypes:
+                  - string
+                  - bool
+              - field: WebServiceError
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+          - field: status
+            fieldTypes:
+              - string
+            op: matches
+            value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
           - all:
-              - { op: lenLte, num: 4 }
+              - op: lenLte
+                num: 4
               - any:
-                  - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)' }
-                  - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)' }
-                  - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)' }
+                  - fields:
+                      - message
+                      - detail
+                      - Message
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)
+        rejectStrictJsonError: true
       vars:
-        arrLen: { lenOf: results, pathTypes: [ array ] }
+        arrLen:
+          lenOf: results
+          pathTypes:
+            - array
         totRaw:
-          paths: [ total ]
-          pathTypes: [ number, string ]
-          steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
-        totBase: { coalesceVars: [ totRaw, arrLen ] }
-        totalCount: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{arrLen}" ] }, { op: toInt, mode: truncate } ] }
-        qParam: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?q=([^&#]*)' }, { op: urlDecode }, { op: plainField, maxChars: 80 } ] }
-        nmParam: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?name=([^&#]*)' }, { op: urlDecode }, { op: plainField, maxChars: 80 } ] }
-        searchTerm: { coalesceVars: [ qParam, nmParam ] }
+          paths:
+            - total
+          pathTypes:
+            - number
+            - string
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: toInt
+              mode: truncate
+            - op: when
+              when:
+                op: gt
+                num: 0
+        totBase:
+          coalesceVars:
+            - totRaw
+            - arrLen
+        totalCount:
+          coalesceVars:
+            - totBase
+          steps:
+            - op: math
+              fn: max
+              args:
+                - .
+                - "{arrLen}"
+            - op: toInt
+              mode: truncate
+        qParam:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^[^?#]*\?(?:[^#]*&)?q=([^&#]*)
+            - op: urlDecode
+            - op: plainField
+              maxChars: 80
+        nmParam:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^[^?#]*\?(?:[^#]*&)?name=([^&#]*)
+            - op: urlDecode
+            - op: plainField
+              maxChars: 80
+        searchTerm:
+          coalesceVars:
+            - qParam
+            - nmParam
       emit:
         titleTemplate: "Trade.gov CSL Search: {searchTerm}"
         titleWhenVar: searchTerm
-        titleFallbackTemplate: "Trade.gov Consolidated Screening List"
+        titleFallbackTemplate: Trade.gov Consolidated Screening List
         bullets:
-          - { label: Returned, template: "{_returned} of {_total} matching entities" }
+          - label: Returned
+            template: "{_returned} of {_total} matching entities"
         sections:
           - heading: Screening Matches
             arrayPath: results
@@ -101,74 +153,205 @@ routes:
             requireItemVar: rowOk
             failIfEmptyRows: true
             keepEmptyRecordFields: true
-            collectLinkVars: [ srcUrl ]
+            collectLinkVars:
+              - srcUrl
             itemVars:
-              name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-              src: { paths: [ source ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              entType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              en1: { paths: [ entity_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              en2: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              entNum: { coalesceVars: [ en1, en2 ] }
-              rowOk: { coalesceVars: [ name, entNum ] }
+              name:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              src:
+                paths:
+                  - source
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              entType:
+                paths:
+                  - type
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              en1:
+                paths:
+                  - entity_number
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              en2:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              entNum:
+                coalesceVars:
+                  - en1
+                  - en2
+              rowOk:
+                coalesceVars:
+                  - name
+                  - entNum
               progCsv:
-                paths: [ programs ]
-                pathTypes: [ array ]
+                paths:
+                  - programs
+                pathTypes:
+                  - array
                 join: ", "
                 limit: 4
                 each:
-                  paths: [ _value ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 48 } ]
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
               progLines:
-                paths: [ programs ]
-                pathTypes: [ array ]
-                join: "\n"
+                paths:
+                  - programs
+                pathTypes:
+                  - array
+                join: |+
+                  
                 limit: 4
                 each:
-                  paths: [ _value ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 48 } ]
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
               altLines:
-                paths: [ alt_names ]
-                pathTypes: [ array ]
-                join: "\n"
+                paths:
+                  - alt_names
+                pathTypes:
+                  - array
+                join: |+
+                  
                 limit: 4
                 each:
-                  paths: [ _value ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 120 } ]
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
               ctryRawLines:
-                paths: [ addresses ]
-                pathTypes: [ array ]
-                join: "\n"
+                paths:
+                  - addresses
+                pathTypes:
+                  - array
+                join: |+
+                  
                 each:
-                  paths: [ country ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 16 } ]
+                  paths:
+                    - country
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
               ctryList:
-                coalesceVars: [ ctryRawLines ]
+                coalesceVars:
+                  - ctryRawLines
                 steps:
-                  - { op: regex, mode: findAll, pattern: '[^\n]+', dedupe: true }
+                  - op: regex
+                    mode: findAll
+                    pattern: "[^\\n]+"
+                    dedupe: true
               ctryCsv:
-                coalesceVars: [ ctryRawLines ]
+                coalesceVars:
+                  - ctryRawLines
                 steps:
-                  - { op: regex, mode: findAll, pattern: '[^\n]+', dedupe: true }
-                  - { op: join, sep: ", " }
+                  - op: regex
+                    mode: findAll
+                    pattern: "[^\\n]+"
+                    dedupe: true
+                  - op: join
+                    sep: ", "
               ctryLines:
-                coalesceVars: [ ctryRawLines ]
+                coalesceVars:
+                  - ctryRawLines
                 steps:
-                  - { op: regex, mode: findAll, pattern: '[^\n]+', dedupe: true }
-                  - { op: join, sep: "\n" }
-              u1: { paths: [ source_information_url ], pathTypes: [ string ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-              u2: { paths: [ source_list_url ], pathTypes: [ string ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-              srcUrl: { coalesceVars: [ u1, u2 ] }
+                  - op: regex
+                    mode: findAll
+                    pattern: "[^\\n]+"
+                    dedupe: true
+                  - op: join
+                    sep: |+
+                      
+              u1:
+                paths:
+                  - source_information_url
+                pathTypes:
+                  - string
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+              u2:
+                paths:
+                  - source_list_url
+                pathTypes:
+                  - string
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+              srcUrl:
+                coalesceVars:
+                  - u1
+                  - u2
             columns:
-              - { header: Name, template: "{name}" }
-              - { header: List Source, template: "{src}" }
-              - { header: Type, template: "{entType}" }
-              - { header: Programs, template: "{progCsv}" }
-              - { header: Country, template: "{ctryCsv}" }
-              - { header: ID, template: "{entNum}" }
+              - header: Name
+                template: "{name}"
+              - header: List Source
+                template: "{src}"
+              - header: Type
+                template: "{entType}"
+              - header: Programs
+                template: "{progCsv}"
+              - header: Country
+                template: "{ctryCsv}"
+              - header: ID
+                template: "{entNum}"
             recordFields:
               source: trade-gov-csl
               name: "{name}"
@@ -180,17 +363,32 @@ routes:
               countries: "{ctryLines}"
               url: "{srcUrl}"
             recordTypes:
-              listSource: { omitEmpty: true }
-              type: { omitEmpty: true }
-              id: { omitEmpty: true }
-              programs: { type: array, sep: "\n", omitEmpty: true }
-              altNames: { type: array, sep: "\n", omitEmpty: true }
-              countries: { type: array, sep: "\n", omitEmpty: true }
-              url: { omitEmpty: true }
+              listSource:
+                omitEmpty: true
+              type:
+                omitEmpty: true
+              id:
+                omitEmpty: true
+              programs:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              altNames:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              countries:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              url:
+                omitEmpty: true
         pagination:
           totalVar: totalCount
           cursorMode: offset
-
 htmlRoutes:
   - id: trade-gov-csl
     match:

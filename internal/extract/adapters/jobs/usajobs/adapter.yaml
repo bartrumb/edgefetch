@@ -302,16 +302,7 @@ htmlRoutes:
           bodyVar: body
       guard:
         rejectAnyProbe:
-          - cf-browser-verification
           - _cf_chl_opt
-          - cf_chl_opt
-          - attention required! | cloudflare
-          - errors.edgesuite.net
-          - <title>access denied</title>
-          - <title>403 forbidden</title>
-          - you don't have permission to access
-          - challenge-platform
-          - cf-turnstile
           - turnstileload
           - challenges.cloudflare.com/turnstile
           - enable javascript and cookies to continue
@@ -328,6 +319,7 @@ htmlRoutes:
           - titleChk
         fallbackUnlessVars:
           - title
+        rejectWafProbe: true
       source:
         kind: html
         html:

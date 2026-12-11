@@ -77,7 +77,7 @@ func ValidateConditionFieldTypes(c ConditionSpec) string {
 	if len(c.FieldTypes) == 0 {
 		return ""
 	}
-	if c.Field == "" || c.Var != "" {
+	if (c.Field == "" && len(c.Fields) == 0) || c.Var != "" {
 		return "fieldTypes requires field (and no var)"
 	}
 	return validateJSONTypeList("fieldTypes", c.FieldTypes)

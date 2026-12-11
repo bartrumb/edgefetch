@@ -3,7 +3,7 @@
 id: county-assessor
 name: County Assessor & Property Records
 category: public-records
-description: "Universal extractor for Vision Government Solutions (VGSI), Tyler Technologies iasWorld, and SchneiderCorp qPublic/Beacon county property assessor portals."
+description: Universal extractor for Vision Government Solutions (VGSI), Tyler Technologies iasWorld, and SchneiderCorp qPublic/Beacon county property assessor portals.
 domains:
   - gis.vgsi.com
   - icare.fairfaxcounty.gov
@@ -14,198 +14,1069 @@ universalEngine: true
 auth_mode: html
 strict_robots: true
 exampleUrls:
-  - "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4"
-  - "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=10"
-  - "https://gis.vgsi.com/newhavenct/Parcel.aspx?pid=1"
-
+  - https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4
+  - https://gis.vgsi.com/madisonct/Parcel.aspx?pid=10
+  - https://gis.vgsi.com/newhavenct/Parcel.aspx?pid=1
 htmlRoutes:
   - id: county-assessor
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/county_assessor_html (DSL v2 batch 41 — adapter is now 100% pure-data).
     dslV2:
       guard:
         rejectWafProbe: true
-        rejectAnyProbe: [ "just a moment...", "<title>access restricted</title>", "<h1>access denied</h1>", "geo.captcha-delivery.com", "px-captcha", "x-amzn-waf-action", "awswaf" ]
-        requireVars: [ platform, hasBrackets, notJsonStart, urlOk, spaOk, docTitleOk, maintOk, useSearchOk, hasRealField, title, titleOk ]
+        rejectAnyProbe:
+          - <title>access restricted</title>
+          - <h1>access denied</h1>
+          - geo.captcha-delivery.com
+          - px-captcha
+          - x-amzn-waf-action
+          - awswaf
+        requireVars:
+          - platform
+          - hasBrackets
+          - notJsonStart
+          - urlOk
+          - spaOk
+          - docTitleOk
+          - maintOk
+          - useSearchOk
+          - hasRealField
+          - title
+          - titleOk
       source:
         kind: html
         html:
           tables:
-            tblKv: { css: table, mode: kv, allTables: true, normalizeKeys: true, maxRows: 500, maxCols: 2 }
+            tblKv:
+              css: table
+              mode: kv
+              allTables: true
+              normalizeKeys: true
+              maxRows: 500
+              maxCols: 2
           dlKv:
-            dl: { css: dl }
+            dl:
+              css: dl
           selectAll:
-            hdrBtm: { css: ".DataletHeaderBottom", maxItems: 10, fields: { t: { cssText: [ ":scope" ] } } }
-            hdrTop: { css: ".DataletHeaderTop", maxItems: 10, fields: { t: { cssText: [ ":scope" ] } } }
+            hdrBtm:
+              css: .DataletHeaderBottom
+              maxItems: 10
+              fields:
+                t:
+                  cssText:
+                    - :scope
+            hdrTop:
+              css: .DataletHeaderTop
+              maxItems: 10
+              fields:
+                t:
+                  cssText:
+                    - :scope
       vars:
-        hasLt: { regexExtract: { source: raw, pattern: '(<)' } }
-        hasGt: { regexExtract: { source: raw, pattern: '(>)' } }
-        hasBrackets: { template: "1", whenVars: [ hasLt, hasGt ] }
-        jsonStart: { regexExtract: { source: probe, pattern: '^[ \t\r\n]*([{\[])' } }
-        notJsonStart: { literal: "1", steps: [ { op: when, when: { var: jsonStart, op: truthy, not: true }, else: "" } ] }
-        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/(?:error(?:/[^?#]*|\.html?)?|login(?:/[^?#]*)?)(?:$|[?#]))', not: true }, else: "" } ] }
-        hasReal: { regexExtract: { source: raw, pattern: '(<h1|<article|<table|application/ld\+json|application/ld&#43;json|application/ld&#043;json|application/ld&#x2b;json|application/ld&#x02b;json|__next_data__|__nuxt)' } }
-        hasSpa: { regexExtract: { source: raw, pattern: '(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        rawDocTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 220 } ] }
+        hasLt:
+          regexExtract:
+            source: raw
+            pattern: (<)
+        hasGt:
+          regexExtract:
+            source: raw
+            pattern: (>)
+        hasBrackets:
+          template: "1"
+          whenVars:
+            - hasLt
+            - hasGt
+        jsonStart:
+          regexExtract:
+            source: probe
+            pattern: ^[ \t\r\n]*([{\[])
+        notJsonStart:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: jsonStart
+                op: truthy
+                not: true
+              else: ""
+        urlOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/(?:error(?:/[^?#]*|\.html?)?|login(?:/[^?#]*)?)(?:$|[?#]))
+                not: true
+              else: ""
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (<h1|<article|<table|application/ld\+json|application/ld&#43;json|application/ld&#043;json|application/ld&#x2b;json|application/ld&#x02b;json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (<div id="root"></div>|<div id='root'></div>|<div id="app"></div>|<div id='app'></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: truthy
+                not: true
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        rawDocTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
         docTitleOk:
-          template: "ok\n{rawDocTitle}"
+          template: |-
+            ok
+            {rawDocTitle}
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
-        # Visible #divSMaint check (display:none does NOT reject!)
-        maintAttrs: { regexExtract: { source: probe, pattern: '<div\b[^>]*\bid\s*=\s*[''"]?divSMaint[''"]?([^>]*)>', group: 1 } }
-        noMaintDiv: { literal: "1", steps: [ { op: when, when: { var: maintAttrs, op: truthy, not: true }, else: "" } ] }
-        maintHidden: { coalesceVars: [ maintAttrs ], steps: [ { op: when, when: { op: matches, value: '(?i)display\s*:\s*none' }, then: "1", else: "" } ] }
-        maintOk: { coalesceVars: [ noMaintDiv, maintHidden ] }
-        # UseSearch=no check
-        hasUseSearchNo: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)usesearch=no' }, then: "1", else: "" } ] }
-        noUseSearchNo: { literal: "1", steps: [ { op: when, when: { var: hasUseSearchNo, op: truthy, not: true }, else: "" } ] }
-        hasDataletOrLbl: { regexExtract: { source: probe, pattern: '(dataletdata|maincontent_lbl)' } }
-        useSearchOk: { coalesceVars: [ noUseSearchNo, hasDataletOrLbl ] }
-        # Platform detection (precedence: vision-vgsi > tyler-iasworld > qpublic-beacon)
-        detVision: { regexExtract: { source: raw, pattern: '(maincontent_lbl|vgsi)' } }
-        detIas: { regexExtract: { source: raw, pattern: '(iasworld|dataletheader|dataletdata)' } }
-        detQPubHtml: { regexExtract: { source: raw, pattern: '(qpublic|schneidercorp|ctlbodypane_)' } }
-        detQPubUrl: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)keyvalue=' }, then: "1", else: "" } ] }
-        detQPub: { coalesceVars: [ detQPubHtml, detQPubUrl ] }
-        pVision: { literal: "vision-vgsi", whenVars: [ detVision ] }
-        pIas: { literal: "tyler-iasworld", whenVars: [ detIas ], steps: [ { op: when, when: { var: pVision, op: truthy, not: true } } ] }
-        pQPub: { literal: "qpublic-beacon", whenVars: [ detQPub ], steps: [ { op: when, when: { var: pVision, op: truthy, not: true } }, { op: when, when: { var: pIas, op: truthy, not: true } } ] }
-        platform: { coalesceVars: [ pVision, pIas, pQPub ] }
-        platformCode: { template: "`{platform}`", safeMarkdownTpl: true, whenVars: [ platform ], markdownFormatted: true }
-        # Vision VGSI fields
-        vAddr: { cssText: [ "#MainContent_lblLocation" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vMblu: { cssText: [ "#MainContent_lblMblu" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vAcct: { cssText: [ "#MainContent_lblAcctNum" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vPid: { cssText: [ "#MainContent_lblPid" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vOwner: { cssText: [ "#MainContent_lblOwner, #MainContent_lblGenOwner" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vCoOwner: { cssText: [ "#MainContent_lblCoOwner" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vAssessed: { cssText: [ "#MainContent_lblGenAssessment" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vAppraised: { cssText: [ "#MainContent_lblGenAppraisal" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vZone: { cssText: [ "#MainContent_lblZone" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vLand: { cssText: [ "#MainContent_lblLndSize" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vSaleP: { cssText: [ "#MainContent_lblPrice" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        vSaleD: { cssText: [ "#MainContent_lblSaleDate" ], whenVars: [ pVision ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        # Tyler iasWorld + qPublic table/DL/header KV fields
-        isTblPlat: { coalesceVars: [ pIas, pQPub ] }
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                not: true
+              else: ""
+        maintAttrs:
+          regexExtract:
+            source: probe
+            pattern: <div\b[^>]*\bid\s*=\s*['"]?divSMaint['"]?([^>]*)>
+            group: 1
+        noMaintDiv:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: maintAttrs
+                op: truthy
+                not: true
+              else: ""
+        maintHidden:
+          coalesceVars:
+            - maintAttrs
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)display\s*:\s*none
+              then: "1"
+              else: ""
+        maintOk:
+          coalesceVars:
+            - noMaintDiv
+            - maintHidden
+        hasUseSearchNo:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)usesearch=no
+              then: "1"
+              else: ""
+        noUseSearchNo:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasUseSearchNo
+                op: truthy
+                not: true
+              else: ""
+        hasDataletOrLbl:
+          regexExtract:
+            source: probe
+            pattern: (dataletdata|maincontent_lbl)
+        useSearchOk:
+          coalesceVars:
+            - noUseSearchNo
+            - hasDataletOrLbl
+        detVision:
+          regexExtract:
+            source: raw
+            pattern: (maincontent_lbl|vgsi)
+        detIas:
+          regexExtract:
+            source: raw
+            pattern: (iasworld|dataletheader|dataletdata)
+        detQPubHtml:
+          regexExtract:
+            source: raw
+            pattern: (qpublic|schneidercorp|ctlbodypane_)
+        detQPubUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)keyvalue=
+              then: "1"
+              else: ""
+        detQPub:
+          coalesceVars:
+            - detQPubHtml
+            - detQPubUrl
+        pVision:
+          literal: vision-vgsi
+          whenVars:
+            - detVision
+        pIas:
+          literal: tyler-iasworld
+          whenVars:
+            - detIas
+          steps:
+            - op: when
+              when:
+                var: pVision
+                op: truthy
+                not: true
+        pQPub:
+          literal: qpublic-beacon
+          whenVars:
+            - detQPub
+          steps:
+            - op: when
+              when:
+                var: pVision
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: pIas
+                op: truthy
+                not: true
+        platform:
+          coalesceVars:
+            - pVision
+            - pIas
+            - pQPub
+        platformCode:
+          template: "`{platform}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - platform
+          markdownFormatted: true
+        vAddr:
+          cssText:
+            - "#MainContent_lblLocation"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vMblu:
+          cssText:
+            - "#MainContent_lblMblu"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vAcct:
+          cssText:
+            - "#MainContent_lblAcctNum"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vPid:
+          cssText:
+            - "#MainContent_lblPid"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vOwner:
+          cssText:
+            - "#MainContent_lblOwner, #MainContent_lblGenOwner"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vCoOwner:
+          cssText:
+            - "#MainContent_lblCoOwner"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vAssessed:
+          cssText:
+            - "#MainContent_lblGenAssessment"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vAppraised:
+          cssText:
+            - "#MainContent_lblGenAppraisal"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vZone:
+          cssText:
+            - "#MainContent_lblZone"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vLand:
+          cssText:
+            - "#MainContent_lblLndSize"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vSaleP:
+          cssText:
+            - "#MainContent_lblPrice"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        vSaleD:
+          cssText:
+            - "#MainContent_lblSaleDate"
+          whenVars:
+            - pVision
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        isTblPlat:
+          coalesceVars:
+            - pIas
+            - pQPub
         hdrBtmTxt:
-          paths: [ hdrBtm ]
-          pathTypes: [ array ]
-          whenVars: [ pIas ]
-          join: "\n"
-          each: { paths: [ t ], steps: [ { op: plainField, maxChars: 220 } ] }
+          paths:
+            - hdrBtm
+          pathTypes:
+            - array
+          whenVars:
+            - pIas
+          join: |+
+            
+          each:
+            paths:
+              - t
+            steps:
+              - op: plainField
+                maxChars: 220
         hdrTopTxt:
-          paths: [ hdrTop ]
-          pathTypes: [ array ]
-          whenVars: [ pIas ]
-          join: "\n"
-          each: { paths: [ t ], steps: [ { op: plainField, maxChars: 220 } ] }
+          paths:
+            - hdrTop
+          pathTypes:
+            - array
+          whenVars:
+            - pIas
+          join: |+
+            
+          each:
+            paths:
+              - t
+            steps:
+              - op: plainField
+                maxChars: 220
         hdrText:
-          whenVars: [ pIas ]
-          steps: [ { op: joinNonEmpty, sep: "\n", values: [ "{hdrBtmTxt}", "{hdrTopTxt}" ] } ]
-        tPidTbl: { paths: [ "tblKv.parcel id", "tblKv.parcel number", "tblKv.parid", "tblKv.parcel #", "tblKv.map #", "tblKv.map number", "tblKv.pin", "dl.parcel id", "dl.parcel number", "dl.parid", "dl.parcel #", "dl.map #", "dl.map number", "dl.pin" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tPidHdr: { coalesceVars: [ hdrText ], steps: [ { op: regex, mode: capture, pattern: '(?im)^\s*(?:parcel id|parcel number|parid|parcel #|map #|map number|pin)\s*:\s*([^\r\n]+)', group: 1 }, { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tAcctTbl: { paths: [ "tblKv.account number", "tblKv.account #", "tblKv.acct num", "tblKv.unique id#", "dl.account number", "dl.account #", "dl.acct num", "dl.unique id#" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tMbluTbl: { paths: [ "tblKv.mblu", "dl.mblu" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tAddrTbl: { paths: [ "tblKv.address", "tblKv.property address", "tblKv.location address", "tblKv.site address", "tblKv.location", "dl.address", "dl.property address", "dl.location address", "dl.site address", "dl.location" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tAddrHdr: { coalesceVars: [ hdrText ], steps: [ { op: regex, mode: capture, pattern: '(?im)^\s*(?:address|property address|location address|site address|location)\s*:\s*([^\r\n]+)', group: 1 }, { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tOwnerTbl: { paths: [ "tblKv.owner", "tblKv.owner name", "tblKv.owner 1", "tblKv.primary owner", "dl.owner", "dl.owner name", "dl.owner 1", "dl.primary owner" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tOwnerHdr: { coalesceVars: [ hdrText ], steps: [ { op: regex, mode: capture, pattern: '(?im)^\s*(?:owner|owner name|owner 1|primary owner)\s*:\s*([^\r\n]+)', group: 1 }, { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tCoOwnerTbl: { paths: [ "tblKv.co-owner", "dl.co-owner" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tAssessedTbl: { paths: [ "tblKv.assessed value", "tblKv.total assessed value", "tblKv.total assessment", "tblKv.total market value", "dl.assessed value", "dl.total assessed value", "dl.total assessment", "dl.total market value" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tAppraisedTbl: { paths: [ "tblKv.appraised value", "tblKv.total appraised value", "tblKv.total value", "tblKv.appraisal", "tblKv.fair market value", "dl.appraised value", "dl.total appraised value", "dl.total value", "dl.appraisal", "dl.fair market value" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tZoneTbl: { paths: [ "tblKv.zoning", "tblKv.zone", "tblKv.zoning code", "dl.zoning", "dl.zone", "dl.zoning code" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tLandTbl: { paths: [ "tblKv.land size", "tblKv.acreage", "tblKv.acres", "tblKv.lot size", "tblKv.land area", "dl.land size", "dl.acreage", "dl.acres", "dl.lot size", "dl.land area" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tSalePTbl: { paths: [ "tblKv.sale price", "tblKv.last sale price", "dl.sale price", "dl.last sale price" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        tSaleDTbl: { paths: [ "tblKv.sale date", "tblKv.last sale date", "dl.sale date", "dl.last sale date" ], whenVars: [ isTblPlat ], steps: [ { op: plainField, maxChars: 220 }, { op: when, when: { op: matches, value: '^(?:-|n/a)$', ignoreCase: true, not: true } } ] }
-        # Unified KV values
-        parcelId: { coalesceVars: [ vPid, tPidTbl, tPidHdr ] }
-        parcelIdCode: { template: "`{parcelId}`", safeMarkdownTpl: true, whenVars: [ parcelId ], markdownFormatted: true }
-        acctNum: { coalesceVars: [ vAcct, tAcctTbl ] }
-        acctNumCode: { template: "`{acctNum}`", safeMarkdownTpl: true, whenVars: [ acctNum ], markdownFormatted: true }
-        mblu: { coalesceVars: [ vMblu, tMbluTbl ] }
-        mbluCode: { template: "`{mblu}`", safeMarkdownTpl: true, whenVars: [ mblu ], markdownFormatted: true }
-        address: { coalesceVars: [ vAddr, tAddrTbl, tAddrHdr ], markdownFormatted: true }
-        owner: { coalesceVars: [ vOwner, tOwnerTbl, tOwnerHdr ], markdownFormatted: true }
-        coOwner: { coalesceVars: [ vCoOwner, tCoOwnerTbl ], markdownFormatted: true }
-        zoning: { coalesceVars: [ vZone, tZoneTbl ], markdownFormatted: true }
-        landSize: { coalesceVars: [ vLand, tLandTbl ], markdownFormatted: true }
-        assessedRaw: { coalesceVars: [ vAssessed, tAssessedTbl ] }
+          whenVars:
+            - pIas
+          steps:
+            - op: joinNonEmpty
+              sep: |+
+                
+              values:
+                - "{hdrBtmTxt}"
+                - "{hdrTopTxt}"
+        tPidTbl:
+          paths:
+            - tblKv.parcel id
+            - tblKv.parcel number
+            - tblKv.parid
+            - "tblKv.parcel #"
+            - "tblKv.map #"
+            - tblKv.map number
+            - tblKv.pin
+            - dl.parcel id
+            - dl.parcel number
+            - dl.parid
+            - "dl.parcel #"
+            - "dl.map #"
+            - dl.map number
+            - dl.pin
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tPidHdr:
+          coalesceVars:
+            - hdrText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: "(?im)^\\s*(?:parcel id|parcel number|parid|parcel #|map #|map number|pin)\\s*:\\s*([^\\r\\n]+)"
+              group: 1
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tAcctTbl:
+          paths:
+            - tblKv.account number
+            - "tblKv.account #"
+            - tblKv.acct num
+            - tblKv.unique id#
+            - dl.account number
+            - "dl.account #"
+            - dl.acct num
+            - dl.unique id#
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tMbluTbl:
+          paths:
+            - tblKv.mblu
+            - dl.mblu
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tAddrTbl:
+          paths:
+            - tblKv.address
+            - tblKv.property address
+            - tblKv.location address
+            - tblKv.site address
+            - tblKv.location
+            - dl.address
+            - dl.property address
+            - dl.location address
+            - dl.site address
+            - dl.location
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tAddrHdr:
+          coalesceVars:
+            - hdrText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?im)^\s*(?:address|property address|location address|site address|location)\s*:\s*([^\r\n]+)
+              group: 1
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tOwnerTbl:
+          paths:
+            - tblKv.owner
+            - tblKv.owner name
+            - tblKv.owner 1
+            - tblKv.primary owner
+            - dl.owner
+            - dl.owner name
+            - dl.owner 1
+            - dl.primary owner
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tOwnerHdr:
+          coalesceVars:
+            - hdrText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?im)^\s*(?:owner|owner name|owner 1|primary owner)\s*:\s*([^\r\n]+)
+              group: 1
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tCoOwnerTbl:
+          paths:
+            - tblKv.co-owner
+            - dl.co-owner
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tAssessedTbl:
+          paths:
+            - tblKv.assessed value
+            - tblKv.total assessed value
+            - tblKv.total assessment
+            - tblKv.total market value
+            - dl.assessed value
+            - dl.total assessed value
+            - dl.total assessment
+            - dl.total market value
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tAppraisedTbl:
+          paths:
+            - tblKv.appraised value
+            - tblKv.total appraised value
+            - tblKv.total value
+            - tblKv.appraisal
+            - tblKv.fair market value
+            - dl.appraised value
+            - dl.total appraised value
+            - dl.total value
+            - dl.appraisal
+            - dl.fair market value
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tZoneTbl:
+          paths:
+            - tblKv.zoning
+            - tblKv.zone
+            - tblKv.zoning code
+            - dl.zoning
+            - dl.zone
+            - dl.zoning code
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tLandTbl:
+          paths:
+            - tblKv.land size
+            - tblKv.acreage
+            - tblKv.acres
+            - tblKv.lot size
+            - tblKv.land area
+            - dl.land size
+            - dl.acreage
+            - dl.acres
+            - dl.lot size
+            - dl.land area
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tSalePTbl:
+          paths:
+            - tblKv.sale price
+            - tblKv.last sale price
+            - dl.sale price
+            - dl.last sale price
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        tSaleDTbl:
+          paths:
+            - tblKv.sale date
+            - tblKv.last sale date
+            - dl.sale date
+            - dl.last sale date
+          whenVars:
+            - isTblPlat
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: when
+              when:
+                op: matches
+                value: ^(?:-|n/a)$
+                ignoreCase: true
+                not: true
+        parcelId:
+          coalesceVars:
+            - vPid
+            - tPidTbl
+            - tPidHdr
+        parcelIdCode:
+          template: "`{parcelId}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - parcelId
+          markdownFormatted: true
+        acctNum:
+          coalesceVars:
+            - vAcct
+            - tAcctTbl
+        acctNumCode:
+          template: "`{acctNum}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - acctNum
+          markdownFormatted: true
+        mblu:
+          coalesceVars:
+            - vMblu
+            - tMbluTbl
+        mbluCode:
+          template: "`{mblu}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - mblu
+          markdownFormatted: true
+        address:
+          coalesceVars:
+            - vAddr
+            - tAddrTbl
+            - tAddrHdr
+          markdownFormatted: true
+        owner:
+          coalesceVars:
+            - vOwner
+            - tOwnerTbl
+            - tOwnerHdr
+          markdownFormatted: true
+        coOwner:
+          coalesceVars:
+            - vCoOwner
+            - tCoOwnerTbl
+          markdownFormatted: true
+        zoning:
+          coalesceVars:
+            - vZone
+            - tZoneTbl
+          markdownFormatted: true
+        landSize:
+          coalesceVars:
+            - vLand
+            - tLandTbl
+          markdownFormatted: true
+        assessedRaw:
+          coalesceVars:
+            - vAssessed
+            - tAssessedTbl
         assessedPrice:
-          coalesceVars: [ assessedRaw ]
+          coalesceVars:
+            - assessedRaw
           steps:
-            - { op: trim }
-            - { op: when, when: { op: prefix, value: "-", not: true } }
-            - { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }
-            - { op: replaceLiteral, from: ",", to: "" }
-            - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }
-            - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
-        assessedDisp: { template: "{assessedPrice} USD", whenVars: [ assessedPrice ], markdownFormatted: true }
-        appraisedRaw: { coalesceVars: [ vAppraised, tAppraisedTbl ] }
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: ([0-9][0-9,]*(?:\.[0-9]+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: 0
+                  - op: lte
+                    num: 100000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        assessedDisp:
+          template: "{assessedPrice} USD"
+          whenVars:
+            - assessedPrice
+          markdownFormatted: true
+        appraisedRaw:
+          coalesceVars:
+            - vAppraised
+            - tAppraisedTbl
         appraisedPrice:
-          coalesceVars: [ appraisedRaw ]
+          coalesceVars:
+            - appraisedRaw
           steps:
-            - { op: trim }
-            - { op: when, when: { op: prefix, value: "-", not: true } }
-            - { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }
-            - { op: replaceLiteral, from: ",", to: "" }
-            - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }
-            - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
-        appraisedDisp: { template: "{appraisedPrice} USD", whenVars: [ appraisedPrice ], markdownFormatted: true }
-        hasMoney: { coalesceVars: [ assessedPrice, appraisedPrice ] }
-        currency: { literal: "USD", whenVars: [ hasMoney ] }
-        salePRaw: { coalesceVars: [ vSaleP, tSalePTbl ] }
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: ([0-9][0-9,]*(?:\.[0-9]+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: 0
+                  - op: lte
+                    num: 100000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        appraisedDisp:
+          template: "{appraisedPrice} USD"
+          whenVars:
+            - appraisedPrice
+          markdownFormatted: true
+        hasMoney:
+          coalesceVars:
+            - assessedPrice
+            - appraisedPrice
+        currency:
+          literal: USD
+          whenVars:
+            - hasMoney
+        salePRaw:
+          coalesceVars:
+            - vSaleP
+            - tSalePTbl
         salePrice:
-          coalesceVars: [ salePRaw ]
+          coalesceVars:
+            - salePRaw
           steps:
-            - { op: trim }
-            - { op: when, when: { op: prefix, value: "-", not: true } }
-            - { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }
-            - { op: replaceLiteral, from: ",", to: "" }
-            - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }
-            - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
-        saleCur: { literal: "USD", whenVars: [ salePrice ] }
-        saleDisp: { template: "{salePrice} USD", whenVars: [ salePrice ], markdownFormatted: true }
-        saleDRaw: { coalesceVars: [ vSaleD, tSaleDTbl ], steps: [ { op: plainField, maxChars: 64 } ] }
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: ([0-9][0-9,]*(?:\.[0-9]+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: 0
+                  - op: lte
+                    num: 100000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        saleCur:
+          literal: USD
+          whenVars:
+            - salePrice
+        saleDisp:
+          template: "{salePrice} USD"
+          whenVars:
+            - salePrice
+          markdownFormatted: true
+        saleDRaw:
+          coalesceVars:
+            - vSaleD
+            - tSaleDTbl
+          steps:
+            - op: plainField
+              maxChars: 64
         saleDate:
-          coalesceVars: [ saleDRaw ]
-          steps: [ { op: formatDate, date: { min: "1900-01-01", max: "2100-12-31", output: isoDateKeepTime, onInvalid: empty } } ]
-        hasRealField: { coalesceVars: [ parcelId, acctNum, address, owner, assessedPrice, appraisedPrice ] }
-        tParcel: { template: "Parcel {parcelId}", whenVars: [ parcelId ] }
+          coalesceVars:
+            - saleDRaw
+          steps:
+            - op: formatDate
+              date:
+                min: 1900-01-01
+                max: 2100-12-31
+                output: isoDateKeepTime
+                onInvalid: empty
+        hasRealField:
+          coalesceVars:
+            - parcelId
+            - acctNum
+            - address
+            - owner
+            - assessedPrice
+            - appraisedPrice
+        tParcel:
+          template: Parcel {parcelId}
+          whenVars:
+            - parcelId
         tDocClean:
-          coalesceVars: [ rawDocTitle ]
+          coalesceVars:
+            - rawDocTitle
           steps:
-            - { op: rejectNegativeTitle, values: [ "search", "sign in", "log in", "event details", "business profile", "property search", "parcel details", "loading", "loading...", "home", "welcome", "index", "untitled" ] }
-        tSlug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-        title: { coalesceVars: [ address, tParcel, tDocClean, tSlug ] }
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - sign in
+                - log in
+                - event details
+                - business profile
+                - property search
+                - parcel details
+                - loading
+                - loading...
+                - home
+                - welcome
+                - index
+                - untitled
+        tSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+        title:
+          coalesceVars:
+            - address
+            - tParcel
+            - tDocClean
+            - tSlug
         titleOk:
-          coalesceVars: [ title ]
+          coalesceVars:
+            - title
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
-        one: { literal: "1" }
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                not: true
+              else: ""
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         bullets:
-          - { label: Platform, template: "{platformCode}", whenVar: platformCode }
-          - { label: Parcel ID, template: "{parcelIdCode}", whenVar: parcelIdCode }
-          - { label: Account Number, template: "{acctNumCode}", whenVar: acctNumCode }
-          - { label: MBLU, template: "{mbluCode}", whenVar: mbluCode }
-          - { label: Address, template: "{address}", whenVar: address }
-          - { label: Owner, template: "{owner}", whenVar: owner }
-          - { label: Co-Owner, template: "{coOwner}", whenVar: coOwner }
-          - { label: Assessed Value, template: "{assessedDisp}", whenVar: assessedDisp }
-          - { label: Appraised Value, template: "{appraisedDisp}", whenVar: appraisedDisp }
-          - { label: Zoning, template: "{zoning}", whenVar: zoning }
-          - { label: Land Size, template: "{landSize}", whenVar: landSize }
-          - { label: Sale Price, template: "{saleDisp}", whenVar: saleDisp }
-          - { label: Sale Date, template: "{saleDate}", whenVar: saleDate }
-        linkTemplates: [ "{requestUrl}" ]
+          - label: Platform
+            template: "{platformCode}"
+            whenVar: platformCode
+          - label: Parcel ID
+            template: "{parcelIdCode}"
+            whenVar: parcelIdCode
+          - label: Account Number
+            template: "{acctNumCode}"
+            whenVar: acctNumCode
+          - label: MBLU
+            template: "{mbluCode}"
+            whenVar: mbluCode
+          - label: Address
+            template: "{address}"
+            whenVar: address
+          - label: Owner
+            template: "{owner}"
+            whenVar: owner
+          - label: Co-Owner
+            template: "{coOwner}"
+            whenVar: coOwner
+          - label: Assessed Value
+            template: "{assessedDisp}"
+            whenVar: assessedDisp
+          - label: Appraised Value
+            template: "{appraisedDisp}"
+            whenVar: appraisedDisp
+          - label: Zoning
+            template: "{zoning}"
+            whenVar: zoning
+          - label: Land Size
+            template: "{landSize}"
+            whenVar: landSize
+          - label: Sale Price
+            template: "{saleDisp}"
+            whenVar: saleDisp
+          - label: Sale Date
+            template: "{saleDate}"
+            whenVar: saleDate
+        linkTemplates:
+          - "{requestUrl}"
         recordFields:
           source: county-assessor
           platform: "{platform}"

@@ -1,0 +1,35 @@
+{
+  "adapterId": "lang-registry-pack",
+  "mode": "html",
+  "inputUrl": "https://cran.r-project.org/web/packages/dplyr/index.html",
+  "mockPayload": "<!doctype html><html><head><title>CRAN: Package dplyr</title><meta name=\"citation_title\" content=\"dplyr: A Grammar of Data Manipulation\"></head><body><h2>dplyr: A Grammar of Data Manipulation</h2><p>A fast, consistent tool for working with data frame like objects, both in memory and out of memory.</p><table summary=\"Package dplyr summary\"><tr><td>Version:</td><td>1.1.4</td></tr><tr><td>Depends:</td><td>R (&ge; 3.5.0)</td></tr><tr><td>Imports:</td><td>cli (&ge; 3.4.0), generics, glue (&ge; 1.3.2), lifecycle (&ge; 1.0.3), magrittr (&ge; 1.5), methods, pillar (&ge; 1.9.0), R6, rlang (&ge; 1.1.0), tibble (&ge; 3.2.0), tidyselect (&ge; 1.2.0), utils, vctrs (&ge; 0.6.4)</td></tr><tr><td>Published:</td><td>2023-11-17</td></tr><tr><td>License:</td><td>MIT + file LICENSE</td></tr></table><a href=\"/web/packages/dplyr/dplyr.pdf\">Reference manual</a><a href=\"https://dplyr.tidyverse.org\">Homepage</a></body></html>",
+  "expectTitleIncludes": "dplyr: A Grammar of Data Manipulation",
+  "expectMarkdownIncludes": [
+    "CRAN (R)",
+    "`1.1.4`",
+    "2023-11-17",
+    "MIT + file LICENSE"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

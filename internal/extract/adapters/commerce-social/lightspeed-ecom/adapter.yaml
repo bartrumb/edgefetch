@@ -3,98 +3,172 @@
 id: lightspeed-ecom
 name: Lightspeed eCom (C-Series)
 category: commerce-social
-description: "Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus custom-domain storefront HTML/companion discovery."
+description: Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus custom-domain storefront HTML/companion discovery.
 domains:
   - www.kayasieraden.nl
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
-  - "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html"
-  - "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json"
+  - https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html
+  - https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json
 dsl: 2
-
 dslV2:
   defaults:
     source:
       kind: json
     vars:
       prodTitle:
-        paths: [fulltitle, title]
-        pathTypes: [string, number, bool]
+        paths:
+          - fulltitle
+          - title
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 400
       prodSku:
-        paths: [code, sku, id]
-        pathTypes: [string, number, bool]
+        paths:
+          - code
+          - sku
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 120
       prodId:
-        coalesceVars: [prodSku, prodTitle]
+        coalesceVars:
+          - prodSku
+          - prodTitle
       brand:
-        paths: [brand.title, brand]
-        pathTypes: [string, number, bool]
+        paths:
+          - brand.title
+          - brand
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 200 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 200
       price2f:
-        paths: [price.price_incl, price.price, price]
-        pathTypes: [number]
+        paths:
+          - price.price_incl
+          - price.price
+          - price
+        pathTypes:
+          - number
         steps:
-          - { op: math, fn: add, args: ["."], decimals: 2 }
-          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+          - op: math
+            fn: add
+            args:
+              - .
+            decimals: 2
+          - op: regex
+            pattern: ^[0-9]+\.[0-9]{2}$
       cur:
-        paths: [price.currency, currency]
-        pathTypes: [string]
+        paths:
+          - price.currency
+          - currency
+        pathTypes:
+          - string
         trim: true
         steps:
-          - { op: trim }
-          - { op: case, case: upper }
-          - { op: regex, pattern: "^[A-Z]{3}$" }
+          - op: trim
+          - op: case
+            case: upper
+          - op: regex
+            pattern: ^[A-Z]{3}$
       priceDisp:
-        whenVars: [price2f]
+        whenVars:
+          - price2f
         steps:
-          - { op: joinNonEmpty, values: ["{cur}", "{price2f}"], sep: " " }
+          - op: joinNonEmpty
+            values:
+              - "{cur}"
+              - "{price2f}"
+            sep: " "
       availDirect:
-        paths: [stock.available]
-        pathTypes: [bool]
+        paths:
+          - stock.available
+        pathTypes:
+          - bool
       stockLevel:
-        paths: [stock.level]
-        pathTypes: [number]
+        paths:
+          - stock.level
+        pathTypes:
+          - number
         steps:
-          - { op: regex, pattern: "^-?[0-9]+(?:\\.[0-9]+)?$" }
+          - op: regex
+            pattern: ^-?[0-9]+(?:\.[0-9]+)?$
       availFromLevel:
-        whenVars: [stockLevel]
+        whenVars:
+          - stockLevel
         template: "{stockLevel}"
         steps:
-          - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+          - op: when
+            when:
+              op: gt
+              value: "0"
+            then: "true"
+            else: "false"
       availBool:
-        coalesceVars: [availDirect, availFromLevel]
+        coalesceVars:
+          - availDirect
+          - availFromLevel
       descHtml:
-        paths: [content, description]
-        pathTypes: [string, number, bool]
+        paths:
+          - content
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: regex, pattern: "<" }
-          - { op: htmlToMd }
+          - op: regex
+            pattern: <
+          - op: htmlToMd
       descPlain:
-        paths: [content, description]
-        pathTypes: [string, number, bool]
+        paths:
+          - content
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 4000
       descMd:
-        coalesceVars: [descHtml, descPlain]
+        coalesceVars:
+          - descHtml
+          - descPlain
       descMeta:
         template: "{descMd}"
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 260
       descRec:
         template: "{descMd}"
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 600
     emit:
       titleTemplate: "{prodTitle}"
       descriptionVar: descMeta
@@ -103,7 +177,7 @@ dslV2:
         - label: Brand
           template: "{brand}"
           whenVar: brand
-        - label: "SKU / Code"
+        - label: SKU / Code
           template: "`{prodSku}`"
           whenVar: prodSku
         - label: Price
@@ -114,93 +188,198 @@ dslV2:
           textVar: descMd
           whenVar: descMd
       recordTypes:
-        platform: { type: string, template: lightspeed-ecom, defaultEmpty: true }
-        origin: { type: string, template: "{origin}", defaultEmpty: true }
-        productId: { type: string, template: "{prodId}", defaultEmpty: true }
-        handle: { type: string, template: "{prodSku}", defaultEmpty: true }
-        url: { type: string, template: "{requestUrl}", defaultEmpty: true }
-        title: { type: string, template: "{prodTitle}", defaultEmpty: true }
-        vendor: { type: string, template: "{brand}", keepEmpty: true }
-        productType: { type: string, keepEmpty: true }
-        tags: { type: array, keepEmpty: true }
-        publishedAt: { type: string, keepEmpty: true }
-        updatedAt: { type: string, keepEmpty: true }
-        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
-        options: { type: array, defaultEmpty: true }
+        platform:
+          type: string
+          template: lightspeed-ecom
+          defaultEmpty: true
+        origin:
+          type: string
+          template: "{origin}"
+          defaultEmpty: true
+        productId:
+          type: string
+          template: "{prodId}"
+          defaultEmpty: true
+        handle:
+          type: string
+          template: "{prodSku}"
+          defaultEmpty: true
+        url:
+          type: string
+          template: "{requestUrl}"
+          defaultEmpty: true
+        title:
+          type: string
+          template: "{prodTitle}"
+          defaultEmpty: true
+        vendor:
+          type: string
+          template: "{brand}"
+          keepEmpty: true
+        productType:
+          type: string
+          keepEmpty: true
+        tags:
+          type: array
+          keepEmpty: true
+        publishedAt:
+          type: string
+          keepEmpty: true
+        updatedAt:
+          type: string
+          keepEmpty: true
+        descriptionText:
+          type: string
+          template: "{descRec}"
+          omitEmpty: true
+        options:
+          type: array
+          defaultEmpty: true
         variants:
           type: objects
-          path: "."
+          path: .
           defaultEmpty: true
           fields:
-            variantId: { type: string, template: "{prodSku}", defaultEmpty: true }
-            sku: { type: string, template: "{prodSku}", keepEmpty: true }
-            title: { type: string, template: "{prodTitle}", keepEmpty: true }
-            options: { type: array, defaultEmpty: true }
-            price: { type: number, template: "{price2f}", keepEmpty: true }
-            compareAt: { type: number, keepEmpty: true }
-            currency: { type: string, template: "{cur}", keepEmpty: true }
-            available: { type: bool, template: "{availBool}", keepEmpty: true }
-            grams: { type: number, keepEmpty: true }
-            image: { type: string, keepEmpty: true }
+            variantId:
+              type: string
+              template: "{prodSku}"
+              defaultEmpty: true
+            sku:
+              type: string
+              template: "{prodSku}"
+              keepEmpty: true
+            title:
+              type: string
+              template: "{prodTitle}"
+              keepEmpty: true
+            options:
+              type: array
+              defaultEmpty: true
+            price:
+              type: number
+              template: "{price2f}"
+              keepEmpty: true
+            compareAt:
+              type: number
+              keepEmpty: true
+            currency:
+              type: string
+              template: "{cur}"
+              keepEmpty: true
+            available:
+              type: bool
+              template: "{availBool}"
+              keepEmpty: true
+            grams:
+              type: number
+              keepEmpty: true
+            image:
+              type: string
+              keepEmpty: true
   variants:
     - when:
         condition:
           any:
-            - { field: collection.products, op: lenGte, value: "1" }
-            - { field: products, op: lenGte, value: "1" }
+            - fields:
+                - collection.products
+                - products
+              op: lenGte
+              value: "1"
       extract:
         guard:
-          requireVars: [listTitle]
+          requireVars:
+            - listTitle
         collections:
           colItems:
-            arrayPaths: [collection.products, products]
+            arrayPaths:
+              - collection.products
+              - products
           validColItems:
             arrayPath: colItems
             filter:
               any:
-                - { field: fulltitle, op: matches, value: "\\S" }
-                - { field: title, op: matches, value: "\\S" }
+                - fields:
+                    - fulltitle
+                    - title
+                  op: matches
+                  value: \S
         vars:
           hasCollectionObj:
             steps:
-              - { op: when, when: { field: collection, op: exists }, then: "1", else: "" }
+              - op: when
+                when:
+                  field: collection
+                  op: exists
+                then: "1"
+                else: ""
           colObjTitle:
-            paths: [collection.title]
-            pathTypes: [string, number, bool]
+            paths:
+              - collection.title
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           rawSlugTitle:
             template: "{requestUrl}"
             steps:
-              - { op: urlSlugTitle }
-              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              - op: urlSlugTitle
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           slugTitle:
             steps:
-              - { op: when, when: { var: hasCollectionObj, op: truthy, not: true }, then: "{rawSlugTitle}" }
+              - op: when
+                when:
+                  var: hasCollectionObj
+                  op: truthy
+                  not: true
+                then: "{rawSlugTitle}"
           firstItemTitle:
-            paths: [validColItems.0.fulltitle, validColItems.0.title]
-            pathTypes: [string, number, bool]
+            paths:
+              - validColItems.0.fulltitle
+              - validColItems.0.title
+            pathTypes:
+              - string
+              - number
+              - bool
             trim: true
             steps:
-              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           listTitle:
-            coalesceVars: [colObjTitle, slugTitle, firstItemTitle]
+            coalesceVars:
+              - colObjTitle
+              - slugTitle
+              - firstItemTitle
           colProdsLen:
             lenOf: collection.products
             steps:
-              - { op: regex, pattern: "^[1-9][0-9]*$" }
+              - op: regex
+                pattern: ^[1-9][0-9]*$
           rootProdsLen:
             lenOf: products
             steps:
-              - { op: regex, pattern: "^[1-9][0-9]*$" }
+              - op: regex
+                pattern: ^[1-9][0-9]*$
           rawColTotal:
-            coalesceVars: [colProdsLen, rootProdsLen]
+            coalesceVars:
+              - colProdsLen
+              - rootProdsLen
           validColLen:
             lenOf: validColItems
           colTrunc:
             template: "{validColLen}"
             steps:
-              - { op: when, when: { op: gt, value: "25" }, then: "true" }
+              - op: when
+                when:
+                  op: gt
+                  value: "25"
+                then: "true"
         emit:
           titleTemplate: "{listTitle}"
           descriptionVar: ""
@@ -213,39 +392,72 @@ dslV2:
               limit: 25
               itemVars:
                 pt:
-                  paths: [fulltitle, title]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - fulltitle
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   trim: true
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 240
                 code:
-                  paths: [code, id]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - code
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   trim: true
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
                 codeCell:
                   template: "`{code}`"
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 240
                 p2f:
-                  paths: [price.price_incl, price.price]
-                  pathTypes: [number]
+                  paths:
+                    - price.price_incl
+                    - price.price
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: math, fn: add, args: ["."], decimals: 2 }
-                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                    - op: regex
+                      pattern: ^[0-9]+\.[0-9]{2}$
                 pCur:
-                  paths: [price.currency]
-                  pathTypes: [string]
+                  paths:
+                    - price.currency
+                  pathTypes:
+                    - string
                   trim: true
                   steps:
-                    - { op: trim }
-                    - { op: case, case: upper }
-                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                    - op: trim
+                    - op: case
+                      case: upper
+                    - op: regex
+                      pattern: ^[A-Z]{3}$
                 pDisp:
-                  whenVars: [p2f]
+                  whenVars:
+                    - p2f
                   steps:
-                    - { op: joinNonEmpty, values: ["{pCur}", "{p2f}"], sep: " " }
+                    - op: joinNonEmpty
+                      values:
+                        - "{pCur}"
+                        - "{p2f}"
+                      sep: " "
               columns:
                 - header: Product
                   template: "{pt}"
@@ -254,33 +466,87 @@ dslV2:
                 - header: Price
                   template: "{pDisp}"
               recordTypes:
-                platform: { type: string, template: lightspeed-ecom, defaultEmpty: true }
-                origin: { type: string, template: "{origin}", defaultEmpty: true }
-                productId: { type: string, template: "{code}", defaultEmpty: true }
-                handle: { type: string, defaultEmpty: true }
-                url: { type: string, template: "{requestUrl}", defaultEmpty: true }
-                title: { type: string, template: "{pt}", defaultEmpty: true }
-                vendor: { type: string, keepEmpty: true }
-                productType: { type: string, keepEmpty: true }
-                tags: { type: array, keepEmpty: true }
-                publishedAt: { type: string, keepEmpty: true }
-                updatedAt: { type: string, keepEmpty: true }
-                options: { type: array, defaultEmpty: true }
+                platform:
+                  type: string
+                  template: lightspeed-ecom
+                  defaultEmpty: true
+                origin:
+                  type: string
+                  template: "{origin}"
+                  defaultEmpty: true
+                productId:
+                  type: string
+                  template: "{code}"
+                  defaultEmpty: true
+                handle:
+                  type: string
+                  defaultEmpty: true
+                url:
+                  type: string
+                  template: "{requestUrl}"
+                  defaultEmpty: true
+                title:
+                  type: string
+                  template: "{pt}"
+                  defaultEmpty: true
+                vendor:
+                  type: string
+                  keepEmpty: true
+                productType:
+                  type: string
+                  keepEmpty: true
+                tags:
+                  type: array
+                  keepEmpty: true
+                publishedAt:
+                  type: string
+                  keepEmpty: true
+                updatedAt:
+                  type: string
+                  keepEmpty: true
+                options:
+                  type: array
+                  defaultEmpty: true
                 variants:
                   type: objects
-                  path: "."
+                  path: .
                   defaultEmpty: true
                   fields:
-                    variantId: { type: string, template: "{code}", defaultEmpty: true }
-                    sku: { type: string, template: "{code}", keepEmpty: true }
-                    title: { type: string, template: "{pt}", keepEmpty: true }
-                    options: { type: array, defaultEmpty: true }
-                    price: { type: number, template: "{p2f}", keepEmpty: true }
-                    compareAt: { type: number, keepEmpty: true }
-                    currency: { type: string, template: "{pCur}", keepEmpty: true }
-                    available: { type: bool, keepEmpty: true }
-                    grams: { type: number, keepEmpty: true }
-                    image: { type: string, keepEmpty: true }
+                    variantId:
+                      type: string
+                      template: "{code}"
+                      defaultEmpty: true
+                    sku:
+                      type: string
+                      template: "{code}"
+                      keepEmpty: true
+                    title:
+                      type: string
+                      template: "{pt}"
+                      keepEmpty: true
+                    options:
+                      type: array
+                      defaultEmpty: true
+                    price:
+                      type: number
+                      template: "{p2f}"
+                      keepEmpty: true
+                    compareAt:
+                      type: number
+                      keepEmpty: true
+                    currency:
+                      type: string
+                      template: "{pCur}"
+                      keepEmpty: true
+                    available:
+                      type: bool
+                      keepEmpty: true
+                    grams:
+                      type: number
+                      keepEmpty: true
+                    image:
+                      type: string
+                      keepEmpty: true
           pagination:
             totalVar: rawColTotal
             truncatedVar: colTrunc
@@ -289,18 +555,20 @@ dslV2:
               limit: 25
               onlyWhenTruncated: true
     - when:
-        nonEmptyObjectPaths: [product]
+        nonEmptyObjectPaths:
+          - product
       extract:
         guard:
-          requireVars: [prodTitle]
+          requireVars:
+            - prodTitle
         source:
           kind: json
           json:
             rootPath: product
   fallback:
     guard:
-      requireVars: [prodTitle]
-
+      requireVars:
+        - prodTitle
 routes:
   - match:
       hosts:
@@ -312,10 +580,9 @@ routes:
         format: json
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: lightspeed-ecom
     match:
       exactSegments: false
     uses: legacy/lightspeed_ecom_html
-    justification: "Universal Lightspeed eCom HTML engine with multi-region currency and variant extraction."
+    justification: Universal Lightspeed eCom HTML engine with multi-region currency and variant extraction.

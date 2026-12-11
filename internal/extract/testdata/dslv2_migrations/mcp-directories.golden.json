@@ -47,6 +47,101 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MCP Servers Directory",
+      "description": "Browse community Model Context Protocol servers and integrations.",
+      "markdown": "# MCP Servers Directory\n\n- **Directory**: glama\n- **Trust Tier**: `community` (`untrusted: true`)\n\nBrowse community Model Context Protocol servers and integrations.\n\n| Server | Directory | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Postgres Explorer | glama | community (untrusted) | https://glama.ai/mcp/servers/postgres-explorer |\n| SQLite Inspector | glama | community (untrusted) | https://glama.ai/mcp/servers/sqlite-inspector |",
+      "links": [
+        "https://glama.ai/mcp/servers/postgres-explorer",
+        "https://glama.ai/mcp/servers/sqlite-inspector"
+      ],
+      "records": [
+        {
+          "directory": "glama",
+          "source": "mcp-directories",
+          "title": "Postgres Explorer",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://glama.ai/mcp/servers/postgres-explorer"
+        },
+        {
+          "directory": "glama",
+          "source": "mcp-directories",
+          "title": "SQLite Inspector",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://glama.ai/mcp/servers/sqlite-inspector"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "pulsemcp-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PulseMCP Server Directory",
+      "description": "Discover community Model Context Protocol servers on PulseMCP.",
+      "markdown": "# PulseMCP Server Directory\n\n- **Directory**: pulsemcp\n- **Trust Tier**: `community` (`untrusted: true`)\n\nDiscover community Model Context Protocol servers on PulseMCP.\n\n| Server | Directory | Trust Tier | URL |\n| --- | --- | --- | --- |\n| GitHub MCP Server | pulsemcp | community (untrusted) | https://www.pulsemcp.com/servers/github-mcp |\n| Brave Search MCP | pulsemcp | community (untrusted) | https://www.pulsemcp.com/servers/brave-search |",
+      "links": [
+        "https://www.pulsemcp.com/servers/github-mcp",
+        "https://www.pulsemcp.com/servers/brave-search"
+      ],
+      "records": [
+        {
+          "directory": "pulsemcp",
+          "source": "mcp-directories",
+          "title": "GitHub MCP Server",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://www.pulsemcp.com/servers/github-mcp"
+        },
+        {
+          "directory": "pulsemcp",
+          "source": "mcp-directories",
+          "title": "Brave Search MCP",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://www.pulsemcp.com/servers/brave-search"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "pulsemcp-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "server-detail.json",
     "case": "positive",
     "ok": true,
@@ -160,6 +255,46 @@
   },
   {
     "fixture": "servers-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "smithery-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Explore MCP Servers",
+      "description": "Browse Model Context Protocol servers and tools on Smithery.",
+      "markdown": "# Explore MCP Servers\n\n- **Directory**: smithery\n- **Trust Tier**: `community` (`untrusted: true`)\n\nBrowse Model Context Protocol servers and tools on Smithery.\n\n| Server | Directory | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Filesystem MCP Server | smithery | community (untrusted) | https://smithery.ai/server/@modelcontextprotocol/filesystem |\n| Fetch MCP Server | smithery | community (untrusted) | https://smithery.ai/server/@modelcontextprotocol/fetch |",
+      "links": [
+        "https://smithery.ai/server/@modelcontextprotocol/filesystem",
+        "https://smithery.ai/server/@modelcontextprotocol/fetch"
+      ],
+      "records": [
+        {
+          "directory": "smithery",
+          "source": "mcp-directories",
+          "title": "Filesystem MCP Server",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://smithery.ai/server/@modelcontextprotocol/filesystem"
+        },
+        {
+          "directory": "smithery",
+          "source": "mcp-directories",
+          "title": "Fetch MCP Server",
+          "trustTier": "community",
+          "untrusted": true,
+          "url": "https://smithery.ai/server/@modelcontextprotocol/fetch"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "smithery-html.json",
     "case": "negative:http-404",
     "ok": false
   }

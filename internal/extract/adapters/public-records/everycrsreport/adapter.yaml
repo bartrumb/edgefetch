@@ -15,33 +15,79 @@ exampleUrls:
   - https://www.everycrsreport.com/reports.csv
 dsl: 2
 dslV2:
-  guard: { rejectJsonError: true, requireVars: [ hasDoc ] }
-  source: { kind: json }
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - hasDoc
+  source:
+    kind: json
   vars:
-    number: { paths: [ number ], sliceMax: 64, trim: true }
-    reportType: { paths: [ type ], sliceMax: 120, trim: true }
-    source: { paths: [ source ], sliceMax: 180, trim: true }
-    activeStr: { paths: [ active ], sliceMax: 16, trim: true }
-    verCount: { paths: [ versions ], format: array_len }
+    number:
+      paths:
+        - number
+      sliceMax: 64
+      trim: true
+    reportType:
+      paths:
+        - type
+      sliceMax: 120
+      trim: true
+    source:
+      paths:
+        - source
+      sliceMax: 180
+      trim: true
+    activeStr:
+      paths:
+        - active
+      sliceMax: 16
+      trim: true
+    verCount:
+      paths:
+        - versions
+      format: array_len
     hasVer:
-      coalesceVars: [ verCount ]
+      coalesceVars:
+        - verCount
       steps:
-        - { op: when, when: { op: notEquals, value: "0" } }
-    hasDoc: { coalesceVars: [ number, hasVer ] }
-    latestTitle: { paths: [ versions.0.title ], sliceMax: 280, trim: true }
-    latestDate: { paths: [ versions.0.date ], sliceMax: 48, trim: true }
-    latestSummary: { paths: [ versions.0.summary ], sliceMax: 1600, trim: true }
+        - op: when
+          when:
+            op: notEquals
+            value: "0"
+    hasDoc:
+      coalesceVars:
+        - number
+        - hasVer
+    latestTitle:
+      paths:
+        - versions.0.title
+      sliceMax: 280
+      trim: true
+    latestDate:
+      paths:
+        - versions.0.date
+      sliceMax: 48
+      trim: true
+    latestSummary:
+      paths:
+        - versions.0.summary
+      sliceMax: 1600
+      trim: true
     descSummary:
-      coalesceVars: [ latestSummary ]
+      coalesceVars:
+        - latestSummary
       steps:
-        - { op: truncate, maxChars: 500 }
+        - op: truncate
+          maxChars: 500
     latestSourceLink:
-      paths: [ versions.0.sourceLink ]
+      paths:
+        - versions.0.sourceLink
       steps:
-        - { op: resolveUrl }
+        - op: resolveUrl
     officialLinkMd:
       template: "[{latestSourceLink}]({latestSourceLink})"
-      whenVars: [ latestSourceLink ]
+      whenVars:
+        - latestSourceLink
       safeMarkdownTpl: true
       markdownFormatted: true
   emit:
@@ -51,49 +97,93 @@ dslV2:
     descriptionVar: descSummary
     publishedTimeVar: latestDate
     bullets:
-      - { label: Report Number, template: "`{number}`", whenVar: number }
-      - { label: Type, template: "{reportType}", whenVar: reportType }
-      - { label: Latest Version, template: "{latestDate}", whenVar: latestDate }
-      - { label: Active, template: "{activeStr}", whenVar: activeStr }
-      - { label: Source, template: "{source}", whenVar: source }
-      - { label: Official Link, template: "{officialLinkMd}", whenVar: officialLinkMd }
+      - label: Report Number
+        template: "`{number}`"
+        whenVar: number
+      - label: Type
+        template: "{reportType}"
+        whenVar: reportType
+      - label: Latest Version
+        template: "{latestDate}"
+        whenVar: latestDate
+      - label: Active
+        template: "{activeStr}"
+        whenVar: activeStr
+      - label: Source
+        template: "{source}"
+        whenVar: source
+      - label: Official Link
+        template: "{officialLinkMd}"
+        whenVar: officialLinkMd
     sections:
-      - { heading: Summary, textVar: latestSummary, whenVar: latestSummary }
+      - heading: Summary
+        textVar: latestSummary
+        whenVar: latestSummary
       - heading: Versions
         arrayPath: versions
         limit: 25
         keepEmptyRecordFields: true
-        collectLinkVars: [ fmtUrl0, fmtUrl1, fmtUrl2, fmtUrl3, vSource ]
+        collectLinkVars:
+          - fmtUrl0
+          - fmtUrl1
+          - fmtUrl2
+          - fmtUrl3
+          - vSource
         itemVars:
-          vTitle: { paths: [ title ], sliceMax: 280, trim: true }
-          vDate: { paths: [ date ], sliceMax: 48, trim: true }
+          vTitle:
+            paths:
+              - title
+            sliceMax: 280
+            trim: true
+          vDate:
+            paths:
+              - date
+            sliceMax: 48
+            trim: true
           vSource:
-            paths: [ sourceLink ]
+            paths:
+              - sourceLink
             steps:
-              - { op: resolveUrl }
-          formats: { paths: [ formats ], subField: format, join: ", " }
+              - op: resolveUrl
+          formats:
+            paths:
+              - formats
+            subField: format
+            join: ", "
           fmtUrl0:
-            paths: [ formats.0.url ]
+            paths:
+              - formats.0.url
             steps:
-              - { op: resolveUrl }
+              - op: resolveUrl
           fmtUrl1:
-            paths: [ formats.1.url ]
+            paths:
+              - formats.1.url
             steps:
-              - { op: resolveUrl }
+              - op: resolveUrl
           fmtUrl2:
-            paths: [ formats.2.url ]
+            paths:
+              - formats.2.url
             steps:
-              - { op: resolveUrl }
+              - op: resolveUrl
           fmtUrl3:
-            paths: [ formats.3.url ]
+            paths:
+              - formats.3.url
             steps:
-              - { op: resolveUrl }
+              - op: resolveUrl
         columns:
-          - { header: Date, template: "{vDate}" }
-          - { header: Title, template: "{vTitle}" }
-          - { header: Formats, template: "{formats}" }
-        recordFields: { number: "{number}", date: "{vDate}", title: "{vTitle}", formats: "{formats}" }
-    pagination: { totalFromCollection: true }
+          - header: Date
+            template: "{vDate}"
+          - header: Title
+            template: "{vTitle}"
+          - header: Formats
+            template: "{formats}"
+        recordFields:
+          number: "{number}"
+          date: "{vDate}"
+          title: "{vTitle}"
+          formats: "{formats}"
+    pagination:
+      totalFromCollection: true
 routes:
   - match:
       exactSegments: true
@@ -136,21 +226,32 @@ routes:
       headers:
         Range: bytes=0-524287
       maxBytes: 1048576
-    # PRIMITIVES-RFC P11: the delimited reader tolerates the Range-cut final row; the page is always a prefix of
-    # the index, so `truncatedVar` forces truncated=true without a total.
     dslV2:
-      guard: { requireVars: [ firstRow ] }
+      guard:
+        requireVars:
+          - firstRow
       source:
         kind: delimited
         delimited:
           headerCase: lower
-          requireAnyHeaders: [ number, title ]
+          requireAnyHeaders:
+            - number
+            - title
           minColumns: 2
           strictQuotes: true
-          where: { any: [ { field: number, op: truthy }, { field: title, op: truthy } ] }
+          where:
+            any:
+              - fields:
+                  - number
+                  - title
+                op: truthy
       vars:
-        firstRow: { paths: [ "rows[0].number", "rows[0].title" ] }
-        prefixOnly: { template: "true" }
+        firstRow:
+          paths:
+            - rows[0].number
+            - rows[0].title
+        prefixOnly:
+          template: "true"
       emit:
         titleTemplate: EveryCRSReport Index
         sections:
@@ -158,47 +259,107 @@ routes:
             limit: 25
             keepEmptyRecordFields: true
             itemVars:
-              htmlUrl: { paths: [ latesthtml, url ], steps: [ { op: resolveUrl } ] }
-              pdfUrl: { paths: [ latestpdf ], steps: [ { op: resolveUrl } ] }
-            collectLinkVars: [ htmlUrl, pdfUrl ]
+              htmlUrl:
+                paths:
+                  - latesthtml
+                  - url
+                steps:
+                  - op: resolveUrl
+              pdfUrl:
+                paths:
+                  - latestpdf
+                steps:
+                  - op: resolveUrl
+            collectLinkVars:
+              - htmlUrl
+              - pdfUrl
             columns:
-              - { header: Report, template: "`{number}`" }
-              - { header: Title, template: "[{title}]({htmlUrl})" }
-              - { header: Latest Date, paths: [ latestpubdate ] }
+              - header: Report
+                template: "`{number}`"
+              - header: Title
+                template: "[{title}]({htmlUrl})"
+              - header: Latest Date
+                paths:
+                  - latestpubdate
             recordFields:
               number: "{number}"
               title: "{title}"
               latestPubDate: "{latestpubdate}"
               url: "{htmlUrl}"
-        pagination: { truncatedVar: prefixOnly }
-
+        pagination:
+          truncatedVar: prefixOnly
 htmlRoutes:
   - id: everycrsreport
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/everycrs_html: report page, h1 > og:title > <title> minus the site suffix, CRS number from URL + title.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-        genericTitles: [ "search", "everycrsreport.com" ]
-        requireVars: [ title, body ]
-      source: { kind: html }
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        genericTitles:
+          - search
+          - everycrsreport.com
+        requireVars:
+          - title
+          - body
+        rejectWafProbe: true
+      source:
+        kind: html
       vars:
-        h1: { cssText: [ "h1" ] }
-        ogTitle: { metaKeys: [ "og:title" ] }
-        docTitle: { cssText: [ "title" ] }
+        h1:
+          cssText:
+            - h1
+        ogTitle:
+          metaKeys:
+            - og:title
+        docTitle:
+          cssText:
+            - title
         title:
-          coalesceVars: [ h1, ogTitle, docTitle ]
-          steps: [ { op: trimSuffix, suffix: "- EveryCRSReport.com" }, { op: trim } ]
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+          steps:
+            - op: trimSuffix
+              suffix: "- EveryCRSReport.com"
+            - op: trim
         reportId:
           template: "{requestUrl} {title}"
-          steps: [ { op: regex, mode: capture, pattern: '(?i)\b[A-Z]{1,3}\d{4,6}\b' }, { op: case, case: upper } ]
-        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)\b[A-Z]{1,3}\d{4,6}\b
+            - op: case
+              case: upper
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
       emit:
         titleTemplate: "{title}"
         bullets:
-          - { label: Source, template: "EveryCRSReport" }
-          - { label: Report Number, template: "`{reportId}`", whenVar: reportId }
+          - label: Source
+            template: EveryCRSReport
+          - label: Report Number
+            template: "`{reportId}`"
+            whenVar: reportId
         bodyVar: body

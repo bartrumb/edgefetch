@@ -3,13 +3,12 @@
 id: mcp-registry
 name: Official Model Context Protocol (MCP) Registry
 category: developer
-description: "Extracts official MCP server listings, remotes, and packages from registry.modelcontextprotocol.io tagged trustTier=official, untrusted=false."
+description: Extracts official MCP server listings, remotes, and packages from registry.modelcontextprotocol.io tagged trustTier=official, untrusted=false.
 domains:
   - registry.modelcontextprotocol.io
 auth_mode: pub
 exampleUrls:
-  - "https://registry.modelcontextprotocol.io/v0/servers?limit=5"
-
+  - https://registry.modelcontextprotocol.io/v0/servers?limit=5
 routes:
   - match:
       hosts:
@@ -22,147 +21,591 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root as one
-    # row (a `{server: {...}}` envelope, or a bare server object with a name). Each row reads its `server` object
-    # when it has one, else its own keys. Records keep the typed `untrusted: false` and `remotes[]` discover_mcps reads.
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
-          requireVars: [ keptTitles ]
+          requireVars:
+            - keptTitles
           rejectWhen:
-            # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-            # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
             - any:
-                - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+                - fields:
+                    - error
+                    - errors
+                    - errorMessages
+                    - error_message
+                    - errorMessage
+                  fieldTypes:
+                    - string
+                  op: matches
+                  value: \S
+                - fields:
+                    - error
+                    - errors
+                    - errorMessages
+                    - error_message
+                    - errorMessage
+                  fieldTypes:
+                    - bool
+                  op: equals
+                  value: "true"
             - any:
-                - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+                - fields:
+                    - errorCode
+                    - error-code
+                    - error_description
+                  fieldTypes:
+                    - string
+                  op: matches
+                  value: \S
+                - fields:
+                    - errorCode
+                    - error-code
+                    - error_description
+                  fieldTypes:
+                    - bool
+                  op: equals
+                  value: "true"
+                - fields:
+                    - errorCode
+                    - error-code
+                  fieldTypes:
+                    - number
+                  num: 0
+                  op: gt
+                - fields:
+                    - errorCode
+                    - error-code
+                  fieldTypes:
+                    - number
+                  num: 0
+                  op: lt
             - any:
-                - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-                - { field: data.status, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false" }
-            - { field: code, op: matches, value: '^\s*rest_' }
+                - fields:
+                    - developer-message
+                    - fault
+                    - exception
+                  fieldTypes:
+                    - string
+                  op: matches
+                  value: \S
+                - fields:
+                    - developer-message
+                    - fault
+                    - exception
+                  fieldTypes:
+                    - bool
+                  op: equals
+                  value: "true"
+            - field: data.status
+              op: gte
+              num: 400
+            - field: success
+              op: equals
+              value: "false"
             - all:
-                - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-                - { field: message, op: matches, value: '\S' }
+                - field: code
+                  op: matches
+                  value: ^\s*(?:3|5|7|16)(?:\.\d*)?\s*$
+                - field: message
+                  op: matches
+                  value: \S
+          rejectStrictJsonError: true
         vars:
           keptTitles:
-            paths: [ "servers" ]
+            paths:
+              - servers
             each:
-              coalesceVars: [ eTitle0, eName ]
+              coalesceVars:
+                - eTitle0
+                - eName
             eachVars:
-              eObj: { lenOf: server, pathTypes: [ object ] }
-              eSName: { paths: [ server.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eOName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eSTitle: { paths: [ server.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eOTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eName: { literal: "-", steps: [ { op: when, when: { var: eObj, op: truthy }, then: "{eSName}", else: "{eOName}" } ] }
-              eTitle0: { literal: "-", steps: [ { op: when, when: { var: eObj, op: truthy }, then: "{eSTitle}", else: "{eOTitle}" } ] }
+              eObj:
+                lenOf: server
+                pathTypes:
+                  - object
+              eSName:
+                paths:
+                  - server.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              eOName:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              eSTitle:
+                paths:
+                  - server.title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              eOTitle:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              eName:
+                literal: "-"
+                steps:
+                  - op: when
+                    when:
+                      var: eObj
+                      op: truthy
+                    then: "{eSName}"
+                    else: "{eOName}"
+              eTitle0:
+                literal: "-"
+                steps:
+                  - op: when
+                    when:
+                      var: eObj
+                      op: truthy
+                    then: "{eSTitle}"
+                    else: "{eOTitle}"
             limit: 25
-            join: "\n"
-          keptCount: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-          firstTitle: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n", index: 0 }, { op: plainField, maxChars: 160 } ] }
+            join: |+
+              
+          keptCount:
+            coalesceVars:
+              - keptTitles
+            steps:
+              - op: split
+                sep: |+
+                  
+              - op: count
+          firstTitle:
+            coalesceVars:
+              - keptTitles
+            steps:
+              - op: split
+                sep: |+
+                  
+                index: 0
+              - op: plainField
+                maxChars: 160
           heading:
             literal: "-"
-            steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "{firstTitle}", else: "Official MCP Registry" } ]
-          wrapCount: { lenOf: servers, pathTypes: [ array ] }
-          metaCount: { paths: [ metadata.count ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
-          total: { coalesceVars: [ wrapCount ], steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ] }
+            steps:
+              - op: when
+                when:
+                  var: keptCount
+                  op: equals
+                  value: "1"
+                then: "{firstTitle}"
+                else: Official MCP Registry
+          wrapCount:
+            lenOf: servers
+            pathTypes:
+              - array
+          metaCount:
+            paths:
+              - metadata.count
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: toInt
+                mode: truncate
+          total:
+            coalesceVars:
+              - wrapCount
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{metaCount}"
+                decimals: 0
         section:
           limit: 25
           limitAfterRequire: true
           requireItemVar: title
           itemVars:
-            sObj: { lenOf: server, pathTypes: [ object ] }
-            sName: { paths: [ server.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            oName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            name: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sName}", else: "{oName}" } ] }
-            sTitle: { paths: [ server.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            oTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            title0: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sTitle}", else: "{oTitle}" } ] }
-            title: { coalesceVars: [ title0, name ] }
-            recName: { coalesceVars: [ name, title ] }
-            sDesc: { paths: [ server.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
-            oDesc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
-            desc: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sDesc}", else: "{oDesc}" } ] }
-            sVer: { paths: [ server.version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            oVer: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            ver: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sVer}", else: "{oVer}" } ] }
-            sWeb: { paths: [ server.websiteUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            oWeb: { paths: [ websiteUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            web: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sWeb}", else: "{oWeb}" } ] }
-            sRepo: { paths: [ server.repository.url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            oRepo: { paths: [ repository.url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            repo: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sRepo}", else: "{oRepo}" } ] }
+            sObj:
+              lenOf: server
+              pathTypes:
+                - object
+            sName:
+              paths:
+                - server.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            oName:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            name:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sName}"
+                  else: "{oName}"
+            sTitle:
+              paths:
+                - server.title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            oTitle:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            title0:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sTitle}"
+                  else: "{oTitle}"
+            title:
+              coalesceVars:
+                - title0
+                - name
+            recName:
+              coalesceVars:
+                - name
+                - title
+            sDesc:
+              paths:
+                - server.description
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 500
+            oDesc:
+              paths:
+                - description
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 500
+            desc:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sDesc}"
+                  else: "{oDesc}"
+            sVer:
+              paths:
+                - server.version
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            oVer:
+              paths:
+                - version
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            ver:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sVer}"
+                  else: "{oVer}"
+            sWeb:
+              paths:
+                - server.websiteUrl
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 400
+                - op: when
+                  when:
+                    op: prefix
+                    value: https://
+                  else: ""
+                - op: resolveUrl
+            oWeb:
+              paths:
+                - websiteUrl
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 400
+                - op: when
+                  when:
+                    op: prefix
+                    value: https://
+                  else: ""
+                - op: resolveUrl
+            web:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sWeb}"
+                  else: "{oWeb}"
+            sRepo:
+              paths:
+                - server.repository.url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 400
+                - op: when
+                  when:
+                    op: prefix
+                    value: https://
+                  else: ""
+                - op: resolveUrl
+            oRepo:
+              paths:
+                - repository.url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 400
+                - op: when
+                  when:
+                    op: prefix
+                    value: https://
+                  else: ""
+                - op: resolveUrl
+            repo:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sRepo}"
+                  else: "{oRepo}"
             sRemotes:
-              paths: [ server.remotes ]
-              each: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-              join: "\n"
+              paths:
+                - server.remotes
+              each:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                    else: ""
+                  - op: resolveUrl
+              join: |+
+                
             oRemotes:
-              paths: [ remotes ]
-              each: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-              join: "\n"
-            remotes: { literal: "-", steps: [ { op: when, when: { var: sObj, op: truthy }, then: "{sRemotes}", else: "{oRemotes}" } ] }
-            titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-            verCell: { coalesceVars: [ ver ], default: "-", markdownFormatted: true }
-            urlCell: { coalesceVars: [ web, repo ], default: "-", markdownFormatted: true }
-            # Links mirror the legacy finalize pass, which canonicalizes a bare https host with a trailing `/`.
-            webLink: { coalesceVars: [ web ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-            repoLink: { coalesceVars: [ repo ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-            sRemoteLinks: { paths: [ server.remotes ], each: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }, join: "\n" }
+              paths:
+                - remotes
+              each:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                    else: ""
+                  - op: resolveUrl
+              join: |+
+                
+            remotes:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                  then: "{sRemotes}"
+                  else: "{oRemotes}"
+            titleCell:
+              coalesceVars:
+                - title
+              markdownFormatted: true
+            verCell:
+              coalesceVars:
+                - ver
+              default: "-"
+              markdownFormatted: true
+            urlCell:
+              coalesceVars:
+                - web
+                - repo
+              default: "-"
+              markdownFormatted: true
+            webLink:
+              coalesceVars:
+                - web
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)$
+                  to: ${1}/
+            repoLink:
+              coalesceVars:
+                - repo
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)$
+                  to: ${1}/
+            sRemoteLinks:
+              paths:
+                - server.remotes
+              each:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                    else: ""
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+              join: |+
+                
             oRemoteLinks:
-              paths: [ remotes ]
-              each: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-              join: "\n"
-              steps: [ { op: when, when: { var: sObj, op: truthy, not: true }, then: "", else: "" } ]
-          collectLinkVars: [ webLink, repoLink, sRemoteLinks, oRemoteLinks ]
+              paths:
+                - remotes
+              each:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                    else: ""
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
+              join: |+
+                
+              steps:
+                - op: when
+                  when:
+                    var: sObj
+                    op: truthy
+                    not: true
+                  then: ""
+                  else: ""
+          collectLinkVars:
+            - webLink
+            - repoLink
+            - sRemoteLinks
+            - oRemoteLinks
           columns:
-            - { header: Server, template: "{titleCell}" }
-            - { header: Version, template: "{verCell}" }
-            - { header: Trust Tier, template: "official" }
-            - { header: URL, template: "{urlCell}" }
+            - header: Server
+              template: "{titleCell}"
+            - header: Version
+              template: "{verCell}"
+            - header: Trust Tier
+              template: official
+            - header: URL
+              template: "{urlCell}"
           recordFields:
             source: mcp-registry
             name: "{recName}"
@@ -176,41 +619,127 @@ routes:
             remotes: "{remotes}"
           recordTypes:
             untrusted: bool
-            remotes: { type: array, sep: "\n" }
+            remotes:
+              type: array
+              sep: |+
+                
         emit:
           titleTemplate: "{heading}"
           sections:
-            - { arrayPath: servers }
-          pagination: { totalVar: total, cursorMode: offset }
+            - arrayPath: servers
+          pagination:
+            totalVar: total
+            cursorMode: offset
       variants:
-        - when: { isArray: servers }
+        - when:
+            isArray: servers
           extract:
-            source: { kind: json }
-      # No `servers[]` list: the root is one row when it holds a `server` object or a named bare server.
-      source: { kind: json }
+            source:
+              kind: json
+      source:
+        kind: json
       vars:
-        rootObj: { lenOf: server, pathTypes: [ object ] }
-        rootName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        rootGate: { coalesceVars: [ rootObj, rootName ] }
+        rootObj:
+          lenOf: server
+          pathTypes:
+            - object
+        rootName:
+          paths:
+            - name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        rootGate:
+          coalesceVars:
+            - rootObj
+            - rootName
         keptTitles:
-          paths: [ "." ]
+          paths:
+            - .
           each:
-            coalesceVars: [ eTitle0, eName ]
+            coalesceVars:
+              - eTitle0
+              - eName
           eachVars:
-            eObj: { lenOf: server, pathTypes: [ object ] }
-            eSName: { paths: [ server.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eOName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eSTitle: { paths: [ server.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eOTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eName: { literal: "-", steps: [ { op: when, when: { var: eObj, op: truthy }, then: "{eSName}", else: "{eOName}" } ] }
-            eTitle0: { literal: "-", steps: [ { op: when, when: { var: eObj, op: truthy }, then: "{eSTitle}", else: "{eOTitle}" } ] }
+            eObj:
+              lenOf: server
+              pathTypes:
+                - object
+            eSName:
+              paths:
+                - server.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            eOName:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            eSTitle:
+              paths:
+                - server.title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            eOTitle:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            eName:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: eObj
+                    op: truthy
+                  then: "{eSName}"
+                  else: "{eOName}"
+            eTitle0:
+              literal: "-"
+              steps:
+                - op: when
+                  when:
+                    var: eObj
+                    op: truthy
+                  then: "{eSTitle}"
+                  else: "{eOTitle}"
           limit: 25
-          join: "\n"
-        wrapCount: { literal: "1" }
+          join: |+
+            
+        wrapCount:
+          literal: "1"
       guard:
-        requireVars: [ rootGate, keptTitles ]
+        requireVars:
+          - rootGate
+          - keptTitles
       collections:
-        rootRow: { arrayPath: ".", asArray: true }
+        rootRow:
+          arrayPath: .
+          asArray: true
       emit:
         sections:
-          - { arrayPath: rootRow }
+          - arrayPath: rootRow

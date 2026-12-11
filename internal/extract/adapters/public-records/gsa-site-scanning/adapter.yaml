@@ -26,20 +26,34 @@ routes:
       maxBytes: 2097152
     dslV2:
       variants:
-        - when: { nonEmptyArray: items }
+        - when:
+            nonEmptyArray: items
           extract:
-            guard: { rejectJsonError: true }
-            source: { kind: json }
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
             vars:
-              itemCount: { paths: [ items ], format: array_len }
+              itemCount:
+                paths:
+                  - items
+                format: array_len
               firstDom:
-                paths: [ items.0.initial_base_domain, items.0.target_url_domain, items.0.final_url_domain ]
+                paths:
+                  - items.0.initial_base_domain
+                  - items.0.target_url_domain
+                  - items.0.final_url_domain
                 sliceMax: 120
                 trim: true
               singleDom:
-                coalesceVars: [ firstDom ]
+                coalesceVars:
+                  - firstDom
                 steps:
-                  - { op: when, when: { var: itemCount, op: equals, value: "1" } }
+                  - op: when
+                    when:
+                      var: itemCount
+                      op: equals
+                      value: "1"
             emit:
               titleTemplate: "GSA Site Scan: {singleDom}"
               titleWhenVar: singleDom
@@ -50,27 +64,72 @@ routes:
                   failIfEmptyRows: true
                   requireItemVar: hasRow
                   keepEmptyRecordFields: true
-                  collectLinkVars: [ finalUrl ]
+                  collectLinkVars:
+                    - finalUrl
                   itemVars:
-                    dom: { paths: [ initial_base_domain, target_url_domain, final_url_domain ], sliceMax: 120, trim: true }
+                    dom:
+                      paths:
+                        - initial_base_domain
+                        - target_url_domain
+                        - final_url_domain
+                      sliceMax: 120
+                      trim: true
                     finalUrl:
-                      paths: [ final_url ]
+                      paths:
+                        - final_url
                       steps:
-                        - { op: resolveUrl }
-                    agency: { paths: [ agency ], sliceMax: 120, trim: true }
-                    bureau: { paths: [ bureau ], sliceMax: 120, trim: true }
-                    agencyOrBureau: { coalesceVars: [ agency, bureau ] }
-                    scanDate: { paths: [ scan_date ], sliceMax: 48, trim: true }
-                    status: { paths: [ final_url_status_code, primary_scan_status ], sliceMax: 32, trim: true }
-                    uswds: { paths: [ uswds_semantic_version ], sliceMax: 32, trim: true }
-                    dap: { paths: [ dap_detected ], sliceMax: 16, trim: true }
-                    hasRow: { coalesceVars: [ dom, finalUrl ] }
+                        - op: resolveUrl
+                    agency:
+                      paths:
+                        - agency
+                      sliceMax: 120
+                      trim: true
+                    bureau:
+                      paths:
+                        - bureau
+                      sliceMax: 120
+                      trim: true
+                    agencyOrBureau:
+                      coalesceVars:
+                        - agency
+                        - bureau
+                    scanDate:
+                      paths:
+                        - scan_date
+                      sliceMax: 48
+                      trim: true
+                    status:
+                      paths:
+                        - final_url_status_code
+                        - primary_scan_status
+                      sliceMax: 32
+                      trim: true
+                    uswds:
+                      paths:
+                        - uswds_semantic_version
+                      sliceMax: 32
+                      trim: true
+                    dap:
+                      paths:
+                        - dap_detected
+                      sliceMax: 16
+                      trim: true
+                    hasRow:
+                      coalesceVars:
+                        - dom
+                        - finalUrl
                   columns:
-                    - { header: Domain, template: "{dom}", code: true }
-                    - { header: Agency, template: "{agencyOrBureau}" }
-                    - { header: Status, template: "{status}" }
-                    - { header: USWDS, template: "{uswds}" }
-                    - { header: DAP, template: "{dap}" }
+                    - header: Domain
+                      template: "{dom}"
+                      code: true
+                    - header: Agency
+                      template: "{agencyOrBureau}"
+                    - header: Status
+                      template: "{status}"
+                    - header: USWDS
+                      template: "{uswds}"
+                    - header: DAP
+                      template: "{dap}"
                   recordFields:
                     domain: "{dom}"
                     finalUrl: "{finalUrl}"
@@ -80,25 +139,70 @@ routes:
                     status: "{status}"
                     uswds: "{uswds}"
                     dap: "{dap}"
-              pagination: { totalFromCollection: true }
-        - when: { hasAnyPath: [ initial_base_domain, target_url_domain ] }
+              pagination:
+                totalFromCollection: true
+        - when:
+            hasAnyPath:
+              - initial_base_domain
+              - target_url_domain
           extract:
-            guard: { rejectJsonError: true }
-            source: { kind: json }
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
             vars:
-              dom: { paths: [ initial_base_domain, target_url_domain, final_url_domain ], sliceMax: 120, trim: true }
+              dom:
+                paths:
+                  - initial_base_domain
+                  - target_url_domain
+                  - final_url_domain
+                sliceMax: 120
+                trim: true
               finalUrl:
-                paths: [ final_url ]
+                paths:
+                  - final_url
                 steps:
-                  - { op: resolveUrl }
-              agency: { paths: [ agency ], sliceMax: 120, trim: true }
-              bureau: { paths: [ bureau ], sliceMax: 120, trim: true }
-              agencyOrBureau: { coalesceVars: [ agency, bureau ], default: "-" }
-              scanDate: { paths: [ scan_date ], sliceMax: 48, trim: true }
-              status: { paths: [ final_url_status_code, primary_scan_status ], sliceMax: 32, trim: true }
-              uswds: { paths: [ uswds_semantic_version ], sliceMax: 32, trim: true }
-              dap: { paths: [ dap_detected ], sliceMax: 16, trim: true }
-              hasRow: { coalesceVars: [ dom, finalUrl ] }
+                  - op: resolveUrl
+              agency:
+                paths:
+                  - agency
+                sliceMax: 120
+                trim: true
+              bureau:
+                paths:
+                  - bureau
+                sliceMax: 120
+                trim: true
+              agencyOrBureau:
+                coalesceVars:
+                  - agency
+                  - bureau
+                default: "-"
+              scanDate:
+                paths:
+                  - scan_date
+                sliceMax: 48
+                trim: true
+              status:
+                paths:
+                  - final_url_status_code
+                  - primary_scan_status
+                sliceMax: 32
+                trim: true
+              uswds:
+                paths:
+                  - uswds_semantic_version
+                sliceMax: 32
+                trim: true
+              dap:
+                paths:
+                  - dap_detected
+                sliceMax: 16
+                trim: true
+              hasRow:
+                coalesceVars:
+                  - dom
+                  - finalUrl
               tableMd:
                 template: |-
                   | Domain | Agency | Status | USWDS | DAP |
@@ -111,7 +215,8 @@ routes:
               titleWhenVar: dom
               titleFallbackTemplate: GSA Site Scanning Websites
               bodyVar: tableMd
-              linksVars: [ finalUrl ]
+              linksVars:
+                - finalUrl
               keepEmptyRecordFields: true
               recordFields:
                 domain: "{dom}"
@@ -122,8 +227,8 @@ routes:
                 status: "{status}"
                 uswds: "{uswds}"
                 dap: "{dap}"
-              pagination: { defaultTotal: 1 }
-
+              pagination:
+                defaultTotal: 1
 htmlRoutes:
   - id: gsa-site-scanning
     match:
@@ -131,22 +236,59 @@ htmlRoutes:
         - open.gsa.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/gsa_site_scanning_html: open.gsa.gov API docs page, h1 > og:title > <title>, main/article/body Markdown.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-        genericTitles: [ "search", "site scanning", "open.gsa.gov" ]
-        requireVars: [ title, body ]
-      source: { kind: html }
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        genericTitles:
+          - search
+          - site scanning
+          - open.gsa.gov
+        requireVars:
+          - title
+          - body
+        rejectWafProbe: true
+      source:
+        kind: html
       vars:
-        h1: { cssText: [ "h1" ] }
-        ogTitle: { metaKeys: [ "og:title" ] }
-        docTitle: { cssText: [ "title" ] }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+        h1:
+          cssText:
+            - h1
+        ogTitle:
+          metaKeys:
+            - og:title
+        docTitle:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
       emit:
         titleTemplate: "{title}"
         bullets:
-          - { label: Source, template: "GSA Site Scanning" }
+          - label: Source
+            template: GSA Site Scanning
         bodyVar: body

@@ -1140,34 +1140,24 @@ dslV2:
     - when:
         condition:
           any:
-            - field: display_settings
+            - fields:
+                - display_settings
+                - store
               fieldTypes:
                 - object
                 - array
               op: truthy
-            - field: display_settings
+            - fields:
+                - display_settings
+                - store
               fieldTypes:
                 - string
                 - number
                 - bool
               op: exists
-            - field: display_settings
-              fieldTypes:
-                - string
-              op: equals
-              value: ""
-            - field: store
-              fieldTypes:
-                - object
-                - array
-              op: truthy
-            - field: store
-              fieldTypes:
-                - string
-                - number
-                - bool
-              op: exists
-            - field: store
+            - fields:
+                - display_settings
+                - store
               fieldTypes:
                 - string
               op: equals
@@ -2602,9 +2592,9 @@ dslV2:
     - when:
         condition:
           any:
-            - field: totalReviews
-              op: exists
-            - field: averageRating
+            - fields:
+                - totalReviews
+                - averageRating
               op: exists
       extract:
         guard:

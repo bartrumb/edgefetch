@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Coursedog (#222)
 id: coursedog
-name: "Coursedog University Catalogs"
+name: Coursedog University Catalogs
 category: public-records
-description: "Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendered catalog DOM alongside public Coursedog JSON API routes."
+description: Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendered catalog DOM alongside public Coursedog JSON API routes.
 domains:
   - "*.coursedog.com"
   - catalog.pratt.edu
@@ -13,10 +13,9 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://app.coursedog.com/api/v1/cm/umn/courses/search"
-  - "https://catalog.pratt.edu/courses"
-  - "https://umtc.catalog.prod.coursedog.com/"
-
+  - https://app.coursedog.com/api/v1/cm/umn/courses/search
+  - https://catalog.pratt.edu/courses
+  - https://umtc.catalog.prod.coursedog.com/
 routes:
   - match:
       hosts:
@@ -27,44 +26,97 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # P6 collection sources: the first non-empty `data|courses|results|items` array or a root array (read as `data`), else the
-    # root object itself (`.` + `asArray`) when it looks like one course. A single course titles the page with
-    # its code and name; several give a count title (count var + `lookup` step + `titleWhenVar`).
     dslV2:
-      source: { kind: json, json: { wrapRootArrayAs: data } }
-      guard: { rejectJsonError: true, rejectIfFieldTruthy: error }
+      source:
+        kind: json
+        json:
+          wrapRootArrayAs: data
+      guard:
+        rejectJsonError: true
+        rejectIfFieldTruthy: error
       collections:
         listRows:
-          arrayPaths: [ data, courses, results, items ]
+          arrayPaths:
+            - data
+            - courses
+            - results
+            - items
         sourceRows:
-          arrayPaths: [ listRows, "." ]
+          arrayPaths:
+            - listRows
+            - .
           asArray: true
         rows:
           arrayPath: sourceRows
           filter:
             any:
-              - { field: code, op: truthy }
-              - { field: subjectCode, op: truthy }
-              - { field: courseNumber, op: truthy }
-              - { field: longName, op: truthy }
-              - { field: name, op: truthy }
-              - { field: title, op: truthy }
+              - fields:
+                  - code
+                  - subjectCode
+                  - courseNumber
+                  - longName
+                  - name
+                  - title
+                op: truthy
       vars:
-        courseCount: { steps: [ { op: count, path: rows } ] }
-        single: { coalesceVars: [ courseCount ], steps: [ { op: lookup, map: { "1": "1" }, default: "" } ] }
-        firstCodeRaw: { paths: [ rows.0.code ], steps: [ { op: stripTags } ], trim: true, sliceMax: 40 }
-        firstSubject: { paths: [ rows.0.subjectCode ], steps: [ { op: stripTags } ], trim: true, sliceMax: 20 }
-        firstNumber: { paths: [ rows.0.courseNumber ], steps: [ { op: stripTags } ], trim: true, sliceMax: 20 }
-        firstCodeParts: { template: "{firstSubject} {firstNumber}", trim: true }
-        firstCode: { coalesceVars: [ firstCodeRaw, firstCodeParts ] }
-        firstName: { paths: [ rows.0.longName, rows.0.name, rows.0.title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
+        courseCount:
+          steps:
+            - op: count
+              path: rows
+        single:
+          coalesceVars:
+            - courseCount
+          steps:
+            - op: lookup
+              map:
+                "1": "1"
+              default: ""
+        firstCodeRaw:
+          paths:
+            - rows.0.code
+          steps:
+            - op: stripTags
+          trim: true
+          sliceMax: 40
+        firstSubject:
+          paths:
+            - rows.0.subjectCode
+          steps:
+            - op: stripTags
+          trim: true
+          sliceMax: 20
+        firstNumber:
+          paths:
+            - rows.0.courseNumber
+          steps:
+            - op: stripTags
+          trim: true
+          sliceMax: 20
+        firstCodeParts:
+          template: "{firstSubject} {firstNumber}"
+          trim: true
+        firstCode:
+          coalesceVars:
+            - firstCodeRaw
+            - firstCodeParts
+        firstName:
+          paths:
+            - rows.0.longName
+            - rows.0.name
+            - rows.0.title
+          steps:
+            - op: stripTags
+          trim: true
+          sliceMax: 180
       emit:
         titleTemplate: "{firstCode} — {firstName}"
         titleWhenVar: single
-        titleFallbackTemplate: "Coursedog Catalog ({courseCount} courses)"
+        titleFallbackTemplate: Coursedog Catalog ({courseCount} courses)
         bullets:
-          - { label: Platform, template: Coursedog }
-          - { label: Source, template: "{requestUrl}" }
+          - label: Platform
+            template: Coursedog
+          - label: Source
+            template: "{requestUrl}"
         sections:
           - heading: Courses
             arrayPath: rows
@@ -73,28 +125,86 @@ routes:
             tableSeparator: compact
             keepEmptyRecordFields: true
             itemVars:
-              codeRaw: { paths: [ code ], steps: [ { op: stripTags } ], trim: true, sliceMax: 40 }
-              subject: { paths: [ subjectCode ], steps: [ { op: stripTags } ], trim: true, sliceMax: 20 }
-              number: { paths: [ courseNumber ], steps: [ { op: stripTags } ], trim: true, sliceMax: 20 }
-              codeParts: { template: "{subject} {number}", trim: true }
-              code: { coalesceVars: [ codeRaw, codeParts ] }
-              name: { paths: [ longName, name, title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-              nameOrCode: { coalesceVars: [ name, code ] }
-              credits: { paths: [ credits.creditHours.min, credits.creditHours.value, credits.min, credits.value, credits ], steps: [ { op: stripTags } ], trim: true, sliceMax: 20 }
-              description: { paths: [ description ], steps: [ { op: stripTags } ], trim: true, sliceMax: 500 }
+              codeRaw:
+                paths:
+                  - code
+                steps:
+                  - op: stripTags
+                trim: true
+                sliceMax: 40
+              subject:
+                paths:
+                  - subjectCode
+                steps:
+                  - op: stripTags
+                trim: true
+                sliceMax: 20
+              number:
+                paths:
+                  - courseNumber
+                steps:
+                  - op: stripTags
+                trim: true
+                sliceMax: 20
+              codeParts:
+                template: "{subject} {number}"
+                trim: true
+              code:
+                coalesceVars:
+                  - codeRaw
+                  - codeParts
+              name:
+                paths:
+                  - longName
+                  - name
+                  - title
+                steps:
+                  - op: stripTags
+                trim: true
+                sliceMax: 180
+              nameOrCode:
+                coalesceVars:
+                  - name
+                  - code
+              credits:
+                paths:
+                  - credits.creditHours.min
+                  - credits.creditHours.value
+                  - credits.min
+                  - credits.value
+                  - credits
+                steps:
+                  - op: stripTags
+                trim: true
+                sliceMax: 20
+              description:
+                paths:
+                  - description
+                steps:
+                  - op: stripTags
+                trim: true
+                sliceMax: 500
             columns:
-              - { header: Code, template: "{code}", code: true, emptyValue: "`-`" }
-              - { header: Name, template: "{nameOrCode}" }
-              - { header: Credits, template: "{credits}" }
+              - header: Code
+                template: "{code}"
+                code: true
+                emptyValue: "`-`"
+              - header: Name
+                template: "{nameOrCode}"
+              - header: Credits
+                template: "{credits}"
             recordFields:
               code: "{code}"
               name: "{name}"
               credits: "{credits}"
               description: "{description}"
             recordTypes:
-              credits: { type: string, omitEmpty: true }
-              description: { type: string, omitEmpty: true }
-
+              credits:
+                type: string
+                omitEmpty: true
+              description:
+                type: string
+                omitEmpty: true
 htmlRoutes:
   - id: coursedog
     match:

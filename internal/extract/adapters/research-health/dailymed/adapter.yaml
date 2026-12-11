@@ -10,17 +10,18 @@ exampleUrls:
   - https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?pagesize=2
   - https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.xml
   - https://dailymed.nlm.nih.gov/dailymed/services/v2/drugnames.json?drug_name=lipitor&pagesize=2
-
-# P35 shared HL7 SPL XML spec across /dailymed/services/v2/spls/*.xml and /dailymed/drugInfo.cfm?setid= (DSL v2 batch 35).
 dsl: 2
 dslV2:
   guard:
     rejectNegativeShell: true
     rejectWhen:
-      - { field: html, op: exists }
+      - field: html
+        op: exists
     requireWhen:
-      - { field: document, op: exists }
-    requireVars: [ docTitle ]
+      - field: document
+        op: exists
+    requireVars:
+      - docTitle
   source:
     kind: xml
     xml:
@@ -32,78 +33,201 @@ dslV2:
           text: " "
         select:
           sections:
-            tags: [ section ]
+            tags:
+              - section
             maxItems: 100
   collections:
     nonEmptySections:
       arrayPath: sections
       filter:
         any:
-          - { field: title, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: "title.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: "title.0", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: "title.0.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: text, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: "text.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: "text.0", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-          - { field: "text.0.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - field: title
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: title.#text
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: title.0
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: title.0.#text
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: text
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: text.#text
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: text.0
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
+          - field: text.0.#text
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+              - number
+              - bool
       limit: 12
   vars:
     rawTitle:
-      paths: [ "document.title.#text", "document.title", "document.title[-1].#text", "document.title[-1]" ]
-      pathTypes: [ string, number, bool ]
-      steps: [ { op: plainField, maxChars: 240 } ]
+      paths:
+        - document.title.#text
+        - document.title
+        - document.title[-1].#text
+        - document.title[-1]
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 240
     xmlSetId:
-      paths: [ "document.setid.@root", "document.setid[0].@root" ]
-      pathTypes: [ string, number, bool ]
-      steps: [ { op: plainField, maxChars: 64 } ]
+      paths:
+        - document.setid.@root
+        - document.setid[0].@root
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
     paramSetId:
       template: "{setid}"
-      steps: [ { op: plainField, maxChars: 64 } ]
+      steps:
+        - op: plainField
+          maxChars: 64
     urlSetId:
-      queryParams: [ setid ]
-      steps: [ { op: plainField, maxChars: 64 } ]
-    setId: { coalesceVars: [ xmlSetId, paramSetId, urlSetId ] }
-    setIdQuery: { coalesceVars: [ setId ], steps: [ { op: urlEncode, mode: query } ] }
-    drugInfoLink: { template: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={setIdQuery}", whenVars: [ setId ] }
-    fallbackTitle: { template: "DailyMed SPL {setId}", whenVars: [ setId ] }
-    docTitle: { coalesceVars: [ rawTitle, fallbackTitle ] }
+      queryParams:
+        - setid
+      steps:
+        - op: plainField
+          maxChars: 64
+    setId:
+      coalesceVars:
+        - xmlSetId
+        - paramSetId
+        - urlSetId
+    setIdQuery:
+      coalesceVars:
+        - setId
+      steps:
+        - op: urlEncode
+          mode: query
+    drugInfoLink:
+      template: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={setIdQuery}
+      whenVars:
+        - setId
+    fallbackTitle:
+      template: DailyMed SPL {setId}
+      whenVars:
+        - setId
+    docTitle:
+      coalesceVars:
+        - rawTitle
+        - fallbackTitle
     author:
       paths:
-        - "document.author.assignedentity.representedorganization.name.#text"
-        - "document.author.assignedentity.representedorganization.name"
-        - "document.author[0].assignedentity.representedorganization.name.#text"
-        - "document.author[0].assignedentity.representedorganization.name"
-        - "document.author.assignedentity.assignedperson.name.#text"
-        - "document.author.assignedentity.assignedperson.name"
-        - "document.author.name.#text"
-        - "document.author.name"
-      pathTypes: [ string, number, bool ]
-      steps: [ { op: plainField, maxChars: 160 } ]
-    effectiveDate:
-      paths: [ "document.effectivetime.@value", "document.effectivetime[0].@value" ]
-      pathTypes: [ string, number, bool ]
+        - document.author.assignedentity.representedorganization.name.#text
+        - document.author.assignedentity.representedorganization.name
+        - document.author[0].assignedentity.representedorganization.name.#text
+        - document.author[0].assignedentity.representedorganization.name
+        - document.author.assignedentity.assignedperson.name.#text
+        - document.author.assignedentity.assignedperson.name
+        - document.author.name.#text
+        - document.author.name
+      pathTypes:
+        - string
+        - number
+        - bool
       steps:
-        - { op: plainField, maxChars: 64 }
+        - op: plainField
+          maxChars: 160
+    effectiveDate:
+      paths:
+        - document.effectivetime.@value
+        - document.effectivetime[0].@value
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
         - op: formatDate
           date:
-            inputLayouts: [ "20060102", "20060102150405", "2006-01-02", "1/2/2006", "01/02/2006", "Jan 2, 2006", "Jan 02, 2006", "January 2, 2006" ]
+            inputLayouts:
+              - "20060102"
+              - "20060102150405"
+              - 2006-01-02
+              - 1/2/2006
+              - 01/02/2006
+              - Jan 2, 2006
+              - Jan 02, 2006
+              - January 2, 2006
             output: isoDate
             onInvalid: empty
     versionNum:
-      paths: [ "document.versionnumber.@value", "document.versionnumber[0].@value" ]
-      pathTypes: [ string, number, bool ]
-      steps: [ { op: plainField, maxChars: 32 } ]
-    one: { literal: "1" }
+      paths:
+        - document.versionnumber.@value
+        - document.versionnumber[0].@value
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 32
+    one:
+      literal: "1"
   emit:
     titleTemplate: "{docTitle}"
     authorVar: author
     publishedTimeVar: effectiveDate
     bullets:
-      - { label: Set ID, template: "`{setId}`", whenVar: setId }
-      - { label: Labeler, template: "{author}", whenVar: author }
-      - { label: Effective Date, template: "{effectiveDate}", whenVar: effectiveDate }
-      - { label: Version, template: "{versionNum}", whenVar: versionNum }
+      - label: Set ID
+        template: "`{setId}`"
+        whenVar: setId
+      - label: Labeler
+        template: "{author}"
+        whenVar: author
+      - label: Effective Date
+        template: "{effectiveDate}"
+        whenVar: effectiveDate
+      - label: Version
+        template: "{versionNum}"
+        whenVar: versionNum
     sections:
       - subsectionsArrayPath: nonEmptySections
         limit: 12
@@ -112,15 +236,37 @@ dslV2:
         subsectionBodyVar: secBody
         itemVars:
           secTitleRaw:
-            paths: [ "title.#text", title, "title[0].#text", "title[0]" ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 160 } ]
-          secHeading: { coalesceVars: [ secTitleRaw ], default: "Label Section" }
+            paths:
+              - title.#text
+              - title
+              - title[0].#text
+              - title[0]
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          secHeading:
+            coalesceVars:
+              - secTitleRaw
+            default: Label Section
           secBody:
-            paths: [ "text.#text", text, "text[0].#text", "text[0]" ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 1200 } ]
-    linksVars: [ drugInfoLink ]
+            paths:
+              - text.#text
+              - text
+              - text[0].#text
+              - text[0]
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1200
+    linksVars:
+      - drugInfoLink
     recordFields:
       source: dailymed
       title: "{docTitle}"
@@ -132,7 +278,6 @@ dslV2:
       totalVar: one
       returnedVar: one
       defaultTotal: 1
-
 routes:
   - match:
       pathPrefix: /dailymed/services/v2/spls/
@@ -155,55 +300,115 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # DailyMed v2 list endpoints (`data[]` + `metadata.total_elements`). The total is the larger of the metadata count
-    # and len(data) (`math max`); each SPL row links its `.xml` document.
     dslV2:
-      guard: { rejectJsonError: true }
-      source: { kind: json }
+      guard:
+        rejectJsonError: true
+      source:
+        kind: json
       collections:
         rows:
           arrayPath: data
           filter:
             any:
-              - { field: setid, op: truthy }
-              - { field: title, op: truthy }
-              - { field: drug_name, op: truthy }
+              - fields:
+                  - setid
+                  - title
+                  - drug_name
+                op: truthy
           limit: 25
       vars:
         total:
           lenOf: data
-          steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ], decimals: 0 } ]
-        metaTotal: { paths: [ metadata.total_elements ], trim: true }
+          steps:
+            - op: math
+              fn: max
+              args:
+                - .
+                - "{metaTotal}"
+              decimals: 0
+        metaTotal:
+          paths:
+            - metadata.total_elements
+          trim: true
       emit:
-        titleTemplate: "DailyMed Catalog ({total} entries)"
+        titleTemplate: DailyMed Catalog ({total} entries)
         bullets:
-          - { label: Returned, template: "{_returned} of {_total}" }
+          - label: Returned
+            template: "{_returned} of {_total}"
         sections:
           - heading: Results
             arrayPath: rows
             failIfEmptyRows: true
-            collectLinkVars: [ url ]
+            collectLinkVars:
+              - url
             itemVars:
-              setid: { paths: [ setid ], trim: true, sliceMax: 64 }
-              titleRaw: { paths: [ title ], trim: true, sliceMax: 240 }
-              drugName: { paths: [ drug_name ], trim: true, sliceMax: 200 }
-              display: { coalesceVars: [ titleRaw, drugName ], markdownFormatted: true }
-              nameType: { paths: [ name_type ], trim: true, sliceMax: 40 }
+              setid:
+                paths:
+                  - setid
+                trim: true
+                sliceMax: 64
+              titleRaw:
+                paths:
+                  - title
+                trim: true
+                sliceMax: 240
+              drugName:
+                paths:
+                  - drug_name
+                trim: true
+                sliceMax: 200
+              display:
+                coalesceVars:
+                  - titleRaw
+                  - drugName
+                markdownFormatted: true
+              nameType:
+                paths:
+                  - name_type
+                trim: true
+                sliceMax: 40
               pubDate:
-                paths: [ published_date ]
+                paths:
+                  - published_date
                 trim: true
                 steps:
                   - op: formatDate
-                    date: { inputLayouts: [ "Jan 2, 2006", "Jan 02, 2006", "January 2, 2006", "2006-01-02" ], output: isoDate, onInvalid: empty }
-              splVer: { paths: [ spl_version ], trim: true, sliceMax: 24 }
-              setidPath: { coalesceVars: [ setid ], steps: [ { op: urlEncode, mode: path } ] }
-              url: { template: "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{setidPath}.xml", whenVars: [ setid ] }
-              pubOrType: { coalesceVars: [ pubDate, nameType ] }
+                    date:
+                      inputLayouts:
+                        - Jan 2, 2006
+                        - Jan 02, 2006
+                        - January 2, 2006
+                        - 2006-01-02
+                      output: isoDate
+                      onInvalid: empty
+              splVer:
+                paths:
+                  - spl_version
+                trim: true
+                sliceMax: 24
+              setidPath:
+                coalesceVars:
+                  - setid
+                steps:
+                  - op: urlEncode
+                    mode: path
+              url:
+                template: https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{setidPath}.xml
+                whenVars:
+                  - setid
+              pubOrType:
+                coalesceVars:
+                  - pubDate
+                  - nameType
             columns:
-              - { header: "SetID / Key", template: "{setid}" }
-              - { header: "Title / Drug Name", template: "{display}" }
-              - { header: "Published / Type", template: "{pubOrType}" }
-              - { header: "SPL Ver", template: "{splVer}" }
+              - header: SetID / Key
+                template: "{setid}"
+              - header: Title / Drug Name
+                template: "{display}"
+              - header: Published / Type
+                template: "{pubOrType}"
+              - header: SPL Ver
+                template: "{splVer}"
             recordFields:
               source: dailymed
               setid: "{setid}"
@@ -212,7 +417,9 @@ routes:
               splVersion: "{splVer}"
               publishedDate: "{pubDate}"
               nameType: "{nameType}"
-        pagination: { totalVar: total, cursorMode: offset }
+        pagination:
+          totalVar: total
+          cursorMode: offset
   - match:
       pathEquals:
         - /dailymed/drugInfo.cfm
@@ -233,78 +440,244 @@ htmlRoutes:
       pathPrefix: /dailymed/
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/dailymed_html (DSL v2 batch 41 — adapter is now 100% pure-data).
     dslV2:
       guard:
         rejectWafProbe: true
-        rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ]
-        requireVars: [ hasAngle, urlOk, spaOk, title, titleChk, hasContent ]
+        rejectAnyProbe:
+          - the requested url was rejected
+          - transtats error page
+          - must provide webkey
+          - webkey not found
+          - no aircraft found
+        requireVars:
+          - hasAngle
+          - urlOk
+          - spaOk
+          - title
+          - titleChk
+          - hasContent
       source:
         kind: html
         html:
-          dlKv: { dl: { css: dl } }
+          dlKv:
+            dl:
+              css: dl
           selectAll:
-            paras: { css: "#drug-label p, main p, .drug-label-sections p, p", maxItems: 14, fields: { text: { cssText: [ ":scope" ] } } }
+            paras:
+              css: "#drug-label p, main p, .drug-label-sections p, p"
+              maxItems: 14
+              fields:
+                text:
+                  cssText:
+                    - :scope
       collections:
-        facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 200 }
+        facts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+          limit: 200
         paraRows:
           arrayPath: paras
           filter:
             all:
-              - { field: text, op: lenGte, num: 20 }
+              - field: text
+                op: lenGte
+                num: 20
           limit: 14
       vars:
-        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
-        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)^https?://[^/?#]*(?:[^?#]*(?:/sorrypages/|/controller/datarequest|/error/)[^?#]*|[^?#]*/(?:error|error\.html?|404|404\.html|homepage\.asp))(?:$|[?#])', not: true }, else: "" } ] }
-        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
-        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        rawDocTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        title: { coalesceVars: [ h1, rawDocTitle ] }
-        titleChk:
-          template: "{title}\n{rawDocTitle}"
+        hasAngle:
+          regexExtract:
+            source: raw
+            pattern: (>)
+        urlOk:
+          template: "{requestUrl}"
           steps:
-            - { op: rejectNegativeTitle, values: [ "search", "npi registry", "faa registry", "transtats", "medlineplus", "dailymed", "findtreatment.gov", "loading", "loading.", "loading..", "loading...", "please wait", "please wait...", "redirecting", "redirecting...", "just a moment", "just a moment...", "home", "welcome", "index", "untitled" ] }
-            - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b', not: true }, else: "" }
+            - op: when
+              when:
+                op: matches
+                value: (?i)^https?://[^/?#]*(?:[^?#]*(?:/sorrypages/|/controller/datarequest|/error/)[^?#]*|[^?#]*/(?:error|error\.html?|404|404\.html|homepage\.asp))(?:$|[?#])
+                not: true
+              else: ""
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id="root"></div>|<div id='root'></div>|<div id="app"></div>|<div id='app'></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: truthy
+                not: true
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        rawDocTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 256
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 256
+        title:
+          coalesceVars:
+            - h1
+            - rawDocTitle
+        titleChk:
+          template: |-
+            {title}
+            {rawDocTitle}
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - npi registry
+                - faa registry
+                - transtats
+                - medlineplus
+                - dailymed
+                - findtreatment.gov
+                - loading
+                - loading.
+                - loading..
+                - loading...
+                - please wait
+                - please wait...
+                - redirecting
+                - redirecting...
+                - just a moment
+                - just a moment...
+                - home
+                - welcome
+                - index
+                - untitled
+            - op: when
+              when:
+                op: matches
+                value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                not: true
+              else: ""
         setId:
           template: "{requestUrl}"
           steps:
-            - { op: urlQuery, mode: get, key: setid }
-            - { op: plainField, maxChars: 160 }
-        setIdCode: { template: "`{setId}`", safeMarkdownTpl: true, whenVars: [ setId ], markdownFormatted: true }
+            - op: urlQuery
+              mode: get
+              key: setid
+            - op: plainField
+              maxChars: 160
+        setIdCode:
+          template: "`{setId}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - setId
+          markdownFormatted: true
         factItems:
-          paths: [ facts ]
-          pathTypes: [ array ]
-          join: "\n"
-          each: { template: "- **{ek}**: {ev}", whenVars: [ ev ], markdownFormatted: true }
+          paths:
+            - facts
+          pathTypes:
+            - array
+          join: |+
+            
+          each:
+            template: "- **{ek}**: {ev}"
+            whenVars:
+              - ev
+            markdownFormatted: true
           eachVars:
             ek:
-              paths: [ key ]
+              paths:
+                - key
               steps:
-                - { op: replaceLiteral, from: "[", to: "\\[" }
-                - { op: replaceLiteral, from: "]", to: "\\]" }
+                - op: replaceLiteral
+                  from: "["
+                  to: \[
+                - op: replaceLiteral
+                  from: "]"
+                  to: \]
               markdownFormatted: true
-            ev: { paths: [ value ], steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-        setIdBullet: { template: "- **Set ID**: `{setId}`", safeMarkdownTpl: true, whenVars: [ setId ], markdownFormatted: true }
-        bulletBlock: { steps: [ { op: joinNonEmpty, sep: "\n", values: [ "{setIdBullet}", "{factItems}" ] } ], markdownFormatted: true }
+            ev:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 200
+              markdownFormatted: true
+        setIdBullet:
+          template: "- **Set ID**: `{setId}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - setId
+          markdownFormatted: true
+        bulletBlock:
+          steps:
+            - op: joinNonEmpty
+              sep: |+
+                
+              values:
+                - "{setIdBullet}"
+                - "{factItems}"
+          markdownFormatted: true
         paraBlock:
-          paths: [ paraRows ]
-          pathTypes: [ array ]
-          join: "\n\n"
-          each: { template: "{pTxt}", whenVars: [ pTxt ], markdownFormatted: true }
+          paths:
+            - paraRows
+          pathTypes:
+            - array
+          join: |+
+            
+
+          each:
+            template: "{pTxt}"
+            whenVars:
+              - pTxt
+            markdownFormatted: true
           eachVars:
-            pTxt: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 } ], markdownFormatted: true }
-        hasContent: { coalesceVars: [ bulletBlock, paraBlock ] }
-        one: { literal: "1" }
+            pTxt:
+              paths:
+                - text
+              steps:
+                - op: plainField
+                  maxChars: 900
+              markdownFormatted: true
+        hasContent:
+          coalesceVars:
+            - bulletBlock
+            - paraBlock
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         sections:
-          - { textVar: bulletBlock, whenVar: bulletBlock }
-          - { textVar: paraBlock, whenVar: paraBlock }
-        linkTemplates: [ "{requestUrl}" ]
+          - textVar: bulletBlock
+            whenVar: bulletBlock
+          - textVar: paraBlock
+            whenVar: paraBlock
+        linkTemplates:
+          - "{requestUrl}"
         recordFields:
           source: dailymed
           title: "{title}"

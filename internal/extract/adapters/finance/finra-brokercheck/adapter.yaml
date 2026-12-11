@@ -445,35 +445,12 @@ dslV2:
             arrayPath: hits.hits
             filter:
               any:
-                - field: _source.firm_name
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                  op: matches
-                  value: \S
-                - field: _source.ind_firstname
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                  op: matches
-                  value: \S
-                - field: _source.ind_middlename
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                  op: matches
-                  value: \S
-                - field: _source.ind_lastname
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                  op: matches
-                  value: \S
-                - field: _source.ind_source_id
+                - fields:
+                    - _source.firm_name
+                    - _source.ind_firstname
+                    - _source.ind_middlename
+                    - _source.ind_lastname
+                    - _source.ind_source_id
                   fieldTypes:
                     - string
                     - number

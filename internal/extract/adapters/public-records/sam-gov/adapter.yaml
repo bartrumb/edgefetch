@@ -37,9 +37,9 @@ dslV2:
             arrayPath: opportunitiesData
             filter:
               any:
-                - field: noticeId
-                  op: truthy
-                - field: title
+                - fields:
+                    - noticeId
+                    - title
                   op: truthy
             limit: 25
         vars:
@@ -233,13 +233,11 @@ dslV2:
             arrayPath: entityData
             filter:
               any:
-                - field: entityRegistration.ueiSAM
-                  op: truthy
-                - field: entityRegistration.legalBusinessName
-                  op: truthy
-                - field: ueiSAM
-                  op: truthy
-                - field: legalBusinessName
+                - fields:
+                    - entityRegistration.ueiSAM
+                    - entityRegistration.legalBusinessName
+                    - ueiSAM
+                    - legalBusinessName
                   op: truthy
             limit: 25
         vars:
@@ -434,9 +432,9 @@ routes:
                 arrayPath: opportunitiesData
                 filter:
                   any:
-                    - field: noticeId
-                      op: truthy
-                    - field: title
+                    - fields:
+                        - noticeId
+                        - title
                       op: truthy
             vars:
               oneTitle:

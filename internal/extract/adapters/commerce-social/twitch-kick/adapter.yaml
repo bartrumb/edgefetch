@@ -519,33 +519,18 @@ dslV2:
                 - number
                 - bool
             - any:
-                - field: user
-                  op: lenGte
-                  num: 0
+                - fields:
+                    - user
+                    - followers_count
+                    - chatroom
                   fieldTypes:
                     - string
                     - number
                     - bool
                     - object
                     - array
-                - field: followers_count
-                  op: lenGte
                   num: 0
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                    - object
-                    - array
-                - field: chatroom
                   op: lenGte
-                  num: 0
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                    - object
-                    - array
       extract:
         guard:
           fallbackUnlessVars:
@@ -939,7 +924,6 @@ htmlRoutes:
         guard:
           rejectWafProbe: true
           rejectAnyProbe:
-            - just a moment...
             - we're unable to allow access
             - sign in to your wistia account
             - geo.captcha-delivery.com
@@ -975,13 +959,9 @@ htmlRoutes:
           arrayPath: vids
           filter:
             any:
-              - field: name
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
-                op: truthy
-              - field: headline
+              - fields:
+                  - name
+                  - headline
                 fieldTypes:
                   - string
                   - number

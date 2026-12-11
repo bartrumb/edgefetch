@@ -2221,6 +2221,16 @@ Batch 41 migrates `23` `htmlMode` entry points retiring `4` entire Wave 2C / Wav
 
 - **`source.html.tables.<name>.allTables` & `slidingPairs` (`internal/extract/dsl/batch41_primitives.go`, `readers_html.go`):** `allTables: true` walks up to `100` matching `<table>` elements in document order up to `maxRows` total rows instead of stopping at `doc.first(css)`; `slidingPairs: true` (restricted to `mode: "kv"`) advances `c++` across row cells instead of `c += 2`, matching key-value pairs separated or preceded by empty spacer cells (`fmcsa-safer`, `county-assessor`, and multi-table government portals). Also supported identically on `source.json.htmlFragments[].tables.<name>`.
 
+### Batch 42: `recordTypes[*]` `type: object`, `source.html.jsObjects.<name>.allowArray`, `collections[].treeWalk.walkArrays`, and `collections[].splitSep`
+
+Batch 42 migrates all `28` remaining Wave 2D `htmlMode` entry points, retiring `100%` of Wave 2C and Wave 2D across the repo (`wave2d_dev.go`, `wave2d_sports_misc.go`, `wave2d_retail.go`, `wave2d_jobs.go`):
+
+- **`recordTypes[*]` `type: "object"` (`internal/extract/dsl/records_typed.go`):** singular counterpart to P1 `type: "objects"`, coercing an object (or first kept object element of an array, or `path: "."` on the active row/root scope) into a single sanitized `map[string]any` sub-object typed by `fields` (`1..32` sub-fields, depth `<= 2`, supporting `unwrapField`, `whenVar`, `itemVars`, `defaultEmpty`, and `keepEmpty`; `maxItems` and `sep` are rejected).
+- **`source.html.jsObjects.<name>.allowArray: true` (`internal/extract/dsl/script_state.go`):** extends P26 `jsObjects` so a locator accepts bracket-balanced JSON arrays `[...]` (`[]any`) as well as brace-balanced objects `{...}` (`map[string]any`), bounded by `maxBytes <= 512 KiB` and `maxDepth <= 64` (`JotForm.paymentExtrasOnTheFly([...])` and embedded JS widget call-argument arrays).
+- **`collections[].treeWalk.walkArrays: true` (`internal/extract/dsl/batch39_primitives.go`):** requires `walkObjectFields: true`; descends through array-valued properties (and nested arrays / array-valued `rootPaths`) under the same `maxDepth` and `maxNodes` bounds, visiting embedded object nodes at `path[i]` (Next.js / tRPC / React Query dehydrated state arrays).
+- **`collections[].splitSep` (`internal/extract/dsl/collections.go`):** extends P9 `scalarRows: true` (`1..16` bytes) so a delimited string scalar at `arrayPath` / `arrayPaths` (such as `\n`-separated slide transcripts) splits into non-blank `{"_value": part}` rows (`<= MaxCollectionItems`) while array values continue through `rowsFromArrayWithScalars`.
+- **`ConditionSpec.fields` (`internal/extract/dsl/conditions.go`):** extends P3 `ConditionSpec` with a `1..16`-path multi-field OR shorthand (`fields: [...]`, mutually exclusive with `field` and `var`), eliminating repetitive multi-leaf `any` blocks across `rejectWhen`, `filter`, and variant predicates.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

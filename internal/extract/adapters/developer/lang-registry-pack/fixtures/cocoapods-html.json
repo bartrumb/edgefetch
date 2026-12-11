@@ -1,0 +1,35 @@
+{
+  "adapterId": "lang-registry-pack",
+  "mode": "html",
+  "inputUrl": "https://cocoapods.org/pods/Alamofire",
+  "mockPayload": "<!doctype html><html><head><title>Alamofire on CocoaPods.org</title><meta name=\"description\" content=\"Elegant HTTP Networking in Swift for iOS, macOS, tvOS, watchOS, and visionOS.\"></head><body><main><h1>Alamofire <span>5.10.2</span></h1><p>Elegant HTTP Networking in Swift.</p><a href=\"/pods/Alamofire/changelog\">Changelog</a><a href=\"https://github.com/Alamofire/Alamofire\">GitHub</a></main></body></html>",
+  "expectTitleIncludes": "Alamofire 5.10.2 (CocoaPods)",
+  "expectMarkdownIncludes": [
+    "CocoaPods",
+    "`5.10.2`",
+    "`pod 'Alamofire'`",
+    "Elegant HTTP Networking in Swift"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

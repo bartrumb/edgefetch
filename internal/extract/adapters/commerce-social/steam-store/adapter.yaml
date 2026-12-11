@@ -265,164 +265,19 @@ dslV2:
         default: "0"
     guard:
       rejectWhen:
-        - any:
-            - field: error
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errors
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessages
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessages
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error-code
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: error-code
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_description
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: error_description
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-        - any:
-            - field: developer-message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: developer-message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: fault
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: fault
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: exception
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: exception
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-        - any:
-            - field: error_code
-              op: gte
-              num: 400
-            - field: statusCode
-              op: gte
-              num: 400
-            - field: status_code
-              op: gte
-              num: 400
-            - field: HTTP_status_code
-              op: gte
-              num: 400
-            - field: status-code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
-        - field: success
-          op: equals
-          value: "false"
+        - fields:
+            - error
+            - errors
+            - error_message
+            - errorMessage
+            - error_description
           fieldTypes:
-            - bool
+            - number
+          op: truthy
+        - field: fault
+          op: truthy
+          fieldTypes:
+            - number
         - all:
             - field: success
               op: gte
@@ -455,12 +310,10 @@ dslV2:
                 - field: status_code
                   op: lt
                   num: 35
-        - field: code
-          op: matches
-          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
       requireVars:
         - notMsgErrA
         - notMsgErrB
+      rejectStrictJsonError: true
     emit:
       titleTemplate: Steam App Reviews
   dsl: 2

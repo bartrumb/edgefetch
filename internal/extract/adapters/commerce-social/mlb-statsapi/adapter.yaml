@@ -3,20 +3,18 @@
 id: mlb-statsapi
 name: MLB Stats API
 category: commerce-social
-description: "Extracts public MLB schedule, team, game linescore, standings, and player data from statsapi.mlb.com JSON endpoints with mlb.com HTML/JSON-LD fallback."
+description: Extracts public MLB schedule, team, game linescore, standings, and player data from statsapi.mlb.com JSON endpoints with mlb.com HTML/JSON-LD fallback.
 domains:
   - statsapi.mlb.com
   - mlb.com
   - www.mlb.com
 auth_mode: pub
 exampleUrls:
-  - "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"
-  - "https://statsapi.mlb.com/api/v1/teams/119"
-  - "https://statsapi.mlb.com/api/v1/game/775296/linescore"
-  - "https://www.mlb.com/dodgers"
-
+  - https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30
+  - https://statsapi.mlb.com/api/v1/teams/119
+  - https://statsapi.mlb.com/api/v1/game/775296/linescore
+  - https://www.mlb.com/dodgers
 routes:
-  # Was legacy/mlb_statsapi_json (DSL v2 batch 30).
   - match:
       hosts:
         - statsapi.mlb.com
@@ -34,92 +32,184 @@ routes:
       maxBytes: 4194304
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           rejectWhen:
-            - { field: messageNumber, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-            - any:
-                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-            - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-
+            - field: messageNumber
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              op: lenGte
+              num: 0
+          rejectStrictJsonError: true
       variants:
-        # 1. Schedule: `dates[]` (`if dates := wave2dSportsSlice(obj["dates"]); dates != nil` — blocks fallthrough even when empty!)
         - when:
-            condition: { field: dates, fieldTypes: [ array ], op: lenGte, num: 0 }
+            condition:
+              field: dates
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 0
           extract:
             collections:
               allGames:
                 arrayPath: dates
                 unnest:
                   - childPath: games
-                    parentFields: { _parentDate: date }
+                    parentFields:
+                      _parentDate: date
               validGames:
                 arrayPath: allGames
                 filter:
                   any:
-                    - { field: teams.away.team.name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: teams.home.team.name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                    - fields:
+                        - teams.away.team.name
+                        - teams.home.team.name
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
             vars:
-              totalCount: { lenOf: allGames, pathTypes: [ array ] }
-              validCount: { lenOf: validGames, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-              g0OffRaw: { paths: [ validGames.0.officialDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+              totalCount:
+                lenOf: allGames
+                pathTypes:
+                  - array
+              validCount:
+                lenOf: validGames
+                pathTypes:
+                  - array
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              g0OffRaw:
+                paths:
+                  - validGames.0.officialDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
               g0OffHasIso:
-                coalesceVars: [ g0OffRaw ]
-                steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                coalesceVars:
+                  - g0OffRaw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                    then: "1"
+                    else: ""
               g0OffIso:
-                coalesceVars: [ g0OffRaw ]
-                steps: [ { op: when, when: { var: g0OffHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                coalesceVars:
+                  - g0OffRaw
+                steps:
+                  - op: when
+                    when:
+                      var: g0OffHasIso
+                      op: exists
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - 2006-01-02
+                      output: 2006-01-02
+                      onInvalid: empty
               g0OffAlt:
-                coalesceVars: [ g0OffRaw ]
-                steps: [ { op: when, when: { var: g0OffHasIso, not: true, op: exists } }, { op: formatDate, date: { layouts: [ rfc3339, isoDateTimeLocal ], output: isoDate, onInvalid: empty } } ]
-              g0ParRaw: { paths: [ validGames.0._parentDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                coalesceVars:
+                  - g0OffRaw
+                steps:
+                  - op: when
+                    when:
+                      var: g0OffHasIso
+                      not: true
+                      op: exists
+                  - op: formatDate
+                    date:
+                      layouts:
+                        - rfc3339
+                        - isoDateTimeLocal
+                      output: isoDate
+                      onInvalid: empty
+              g0ParRaw:
+                paths:
+                  - validGames.0._parentDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
               g0ParHasIso:
-                coalesceVars: [ g0ParRaw ]
-                steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                coalesceVars:
+                  - g0ParRaw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                    then: "1"
+                    else: ""
               g0ParIso:
-                coalesceVars: [ g0ParRaw ]
-                steps: [ { op: when, when: { var: g0ParHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                coalesceVars:
+                  - g0ParRaw
+                steps:
+                  - op: when
+                    when:
+                      var: g0ParHasIso
+                      op: exists
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - 2006-01-02
+                      output: 2006-01-02
+                      onInvalid: empty
               g0ParAlt:
-                coalesceVars: [ g0ParRaw ]
-                steps: [ { op: when, when: { var: g0ParHasIso, not: true, op: exists } }, { op: formatDate, date: { layouts: [ rfc3339, isoDateTimeLocal ], output: isoDate, onInvalid: empty } } ]
-              firstDate: { coalesceVars: [ g0OffIso, g0OffAlt, g0ParIso, g0ParAlt ] }
+                coalesceVars:
+                  - g0ParRaw
+                steps:
+                  - op: when
+                    when:
+                      var: g0ParHasIso
+                      not: true
+                      op: exists
+                  - op: formatDate
+                    date:
+                      layouts:
+                        - rfc3339
+                        - isoDateTimeLocal
+                      output: isoDate
+                      onInvalid: empty
+              firstDate:
+                coalesceVars:
+                  - g0OffIso
+                  - g0OffAlt
+                  - g0ParIso
+                  - g0ParAlt
             guard:
-              requireVars: [ validCount ]
+              requireVars:
+                - validCount
             emit:
-              titleTemplate: "MLB Schedule — {firstDate}"
+              titleTemplate: MLB Schedule — {firstDate}
               titleWhenVar: firstDate
-              titleFallbackTemplate: "MLB Schedule"
+              titleFallbackTemplate: MLB Schedule
               sections:
                 - arrayPath: allGames
                   limit: 25
@@ -127,46 +217,216 @@ routes:
                   requireItemVar: rowOk
                   failIfEmptyRows: true
                   itemVars:
-                    gamePk: { paths: [ gamePk ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-                    offRaw: { paths: [ officialDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    gamePk:
+                      paths:
+                        - gamePk
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 24
+                    offRaw:
+                      paths:
+                        - officialDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 32
                     offHasIso:
-                      coalesceVars: [ offRaw ]
-                      steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                      coalesceVars:
+                        - offRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                          then: "1"
+                          else: ""
                     offIso:
-                      coalesceVars: [ offRaw ]
-                      steps: [ { op: when, when: { var: offHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                      coalesceVars:
+                        - offRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: offHasIso
+                            op: exists
+                        - op: regex
+                          mode: capture
+                          pattern: ^(\d{4}-\d{2}-\d{2})
+                          group: 1
+                        - op: formatDate
+                          date:
+                            inputLayouts:
+                              - 2006-01-02
+                            output: 2006-01-02
+                            onInvalid: empty
                     offAlt:
-                      coalesceVars: [ offRaw ]
-                      steps: [ { op: when, when: { var: offHasIso, not: true, op: exists } }, { op: formatDate, date: { layouts: [ rfc3339, isoDateTimeLocal ], output: isoDate, onInvalid: empty } } ]
-                    parRaw: { paths: [ _parentDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                      coalesceVars:
+                        - offRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: offHasIso
+                            not: true
+                            op: exists
+                        - op: formatDate
+                          date:
+                            layouts:
+                              - rfc3339
+                              - isoDateTimeLocal
+                            output: isoDate
+                            onInvalid: empty
+                    parRaw:
+                      paths:
+                        - _parentDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 32
                     parHasIso:
-                      coalesceVars: [ parRaw ]
-                      steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                      coalesceVars:
+                        - parRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                          then: "1"
+                          else: ""
                     parIso:
-                      coalesceVars: [ parRaw ]
-                      steps: [ { op: when, when: { var: parHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                      coalesceVars:
+                        - parRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: parHasIso
+                            op: exists
+                        - op: regex
+                          mode: capture
+                          pattern: ^(\d{4}-\d{2}-\d{2})
+                          group: 1
+                        - op: formatDate
+                          date:
+                            inputLayouts:
+                              - 2006-01-02
+                            output: 2006-01-02
+                            onInvalid: empty
                     parAlt:
-                      coalesceVars: [ parRaw ]
-                      steps: [ { op: when, when: { var: parHasIso, not: true, op: exists } }, { op: formatDate, date: { layouts: [ rfc3339, isoDateTimeLocal ], output: isoDate, onInvalid: empty } } ]
-                    dateVal: { coalesceVars: [ offIso, offAlt, parIso, parAlt ] }
-                    status: { paths: [ status.detailedState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                    venueName: { paths: [ venue.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                    awayName: { paths: [ teams.away.team.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                    awayScore: { paths: [ teams.away.score ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-                    homeName: { paths: [ teams.home.team.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                    homeScore: { paths: [ teams.home.score ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-                    rowOk: { coalesceVars: [ awayName, homeName ] }
+                      coalesceVars:
+                        - parRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: parHasIso
+                            not: true
+                            op: exists
+                        - op: formatDate
+                          date:
+                            layouts:
+                              - rfc3339
+                              - isoDateTimeLocal
+                            output: isoDate
+                            onInvalid: empty
+                    dateVal:
+                      coalesceVars:
+                        - offIso
+                        - offAlt
+                        - parIso
+                        - parAlt
+                    status:
+                      paths:
+                        - status.detailedState
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    venueName:
+                      paths:
+                        - venue.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    awayName:
+                      paths:
+                        - teams.away.team.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    awayScore:
+                      paths:
+                        - teams.away.score
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 12
+                    homeName:
+                      paths:
+                        - teams.home.team.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    homeScore:
+                      paths:
+                        - teams.home.score
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 12
+                    rowOk:
+                      coalesceVars:
+                        - awayName
+                        - homeName
                     matchup:
                       template: "{awayName} @ {homeName}"
-                      whenVars: [ rowOk ]
-                      steps: [ { op: trim } ]
-                    scoreStr: { template: "{awayScore} - {homeScore}", whenVars: [ awayScore, homeScore ] }
+                      whenVars:
+                        - rowOk
+                      steps:
+                        - op: trim
+                    scoreStr:
+                      template: "{awayScore} - {homeScore}"
+                      whenVars:
+                        - awayScore
+                        - homeScore
                   columns:
-                    - { header: Date, template: "{dateVal}" }
-                    - { header: Matchup, template: "{matchup}" }
-                    - { header: Score, template: "{scoreStr}" }
-                    - { header: Status, template: "{status}" }
-                    - { header: Venue, template: "{venueName}" }
+                    - header: Date
+                      template: "{dateVal}"
+                    - header: Matchup
+                      template: "{matchup}"
+                    - header: Score
+                      template: "{scoreStr}"
+                    - header: Status
+                      template: "{status}"
+                    - header: Venue
+                      template: "{venueName}"
                   recordFields:
                     source: mlb-statsapi
                     matchup: "{matchup}"
@@ -181,29 +441,67 @@ routes:
               pagination:
                 totalVar: totalCount
                 cursorMode: offset
-
-        # 2. Teams: `len(teams) > 0` (NOTE: if `teams` is an object like in `linescore`, `fieldTypes: [ array ]` skips this branch cleanly!)
         - when:
-            condition: { field: teams, fieldTypes: [ array ], op: lenGte, num: 1 }
+            condition:
+              field: teams
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
           extract:
             collections:
-              objs: { arrayPath: teams }
+              objs:
+                arrayPath: teams
               validTeams:
                 arrayPath: teams
                 filter:
                   all:
-                    - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                    - field: name
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
                 limit: 2
             vars:
-              rawLen: { lenOf: teams, pathTypes: [ array ] }
-              validCnt: { lenOf: validTeams, pathTypes: [ array ] }
-              isSingleTeam: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
-              singleTeamRaw: { paths: [ validTeams.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-              singleTeamName: { template: "{singleTeamRaw}", whenVars: [ isSingleTeam, singleTeamRaw ] }
+              rawLen:
+                lenOf: teams
+                pathTypes:
+                  - array
+              validCnt:
+                lenOf: validTeams
+                pathTypes:
+                  - array
+              isSingleTeam:
+                template: "1"
+                whenVars:
+                  - validCnt
+                steps:
+                  - op: when
+                    when:
+                      var: validCnt
+                      op: equals
+                      value: "1"
+              singleTeamRaw:
+                paths:
+                  - validTeams.0.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              singleTeamName:
+                template: "{singleTeamRaw}"
+                whenVars:
+                  - isSingleTeam
+                  - singleTeamRaw
             emit:
               titleTemplate: "{singleTeamName}"
               titleWhenVar: singleTeamName
-              titleFallbackTemplate: "MLB Teams"
+              titleFallbackTemplate: MLB Teams
               sections:
                 - arrayPath: objs
                   limit: 25
@@ -211,23 +509,95 @@ routes:
                   requireItemVar: name
                   failIfEmptyRows: true
                   itemVars:
-                    name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-                    abbr: { paths: [ abbreviation ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                    id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-                    venue: { paths: [ venue.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                    league: { paths: [ league.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                    division: { paths: [ division.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                    divOrLeague: { coalesceVars: [ division, league ] }
+                    name:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 140
+                    abbr:
+                      paths:
+                        - abbreviation
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 16
+                    id:
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 24
+                    venue:
+                      paths:
+                        - venue.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    league:
+                      paths:
+                        - league.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 80
+                    division:
+                      paths:
+                        - division.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 80
+                    divOrLeague:
+                      coalesceVars:
+                        - division
+                        - league
                     firstYear:
-                      paths: [ firstYearOfPlay ]
-                      pathTypes: [ string, number, bool ]
-                      steps: [ { op: plainField, maxChars: 16 }, { op: when, when: { op: matches, value: '^(?:18\d{2}|19\d{2}|20\d{2}|2100)$' } } ]
+                      paths:
+                        - firstYearOfPlay
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 16
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^(?:18\d{2}|19\d{2}|20\d{2}|2100)$
                   columns:
-                    - { header: Team, template: "{name}" }
-                    - { header: Abbr, template: "{abbr}" }
-                    - { header: Division, template: "{divOrLeague}" }
-                    - { header: Venue, template: "{venue}" }
-                    - { header: "Est.", template: "{firstYear}" }
+                    - header: Team
+                      template: "{name}"
+                    - header: Abbr
+                      template: "{abbr}"
+                    - header: Division
+                      template: "{divOrLeague}"
+                    - header: Venue
+                      template: "{venue}"
+                    - header: Est.
+                      template: "{firstYear}"
                   recordFields:
                     source: mlb-statsapi
                     name: "{name}"
@@ -240,70 +610,260 @@ routes:
               pagination:
                 totalVar: rawLen
                 cursorMode: offset
-
-        # 3. Game Linescore: `innings` is an array (`innings != nil` — blocks fallthrough even when empty!)
         - when:
-            condition: { field: innings, fieldTypes: [ array ], op: lenGte, num: 0 }
+            condition:
+              field: innings
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 0
           extract:
             collections:
-              objs: { arrayPath: innings }
+              objs:
+                arrayPath: innings
             vars:
-              rawLen: { lenOf: innings, pathTypes: [ array ] }
-              objLen: { lenOf: objs, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+              rawLen:
+                lenOf: innings
+                pathTypes:
+                  - array
+              objLen:
+                lenOf: objs
+                pathTypes:
+                  - array
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
               retLen:
-                coalesceVars: [ objLen ]
-                steps: [ { op: math, fn: min, args: [ ".", "25" ] }, { op: toInt, mode: truncate } ]
-              zeroLit: { literal: "0" }
-              returnedCount: { coalesceVars: [ retLen, zeroLit ] }
-              hasAwayM: { lenOf: teams.away, pathTypes: [ object ] }
-              hasHomeM: { lenOf: teams.home, pathTypes: [ object ] }
-              inLenPos: { coalesceVars: [ rawLen ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-              gate1: { coalesceVars: [ hasAwayM, hasHomeM, inLenPos ] }
-              awayRuns: { paths: [ teams.away.runs ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-              homeRuns: { paths: [ teams.home.runs ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-              awayHits: { paths: [ teams.away.hits ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-              homeHits: { paths: [ teams.home.hits ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-              awayErr: { paths: [ teams.away.errors ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-              homeErr: { paths: [ teams.home.errors ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-              curInning: { paths: [ currentInningOrdinal ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-              inningState: { paths: [ inningState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-              hasStatus: { coalesceVars: [ curInning, inningState ] }
+                coalesceVars:
+                  - objLen
+                steps:
+                  - op: math
+                    fn: min
+                    args:
+                      - .
+                      - "25"
+                  - op: toInt
+                    mode: truncate
+              zeroLit:
+                literal: "0"
+              returnedCount:
+                coalesceVars:
+                  - retLen
+                  - zeroLit
+              hasAwayM:
+                lenOf: teams.away
+                pathTypes:
+                  - object
+              hasHomeM:
+                lenOf: teams.home
+                pathTypes:
+                  - object
+              inLenPos:
+                coalesceVars:
+                  - rawLen
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              gate1:
+                coalesceVars:
+                  - hasAwayM
+                  - hasHomeM
+                  - inLenPos
+              awayRuns:
+                paths:
+                  - teams.away.runs
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 12
+              homeRuns:
+                paths:
+                  - teams.home.runs
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 12
+              awayHits:
+                paths:
+                  - teams.away.hits
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 12
+              homeHits:
+                paths:
+                  - teams.home.hits
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 12
+              awayErr:
+                paths:
+                  - teams.away.errors
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 12
+              homeErr:
+                paths:
+                  - teams.home.errors
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 12
+              curInning:
+                paths:
+                  - currentInningOrdinal
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 24
+              inningState:
+                paths:
+                  - inningState
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 24
+              hasStatus:
+                coalesceVars:
+                  - curInning
+                  - inningState
               statusBullet:
                 template: "{inningState} {curInning}"
-                whenVars: [ hasStatus ]
-                steps: [ { op: trim } ]
-              hasTotals: { coalesceVars: [ awayRuns, homeRuns ] }
-              ar0: { coalesceVars: [ awayRuns, zeroLit ] }
-              ah0: { coalesceVars: [ awayHits, zeroLit ] }
-              ae0: { coalesceVars: [ awayErr, zeroLit ] }
-              hr0: { coalesceVars: [ homeRuns, zeroLit ] }
-              hh0: { coalesceVars: [ homeHits, zeroLit ] }
-              he0: { coalesceVars: [ homeErr, zeroLit ] }
+                whenVars:
+                  - hasStatus
+                steps:
+                  - op: trim
+              hasTotals:
+                coalesceVars:
+                  - awayRuns
+                  - homeRuns
+              ar0:
+                coalesceVars:
+                  - awayRuns
+                  - zeroLit
+              ah0:
+                coalesceVars:
+                  - awayHits
+                  - zeroLit
+              ae0:
+                coalesceVars:
+                  - awayErr
+                  - zeroLit
+              hr0:
+                coalesceVars:
+                  - homeRuns
+                  - zeroLit
+              hh0:
+                coalesceVars:
+                  - homeHits
+                  - zeroLit
+              he0:
+                coalesceVars:
+                  - homeErr
+                  - zeroLit
               totalsBullet:
-                template: "Away {ar0} R / {ah0} H / {ae0} E — Home {hr0} R / {hh0} H / {he0} E"
-                whenVars: [ hasTotals ]
-              gate2: { coalesceVars: [ objLen, statusBullet, totalsBullet ] }
+                template: Away {ar0} R / {ah0} H / {ae0} E — Home {hr0} R / {hh0} H / {he0} E
+                whenVars:
+                  - hasTotals
+              gate2:
+                coalesceVars:
+                  - objLen
+                  - statusBullet
+                  - totalsBullet
             guard:
-              requireVars: [ gate1, gate2 ]
+              requireVars:
+                - gate1
+                - gate2
             emit:
-              titleTemplate: "MLB Game Linescore"
+              titleTemplate: MLB Game Linescore
               bullets:
-                - { label: Status, template: "{statusBullet}", whenVar: statusBullet }
-                - { label: Totals, template: "{totalsBullet}", whenVar: totalsBullet }
+                - label: Status
+                  template: "{statusBullet}"
+                  whenVar: statusBullet
+                - label: Totals
+                  template: "{totalsBullet}"
+                  whenVar: totalsBullet
               sections:
                 - arrayPath: objs
                   limit: 25
                   itemVars:
-                    num: { paths: [ num ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-                    arRaw: { paths: [ away.runs ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
-                    hrRaw: { paths: [ home.runs ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
-                    dashLit: { literal: "-" }
-                    ar: { coalesceVars: [ arRaw, dashLit ] }
-                    hr: { coalesceVars: [ hrRaw, dashLit ] }
+                    num:
+                      paths:
+                        - num
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 12
+                    arRaw:
+                      paths:
+                        - away.runs
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 8
+                    hrRaw:
+                      paths:
+                        - home.runs
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 8
+                    dashLit:
+                      literal: "-"
+                    ar:
+                      coalesceVars:
+                        - arRaw
+                        - dashLit
+                    hr:
+                      coalesceVars:
+                        - hrRaw
+                        - dashLit
                   columns:
-                    - { header: Inning, template: "{num}" }
-                    - { header: Away, template: "{ar}" }
-                    - { header: Home, template: "{hr}" }
+                    - header: Inning
+                      template: "{num}"
+                    - header: Away
+                      template: "{ar}"
+                    - header: Home
+                      template: "{hr}"
                   keepEmptyRecordFields: true
                   recordFields:
                     source: mlb-statsapi
@@ -313,21 +873,28 @@ routes:
               pagination:
                 totalVar: rawLen
                 returnedVar: returnedCount
-
-        # 4. Standings: `len(records) > 0`
         - when:
-            condition: { field: records, fieldTypes: [ array ], op: lenGte, num: 1 }
+            condition:
+              field: records
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
           extract:
             collections:
               allRows:
                 arrayPath: records
                 unnest:
                   - childPath: teamRecords
-                    parentFields: { _division: division.name }
+                    parentFields:
+                      _division: division.name
             vars:
-              totalCount: { lenOf: allRows, pathTypes: [ array ] }
+              totalCount:
+                lenOf: allRows
+                pathTypes:
+                  - array
             emit:
-              titleTemplate: "MLB Standings"
+              titleTemplate: MLB Standings
               sections:
                 - arrayPath: allRows
                   limit: 25
@@ -335,19 +902,79 @@ routes:
                   requireItemVar: teamName
                   failIfEmptyRows: true
                   itemVars:
-                    teamName: { paths: [ team.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                    wins: { paths: [ wins ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-                    losses: { paths: [ losses ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-                    pct: { paths: [ winningPercentage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                    gb: { paths: [ gamesBack ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                    div: { paths: [ _division ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                    teamName:
+                      paths:
+                        - team.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    wins:
+                      paths:
+                        - wins
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 12
+                    losses:
+                      paths:
+                        - losses
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 12
+                    pct:
+                      paths:
+                        - winningPercentage
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 16
+                    gb:
+                      paths:
+                        - gamesBack
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 16
+                    div:
+                      paths:
+                        - _division
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 80
                   columns:
-                    - { header: Team, template: "{teamName}" }
-                    - { header: Division, template: "{div}" }
-                    - { header: W, template: "{wins}" }
-                    - { header: L, template: "{losses}" }
-                    - { header: PCT, template: "{pct}" }
-                    - { header: GB, template: "{gb}" }
+                    - header: Team
+                      template: "{teamName}"
+                    - header: Division
+                      template: "{div}"
+                    - header: W
+                      template: "{wins}"
+                    - header: L
+                      template: "{losses}"
+                    - header: PCT
+                      template: "{pct}"
+                    - header: GB
+                      template: "{gb}"
                   keepEmptyRecordFields: true
                   recordFields:
                     source: mlb-statsapi
@@ -358,35 +985,79 @@ routes:
                     pct: "{pct}"
                     gamesBack: "{gb}"
                   recordTypes:
-                    division: { type: string, omitEmpty: true }
-                    pct: { type: string, omitEmpty: true }
-                    gamesBack: { type: string, omitEmpty: true }
+                    division:
+                      type: string
+                      omitEmpty: true
+                    pct:
+                      type: string
+                      omitEmpty: true
+                    gamesBack:
+                      type: string
+                      omitEmpty: true
               pagination:
                 totalVar: totalCount
                 cursorMode: offset
-
-        # 5. People / Players: `len(people) > 0` (NOTE: no NextCursor set in Go!)
         - when:
-            condition: { field: people, fieldTypes: [ array ], op: lenGte, num: 1 }
+            condition:
+              field: people
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
           extract:
             collections:
-              objs: { arrayPath: people }
+              objs:
+                arrayPath: people
               validPeople:
                 arrayPath: people
                 filter:
                   all:
-                    - { field: fullName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                    - field: fullName
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
                 limit: 2
             vars:
-              rawLen: { lenOf: people, pathTypes: [ array ] }
-              validCnt: { lenOf: validPeople, pathTypes: [ array ] }
-              isSingle: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
-              singleNameRaw: { paths: [ validPeople.0.fullName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-              singleName: { template: "{singleNameRaw}", whenVars: [ isSingle, singleNameRaw ] }
+              rawLen:
+                lenOf: people
+                pathTypes:
+                  - array
+              validCnt:
+                lenOf: validPeople
+                pathTypes:
+                  - array
+              isSingle:
+                template: "1"
+                whenVars:
+                  - validCnt
+                steps:
+                  - op: when
+                    when:
+                      var: validCnt
+                      op: equals
+                      value: "1"
+              singleNameRaw:
+                paths:
+                  - validPeople.0.fullName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              singleName:
+                template: "{singleNameRaw}"
+                whenVars:
+                  - isSingle
+                  - singleNameRaw
             emit:
               titleTemplate: "{singleName}"
               titleWhenVar: singleName
-              titleFallbackTemplate: "MLB Players"
+              titleFallbackTemplate: MLB Players
               sections:
                 - arrayPath: objs
                   limit: 25
@@ -394,26 +1065,113 @@ routes:
                   requireItemVar: name
                   failIfEmptyRows: true
                   itemVars:
-                    name: { paths: [ fullName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-                    pos: { paths: [ primaryPosition.abbreviation ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                    team: { paths: [ currentTeam.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                    num: { paths: [ primaryNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
-                    bdRaw: { paths: [ birthDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    name:
+                      paths:
+                        - fullName
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 140
+                    pos:
+                      paths:
+                        - primaryPosition.abbreviation
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 16
+                    team:
+                      paths:
+                        - currentTeam.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 120
+                    num:
+                      paths:
+                        - primaryNumber
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 12
+                    bdRaw:
+                      paths:
+                        - birthDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 32
                     bdHasIso:
-                      coalesceVars: [ bdRaw ]
-                      steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                      coalesceVars:
+                        - bdRaw
+                      steps:
+                        - op: when
+                          when:
+                            op: matches
+                            value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                          then: "1"
+                          else: ""
                     bdIso:
-                      coalesceVars: [ bdRaw ]
-                      steps: [ { op: when, when: { var: bdHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                      coalesceVars:
+                        - bdRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: bdHasIso
+                            op: exists
+                        - op: regex
+                          mode: capture
+                          pattern: ^(\d{4}-\d{2}-\d{2})
+                          group: 1
+                        - op: formatDate
+                          date:
+                            inputLayouts:
+                              - 2006-01-02
+                            output: 2006-01-02
+                            onInvalid: empty
                     bdAlt:
-                      coalesceVars: [ bdRaw ]
-                      steps: [ { op: when, when: { var: bdHasIso, not: true, op: exists } }, { op: formatDate, date: { layouts: [ rfc3339, isoDateTimeLocal ], output: isoDate, onInvalid: empty } } ]
-                    bdate: { coalesceVars: [ bdIso, bdAlt ] }
+                      coalesceVars:
+                        - bdRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: bdHasIso
+                            not: true
+                            op: exists
+                        - op: formatDate
+                          date:
+                            layouts:
+                              - rfc3339
+                              - isoDateTimeLocal
+                            output: isoDate
+                            onInvalid: empty
+                    bdate:
+                      coalesceVars:
+                        - bdIso
+                        - bdAlt
                   columns:
-                    - { header: Player, template: "{name}" }
-                    - { header: "#", template: "{num}" }
-                    - { header: Pos, template: "{pos}" }
-                    - { header: Team, template: "{team}" }
+                    - header: Player
+                      template: "{name}"
+                    - header: "#"
+                      template: "{num}"
+                    - header: Pos
+                      template: "{pos}"
+                    - header: Team
+                      template: "{team}"
                   recordFields:
                     source: mlb-statsapi
                     name: "{name}"
@@ -423,13 +1181,188 @@ routes:
                     birthDate: "{bdate}"
               pagination:
                 totalVar: rawLen
-
 htmlRoutes:
   - id: mlb-statsapi
-    uses: legacy/mlb_statsapi_html
-    justification: "Twin-first MLB adapter delegating HTML article fallback to Go Readability engine without HTML fixture."
     match:
       hosts:
         - mlb.com
         - www.mlb.com
       exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            arts:
+              types:
+                - Article
+                - SportsEvent
+                - SportsTeam
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - typeform-incorrecturl
+          - that typeform doesn't exist
+          - that typeform doesn&#x27;t exist
+          - this typeform isn't accepting
+          - sign in - google accounts
+          - you need permission
+          - sorry, this file is unavailable
+          - deck not found - speaker deck
+          - sign up | strava
+          - log in | strava
+          - profile_no_active
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      vars:
+        shellOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (?:/register/free|typeform-incorrecturl|typeform\.com/explore|onedrive\.live\.com[^#]*authkey=|acuityscheduling\.com[^#]*action=appt)
+              then: "1"
+              else: ""
+        ldTitle:
+          paths:
+            - arts.0.headline
+            - arts.0.name
+          steps:
+            - op: plainField
+              maxChars: 220
+        metaTitle:
+          metaKeys:
+            - og:title
+            - twitter:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+        docT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        title:
+          coalesceVars:
+            - ldTitle
+            - metaTitle
+            - h1
+            - docT
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        ldDesc:
+          paths:
+            - arts.0.description
+          steps:
+            - op: plainField
+              maxChars: 400
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+            - twitter:description
+          steps:
+            - op: plainField
+              maxChars: 400
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+        ldDate:
+          paths:
+            - arts.0.datePublished
+            - arts.0.startDate
+          steps:
+            - op: plainField
+              maxChars: 48
+            - op: formatDate
+              date:
+                output: isoDate
+        bodyRich:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+          cssHtmlToMdNoImages: true
+          sliceMax: 12000
+        hasContent:
+          coalesceVars:
+            - bodyRich
+            - desc
+        fullBody:
+          template: "{desc}"
+          steps:
+            - op: joinNonEmpty
+              sep: |+
+                
+
+              values:
+                - "{desc}"
+                - "{bodyRich}"
+          markdownFormatted: true
+        safeUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        publishedTimeVar: ldDate
+        bodyVar: fullBody
+        linksVars:
+          - safeUrl
+        recordFields:
+          source: mlb-statsapi
+          league: MLB
+          title: "{title}"
+        pagination:
+          defaultTotal: 1
+dsl: 2

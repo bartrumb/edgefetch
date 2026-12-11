@@ -3,22 +3,24 @@
 id: primegov
 name: Rock Solid / Granicus PrimeGov Portals
 category: public-records
-description: "Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API and HTML views while strictly honoring robots.txt."
+description: Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API and HTML views while strictly honoring robots.txt.
 domains:
   - "*.primegov.com"
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"
-  - "https://okc.primegov.com/public/portal"
+  - https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings
+  - https://okc.primegov.com/public/portal
 dsl: 2
 dslV2:
   guard:
     rejectJsonError: true
-  # PublicPortal list endpoints return a root array; an OData `{ value: [...] }` envelope reads the same way.
-  source: { kind: json, json: { wrapRootArrayAs: value } }
+  source:
+    kind: json
+    json:
+      wrapRootArrayAs: value
   emit:
-    titleTemplate: "PrimeGov Meetings ({host})"
+    titleTemplate: PrimeGov Meetings ({host})
     sections:
       - arrayPath: value
         limit: 25
@@ -26,18 +28,56 @@ dslV2:
         failIfEmptyRows: true
         tableSeparator: compact
         itemVars:
-          meeting: { paths: [ title, meetingName, committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-          date: { paths: [ dateTime, meetingDate, date ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-          committee: { paths: [ committeeName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-          meetingId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-          agendaUrl: { paths: [ agendaUrl ], steps: [ { op: resolveUrl } ] }
-        collectLinkVars: [ agendaUrl ]
+          meeting:
+            paths:
+              - title
+              - meetingName
+              - committeeName
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 220
+          date:
+            paths:
+              - dateTime
+              - meetingDate
+              - date
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 48
+          committee:
+            paths:
+              - committeeName
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 160
+          meetingId:
+            paths:
+              - id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 32
+          agendaUrl:
+            paths:
+              - agendaUrl
+            steps:
+              - op: resolveUrl
+        collectLinkVars:
+          - agendaUrl
         columns:
-          - { header: Meeting, template: "{meeting}" }
-          - { header: Date, template: "{date}", emptyValue: "-" }
-          - { header: Committee, template: "{committee}", emptyValue: "-" }
+          - header: Meeting
+            template: "{meeting}"
+          - header: Date
+            template: "{date}"
+            emptyValue: "-"
+          - header: Committee
+            template: "{committee}"
+            emptyValue: "-"
         recordFields:
-          source: "primegov"
+          source: primegov
           title: "{meeting}"
           id: "{meetingId}"
           date: "{date}"
@@ -46,7 +86,6 @@ dslV2:
     pagination:
       totalFromCollection: true
       omitFalseTruncated: true
-
 routes:
   - match:
       pathPrefix: /api/v2/PublicPortal/
@@ -55,103 +94,156 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       pathEquals:
         - /public/portal
         - /public/portal/
     twin:
-      fetchUrl: "https://{host}/api/v2/PublicPortal/ListUpcomingMeetings"
+      fetchUrl: https://{host}/api/v2/PublicPortal/ListUpcomingMeetings
       kind: json
       accept: application/json
       maxBytes: 4194304
-
 htmlRoutes:
   - id: primegov
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/primegov_html: meeting page, h1 > <title> (a generic or negative title rejects); the first 35
-    # distinct anchors with text whose URL names /portal/meeting, compileOutput or a .pdf become records (25 kept,
-    # every one a link); the first div whose class names "meeting" (else the whole page) is the Markdown body. A page
-    # without such links needs a <table> and a body of at least 15 words.
     dslV2:
       defaults:
         guard:
           rejectNegativeShell: true
-          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
+          rejectAnyProbe:
+            - error from cloudfront
+            - the request could not be satisfied
+            - <title>not acceptable</title>
+            - window.kpsdk
+            - kp_uidz
+            - incapsula incident
+            - x-amzn-waf-action
+          rejectWafProbe: true
         source:
           kind: html
           html:
             selectAll:
               anchors:
-                css: "a[href]"
+                css: a[href]
                 maxItems: 105
                 fields:
-                  href: { cssAttr: { selector: ":scope", attr: href } }
-                  text: { cssText: [ ":scope" ] }
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+                  text:
+                    cssText:
+                      - :scope
         collections:
-          # The first 35 distinct linked anchors with text, then the meeting documents among them.
           firstLinks:
             arrayPath: anchors
             filter:
               all:
-                - { field: text, op: truthy }
-                - { field: href, op: matches, value: '^\s*(?:#|(?i:mailto|javascript|tel|data|vbscript|ftp):)', not: true }
-            dedupeBy: { keyPaths: [ href ] }
+                - field: text
+                  op: truthy
+                - field: href
+                  op: matches
+                  value: ^\s*(?:#|(?i:mailto|javascript|tel|data|vbscript|ftp):)
+                  not: true
+            dedupeBy:
+              keyPaths:
+                - href
             limit: 35
           kept:
             arrayPath: firstLinks
             filter:
               all:
-                - { field: href, op: matches, value: '(?i)/portal/meeting|compileoutput|\.pdf' }
+                - field: href
+                  op: matches
+                  value: (?i)/portal/meeting|compileoutput|\.pdf
         vars:
-          h1: { cssText: [ "h1" ] }
-          docTitle: { cssText: [ "title" ] }
+          h1:
+            cssText:
+              - h1
+          docTitle:
+            cssText:
+              - title
           title:
-            coalesceVars: [ h1, docTitle ]
+            coalesceVars:
+              - h1
+              - docTitle
             steps:
-              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', to: "" }
-              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$', to: "" }
-          body: { cssHtmlToMd: [ 'div[class*="meeting"]', "body" ] }
+              - op: regex
+                mode: replace
+                pattern: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: (?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$
+                to: ""
+          body:
+            cssHtmlToMd:
+              - div[class*="meeting"]
+              - body
           keptCount:
-            paths: [ kept ]
-            steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            paths:
+              - kept
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
           keptLinks:
-            paths: [ "kept[*]" ]
+            paths:
+              - kept[*]
             each:
               template: "{href}"
-              steps: [ { op: resolveUrl } ]
+              steps:
+                - op: resolveUrl
             dedupe: {}
-            join: "\n"
+            join: |+
+              
           longBody:
             template: "{body}"
-            steps: [ { op: regex, pattern: '\S+(?:\s+\S+){14}' } ]
+            steps:
+              - op: regex
+                pattern: \S+(?:\s+\S+){14}
         emit:
           titleTemplate: "{title}"
           bodyVar: body
       variants:
-        - when: { cssExists: 'a[href*="/portal/meeting" i], a[href*="compileoutput" i], a[href*=".pdf" i]' }
+        - when:
+            cssExists: a[href*="/portal/meeting" i], a[href*="compileoutput" i], a[href*=".pdf" i]
           extract:
             guard:
-              requireVars: [ title, keptCount ]
+              requireVars:
+                - title
+                - keptCount
             emit:
-              linksVars: [ keptLinks ]
+              linksVars:
+                - keptLinks
               sections:
                 - arrayPath: kept
                   limit: 25
                   itemVars:
-                    url: { paths: [ href ], steps: [ { op: resolveUrl } ] }
-                    hidden: { literal: "" }
+                    url:
+                      paths:
+                        - href
+                      steps:
+                        - op: resolveUrl
+                    hidden:
+                      literal: ""
                   itemBlockTemplate: "{hidden}"
                   recordFields:
-                    source: "primegov"
+                    source: primegov
                     title: "{text}"
                     url: "{url}"
               pagination:
                 totalFromCollection: true
                 omitFalseTruncated: true
-        - when: { probeContains: [ "<table" ] }
+        - when:
+            probeContains:
+              - <table
           extract:
             guard:
-              requireVars: [ title, longBody ]
+              requireVars:
+                - title
+                - longBody

@@ -3,7 +3,7 @@
 id: bts-transtats
 name: BTS TranStats & Open Data
 category: public-records
-description: "Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog JSON + www.transtats.bts.gov HTML tables with TranStats error page rejection)."
+description: Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog JSON + www.transtats.bts.gov HTML tables with TranStats error page rejection).
 domains:
   - data.bts.gov
   - transtats.bts.gov
@@ -11,81 +11,134 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://data.bts.gov/api/views/crem-w557.json"
-  - "https://data.bts.gov/resource/crem-w557.json?$limit=2"
-  - "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD&QO_anzr=Nv4"
-
-# Was legacy/bts_transtats_json (DSL v2 batch 32 — adapter is now 100% pure-data).
+  - https://data.bts.gov/api/views/crem-w557.json
+  - https://data.bts.gov/resource/crem-w557.json?$limit=2
+  - https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD&QO_anzr=Nv4
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - field: err
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
+          op: lenGte
+          num: 0
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+            - fields:
+                - Errors
+                - WebServiceError
+              fieldTypes:
+                - string
+                - bool
+              op: truthy
+            - fields:
+                - Errors
+                - WebServiceError
+              fieldTypes:
+                - array
+                - object
+              num: 1
+              op: lenGte
+        - field: status
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+      rejectStrictJsonError: true
   variants:
-    # 1. Root array (/resource/<4x4>.json): flat row table over union of first 5 rows' sorted keys.
-    - when: { checkRootArray: true }
+    - when:
+        checkRootArray: true
       extract:
-        source: { kind: json, json: { wrapRootArrayAs: rows } }
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: rows
         guard: {}
         vars:
-          total: { lenOf: rows, pathTypes: [ array ] }
+          total:
+            lenOf: rows
+            pathTypes:
+              - array
         emit:
-          titleTemplate: "BTS Open Data Dataset Rows"
+          titleTemplate: BTS Open Data Dataset Rows
           bullets:
-            - { label: Rows, template: "{_returned} returned of {_total}" }
+            - label: Rows
+              template: "{_returned} returned of {_total}"
           sections:
             - heading: Records
               arrayPath: rows
               limit: 25
               failIfEmptyRows: true
-              filter: { all: [ { op: lenGte, num: 1 } ] }
+              filter:
+                all:
+                  - op: lenGte
+                    num: 1
               autoColumns:
                 from: unionKeysFirstN
                 firstN: 5
-                exclude: { prefixes: [ ":@" ] }
+                exclude:
+                  prefixes:
+                    - :@
                 maxCols: 6
                 cellMaxChars: 100
-                records: { keys: row, maxFields: 12, maxChars: 160 }
-              recordFields: { source: bts-transtats }
-          pagination: { totalVar: total, cursorMode: offset }
-
-    # 2. Socrata Catalog v1: { results: [{ resource: { id, name, updatedAt }, permalink }], resultSetSize }.
-    - when: { isArray: results }
+                records:
+                  keys: row
+                  maxFields: 12
+                  maxChars: 160
+              recordFields:
+                source: bts-transtats
+          pagination:
+            totalVar: total
+            cursorMode: offset
+    - when:
+        isArray: results
       extract:
         vars:
-          arrLen: { lenOf: results, pathTypes: [ array ] }
+          arrLen:
+            lenOf: results
+            pathTypes:
+              - array
           rsRaw:
-            paths: [ resultSetSize ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
-          totBase: { coalesceVars: [ rsRaw, arrLen ] }
-          totalCount: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{arrLen}" ] }, { op: toInt, mode: truncate } ] }
+            paths:
+              - resultSetSize
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: toInt
+                mode: truncate
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          totBase:
+            coalesceVars:
+              - rsRaw
+              - arrLen
+          totalCount:
+            coalesceVars:
+              - totBase
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{arrLen}"
+              - op: toInt
+                mode: truncate
         emit:
-          titleTemplate: "BTS Open Data Catalog"
+          titleTemplate: BTS Open Data Catalog
           sections:
             - arrayPath: results
               limit: 25
@@ -93,34 +146,183 @@ dslV2:
               requireItemVar: rowOk
               failIfEmptyRows: true
               keepEmptyRecordFields: true
-              collectLinkVars: [ link ]
+              collectLinkVars:
+                - link
               itemVars:
-                hasResObj: { lenOf: resource, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-                idRes: { paths: [ resource.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
-                idTop: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResObj, not: true, op: exists } }, { op: plainField, maxChars: 64 } ] }
-                id: { coalesceVars: [ idRes, idTop ] }
-                nmRes: { paths: [ resource.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResObj, op: exists } }, { op: plainField, maxChars: 220 } ] }
-                nmTop: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResObj, not: true, op: exists } }, { op: plainField, maxChars: 220 } ] }
-                name: { coalesceVars: [ nmRes, nmTop ] }
-                rowOk: { coalesceVars: [ id, name ] }
-                upRes: { paths: [ resource.updatedAt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
-                upTop: { paths: [ updatedAt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResObj, not: true, op: exists } }, { op: plainField, maxChars: 64 } ] }
-                upRaw: { coalesceVars: [ upRes, upTop ] }
+                hasResObj:
+                  lenOf: resource
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                idRes:
+                  paths:
+                    - resource.id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                idTop:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                id:
+                  coalesceVars:
+                    - idRes
+                    - idTop
+                nmRes:
+                  paths:
+                    - resource.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 220
+                nmTop:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 220
+                name:
+                  coalesceVars:
+                    - nmRes
+                    - nmTop
+                rowOk:
+                  coalesceVars:
+                    - id
+                    - name
+                upRes:
+                  paths:
+                    - resource.updatedAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                upTop:
+                  paths:
+                    - updatedAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResObj
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                upRaw:
+                  coalesceVars:
+                    - upRes
+                    - upTop
                 upIso:
-                  coalesceVars: [ upRaw ]
-                  steps: [ { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{2}:\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                  coalesceVars:
+                    - upRaw
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: ^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{2}:\d{2})
+                      group: 1
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                        output: 2006-01-02
+                        onInvalid: empty
                 upCompact:
-                  coalesceVars: [ upRaw ]
-                  steps: [ { op: when, when: { op: matches, value: '^\d{8}$' } }, { op: formatDate, date: { inputLayouts: [ "20060102" ], output: "2006-01-02", onInvalid: empty } } ]
+                  coalesceVars:
+                    - upRaw
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^\d{8}$
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - "20060102"
+                        output: 2006-01-02
+                        onInvalid: empty
                 upNamed:
-                  coalesceVars: [ upRaw ]
-                  steps: [ { op: formatDate, date: { layouts: [ rfc3339, humanDate ], output: "2006-01-02", onInvalid: empty } } ]
-                upd: { coalesceVars: [ upIso, upCompact, upNamed ] }
-                link: { paths: [ permalink ], pathTypes: [ string ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+                  coalesceVars:
+                    - upRaw
+                  steps:
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - rfc3339
+                          - humanDate
+                        output: 2006-01-02
+                        onInvalid: empty
+                upd:
+                  coalesceVars:
+                    - upIso
+                    - upCompact
+                    - upNamed
+                link:
+                  paths:
+                    - permalink
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: ${1}/
               columns:
-                - { header: ID, template: "{id}" }
-                - { header: Title, template: "{name}" }
-                - { header: Updated, template: "{upd}" }
+                - header: ID
+                  template: "{id}"
+                - header: Title
+                  template: "{name}"
+                - header: Updated
+                  template: "{upd}"
               recordFields:
                 source: bts-transtats
                 id: "{id}"
@@ -128,67 +330,201 @@ dslV2:
                 updatedAt: "{upd}"
                 url: "{link}"
               recordTypes:
-                updatedAt: { omitEmpty: true }
-                url: { omitEmpty: true }
+                updatedAt:
+                  omitEmpty: true
+                url:
+                  omitEmpty: true
           pagination:
             totalVar: totalCount
             cursorMode: offset
-
-    # 3. Socrata View metadata (/api/views/<4x4>.json).
     - when:
-        condition: { field: id, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+        condition:
+          field: id
+          fieldTypes:
+            - string
+            - number
+            - bool
+          op: lenGte
+          num: 1
       extract:
         guard:
-          requireVars: [ viewId, viewName ]
+          requireVars:
+            - viewId
+            - viewName
         vars:
-          one: { literal: "1" }
-          viewId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          viewName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 1500 } ] }
-          descShort: { coalesceVars: [ desc ], sliceMax: 260 }
-          attr: { paths: [ attribution ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          cat: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          updated:
-            paths: [ rowsUpdatedAt ]
-            pathTypes: [ number, string ]
+          one:
+            literal: "1"
+          viewId:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: trim }
-              - { op: replaceLiteral, from: ",", to: "" }
-              - { op: when, when: { op: gt, num: 0 } }
-              - { op: toInt, mode: truncate }
-              - { op: formatDate, date: { epochUnit: s, output: "2006-01-02", onInvalid: empty } }
+              - op: plainField
+                maxChars: 32
+          viewName:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 1500
+          descShort:
+            coalesceVars:
+              - desc
+            sliceMax: 260
+          attr:
+            paths:
+              - attribution
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          cat:
+            paths:
+              - category
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          updated:
+            paths:
+              - rowsUpdatedAt
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: toInt
+                mode: truncate
+              - op: formatDate
+                date:
+                  epochUnit: s
+                  output: 2006-01-02
+                  onInvalid: empty
           valid4x4:
-            coalesceVars: [ viewId ]
-            steps: [ { op: when, when: { op: matches, value: '^[a-z0-9]{4}-[a-z0-9]{4}$' } } ]
-          hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
-          resLink: { template: "https://{hostLow}/resource/{valid4x4}.json?$limit=25", whenVars: [ hostLow, valid4x4 ] }
+            coalesceVars:
+              - viewId
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: ^[a-z0-9]{4}-[a-z0-9]{4}$
+          hostLow:
+            template: "{host}"
+            steps:
+              - op: case
+                case: lower
+              - op: trim
+          resLink:
+            template: https://{hostLow}/resource/{valid4x4}.json?$limit=25
+            whenVars:
+              - hostLow
+              - valid4x4
         emit:
           titleTemplate: "{viewName}"
           descriptionVar: descShort
           authorVar: attr
           publishedTimeVar: updated
           bullets:
-            - { label: Dataset ID, template: "`{viewId}`" }
-            - { label: Attribution, template: "{attr}", whenVar: attr }
-            - { label: Category, template: "{cat}", whenVar: cat }
-            - { label: Rows Updated, template: "{updated}", whenVar: updated }
+            - label: Dataset ID
+              template: "`{viewId}`"
+            - label: Attribution
+              template: "{attr}"
+              whenVar: attr
+            - label: Category
+              template: "{cat}"
+              whenVar: cat
+            - label: Rows Updated
+              template: "{updated}"
+              whenVar: updated
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
+            - heading: Description
+              textVar: desc
+              whenVar: desc
             - heading: Schema
               arrayPath: columns
               limit: 40
               limitAfterRequire: true
               requireItemVar: fnOk
               itemVars:
-                fnRaw: { paths: [ fieldName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                fnOk: { coalesceVars: [ fnRaw ], steps: [ { op: when, when: { op: prefix, value: ":@", not: true } } ] }
-                cn: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                dt: { paths: [ dataTypeName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                fnRaw:
+                  paths:
+                    - fieldName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                fnOk:
+                  coalesceVars:
+                    - fnRaw
+                  steps:
+                    - op: when
+                      when:
+                        op: prefix
+                        value: :@
+                        not: true
+                cn:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                dt:
+                  paths:
+                    - dataTypeName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
               columns:
-                - { header: Field Name, template: "{fnOk}" }
-                - { header: Label, template: "{cn}" }
-                - { header: Type, template: "{dt}" }
-          linksVars: [ resLink ]
+                - header: Field Name
+                  template: "{fnOk}"
+                - header: Label
+                  template: "{cn}"
+                - header: Type
+                  template: "{dt}"
+          linksVars:
+            - resLink
           recordFields:
             source: bts-transtats
             id: "{viewId}"
@@ -196,8 +532,9 @@ dslV2:
             attribution: "{attr}"
             category: "{cat}"
             updatedAt: "{updated}"
-          pagination: { totalVar: one, returnedVar: one }
-
+          pagination:
+            totalVar: one
+            returnedVar: one
 routes:
   - match:
       hosts:
@@ -214,7 +551,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       hosts:
         - data.bts.gov
@@ -232,11 +568,10 @@ routes:
             charset: socrata_4x4
             transform: lower
     twin:
-      fetchUrl: "https://data.bts.gov/api/views/{viewId}.json"
+      fetchUrl: https://data.bts.gov/api/views/{viewId}.json
       kind: json
       accept: application/json
       maxBytes: 4194304
-
 htmlRoutes:
   - id: bts-transtats
     match:
@@ -245,54 +580,178 @@ htmlRoutes:
         - www.transtats.bts.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/bts_transtats_html (the shared health / transport portal fallback): h1 > og:title > <title> (a negative,
-    # generic or error-separator title rejects), og:description > description, the first table (header row +
-    # up to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters; one record and
-    # link for the page.
     dslV2:
       defaults:
         source:
           kind: html
           html:
-            selectAll: { paras: { css: "main p, article p, p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } } }
-            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+            selectAll:
+              paras:
+                css: main p, article p, p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+            tables:
+              grid:
+                css: table
+                hasHeader: false
+                maxRows: 500
+                maxCols: 32
         collections:
-          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraRows:
+            arrayPath: paras
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 256 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-          docTitle: { cssText: [ "title" ], sliceMax: 256 }
-          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block or
-          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          h1:
+            cssText:
+              - h1
+            sliceMax: 256
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 256
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 256
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
           titleChk:
-            template: "{title}\n{docTitle}"
+            template: |-
+              {title}
+              {docTitle}
             steps:
-              - { op: rejectNegativeTitle }
-              - { op: when, when: { op: matches, value: '(?im)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^\s*(?:search|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b', not: true }, else: "" }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-          content: { coalesceVars: [ desc, paraCount, gridRows ] }
-          one: { literal: "1" }
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*(?:search|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                  not: true
+                else: ""
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 1000
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          gridRows:
+            lenOf: grid
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^[01]$
+                to: ""
+          content:
+            coalesceVars:
+              - desc
+              - paraCount
+              - gridRows
+          one:
+            literal: "1"
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           introVar: desc
           sections:
-            - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: bts-transtats, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: grid
+              limit: 25
+              autoColumns:
+                from: headerRow
+                maxCols: 6
+                headerMaxChars: 80
+                cellMaxChars: 140
+                headerFallback: Col {n}
+                skipEmptyRows: true
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 900
+              itemBlockTemplate: "{para}"
+          recordFields:
+            source: bts-transtats
+            title: "{title}"
+            url: "{requestUrl}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
       variants:
-        - { when: { urlContains: "/sorrypages/" }, extract: { guard: { never: true } } }
-        - { when: { urlContains: "/controller/datarequest" }, extract: { guard: { never: true } } }
-        - { when: { urlContains: "/homepage.asp" }, extract: { guard: { never: true } } }
-        - { when: { urlContains: "/404.html" }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+        - when:
+            urlContains: /sorrypages/
           extract:
-            guard: { rejectNegativeShell: true, rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ], requireVars: [ title, titleChk, content ] }
+            guard:
+              never: true
+        - when:
+            urlContains: /controller/datarequest
+          extract:
+            guard:
+              never: true
+        - when:
+            urlContains: /homepage.asp
+          extract:
+            guard:
+              never: true
+        - when:
+            urlContains: /404.html
+          extract:
+            guard:
+              never: true
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - transtats error page
+                - must provide webkey
+                - webkey not found
+                - no aircraft found
+              requireVars:
+                - title
+                - titleChk
+                - content

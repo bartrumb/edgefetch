@@ -151,16 +151,13 @@ dslV2:
         - field: .
           op: lenLte
           num: 0
-        - field: success
-          op: equals
-          value: "false"
+        - fields:
+            - success
+            - status
           fieldTypes:
             - bool
-        - field: status
           op: equals
           value: "false"
-          fieldTypes:
-            - bool
         - field: status
           op: matches
           value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
@@ -182,94 +179,33 @@ dslV2:
           op: gte
           num: 400
         - any:
-            - field: errorMessages
-              op: truthy
+            - fields:
+                - errorMessages
+                - error_message
+                - errorMessage
+                - errorCode
+                - error-code
+                - error_description
+                - developer-message
+                - fault
               fieldTypes:
                 - string
                 - bool
-            - field: errorMessages
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
               op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessage
-              op: lenGte
-              num: 1
+            - fields:
+                - errorMessages
+                - error_message
+                - errorMessage
+                - errorCode
+                - error-code
+                - error_description
+                - developer-message
+                - fault
               fieldTypes:
                 - array
                 - object
-            - field: errorCode
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorCode
-              op: lenGte
               num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error-code
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error-code
               op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_description
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_description
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: developer-message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: developer-message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: fault
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: fault
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
         - any:
             - field: exception
               op: truthy
@@ -282,27 +218,16 @@ dslV2:
               fieldTypes:
                 - array
                 - object
-            - field: error_code
-              op: gte
+            - fields:
+                - error_code
+                - statusCode
+                - status_code
+                - HTTP_status_code
+                - status-code
+                - status
+                - code
               num: 400
-            - field: statusCode
               op: gte
-              num: 400
-            - field: status_code
-              op: gte
-              num: 400
-            - field: HTTP_status_code
-              op: gte
-              num: 400
-            - field: status-code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
         - all:
             - field: items
               fieldTypes:

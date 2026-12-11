@@ -1,0 +1,33 @@
+{
+  "adapterId": "repology",
+  "mode": "html",
+  "inputUrl": "https://repology.org/project/jq/versions",
+  "mockPayload": "<!doctype html><html><head><title>jq package versions - Repology</title></head><body><main><h1>Versions for jq</h1><table><thead><tr><th>Repository</th><th>Package</th><th>Version</th></tr></thead><tbody><tr><td>Alpine Linux 3.21</td><td>jq</td><td>1.7.1</td></tr><tr><td>Debian 13</td><td>jq</td><td>1.7.1</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Versions for jq",
+  "expectMarkdownIncludes": [
+    "Alpine Linux 3.21",
+    "1.7.1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -239,17 +239,10 @@ htmlRoutes:
           arrayPath: allNodes
           filter:
             any:
-              - field: "@type"
-                fieldTypes:
-                  - string
-                op: matches
-                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
-              - field: "@type.0"
-                fieldTypes:
-                  - string
-                op: matches
-                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
-              - field: "@type.1"
+              - fields:
+                  - "@type"
+                  - "@type.0"
+                  - "@type.1"
                 fieldTypes:
                   - string
                 op: matches

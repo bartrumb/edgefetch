@@ -1,0 +1,34 @@
+{
+  "adapterId": "slide-decks",
+  "mode": "html",
+  "inputUrl": "https://speakerdeck.com/csswizardry/fast-by-default",
+  "mockPayload": "<!doctype html><html><head><title>Fast by Default - Speaker Deck</title><meta property=\"og:title\" content=\"Fast by Default\"><meta name=\"description\" content=\"Core Web Vitals and network waterfall optimization patterns.\"><link rel=\"alternate\" type=\"application/json+oembed\" href=\"https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2Fcsswizardry%2Ffast-by-default\"></head><body><main><h1>Fast by Default</h1><div class=\"deck-transcript\"><ol><li>Critical rendering path fundamentals</li><li>Eliminating render-blocking stylesheets</li></ol></div></main></body></html>",
+  "expectTitleIncludes": "Fast by Default",
+  "expectMarkdownIncludes": [
+    "## Transcript",
+    "**Slide 1**",
+    "Critical rendering path fundamentals"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -768,7 +768,6 @@ htmlRoutes:
         guard:
           rejectWafProbe: true
           rejectAnyProbe:
-            - just a moment...
             - we're unable to allow access
             - sign in to your wistia account
             - geo.captcha-delivery.com
@@ -806,13 +805,9 @@ htmlRoutes:
           arrayPath: vids
           filter:
             any:
-              - field: name
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
-                op: truthy
-              - field: headline
+              - fields:
+                  - name
+                  - headline
                 fieldTypes:
                   - string
                   - number
@@ -1154,13 +1149,9 @@ htmlRoutes:
             arrayPath: arts
             filter:
               any:
-                - field: headline
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                  op: truthy
-                - field: name
+                - fields:
+                    - headline
+                    - name
                   fieldTypes:
                     - string
                     - number

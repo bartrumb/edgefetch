@@ -10,41 +10,80 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
-  - "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false"
-  - "https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3"
-  - "https://data.healthcare.gov/dataset/e4rr-zk4i"
-
-# DSL v2 batch 36: shared top-level dslV2 for DKAN metastore routes (routes[0] and routes[2] inherit via P35;
-# route[1] overrides with the DKAN datastore spec; adapter is 100% pure-data).
+  - https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false
+  - https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3
+  - https://data.healthcare.gov/dataset/e4rr-zk4i
 dsl: 2
 dslV2:
   variants:
-    # 1. Metastore catalog array (`[ { identifier, title, ... }, ... ]`).
-    - when: { checkRootArray: true }
+    - when:
+        checkRootArray: true
       extract:
         source:
           kind: json
-          json: { wrapRootArrayAs: items }
+          json:
+            wrapRootArrayAs: items
         collections:
           validItems:
             arrayPath: items
             filter:
               all:
-                - { field: title, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                - { field: title, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
-                - { field: identifier, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                - { field: identifier, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
+                - field: title
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: lenGte
+                  num: 1
+                - field: title
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: ^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$
+                - field: identifier
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: lenGte
+                  num: 1
+                - field: identifier
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: ^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$
             limit: 50
         vars:
-          hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
-          portalLabel: { template: "`{hostLow}` (DKAN metastore)", markdownFormatted: true }
-          total: { lenOf: items, pathTypes: [ array ] }
-          shown: { lenOf: validItems, pathTypes: [ array ] }
+          hostLow:
+            template: "{host}"
+            steps:
+              - op: case
+                case: lower
+              - op: trim
+          portalLabel:
+            template: "`{hostLow}` (DKAN metastore)"
+            markdownFormatted: true
+          total:
+            lenOf: items
+            pathTypes:
+              - array
+          shown:
+            lenOf: validItems
+            pathTypes:
+              - array
         emit:
           titleTemplate: "{hostLow} DKAN datasets"
           bullets:
-            - { label: Portal, template: "{portalLabel}" }
-            - { label: Datasets, template: "{total} (showing {shown})" }
+            - label: Portal
+              template: "{portalLabel}"
+            - label: Datasets
+              template: "{total} (showing {shown})"
           sections:
             - arrayPath: validItems
               limit: 50
@@ -52,78 +91,368 @@ dslV2:
               failIfEmptyRows: true
               requireItemVar: okRow
               itemVars:
-                title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
-                id: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                okRow: { template: "1", whenVars: [ title, id ] }
-                idCode: { template: "`{id}`", markdownFormatted: true }
-                idEnc: { coalesceVars: [ id ], steps: [ { op: urlEncode, mode: path } ] }
-                dsQueryUrl: { template: "https://{hostLow}/api/1/datastore/query/{idEnc}/0?limit=20", whenVars: [ hostLow, idEnc ] }
-                modified: { paths: [ modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-                modShort: { coalesceVars: [ modified ], sliceMax: 10 }
-                issued: { paths: [ issued ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
-                accessLevel: { paths: [ accessLevel ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-                license: { paths: [ license ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
-                pubDName: { paths: [ publisher.data.name, "publisher.data.@value", publisher.data.value, publisher.data.data, publisher.data.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                pubDScalar: { paths: [ publisher.data ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                pubOName: { paths: [ publisher.name, "publisher.@value", publisher.value, publisher.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                pub: { coalesceVars: [ pubDName, pubDScalar, pubOName ] }
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 300
+                id:
+                  paths:
+                    - identifier
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                okRow:
+                  template: "1"
+                  whenVars:
+                    - title
+                    - id
+                idCode:
+                  template: "`{id}`"
+                  markdownFormatted: true
+                idEnc:
+                  coalesceVars:
+                    - id
+                  steps:
+                    - op: urlEncode
+                      mode: path
+                dsQueryUrl:
+                  template: https://{hostLow}/api/1/datastore/query/{idEnc}/0?limit=20
+                  whenVars:
+                    - hostLow
+                    - idEnc
+                modified:
+                  paths:
+                    - modified
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                modShort:
+                  coalesceVars:
+                    - modified
+                  sliceMax: 10
+                issued:
+                  paths:
+                    - issued
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 4000
+                accessLevel:
+                  paths:
+                    - accessLevel
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                license:
+                  paths:
+                    - license
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 300
+                pubDName:
+                  paths:
+                    - publisher.data.name
+                    - publisher.data.@value
+                    - publisher.data.value
+                    - publisher.data.data
+                    - publisher.data.text
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                pubDScalar:
+                  paths:
+                    - publisher.data
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                pubOName:
+                  paths:
+                    - publisher.name
+                    - publisher.@value
+                    - publisher.value
+                    - publisher.text
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                pub:
+                  coalesceVars:
+                    - pubDName
+                    - pubDScalar
+                    - pubOName
                 kwArr:
-                  paths: [ keyword ]
-                  pathTypes: [ array ]
+                  paths:
+                    - keyword
+                  pathTypes:
+                    - array
                   limit: 15
-                  join: "\n"
-                  each: { coalesceVars: [ kS, kO ] }
+                  join: |+
+                    
+                  each:
+                    coalesceVars:
+                      - kS
+                      - kO
                   eachVars:
-                    kS: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                    kO: { paths: [ name, "@value", value, data, text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    kS:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    kO:
+                      paths:
+                        - name
+                        - "@value"
+                        - value
+                        - data
+                        - text
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
                 kwCsv:
-                  paths: [ keyword ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: split, sep: "," }, { op: join, sep: "\n" } ]
+                  paths:
+                    - keyword
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: split
+                      sep: ","
+                    - op: join
+                      sep: |+
+                        
                 kwSplit:
-                  regexSplit: { template: "{kwCsv}", pattern: '\n', limit: 64 }
+                  regexSplit:
+                    template: "{kwCsv}"
+                    pattern: \n
+                    limit: 64
                   limit: 15
-                  join: "\n"
-                  each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 200 } ] }
-                kwLines: { coalesceVars: [ kwArr, kwSplit ] }
+                  join: |+
+                    
+                  each:
+                    paths:
+                      - _value
+                    steps:
+                      - op: plainField
+                        maxChars: 200
+                kwLines:
+                  coalesceVars:
+                    - kwArr
+                    - kwSplit
                 thArr:
-                  paths: [ theme ]
-                  pathTypes: [ array ]
+                  paths:
+                    - theme
+                  pathTypes:
+                    - array
                   limit: 10
-                  join: "\n"
-                  each: { coalesceVars: [ tS, tO ] }
+                  join: |+
+                    
+                  each:
+                    coalesceVars:
+                      - tS
+                      - tO
                   eachVars:
-                    tS: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                    tO: { paths: [ name, "@value", value, data, text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    tS:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    tO:
+                      paths:
+                        - name
+                        - "@value"
+                        - value
+                        - data
+                        - text
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
                 thCsv:
-                  paths: [ theme ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: split, sep: "," }, { op: join, sep: "\n" } ]
+                  paths:
+                    - theme
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: split
+                      sep: ","
+                    - op: join
+                      sep: |+
+                        
                 thSplit:
-                  regexSplit: { template: "{thCsv}", pattern: '\n', limit: 64 }
+                  regexSplit:
+                    template: "{thCsv}"
+                    pattern: \n
+                    limit: 64
                   limit: 10
-                  join: "\n"
-                  each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 200 } ] }
-                thLines: { coalesceVars: [ thArr, thSplit ] }
+                  join: |+
+                    
+                  each:
+                    paths:
+                      - _value
+                    steps:
+                      - op: plainField
+                        maxChars: 200
+                thLines:
+                  coalesceVars:
+                    - thArr
+                    - thSplit
                 formats:
-                  paths: [ distribution ]
-                  pathTypes: [ array ]
+                  paths:
+                    - distribution
+                  pathTypes:
+                    - array
                   dedupe: {}
                   join: ", "
-                  each: { coalesceVars: [ dFmt, dMedia, oFmt, oMedia ] }
+                  each:
+                    coalesceVars:
+                      - dFmt
+                      - dMedia
+                      - oFmt
+                      - oMedia
                   eachVars:
-                    dObj: { paths: [ data ], pathTypes: [ object ], format: object_keys }
-                    dFmt: { paths: [ data.format ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower } ] }
-                    dMedia: { paths: [ data.mediaType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower } ] }
-                    oFmt: { paths: [ format ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-                    oMedia: { paths: [ mediaType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
+                    dObj:
+                      paths:
+                        - data
+                      pathTypes:
+                        - object
+                      format: object_keys
+                    dFmt:
+                      paths:
+                        - data.format
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 20
+                        - op: case
+                          case: lower
+                    dMedia:
+                      paths:
+                        - data.mediaType
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                        - op: case
+                          case: lower
+                    oFmt:
+                      paths:
+                        - format
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 20
+                        - op: case
+                          case: lower
+                        - op: when
+                          when:
+                            var: dObj
+                            op: truthy
+                            not: true
+                          else: ""
+                    oMedia:
+                      paths:
+                        - mediaType
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                        - op: case
+                          case: lower
+                        - op: when
+                          when:
+                            var: dObj
+                            op: truthy
+                            not: true
+                          else: ""
               columns:
-                - { header: Dataset, template: "{title}" }
-                - { header: Identifier, template: "{idCode}" }
-                - { header: Modified, template: "{modShort}" }
-                - { header: Publisher, template: "{pub}" }
-                - { header: Formats, template: "{formats}" }
+                - header: Dataset
+                  template: "{title}"
+                - header: Identifier
+                  template: "{idCode}"
+                - header: Modified
+                  template: "{modShort}"
+                - header: Publisher
+                  template: "{pub}"
+                - header: Formats
+                  template: "{formats}"
               recordFields:
                 title: "{title}"
                 identifier: "{id}"
@@ -137,8 +466,14 @@ dslV2:
                 themes: "{thLines}"
                 datastoreQueryUrl: "{dsQueryUrl}"
               recordTypes:
-                keywords: { type: array, sep: "\n" }
-                themes: { type: array, sep: "\n" }
+                keywords:
+                  type: array
+                  sep: |+
+                    
+                themes:
+                  type: array
+                  sep: |+
+                    
                 distributions:
                   type: objects
                   path: distribution
@@ -146,36 +481,81 @@ dslV2:
                   maxItems: 20
                   fields:
                     format:
-                      paths: [ format, mediaType ]
-                      steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower } ]
+                      paths:
+                        - format
+                        - mediaType
+                      steps:
+                        - op: plainField
+                          maxChars: 60
+                        - op: case
+                          case: lower
                     downloadURL:
-                      paths: [ downloadURL ]
-                      steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' } ]
+                      paths:
+                        - downloadURL
+                      steps:
+                        - op: trim
+                        - op: regex
+                          pattern: ^(?i)https://\S+$
                     accessURL:
-                      paths: [ accessURL ]
+                      paths:
+                        - accessURL
                       unlessField: downloadURL
-                      steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' } ]
+                      steps:
+                        - op: trim
+                        - op: regex
+                          pattern: ^(?i)https://\S+$
                     title:
-                      paths: [ title ]
-                      steps: [ { op: plainField, maxChars: 200 } ]
-          pagination: { totalVar: total }
-
-    # 2. Single metastore dataset object (`{ identifier, title, ... }`).
+                      paths:
+                        - title
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+          pagination:
+            totalVar: total
     - when:
         condition:
           all:
-            - { field: title, op: lenGte, num: 1, fieldTypes: [ string, number, bool ] }
-            - { field: identifier, op: lenGte, num: 1, fieldTypes: [ string, number, bool ] }
+            - field: title
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: identifier
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - string
+                - number
+                - bool
       extract:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
-          requireVars: [ title, id ]
+          requireVars:
+            - title
+            - id
           rejectWhen:
-            - { field: errors, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-            - { field: error_code, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+            - fields:
+                - errors
+                - error_code
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              num: 0
+              op: lenGte
             - all:
-                - { field: message, op: lenGte, num: 1, fieldTypes: [ string ] }
-                - { op: lenLte, num: 3 }
+                - field: message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - string
+                - op: lenLte
+                  num: 3
         collections:
           rawDists:
             arrayPath: distribution
@@ -183,120 +563,604 @@ dslV2:
             arrayPath: rawDists
             limit: 50
         vars:
-          one: { literal: "1" }
-          hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
-          portalLabel: { template: "`{hostLow}` (DKAN)", markdownFormatted: true }
-          title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
-          id: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          idEnc: { coalesceVars: [ id ], steps: [ { op: urlEncode, mode: path } ] }
-          dsQueryUrl: { template: "https://{hostLow}/api/1/datastore/query/{idEnc}/0?limit=20", whenVars: [ hostLow, idEnc ] }
-          dsQueryCode: { template: "`{dsQueryUrl}`", markdownFormatted: true, whenVars: [ dsQueryUrl ] }
-          idCode: { template: "`{id}`", markdownFormatted: true }
-          modified: { paths: [ modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-          issued: { paths: [ issued ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-          desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
-          descShort: { coalesceVars: [ desc ], sliceMax: 300 }
-          accessLevel: { paths: [ accessLevel ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-          license: { paths: [ license ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
-          pubDName: { paths: [ publisher.data.name, "publisher.data.@value", publisher.data.value, publisher.data.data, publisher.data.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          pubDScalar: { paths: [ publisher.data ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          pubOName: { paths: [ publisher.name, "publisher.@value", publisher.value, publisher.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          pub: { coalesceVars: [ pubDName, pubDScalar, pubOName ] }
+          one:
+            literal: "1"
+          hostLow:
+            template: "{host}"
+            steps:
+              - op: case
+                case: lower
+              - op: trim
+          portalLabel:
+            template: "`{hostLow}` (DKAN)"
+            markdownFormatted: true
+          title:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 300
+          id:
+            paths:
+              - identifier
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          idEnc:
+            coalesceVars:
+              - id
+            steps:
+              - op: urlEncode
+                mode: path
+          dsQueryUrl:
+            template: https://{hostLow}/api/1/datastore/query/{idEnc}/0?limit=20
+            whenVars:
+              - hostLow
+              - idEnc
+          dsQueryCode:
+            template: "`{dsQueryUrl}`"
+            markdownFormatted: true
+            whenVars:
+              - dsQueryUrl
+          idCode:
+            template: "`{id}`"
+            markdownFormatted: true
+          modified:
+            paths:
+              - modified
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          issued:
+            paths:
+              - issued
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 4000
+          descShort:
+            coalesceVars:
+              - desc
+            sliceMax: 300
+          accessLevel:
+            paths:
+              - accessLevel
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          license:
+            paths:
+              - license
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 300
+          pubDName:
+            paths:
+              - publisher.data.name
+              - publisher.data.@value
+              - publisher.data.value
+              - publisher.data.data
+              - publisher.data.text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          pubDScalar:
+            paths:
+              - publisher.data
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          pubOName:
+            paths:
+              - publisher.name
+              - publisher.@value
+              - publisher.value
+              - publisher.text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          pub:
+            coalesceVars:
+              - pubDName
+              - pubDScalar
+              - pubOName
           kwArr:
-            paths: [ keyword ]
-            pathTypes: [ array ]
+            paths:
+              - keyword
+            pathTypes:
+              - array
             limit: 15
-            join: "\n"
-            each: { coalesceVars: [ kS, kO ] }
+            join: |+
+              
+            each:
+              coalesceVars:
+                - kS
+                - kO
             eachVars:
-              kS: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-              kO: { paths: [ name, "@value", value, data, text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              kS:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              kO:
+                paths:
+                  - name
+                  - "@value"
+                  - value
+                  - data
+                  - text
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
           kwCsv:
-            paths: [ keyword ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: split, sep: "," }, { op: join, sep: "\n" } ]
+            paths:
+              - keyword
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: split
+                sep: ","
+              - op: join
+                sep: |+
+                  
           kwSplit:
-            regexSplit: { template: "{kwCsv}", pattern: '\n', limit: 64 }
+            regexSplit:
+              template: "{kwCsv}"
+              pattern: \n
+              limit: 64
             limit: 15
-            join: "\n"
-            each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 200 } ] }
-          kwLines: { coalesceVars: [ kwArr, kwSplit ] }
-          kwDisplay: { coalesceVars: [ kwLines ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              steps:
+                - op: plainField
+                  maxChars: 200
+          kwLines:
+            coalesceVars:
+              - kwArr
+              - kwSplit
+          kwDisplay:
+            coalesceVars:
+              - kwLines
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: ", "
           thArr:
-            paths: [ theme ]
-            pathTypes: [ array ]
+            paths:
+              - theme
+            pathTypes:
+              - array
             limit: 10
-            join: "\n"
-            each: { coalesceVars: [ tS, tO ] }
+            join: |+
+              
+            each:
+              coalesceVars:
+                - tS
+                - tO
             eachVars:
-              tS: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tO: { paths: [ name, "@value", value, data, text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              tS:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              tO:
+                paths:
+                  - name
+                  - "@value"
+                  - value
+                  - data
+                  - text
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
           thCsv:
-            paths: [ theme ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: split, sep: "," }, { op: join, sep: "\n" } ]
+            paths:
+              - theme
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: split
+                sep: ","
+              - op: join
+                sep: |+
+                  
           thSplit:
-            regexSplit: { template: "{thCsv}", pattern: '\n', limit: 64 }
+            regexSplit:
+              template: "{thCsv}"
+              pattern: \n
+              limit: 64
             limit: 10
-            join: "\n"
-            each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 200 } ] }
-          thLines: { coalesceVars: [ thArr, thSplit ] }
+            join: |+
+              
+            each:
+              paths:
+                - _value
+              steps:
+                - op: plainField
+                  maxChars: 200
+          thLines:
+            coalesceVars:
+              - thArr
+              - thSplit
           formats:
-            paths: [ distribution ]
-            pathTypes: [ array ]
+            paths:
+              - distribution
+            pathTypes:
+              - array
             dedupe: {}
             join: ", "
-            each: { coalesceVars: [ dFmt, dMedia, oFmt, oMedia ] }
+            each:
+              coalesceVars:
+                - dFmt
+                - dMedia
+                - oFmt
+                - oMedia
             eachVars:
-              dObj: { paths: [ data ], pathTypes: [ object ], format: object_keys }
-              dFmt: { paths: [ data.format ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower } ] }
-              dMedia: { paths: [ data.mediaType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower } ] }
-              oFmt: { paths: [ format ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-              oMedia: { paths: [ mediaType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
+              dObj:
+                paths:
+                  - data
+                pathTypes:
+                  - object
+                format: object_keys
+              dFmt:
+                paths:
+                  - data.format
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 20
+                  - op: case
+                    case: lower
+              dMedia:
+                paths:
+                  - data.mediaType
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 60
+                  - op: case
+                    case: lower
+              oFmt:
+                paths:
+                  - format
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 20
+                  - op: case
+                    case: lower
+                  - op: when
+                    when:
+                      var: dObj
+                      op: truthy
+                      not: true
+                    else: ""
+              oMedia:
+                paths:
+                  - mediaType
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 60
+                  - op: case
+                    case: lower
+                  - op: when
+                    when:
+                      var: dObj
+                      op: truthy
+                      not: true
+                    else: ""
         emit:
           titleTemplate: "{title}"
           descriptionVar: descShort
           authorVar: pub
           publishedTimeVar: modified
           bullets:
-            - { label: Portal, template: "{portalLabel}" }
-            - { label: Dataset ID, template: "{idCode}" }
-            - { label: Publisher, template: "{pub}", whenVar: pub }
-            - { label: Modified, template: "{modified}", whenVar: modified }
-            - { label: License, template: "{license}", whenVar: license }
-            - { label: Formats, template: "{formats}", whenVar: formats }
-            - { label: Keywords, template: "{kwDisplay}", whenVar: kwDisplay }
-            - { label: Datastore Query API, template: "{dsQueryCode}", whenVar: dsQueryCode }
+            - label: Portal
+              template: "{portalLabel}"
+            - label: Dataset ID
+              template: "{idCode}"
+            - label: Publisher
+              template: "{pub}"
+              whenVar: pub
+            - label: Modified
+              template: "{modified}"
+              whenVar: modified
+            - label: License
+              template: "{license}"
+              whenVar: license
+            - label: Formats
+              template: "{formats}"
+              whenVar: formats
+            - label: Keywords
+              template: "{kwDisplay}"
+              whenVar: kwDisplay
+            - label: Datastore Query API
+              template: "{dsQueryCode}"
+              whenVar: dsQueryCode
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
+            - heading: Description
+              textVar: desc
+              whenVar: desc
             - heading: Distributions
               arrayPath: distRows
               limit: 20
               limitAfterRequire: true
               requireItemVar: hasDistField
-              collectLinkVars: [ href ]
+              collectLinkVars:
+                - href
               itemVars:
-                dObj: { paths: [ data ], pathTypes: [ object ], format: object_keys }
-                dFmt: { paths: [ data.format ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower } ] }
-                dMedia: { paths: [ data.mediaType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower } ] }
-                oFmt: { paths: [ format ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-                oMedia: { paths: [ mediaType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-                fmt: { coalesceVars: [ dFmt, dMedia, oFmt, oMedia ] }
-                dDl: { paths: [ data.downloadURL ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' } ] }
-                dAc: { paths: [ data.accessURL ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' } ] }
-                oDl: { paths: [ downloadURL ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-                oAc: { paths: [ accessURL ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-                href: { coalesceVars: [ dDl, dAc, oDl, oAc ] }
-                dTitle: { paths: [ data.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                oTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 }, { op: when, when: { var: dObj, op: truthy, not: true }, else: "" } ] }
-                rawLabel: { coalesceVars: [ dTitle, oTitle ] }
-                label: { coalesceVars: [ rawLabel ], default: "Download" }
-                hasDistField: { coalesceVars: [ fmt, href, rawLabel ] }
-                linkMd: { template: "[{label}]({href})", whenVars: [ href ], markdownFormatted: true }
-                cellDownload: { coalesceVars: [ linkMd, label ], markdownFormatted: true }
+                dObj:
+                  paths:
+                    - data
+                  pathTypes:
+                    - object
+                  format: object_keys
+                dFmt:
+                  paths:
+                    - data.format
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 20
+                    - op: case
+                      case: lower
+                dMedia:
+                  paths:
+                    - data.mediaType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 60
+                    - op: case
+                      case: lower
+                oFmt:
+                  paths:
+                    - format
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 20
+                    - op: case
+                      case: lower
+                    - op: when
+                      when:
+                        var: dObj
+                        op: truthy
+                        not: true
+                      else: ""
+                oMedia:
+                  paths:
+                    - mediaType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 60
+                    - op: case
+                      case: lower
+                    - op: when
+                      when:
+                        var: dObj
+                        op: truthy
+                        not: true
+                      else: ""
+                fmt:
+                  coalesceVars:
+                    - dFmt
+                    - dMedia
+                    - oFmt
+                    - oMedia
+                dDl:
+                  paths:
+                    - data.downloadURL
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: regex
+                      pattern: ^(?i)https://\S+$
+                dAc:
+                  paths:
+                    - data.accessURL
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: regex
+                      pattern: ^(?i)https://\S+$
+                oDl:
+                  paths:
+                    - downloadURL
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: regex
+                      pattern: ^(?i)https://\S+$
+                    - op: when
+                      when:
+                        var: dObj
+                        op: truthy
+                        not: true
+                      else: ""
+                oAc:
+                  paths:
+                    - accessURL
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: regex
+                      pattern: ^(?i)https://\S+$
+                    - op: when
+                      when:
+                        var: dObj
+                        op: truthy
+                        not: true
+                      else: ""
+                href:
+                  coalesceVars:
+                    - dDl
+                    - dAc
+                    - oDl
+                    - oAc
+                dTitle:
+                  paths:
+                    - data.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                oTitle:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                    - op: when
+                      when:
+                        var: dObj
+                        op: truthy
+                        not: true
+                      else: ""
+                rawLabel:
+                  coalesceVars:
+                    - dTitle
+                    - oTitle
+                label:
+                  coalesceVars:
+                    - rawLabel
+                  default: Download
+                hasDistField:
+                  coalesceVars:
+                    - fmt
+                    - href
+                    - rawLabel
+                linkMd:
+                  template: "[{label}]({href})"
+                  whenVars:
+                    - href
+                  markdownFormatted: true
+                cellDownload:
+                  coalesceVars:
+                    - linkMd
+                    - label
+                  markdownFormatted: true
               columns:
-                - { header: Format, template: "{fmt}" }
-                - { header: Download, template: "{cellDownload}" }
+                - header: Format
+                  template: "{fmt}"
+                - header: Download
+                  template: "{cellDownload}"
           recordFields:
             title: "{title}"
             identifier: "{id}"
@@ -310,8 +1174,14 @@ dslV2:
             themes: "{thLines}"
             datastoreQueryUrl: "{dsQueryUrl}"
           recordTypes:
-            keywords: { type: array, sep: "\n" }
-            themes: { type: array, sep: "\n" }
+            keywords:
+              type: array
+              sep: |+
+                
+            themes:
+              type: array
+              sep: |+
+                
             distributions:
               type: objects
               path: distribution
@@ -319,20 +1189,39 @@ dslV2:
               maxItems: 20
               fields:
                 format:
-                  paths: [ format, mediaType ]
-                  steps: [ { op: plainField, maxChars: 60 }, { op: case, case: lower } ]
+                  paths:
+                    - format
+                    - mediaType
+                  steps:
+                    - op: plainField
+                      maxChars: 60
+                    - op: case
+                      case: lower
                 downloadURL:
-                  paths: [ downloadURL ]
-                  steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' } ]
+                  paths:
+                    - downloadURL
+                  steps:
+                    - op: trim
+                    - op: regex
+                      pattern: ^(?i)https://\S+$
                 accessURL:
-                  paths: [ accessURL ]
+                  paths:
+                    - accessURL
                   unlessField: downloadURL
-                  steps: [ { op: trim }, { op: regex, pattern: '^(?i)https://\S+$' } ]
+                  steps:
+                    - op: trim
+                    - op: regex
+                      pattern: ^(?i)https://\S+$
                 title:
-                  paths: [ title ]
-                  steps: [ { op: plainField, maxChars: 200 } ]
-          pagination: { totalVar: one, returnedVar: one, omitTruncated: true }
-
+                  paths:
+                    - title
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+          pagination:
+            totalVar: one
+            returnedVar: one
+            omitTruncated: true
 routes:
   - match:
       excludeHosts:
@@ -345,7 +1234,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       excludeHosts:
         - data.cms.gov
@@ -368,33 +1256,90 @@ routes:
       maxBytes: 4194304
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           requireWhen:
-            - { field: results, op: lenGte, num: 0, fieldTypes: [ array ] }
+            - field: results
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - array
           rejectWhen:
-            - { field: errors, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-            - { field: error_code, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+            - fields:
+                - errors
+                - error_code
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              num: 0
+              op: lenGte
             - all:
-                - { field: message, op: lenGte, num: 1, fieldTypes: [ string ] }
-                - { op: lenLte, num: 3 }
+                - field: message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - string
+                - op: lenLte
+                  num: 3
         vars:
-          dsId: { template: "{datasetId}" }
-          dsTitle: { template: "{datasetId} — DKAN datastore records", whenVars: [ dsId ] }
-          pageTitle: { coalesceVars: [ dsTitle ], default: "DKAN datastore records" }
-          hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
-          hostCode: { template: "`{hostLow}`", markdownFormatted: true }
-          totalCount: { paths: [ count ], pathTypes: [ number, string ], steps: [ { op: toInt, mode: truncate } ] }
-          rowCount: { lenOf: results }
-          total: { steps: [ { op: math, fn: max, args: [ "{totalCount}", "{rowCount}" ] } ] }
-          shown: { steps: [ { op: math, fn: min, args: [ "{rowCount}", "50" ] } ] }
+          dsId:
+            template: "{datasetId}"
+          dsTitle:
+            template: "{datasetId} — DKAN datastore records"
+            whenVars:
+              - dsId
+          pageTitle:
+            coalesceVars:
+              - dsTitle
+            default: DKAN datastore records
+          hostLow:
+            template: "{host}"
+            steps:
+              - op: case
+                case: lower
+              - op: trim
+          hostCode:
+            template: "`{hostLow}`"
+            markdownFormatted: true
+          totalCount:
+            paths:
+              - count
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: toInt
+                mode: truncate
+          rowCount:
+            lenOf: results
+          total:
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - "{totalCount}"
+                  - "{rowCount}"
+          shown:
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - "{rowCount}"
+                  - "50"
         emit:
           titleTemplate: "{pageTitle}"
           bullets:
-            - { label: Portal, template: "{hostCode}" }
-            - { label: Rows, template: "{total} total (showing {shown})" }
+            - label: Portal
+              template: "{hostCode}"
+            - label: Rows
+              template: "{total} total (showing {shown})"
       variants:
-        - when: { nonEmptyArray: results }
+        - when:
+            nonEmptyArray: results
           extract:
             emit:
               sections:
@@ -404,24 +1349,37 @@ routes:
                   autoColumns:
                     from: firstRowKeys
                     order: document
-                    labelsPath: "schema.*.fields"
+                    labelsPath: schema.*.fields
                     labelField: description
                     headerMaxChars: 80
-                    exclude: { prefixes: [ _, geo_ ], keys: [ geometry ] }
-                    fallback: { from: firstRowKeys }
+                    exclude:
+                      prefixes:
+                        - _
+                        - geo_
+                      keys:
+                        - geometry
+                    fallback:
+                      from: firstRowKeys
                     maxCols: 8
                     cellMaxChars: 200
-                    records: { keys: columns, maxChars: 200, keepEmpty: true }
-              pagination: { totalVar: total }
-        - when: { isArray: results }
+                    records:
+                      keys: columns
+                      maxChars: 200
+                      keepEmpty: true
+              pagination:
+                totalVar: total
+        - when:
+            isArray: results
           extract:
             vars:
-              noRows: { literal: "No rows matched this query." }
+              noRows:
+                literal: No rows matched this query.
             emit:
               sections:
-                - { textVar: noRows }
-              pagination: { totalVar: total, omitTruncated: true }
-
+                - textVar: noRows
+              pagination:
+                totalVar: total
+                omitTruncated: true
   - match:
       hosts:
         - data.healthcare.gov
@@ -433,7 +1391,7 @@ routes:
           minLen: 4
           maxLen: 80
     twin:
-      fetchUrl: "https://{host}/api/1/metastore/schemas/dataset/items/{datasetId}?show-reference-ids=false"
+      fetchUrl: https://{host}/api/1/metastore/schemas/dataset/items/{datasetId}?show-reference-ids=false
       kind: json
       accept: application/json
       maxBytes: 4194304

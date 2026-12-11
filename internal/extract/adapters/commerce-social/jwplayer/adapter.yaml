@@ -3,27 +3,74 @@
 id: jwplayer
 name: JW Player Delivery & Previews
 category: commerce-social
-description: "Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirects to v2 media JSON, and JW Platform feeds."
+description: Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirects to v2 media JSON, and JW Platform feeds.
 domains:
   - cdn.jwplayer.com
   - content.jwplatform.com
 auth_mode: pub
 exampleUrls:
-  - "https://cdn.jwplayer.com/v2/media/1b02B03R"
-  - "https://cdn.jwplayer.com/previews/1b02B03R"
+  - https://cdn.jwplayer.com/v2/media/1b02B03R
+  - https://cdn.jwplayer.com/previews/1b02B03R
 dsl: 2
 dslV2:
-  guard: { rejectJsonError: true, requireVars: [ topTitle ] }
-  source: { kind: json }
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - topTitle
+  source:
+    kind: json
   vars:
-    ownTitle: { paths: [ title ], sliceMax: 280, trim: true }
-    firstItemTitle: { paths: [ playlist.0.title ], sliceMax: 240, trim: true }
-    firstItemMid: { paths: [ playlist.0.mediaid ], sliceMax: 32, trim: true }
-    fbTitle: { template: "JW Media {firstItemMid}", whenVars: [ firstItemMid ] }
-    topTitle: { coalesceVars: [ ownTitle, firstItemTitle, fbTitle ] }
-    topDesc: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 1000 } ] }
-    descMeta: { paths: [ description, playlist.0.description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-    firstPub: { paths: [ playlist.0.pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
+    ownTitle:
+      paths:
+        - title
+      sliceMax: 280
+      trim: true
+    firstItemTitle:
+      paths:
+        - playlist.0.title
+      sliceMax: 240
+      trim: true
+    firstItemMid:
+      paths:
+        - playlist.0.mediaid
+      sliceMax: 32
+      trim: true
+    fbTitle:
+      template: JW Media {firstItemMid}
+      whenVars:
+        - firstItemMid
+    topTitle:
+      coalesceVars:
+        - ownTitle
+        - firstItemTitle
+        - fbTitle
+    topDesc:
+      paths:
+        - description
+        - playlist.0.description
+      steps:
+        - op: split
+        - op: join
+          sep: " "
+        - op: truncate
+          maxChars: 1000
+    descMeta:
+      paths:
+        - description
+        - playlist.0.description
+      steps:
+        - op: split
+        - op: join
+          sep: " "
+        - op: truncate
+          maxChars: 300
+    firstPub:
+      paths:
+        - playlist.0.pubdate
+      steps:
+        - op: formatDate
+          date:
+            output: isoDateTime
   emit:
     titleTemplate: "{topTitle}"
     descriptionVar: descMeta
@@ -33,21 +80,79 @@ dslV2:
       - arrayPath: playlist
         limit: 25
         requireItemVar: itemTitle
-        collectLinkVars: [ linkUrl ]
+        collectLinkVars:
+          - linkUrl
         itemVars:
-          rawT: { paths: [ title ], sliceMax: 240, trim: true }
-          mid: { paths: [ mediaid ], sliceMax: 32, trim: true }
-          fbT: { template: "JW Media {mid}", whenVars: [ mid ] }
-          itemTitle: { coalesceVars: [ rawT, fbT ] }
-          durRaw: { paths: [ duration ] }
-          dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{durRaw}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-          pubDate: { paths: [ pubdate ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-          linkUrl: { paths: [ link ], requireHttps: true }
-        columns: [ { header: Title, template: "{itemTitle}" }, { header: Media ID, template: "{mid}" }, { header: Duration, template: "{dur}" }, { header: Published, template: "{pubDate}" } ]
-        recordFields: { source: jwplayer, title: "{itemTitle}", mediaId: "{mid}", duration: "{dur}", publishedAt: "{pubDate}", url: "{linkUrl}" }
-    recordFields: { source: jwplayer, title: "{topTitle}" }
-    pagination: { totalFromCollection: true, defaultTotal: 1, cursorMode: offset }
-
+          rawT:
+            paths:
+              - title
+            sliceMax: 240
+            trim: true
+          mid:
+            paths:
+              - mediaid
+            sliceMax: 32
+            trim: true
+          fbT:
+            template: JW Media {mid}
+            whenVars:
+              - mid
+          itemTitle:
+            coalesceVars:
+              - rawT
+              - fbT
+          durRaw:
+            paths:
+              - duration
+          dur:
+            paths:
+              - duration
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                then: "{durRaw}"
+                else: ""
+              - op: formatDuration
+                duration:
+                  style: clock
+              - op: trimPrefix
+                prefix: "0"
+          pubDate:
+            paths:
+              - pubdate
+            steps:
+              - op: formatDate
+                date:
+                  output: isoDateTime
+          linkUrl:
+            paths:
+              - link
+            requireHttps: true
+        columns:
+          - header: Title
+            template: "{itemTitle}"
+          - header: Media ID
+            template: "{mid}"
+          - header: Duration
+            template: "{dur}"
+          - header: Published
+            template: "{pubDate}"
+        recordFields:
+          source: jwplayer
+          title: "{itemTitle}"
+          mediaId: "{mid}"
+          duration: "{dur}"
+          publishedAt: "{pubDate}"
+          url: "{linkUrl}"
+    recordFields:
+      source: jwplayer
+      title: "{topTitle}"
+    pagination:
+      totalFromCollection: true
+      defaultTotal: 1
+      cursorMode: offset
 routes:
   - match:
       hosts:
@@ -67,7 +172,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
   - match:
       hosts:
         - cdn.jwplayer.com
@@ -79,10 +183,9 @@ routes:
           minLen: 6
           maxLen: 16
     twin:
-      fetchUrl: "https://cdn.jwplayer.com/v2/media/{mediaId}"
+      fetchUrl: https://cdn.jwplayer.com/v2/media/{mediaId}
       kind: json
       accept: application/json
-
   - match:
       hosts:
         - content.jwplatform.com
@@ -99,115 +202,530 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: jwplayer
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/jwplayer_html (DSL v2 batch 41 — adapter is now 100% pure-data).
     dslV2:
       guard:
         rejectWafProbe: true
-        rejectAnyProbe: [ "just a moment...", "we're unable to allow access", "sign in to your wistia account", "geo.captcha-delivery.com", "datadome", "px-captcha", "<title>access restricted</title>", "<h1>access restricted</h1>" ]
-        requireVars: [ mvShellOk, videoOk ]
+        rejectAnyProbe:
+          - we're unable to allow access
+          - sign in to your wistia account
+          - geo.captcha-delivery.com
+          - datadome
+          - px-captcha
+          - <title>access restricted</title>
+          - <h1>access restricted</h1>
+        requireVars:
+          - mvShellOk
+          - videoOk
       source:
         kind: html
         html:
           jsonLd:
-            vids: { types: [ videoobject, broadcastevent ], maxNodes: 50 }
+            vids:
+              types:
+                - videoobject
+                - broadcastevent
+              maxNodes: 50
       collections:
         validVids:
           arrayPath: vids
           filter:
             any:
-              - { field: name, fieldTypes: [ string, number, bool ], op: truthy }
-              - { field: headline, fieldTypes: [ string, number, bool ], op: truthy }
+              - fields:
+                  - name
+                  - headline
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
       vars:
-        hasLt: { regexExtract: { source: raw, pattern: '(<)' } }
-        hasGt: { regexExtract: { source: raw, pattern: '(>)' } }
-        hasBrackets: { template: "1", whenVars: [ hasLt, hasGt ] }
-        jsonStart: { regexExtract: { source: probe, pattern: '^[ \t\r\n]*([{\[])' } }
-        notJsonStart: { literal: "1", steps: [ { op: when, when: { var: jsonStart, op: truthy, not: true }, else: "" } ] }
-        shTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        shH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        hasLt:
+          regexExtract:
+            source: raw
+            pattern: (<)
+        hasGt:
+          regexExtract:
+            source: raw
+            pattern: (>)
+        hasBrackets:
+          template: "1"
+          whenVars:
+            - hasLt
+            - hasGt
+        jsonStart:
+          regexExtract:
+            source: probe
+            pattern: ^[ \t\r\n]*([{\[])
+        notJsonStart:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: jsonStart
+                op: truthy
+                not: true
+              else: ""
+        shTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 256
+        shH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 256
         shTitleH1Ok:
-          template: "ok\n{shTitle}\n{shH1}"
-          steps: [ { op: rejectNegativeTitle } ]
-        hasLdOrSsd: { regexExtract: { source: probe, pattern: '(?i)(application/ld\+json|serialized-server-data)' } }
-        bodyTxt: { cssText: [ "body" ], steps: [ { op: trim } ] }
-        body20: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 20 }, then: "1", else: "" } ] }
-        body12: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 12 }, then: "1", else: "" } ] }
-        body400: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 400 }, then: "1", else: "" } ] }
-        hasSpaMark: { regexExtract: { source: probe, pattern: '(?i)(id="root"|id="app"|id="__next"|enable javascript)' } }
-        noSpaMark: { literal: "1", steps: [ { op: when, when: { var: hasSpaMark, op: truthy, not: true }, else: "" } ] }
-        spaBodyOk: { coalesceVars: [ hasLdOrSsd, noSpaMark, body20 ] }
+          template: |-
+            ok
+            {shTitle}
+            {shH1}
+          steps:
+            - op: rejectNegativeTitle
+        hasLdOrSsd:
+          regexExtract:
+            source: probe
+            pattern: (?i)(application/ld\+json|serialized-server-data)
+        bodyTxt:
+          cssText:
+            - body
+          steps:
+            - op: trim
+        body20:
+          coalesceVars:
+            - bodyTxt
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 20
+              then: "1"
+              else: ""
+        body12:
+          coalesceVars:
+            - bodyTxt
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 12
+              then: "1"
+              else: ""
+        body400:
+          coalesceVars:
+            - bodyTxt
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 400
+              then: "1"
+              else: ""
+        hasSpaMark:
+          regexExtract:
+            source: probe
+            pattern: (?i)(id="root"|id="app"|id="__next"|enable javascript)
+        noSpaMark:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpaMark
+                op: truthy
+                not: true
+              else: ""
+        spaBodyOk:
+          coalesceVars:
+            - hasLdOrSsd
+            - noSpaMark
+            - body20
         isGenDocTitle:
-          coalesceVars: [ shTitle ]
-          steps: [ { op: when, when: { op: matches, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$' }, then: "1", else: "" } ]
-        notGenDocTitle: { literal: "1", steps: [ { op: when, when: { var: isGenDocTitle, op: truthy, not: true }, else: "" } ] }
-        genBodyOk: { coalesceVars: [ hasLdOrSsd, notGenDocTitle, body12 ] }
-        isErrPath: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, pattern: '^https?://[^/?#]+(/[^?#]*)', group: 1 }, { op: when, when: { op: matches, value: '(?i)^/(?:error|404|not-found)$' }, then: "1", else: "" } ] }
-        notErrPath: { literal: "1", steps: [ { op: when, when: { var: isErrPath, op: truthy, not: true }, else: "" } ] }
-        errPathOk: { coalesceVars: [ notErrPath, body400 ] }
-        mvShellOk: { template: "1", whenVars: [ hasBrackets, notJsonStart, shTitleH1Ok, spaBodyOk, genBodyOk, errPathOk ] }
-        hasLd: { lenOf: validVids, steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-        ldN: { paths: [ validVids.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
-        ldH: { paths: [ validVids.0.headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
-        ldTitle: { coalesceVars: [ ldN, ldH ] }
-        dOgT: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 280 } ] }
-        dH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 280 } ] }
-        dDocT: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 280 } ] }
-        dSlug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
-        title: { coalesceVars: [ ldTitle, dOgT, dH1, dDocT, dSlug ] }
-        titleOk: { coalesceVars: [ title ], steps: [ { op: rejectNegativeTitle } ] }
-        ldDesc: { paths: [ validVids.0.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1200 } ], markdownFormatted: true }
-        ogDesc: { metaKeys: [ "og:description" ], steps: [ { op: plainField, maxChars: 600 } ], markdownFormatted: true }
-        mDesc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 600 } ], markdownFormatted: true }
-        desc: { coalesceVars: [ ldDesc, ogDesc, mDesc ], markdownFormatted: true }
-        metaDesc: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 300, ellipsis: "" } ] }
-        ldAuthStr: { paths: [ validVids.0.author ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
-        ldAuthObj: { paths: [ validVids.0.author.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          coalesceVars:
+            - shTitle
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$
+              then: "1"
+              else: ""
+        notGenDocTitle:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: isGenDocTitle
+                op: truthy
+                not: true
+              else: ""
+        genBodyOk:
+          coalesceVars:
+            - hasLdOrSsd
+            - notGenDocTitle
+            - body12
+        isErrPath:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^https?://[^/?#]+(/[^?#]*)
+              group: 1
+            - op: when
+              when:
+                op: matches
+                value: (?i)^/(?:error|404|not-found)$
+              then: "1"
+              else: ""
+        notErrPath:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: isErrPath
+                op: truthy
+                not: true
+              else: ""
+        errPathOk:
+          coalesceVars:
+            - notErrPath
+            - body400
+        mvShellOk:
+          template: "1"
+          whenVars:
+            - hasBrackets
+            - notJsonStart
+            - shTitleH1Ok
+            - spaBodyOk
+            - genBodyOk
+            - errPathOk
+        hasLd:
+          lenOf: validVids
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        ldN:
+          paths:
+            - validVids.0.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldH:
+          paths:
+            - validVids.0.headline
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldTitle:
+          coalesceVars:
+            - ldN
+            - ldH
+        dOgT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 280
+        dDocT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: plainField
+              maxChars: 280
+        title:
+          coalesceVars:
+            - ldTitle
+            - dOgT
+            - dH1
+            - dDocT
+            - dSlug
+        titleOk:
+          coalesceVars:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+        ldDesc:
+          paths:
+            - validVids.0.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 1200
+          markdownFormatted: true
+        ogDesc:
+          metaKeys:
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        mDesc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        desc:
+          coalesceVars:
+            - ldDesc
+            - ogDesc
+            - mDesc
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: ""
+        ldAuthStr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthObj:
+          paths:
+            - validVids.0.author.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
         ldAuthArr:
-          paths: [ validVids.0.author ]
-          pathTypes: [ array ]
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - array
           limit: 5
           join: ", "
-          each: { coalesceVars: [ aN, aS ] }
+          each:
+            coalesceVars:
+              - aN
+              - aS
           eachVars:
-            aN: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            aS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
-        author: { coalesceVars: [ ldAuthStr, ldAuthObj, ldAuthArr ] }
-        up1: { paths: [ validVids.0.uploadDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-        up2: { paths: [ validVids.0.datePublished ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-        pubRaw: { coalesceVars: [ up1, up2 ] }
+            aN:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            aS:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 160
+        author:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthObj
+            - ldAuthArr
+        up1:
+          paths:
+            - validVids.0.uploadDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        up2:
+          paths:
+            - validVids.0.datePublished
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubRaw:
+          coalesceVars:
+            - up1
+            - up2
         pubDate:
-          coalesceVars: [ pubRaw ]
-          steps: [ { op: formatDate, date: { inputLayouts: [ "2006-01-02", "2006-01-02T15:04:05Z07:00", "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ], output: isoDateKeepTime, onInvalid: empty } } ]
-        dur: { paths: [ validVids.0.duration ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-        cu1: { paths: [ validVids.0.contentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" } } ], requireHttps: true }
-        cu2: { paths: [ validVids.0.embedUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" } } ], requireHttps: true }
-        contentUrl: { coalesceVars: [ cu1, cu2 ], markdownFormatted: true }
-        bfArt: { cssText: [ "article" ], steps: [ { op: when, when: { var: hasLd, op: truthy, not: true } }, { op: when, when: { var: desc, op: truthy, not: true } }, { op: plainField, maxChars: 4000 } ], markdownFormatted: true }
-        bfMain: { cssText: [ "main" ], steps: [ { op: when, when: { var: hasLd, op: truthy, not: true } }, { op: when, when: { var: desc, op: truthy, not: true } }, { op: plainField, maxChars: 4000 } ], markdownFormatted: true }
-        bodyFb: { coalesceVars: [ bfArt, bfMain ], markdownFormatted: true }
-        bodyOut: { coalesceVars: [ desc, bodyFb ], markdownFormatted: true }
-        ldOrBody: { coalesceVars: [ hasLd, desc, bodyFb ] }
-        videoOk: { template: "1", whenVars: [ titleOk, ldOrBody ] }
-        one: { literal: "1" }
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - 2006-01-02
+                  - 2006-01-02T15:04:05Z07:00
+                  - Mon, 02 Jan 2006 15:04:05 MST
+                  - Mon, 02 Jan 2006 15:04:05 -0700
+                  - 02 Jan 06 15:04 MST
+                  - 02 Jan 06 15:04 -0700
+                output: isoDateKeepTime
+                onInvalid: empty
+        dur:
+          paths:
+            - validVids.0.duration
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        cu1:
+          paths:
+            - validVids.0.contentUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        cu2:
+          paths:
+            - validVids.0.embedUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        contentUrl:
+          coalesceVars:
+            - cu1
+            - cu2
+          markdownFormatted: true
+        bfArt:
+          cssText:
+            - article
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bfMain:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bodyFb:
+          coalesceVars:
+            - bfArt
+            - bfMain
+          markdownFormatted: true
+        bodyOut:
+          coalesceVars:
+            - desc
+            - bodyFb
+          markdownFormatted: true
+        ldOrBody:
+          coalesceVars:
+            - hasLd
+            - desc
+            - bodyFb
+        videoOk:
+          template: "1"
+          whenVars:
+            - titleOk
+            - ldOrBody
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         descriptionVar: metaDesc
         authorVar: author
         publishedTimeVar: pubDate
         bullets:
-          - { label: Author, template: "{author}", whenVar: author }
-          - { label: Duration, template: "{dur}", whenVar: dur }
-          - { label: Published, template: "{pubDate}", whenVar: pubDate }
-          - { label: Media URL, template: "{contentUrl}", whenVar: contentUrl }
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Duration
+            template: "{dur}"
+            whenVar: dur
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Media URL
+            template: "{contentUrl}"
+            whenVar: contentUrl
         sections:
-          - { textVar: bodyOut, whenVar: bodyOut }
-        linksVars: [ contentUrl ]
+          - textVar: bodyOut
+            whenVar: bodyOut
+        linksVars:
+          - contentUrl
         recordFields:
           source: jwplayer
           title: "{title}"

@@ -407,29 +407,18 @@ htmlRoutes:
           - wc-block
           - wc-ajax
           - nothing found
-          - challenge-platform
-          - cf-turnstile
-          - you don't have permission to access
-          - cf-browser-verification
-          - cf_chl_opt
-          - attention required! | cloudflare
-          - errors.edgesuite.net
-          - <title>access denied</title>
-          - <title>403 forbidden</title>
           - var dd=
           - var dd =
           - dd={'rt'
           - captcha-delivery.com
           - please enable js and disable any ad blocker
           - cf-mitigated
-          - just a moment...
           - error from cloudfront
           - the request could not be satisfied
           - <title>error 403</title>
           - <title>not acceptable</title>
           - window.kpsdk
           - kp_uidz
-          - _incapsula_resource
           - incapsula incident
           - x-amzn-waf-action
           - the requested url was rejected
@@ -437,6 +426,7 @@ htmlRoutes:
         requireVars:
           - title
           - content
+        rejectWafProbe: true
       source:
         kind: html
       vars:

@@ -3,7 +3,7 @@
 id: home-depot-lowes
 name: Home Depot & Lowe's Product JSON-LD
 category: commerce-social
-description: "Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Home Depot and Lowe's product pages."
+description: Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Home Depot and Lowe's product pages.
 domains:
   - homedepot.com
   - www.homedepot.com
@@ -14,12 +14,378 @@ min_interval_ms: 3000
 max_concurrent: 1
 strict_robots: true
 exampleUrls:
-  - "https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137"
-  - "https://www.lowes.com/pd/DEWALT-20V-MAX-Drill/501326137"
-
+  - https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137
+  - https://www.lowes.com/pd/DEWALT-20V-MAX-Drill/501326137
 htmlRoutes:
   - id: home-depot-lowes
     match:
       exactSegments: false
-    uses: legacy/home_depot_lowes_html
-    justification: "Parses Apollo/Redux hydration graphs with typed spec maps and strict GTIN check-digit validation."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+                - IndividualProduct
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - challenge-platform
+          - errors.edgesuite.net
+          - just a moment...
+        requireVars:
+          - shellOk
+          - name
+      collections:
+        validProds:
+          arrayPath: prods
+          filter:
+            all:
+              - field: name
+                op: truthy
+          limit: 1
+        offs:
+          arrayPath: validProds.0.offers
+          asArray: true
+      vars:
+        shellOk:
+          literal: "1"
+        ldName:
+          paths:
+            - validProds.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        ldDesc:
+          paths:
+            - validProds.0.description
+          steps:
+            - op: plainField
+              maxChars: 1200
+        ldBrand:
+          paths:
+            - validProds.0.brand.name
+            - validProds.0.brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldSku:
+          paths:
+            - validProds.0.sku
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMpn:
+          paths:
+            - validProds.0.mpn
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPartNum:
+          paths:
+            - validProds.0.partNumber
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPid:
+          paths:
+            - validProds.0.productID
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMaterial:
+          paths:
+            - validProds.0.material
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldColor:
+          paths:
+            - validProds.0.color
+          steps:
+            - op: plainField
+              maxChars: 80
+        g13:
+          paths:
+            - validProds.0.gtin13
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g12:
+          paths:
+            - validProds.0.gtin12
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g14:
+          paths:
+            - validProds.0.gtin14
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g8:
+          paths:
+            - validProds.0.gtin8
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g0:
+          paths:
+            - validProds.0.gtin
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        ldGtin:
+          coalesceVars:
+            - g13
+            - g12
+            - g14
+            - g8
+            - g0
+        ldDims:
+          literal: ""
+        offCurRaw:
+          paths:
+            - offs.0.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: match
+              pattern: ^[A-Z]{3}$
+        offCur:
+          coalesceVars:
+            - offCurRaw
+          default: USD
+        offPriceRaw:
+          paths:
+            - offs.0.price
+            - offs.0.lowPrice
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                not: true
+                value: "-"
+              else: ""
+            - op: regex
+              mode: capture
+              pattern: (\d+(?:,\d{3})*(?:\.\d+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lte
+                    num: 1000000
+              else: ""
+            - op: formatNumber
+              number:
+                decimals: 2
+        ldPrice:
+          coalesceVars:
+            - offPriceRaw
+        ldCurrency:
+          coalesceVars:
+            - offCur
+          whenVars:
+            - ldPrice
+        ldAvail:
+          paths:
+            - offs.0.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: ^https?://schema\.org/
+              to: ""
+            - op: trimPrefix
+              prefix: /
+            - op: lookup
+              ignoreCase: true
+              map:
+                instock: InStock
+                in_stock: InStock
+                outofstock: OutOfStock
+                out_of_stock: OutOfStock
+                preorder: PreOrder
+                pre_order: PreOrder
+                backorder: BackOrder
+                limitedavailability: LimitedAvailability
+                discontinued: Discontinued
+                onlineonly: OnlineOnly
+                instoreonly: InStoreOnly
+        name:
+          coalesceVars:
+            - ldName
+        desc:
+          coalesceVars:
+            - ldDesc
+        brand:
+          coalesceVars:
+            - ldBrand
+        sku:
+          coalesceVars:
+            - ldSku
+        mpn:
+          coalesceVars:
+            - ldMpn
+        productID:
+          coalesceVars:
+            - ldPid
+        gtin:
+          coalesceVars:
+            - ldGtin
+        price:
+          coalesceVars:
+            - ldPrice
+        currency:
+          coalesceVars:
+            - ldCurrency
+        avail:
+          coalesceVars:
+            - ldAvail
+        material:
+          coalesceVars:
+            - ldMaterial
+        color:
+          coalesceVars:
+            - ldColor
+        dims:
+          coalesceVars:
+            - ldDims
+        skuCode:
+          template: "`{sku}`"
+          whenVars:
+            - sku
+          markdownFormatted: true
+        mpnDiff:
+          coalesceVars:
+            - mpn
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{mpn}"
+              else: ""
+        mpnCode:
+          template: "`{mpnDiff}`"
+          whenVars:
+            - mpnDiff
+          markdownFormatted: true
+        pidDiff:
+          coalesceVars:
+            - productID
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{productID}"
+              else: ""
+        pidCode:
+          template: "`{pidDiff}`"
+          whenVars:
+            - pidDiff
+          markdownFormatted: true
+        gtinCode:
+          template: "`{gtin}`"
+          whenVars:
+            - gtin
+          markdownFormatted: true
+        priceBullet:
+          template: "{price} {currency}"
+          whenVars:
+            - price
+            - currency
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: SKU
+            template: "{skuCode}"
+            whenVar: sku
+          - label: MPN
+            template: "{mpnCode}"
+            whenVar: mpnDiff
+          - label: Product ID
+            template: "{pidCode}"
+            whenVar: pidDiff
+          - label: GTIN
+            template: "{gtinCode}"
+            whenVar: gtin
+          - label: Price
+            template: "{priceBullet}"
+            whenVar: priceBullet
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: Material
+            template: "{material}"
+            whenVar: material
+          - label: Color
+            template: "{color}"
+            whenVar: color
+          - label: Dimensions
+            template: "{dims}"
+            whenVar: dims
+        bodyVar: desc
+        linksVars:
+          - requestUrl
+        recordFields:
+          source: home-depot-lowes
+          type: product
+          name: "{name}"
+          url: "{requestUrl}"
+          brand: "{brand}"
+          sku: "{sku}"
+          mpn: "{mpn}"
+          productID: "{productID}"
+          gtin: "{gtin}"
+          price: "{price}"
+          currency: "{currency}"
+          availability: "{avail}"
+          material: "{material}"
+          color: "{color}"
+          dimensions: "{dims}"
+        pagination:
+          defaultTotal: 1
+dsl: 2

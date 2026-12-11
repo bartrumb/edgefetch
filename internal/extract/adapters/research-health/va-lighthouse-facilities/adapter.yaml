@@ -457,48 +457,137 @@ htmlRoutes:
         - developer.va.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/va_facilities_html: h1 > og:title > <title> minus "| Veterans Affairs", main/article/body Markdown.
-    # Unhydrated React shells never emit: a page-react.html page without an h1, or a react-root page with neither an
-    # h1 nor an article.
     dslV2:
       defaults:
-        source: { kind: html }
+        source:
+          kind: html
         vars:
-          h1: { cssText: [ "h1" ] }
-          ogTitle: { metaKeys: [ "og:title" ] }
-          docTitle: { cssText: [ "title" ] }
+          h1:
+            cssText:
+              - h1
+          ogTitle:
+            metaKeys:
+              - og:title
+          docTitle:
+            cssText:
+              - title
           title:
-            coalesceVars: [ h1, ogTitle, docTitle ]
-            steps: [ { op: trimSuffix, suffix: "| Veterans Affairs" }, { op: trim } ]
-          body: { cssHtmlToMd: [ "main", "article", "body" ] }
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+            steps:
+              - op: trimSuffix
+                suffix: "| Veterans Affairs"
+              - op: trim
+          body:
+            cssHtmlToMd:
+              - main
+              - article
+              - body
         emit:
           titleTemplate: "{title}"
           bullets:
-            - { label: Source, template: "U.S. Department of Veterans Affairs" }
+            - label: Source
+              template: U.S. Department of Veterans Affairs
           bodyVar: body
       variants:
-        - when: { cssExists: "h1" }
+        - when:
+            cssExists: h1
           extract:
             guard:
               rejectNegativeShell: true
-              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-              genericTitles: [ "search", "va.gov" ]
-              requireVars: [ title, body ]
-        - when: { probeContains: [ "page-react.html" ] }
-          extract: { guard: { never: true } }
-        - when: { cssExists: "article" }
+              rejectAnyProbe:
+                - var dd=
+                - var dd =
+                - dd={'rt'
+                - captcha-delivery.com
+                - please enable js and disable any ad blocker
+                - cf-mitigated
+                - error from cloudfront
+                - the request could not be satisfied
+                - <title>error 403</title>
+                - <title>not acceptable</title>
+                - window.kpsdk
+                - kp_uidz
+                - incapsula incident
+                - x-amzn-waf-action
+                - the requested url was rejected
+                - your support id is
+              genericTitles:
+                - search
+                - va.gov
+              requireVars:
+                - title
+                - body
+              rejectWafProbe: true
+        - when:
+            probeContains:
+              - page-react.html
+          extract:
+            guard:
+              never: true
+        - when:
+            cssExists: article
           extract:
             guard:
               rejectNegativeShell: true
-              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-              genericTitles: [ "search", "va.gov" ]
-              requireVars: [ title, body ]
-        - when: { probeContains: [ 'id="react-root"' ] }
-          extract: { guard: { never: true } }
+              rejectAnyProbe:
+                - var dd=
+                - var dd =
+                - dd={'rt'
+                - captcha-delivery.com
+                - please enable js and disable any ad blocker
+                - cf-mitigated
+                - error from cloudfront
+                - the request could not be satisfied
+                - <title>error 403</title>
+                - <title>not acceptable</title>
+                - window.kpsdk
+                - kp_uidz
+                - incapsula incident
+                - x-amzn-waf-action
+                - the requested url was rejected
+                - your support id is
+              genericTitles:
+                - search
+                - va.gov
+              requireVars:
+                - title
+                - body
+              rejectWafProbe: true
+        - when:
+            probeContains:
+              - id="react-root"
+          extract:
+            guard:
+              never: true
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-        genericTitles: [ "search", "va.gov" ]
-        requireVars: [ title, body ]
-      source: { kind: html }
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        genericTitles:
+          - search
+          - va.gov
+        requireVars:
+          - title
+          - body
+        rejectWafProbe: true
+      source:
+        kind: html
 dsl: 2

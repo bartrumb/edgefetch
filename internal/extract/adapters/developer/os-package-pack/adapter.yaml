@@ -29,235 +29,80 @@ dslV2:
       - keptNames
     rejectWhen:
       - any:
-          - field: error
-            op: matches
-            value: \S
+          - fields:
+              - error
+              - errors
+              - errorMessages
+              - error_message
+              - errorMessage
             fieldTypes:
               - string
-          - field: error
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: error
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
-          - field: errors
             op: matches
             value: \S
-            fieldTypes:
-              - string
-          - field: errors
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: errors
-            op: equals
-            value: "true"
+          - fields:
+              - error
+              - errors
+              - errorMessages
+              - error_message
+              - errorMessage
             fieldTypes:
               - bool
-          - field: errorMessages
-            op: matches
-            value: \S
-            fieldTypes:
-              - string
-          - field: errorMessages
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: errorMessages
             op: equals
             value: "true"
-            fieldTypes:
-              - bool
-          - field: error_message
-            op: matches
-            value: \S
-            fieldTypes:
-              - string
-          - field: error_message
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: error_message
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
-          - field: errorMessage
-            op: matches
-            value: \S
-            fieldTypes:
-              - string
-          - field: errorMessage
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: errorMessage
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
       - any:
-          - field: errorCode
-            op: matches
-            value: \S
+          - fields:
+              - errorCode
+              - error-code
+              - error_description
             fieldTypes:
               - string
-          - field: errorCode
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: errorCode
-            op: equals
-            value: "true"
+            op: matches
+            value: \S
+          - fields:
+              - errorCode
+              - error-code
+              - error_description
             fieldTypes:
               - bool
-          - field: errorCode
+            op: equals
+            value: "true"
+          - fields:
+              - errorCode
+              - error-code
+            fieldTypes:
+              - number
+            num: 0
             op: gt
-            num: 0
+          - fields:
+              - errorCode
+              - error-code
             fieldTypes:
               - number
-          - field: errorCode
+            num: 0
             op: lt
-            num: 0
-            fieldTypes:
-              - number
-          - field: error-code
-            op: matches
-            value: \S
-            fieldTypes:
-              - string
-          - field: error-code
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: error-code
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
-          - field: error-code
-            op: gt
-            num: 0
-            fieldTypes:
-              - number
-          - field: error-code
-            op: lt
-            num: 0
-            fieldTypes:
-              - number
-          - field: error_description
-            op: matches
-            value: \S
-            fieldTypes:
-              - string
-          - field: error_description
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: error_description
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
       - any:
-          - field: developer-message
-            op: matches
-            value: \S
+          - fields:
+              - developer-message
+              - fault
+              - exception
             fieldTypes:
               - string
-          - field: developer-message
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: developer-message
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
-          - field: fault
             op: matches
             value: \S
-            fieldTypes:
-              - string
-          - field: fault
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: fault
-            op: equals
-            value: "true"
+          - fields:
+              - developer-message
+              - fault
+              - exception
             fieldTypes:
               - bool
-          - field: exception
-            op: matches
-            value: \S
-            fieldTypes:
-              - string
-          - field: exception
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-              - object
-          - field: exception
             op: equals
             value: "true"
-            fieldTypes:
-              - bool
-      - any:
-          - field: error_code
-            op: gte
-            num: 400
-          - field: statusCode
-            op: gte
-            num: 400
-          - field: status_code
-            op: gte
-            num: 400
-          - field: HTTP_status_code
-            op: gte
-            num: 400
-          - field: status-code
-            op: gte
-            num: 400
-          - field: status
-            op: gte
-            num: 400
-          - field: code
-            op: gte
-            num: 400
-          - field: data.status
-            op: gte
-            num: 400
+      - field: data.status
+        op: gte
+        num: 400
       - field: success
         op: equals
         value: "false"
-      - field: code
-        op: matches
-        value: ^\s*rest_
       - all:
           - field: code
             op: matches
@@ -270,6 +115,7 @@ dslV2:
         value: (?i)^\s*error\s*$
         fieldTypes:
           - string
+    rejectStrictJsonError: true
   vars:
     keptNames:
       paths:
@@ -1236,65 +1082,42 @@ routes:
             fieldTypes:
               - array
           - any:
-              - field: error
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - error
+                  - errors
+                  - errorMessage
+                  - error_message
                 fieldTypes:
                   - string
-              - field: error
-                op: equals
-                value: "true"
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - error
+                  - errors
                 fieldTypes:
                   - bool
-              - field: error
-                op: lenGte
-                num: 1
+                op: equals
+                value: "true"
+              - fields:
+                  - error
+                  - errors
                 fieldTypes:
                   - array
                   - object
-              - field: errors
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: errors
-                op: equals
-                value: "true"
-                fieldTypes:
-                  - bool
-              - field: errors
-                op: lenGte
                 num: 1
-                fieldTypes:
-                  - array
-                  - object
-              - field: errorMessage
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: error_message
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
+                op: lenGte
               - field: success
                 op: equals
                 value: "false"
                 fieldTypes:
                   - bool
-              - field: data.status
-                op: gte
+              - fields:
+                  - data.status
+                  - status
+                  - statusCode
+                  - code
                 num: 400
-              - field: status
                 op: gte
-                num: 400
-              - field: statusCode
-                op: gte
-                num: 400
-              - field: code
-                op: gte
-                num: 400
           - all:
               - any:
                   - all:
@@ -1939,65 +1762,42 @@ routes:
             fieldTypes:
               - array
           - any:
-              - field: error
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - error
+                  - errors
+                  - errorMessage
+                  - error_message
                 fieldTypes:
                   - string
-              - field: error
-                op: equals
-                value: "true"
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - error
+                  - errors
                 fieldTypes:
                   - bool
-              - field: error
-                op: lenGte
-                num: 1
+                op: equals
+                value: "true"
+              - fields:
+                  - error
+                  - errors
                 fieldTypes:
                   - array
                   - object
-              - field: errors
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: errors
-                op: equals
-                value: "true"
-                fieldTypes:
-                  - bool
-              - field: errors
-                op: lenGte
                 num: 1
-                fieldTypes:
-                  - array
-                  - object
-              - field: errorMessage
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: error_message
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
+                op: lenGte
               - field: success
                 op: equals
                 value: "false"
                 fieldTypes:
                   - bool
-              - field: data.status
-                op: gte
+              - fields:
+                  - data.status
+                  - status
+                  - statusCode
+                  - code
                 num: 400
-              - field: status
                 op: gte
-                num: 400
-              - field: statusCode
-                op: gte
-                num: 400
-              - field: code
-                op: gte
-                num: 400
           - all:
               - any:
                   - all:
@@ -3056,40 +2856,24 @@ routes:
                     op: matches
                     value: ^\s*http
                     not: true
-              - field: title.#text
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - title.#text
+                  - title
+                  - properties.title.#text
+                  - properties.title
                 fieldTypes:
                   - string
-              - field: title
                 op: matches
                 value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: properties.title.#text
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: properties.title
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
           sort:
             - dir: desc
               when:
                 any:
-                  - field: properties.islatestversion.#text
-                    op: matches
-                    value: (?i)^\s*true\s*$
-                  - field: properties.islatestversion
-                    op: matches
-                    value: (?i)^\s*true\s*$
-                  - field: islatestversion.#text
-                    op: matches
-                    value: (?i)^\s*true\s*$
-                  - field: islatestversion
+                  - fields:
+                      - properties.islatestversion.#text
+                      - properties.islatestversion
+                      - islatestversion.#text
+                      - islatestversion
                     op: matches
                     value: (?i)^\s*true\s*$
             - dir: asc
@@ -3904,13 +3688,448 @@ htmlRoutes:
           charset: pkg
           minLen: 1
           maxLen: 80
-    uses: legacy/snapcraft_html
-    justification: Normalizes Snapcraft Install-on-Linux headings and collects full-page publisher/store hyperlinks.
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            apps:
+              types:
+                - SoftwareApplication
+                - MobileApplication
+                - WebApplication
+          selectAll:
+            pubs:
+              css: a[href*="/publisher/"]
+              maxItems: 4
+              fields:
+                t:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 60
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - just a moment...
+          - challenge-platform
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+          - geo.captcha-delivery.com
+          - datadome
+          - px-captcha
+        requireVars:
+          - shellOk
+          - pkgName
+          - hasContent
+      vars:
+        _body400:
+          cssText:
+            - body
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 400
+              then: "1"
+              else: ""
+        _hasTs:
+          regexExtract:
+            source: probe
+            pattern: (cf-turnstile)
+        shellOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                all:
+                  - var: _hasTs
+                    op: truthy
+                  - var: _body400
+                    op: truthy
+                    not: true
+              then: "1"
+              else: ""
+        pageLinks:
+          paths:
+            - anchors
+          each:
+            paths:
+              - href
+            steps:
+              - op: when
+                when:
+                  any:
+                    - op: prefix
+                      value: /
+                    - op: prefix
+                      ignoreCase: true
+                      value: https://
+                else: ""
+              - op: regex
+                mode: replace
+                pattern: ^/
+                to: https://snapcraft.io/
+          dedupe: {}
+          limit: 20
+          join: |+
+            
+        ldTitle:
+          paths:
+            - apps.0.name
+          steps:
+            - op: plainField
+              maxChars: 200
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        domTitle:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 200
+            - op: trimSuffix
+              suffix: "| Snap Store"
+            - op: trim
+            - op: trimPrefix
+              prefix: "Install "
+            - op: trim
+            - op: trimSuffix
+              suffix: on Linux
+            - op: trim
+        pkgName:
+          coalesceVars:
+            - ldTitle
+            - domTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        heading:
+          template: "{pkgName} (Snap Store)"
+        ldDesc:
+          paths:
+            - apps.0.description
+          steps:
+            - op: plainField
+              maxChars: 1000
+        domDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 800
+        desc:
+          coalesceVars:
+            - ldDesc
+            - domDesc
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        category:
+          paths:
+            - apps.0.applicationCategory
+          steps:
+            - op: plainField
+              maxChars: 100
+        osName:
+          paths:
+            - apps.0.operatingSystem
+          steps:
+            - op: plainField
+              maxChars: 100
+        pubRaw:
+          paths:
+            - apps.0.datePublished
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubDateIsoPfx:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(\d{4}-\d{2}-\d{2})(?:$|[^0-9])
+              group: 1
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+        pubDateIsoKeep:
+          coalesceVars:
+            - pubRaw
+          whenVars:
+            - pubDateIsoPfx
+        pubDateRfc:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - rfc3339
+                  - rfc1123
+                  - rfc822
+                output: isoDateTime
+        pubDate:
+          coalesceVars:
+            - pubDateIsoKeep
+            - pubDateRfc
+        ver:
+          paths:
+            - apps.0.softwareVersion
+          steps:
+            - op: plainField
+              maxChars: 64
+            - op: regex
+              mode: match
+              pattern: ^[vV]?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$
+        verCode:
+          template: "`{ver}`"
+          whenVars:
+            - ver
+          markdownFormatted: true
+        publisher:
+          paths:
+            - pubs.0.t
+          steps:
+            - op: plainField
+              maxChars: 120
+        snapSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^https?://[^/]+/([^/?#]+)/?(?:[?#].*)?$
+              group: 1
+        installCmd:
+          template: "`sudo snap install {snapSlug}`"
+          whenVars:
+            - snapSlug
+          markdownFormatted: true
+        hasContent:
+          coalesceVars:
+            - desc
+            - publisher
+      emit:
+        titleTemplate: "{heading}"
+        descriptionVar: descMeta
+        authorVar: publisher
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Ecosystem
+            template: Snapcraft
+          - label: Install
+            template: "{installCmd}"
+            whenVar: snapSlug
+          - label: Publisher
+            template: "{publisher}"
+            whenVar: publisher
+          - label: Category
+            template: "{category}"
+            whenVar: category
+          - label: Version
+            template: "{verCode}"
+            whenVar: ver
+          - label: Updated
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Platform
+            template: "{osName}"
+            whenVar: osName
+        bodyVar: desc
+        linksVars:
+          - pageLinks
+        recordFields:
+          source: os-package-pack
+          ecosystem: snapcraft
+          name: "{pkgName}"
+          url: "{requestUrl}"
+          publisher: "{publisher}"
+          version: "{ver}"
+          publishedAt: "{pubDate}"
+        pagination:
+          defaultTotal: 1
   - id: os-package-pack
     match:
       hosts:
         - community.chocolatey.org
       pathPrefix: /packages/
       exactSegments: false
-    uses: legacy/chocolatey_html
-    justification: Parses Chocolatey multi-span package/version h1 headings and collects full-page package hyperlinks.
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 60
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      vars:
+        shellOk:
+          literal: "1"
+        pageLinks:
+          paths:
+            - anchors
+          each:
+            paths:
+              - href
+            steps:
+              - op: when
+                when:
+                  any:
+                    - op: prefix
+                      value: /
+                    - op: prefix
+                      ignoreCase: true
+                      value: https://
+                else: ""
+              - op: regex
+                mode: replace
+                pattern: ^/
+                to: https://community.chocolatey.org/
+          dedupe: {}
+          limit: 20
+          join: |+
+            
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 280
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        mDesc:
+          metaKeys:
+            - description
+            - og:description
+        dDesc:
+          cssText:
+            - "#description"
+            - main p
+        desc:
+          coalesceVars:
+            - mDesc
+            - dDesc
+          steps:
+            - op: plainField
+              maxChars: 1000
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        mainTxt:
+          cssText:
+            - main
+        hasContent:
+          coalesceVars:
+            - desc
+            - mainTxt
+        ver:
+          coalesceVars:
+            - title
+          steps:
+            - op: regex
+              mode: capture
+              ignoreCase: true
+              pattern: ^.+?\s+v?(\d+\.\d+(?:\.\d+)*(?:[-+][0-9A-Za-z._-]+)?)$
+              group: 1
+        verCode:
+          template: "`{ver}`"
+          whenVars:
+            - ver
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        bullets:
+          - label: Ecosystem
+            template: Chocolatey
+          - label: Version
+            template: "{verCode}"
+            whenVar: ver
+          - label: URL
+            template: "{requestUrl}"
+        bodyVar: desc
+        linksVars:
+          - pageLinks
+        recordFields:
+          source: os-package-pack
+          ecosystem: chocolatey
+          title: "{title}"
+          url: "{requestUrl}"
+          version: "{ver}"
+        pagination:
+          defaultTotal: 1

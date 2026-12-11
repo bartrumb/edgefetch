@@ -3,7 +3,7 @@
 id: mcp-directories
 name: Community MCP Directories (Smithery, Glama, PulseMCP)
 category: developer
-description: "Extracts community MCP directory listings from Smithery Registry API and public Glama/PulseMCP HTML pages, tagging every record trustTier=community, untrusted=true."
+description: Extracts community MCP directory listings from Smithery Registry API and public Glama/PulseMCP HTML pages, tagging every record trustTier=community, untrusted=true.
 domains:
   - smithery.ai
   - registry.smithery.ai
@@ -12,119 +12,319 @@ domains:
   - www.pulsemcp.com
 auth_mode: pub
 exampleUrls:
-  - "https://registry.smithery.ai/servers?pageSize=5"
-  - "https://www.pulsemcp.com/servers?q=github"
-  - "https://glama.ai/mcp/servers?query=github"
-
+  - https://registry.smithery.ai/servers?pageSize=5
+  - https://www.pulsemcp.com/servers?q=github
+  - https://glama.ai/mcp/servers?query=github
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
-      requireVars: [ keptTitles ]
+      requireVars:
+        - keptTitles
       rejectWhen:
-        # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-        # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
         - any:
-            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+            - fields:
+                - error
+                - errors
+                - errorMessages
+                - error_message
+                - errorMessage
+              fieldTypes:
+                - string
+              op: matches
+              value: \S
+            - fields:
+                - error
+                - errors
+                - errorMessages
+                - error_message
+                - errorMessage
+              fieldTypes:
+                - bool
+              op: equals
+              value: "true"
         - any:
-            - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-            - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-            - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-            - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-            - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+            - fields:
+                - errorCode
+                - error-code
+                - error_description
+              fieldTypes:
+                - string
+              op: matches
+              value: \S
+            - fields:
+                - errorCode
+                - error-code
+                - error_description
+              fieldTypes:
+                - bool
+              op: equals
+              value: "true"
+            - fields:
+                - errorCode
+                - error-code
+              fieldTypes:
+                - number
+              num: 0
+              op: gt
+            - fields:
+                - errorCode
+                - error-code
+              fieldTypes:
+                - number
+              num: 0
+              op: lt
         - any:
-            - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: data.status, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false" }
-        - { field: code, op: matches, value: '^\s*rest_' }
+            - fields:
+                - developer-message
+                - fault
+                - exception
+              fieldTypes:
+                - string
+              op: matches
+              value: \S
+            - fields:
+                - developer-message
+                - fault
+                - exception
+              fieldTypes:
+                - bool
+              op: equals
+              value: "true"
+        - field: data.status
+          op: gte
+          num: 400
+        - field: success
+          op: equals
+          value: "false"
         - all:
-            - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-            - { field: message, op: matches, value: '\S' }
+            - field: code
+              op: matches
+              value: ^\s*(?:3|5|7|16)(?:\.\d*)?\s*$
+            - field: message
+              op: matches
+              value: \S
+      rejectStrictJsonError: true
     vars:
       keptTitles:
-        paths: [ "servers" ]
-        each: { coalesceVars: [ eDn, eQn ] }
+        paths:
+          - servers
+        each:
+          coalesceVars:
+            - eDn
+            - eQn
         eachVars:
-          eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          eQn:
+            paths:
+              - qualifiedName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          eDn:
+            paths:
+              - displayName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
         limit: 25
-        join: "\n"
-      keptCount: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-      firstTitle: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n", index: 0 }, { op: plainField, maxChars: 160 } ] }
+        join: |+
+          
+      keptCount:
+        coalesceVars:
+          - keptTitles
+        steps:
+          - op: split
+            sep: |+
+              
+          - op: count
+      firstTitle:
+        coalesceVars:
+          - keptTitles
+        steps:
+          - op: split
+            sep: |+
+              
+            index: 0
+          - op: plainField
+            maxChars: 160
       heading:
         literal: "-"
-        steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "{firstTitle}", else: "Community MCP Directory — Smithery" } ]
-      wrapCount: { lenOf: servers, pathTypes: [ array ] }
-      metaCount: { paths: [ pagination.totalCount ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
-      total: { coalesceVars: [ wrapCount ], steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ] }
+        steps:
+          - op: when
+            when:
+              var: keptCount
+              op: equals
+              value: "1"
+            then: "{firstTitle}"
+            else: Community MCP Directory — Smithery
+      wrapCount:
+        lenOf: servers
+        pathTypes:
+          - array
+      metaCount:
+        paths:
+          - pagination.totalCount
+        pathTypes:
+          - string
+          - number
+        steps:
+          - op: toInt
+            mode: truncate
+      total:
+        coalesceVars:
+          - wrapCount
+        steps:
+          - op: math
+            fn: max
+            args:
+              - .
+              - "{metaCount}"
+            decimals: 0
     section:
       limit: 25
       limitAfterRequire: true
       requireItemVar: title
       itemVars:
-        qn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        dn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        title: { coalesceVars: [ dn, qn ] }
-        desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
-        home: { paths: [ homepage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
+        qn:
+          paths:
+            - qualifiedName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        dn:
+          paths:
+            - displayName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        title:
+          coalesceVars:
+            - dn
+            - qn
+        desc:
+          paths:
+            - description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 500
+        home:
+          paths:
+            - homepage
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+              else: ""
+            - op: resolveUrl
         conns:
-          paths: [ connections ]
-          each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-          join: "\n"
-        titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-        slugCell: { coalesceVars: [ qn ], default: "-", markdownFormatted: true }
-        homeCell: { coalesceVars: [ home ], default: "-", markdownFormatted: true }
-        # Links mirror the legacy finalize pass, which canonicalizes a bare https host with a trailing `/`.
-        homeLink: { coalesceVars: [ home ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          paths:
+            - connections
+          each:
+            paths:
+              - deploymentUrl
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+              - op: when
+                when:
+                  op: prefix
+                  value: https://
+                else: ""
+              - op: resolveUrl
+          join: |+
+            
+        titleCell:
+          coalesceVars:
+            - title
+          markdownFormatted: true
+        slugCell:
+          coalesceVars:
+            - qn
+          default: "-"
+          markdownFormatted: true
+        homeCell:
+          coalesceVars:
+            - home
+          default: "-"
+          markdownFormatted: true
+        homeLink:
+          coalesceVars:
+            - home
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
         connLinks:
-          paths: [ connections ]
-          each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          join: "\n"
-      collectLinkVars: [ homeLink, connLinks ]
+          paths:
+            - connections
+          each:
+            paths:
+              - deploymentUrl
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+              - op: when
+                when:
+                  op: prefix
+                  value: https://
+                else: ""
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          join: |+
+            
+      collectLinkVars:
+        - homeLink
+        - connLinks
       columns:
-        - { header: Server, template: "{titleCell}" }
-        - { header: Slug, template: "{slugCell}" }
-        - { header: Trust Tier, template: "community (untrusted)" }
-        - { header: URL, template: "{homeCell}" }
+        - header: Server
+          template: "{titleCell}"
+        - header: Slug
+          template: "{slugCell}"
+        - header: Trust Tier
+          template: community (untrusted)
+        - header: URL
+          template: "{homeCell}"
       recordFields:
         source: mcp-directories
         directory: smithery
@@ -135,45 +335,101 @@ dslV2:
         description: "{desc}"
         homepage: "{home}"
         remotes: "{conns}"
-      # Legacy records always carry `qualifiedName` (even as ""), but omit an empty description, homepage or remotes.
       keepEmptyRecordFields: true
       recordTypes:
         untrusted: bool
-        description: { omitEmpty: true }
-        homepage: { omitEmpty: true }
-        remotes: { type: array, sep: "\n", omitEmpty: true }
+        description:
+          omitEmpty: true
+        homepage:
+          omitEmpty: true
+        remotes:
+          type: array
+          sep: |+
+            
+          omitEmpty: true
     emit:
       titleTemplate: "{heading}"
       sections:
-        - { arrayPath: servers }
-      pagination: { totalVar: total }
+        - arrayPath: servers
+      pagination:
+        totalVar: total
   variants:
-    - when: { isArray: servers }
+    - when:
+        isArray: servers
       extract:
-        source: { kind: json }
-  # No `servers[]` list: the root object is one row when it names a server.
-  source: { kind: json }
+        source:
+          kind: json
+  source:
+    kind: json
   vars:
-    rootGate: { coalesceVars: [ rootQn, rootDn ] }
-    rootQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-    rootDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+    rootGate:
+      coalesceVars:
+        - rootQn
+        - rootDn
+    rootQn:
+      paths:
+        - qualifiedName
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 160
+    rootDn:
+      paths:
+        - displayName
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 160
     keptTitles:
-      paths: [ "." ]
-      each: { coalesceVars: [ eDn, eQn ] }
+      paths:
+        - .
+      each:
+        coalesceVars:
+          - eDn
+          - eQn
       eachVars:
-        eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        eQn:
+          paths:
+            - qualifiedName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        eDn:
+          paths:
+            - displayName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
       limit: 25
-      join: "\n"
-    wrapCount: { literal: "1" }
+      join: |+
+        
+    wrapCount:
+      literal: "1"
   guard:
-    requireVars: [ rootGate, keptTitles ]
+    requireVars:
+      - rootGate
+      - keptTitles
   collections:
-    rootRow: { arrayPath: ".", asArray: true }
+    rootRow:
+      arrayPath: .
+      asArray: true
   emit:
     sections:
-      - { arrayPath: rootRow }
-
+      - arrayPath: rootRow
 routes:
   - match:
       hosts:
@@ -184,10 +440,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root object
-    # as one row when it has a qualifiedName or displayName. Records keep the typed `untrusted: true` and `remotes[]`
-    # (connections[].deploymentUrl) that discover_mcps and the Vault guard read.
-
   - match:
       hosts:
         - smithery.ai
@@ -203,14 +455,10 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://registry.smithery.ai/servers/{ns}/{slug}"
+      fetchUrl: https://registry.smithery.ai/servers/{ns}/{slug}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root object
-    # as one row when it has a qualifiedName or displayName. Records keep the typed `untrusted: true` and `remotes[]`
-    # (connections[].deploymentUrl) that discover_mcps and the Vault guard read.
-
   - match:
       hosts:
         - smithery.ai
@@ -222,14 +470,10 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://registry.smithery.ai/servers/{slug}"
+      fetchUrl: https://registry.smithery.ai/servers/{slug}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root object
-    # as one row when it has a qualifiedName or displayName. Records keep the typed `untrusted: true` and `remotes[]`
-    # (connections[].deploymentUrl) that discover_mcps and the Vault guard read.
-
 htmlRoutes:
   - id: mcp-directories
     match:
@@ -237,9 +481,282 @@ htmlRoutes:
         - glama.ai
       pathPrefix: /mcp/servers
       exactSegments: false
-    uses: legacy/mcp_directory_html
-    justification: "Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps."
-
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 120
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      collections:
+        srvRaw:
+          arrayPath: anchors
+          filter:
+            any:
+              - field: href
+                op: contains
+                value: /mcp/servers/
+              - field: href
+                op: contains
+                value: /servers/
+              - field: href
+                op: contains
+                value: /server/
+      vars:
+        shellOk:
+          literal: "1"
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        dirGlama:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)glama\.ai$
+              then: glama
+              else: ""
+        dirPulse:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)pulsemcp\.com$
+              then: pulsemcp
+              else: ""
+        dirSmith:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)smithery\.ai$
+              then: smithery
+              else: ""
+        dirName:
+          coalesceVars:
+            - dirGlama
+            - dirPulse
+            - dirSmith
+          default: community-directory
+        trustBullet:
+          literal: "`community` (`untrusted: true`)"
+          markdownFormatted: true
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        mainTxt:
+          cssText:
+            - main
+          steps:
+            - op: plainField
+              maxChars: 3000
+        srvValid:
+          paths:
+            - srvRaw
+          each:
+            template: "{u}"
+            whenVars:
+              - u
+              - lbl
+          eachVars:
+            u:
+              paths:
+                - href
+              steps:
+                - op: when
+                  when:
+                    any:
+                      - op: prefix
+                        value: /
+                      - op: prefix
+                        ignoreCase: true
+                        value: https://
+                  else: ""
+                - op: resolveUrl
+            t0:
+              paths:
+                - txt
+              steps:
+                - op: plainField
+                  maxChars: 160
+            tSlug:
+              coalesceVars:
+                - u
+              steps:
+                - op: urlSlugTitle
+            lbl:
+              coalesceVars:
+                - t0
+                - tSlug
+          dedupe: {}
+          limit: 25
+          join: |+
+            
+        hasContent:
+          coalesceVars:
+            - srvValid
+            - mainTxt
+            - desc
+        keptCount:
+          coalesceVars:
+            - srvValid
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: "[^\\n]+"
+            - op: count
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        bullets:
+          - label: Directory
+            template: "{dirName}"
+          - label: Trust Tier
+            template: "{trustBullet}"
+        bodyVar: desc
+        sections:
+          - arrayPath: srvRaw
+            dedupeBy:
+              keyPaths:
+                - href
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            collectLinkVars:
+              - u
+            itemVars:
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: when
+                    when:
+                      any:
+                        - op: prefix
+                          value: /
+                        - op: prefix
+                          ignoreCase: true
+                          value: https://
+                    else: ""
+                  - op: resolveUrl
+              t0:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              tSlug:
+                coalesceVars:
+                  - u
+                steps:
+                  - op: urlSlugTitle
+              lbl:
+                coalesceVars:
+                  - t0
+                  - tSlug
+              rowOk:
+                template: "1"
+                whenVars:
+                  - u
+                  - lbl
+            columns:
+              - header: Server
+                template: "{lbl}"
+              - header: Directory
+                template: "{dirName}"
+              - header: Trust Tier
+                template: community (untrusted)
+              - header: URL
+                template: "{u}"
+            recordFields:
+              source: mcp-directories
+              directory: "{dirName}"
+              title: "{lbl}"
+              url: "{u}"
+              trustTier: community
+              untrusted: "true"
+            recordTypes:
+              untrusted: bool
+        recordFields:
+          source: mcp-directories
+          directory: "{dirName}"
+          title: "{title}"
+          url: "{requestUrl}"
+          trustTier: community
+          untrusted: "true"
+        recordTypes:
+          untrusted: bool
+        pagination:
+          totalVar: keptCount
+          returnedVar: keptCount
   - id: mcp-directories
     match:
       hosts:
@@ -247,13 +764,560 @@ htmlRoutes:
         - www.pulsemcp.com
       pathPrefix: /servers
       exactSegments: false
-    uses: legacy/mcp_directory_html
-    justification: "Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps."
-
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 120
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      collections:
+        srvRaw:
+          arrayPath: anchors
+          filter:
+            any:
+              - field: href
+                op: contains
+                value: /mcp/servers/
+              - field: href
+                op: contains
+                value: /servers/
+              - field: href
+                op: contains
+                value: /server/
+      vars:
+        shellOk:
+          literal: "1"
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        dirGlama:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)glama\.ai$
+              then: glama
+              else: ""
+        dirPulse:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)pulsemcp\.com$
+              then: pulsemcp
+              else: ""
+        dirSmith:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)smithery\.ai$
+              then: smithery
+              else: ""
+        dirName:
+          coalesceVars:
+            - dirGlama
+            - dirPulse
+            - dirSmith
+          default: community-directory
+        trustBullet:
+          literal: "`community` (`untrusted: true`)"
+          markdownFormatted: true
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        mainTxt:
+          cssText:
+            - main
+          steps:
+            - op: plainField
+              maxChars: 3000
+        srvValid:
+          paths:
+            - srvRaw
+          each:
+            template: "{u}"
+            whenVars:
+              - u
+              - lbl
+          eachVars:
+            u:
+              paths:
+                - href
+              steps:
+                - op: when
+                  when:
+                    any:
+                      - op: prefix
+                        value: /
+                      - op: prefix
+                        ignoreCase: true
+                        value: https://
+                  else: ""
+                - op: resolveUrl
+            t0:
+              paths:
+                - txt
+              steps:
+                - op: plainField
+                  maxChars: 160
+            tSlug:
+              coalesceVars:
+                - u
+              steps:
+                - op: urlSlugTitle
+            lbl:
+              coalesceVars:
+                - t0
+                - tSlug
+          dedupe: {}
+          limit: 25
+          join: |+
+            
+        hasContent:
+          coalesceVars:
+            - srvValid
+            - mainTxt
+            - desc
+        keptCount:
+          coalesceVars:
+            - srvValid
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: "[^\\n]+"
+            - op: count
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        bullets:
+          - label: Directory
+            template: "{dirName}"
+          - label: Trust Tier
+            template: "{trustBullet}"
+        bodyVar: desc
+        sections:
+          - arrayPath: srvRaw
+            dedupeBy:
+              keyPaths:
+                - href
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            collectLinkVars:
+              - u
+            itemVars:
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: when
+                    when:
+                      any:
+                        - op: prefix
+                          value: /
+                        - op: prefix
+                          ignoreCase: true
+                          value: https://
+                    else: ""
+                  - op: resolveUrl
+              t0:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              tSlug:
+                coalesceVars:
+                  - u
+                steps:
+                  - op: urlSlugTitle
+              lbl:
+                coalesceVars:
+                  - t0
+                  - tSlug
+              rowOk:
+                template: "1"
+                whenVars:
+                  - u
+                  - lbl
+            columns:
+              - header: Server
+                template: "{lbl}"
+              - header: Directory
+                template: "{dirName}"
+              - header: Trust Tier
+                template: community (untrusted)
+              - header: URL
+                template: "{u}"
+            recordFields:
+              source: mcp-directories
+              directory: "{dirName}"
+              title: "{lbl}"
+              url: "{u}"
+              trustTier: community
+              untrusted: "true"
+            recordTypes:
+              untrusted: bool
+        recordFields:
+          source: mcp-directories
+          directory: "{dirName}"
+          title: "{title}"
+          url: "{requestUrl}"
+          trustTier: community
+          untrusted: "true"
+        recordTypes:
+          untrusted: bool
+        pagination:
+          totalVar: keptCount
+          returnedVar: keptCount
   - id: mcp-directories
     match:
       hosts:
         - smithery.ai
       exactSegments: false
-    uses: legacy/mcp_directory_html
-    justification: "Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 120
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      collections:
+        srvRaw:
+          arrayPath: anchors
+          filter:
+            any:
+              - field: href
+                op: contains
+                value: /mcp/servers/
+              - field: href
+                op: contains
+                value: /servers/
+              - field: href
+                op: contains
+                value: /server/
+      vars:
+        shellOk:
+          literal: "1"
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        dirGlama:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)glama\.ai$
+              then: glama
+              else: ""
+        dirPulse:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)pulsemcp\.com$
+              then: pulsemcp
+              else: ""
+        dirSmith:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: (?:^|\.)smithery\.ai$
+              then: smithery
+              else: ""
+        dirName:
+          coalesceVars:
+            - dirGlama
+            - dirPulse
+            - dirSmith
+          default: community-directory
+        trustBullet:
+          literal: "`community` (`untrusted: true`)"
+          markdownFormatted: true
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        mainTxt:
+          cssText:
+            - main
+          steps:
+            - op: plainField
+              maxChars: 3000
+        srvValid:
+          paths:
+            - srvRaw
+          each:
+            template: "{u}"
+            whenVars:
+              - u
+              - lbl
+          eachVars:
+            u:
+              paths:
+                - href
+              steps:
+                - op: when
+                  when:
+                    any:
+                      - op: prefix
+                        value: /
+                      - op: prefix
+                        ignoreCase: true
+                        value: https://
+                  else: ""
+                - op: resolveUrl
+            t0:
+              paths:
+                - txt
+              steps:
+                - op: plainField
+                  maxChars: 160
+            tSlug:
+              coalesceVars:
+                - u
+              steps:
+                - op: urlSlugTitle
+            lbl:
+              coalesceVars:
+                - t0
+                - tSlug
+          dedupe: {}
+          limit: 25
+          join: |+
+            
+        hasContent:
+          coalesceVars:
+            - srvValid
+            - mainTxt
+            - desc
+        keptCount:
+          coalesceVars:
+            - srvValid
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: "[^\\n]+"
+            - op: count
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        bullets:
+          - label: Directory
+            template: "{dirName}"
+          - label: Trust Tier
+            template: "{trustBullet}"
+        bodyVar: desc
+        sections:
+          - arrayPath: srvRaw
+            dedupeBy:
+              keyPaths:
+                - href
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            collectLinkVars:
+              - u
+            itemVars:
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: when
+                    when:
+                      any:
+                        - op: prefix
+                          value: /
+                        - op: prefix
+                          ignoreCase: true
+                          value: https://
+                    else: ""
+                  - op: resolveUrl
+              t0:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              tSlug:
+                coalesceVars:
+                  - u
+                steps:
+                  - op: urlSlugTitle
+              lbl:
+                coalesceVars:
+                  - t0
+                  - tSlug
+              rowOk:
+                template: "1"
+                whenVars:
+                  - u
+                  - lbl
+            columns:
+              - header: Server
+                template: "{lbl}"
+              - header: Directory
+                template: "{dirName}"
+              - header: Trust Tier
+                template: community (untrusted)
+              - header: URL
+                template: "{u}"
+            recordFields:
+              source: mcp-directories
+              directory: "{dirName}"
+              title: "{lbl}"
+              url: "{u}"
+              trustTier: community
+              untrusted: "true"
+            recordTypes:
+              untrusted: bool
+        recordFields:
+          source: mcp-directories
+          directory: "{dirName}"
+          title: "{title}"
+          url: "{requestUrl}"
+          trustTier: community
+          untrusted: "true"
+        recordTypes:
+          untrusted: bool
+        pagination:
+          totalVar: keptCount
+          returnedVar: keptCount

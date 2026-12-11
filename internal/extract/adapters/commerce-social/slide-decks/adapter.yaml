@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Slide Decks (SlideShare & SpeakerDeck) (#197)
 id: slide-decks
-name: "Slide Decks (SlideShare & SpeakerDeck)"
+name: Slide Decks (SlideShare & SpeakerDeck)
 category: commerce-social
-description: "Extracts SpeakerDeck presentations via public oEmbed JSON and slide transcripts HTML, and SlideShare decks via __NEXT_DATA__ HTML (no /api/ twin per robots.txt)."
+description: Extracts SpeakerDeck presentations via public oEmbed JSON and slide transcripts HTML, and SlideShare decks via __NEXT_DATA__ HTML (no /api/ twin per robots.txt).
 domains:
   - slideshare.net
   - www.slideshare.net
@@ -12,36 +12,103 @@ domains:
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633"
-  - "https://speakerdeck.com/csswizardry/well-thats-weird"
+  - https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633
+  - https://speakerdeck.com/csswizardry/well-thats-weird
 dsl: 2
 dslV2:
-  guard: { rejectJsonError: true, requireVars: [ title ] }
-  source: { kind: json }
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - title
+  source:
+    kind: json
   vars:
-    title: { paths: [ title ], sliceMax: 240, trim: true }
-    author: { paths: [ author_name ], sliceMax: 140, trim: true }
-    authorUrl: { paths: [ author_url ], requireHttps: true }
-    provider: { paths: [ provider_name ], sliceMax: 64, trim: true, default: "Speaker Deck" }
-    width: { paths: [ width ], sliceMax: 16, trim: true }
-    height: { paths: [ height ], sliceMax: 16, trim: true }
-    dims: { template: "{width}x{height}", whenVars: [ width, height ] }
-    ratio: { paths: [ ratio ], format: raw_scalar, sliceMax: 24, trim: true }
-    playerRaw: { paths: [ html ], steps: [ { op: split, sep: "src=\"", index: 1 }, { op: split, sep: "\"", index: 0 } ], requireHttps: true }
+    title:
+      paths:
+        - title
+      sliceMax: 240
+      trim: true
+    author:
+      paths:
+        - author_name
+      sliceMax: 140
+      trim: true
+    authorUrl:
+      paths:
+        - author_url
+      requireHttps: true
+    provider:
+      paths:
+        - provider_name
+      sliceMax: 64
+      trim: true
+      default: Speaker Deck
+    width:
+      paths:
+        - width
+      sliceMax: 16
+      trim: true
+    height:
+      paths:
+        - height
+      sliceMax: 16
+      trim: true
+    dims:
+      template: "{width}x{height}"
+      whenVars:
+        - width
+        - height
+    ratio:
+      paths:
+        - ratio
+      format: raw_scalar
+      sliceMax: 24
+      trim: true
+    playerRaw:
+      paths:
+        - html
+      steps:
+        - op: split
+          sep: src="
+          index: 1
+        - op: split
+          sep: '"'
+          index: 0
+      requireHttps: true
   emit:
     titleTemplate: "{title}"
     authorVar: author
     bullets:
-      - { label: Author, template: "{author}", whenVar: author }
-      - { label: Author URL, template: "{authorUrl}", whenVar: authorUrl }
-      - { label: Provider, template: "{provider}" }
-      - { label: Dimensions, template: "{dims}", whenVar: dims }
-      - { label: Aspect Ratio, template: "{ratio}", whenVar: ratio }
-      - { label: Player Embed, template: "{playerRaw}", whenVar: playerRaw }
-    linksVars: [ requestUrl, authorUrl, playerRaw ]
-    recordFields: { source: slide-decks, platform: speakerdeck, title: "{title}", author: "{author}", authorUrl: "{authorUrl}", playerUrl: "{playerRaw}" }
-    pagination: { defaultTotal: 1 }
-
+      - label: Author
+        template: "{author}"
+        whenVar: author
+      - label: Author URL
+        template: "{authorUrl}"
+        whenVar: authorUrl
+      - label: Provider
+        template: "{provider}"
+      - label: Dimensions
+        template: "{dims}"
+        whenVar: dims
+      - label: Aspect Ratio
+        template: "{ratio}"
+        whenVar: ratio
+      - label: Player Embed
+        template: "{playerRaw}"
+        whenVar: playerRaw
+    linksVars:
+      - requestUrl
+      - authorUrl
+      - playerRaw
+    recordFields:
+      source: slide-decks
+      platform: speakerdeck
+      title: "{title}"
+      author: "{author}"
+      authorUrl: "{authorUrl}"
+      playerUrl: "{playerRaw}"
+    pagination:
+      defaultTotal: 1
 routes:
   - match:
       hosts:
@@ -72,11 +139,10 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2F{user}%2F{deck}"
+      fetchUrl: https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2F{user}%2F{deck}
       kind: json
       accept: application/json
       maxBytes: 1048576
-
   - match:
       hosts:
         - speakerdeck.com
@@ -88,22 +154,469 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-
 htmlRoutes:
   - id: slide-decks
-    uses: legacy/slideshare_html
-    justification: "Twin-first SlideShare transcript and slide metadata parser without standalone HTML fixture."
     match:
       hosts:
         - slideshare.net
         - www.slideshare.net
       exactSegments: false
-
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsObjects:
+            nd:
+              locate:
+                - anchor: id="__NEXT_DATA__"
+                - anchor: id='__NEXT_DATA__'
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - typeform-incorrecturl
+          - that typeform doesn't exist
+          - that typeform doesn&#x27;t exist
+          - this typeform isn't accepting
+          - sign in - google accounts
+          - you need permission
+          - sorry, this file is unavailable
+          - deck not found - speaker deck
+          - sign up | strava
+          - log in | strava
+          - profile_no_active
+        requireVars:
+          - shellOk
+          - title
+      collections:
+        slides:
+          arrayPath: nd.props.pageProps.slideshow.transcript
+          scalarRows: true
+          splitSep: |+
+            
+      vars:
+        shellOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (?:/register/free|typeform-incorrecturl|typeform\.com/explore|onedrive\.live\.com[^#]*authkey=|acuityscheduling\.com[^#]*action=appt)
+              then: "1"
+              else: ""
+        ssTitle:
+          paths:
+            - nd.props.pageProps.slideshow.title
+          steps:
+            - op: plainField
+              maxChars: 240
+        metaTitle:
+          metaKeys:
+            - og:title
+            - twitter:title
+          steps:
+            - op: plainField
+              maxChars: 240
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - ssTitle
+            - metaTitle
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        ssDesc:
+          paths:
+            - nd.props.pageProps.slideshow.description
+          steps:
+            - op: plainField
+              maxChars: 600
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+            - twitter:description
+          steps:
+            - op: plainField
+              maxChars: 400
+        desc:
+          coalesceVars:
+            - ssDesc
+            - metaDesc
+        author:
+          paths:
+            - nd.props.pageProps.slideshow.username
+          steps:
+            - op: plainField
+              maxChars: 120
+        totalSlides:
+          paths:
+            - nd.props.pageProps.slideshow.totalSlides
+          steps:
+            - op: plainField
+              maxChars: 16
+        createdAt:
+          paths:
+            - nd.props.pageProps.slideshow.createdAt
+          steps:
+            - op: plainField
+              maxChars: 48
+            - op: formatDate
+              date:
+                output: isoDate
+        ssCanon:
+          paths:
+            - nd.props.pageProps.slideshow.canonicalUrl
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+        reqCanon:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+        canonUrl:
+          coalesceVars:
+            - ssCanon
+            - reqCanon
+        nSlides:
+          lenOf: slides
+        totalCount:
+          coalesceVars:
+            - nSlides
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        authorVar: author
+        publishedTimeVar: createdAt
+        bullets:
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Total Slides
+            template: "{totalSlides}"
+            whenVar: totalSlides
+          - label: Published
+            template: "{createdAt}"
+            whenVar: createdAt
+          - label: URL
+            template: "{canonUrl}"
+            whenVar: canonUrl
+        bodyVar: desc
+        sections:
+          - heading: Transcript
+            arrayPath: slides
+            limit: 25
+            rowNumberVar: slideNum
+            requireItemVar: txt
+            itemTemplate: "**Slide {slideNum}**: {txt}"
+            listStyle: bullet
+            itemVars:
+              txt:
+                paths:
+                  - text
+                  - content
+                  - _value
+                steps:
+                  - op: plainField
+                    maxChars: 400
+            recordFields:
+              source: slide-decks
+              platform: slideshare
+              slide: "{slideNum}"
+              text: "{txt}"
+            recordTypes:
+              slide: int
+        linksVars:
+          - canonUrl
+        keepEmptyRecordFields: true
+        recordFields:
+          source: slide-decks
+          platform: slideshare
+          title: "{title}"
+          author: "{author}"
+        pagination:
+          totalVar: totalCount
   - id: slide-decks
-    uses: legacy/speakerdeck_html
-    justification: "Twin-first Speaker Deck talk slide parser without standalone HTML fixture."
     match:
       hosts:
         - speakerdeck.com
         - www.speakerdeck.com
       exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          selectAll:
+            links:
+              css: link
+              maxItems: 48
+              fields:
+                tp:
+                  cssAttr:
+                    selector: :scope
+                    attr: type
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            slides:
+              css: '[class*="transcript"] li, [class*="transcript"] p, .transcript-slide'
+              maxItems: 60
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - typeform-incorrecturl
+          - that typeform doesn't exist
+          - that typeform doesn&#x27;t exist
+          - this typeform isn't accepting
+          - sign in - google accounts
+          - you need permission
+          - sorry, this file is unavailable
+          - deck not found - speaker deck
+          - sign up | strava
+          - log in | strava
+          - profile_no_active
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      collections:
+        oembeds:
+          arrayPath: links
+          filter:
+            all:
+              - field: tp
+                op: contains
+                ignoreCase: true
+                value: oembed
+              - field: href
+                op: prefix
+                ignoreCase: true
+                value: https://
+          limit: 1
+        cleanSlides:
+          arrayPath: slides
+          filter:
+            all:
+              - field: txt
+                op: truthy
+      vars:
+        shellOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (?:/register/free|typeform-incorrecturl|typeform\.com/explore|onedrive\.live\.com[^#]*authkey=|acuityscheduling\.com[^#]*action=appt)
+              then: "1"
+              else: ""
+        metaTitle:
+          metaKeys:
+            - og:title
+            - twitter:title
+          steps:
+            - op: plainField
+              maxChars: 240
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+        docT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - metaTitle
+            - h1
+            - docT
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+            - twitter:description
+          steps:
+            - op: plainField
+              maxChars: 400
+        oembedUrl:
+          paths:
+            - oembeds.0.href
+          steps:
+            - op: plainField
+              maxChars: 400
+        canonUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+        nSlides:
+          lenOf: cleanSlides
+        hasSlides:
+          coalesceVars:
+            - nSlides
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - hasSlides
+            - metaDesc
+            - oembedUrl
+        totalCount:
+          coalesceVars:
+            - nSlides
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: metaDesc
+        bullets:
+          - label: oEmbed
+            template: "{oembedUrl}"
+            whenVar: oembedUrl
+          - label: URL
+            template: "{canonUrl}"
+            whenVar: canonUrl
+        bodyVar: metaDesc
+        sections:
+          - heading: Transcript
+            arrayPath: cleanSlides
+            limit: 25
+            rowNumberVar: slideNum
+            requireItemVar: t
+            itemTemplate: "**Slide {slideNum}**: {t}"
+            listStyle: bullet
+            itemVars:
+              t:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 400
+            recordFields:
+              source: slide-decks
+              platform: speakerdeck
+              slide: "{slideNum}"
+              text: "{t}"
+            recordTypes:
+              slide: int
+        linksVars:
+          - canonUrl
+          - oembedUrl
+        keepEmptyRecordFields: true
+        recordFields:
+          source: slide-decks
+          platform: speakerdeck
+          title: "{title}"
+          oembedUrl: "{oembedUrl}"
+        pagination:
+          totalVar: totalCount

@@ -130,5 +130,57 @@
     "fixture": "gviz-csv-direct.json",
     "case": "negative:json-error-body",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Q1 Engineering Milestones",
+      "description": "Quarterly milestone tracking sheet.",
+      "markdown": "# Q1 Engineering Milestones\n\n- **Platform**: google-sheets\n- **Share URL**: https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv\n\n# Q1 Engineering Milestones\n\n| Milestone | Owner | Status |\n| --- | --- | --- |\n| WASM Bulkhead Hardening | Platform | Shipped |\n| Pure-Data DSL Migration | Adapters | In Progress |",
+      "links": [
+        "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv"
+      ],
+      "records": [
+        {
+          "Milestone": "WASM Bulkhead Hardening",
+          "Owner": "Platform",
+          "Status": "Shipped",
+          "platform": "google-sheets",
+          "source": "public-share-links"
+        },
+        {
+          "Milestone": "Pure-Data DSL Migration",
+          "Owner": "Adapters",
+          "Status": "In Progress",
+          "platform": "google-sheets",
+          "source": "public-share-links"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

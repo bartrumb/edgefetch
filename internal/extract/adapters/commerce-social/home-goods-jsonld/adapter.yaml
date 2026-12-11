@@ -3,7 +3,7 @@
 id: home-goods-jsonld
 name: US Home Goods Product JSON-LD
 category: commerce-social
-description: "Structured Product and ProductGroup JSON-LD extractor for Wayfair and Overstock."
+description: Structured Product and ProductGroup JSON-LD extractor for Wayfair and Overstock.
 domains:
   - wayfair.com
   - www.wayfair.com
@@ -13,12 +13,645 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.wayfair.com/furniture/pdp/mercury-row-perdue-815-velvet-square-arm-convertible-sofa-w009315804.html?piid=1134429065"
-  - "https://www.overstock.com/Home-Garden/accent-chair/1400001/product.html"
-
+  - https://www.wayfair.com/furniture/pdp/mercury-row-perdue-815-velvet-square-arm-convertible-sofa-w009315804.html?piid=1134429065
+  - https://www.overstock.com/Home-Garden/accent-chair/1400001/product.html
 htmlRoutes:
   - id: home-goods-jsonld
     match:
       exactSegments: false
-    uses: legacy/home_goods_jsonld_html
-    justification: "Normalizes multi-variant ProductGroup offers with typed numeric pricing and strict GTIN validation."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+                - IndividualProduct
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - challenge-platform
+          - errors.edgesuite.net
+          - just a moment...
+        requireVars:
+          - shellOk
+        fallbackUnlessVars:
+          - name
+      collections:
+        validProds:
+          arrayPath: prods
+          filter:
+            all:
+              - field: name
+                op: truthy
+          limit: 1
+        offs:
+          arrayPath: validProds.0.offers
+          asArray: true
+      vars:
+        shellOk:
+          literal: "1"
+        ldName:
+          paths:
+            - validProds.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        ldDesc:
+          paths:
+            - validProds.0.description
+          steps:
+            - op: plainField
+              maxChars: 1200
+        ldBrand:
+          paths:
+            - validProds.0.brand.name
+            - validProds.0.brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldSku:
+          paths:
+            - validProds.0.sku
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMpn:
+          paths:
+            - validProds.0.mpn
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPartNum:
+          paths:
+            - validProds.0.partNumber
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPid:
+          paths:
+            - validProds.0.productID
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMaterial:
+          paths:
+            - validProds.0.material
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldColor:
+          paths:
+            - validProds.0.color
+          steps:
+            - op: plainField
+              maxChars: 80
+        g13:
+          paths:
+            - validProds.0.gtin13
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g12:
+          paths:
+            - validProds.0.gtin12
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g14:
+          paths:
+            - validProds.0.gtin14
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g8:
+          paths:
+            - validProds.0.gtin8
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g0:
+          paths:
+            - validProds.0.gtin
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        ldGtin:
+          coalesceVars:
+            - g13
+            - g12
+            - g14
+            - g8
+            - g0
+        widthVal:
+          paths:
+            - validProds.0.width.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        widthUnit:
+          paths:
+            - validProds.0.width.unitText
+            - validProds.0.width.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        widthObj:
+          template: "width: {widthVal} {widthUnit}"
+          whenVars:
+            - widthVal
+          steps:
+            - op: trim
+        widthScal:
+          paths:
+            - validProds.0.width
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        widthScalFmt:
+          template: "width: {widthScal}"
+          whenVars:
+            - widthScal
+        dim_width:
+          coalesceVars:
+            - widthObj
+            - widthScalFmt
+        heightVal:
+          paths:
+            - validProds.0.height.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        heightUnit:
+          paths:
+            - validProds.0.height.unitText
+            - validProds.0.height.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        heightObj:
+          template: "height: {heightVal} {heightUnit}"
+          whenVars:
+            - heightVal
+          steps:
+            - op: trim
+        heightScal:
+          paths:
+            - validProds.0.height
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        heightScalFmt:
+          template: "height: {heightScal}"
+          whenVars:
+            - heightScal
+        dim_height:
+          coalesceVars:
+            - heightObj
+            - heightScalFmt
+        depthVal:
+          paths:
+            - validProds.0.depth.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        depthUnit:
+          paths:
+            - validProds.0.depth.unitText
+            - validProds.0.depth.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        depthObj:
+          template: "depth: {depthVal} {depthUnit}"
+          whenVars:
+            - depthVal
+          steps:
+            - op: trim
+        depthScal:
+          paths:
+            - validProds.0.depth
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        depthScalFmt:
+          template: "depth: {depthScal}"
+          whenVars:
+            - depthScal
+        dim_depth:
+          coalesceVars:
+            - depthObj
+            - depthScalFmt
+        weightVal:
+          paths:
+            - validProds.0.weight.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        weightUnit:
+          paths:
+            - validProds.0.weight.unitText
+            - validProds.0.weight.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        weightObj:
+          template: "weight: {weightVal} {weightUnit}"
+          whenVars:
+            - weightVal
+          steps:
+            - op: trim
+        weightScal:
+          paths:
+            - validProds.0.weight
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        weightScalFmt:
+          template: "weight: {weightScal}"
+          whenVars:
+            - weightScal
+        dim_weight:
+          coalesceVars:
+            - weightObj
+            - weightScalFmt
+        ldDims:
+          template: "{dim_width}"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{dim_width}"
+                - "{dim_height}"
+                - "{dim_depth}"
+                - "{dim_weight}"
+        offCurRaw:
+          paths:
+            - offs.0.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: match
+              pattern: ^[A-Z]{3}$
+        offCur:
+          coalesceVars:
+            - offCurRaw
+          default: USD
+        offPriceRaw:
+          paths:
+            - offs.0.price
+            - offs.0.lowPrice
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                not: true
+                value: "-"
+              else: ""
+            - op: regex
+              mode: capture
+              pattern: (\d+(?:,\d{3})*(?:\.\d+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lte
+                    num: 1000000
+              else: ""
+            - op: formatNumber
+              number:
+                decimals: 2
+        ldPrice:
+          coalesceVars:
+            - offPriceRaw
+        ldCurrency:
+          coalesceVars:
+            - offCur
+          whenVars:
+            - ldPrice
+        ldAvail:
+          paths:
+            - offs.0.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: ^https?://schema\.org/
+              to: ""
+            - op: trimPrefix
+              prefix: /
+            - op: lookup
+              ignoreCase: true
+              map:
+                instock: InStock
+                in_stock: InStock
+                outofstock: OutOfStock
+                out_of_stock: OutOfStock
+                preorder: PreOrder
+                pre_order: PreOrder
+                backorder: BackOrder
+                limitedavailability: LimitedAvailability
+                discontinued: Discontinued
+                onlineonly: OnlineOnly
+                instoreonly: InStoreOnly
+        name:
+          coalesceVars:
+            - ldName
+        desc:
+          coalesceVars:
+            - ldDesc
+        brand:
+          coalesceVars:
+            - ldBrand
+        sku:
+          coalesceVars:
+            - ldSku
+        mpn:
+          coalesceVars:
+            - ldMpn
+        productID:
+          coalesceVars:
+            - ldPid
+        gtin:
+          coalesceVars:
+            - ldGtin
+        price:
+          coalesceVars:
+            - ldPrice
+        currency:
+          coalesceVars:
+            - ldCurrency
+        avail:
+          coalesceVars:
+            - ldAvail
+        material:
+          coalesceVars:
+            - ldMaterial
+        color:
+          coalesceVars:
+            - ldColor
+        dims:
+          coalesceVars:
+            - ldDims
+        skuCode:
+          template: "`{sku}`"
+          whenVars:
+            - sku
+          markdownFormatted: true
+        mpnDiff:
+          coalesceVars:
+            - mpn
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{mpn}"
+              else: ""
+        mpnCode:
+          template: "`{mpnDiff}`"
+          whenVars:
+            - mpnDiff
+          markdownFormatted: true
+        pidDiff:
+          coalesceVars:
+            - productID
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{productID}"
+              else: ""
+        pidCode:
+          template: "`{pidDiff}`"
+          whenVars:
+            - pidDiff
+          markdownFormatted: true
+        gtinCode:
+          template: "`{gtin}`"
+          whenVars:
+            - gtin
+          markdownFormatted: true
+        priceBullet:
+          template: "{price} {currency}"
+          whenVars:
+            - price
+            - currency
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: SKU
+            template: "{skuCode}"
+            whenVar: sku
+          - label: MPN
+            template: "{mpnCode}"
+            whenVar: mpnDiff
+          - label: Product ID
+            template: "{pidCode}"
+            whenVar: pidDiff
+          - label: GTIN
+            template: "{gtinCode}"
+            whenVar: gtin
+          - label: Price
+            template: "{priceBullet}"
+            whenVar: priceBullet
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: Material
+            template: "{material}"
+            whenVar: material
+          - label: Color
+            template: "{color}"
+            whenVar: color
+          - label: Dimensions
+            template: "{dims}"
+            whenVar: dims
+        bodyVar: desc
+        linksVars:
+          - requestUrl
+        recordFields:
+          source: home-goods-jsonld
+          type: product
+          name: "{name}"
+          url: "{requestUrl}"
+          brand: "{brand}"
+          sku: "{sku}"
+          mpn: "{mpn}"
+          productID: "{productID}"
+          gtin: "{gtin}"
+          price: "{price}"
+          currency: "{currency}"
+          availability: "{avail}"
+          material: "{material}"
+          color: "{color}"
+          dimensions: "{dims}"
+        pagination:
+          defaultTotal: 1
+      fallback:
+        dsl: 2
+        source:
+          kind: html
+          html:
+            jsonLd:
+              pages:
+                types:
+                  - WebPage
+                  - ItemPage
+            selectAll:
+              paras:
+                css: main p, section p, p
+                maxItems: 8
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+        guard:
+          requireVars:
+            - wpName
+            - wpHasIdOrDesc
+        vars:
+          wpName:
+            paths:
+              - pages.0.name
+            steps:
+              - op: plainField
+                maxChars: 240
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - product details
+                  - item details
+                  - store
+                  - missing key
+                  - invalid key
+                  - invalid api key
+                  - autozone
+                  - home depot
+                  - lowe's
+                  - wayfair
+                  - micro center
+                  - harbor freight
+          wpId:
+            paths:
+              - pages.0.identifier
+            steps:
+              - op: plainField
+                maxChars: 96
+          wpIdCode:
+            template: "`{wpId}`"
+            whenVars:
+              - wpId
+            markdownFormatted: true
+          wpDesc:
+            paths:
+              - pages.0.description
+            steps:
+              - op: plainField
+                maxChars: 1000
+          wpHasIdOrDesc:
+            coalesceVars:
+              - wpId
+              - wpDesc
+          paraText:
+            paths:
+              - paras
+            each:
+              paths:
+                - t
+              steps:
+                - op: plainField
+                  maxChars: 600
+                - op: when
+                  when:
+                    op: lenGte
+                    num: 12
+                  else: ""
+            join: |+
+              
+
+          wpBody:
+            template: "{wpDesc}"
+            steps:
+              - op: joinNonEmpty
+                sep: |+
+                  
+
+                values:
+                  - "{wpDesc}"
+                  - "{paraText}"
+        emit:
+          titleTemplate: "{wpName}"
+          descriptionVar: wpDesc
+          bullets:
+            - label: Identifier
+              template: "{wpIdCode}"
+              whenVar: wpId
+          bodyVar: wpBody
+          linksVars:
+            - requestUrl
+          recordFields:
+            source: home-goods-jsonld
+            name: "{wpName}"
+            url: "{requestUrl}"
+            identifier: "{wpId}"
+            description: "{wpDesc}"
+          pagination:
+            defaultTotal: 1
+dsl: 2

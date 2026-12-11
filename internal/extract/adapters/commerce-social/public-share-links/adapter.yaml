@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Public Share Links (#198)
 id: public-share-links
-name: "Public Share Links (Google Docs/Sheets, OneDrive, Dropbox, Box)"
+name: Public Share Links (Google Docs/Sheets, OneDrive, Dropbox, Box)
 category: commerce-social
-description: "Extracts public Google Sheets via same-origin /gviz/tq?tqx=out:csv (avoiding 307 cross-domain /export redirects) and public Google Docs /pub, OneDrive /embed, Dropbox, and Box share links while strictly enforcing robots.txt."
+description: Extracts public Google Sheets via same-origin /gviz/tq?tqx=out:csv (avoiding 307 cross-domain /export redirects) and public Google Docs /pub, OneDrive /embed, Dropbox, and Box share links while strictly enforcing robots.txt.
 domains:
   - docs.google.com
   - dropbox.com
@@ -16,19 +16,23 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"
-  - "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv"
-  - "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"
-
-# Was legacy/public_share_csv across both Google Sheets CSV twin routes (DSL v2 batch 35).
+  - https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit
+  - https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv
+  - https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview
 dsl: 2
 dslV2:
   guard:
     rejectNegativeShell: true
-    rejectAnyProbe: [ "<title>sign in", "you need permission" ]
+    rejectAnyProbe:
+      - <title>sign in
+      - you need permission
     rejectWhen:
-      - { field: "headers.0", op: matches, value: '^(?i:\{|\[|<!doctype|<html)' }
-      - { field: rowCount, op: lte, num: 0 }
+      - field: headers.0
+        op: matches
+        value: ^(?i:\{|\[|<!doctype|<html)
+      - field: rowCount
+        op: lte
+        num: 0
   source:
     kind: delimited
     delimited:
@@ -36,11 +40,14 @@ dslV2:
       header: true
       maxRows: 25
   vars:
-    sid: { template: "{sheetId}", steps: [ { op: trim } ] }
+    sid:
+      template: "{sheetId}"
+      steps:
+        - op: trim
   emit:
-    titleTemplate: "Google Sheet {sid}"
+    titleTemplate: Google Sheet {sid}
     titleWhenVar: sid
-    titleFallbackTemplate: "Google Sheets CSV"
+    titleFallbackTemplate: Google Sheets CSV
     sections:
       - arrayPath: rows
         limit: 25
@@ -56,11 +63,11 @@ dslV2:
             maxChars: 180
         recordFields:
           source: public-share-links
-    linkTemplates: [ "{requestUrl}" ]
+    linkTemplates:
+      - "{requestUrl}"
     pagination:
       totalPath: matchedRows
       cursorMode: offset
-
 routes:
   - match:
       hosts:
@@ -94,11 +101,10 @@ routes:
                 - preview
                 - copy
     twin:
-      fetchUrl: "https://docs.google.com/spreadsheets/d/{sheetId}/gviz/tq?tqx=out:csv"
+      fetchUrl: https://docs.google.com/spreadsheets/d/{sheetId}/gviz/tq?tqx=out:csv
       kind: text
       accept: text/plain
       maxBytes: 2097152
-
   - match:
       hosts:
         - docs.google.com
@@ -119,17 +125,14 @@ routes:
           param: tqx
           charset: url_seg
           allowValues:
-            - "out:csv"
+            - out:csv
     twin:
       fetchUrl: "{requestUrl}"
       kind: text
       accept: text/plain
       maxBytes: 2097152
-
 htmlRoutes:
   - id: public-share-links
-    uses: legacy/public_share_html
-    justification: "Delegates Notion/Dropbox Paper/Coda/HackMD shared document rendering to Go Readability engine."
     match:
       hosts:
         - docs.google.com
@@ -140,3 +143,307 @@ htmlRoutes:
         - onedrive.live.com
         - 1drv.ms
       exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              hasHeader: true
+              maxRows: 26
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - typeform-incorrecturl
+          - that typeform doesn't exist
+          - that typeform doesn&#x27;t exist
+          - this typeform isn't accepting
+          - sign in - google accounts
+          - you need permission
+          - sorry, this file is unavailable
+          - deck not found - speaker deck
+          - sign up | strava
+          - log in | strava
+          - profile_no_active
+        requireVars:
+          - shellOk
+          - hasContent
+      vars:
+        shellOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (?:/register/free|typeform-incorrecturl|typeform\.com/explore|onedrive\.live\.com[^#]*authkey=|acuityscheduling\.com[^#]*action=appt)
+              then: "1"
+              else: ""
+        metaTitle:
+          metaKeys:
+            - og:title
+            - twitter:title
+          steps:
+            - op: plainField
+              maxChars: 240
+        docT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+        rawTitle:
+          coalesceVars:
+            - metaTitle
+            - docT
+          steps:
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: \s*[-\x{2013}|]\s*Google\s+(?:Docs|Sheets|Drive|Slides)$
+              to: ""
+            - op: trim
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        cleanTitle:
+          coalesceVars:
+            - rawTitle
+            - h1Clean
+        outTitle:
+          coalesceVars:
+            - cleanTitle
+          default: Shared Document
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+            - twitter:description
+          steps:
+            - op: plainField
+              maxChars: 400
+        sheetId:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              ignoreCase: true
+              pattern: ^https?://docs\.google\.com/spreadsheets/d/([^/?#]+)
+              group: 1
+            - op: when
+              when:
+                op: notEquals
+                value: e
+              else: ""
+        gvizUrl:
+          template: https://docs.google.com/spreadsheets/d/{sheetId}/gviz/tq?tqx=out:csv
+          whenVars:
+            - sheetId
+        isDropbox:
+          template: "{host}"
+          steps:
+            - op: regex
+              mode: match
+              ignoreCase: true
+              pattern: ^(?:www\.)?dropbox\.com$
+        dropboxUrl:
+          template: "{requestUrl}"
+          whenVars:
+            - isDropbox
+          steps:
+            - op: regex
+              mode: replace
+              pattern: "#.*$"
+              to: ""
+            - op: urlQuery
+              mode: set
+              map:
+                dl: "1"
+        reqHttps:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+        canonUrl:
+          coalesceVars:
+            - gvizUrl
+            - dropboxUrl
+            - reqHttps
+        platSheets:
+          literal: google-sheets
+          whenVars:
+            - sheetId
+        platDocs:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: docs.google.com
+              then: google-docs
+              else: ""
+        platDropbox:
+          literal: dropbox
+          whenVars:
+            - isDropbox
+        platBox:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: in
+                values:
+                  - box.com
+                  - app.box.com
+              then: box
+              else: ""
+        platOnedrive:
+          template: "{host}"
+          steps:
+            - op: when
+              when:
+                op: in
+                values:
+                  - onedrive.live.com
+                  - 1drv.ms
+              then: onedrive
+              else: ""
+        platform:
+          coalesceVars:
+            - platSheets
+            - platDocs
+            - platDropbox
+            - platBox
+            - platOnedrive
+          default: share
+        bodyRich:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+          cssHtmlToMdNoImages: true
+          sliceMax: 12000
+        hasContent:
+          coalesceVars:
+            - cleanTitle
+            - bodyRich
+            - metaDesc
+        bodyOut:
+          coalesceVars:
+            - bodyRich
+            - metaDesc
+          markdownFormatted: true
+        nTbl:
+          lenOf: tbl
+        recTotal:
+          coalesceVars:
+            - nTbl
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: "1"
+      emit:
+        titleTemplate: "{outTitle}"
+        descriptionVar: metaDesc
+        bullets:
+          - label: Platform
+            template: "{platform}"
+            whenVar: platform
+          - label: Share URL
+            template: "{canonUrl}"
+            whenVar: canonUrl
+        bodyVar: bodyOut
+        sections:
+          - arrayPath: tbl
+            limit: 25
+            recordFields:
+              source: public-share-links
+              platform: "{platform}"
+            recordTypes:
+              _cells:
+                type: map
+                path: .
+                inline: true
+                maxItems: 32
+                steps:
+                  - op: plainField
+                    maxChars: 180
+        linksVars:
+          - canonUrl
+        keepEmptyRecordFields: true
+        recordFields:
+          source: public-share-links
+          platform: "{platform}"
+          title: "{outTitle}"
+          shareUrl: "{canonUrl}"
+        pagination:
+          totalVar: recTotal
+          returnedVar: recTotal

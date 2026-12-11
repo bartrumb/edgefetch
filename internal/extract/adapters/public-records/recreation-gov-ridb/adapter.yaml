@@ -3,7 +3,7 @@
 id: recreation-gov-ridb
 name: Recreation.gov & RIDB API
 category: public-records
-description: "Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.gov Campground JSON-LD / SSR HTML fallback and strict robots politeness."
+description: Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.gov Campground JSON-LD / SSR HTML fallback and strict robots politeness.
 domains:
   - ridb.recreation.gov
   - www.recreation.gov
@@ -12,48 +12,76 @@ auth_mode: key
 strict_robots: true
 min_interval_ms: 10000
 exampleUrls:
-  - "https://www.recreation.gov/camping/campgrounds/232447"
-  - "https://ridb.recreation.gov/api/v1/facilities/232447"
-
-# Was legacy/ridb_json across both twin routes (DSL v2 batch 31).
+  - https://www.recreation.gov/camping/campgrounds/232447
+  - https://ridb.recreation.gov/api/v1/facilities/232447
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - all:
             - any:
-                - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-            - { field: RECDATA, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 }
-            - { field: FacilityID, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 }
-            - { field: RecAreaID, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 }
+                - fields:
+                    - message
+                    - Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+            - field: RECDATA
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+            - field: FacilityID
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+            - field: RecAreaID
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+      rejectStrictJsonError: true
     emit:
       titleTemplate: "{singleName}"
       titleWhenVar: singleName
-      titleFallbackTemplate: "Recreation.gov RIDB Facilities"
+      titleFallbackTemplate: Recreation.gov RIDB Facilities
       bullets:
-        - { label: Returned, template: "{_returned} of {_total} records" }
+        - label: Returned
+          template: "{_returned} of {_total} records"
       sections:
         - heading: Facilities
           arrayPath: objs
@@ -62,51 +90,306 @@ dslV2:
           requireItemVar: rowOk
           failIfEmptyRows: true
           keepEmptyRecordFields: true
-          collectLinkVars: [ facUrl ]
+          collectLinkVars:
+            - facUrl
           itemVars:
-            id1: { paths: [ FacilityID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-            id2: { paths: [ RecAreaID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-            id3: { paths: [ CampsiteID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-            itemId: { coalesceVars: [ id1, id2, id3 ] }
-            n1: { paths: [ FacilityName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            n2: { paths: [ RecAreaName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            n3: { paths: [ CampsiteName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            name: { coalesceVars: [ n1, n2, n3 ] }
-            rowOk: { coalesceVars: [ itemId, name ] }
-            k1: { paths: [ FacilityTypeDescription ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            k2: { paths: [ CampsiteType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            kDef: { literal: "Recreation Area" }
-            kind: { coalesceVars: [ k1, k2, kDef ] }
-            d1: { paths: [ FacilityDescription ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            d2: { paths: [ RecAreaDescription ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            descClean: { coalesceVars: [ d1, d2 ], steps: [ { op: stripTags }, { op: plainField, maxChars: 600 } ] }
-            descRec: { template: "{descClean}", whenVars: [ isItemsEq1, descClean ] }
-            resBool: { paths: [ Reservable ], pathTypes: [ bool ] }
+            id1:
+              paths:
+                - FacilityID
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+            id2:
+              paths:
+                - RecAreaID
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+            id3:
+              paths:
+                - CampsiteID
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+            itemId:
+              coalesceVars:
+                - id1
+                - id2
+                - id3
+            n1:
+              paths:
+                - FacilityName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            n2:
+              paths:
+                - RecAreaName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            n3:
+              paths:
+                - CampsiteName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            name:
+              coalesceVars:
+                - n1
+                - n2
+                - n3
+            rowOk:
+              coalesceVars:
+                - itemId
+                - name
+            k1:
+              paths:
+                - FacilityTypeDescription
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            k2:
+              paths:
+                - CampsiteType
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            kDef:
+              literal: Recreation Area
+            kind:
+              coalesceVars:
+                - k1
+                - k2
+                - kDef
+            d1:
+              paths:
+                - FacilityDescription
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            d2:
+              paths:
+                - RecAreaDescription
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            descClean:
+              coalesceVars:
+                - d1
+                - d2
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 600
+            descRec:
+              template: "{descClean}"
+              whenVars:
+                - isItemsEq1
+                - descClean
+            resBool:
+              paths:
+                - Reservable
+              pathTypes:
+                - bool
             resStr:
-              coalesceVars: [ resBool ]
-              steps: [ { op: lookup, map: { "true": "Yes", "false": "No" }, default: "-" } ]
-            fLat: { paths: [ FacilityLatitude ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
-            fLon: { paths: [ FacilityLongitude ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
-            hasFacCoord: { template: "1", whenVars: [ fLat, fLon ] }
-            lat1: { template: "{fLat}", whenVars: [ hasFacCoord ] }
-            lon1: { template: "{fLon}", whenVars: [ hasFacCoord ] }
-            rLat: { paths: [ RecAreaLatitude ], pathTypes: [ number, string ], steps: [ { op: when, when: { var: hasFacCoord, not: true, op: exists } }, { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
-            rLon: { paths: [ RecAreaLongitude ], pathTypes: [ number, string ], steps: [ { op: when, when: { var: hasFacCoord, not: true, op: exists } }, { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
-            hasRecCoord: { template: "1", whenVars: [ rLat, rLon ] }
-            lat2: { template: "{rLat}", whenVars: [ hasRecCoord ] }
-            lon2: { template: "{rLon}", whenVars: [ hasRecCoord ] }
-            latRec: { coalesceVars: [ lat1, lat2 ] }
-            lonRec: { coalesceVars: [ lon1, lon2 ] }
+              coalesceVars:
+                - resBool
+              steps:
+                - op: lookup
+                  map:
+                    "true": Yes
+                    "false": No
+                  default: "-"
+            fLat:
+              paths:
+                - FacilityLatitude
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: when
+                  when:
+                    all:
+                      - op: gte
+                        num: -90
+                      - op: lte
+                        num: 90
+            fLon:
+              paths:
+                - FacilityLongitude
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: when
+                  when:
+                    all:
+                      - op: gte
+                        num: -180
+                      - op: lte
+                        num: 180
+            hasFacCoord:
+              template: "1"
+              whenVars:
+                - fLat
+                - fLon
+            lat1:
+              template: "{fLat}"
+              whenVars:
+                - hasFacCoord
+            lon1:
+              template: "{fLon}"
+              whenVars:
+                - hasFacCoord
+            rLat:
+              paths:
+                - RecAreaLatitude
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: when
+                  when:
+                    var: hasFacCoord
+                    not: true
+                    op: exists
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: when
+                  when:
+                    all:
+                      - op: gte
+                        num: -90
+                      - op: lte
+                        num: 90
+            rLon:
+              paths:
+                - RecAreaLongitude
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: when
+                  when:
+                    var: hasFacCoord
+                    not: true
+                    op: exists
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: when
+                  when:
+                    all:
+                      - op: gte
+                        num: -180
+                      - op: lte
+                        num: 180
+            hasRecCoord:
+              template: "1"
+              whenVars:
+                - rLat
+                - rLon
+            lat2:
+              template: "{rLat}"
+              whenVars:
+                - hasRecCoord
+            lon2:
+              template: "{rLon}"
+              whenVars:
+                - hasRecCoord
+            latRec:
+              coalesceVars:
+                - lat1
+                - lat2
+            lonRec:
+              coalesceVars:
+                - lon1
+                - lon2
             hasFacIdField:
               literal: "1"
-              steps: [ { op: when, when: { field: FacilityID, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 } } ]
-            idEsc: { coalesceVars: [ itemId ], steps: [ { op: urlEncode, mode: path } ] }
-            facUrl: { template: "https://www.recreation.gov/camping/campgrounds/{idEsc}", whenVars: [ hasFacIdField, itemId, idEsc ] }
+              steps:
+                - op: when
+                  when:
+                    field: FacilityID
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                      - array
+                      - object
+                    op: lenGte
+                    num: 0
+            idEsc:
+              coalesceVars:
+                - itemId
+              steps:
+                - op: urlEncode
+                  mode: path
+            facUrl:
+              template: https://www.recreation.gov/camping/campgrounds/{idEsc}
+              whenVars:
+                - hasFacIdField
+                - itemId
+                - idEsc
           columns:
-            - { header: ID, template: "{itemId}" }
-            - { header: Name, template: "{name}" }
-            - { header: Type, template: "{kind}" }
-            - { header: Reservable, template: "{resStr}" }
+            - header: ID
+              template: "{itemId}"
+            - header: Name
+              template: "{name}"
+            - header: Type
+              template: "{kind}"
+            - header: Reservable
+              template: "{resStr}"
           recordFields:
             source: recreation-gov-ridb
             id: "{itemId}"
@@ -117,84 +400,297 @@ dslV2:
             lon: "{lonRec}"
             description: "{descRec}"
           recordTypes:
-            reservable: { type: bool, omitEmpty: true }
-            lat: { type: number, omitEmpty: true }
-            lon: { type: number, omitEmpty: true }
-            description: { type: string, omitEmpty: true }
+            reservable:
+              type: bool
+              omitEmpty: true
+            lat:
+              type: number
+              omitEmpty: true
+            lon:
+              type: number
+              omitEmpty: true
+            description:
+              type: string
+              omitEmpty: true
         - heading: Description
           textVar: singleDescSection
           whenVar: singleDescSection
       pagination:
         totalVar: totalCount
         cursorMode: offset
-
   variants:
-    # 1. `RECDATA` array envelope
     - when:
-        condition: { field: RECDATA, fieldTypes: [ array ], op: lenGte, num: 0 }
+        condition:
+          field: RECDATA
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 0
       extract:
         collections:
-          objs: { arrayPath: RECDATA }
+          objs:
+            arrayPath: RECDATA
           validItems:
             arrayPath: RECDATA
             filter:
               any:
-                - { field: FacilityID, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: RecAreaID, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: CampsiteID, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: FacilityName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: RecAreaName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: CampsiteName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - fields:
+                    - FacilityID
+                    - RecAreaID
+                    - CampsiteID
+                    - FacilityName
+                    - RecAreaName
+                    - CampsiteName
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
             limit: 2
         vars:
-          rawLen: { lenOf: RECDATA, pathTypes: [ array ] }
+          rawLen:
+            lenOf: RECDATA
+            pathTypes:
+              - array
           tcRaw:
-            paths: [ METADATA.RESULTS.TOTAL_COUNT ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
-          totBase: { coalesceVars: [ tcRaw, rawLen ] }
+            paths:
+              - METADATA.RESULTS.TOTAL_COUNT
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+              - op: toInt
+                mode: truncate
+          totBase:
+            coalesceVars:
+              - tcRaw
+              - rawLen
           totalCount:
-            coalesceVars: [ totBase ]
-            steps: [ { op: math, fn: max, args: [ ".", "{rawLen}" ] }, { op: toInt, mode: truncate } ]
-          isItemsEq1: { template: "1", whenVars: [ rawLen ], steps: [ { op: when, when: { var: rawLen, op: equals, value: "1" } } ] }
-          validCnt: { lenOf: validItems, pathTypes: [ array ] }
-          isSingleRec: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
-          sn1: { paths: [ validItems.0.FacilityName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingleRec, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn2: { paths: [ validItems.0.RecAreaName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingleRec, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn3: { paths: [ validItems.0.CampsiteName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingleRec, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          singleName: { coalesceVars: [ sn1, sn2, sn3 ] }
-          sd1: { paths: [ validItems.0.FacilityDescription ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          sd2: { paths: [ validItems.0.RecAreaDescription ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          sdClean: { coalesceVars: [ sd1, sd2 ], steps: [ { op: stripTags }, { op: plainField, maxChars: 600 } ] }
-          singleDescSection: { template: "{sdClean}", whenVars: [ isItemsEq1, sdClean ] }
+            coalesceVars:
+              - totBase
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{rawLen}"
+              - op: toInt
+                mode: truncate
+          isItemsEq1:
+            template: "1"
+            whenVars:
+              - rawLen
+            steps:
+              - op: when
+                when:
+                  var: rawLen
+                  op: equals
+                  value: "1"
+          validCnt:
+            lenOf: validItems
+            pathTypes:
+              - array
+          isSingleRec:
+            template: "1"
+            whenVars:
+              - validCnt
+            steps:
+              - op: when
+                when:
+                  var: validCnt
+                  op: equals
+                  value: "1"
+          sn1:
+            paths:
+              - validItems.0.FacilityName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingleRec
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn2:
+            paths:
+              - validItems.0.RecAreaName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingleRec
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn3:
+            paths:
+              - validItems.0.CampsiteName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingleRec
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          singleName:
+            coalesceVars:
+              - sn1
+              - sn2
+              - sn3
+          sd1:
+            paths:
+              - validItems.0.FacilityDescription
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          sd2:
+            paths:
+              - validItems.0.RecAreaDescription
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          sdClean:
+            coalesceVars:
+              - sd1
+              - sd2
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 600
+          singleDescSection:
+            template: "{sdClean}"
+            whenVars:
+              - isItemsEq1
+              - sdClean
         guard:
           requireWhen:
-            - { field: RECDATA, fieldTypes: [ array ], op: lenGte, num: 1 }
-
-    # 2. Direct single facility / recreation area / campsite object
+            - field: RECDATA
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
     - when:
         condition:
           all:
-            - { field: RECDATA, fieldTypes: [ array ], not: true, op: lenGte, num: 0 }
+            - field: RECDATA
+              fieldTypes:
+                - array
+              not: true
+              op: lenGte
+              num: 0
             - any:
-                - { field: FacilityID, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-                - { field: RecAreaID, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-                - { field: CampsiteID, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                - fields:
+                    - FacilityID
+                    - RecAreaID
+                    - CampsiteID
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  num: 0
+                  op: lenGte
       extract:
         collections:
-          objs: { arrayPath: ".", asArray: true }
+          objs:
+            arrayPath: .
+            asArray: true
         vars:
-          totalCount: { literal: "1" }
-          isItemsEq1: { literal: "1" }
-          sn1: { paths: [ FacilityName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          sn2: { paths: [ RecAreaName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          sn3: { paths: [ CampsiteName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          singleName: { coalesceVars: [ sn1, sn2, sn3 ] }
-          sd1: { paths: [ FacilityDescription ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          sd2: { paths: [ RecAreaDescription ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          sdClean: { coalesceVars: [ sd1, sd2 ], steps: [ { op: stripTags }, { op: plainField, maxChars: 600 } ] }
-          singleDescSection: { template: "{sdClean}", whenVars: [ sdClean ] }
-
+          totalCount:
+            literal: "1"
+          isItemsEq1:
+            literal: "1"
+          sn1:
+            paths:
+              - FacilityName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          sn2:
+            paths:
+              - RecAreaName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          sn3:
+            paths:
+              - CampsiteName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          singleName:
+            coalesceVars:
+              - sn1
+              - sn2
+              - sn3
+          sd1:
+            paths:
+              - FacilityDescription
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          sd2:
+            paths:
+              - RecAreaDescription
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          sdClean:
+            coalesceVars:
+              - sd1
+              - sd2
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 600
+          singleDescSection:
+            template: "{sdClean}"
+            whenVars:
+              - sdClean
 routes:
   - match:
       hosts:
@@ -206,7 +702,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
   - match:
       hosts:
         - www.recreation.gov
@@ -220,12 +715,11 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: "https://ridb.recreation.gov/api/v1/facilities/{facilityId}"
+      fetchUrl: https://ridb.recreation.gov/api/v1/facilities/{facilityId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: recreation-gov-ridb
     match:
@@ -234,145 +728,419 @@ htmlRoutes:
         - recreation.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/recreation_gov_html (DSL v2 batch 41 — adapter is now 100% pure-data).
     dslV2:
       guard:
         rejectWafProbe: true
-        rejectAnyProbe: [ "the request could not be satisfied", "all query workers are busy", "invalid api key" ]
-        requireVars: [ hasAngle, urlOk, spaOk, recAppOk, title, titleChk, hasContent ]
+        rejectAnyProbe:
+          - the request could not be satisfied
+          - all query workers are busy
+          - invalid api key
+        requireVars:
+          - hasAngle
+          - urlOk
+          - spaOk
+          - recAppOk
+          - title
+          - titleChk
+          - hasContent
       source:
         kind: html
         html:
           jsonLd:
-            ldAll: { types: [ "*" ], maxNodes: 16 }
+            ldAll:
+              types:
+                - "*"
+              maxNodes: 16
           selectAll:
-            paras: { css: "#rec-sr-content p, main p, p", maxItems: 12, fields: { text: { cssText: [ ":scope" ] } } }
+            paras:
+              css: "#rec-sr-content p, main p, p"
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
       collections:
         paraRows:
           arrayPath: paras
           filter:
             all:
-              - { field: text, op: lenGte, num: 20 }
+              - field: text
+                op: lenGte
+                num: 20
           limit: 12
       vars:
-        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
-        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/error(?:/[^?#]*|\.html?)?(?:$|[?#]))', not: true }, else: "" } ] }
-        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
-        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 8192 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        hasRecApp: { regexExtract: { source: raw, pattern: '(?i)(id="recapp")' } }
-        hasSsrOrLd: { regexExtract: { source: raw, pattern: '(?i)(id="rec-sr-content"|application/ld\+json)' } }
-        noRecApp: { literal: "1", steps: [ { op: when, when: { var: hasRecApp, op: truthy, not: true }, else: "" } ] }
-        recAppOk: { coalesceVars: [ noRecApp, hasSsrOrLd, hasReal, bodyBig ] }
+        hasAngle:
+          regexExtract:
+            source: raw
+            pattern: (>)
+        urlOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/error(?:/[^?#]*|\.html?)?(?:$|[?#]))
+                not: true
+              else: ""
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id="root"></div>|<div id='root'></div>|<div id="app"></div>|<div id='app'></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: truthy
+                not: true
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 8192
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        hasRecApp:
+          regexExtract:
+            source: raw
+            pattern: (?i)(id="recapp")
+        hasSsrOrLd:
+          regexExtract:
+            source: raw
+            pattern: (?i)(id="rec-sr-content"|application/ld\+json)
+        noRecApp:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasRecApp
+                op: truthy
+                not: true
+              else: ""
+        recAppOk:
+          coalesceVars:
+            - noRecApp
+            - hasSsrOrLd
+            - hasReal
+            - bodyBig
         ldName1:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
+          paths:
+            - ldAll
+          pathTypes:
+            - array
           preferWhere:
-            when: { any: [ { field: name, op: truthy }, { field: headline, op: truthy } ] }
+            when:
+              any:
+                - fields:
+                    - name
+                    - headline
+                  op: truthy
           subField: name
-          steps: [ { op: plainField, maxChars: 240 } ]
+          steps:
+            - op: plainField
+              maxChars: 240
         ldName2:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
+          paths:
+            - ldAll
+          pathTypes:
+            - array
           preferWhere:
-            when: { any: [ { field: name, op: truthy }, { field: headline, op: truthy } ] }
+            when:
+              any:
+                - fields:
+                    - name
+                    - headline
+                  op: truthy
           subField: headline
-          steps: [ { op: plainField, maxChars: 240 } ]
-        ldName: { coalesceVars: [ ldName1, ldName2 ] }
+          steps:
+            - op: plainField
+              maxChars: 240
+        ldName:
+          coalesceVars:
+            - ldName1
+            - ldName2
         ldDesc:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
+          paths:
+            - ldAll
+          pathTypes:
+            - array
           preferWhere:
-            when: { field: description, op: truthy }
+            when:
+              field: description
+              op: truthy
           subField: description
-          steps: [ { op: plainField, maxChars: 1200 } ]
+          steps:
+            - op: plainField
+              maxChars: 1200
           markdownFormatted: true
         ldPr:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
+          paths:
+            - ldAll
+          pathTypes:
+            - array
           preferWhere:
-            when: { field: makesOffer.price, op: truthy }
+            when:
+              field: makesOffer.price
+              op: truthy
           subField: makesOffer.price
-          steps: [ { op: plainField, maxChars: 32 } ]
-        ldCurRaw:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
-          preferWhere:
-            when: { field: makesOffer.price, op: truthy }
-          subField: makesOffer.priceCurrency
-          steps: [ { op: plainField, maxChars: 8 } ]
-        ldCur: { coalesceVars: [ ldCurRaw ], default: "USD" }
-        ldPrice: { template: "{ldPr} {ldCur}", whenVars: [ ldPr ], markdownFormatted: true }
-        ldRv:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
-          preferWhere:
-            when: { field: aggregateRating.ratingValue, op: truthy }
-          subField: aggregateRating.ratingValue
-          steps: [ { op: plainField, maxChars: 16 } ]
-        ldRc:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
-          preferWhere:
-            when: { field: aggregateRating.ratingValue, op: truthy }
-          subField: aggregateRating.ratingCount
-          steps: [ { op: plainField, maxChars: 16 } ]
-        ldRatBoth: { template: "{ldRv} ({ldRc} reviews)", whenVars: [ ldRv, ldRc ], markdownFormatted: true }
-        ldRatOnly: { coalesceVars: [ ldRv ], markdownFormatted: true }
-        ldRating: { coalesceVars: [ ldRatBoth, ldRatOnly ], markdownFormatted: true }
-        latRaw:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
-          preferWhere:
-            when: { field: geo.latitude, op: exists }
-          subField: geo.latitude
-          steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
-        lonRaw:
-          paths: [ ldAll ]
-          pathTypes: [ array ]
-          preferWhere:
-            when: { field: geo.longitude, op: exists }
-          subField: geo.longitude
-          steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
-        latOk: { template: "{latRaw}", whenVars: [ latRaw, lonRaw ] }
-        lonOk: { template: "{lonRaw}", whenVars: [ latRaw, lonRaw ] }
-        lat4: { coalesceVars: [ latOk ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
-        lon4: { coalesceVars: [ lonOk ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
-        coordStr: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ], markdownFormatted: true }
-        tSsr: { cssText: [ "#rec-sr-content h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        tOg: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        title: { coalesceVars: [ ldName, tSsr, tH1, tOg ] }
-        titleChk:
-          template: "{title}\n{tDoc}"
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: '(?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)', not: true }, else: "" }
-        metaDesc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 1000 } ], markdownFormatted: true }
-        desc: { coalesceVars: [ ldDesc, metaDesc ], markdownFormatted: true }
-        paraBlock:
-          paths: [ paraRows ]
-          pathTypes: [ array ]
-          join: "\n\n"
-          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 800 } ] }
+            - op: plainField
+              maxChars: 32
+        ldCurRaw:
+          paths:
+            - ldAll
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: makesOffer.price
+              op: truthy
+          subField: makesOffer.priceCurrency
+          steps:
+            - op: plainField
+              maxChars: 8
+        ldCur:
+          coalesceVars:
+            - ldCurRaw
+          default: USD
+        ldPrice:
+          template: "{ldPr} {ldCur}"
+          whenVars:
+            - ldPr
           markdownFormatted: true
-        hasBullets: { coalesceVars: [ ldPrice, ldRating, coordStr ] }
-        hasContent: { coalesceVars: [ desc, hasBullets, paraBlock ] }
-        one: { literal: "1" }
+        ldRv:
+          paths:
+            - ldAll
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: aggregateRating.ratingValue
+              op: truthy
+          subField: aggregateRating.ratingValue
+          steps:
+            - op: plainField
+              maxChars: 16
+        ldRc:
+          paths:
+            - ldAll
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: aggregateRating.ratingValue
+              op: truthy
+          subField: aggregateRating.ratingCount
+          steps:
+            - op: plainField
+              maxChars: 16
+        ldRatBoth:
+          template: "{ldRv} ({ldRc} reviews)"
+          whenVars:
+            - ldRv
+            - ldRc
+          markdownFormatted: true
+        ldRatOnly:
+          coalesceVars:
+            - ldRv
+          markdownFormatted: true
+        ldRating:
+          coalesceVars:
+            - ldRatBoth
+            - ldRatOnly
+          markdownFormatted: true
+        latRaw:
+          paths:
+            - ldAll
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: geo.latitude
+              op: exists
+          subField: geo.latitude
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: -90
+                  - op: lte
+                    num: 90
+        lonRaw:
+          paths:
+            - ldAll
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: geo.longitude
+              op: exists
+          subField: geo.longitude
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: -180
+                  - op: lte
+                    num: 180
+        latOk:
+          template: "{latRaw}"
+          whenVars:
+            - latRaw
+            - lonRaw
+        lonOk:
+          template: "{lonRaw}"
+          whenVars:
+            - latRaw
+            - lonRaw
+        lat4:
+          coalesceVars:
+            - latOk
+          steps:
+            - op: formatNumber
+              number:
+                decimals: 4
+                thousandsSep: ""
+        lon4:
+          coalesceVars:
+            - lonOk
+          steps:
+            - op: formatNumber
+              number:
+                decimals: 4
+                thousandsSep: ""
+        coordStr:
+          template: "{lat4}, {lon4}"
+          whenVars:
+            - lat4
+            - lon4
+          markdownFormatted: true
+        tSsr:
+          cssText:
+            - "#rec-sr-content h1"
+          steps:
+            - op: plainField
+              maxChars: 240
+        tH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+        tOg:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+        tDoc:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - ldName
+            - tSsr
+            - tH1
+            - tOg
+        titleChk:
+          template: |-
+            {title}
+            {tDoc}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)
+                not: true
+              else: ""
+        metaDesc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 1000
+          markdownFormatted: true
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+          markdownFormatted: true
+        paraBlock:
+          paths:
+            - paraRows
+          pathTypes:
+            - array
+          join: |+
+            
+
+          each:
+            paths:
+              - text
+            steps:
+              - op: plainField
+                maxChars: 800
+          markdownFormatted: true
+        hasBullets:
+          coalesceVars:
+            - ldPrice
+            - ldRating
+            - coordStr
+        hasContent:
+          coalesceVars:
+            - desc
+            - hasBullets
+            - paraBlock
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         bullets:
-          - { label: "Fee / Price", template: "{ldPrice}", whenVar: ldPrice }
-          - { label: Rating, template: "{ldRating}", whenVar: ldRating }
-          - { label: Coordinates, template: "{coordStr}", whenVar: coordStr }
+          - label: Fee / Price
+            template: "{ldPrice}"
+            whenVar: ldPrice
+          - label: Rating
+            template: "{ldRating}"
+            whenVar: ldRating
+          - label: Coordinates
+            template: "{coordStr}"
+            whenVar: coordStr
         sections:
-          - { textVar: desc, whenVar: desc }
-          - { textVar: paraBlock, whenVar: paraBlock }
-        linkTemplates: [ "{requestUrl}" ]
+          - textVar: desc
+            whenVar: desc
+          - textVar: paraBlock
+            whenVar: paraBlock
+        linkTemplates:
+          - "{requestUrl}"
         recordFields:
           source: recreation-gov-ridb
           title: "{title}"
@@ -380,8 +1148,10 @@ htmlRoutes:
           lat: "{latOk}"
           lon: "{lonOk}"
         recordTypes:
-          lat: { type: number }
-          lon: { type: number }
+          lat:
+            type: number
+          lon:
+            type: number
         pagination:
           totalVar: one
           returnedVar: one

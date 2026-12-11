@@ -71,22 +71,13 @@ dslV2:
     - when:
         condition:
           any:
-            - field: productName
-              op: matches
-              value: \S
-            - field: name
-              op: matches
-              value: \S
-            - field: productTitle
-              op: matches
-              value: \S
-            - field: 0.productName
-              op: matches
-              value: \S
-            - field: 0.name
-              op: matches
-              value: \S
-            - field: 0.productTitle
+            - fields:
+                - productName
+                - name
+                - productTitle
+                - 0.productName
+                - 0.name
+                - 0.productTitle
               op: matches
               value: \S
       extract:
@@ -1232,10 +1223,9 @@ dslV2:
     - when:
         condition:
           any:
-            - field: skus
-              op: lenGte
-              value: "1"
-            - field: 0.skus
+            - fields:
+                - skus
+                - 0.skus
               op: lenGte
               value: "1"
       extract:

@@ -344,24 +344,14 @@ htmlRoutes:
         guard:
           rejectNegativeShell: true
           rejectAnyProbe:
-            - challenge-platform
-            - cf-turnstile
-            - you don't have permission to access
-            - cf-browser-verification
-            - cf_chl_opt
-            - attention required! | cloudflare
-            - errors.edgesuite.net
-            - <title>access denied</title>
-            - <title>403 forbidden</title>
-            - just a moment...
             - error from cloudfront
             - the request could not be satisfied
             - <title>not acceptable</title>
             - window.kpsdk
             - kp_uidz
-            - _incapsula_resource
             - incapsula incident
             - x-amzn-waf-action
+          rejectWafProbe: true
         source:
           kind: html
           html:

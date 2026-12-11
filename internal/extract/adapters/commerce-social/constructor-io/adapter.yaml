@@ -3,15 +3,14 @@
 id: constructor-io
 name: Constructor.io On-Site Search
 category: commerce-social
-description: "Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled."
+description: Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.
 domains:
   - ac.cnstrc.com
 universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10"
-
+  - https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10
 routes:
   - match:
       anyOf:
@@ -40,112 +39,312 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # The constructor_io jsonMode (platform companion twin) runs this same spec (PRIMITIVES-RFC P10 policy).
     dslV2:
       variants:
-        - when: { isArray: response.results }
+        - when:
+            isArray: response.results
           extract:
             guard:
               rejectJsonError: true
               rejectWhen:
-                - { field: meta.responseCode, op: gte, num: 400 }
-              requireVars: [ docTitle ]
-            source: { kind: json }
+                - field: meta.responseCode
+                  op: gte
+                  num: 400
+              requireVars:
+                - docTitle
+            source:
+              kind: json
             collections:
               items:
                 arrayPath: response.results
                 filter:
                   any:
-                    - { field: value, op: truthy }
-                    - { field: data.title, op: truthy }
-                    - { field: data.name, op: truthy }
-                    - { field: data.url, op: truthy }
-                    - { field: data.id, op: truthy }
-                    - { field: data.variation_id, op: truthy }
+                    - fields:
+                        - value
+                        - data.title
+                        - data.name
+                        - data.url
+                        - data.id
+                        - data.variation_id
+                      op: truthy
             vars:
-              # `{query}` is not a var here: it reads the route's `query` path param, as legacy params["query"] did.
-              term: { paths: [ request.term ], sliceMax: 200, trim: true }
-              routeQuery: { template: "{query}", sliceMax: 200, trim: true }
-              urlQuery: { queryParams: [ q, query, term, search, keyword ], sliceMax: 200, trim: true }
-              searchQuery: { coalesceVars: [ term, routeQuery, urlQuery ] }
-              rawLen: { lenOf: response.results }
-              totalNum: { paths: [ response.total_num_results ], steps: [ { op: regex, pattern: '^([0-9]+)(?:\.[0-9]+)?$', mode: capture, group: 1 } ] }
-              total: { coalesceVars: [ totalNum, rawLen ] }
-              firstUrl: { paths: [ items.0.data.url ], steps: [ { op: resolveUrl } ] }
-              firstSlug:
-                coalesceVars: [ firstUrl ]
+              term:
+                paths:
+                  - request.term
+                sliceMax: 200
+                trim: true
+              routeQuery:
+                template: "{query}"
+                sliceMax: 200
+                trim: true
+              urlQuery:
+                queryParams:
+                  - q
+                  - query
+                  - term
+                  - search
+                  - keyword
+                sliceMax: 200
+                trim: true
+              searchQuery:
+                coalesceVars:
+                  - term
+                  - routeQuery
+                  - urlQuery
+              rawLen:
+                lenOf: response.results
+              totalNum:
+                paths:
+                  - response.total_num_results
                 steps:
-                  - { op: regex, pattern: '^https://[^/?#]+(?:/[^?#]*)?/([^/?#]+)/?(?:[?#].*)?$', mode: capture, group: 1 }
-                  - { op: urlDecode, mode: path }
-                  - { op: regex, pattern: '(?i)\.(?:html?|json|xml)$', mode: replace, to: "" }
-                  - { op: regex, pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$', mode: replace, to: "" }
-                  - { op: regex, pattern: '[A-Za-z]', mode: match }
-                  - { op: regex, pattern: '^.{3,}$', mode: match }
-                  - { op: replaceLiteral, from: "-", to: " " }
-                  - { op: replaceLiteral, from: "_", to: " " }
-              firstId: { paths: [ items.0.data.id, items.0.data.variation_id ], sliceMax: 120, trim: true }
-              firstTitleRaw: { paths: [ items.0.value, items.0.data.title, items.0.data.name ], sliceMax: 240, trim: true }
-              firstTitle: { coalesceVars: [ firstTitleRaw, firstSlug, firstId ], sliceMax: 240, trim: true }
-              docTitle: { template: "Search Results: {searchQuery}", whenVars: [ searchQuery ], fallbackVar: firstTitle }
-              hasRows: { lenOf: items, steps: [ { op: when, when: { op: gt, num: 0 }, then: "y", else: "" } ] }
-              noResults: { literal: "No results returned." }
+                  - op: regex
+                    pattern: ^([0-9]+)(?:\.[0-9]+)?$
+                    mode: capture
+                    group: 1
+              total:
+                coalesceVars:
+                  - totalNum
+                  - rawLen
+              firstUrl:
+                paths:
+                  - items.0.data.url
+                steps:
+                  - op: resolveUrl
+              firstSlug:
+                coalesceVars:
+                  - firstUrl
+                steps:
+                  - op: regex
+                    pattern: ^https://[^/?#]+(?:/[^?#]*)?/([^/?#]+)/?(?:[?#].*)?$
+                    mode: capture
+                    group: 1
+                  - op: urlDecode
+                    mode: path
+                  - op: regex
+                    pattern: (?i)\.(?:html?|json|xml)$
+                    mode: replace
+                    to: ""
+                  - op: regex
+                    pattern: ^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$
+                    mode: replace
+                    to: ""
+                  - op: regex
+                    pattern: "[A-Za-z]"
+                    mode: match
+                  - op: regex
+                    pattern: ^.{3,}$
+                    mode: match
+                  - op: replaceLiteral
+                    from: "-"
+                    to: " "
+                  - op: replaceLiteral
+                    from: _
+                    to: " "
+              firstId:
+                paths:
+                  - items.0.data.id
+                  - items.0.data.variation_id
+                sliceMax: 120
+                trim: true
+              firstTitleRaw:
+                paths:
+                  - items.0.value
+                  - items.0.data.title
+                  - items.0.data.name
+                sliceMax: 240
+                trim: true
+              firstTitle:
+                coalesceVars:
+                  - firstTitleRaw
+                  - firstSlug
+                  - firstId
+                sliceMax: 240
+                trim: true
+              docTitle:
+                template: "Search Results: {searchQuery}"
+                whenVars:
+                  - searchQuery
+                fallbackVar: firstTitle
+              hasRows:
+                lenOf: items
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: y
+                    else: ""
+              noResults:
+                literal: No results returned.
             emit:
               titleTemplate: "{docTitle}"
               bullets:
-                - { label: Query, template: "`{searchQuery}`", whenVar: searchQuery }
-                - { label: Total Results, template: "{total}" }
+                - label: Query
+                  template: "`{searchQuery}`"
+                  whenVar: searchQuery
+                - label: Total Results
+                  template: "{total}"
               sections:
                 - heading: Results
                   arrayPath: items
                   limit: 25
                   requireItemVar: title
                   itemVars:
-                    url: { paths: [ data.url ], steps: [ { op: resolveUrl } ] }
-                    id: { paths: [ data.id, data.variation_id ], sliceMax: 120, trim: true }
+                    url:
+                      paths:
+                        - data.url
+                      steps:
+                        - op: resolveUrl
+                    id:
+                      paths:
+                        - data.id
+                        - data.variation_id
+                      sliceMax: 120
+                      trim: true
                     slug:
-                      coalesceVars: [ url ]
+                      coalesceVars:
+                        - url
                       steps:
-                        - { op: regex, pattern: '^https://[^/?#]+(?:/[^?#]*)?/([^/?#]+)/?(?:[?#].*)?$', mode: capture, group: 1 }
-                        - { op: urlDecode, mode: path }
-                        - { op: regex, pattern: '(?i)\.(?:html?|json|xml)$', mode: replace, to: "" }
-                        - { op: regex, pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$', mode: replace, to: "" }
-                        - { op: regex, pattern: '[A-Za-z]', mode: match }
-                        - { op: regex, pattern: '^.{3,}$', mode: match }
-                        - { op: replaceLiteral, from: "-", to: " " }
-                        - { op: replaceLiteral, from: "_", to: " " }
-                    titleRaw: { paths: [ value, data.title, data.name ], sliceMax: 240, trim: true }
-                    title: { coalesceVars: [ titleRaw, slug, id ], sliceMax: 240, trim: true }
-                    brand: { paths: [ data.brand ], sliceMax: 120, trim: true }
-                    desc: { paths: [ data.description ], sliceMax: 240, trim: true }
-                    priceRaw: { paths: [ data.price ], trim: true }
+                        - op: regex
+                          pattern: ^https://[^/?#]+(?:/[^?#]*)?/([^/?#]+)/?(?:[?#].*)?$
+                          mode: capture
+                          group: 1
+                        - op: urlDecode
+                          mode: path
+                        - op: regex
+                          pattern: (?i)\.(?:html?|json|xml)$
+                          mode: replace
+                          to: ""
+                        - op: regex
+                          pattern: ^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$
+                          mode: replace
+                          to: ""
+                        - op: regex
+                          pattern: "[A-Za-z]"
+                          mode: match
+                        - op: regex
+                          pattern: ^.{3,}$
+                          mode: match
+                        - op: replaceLiteral
+                          from: "-"
+                          to: " "
+                        - op: replaceLiteral
+                          from: _
+                          to: " "
+                    titleRaw:
+                      paths:
+                        - value
+                        - data.title
+                        - data.name
+                      sliceMax: 240
+                      trim: true
+                    title:
+                      coalesceVars:
+                        - titleRaw
+                        - slug
+                        - id
+                      sliceMax: 240
+                      trim: true
+                    brand:
+                      paths:
+                        - data.brand
+                      sliceMax: 120
+                      trim: true
+                    desc:
+                      paths:
+                        - data.description
+                      sliceMax: 240
+                      trim: true
+                    priceRaw:
+                      paths:
+                        - data.price
+                      trim: true
                     priceNum:
-                      coalesceVars: [ priceRaw ]
+                      coalesceVars:
+                        - priceRaw
                       steps:
-                        - { op: regex, pattern: '^[$€£¥]+', mode: replace, to: "" }
-                        - { op: trim }
-                        - { op: replaceLiteral, from: ",", to: "" }
-                        - { op: regex, pattern: '^[0-9]+(?:\.[0-9]+)?$' }
+                        - op: regex
+                          pattern: ^[$€£¥]+
+                          mode: replace
+                          to: ""
+                        - op: trim
+                        - op: replaceLiteral
+                          from: ","
+                          to: ""
+                        - op: regex
+                          pattern: ^[0-9]+(?:\.[0-9]+)?$
                     priceStr:
-                      coalesceVars: [ priceNum ]
+                      coalesceVars:
+                        - priceNum
                       steps:
-                        - { op: when, when: { var: priceRaw, op: matches, value: '^[0-9]+(?:\.[0-9]+)?$' }, then: "{priceNum}", else: "" }
-                        - { op: math, fn: round, decimals: 2 }
-                    priceDisp: { coalesceVars: [ priceStr, priceRaw ], whenVars: [ priceNum ], sliceMax: 40, trim: true }
-                    curr: { paths: [ data.currency ], trim: true, upper: true, steps: [ { op: regex, pattern: '^[A-Z]{3}$' } ] }
-                    currRec: { coalesceVars: [ curr ], whenVars: [ priceNum ] }
+                        - op: when
+                          when:
+                            var: priceRaw
+                            op: matches
+                            value: ^[0-9]+(?:\.[0-9]+)?$
+                          then: "{priceNum}"
+                          else: ""
+                        - op: math
+                          fn: round
+                          decimals: 2
+                    priceDisp:
+                      coalesceVars:
+                        - priceStr
+                        - priceRaw
+                      whenVars:
+                        - priceNum
+                      sliceMax: 40
+                      trim: true
+                    curr:
+                      paths:
+                        - data.currency
+                      trim: true
+                      upper: true
+                      steps:
+                        - op: regex
+                          pattern: ^[A-Z]{3}$
+                    currRec:
+                      coalesceVars:
+                        - curr
+                      whenVars:
+                        - priceNum
                     priceCell:
-                      coalesceVars: [ priceDisp ]
+                      coalesceVars:
+                        - priceDisp
                       default: "-"
                       steps:
-                        - { op: when, when: { all: [ { var: currRec, op: truthy }, { var: priceDisp, op: contains, valueVar: currRec, ignoreCase: true, not: true } ] }, then: "{currRec} {priceDisp}", else: "{priceDisp}" }
-                    idCell: { coalesceVars: [ id ], default: "-" }
-                    brandCell: { coalesceVars: [ brand ], default: "-" }
-                  collectLinkVars: [ url ]
+                        - op: when
+                          when:
+                            all:
+                              - var: currRec
+                                op: truthy
+                              - var: priceDisp
+                                op: contains
+                                valueVar: currRec
+                                ignoreCase: true
+                                not: true
+                          then: "{currRec} {priceDisp}"
+                          else: "{priceDisp}"
+                    idCell:
+                      coalesceVars:
+                        - id
+                      default: "-"
+                    brandCell:
+                      coalesceVars:
+                        - brand
+                      default: "-"
+                  collectLinkVars:
+                    - url
                   columns:
-                    - { header: Product, template: "{title}" }
-                    - { header: ID / SKU, template: "{idCell}", code: true }
-                    - { header: Brand, template: "{brandCell}" }
-                    - { header: Price, template: "{priceCell}" }
+                    - header: Product
+                      template: "{title}"
+                    - header: ID / SKU
+                      template: "{idCell}"
+                      code: true
+                    - header: Brand
+                      template: "{brandCell}"
+                    - header: Price
+                      template: "{priceCell}"
                   recordFields:
                     title: "{title}"
                     id: "{id}"
@@ -156,17 +355,21 @@ routes:
                     url: "{url}"
                   recordTypes:
                     price: number
-                - { textVar: noResults, unlessVar: hasRows }
-              pagination: { totalVar: total, omitFalseTruncated: true, cursorMode: offset }
-
+                - textVar: noResults
+                  unlessVar: hasRows
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
+                cursorMode: offset
 htmlRoutes:
   - id: constructor-io
     match:
       exactSegments: false
     mode: dsl_v2
-    # Companion no-op (was legacy/constructor_io_html): `guard: { never: true }` (DSL-V2-RFC §3.2.3), so the
-    # route never emits and the page falls through to the twin upgrades and primary extractors.
     dslV2:
-      guard: { never: true }
-      source: { kind: html }
-      emit: { titleTemplate: "" }
+      guard:
+        never: true
+      source:
+        kind: html
+      emit:
+        titleTemplate: ""

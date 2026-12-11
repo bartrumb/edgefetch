@@ -3,7 +3,7 @@
 id: api-docs-portals
 name: API Docs Portals (OpenAPI, Redocly, Postman, Stoplight)
 category: developer
-description: "Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Redocly/Postman/Stoplight API documentation portals."
+description: Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Redocly/Postman/Stoplight API documentation portals.
 domains:
   - petstore3.swagger.io
   - redocly.com
@@ -12,9 +12,8 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://petstore3.swagger.io/api/v3/openapi.json"
-  - "https://learn.openapis.org/"
-
+  - https://petstore3.swagger.io/api/v3/openapi.json
+  - https://learn.openapis.org/
 routes:
   - match:
       anyOf:
@@ -33,11 +32,214 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/openapi_postman_json
-    justification: "Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6."
-
+    justification: Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6.
 htmlRoutes:
   - id: api-docs-portals
     match:
       exactSegments: false
-    uses: legacy/api_docs_portal_html
-    justification: "Universal-host Redocly/Postman/Stoplight portal detection with relative OpenAPI spec URL resolution."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - portalGate
+        fallbackUnlessVars:
+          - _never
+      vars:
+        knownHost:
+          template: "{host}"
+          steps:
+            - op: regex
+              mode: match
+              ignoreCase: true
+              pattern: (?:^|\.)(?:redocly\.com|postman\.com|stoplight\.io|swagger\.io|openapis\.org)$
+        portalProbe:
+          regexExtract:
+            source: raw
+            pattern: (<redoc|spec-url=|__redoc_state__|redocly|elements-api|stoplight|postman-public|data-spec-url)
+        portalGate:
+          coalesceVars:
+            - knownHost
+            - portalProbe
+        _never:
+          literal: ""
+      emit:
+        titleTemplate: unused
+      fallback:
+        dsl: 2
+        source:
+          kind: html
+          html:
+            selectAll:
+              anchors:
+                css: a[href]
+                maxItems: 60
+                fields:
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+        guard:
+          requireVars:
+            - shellOk
+            - title
+            - hasContent
+        vars:
+          shellOk:
+            literal: "1"
+          pageLinks:
+            paths:
+              - anchors
+            each:
+              paths:
+                - href
+              steps:
+                - op: when
+                  when:
+                    any:
+                      - op: prefix
+                        value: /
+                      - op: prefix
+                        ignoreCase: true
+                        value: https://
+                  else: ""
+                - op: resolveUrl
+            dedupe: {}
+            limit: 20
+            join: |+
+              
+          h1:
+            cssText:
+              - h1
+          ogT:
+            metaKeys:
+              - og:title
+          docT:
+            cssText:
+              - title
+          title:
+            coalesceVars:
+              - h1
+              - ogT
+              - docT
+            steps:
+              - op: plainField
+                maxChars: 260
+              - op: rejectNegativeTitle
+                values:
+                  - sign in
+                  - log in
+                  - login
+                  - deps.dev
+                  - civitai
+                  - replicate
+                  - kaggle
+                  - repology
+                  - docs.rs
+                  - forbidden
+          redocSpec:
+            cssAttr:
+              selector: redoc
+              attr: spec-url
+            requireHttps: true
+          stoplightSpec:
+            cssAttr:
+              selector: elements-api
+              attr: apiDescriptionUrl
+            requireHttps: true
+          specUrl:
+            coalesceVars:
+              - redocSpec
+              - stoplightSpec
+            steps:
+              - op: when
+                when:
+                  op: prefix
+                  ignoreCase: true
+                  value: https://
+                else: ""
+          desc:
+            metaKeys:
+              - description
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 600
+          descMeta:
+            coalesceVars:
+              - desc
+            sliceMax: 300
+          bodyRaw:
+            cssText:
+              - main
+              - article
+              - body
+            steps:
+              - op: plainField
+                maxChars: 8000
+          bodyOk:
+            coalesceVars:
+              - bodyRaw
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 40
+                then: "1"
+                else: ""
+          hasContent:
+            coalesceVars:
+              - specUrl
+              - desc
+              - bodyOk
+          bodyDiff:
+            coalesceVars:
+              - bodyRaw
+            steps:
+              - op: when
+                when:
+                  op: notEquals
+                  valueVar: desc
+                then: "{bodyRaw}"
+                else: ""
+          fullBody:
+            template: "{desc}"
+            steps:
+              - op: joinNonEmpty
+                sep: |+
+                  
+
+                values:
+                  - "{desc}"
+                  - "{bodyDiff}"
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descMeta
+          bullets:
+            - label: Portal URL
+              template: "{requestUrl}"
+            - label: OpenAPI Spec URL
+              template: "{specUrl}"
+              whenVar: specUrl
+          bodyVar: fullBody
+          linksVars:
+            - specUrl
+            - pageLinks
+          keepEmptyRecordFields: true
+          recordFields:
+            source: api-docs-portals
+            title: "{title}"
+            url: "{requestUrl}"
+            specUrl: "{specUrl}"
+          pagination:
+            defaultTotal: 1
+dsl: 2

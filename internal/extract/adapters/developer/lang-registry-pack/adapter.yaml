@@ -418,13 +418,391 @@ htmlRoutes:
         - cran.r-project.org
       pathPrefix: /web/packages/
       exactSegments: false
-    uses: legacy/cran_html
-    justification: Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata.
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          tables:
+            kv:
+              css: table
+              mode: kv
+              allTables: true
+              maxRows: 30
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 60
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      vars:
+        shellOk:
+          literal: "1"
+        pageLinks:
+          paths:
+            - anchors
+          each:
+            paths:
+              - href
+            steps:
+              - op: when
+                when:
+                  any:
+                    - op: prefix
+                      value: /
+                    - op: prefix
+                      ignoreCase: true
+                      value: https://
+                else: ""
+              - op: regex
+                mode: replace
+                pattern: ^/
+                to: https://cran.r-project.org/
+          dedupe: {}
+          limit: 20
+          join: |+
+            
+        citT:
+          metaKeys:
+            - citation_title
+        domT:
+          cssText:
+            - h2
+            - h1
+            - title
+        title:
+          coalesceVars:
+            - citT
+            - domT
+          steps:
+            - op: plainField
+              maxChars: 280
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        ver:
+          paths:
+            - kv.Version
+          steps:
+            - op: plainField
+              maxChars: 64
+            - op: regex
+              mode: match
+              pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+        verCode:
+          template: "`{ver}`"
+          whenVars:
+            - ver
+          markdownFormatted: true
+        pubRaw:
+          paths:
+            - kv.Published
+          steps:
+            - op: plainField
+              maxChars: 64
+        pubDateIsoPfx:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(\d{4}-\d{2}-\d{2})(?:$|[^0-9])
+              group: 1
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+        pubDateIsoKeep:
+          coalesceVars:
+            - pubRaw
+          whenVars:
+            - pubDateIsoPfx
+        pubDateRfc:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - rfc3339
+                  - rfc1123
+                  - rfc822
+                output: isoDateTime
+        pubDate:
+          coalesceVars:
+            - pubDateIsoKeep
+            - pubDateRfc
+        lic:
+          paths:
+            - kv.License
+          steps:
+            - op: plainField
+              maxChars: 400
+        deps:
+          paths:
+            - kv.Depends
+          steps:
+            - op: plainField
+              maxChars: 400
+        imps:
+          paths:
+            - kv.Imports
+          steps:
+            - op: plainField
+              maxChars: 400
+        pTxt:
+          cssText:
+            - p
+        mDesc:
+          metaKeys:
+            - description
+        desc:
+          coalesceVars:
+            - pTxt
+            - mDesc
+          steps:
+            - op: plainField
+              maxChars: 1000
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        kvCount:
+          lenOf: kv
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - ver
+            - kvCount
+            - desc
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Ecosystem
+            template: CRAN (R)
+          - label: Version
+            template: "{verCode}"
+            whenVar: ver
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: License
+            template: "{lic}"
+            whenVar: lic
+          - label: Depends
+            template: "{deps}"
+            whenVar: deps
+          - label: Imports
+            template: "{imps}"
+            whenVar: imps
+        bodyVar: desc
+        linksVars:
+          - pageLinks
+        recordFields:
+          source: lang-registry-pack
+          ecosystem: cran
+          title: "{title}"
+          url: "{requestUrl}"
+          version: "{ver}"
+          publishedAt: "{pubDate}"
+        pagination:
+          defaultTotal: 1
   - id: lang-registry-pack
     match:
       hosts:
         - cocoapods.org
       pathPrefix: /pods/
       exactSegments: false
-    uses: legacy/cocoapods_html
-    justification: Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks.
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 60
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - h1
+          - hasContent
+      vars:
+        shellOk:
+          literal: "1"
+        pageLinks:
+          paths:
+            - anchors
+          each:
+            paths:
+              - href
+            steps:
+              - op: when
+                when:
+                  any:
+                    - op: prefix
+                      value: /
+                    - op: prefix
+                      ignoreCase: true
+                      value: https://
+                else: ""
+              - op: regex
+                mode: replace
+                pattern: ^/
+                to: https://cocoapods.org/
+          dedupe: {}
+          limit: 20
+          join: |+
+            
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 200
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        ver:
+          coalesceVars:
+            - h1
+          steps:
+            - op: regex
+              mode: capture
+              ignoreCase: true
+              pattern: ^.+?\s+v?(\d+\.\d+(?:\.\d+)*(?:[-+][0-9A-Za-z._-]+)?)$
+              group: 1
+            - op: trim
+        nameFromVer:
+          coalesceVars:
+            - h1
+          whenVars:
+            - ver
+          steps:
+            - op: regex
+              mode: capture
+              ignoreCase: true
+              pattern: ^(.+?)\s+v?\d+\.\d+(?:\.\d+)*(?:[-+][0-9A-Za-z._-]+)?$
+              group: 1
+            - op: trim
+        name:
+          coalesceVars:
+            - nameFromVer
+            - h1
+        mDesc:
+          metaKeys:
+            - description
+            - og:description
+        pTxt:
+          cssText:
+            - p
+        desc:
+          coalesceVars:
+            - mDesc
+            - pTxt
+          steps:
+            - op: plainField
+              maxChars: 800
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        hasContent:
+          coalesceVars:
+            - desc
+            - ver
+        titleWithVer:
+          template: "{name} {ver} (CocoaPods)"
+          whenVars:
+            - ver
+        titleNoVer:
+          template: "{name} (CocoaPods)"
+        fullTitle:
+          coalesceVars:
+            - titleWithVer
+            - titleNoVer
+        verCode:
+          template: "`{ver}`"
+          whenVars:
+            - ver
+          markdownFormatted: true
+        podCode:
+          template: "`pod '{name}'`"
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{fullTitle}"
+        descriptionVar: descMeta
+        bullets:
+          - label: Ecosystem
+            template: CocoaPods
+          - label: Version
+            template: "{verCode}"
+            whenVar: ver
+          - label: Podfile
+            template: "{podCode}"
+        bodyVar: desc
+        linksVars:
+          - pageLinks
+        recordFields:
+          source: lang-registry-pack
+          ecosystem: cocoapods
+          name: "{name}"
+          url: "{requestUrl}"
+          version: "{ver}"
+        pagination:
+          defaultTotal: 1

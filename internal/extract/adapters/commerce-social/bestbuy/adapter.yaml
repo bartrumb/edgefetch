@@ -37,67 +37,7 @@ dslV2:
             - object
           op: lenGte
           num: 0
-        - field: success
-          op: equals
-          value: "false"
-          fieldTypes:
-            - bool
         - any:
-            - field: error
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errors
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
             - field: WebServiceError
               op: truthy
               fieldTypes:
@@ -109,19 +49,6 @@ dslV2:
               fieldTypes:
                 - array
                 - object
-        - any:
-            - field: error_code
-              op: gte
-              num: 400
-            - field: statusCode
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
         - all:
             - op: lenLte
               num: 3
@@ -145,6 +72,7 @@ dslV2:
             - string
           op: matches
           value: (?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$
+      rejectStrictJsonError: true
     emit:
       pagination:
         totalVar: one
@@ -647,24 +575,17 @@ dslV2:
                     - bool
                   op: lenGte
                   num: 1
-                - field: salePrice
+                - fields:
+                    - salePrice
+                    - regularPrice
                   fieldTypes:
                     - string
                     - number
                     - bool
                     - array
                     - object
-                  op: lenGte
                   num: 0
-                - field: regularPrice
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                    - array
-                    - object
                   op: lenGte
-                  num: 0
       extract:
         guard:
           requireVars:

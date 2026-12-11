@@ -51,6 +51,7 @@ type TreeWalkSpec struct {
 	ChildrenKey      string   `json:"childrenKey,omitempty"`      // optional child-map container key (e.g. ":items")
 	OrderKey         string   `json:"orderKey,omitempty"`         // optional string-array key ordering ChildrenKey (e.g. ":itemsOrder")
 	WalkObjectFields bool     `json:"walkObjectFields,omitempty"` // traverse direct object-valued properties in sorted key order
+	WalkArrays       bool     `json:"walkArrays,omitempty"`       // when WalkObjectFields is true, also descend into array-valued properties
 	SkipKeys         []string `json:"skipKeys,omitempty"`         // exact keys skipped during WalkObjectFields
 	SkipKeyPrefixes  []string `json:"skipKeyPrefixes,omitempty"`  // key prefixes skipped during WalkObjectFields
 	RequireKey       string   `json:"requireKey,omitempty"`       // emit only visited nodes where node[RequireKey] is non-nil/truthy
@@ -679,6 +680,9 @@ func ValidateTreeWalk(name string, cp CollectionPipelineSpec) string {
 	if tw.ChildrenKey == "" && !tw.WalkObjectFields {
 		return base + " requires childrenKey or walkObjectFields"
 	}
+	if tw.WalkArrays && !tw.WalkObjectFields {
+		return base + ".walkArrays requires walkObjectFields"
+	}
 	if len(tw.ChildrenKey) > 64 || (tw.ChildrenKey != "" && strings.TrimSpace(tw.ChildrenKey) == "") {
 		return base + ".childrenKey must be 1..64 chars when set"
 	}
@@ -864,6 +868,32 @@ func evalTreeWalk(rootObj map[string]any, tw *TreeWalkSpec, emitStopCap int) []m
 						nextPath = path + "." + fk
 					}
 					walk(childObj, fk, nextPath, depth+1, false)
+				} else if tw.WalkArrays {
+					if childArr, okA := node[fk].([]any); okA {
+						var walkArr func(arr []any, arrKey, arrPath string, arrDepth int)
+						walkArr = func(arr []any, arrKey, arrPath string, arrDepth int) {
+							if arrDepth > maxDepth {
+								return
+							}
+							for idx, elem := range arr {
+								if visited >= maxNodes || len(out) >= maxEmit {
+									return
+								}
+								idxStr := strconv.Itoa(idx)
+								elemPath := arrPath + "." + idxStr
+								if elemObj, okEO := elem.(map[string]any); okEO {
+									walk(elemObj, arrKey, elemPath, arrDepth, false)
+								} else if nestedArr, okNA := elem.([]any); okNA {
+									walkArr(nestedArr, arrKey, elemPath, arrDepth+1)
+								}
+							}
+						}
+						basePath := fk
+						if path != "" {
+							basePath = path + "." + fk
+						}
+						walkArr(childArr, fk, basePath, depth+1)
+					}
 				}
 			}
 		}

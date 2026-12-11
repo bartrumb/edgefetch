@@ -14,52 +14,54 @@ min_interval_ms: 10000
 exampleUrls:
   - https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON
   - https://echo.epa.gov/detailed-facility-report?fid=110000350174
-
-# Was legacy/epa_envirofacts_json across all 3 twin routes (DSL v2 batch 31 — adapter is now 100% pure-data).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+      rejectStrictJsonError: true
   variants:
-    # 1. Envirofacts root JSON array
-    - when: { checkRootArray: true }
+    - when:
+        checkRootArray: true
       extract:
         source:
           kind: json
-          json: { wrapRootArrayAs: items }
+          json:
+            wrapRootArrayAs: items
         collections:
-          objs: { arrayPath: items }
+          objs:
+            arrayPath: items
         vars:
-          rawLen: { lenOf: items, pathTypes: [ array ] }
+          rawLen:
+            lenOf: items
+            pathTypes:
+              - array
         guard:
           requireWhen:
-            - { field: items, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - field: items
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
         emit:
-          titleTemplate: "EPA Envirofacts Facilities"
+          titleTemplate: EPA Envirofacts Facilities
           bullets:
-            - { label: Returned, template: "{_returned} of {_total} facilities" }
+            - label: Returned
+              template: "{_returned} of {_total} facilities"
           sections:
             - heading: Facilities
               arrayPath: objs
@@ -75,67 +77,355 @@ dslV2:
                       when:
                         not: true
                         any:
-                          - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-                          - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-                          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                          - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-                          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                          - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                          - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-                          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                          - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-                          - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                          - field: success
+                            op: equals
+                            value: "false"
+                            fieldTypes:
+                              - bool
+                          - fields:
+                              - error
+                              - errors
+                              - error_message
+                              - errorMessage
+                              - errorCode
+                              - WebServiceError
+                            fieldTypes:
+                              - string
+                              - bool
+                            op: truthy
+                          - fields:
+                              - error
+                              - errors
+                              - error_message
+                              - errorMessage
+                              - errorCode
+                              - WebServiceError
+                            fieldTypes:
+                              - array
+                              - object
+                            num: 1
+                            op: lenGte
                     - op: when
                       when:
                         not: true
                         any:
-                          - { field: error_code, op: gte, num: 400 }
-                          - { field: statusCode, op: gte, num: 400 }
-                          - { field: code, op: gte, num: 400 }
-                          - { field: status, op: gte, num: 400 }
-                f1: { paths: [ tri_facility_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                f2: { paths: [ facility_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                f3: { paths: [ registry_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                f4: { paths: [ pgm_sys_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                f5: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                facId: { coalesceVars: [ f1, f2, f3, f4, f5 ] }
-                n1: { paths: [ facility_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n3: { paths: [ parent_co_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                facName: { coalesceVars: [ n1, n2, n3 ] }
-                hasKey: { coalesceVars: [ facId, facName ] }
-                rowOk: { template: "1", whenVars: [ itemOk, hasKey ] }
-                c1: { paths: [ city_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                c2: { paths: [ city ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                city: { coalesceVars: [ c1, c2 ] }
-                s1: { paths: [ state_abbr ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                s2: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                state: { coalesceVars: [ s1, s2 ] }
-                z1: { paths: [ zip_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                z2: { paths: [ zip ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                zip: { coalesceVars: [ z1, z2 ] }
-                addr: { paths: [ street_address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                pLat: { paths: [ pref_latitude ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
-                pLon: { paths: [ pref_longitude ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
-                hasPref: { template: "1", whenVars: [ pLat, pLon ] }
-                lat1: { template: "{pLat}", whenVars: [ hasPref ] }
-                lon1: { template: "{pLon}", whenVars: [ hasPref ] }
-                lat83: { paths: [ latitude83 ], pathTypes: [ number, string ], steps: [ { op: when, when: { var: hasPref, not: true, op: exists } }, { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
-                lon83: { paths: [ longitude83 ], pathTypes: [ number, string ], steps: [ { op: when, when: { var: hasPref, not: true, op: exists } }, { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
-                has83: { template: "1", whenVars: [ lat83, lon83 ] }
-                lat2: { template: "{lat83}", whenVars: [ has83 ] }
-                lon2: { template: "{lon83}", whenVars: [ has83 ] }
-                latRec: { coalesceVars: [ lat1, lat2 ] }
-                lonRec: { coalesceVars: [ lon1, lon2 ] }
+                          - fields:
+                              - error_code
+                              - statusCode
+                              - code
+                              - status
+                            num: 400
+                            op: gte
+                f1:
+                  paths:
+                    - tri_facility_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                f2:
+                  paths:
+                    - facility_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                f3:
+                  paths:
+                    - registry_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                f4:
+                  paths:
+                    - pgm_sys_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                f5:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                facId:
+                  coalesceVars:
+                    - f1
+                    - f2
+                    - f3
+                    - f4
+                    - f5
+                n1:
+                  paths:
+                    - facility_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n2:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n3:
+                  paths:
+                    - parent_co_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                facName:
+                  coalesceVars:
+                    - n1
+                    - n2
+                    - n3
+                hasKey:
+                  coalesceVars:
+                    - facId
+                    - facName
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - itemOk
+                    - hasKey
+                c1:
+                  paths:
+                    - city_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                c2:
+                  paths:
+                    - city
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                city:
+                  coalesceVars:
+                    - c1
+                    - c2
+                s1:
+                  paths:
+                    - state_abbr
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                s2:
+                  paths:
+                    - state
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                state:
+                  coalesceVars:
+                    - s1
+                    - s2
+                z1:
+                  paths:
+                    - zip_code
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                z2:
+                  paths:
+                    - zip
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                zip:
+                  coalesceVars:
+                    - z1
+                    - z2
+                addr:
+                  paths:
+                    - street_address
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                pLat:
+                  paths:
+                    - pref_latitude
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -90
+                          - op: lte
+                            num: 90
+                pLon:
+                  paths:
+                    - pref_longitude
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -180
+                          - op: lte
+                            num: 180
+                hasPref:
+                  template: "1"
+                  whenVars:
+                    - pLat
+                    - pLon
+                lat1:
+                  template: "{pLat}"
+                  whenVars:
+                    - hasPref
+                lon1:
+                  template: "{pLon}"
+                  whenVars:
+                    - hasPref
+                lat83:
+                  paths:
+                    - latitude83
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPref
+                        not: true
+                        op: exists
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -90
+                          - op: lte
+                            num: 90
+                lon83:
+                  paths:
+                    - longitude83
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPref
+                        not: true
+                        op: exists
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -180
+                          - op: lte
+                            num: 180
+                has83:
+                  template: "1"
+                  whenVars:
+                    - lat83
+                    - lon83
+                lat2:
+                  template: "{lat83}"
+                  whenVars:
+                    - has83
+                lon2:
+                  template: "{lon83}"
+                  whenVars:
+                    - has83
+                latRec:
+                  coalesceVars:
+                    - lat1
+                    - lat2
+                lonRec:
+                  coalesceVars:
+                    - lon1
+                    - lon2
               columns:
-                - { header: Facility ID, template: "{facId}" }
-                - { header: Facility Name, template: "{facName}" }
-                - { header: City, template: "{city}" }
-                - { header: State, template: "{state}" }
-                - { header: ZIP, template: "{zip}" }
+                - header: Facility ID
+                  template: "{facId}"
+                - header: Facility Name
+                  template: "{facName}"
+                - header: City
+                  template: "{city}"
+                - header: State
+                  template: "{state}"
+                - header: ZIP
+                  template: "{zip}"
               recordFields:
                 source: epa-envirofacts-echo
                 facilityId: "{facId}"
@@ -147,25 +437,48 @@ dslV2:
                 lat: "{latRec}"
                 lon: "{lonRec}"
               recordTypes:
-                lat: { type: number, omitEmpty: true }
-                lon: { type: number, omitEmpty: true }
+                lat:
+                  type: number
+                  omitEmpty: true
+                lon:
+                  type: number
+                  omitEmpty: true
           pagination:
             totalVar: rawLen
             cursorMode: offset
-
-    # 2. ECHO REST envelope (`{"Results": {...}}`)
     - when:
-        condition: { field: Results, fieldTypes: [ object ], op: lenGte, num: 0 }
+        condition:
+          field: Results
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 0
       extract:
         defaults:
           guard:
             requireWhen:
-              - { field: Results.Error, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 }
-              - { field: Results.ErrorMessage, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '\S' }
+              - field: Results.Error
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                  - array
+                  - object
+                not: true
+                op: lenGte
+                num: 0
+              - field: Results.ErrorMessage
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                not: true
+                op: matches
+                value: \S
           emit:
             titleTemplate: "{singleFacName} — EPA ECHO"
             titleWhenVar: singleFacName
-            titleFallbackTemplate: "EPA ECHO Facility Report"
+            titleFallbackTemplate: EPA ECHO Facility Report
             sections:
               - heading: Facilities
                 arrayPath: objs
@@ -175,20 +488,85 @@ dslV2:
                 failIfEmptyRows: true
                 keepEmptyRecordFields: true
                 itemVars:
-                  id1: { paths: [ RegistryID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                  id2: { paths: [ SourceID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                  fid: { coalesceVars: [ id1, id2 ] }
-                  fname: { paths: [ FacName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                  rowOk: { coalesceVars: [ fid, fname ] }
-                  city: { paths: [ FacCity ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                  state: { paths: [ FacState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                  zip: { paths: [ FacZip ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  id1:
+                    paths:
+                      - RegistryID
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 64
+                  id2:
+                    paths:
+                      - SourceID
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 64
+                  fid:
+                    coalesceVars:
+                      - id1
+                      - id2
+                  fname:
+                    paths:
+                      - FacName
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 200
+                  rowOk:
+                    coalesceVars:
+                      - fid
+                      - fname
+                  city:
+                    paths:
+                      - FacCity
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 80
+                  state:
+                    paths:
+                      - FacState
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 16
+                  zip:
+                    paths:
+                      - FacZip
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 16
                 columns:
-                  - { header: Registry ID, template: "{fid}" }
-                  - { header: Facility, template: "{fname}" }
-                  - { header: City, template: "{city}" }
-                  - { header: State, template: "{state}" }
-                  - { header: ZIP, template: "{zip}" }
+                  - header: Registry ID
+                    template: "{fid}"
+                  - header: Facility
+                    template: "{fname}"
+                  - header: City
+                    template: "{city}"
+                  - header: State
+                    template: "{state}"
+                  - header: ZIP
+                    template: "{zip}"
                 recordFields:
                   source: epa-envirofacts-echo
                   registryId: "{fid}"
@@ -197,62 +575,194 @@ dslV2:
                   state: "{state}"
                   zip: "{zip}"
                 recordTypes:
-                  city: { type: string, omitEmpty: true }
-                  state: { type: string, omitEmpty: true }
-                  zip: { type: string, omitEmpty: true }
+                  city:
+                    type: string
+                    omitEmpty: true
+                  state:
+                    type: string
+                    omitEmpty: true
+                  zip:
+                    type: string
+                    omitEmpty: true
             pagination:
               totalVar: retCount
               returnedVar: retCount
         variants:
           - when:
-              condition: { field: Results.Facilities, fieldTypes: [ array ], op: lenGte, num: 1 }
+              condition:
+                field: Results.Facilities
+                fieldTypes:
+                  - array
+                op: lenGte
+                num: 1
             extract:
               collections:
-                objs: { arrayPath: Results.Facilities }
+                objs:
+                  arrayPath: Results.Facilities
               vars:
                 onesCsv:
-                  paths: [ Results.Facilities ]
+                  paths:
+                    - Results.Facilities
                   limit: 25
                   join: ","
                   eachVars:
-                    id1: { paths: [ RegistryID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                    id2: { paths: [ SourceID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                    fn: { paths: [ FacName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                    ok: { coalesceVars: [ id1, id2, fn ] }
+                    id1:
+                      paths:
+                        - RegistryID
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    id2:
+                      paths:
+                        - SourceID
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    fn:
+                      paths:
+                        - FacName
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    ok:
+                      coalesceVars:
+                        - id1
+                        - id2
+                        - fn
                   each:
                     template: "1"
-                    whenVars: [ ok ]
-                onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
-                retCount: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
-                isOne: { template: "1", whenVars: [ retCount ], steps: [ { op: when, when: { var: retCount, op: equals, value: "1" } } ] }
+                    whenVars:
+                      - ok
+                onesJson:
+                  template: "[{onesCsv}]"
+                  whenVars:
+                    - onesCsv
+                retCount:
+                  coalesceVars:
+                    - onesJson
+                  steps:
+                    - op: parseJson
+                    - op: count
+                  default: "0"
+                isOne:
+                  template: "1"
+                  whenVars:
+                    - retCount
+                  steps:
+                    - op: when
+                      when:
+                        var: retCount
+                        op: equals
+                        value: "1"
                 firstFacName:
-                  paths: [ Results.Facilities ]
+                  paths:
+                    - Results.Facilities
                   limit: 1
                   join: ""
                   eachVars:
-                    id1: { paths: [ RegistryID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                    id2: { paths: [ SourceID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                    fn: { paths: [ FacName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                    ok: { coalesceVars: [ id1, id2, fn ] }
-                    zLit: { literal: "__EMPTY__" }
-                    fnOrZ: { coalesceVars: [ fn, zLit ] }
+                    id1:
+                      paths:
+                        - RegistryID
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    id2:
+                      paths:
+                        - SourceID
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    fn:
+                      paths:
+                        - FacName
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    ok:
+                      coalesceVars:
+                        - id1
+                        - id2
+                        - fn
+                    zLit:
+                      literal: __EMPTY__
+                    fnOrZ:
+                      coalesceVars:
+                        - fn
+                        - zLit
                   each:
                     template: "{fnOrZ}"
-                    whenVars: [ ok ]
-                sNameClean: { coalesceVars: [ firstFacName ], steps: [ { op: when, when: { not: true, op: equals, value: "__EMPTY__" } } ] }
-                singleFacName: { template: "{sNameClean}", whenVars: [ isOne, sNameClean ] }
+                    whenVars:
+                      - ok
+                sNameClean:
+                  coalesceVars:
+                    - firstFacName
+                  steps:
+                    - op: when
+                      when:
+                        not: true
+                        op: equals
+                        value: __EMPTY__
+                singleFacName:
+                  template: "{sNameClean}"
+                  whenVars:
+                    - isOne
+                    - sNameClean
           - when:
               condition:
                 all:
-                  - { field: Results.Facilities, fieldTypes: [ array ], not: true, op: lenGte, num: 1 }
-                  - { field: Results.FacilityInfo, fieldTypes: [ object ], op: lenGte, num: 0 }
+                  - field: Results.Facilities
+                    fieldTypes:
+                      - array
+                    not: true
+                    op: lenGte
+                    num: 1
+                  - field: Results.FacilityInfo
+                    fieldTypes:
+                      - object
+                    op: lenGte
+                    num: 0
             extract:
               collections:
-                objs: { arrayPath: Results.FacilityInfo, asArray: true }
+                objs:
+                  arrayPath: Results.FacilityInfo
+                  asArray: true
               vars:
-                retCount: { literal: "1" }
-                singleFacName: { paths: [ Results.FacilityInfo.FacName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-
+                retCount:
+                  literal: "1"
+                singleFacName:
+                  paths:
+                    - Results.FacilityInfo.FacName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
 routes:
   - match:
       hosts:
@@ -288,46 +798,132 @@ htmlRoutes:
         - echo.epa.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/epa_echo_html (the shared science portal fallback): h1 > og:title > <title> (a negative chosen or
-    # <title> title rejects), og:description > description, the first table (header row + up to 25 non-empty
-    # rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters; one record and link for the page.
     dslV2:
       guard:
         rejectNegativeShell: true
         rejectWafProbe: true
-        rejectAnyProbe: [ "the request could not be satisfied", "all query workers are busy", "invalid api key" ]
-        requireVars: [ title, titleChk, content ]
+        rejectAnyProbe:
+          - the request could not be satisfied
+          - all query workers are busy
+          - invalid api key
+        requireVars:
+          - title
+          - titleChk
+          - content
       source:
         kind: html
         html:
-          selectAll: { paras: { css: "main p, article p, p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } } }
-          tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+          selectAll:
+            paras:
+              css: main p, article p, p
+              maxItems: 24
+              fields:
+                text:
+                  cssText:
+                    - :scope
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
       collections:
-        paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
       vars:
-        h1: { cssText: [ "h1" ], sliceMax: 256 }
-        ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-        docTitle: { cssText: [ "title" ], sliceMax: 256 }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        # The chosen title and the <title> element (each line) must not read as an error, block or
-        # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+        h1:
+          cssText:
+            - h1
+          sliceMax: 256
+        ogTitle:
+          metaKeys:
+            - og:title
+          sliceMax: 256
+        docTitle:
+          cssText:
+            - title
+          sliceMax: 256
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
         titleChk:
-          template: "{title}\n{docTitle}"
+          template: |-
+            {title}
+            {docTitle}
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: '(?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)', not: true }, else: "" }
-        desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-        content: { coalesceVars: [ desc, paraCount, gridRows ] }
-        one: { literal: "1" }
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          sliceMax: 1000
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        content:
+          coalesceVars:
+            - desc
+            - paraCount
+            - gridRows
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         introVar: desc
         sections:
-          - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-        recordFields: { source: epa-envirofacts-echo, title: "{title}", url: "{requestUrl}" }
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+          - arrayPath: grid
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                sliceMax: 900
+            itemBlockTemplate: "{para}"
+        recordFields:
+          source: epa-envirofacts-echo
+          title: "{title}"
+          url: "{requestUrl}"
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

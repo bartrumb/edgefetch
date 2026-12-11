@@ -4,17 +4,16 @@ id: fed-h15-datadownload
 name: Federal Reserve H.15 Selected Interest Rates
 category: finance
 dsl: 2
-description: "Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and release/selection HTML tables (#h15table)."
+description: Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and release/selection HTML tables (#h15table).
 domains:
   - www.federalreserve.gov
   - federalreserve.gov
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn"
-  - "https://www.federalreserve.gov/releases/h15/"
-  - "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15"
-
+  - https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn
+  - https://www.federalreserve.gov/releases/h15/
+  - https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15
 routes:
   - match:
       hosts:
@@ -26,141 +25,255 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 2097152
-    # Was legacy/fed_h15_csv (DSL v2 batch 37): delimited preamble metadata header reader + keepLast chronological tail + dynamic multi-series records.
     dslV2:
       defaults:
         guard:
-          rejectAnyProbe: [ "<!doctype html", "<html", "<head", "<body" ]
+          rejectAnyProbe:
+            - <!doctype html
+            - <html
+            - <head
+            - <body
           requireWhen:
             - any:
-                - { field: preamble._count, op: gte, num: 1 }
-                - { field: preamble._matchedKey, op: equals, value: "time period" }
-            - { field: headers, op: lenGte, num: 2, fieldTypes: [ array ] }
+                - field: preamble._count
+                  op: gte
+                  num: 1
+                - field: preamble._matchedKey
+                  op: equals
+                  value: time period
+            - field: headers
+              op: lenGte
+              num: 2
+              fieldTypes:
+                - array
         source:
           kind: delimited
           delimited:
             sep: ","
             minColumns: 2
             minNonEmptyCells: 2
-            headerFirstCell: [ "time period", "date" ]
+            headerFirstCell:
+              - time period
+              - date
             preambleField: preamble
-            headerFallbackKeys: [ "unique identifier", "series description" ]
+            headerFallbackKeys:
+              - unique identifier
+              - series description
         collections:
           validObs:
             arrayPath: rows
             filter:
               all:
                 - any:
-                    - { field: "Time Period", op: matches, value: '^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:19|20)\d{2})$' }
-                    - { field: "Date", op: matches, value: '^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:19|20)\d{2})$' }
-                - { field: ".", op: lenGte, num: 2 }
+                    - fields:
+                        - Time Period
+                        - Date
+                      op: matches
+                      value: ^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:19|20)\d{2})$
+                - field: .
+                  op: lenGte
+                  num: 2
           shownObs:
             arrayPath: validObs
             limit: 25
             keepLast: true
         vars:
-          totalObs: { lenOf: validObs }
-          sdCount: { lenOf: "preamble.series description" }
-          uidCount: { lenOf: "preamble.unique identifier" }
+          totalObs:
+            lenOf: validObs
+          sdCount:
+            lenOf: preamble.series description
+          uidCount:
+            lenOf: preamble.unique identifier
           sd0:
-            paths: [ "preamble.series description[0]" ]
-            pathTypes: [ string, number ]
-            steps: [ { op: plainField, maxChars: 180 } ]
+            paths:
+              - preamble.series description[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 180
           uid0:
-            paths: [ "preamble.unique identifier[0]" ]
-            pathTypes: [ string, number ]
-            steps: [ { op: plainField, maxChars: 80 } ]
+            paths:
+              - preamble.unique identifier[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 80
           singleSdTitle:
-            coalesceVars: [ sd0 ]
+            coalesceVars:
+              - sd0
             steps:
               - op: when
-                when: { var: sdCount, op: equals, value: "1" }
+                when:
+                  var: sdCount
+                  op: equals
+                  value: "1"
                 then: "Federal Reserve H.15: {sd0}"
                 else: ""
           singleUidTitle:
-            coalesceVars: [ uid0 ]
+            coalesceVars:
+              - uid0
             steps:
               - op: when
-                when: { var: uidCount, op: equals, value: "1" }
+                when:
+                  var: uidCount
+                  op: equals
+                  value: "1"
                 then: "Federal Reserve H.15: {uid0}"
                 else: ""
           docTitle:
-            coalesceVars: [ singleSdTitle, singleUidTitle ]
-            fallbackTemplate: "Federal Reserve H.15 Selected Interest Rates"
+            coalesceVars:
+              - singleSdTitle
+              - singleUidTitle
+            fallbackTemplate: Federal Reserve H.15 Selected Interest Rates
           seriesJoin:
-            paths: [ "preamble.series description" ]
+            paths:
+              - preamble.series description
             join: "; "
             each:
-              paths: [ _value ]
-              pathTypes: [ string, number ]
-              steps: [ { op: plainField, maxChars: 180 } ]
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              steps:
+                - op: plainField
+                  maxChars: 180
           uidJoin:
-            paths: [ "preamble.unique identifier" ]
+            paths:
+              - preamble.unique identifier
             join: ", "
             each:
-              paths: [ _value ]
-              pathTypes: [ string, number ]
-              steps: [ { op: plainField, maxChars: 80 } ]
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+              steps:
+                - op: plainField
+                  maxChars: 80
           unit0:
-            paths: [ "preamble.unit[0]" ]
-            pathTypes: [ string, number ]
-            steps: [ { op: plainField, maxChars: 60 } ]
-          mult0:
-            paths: [ "preamble.multiplier[0]" ]
-            pathTypes: [ string, number ]
+            paths:
+              - preamble.unit[0]
+            pathTypes:
+              - string
+              - number
             steps:
-              - { op: plainField, maxChars: 30 }
-              - { op: regex, mode: replace, pattern: '^1$', to: "" }
+              - op: plainField
+                maxChars: 60
+          mult0:
+            paths:
+              - preamble.multiplier[0]
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: plainField
+                maxChars: 30
+              - op: regex
+                mode: replace
+                pattern: ^1$
+                to: ""
           unitWithMult:
             template: "{unit0} (x{mult0})"
-            whenVars: [ unit0, mult0 ]
-          unitDisp: { coalesceVars: [ unitWithMult, unit0 ] }
+            whenVars:
+              - unit0
+              - mult0
+          unitDisp:
+            coalesceVars:
+              - unitWithMult
+              - unit0
           curr0:
-            paths: [ "preamble.currency[0]" ]
-            pathTypes: [ string, number ]
+            paths:
+              - preamble.currency[0]
+            pathTypes:
+              - string
+              - number
             steps:
-              - { op: plainField, maxChars: 30 }
-              - { op: regex, mode: replace, pattern: '(?i)^NA$', to: "" }
+              - op: plainField
+                maxChars: 30
+              - op: regex
+                mode: replace
+                pattern: (?i)^NA$
+                to: ""
           selfLink:
             template: "{requestUrl}"
-            steps: [ { op: resolveUrl } ]
+            steps:
+              - op: resolveUrl
         emit:
           titleTemplate: "{docTitle}"
-          descriptionTemplate: "Federal Reserve H.15 interest rate observations ({totalObs} records)."
+          descriptionTemplate: Federal Reserve H.15 interest rate observations ({totalObs} records).
           bullets:
-            - { label: Series, template: "{seriesJoin}", whenVar: seriesJoin, colonInsideBold: true }
-            - { label: Unique Identifier, template: "{uidJoin}", whenVar: uidJoin, colonInsideBold: true }
-            - { label: Unit, template: "{unitDisp}", whenVar: unitDisp, colonInsideBold: true }
-            - { label: Currency, template: "{curr0}", whenVar: curr0, colonInsideBold: true }
-            - { label: Observations, template: "{_total} (showing {_returned})", colonInsideBold: true }
-          linksVars: [ selfLink ]
+            - label: Series
+              template: "{seriesJoin}"
+              whenVar: seriesJoin
+              colonInsideBold: true
+            - label: Unique Identifier
+              template: "{uidJoin}"
+              whenVar: uidJoin
+              colonInsideBold: true
+            - label: Unit
+              template: "{unitDisp}"
+              whenVar: unitDisp
+              colonInsideBold: true
+            - label: Currency
+              template: "{curr0}"
+              whenVar: curr0
+              colonInsideBold: true
+            - label: Observations
+              template: "{_total} (showing {_returned})"
+              colonInsideBold: true
+          linksVars:
+            - selfLink
           pagination:
             totalVar: totalObs
             omitFalseTruncated: true
             cursorMode: offset
       guard:
-        fallbackUnlessVars: [ isSingleSeries ]
+        fallbackUnlessVars:
+          - isSingleSeries
       vars:
-        hdrCount: { lenOf: headers }
+        hdrCount:
+          lenOf: headers
         isSingleSeries:
-          coalesceVars: [ hdrCount ]
-          steps: [ { op: regex, pattern: '^2$' } ]
+          coalesceVars:
+            - hdrCount
+          steps:
+            - op: regex
+              pattern: ^2$
         seriesCol:
-          paths: [ "headers[1]" ]
-          pathTypes: [ string, number ]
-          steps: [ { op: plainField, maxChars: 80 } ]
-        unitCount: { lenOf: "preamble.unit" }
+          paths:
+            - headers[1]
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: plainField
+              maxChars: 80
+        unitCount:
+          lenOf: preamble.unit
         singleUid:
-          coalesceVars: [ uid0 ]
+          coalesceVars:
+            - uid0
           steps:
             - op: when
-              when: { var: uidCount, op: equals, value: "1" }
+              when:
+                var: uidCount
+                op: equals
+                value: "1"
               else: ""
         singleUnit:
-          coalesceVars: [ unit0 ]
+          coalesceVars:
+            - unit0
           steps:
             - op: when
-              when: { var: unitCount, op: equals, value: "1" }
+              when:
+                var: unitCount
+                op: equals
+                value: "1"
               else: ""
       emit:
         sections:
@@ -177,11 +290,18 @@ routes:
               emptyValue: ""
             itemVars:
               obsDate:
-                paths: [ "Time Period", "Date" ]
-                steps: [ { op: trim } ]
+                paths:
+                  - Time Period
+                  - Date
+                steps:
+                  - op: trim
               obsVal:
-                dynamicKeyPath: { base: ".", keyVar: seriesCol }
-                steps: [ { op: plainField, maxChars: 40 } ]
+                dynamicKeyPath:
+                  base: .
+                  keyVar: seriesCol
+                steps:
+                  - op: plainField
+                    maxChars: 40
             recordFields:
               date: "{obsDate}"
               value: "{obsVal}"
@@ -203,19 +323,25 @@ routes:
                 emptyValue: ""
               itemVars:
                 obsDate:
-                  paths: [ "Time Period", "Date" ]
-                  steps: [ { op: trim } ]
+                  paths:
+                    - Time Period
+                    - Date
+                  steps:
+                    - op: trim
               recordFields:
                 date: "{obsDate}"
               recordTypes:
                 _series:
                   type: map
                   inline: true
-                  path: "."
-                  excludeKeys: [ "Time Period", "Date" ]
+                  path: .
+                  excludeKeys:
+                    - Time Period
+                    - Date
                   maxItems: 6
-                  steps: [ { op: plainField, maxChars: 40 } ]
-
+                  steps:
+                    - op: plainField
+                      maxChars: 40
 htmlRoutes:
   - id: fed-h15-datadownload
     match:
@@ -225,7 +351,6 @@ htmlRoutes:
       pathPrefix: /releases/h15
     uses: legacy/fed_h15_html
     justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."
-
   - id: fed-h15-datadownload
     match:
       hosts:

@@ -3,7 +3,7 @@
 id: status-page-pack
 name: Status Page Pack
 category: developer
-description: "Extracts service status, components, and incidents from Instatus, Better Stack, Status.io, and Cachet public JSON endpoints and SSR HTML pages."
+description: Extracts service status, components, and incidents from Instatus, Better Stack, Status.io, and Cachet public JSON endpoints and SSR HTML pages.
 domains:
   - deno.instatus.com
   - status.instatus.com
@@ -14,57 +14,104 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://deno.instatus.com/"
-  - "https://deno.instatus.com/v2/components.json"
-  - "https://status.betterstack.com/"
-  - "https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7"
-  - "https://demo.cachethq.io/api/v1/components"
-
-# Was legacy/status_page_pack across both twin routes and platform_twins.go (DSL v2 batch 28).
-# Dispatches across Better Stack JSON:API, Cachet status summary, Status.io, Instatus, and Cachet
-# component/incident lists with shared 25-row cross-section caps via SectionSpec.limitVar.
+  - https://deno.instatus.com/
+  - https://deno.instatus.com/v2/components.json
+  - https://status.betterstack.com/
+  - https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7
+  - https://demo.cachethq.io/api/v1/components
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-        - { field: meta.responseCode, op: gte, num: 400 }
+        - field: meta.responseCode
+          op: gte
+          num: 400
     vars:
-      slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-
+      slugTitle:
+        template: "{requestUrl}"
+        steps:
+          - op: urlSlugTitle
   variants:
-    # 1. Better Stack JSON:API (`/index.json`)
     - when:
         condition:
           all:
-            - { field: data, fieldTypes: [ object ], op: truthy }
-            - { field: data.type, fieldTypes: [ string ], op: equals, value: status_page, ignoreCase: true }
+            - field: data
+              fieldTypes:
+                - object
+              op: truthy
+            - field: data.type
+              fieldTypes:
+                - string
+              op: equals
+              value: status_page
+              ignoreCase: true
       extract:
         guard:
           requireWhen:
-            - { field: data.attributes, fieldTypes: [ object ], op: truthy }
-          requireVars: [ company ]
+            - field: data.attributes
+              fieldTypes:
+                - object
+              op: truthy
+          requireVars:
+            - company
         collections:
           allValid:
             arrayPath: included
             filter:
               all:
-                - { field: attributes, fieldTypes: [ object ], op: truthy }
+                - field: attributes
+                  fieldTypes:
+                    - object
+                  op: truthy
                 - any:
                     - all:
-                        - { field: type, fieldTypes: [ string ], op: equals, value: status_page_resource, ignoreCase: true }
+                        - field: type
+                          fieldTypes:
+                            - string
+                          op: equals
+                          value: status_page_resource
+                          ignoreCase: true
                         - any:
-                            - { field: attributes.public_name, fieldTypes: [ number, bool ], op: exists }
-                            - { field: attributes.public_name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-                        - { field: attributes.public_name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+                            - field: attributes.public_name
+                              fieldTypes:
+                                - number
+                                - bool
+                              op: exists
+                            - field: attributes.public_name
+                              fieldTypes:
+                                - string
+                              op: matches
+                              value: "[^\\s\\x00-\\x1f\\x7f]"
+                        - field: attributes.public_name
+                          not: true
+                          op: matches
+                          value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
                     - all:
-                        - { field: type, fieldTypes: [ string ], op: equals, value: status_report, ignoreCase: true }
+                        - field: type
+                          fieldTypes:
+                            - string
+                          op: equals
+                          value: status_report
+                          ignoreCase: true
                         - any:
-                            - { field: attributes.title, fieldTypes: [ number, bool ], op: exists }
-                            - { field: attributes.title, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-                        - { field: attributes.title, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+                            - field: attributes.title
+                              fieldTypes:
+                                - number
+                                - bool
+                              op: exists
+                            - field: attributes.title
+                              fieldTypes:
+                                - string
+                              op: matches
+                              value: "[^\\s\\x00-\\x1f\\x7f]"
+                        - field: attributes.title
+                          not: true
+                          op: matches
+                          value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
           kept25:
             arrayPath: allValid
             limit: 25
@@ -72,52 +119,142 @@ dslV2:
             arrayPath: kept25
             filter:
               all:
-                - { field: type, fieldTypes: [ string ], op: equals, value: status_page_resource, ignoreCase: true }
+                - field: type
+                  fieldTypes:
+                    - string
+                  op: equals
+                  value: status_page_resource
+                  ignoreCase: true
           reports:
             arrayPath: kept25
             filter:
               all:
-                - { field: type, fieldTypes: [ string ], op: equals, value: status_report, ignoreCase: true }
+                - field: type
+                  fieldTypes:
+                    - string
+                  op: equals
+                  value: status_report
+                  ignoreCase: true
         vars:
-          company: { paths: [ data.attributes.company_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          aggState: { paths: [ data.attributes.aggregate_state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          updatedAt:
-            paths: [ data.attributes.updated_at ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
-          zeroLit: { literal: "0" }
-          rawTotal0: { lenOf: allValid }
-          rawTotal: { coalesceVars: [ rawTotal0, zeroLit ] }
-          resLen0: { lenOf: resources }
-          resLen: { coalesceVars: [ resLen0, zeroLit ] }
-          shownRes:
-            coalesceVars: [ resLen ]
+          company:
+            paths:
+              - data.attributes.company_name
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: math, fn: min, args: [ ".", "25" ] }
-              - { op: toInt, mode: truncate }
+              - op: plainField
+                maxChars: 200
+          aggState:
+            paths:
+              - data.attributes.aggregate_state
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          updatedAt:
+            paths:
+              - data.attributes.updated_at
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+                  onInvalid: empty
+          zeroLit:
+            literal: "0"
+          rawTotal0:
+            lenOf: allValid
+          rawTotal:
+            coalesceVars:
+              - rawTotal0
+              - zeroLit
+          resLen0:
+            lenOf: resources
+          resLen:
+            coalesceVars:
+              - resLen0
+              - zeroLit
+          shownRes:
+            coalesceVars:
+              - resLen
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+              - op: toInt
+                mode: truncate
           repBudget:
             literal: "25"
             steps:
-              - { op: math, fn: sub, args: [ ".", "{shownRes}" ] }
-              - { op: toInt, mode: truncate }
-          shownRows0: { lenOf: kept25 }
-          shownRows: { coalesceVars: [ shownRows0, zeroLit ] }
+              - op: math
+                fn: sub
+                args:
+                  - .
+                  - "{shownRes}"
+              - op: toInt
+                mode: truncate
+          shownRows0:
+            lenOf: kept25
+          shownRows:
+            coalesceVars:
+              - shownRows0
+              - zeroLit
           noRows:
-            coalesceVars: [ rawTotal ]
-            steps: [ { op: when, when: { op: equals, value: "0" }, then: "1", else: "" } ]
-          useFallbackRec: { template: "1", whenVars: [ noRows, aggState ] }
-          fbType: { template: "status_page", whenVars: [ useFallbackRec ] }
-          fbName: { template: "{company}", whenVars: [ useFallbackRec ] }
-          fbOne: { template: "1", whenVars: [ useFallbackRec ] }
-          finalTotal: { coalesceVars: [ fbOne, rawTotal ] }
-          finalRet: { coalesceVars: [ fbOne, shownRows ] }
+            coalesceVars:
+              - rawTotal
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "0"
+                then: "1"
+                else: ""
+          useFallbackRec:
+            template: "1"
+            whenVars:
+              - noRows
+              - aggState
+          fbType:
+            template: status_page
+            whenVars:
+              - useFallbackRec
+          fbName:
+            template: "{company}"
+            whenVars:
+              - useFallbackRec
+          fbOne:
+            template: "1"
+            whenVars:
+              - useFallbackRec
+          finalTotal:
+            coalesceVars:
+              - fbOne
+              - rawTotal
+          finalRet:
+            coalesceVars:
+              - fbOne
+              - shownRows
         emit:
           titleTemplate: "{company}"
           headingTemplate: "{company} Status"
           publishedTimeVar: updatedAt
           bullets:
-            - { label: Aggregate State, template: "{aggState}", whenVar: aggState }
-            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+            - label: Aggregate State
+              template: "{aggState}"
+              whenVar: aggState
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
           sections:
             - heading: Resources
               arrayPath: resources
@@ -125,21 +262,55 @@ dslV2:
               limitAfterRequire: true
               requireItemVar: rName
               itemVars:
-                rName: { paths: [ attributes.public_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                rStat: { paths: [ attributes.status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                rId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                rName:
+                  paths:
+                    - attributes.public_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                rStat:
+                  paths:
+                    - attributes.status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                rId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 rAvail:
-                  paths: [ attributes.availability ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - attributes.availability
+                  pathTypes:
+                    - number
+                    - string
                   steps:
                     - op: when
                       when:
                         all:
-                          - { op: gte, num: 0 }
-                          - { op: lte, num: 1 }
+                          - op: gte
+                            num: 0
+                          - op: lte
+                            num: 1
               columns:
-                - { header: Resource, template: "{rName}" }
-                - { header: Status, template: "{rStat}" }
+                - header: Resource
+                  template: "{rName}"
+                - header: Status
+                  template: "{rStat}"
               recordFields:
                 type: resource
                 name: "{rName}"
@@ -147,24 +318,63 @@ dslV2:
                 status: "{rStat}"
                 availability: "{rAvail}"
               recordTypes:
-                availability: { type: number }
+                availability:
+                  type: number
             - heading: Status Reports
               arrayPath: reports
               limitVar: repBudget
               limitAfterRequire: true
               requireItemVar: repTitle
               itemVars:
-                repTitle: { paths: [ attributes.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                repState: { paths: [ attributes.aggregate_state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                repId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                repTitle:
+                  paths:
+                    - attributes.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                repState:
+                  paths:
+                    - attributes.aggregate_state
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                repId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 repStarts:
-                  paths: [ attributes.starts_at ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+                  paths:
+                    - attributes.starts_at
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                        onInvalid: empty
               columns:
-                - { header: Report, template: "{repTitle}" }
-                - { header: State, template: "{repState}" }
-                - { header: Started, template: "{repStarts}" }
+                - header: Report
+                  template: "{repTitle}"
+                - header: State
+                  template: "{repState}"
+                - header: Started
+                  template: "{repStarts}"
               recordFields:
                 type: report
                 title: "{repTitle}"
@@ -179,87 +389,214 @@ dslV2:
             totalVar: finalTotal
             returnedVar: finalRet
             cursorMode: offset
-
-    # 2. Cachet `/api/v1/status` (`{ data: { status, message } }`)
     - when:
         condition:
           all:
-            - { field: data, fieldTypes: [ object ], op: truthy }
+            - field: data
+              fieldTypes:
+                - object
+              op: truthy
             - any:
-                - { field: data.status, fieldTypes: [ string, number, bool ], op: truthy }
-                - { field: data.message, fieldTypes: [ string, number, bool ], op: truthy }
+                - fields:
+                    - data.status
+                    - data.message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
       extract:
         guard:
-          requireVars: [ hasStatusOrMsg ]
+          requireVars:
+            - hasStatusOrMsg
         vars:
-          statusStr: { paths: [ data.status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          msgStr: { paths: [ data.message ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
-          hasStatusOrMsg: { coalesceVars: [ statusStr, msgStr ] }
-          defTitle: { literal: "Cachet Status" }
-          docTitle: { coalesceVars: [ slugTitle, defTitle ] }
+          statusStr:
+            paths:
+              - data.status
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          msgStr:
+            paths:
+              - data.message
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+          hasStatusOrMsg:
+            coalesceVars:
+              - statusStr
+              - msgStr
+          defTitle:
+            literal: Cachet Status
+          docTitle:
+            coalesceVars:
+              - slugTitle
+              - defTitle
         emit:
           titleTemplate: "{docTitle}"
           bullets:
-            - { label: Status, template: "{statusStr}", whenVar: statusStr }
-            - { label: Message, template: "{msgStr}", whenVar: msgStr }
+            - label: Status
+              template: "{statusStr}"
+              whenVar: statusStr
+            - label: Message
+              template: "{msgStr}"
+              whenVar: msgStr
           recordFields:
             type: status_summary
             status: "{statusStr}"
             message: "{msgStr}"
-
-    # 3. Status.io (`/1.0/status/{id}`)
     - when:
         condition:
           all:
-            - { field: result, fieldTypes: [ object ], op: truthy }
+            - field: result
+              fieldTypes:
+                - object
+              op: truthy
             - any:
-                - { field: result.status_overall, fieldTypes: [ object, array ], op: truthy }
-                - { field: result.status_overall, fieldTypes: [ string, number, bool ], op: exists }
+                - field: result.status_overall
+                  fieldTypes:
+                    - object
+                    - array
+                  op: truthy
+                - field: result.status_overall
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: exists
       extract:
         guard:
-          requireVars: [ hasStatusIoContent ]
+          requireVars:
+            - hasStatusIoContent
         collections:
           validComps:
             arrayPath: result.status
             filter:
               all:
                 - any:
-                    - { field: name, fieldTypes: [ number, bool ], op: exists }
-                    - { field: name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-                - { field: name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+                    - field: name
+                      fieldTypes:
+                        - number
+                        - bool
+                      op: exists
+                    - field: name
+                      fieldTypes:
+                        - string
+                      op: matches
+                      value: "[^\\s\\x00-\\x1f\\x7f]"
+                - field: name
+                  not: true
+                  op: matches
+                  value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
         vars:
-          overallStatus: { paths: [ result.status_overall.status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          updatedAt:
-            paths: [ result.status_overall.updated ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
-          rawCompsLen: { lenOf: result.status, pathTypes: [ array ] }
-          rawIncsLen: { lenOf: result.incidents, pathTypes: [ array ] }
-          hasComps: { coalesceVars: [ rawCompsLen ], steps: [ { op: when, when: { op: gte, num: 1 } } ] }
-          hasIncs: { coalesceVars: [ rawIncsLen ], steps: [ { op: when, when: { op: gte, num: 1 } } ] }
-          hasStatusIoContent: { coalesceVars: [ overallStatus, hasComps, hasIncs ] }
-          titleSlug: { template: "{slugTitle} Status", whenVars: [ slugTitle ] }
-          titleDef: { literal: "Status.io" }
-          docTitle: { coalesceVars: [ titleSlug, titleDef ] }
-          zeroLit: { literal: "0" }
-          validCompsLen0: { lenOf: validComps }
-          validCompsLen: { coalesceVars: [ validCompsLen0, zeroLit ] }
-          shownComps:
-            coalesceVars: [ validCompsLen ]
+          overallStatus:
+            paths:
+              - result.status_overall.status
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: math, fn: min, args: [ ".", "25" ] }
-              - { op: toInt, mode: truncate }
+              - op: plainField
+                maxChars: 64
+          updatedAt:
+            paths:
+              - result.status_overall.updated
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+                  onInvalid: empty
+          rawCompsLen:
+            lenOf: result.status
+            pathTypes:
+              - array
+          rawIncsLen:
+            lenOf: result.incidents
+            pathTypes:
+              - array
+          hasComps:
+            coalesceVars:
+              - rawCompsLen
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+          hasIncs:
+            coalesceVars:
+              - rawIncsLen
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+          hasStatusIoContent:
+            coalesceVars:
+              - overallStatus
+              - hasComps
+              - hasIncs
+          titleSlug:
+            template: "{slugTitle} Status"
+            whenVars:
+              - slugTitle
+          titleDef:
+            literal: Status.io
+          docTitle:
+            coalesceVars:
+              - titleSlug
+              - titleDef
+          zeroLit:
+            literal: "0"
+          validCompsLen0:
+            lenOf: validComps
+          validCompsLen:
+            coalesceVars:
+              - validCompsLen0
+              - zeroLit
+          shownComps:
+            coalesceVars:
+              - validCompsLen
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+              - op: toInt
+                mode: truncate
           incBudget:
             literal: "25"
             steps:
-              - { op: math, fn: sub, args: [ ".", "{shownComps}" ] }
-              - { op: toInt, mode: truncate }
+              - op: math
+                fn: sub
+                args:
+                  - .
+                  - "{shownComps}"
+              - op: toInt
+                mode: truncate
         emit:
           titleTemplate: "{docTitle}"
           publishedTimeVar: updatedAt
           bullets:
-            - { label: Overall Status, template: "{overallStatus}", whenVar: overallStatus }
-            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+            - label: Overall Status
+              template: "{overallStatus}"
+              whenVar: overallStatus
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
           sections:
             - heading: Components
               arrayPath: result.status
@@ -267,18 +604,54 @@ dslV2:
               limitAfterRequire: true
               requireItemVar: cName
               itemVars:
-                cName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                cStat: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                cId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                cCode:
-                  paths: [ status_code ]
-                  pathTypes: [ number, string ]
+                cName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: when, when: { op: gte, num: 0 } }
-                    - { op: toInt, mode: truncate }
+                    - op: plainField
+                      maxChars: 160
+                cStat:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cCode:
+                  paths:
+                    - status_code
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                    - op: toInt
+                      mode: truncate
               columns:
-                - { header: Component, template: "{cName}" }
-                - { header: Status, template: "{cStat}" }
+                - header: Component
+                  template: "{cName}"
+                - header: Status
+                  template: "{cStat}"
               recordFields:
                 type: component
                 name: "{cName}"
@@ -286,21 +659,49 @@ dslV2:
                 status: "{cStat}"
                 statusCode: "{cCode}"
               recordTypes:
-                statusCode: { type: int }
+                statusCode:
+                  type: int
             - heading: Incidents
               arrayPath: result.incidents
               limitVar: incBudget
               limitAfterRequire: true
               requireItemVar: iName
               itemVars:
-                iName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                iId: { paths: [ _id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                iName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                iId:
+                  paths:
+                    - _id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 iOpen:
-                  paths: [ datetime_open ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+                  paths:
+                    - datetime_open
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                        onInvalid: empty
               columns:
-                - { header: Incident, template: "{iName}" }
+                - header: Incident
+                  template: "{iName}"
               recordFields:
                 type: incident
                 name: "{iName}"
@@ -309,80 +710,198 @@ dslV2:
           pagination:
             totalFromCollection: true
             cursorMode: offset
-
-    # 4. Instatus (`/summary.json`, `/v2/components.json`, `/v2/incidents.json`)
     - when:
         condition:
           any:
-            - { field: page, fieldTypes: [ object ], op: truthy }
-            - { field: components, fieldTypes: [ array ], op: truthy }
-            - { field: incidents, fieldTypes: [ array ], op: truthy }
+            - field: page
+              fieldTypes:
+                - object
+              op: truthy
+            - fields:
+                - components
+                - incidents
+              fieldTypes:
+                - array
+              op: truthy
       extract:
         guard:
-          requireVars: [ docTitle, hasPageOrRecs ]
+          requireVars:
+            - docTitle
+            - hasPageOrRecs
         collections:
           validComps:
             arrayPath: components
             filter:
               all:
                 - any:
-                    - { field: name, fieldTypes: [ number, bool ], op: exists }
-                    - { field: name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-                - { field: name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+                    - field: name
+                      fieldTypes:
+                        - number
+                        - bool
+                      op: exists
+                    - field: name
+                      fieldTypes:
+                        - string
+                      op: matches
+                      value: "[^\\s\\x00-\\x1f\\x7f]"
+                - field: name
+                  not: true
+                  op: matches
+                  value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
           validIncs:
             arrayPath: incidents
             filter:
               all:
                 - any:
-                    - { field: name, fieldTypes: [ number, bool ], op: exists }
-                    - { field: name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-                - { field: name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+                    - field: name
+                      fieldTypes:
+                        - number
+                        - bool
+                      op: exists
+                    - field: name
+                      fieldTypes:
+                        - string
+                      op: matches
+                      value: "[^\\s\\x00-\\x1f\\x7f]"
+                - field: name
+                  not: true
+                  op: matches
+                  value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
         vars:
-          pageName: { paths: [ page.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          overallStatus: { paths: [ page.status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          docTitle: { coalesceVars: [ pageName, slugTitle ] }
-          zeroLit: { literal: "0" }
-          vcLen0: { lenOf: validComps }
-          vcLen: { coalesceVars: [ vcLen0, zeroLit ] }
-          viLen0: { lenOf: validIncs }
-          viLen: { coalesceVars: [ viLen0, zeroLit ] }
+          pageName:
+            paths:
+              - page.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          overallStatus:
+            paths:
+              - page.status
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          docTitle:
+            coalesceVars:
+              - pageName
+              - slugTitle
+          zeroLit:
+            literal: "0"
+          vcLen0:
+            lenOf: validComps
+          vcLen:
+            coalesceVars:
+              - vcLen0
+              - zeroLit
+          viLen0:
+            lenOf: validIncs
+          viLen:
+            coalesceVars:
+              - viLen0
+              - zeroLit
           rawTotal:
-            coalesceVars: [ vcLen ]
+            coalesceVars:
+              - vcLen
             steps:
-              - { op: math, fn: add, args: [ ".", "{viLen}" ] }
-              - { op: toInt, mode: truncate }
+              - op: math
+                fn: add
+                args:
+                  - .
+                  - "{viLen}"
+              - op: toInt
+                mode: truncate
           hasValidRows:
-            coalesceVars: [ rawTotal ]
-            steps: [ { op: when, when: { op: gte, num: 1 } } ]
-          hasPageOrRecs: { coalesceVars: [ pageName, hasValidRows ] }
-          shownComps:
-            coalesceVars: [ vcLen ]
+            coalesceVars:
+              - rawTotal
             steps:
-              - { op: math, fn: min, args: [ ".", "25" ] }
-              - { op: toInt, mode: truncate }
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+          hasPageOrRecs:
+            coalesceVars:
+              - pageName
+              - hasValidRows
+          shownComps:
+            coalesceVars:
+              - vcLen
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+              - op: toInt
+                mode: truncate
           incBudget:
             literal: "25"
             steps:
-              - { op: math, fn: sub, args: [ ".", "{shownComps}" ] }
-              - { op: toInt, mode: truncate }
+              - op: math
+                fn: sub
+                args:
+                  - .
+                  - "{shownComps}"
+              - op: toInt
+                mode: truncate
           shownRows:
-            coalesceVars: [ rawTotal ]
+            coalesceVars:
+              - rawTotal
             steps:
-              - { op: math, fn: min, args: [ ".", "25" ] }
-              - { op: toInt, mode: truncate }
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+              - op: toInt
+                mode: truncate
           noRows:
-            coalesceVars: [ rawTotal ]
-            steps: [ { op: when, when: { op: equals, value: "0" }, then: "1", else: "" } ]
-          useFallbackRec: { template: "1", whenVars: [ noRows, overallStatus ] }
-          fbType: { template: "status_summary", whenVars: [ useFallbackRec ] }
-          fbName: { template: "{docTitle}", whenVars: [ useFallbackRec ] }
-          fbOne: { template: "1", whenVars: [ useFallbackRec ] }
-          finalTotal: { coalesceVars: [ fbOne, rawTotal ] }
-          finalRet: { coalesceVars: [ fbOne, shownRows ] }
+            coalesceVars:
+              - rawTotal
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "0"
+                then: "1"
+                else: ""
+          useFallbackRec:
+            template: "1"
+            whenVars:
+              - noRows
+              - overallStatus
+          fbType:
+            template: status_summary
+            whenVars:
+              - useFallbackRec
+          fbName:
+            template: "{docTitle}"
+            whenVars:
+              - useFallbackRec
+          fbOne:
+            template: "1"
+            whenVars:
+              - useFallbackRec
+          finalTotal:
+            coalesceVars:
+              - fbOne
+              - rawTotal
+          finalRet:
+            coalesceVars:
+              - fbOne
+              - shownRows
         emit:
           titleTemplate: "{docTitle}"
           bullets:
-            - { label: Status, template: "{overallStatus}", whenVar: overallStatus }
+            - label: Status
+              template: "{overallStatus}"
+              whenVar: overallStatus
           sections:
             - heading: Components
               arrayPath: components
@@ -390,13 +909,51 @@ dslV2:
               limitAfterRequire: true
               requireItemVar: cName
               itemVars:
-                cName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                cStat: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                cId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                cDesc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                cName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                cStat:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cDesc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
               columns:
-                - { header: Component, template: "{cName}" }
-                - { header: Status, template: "{cStat}" }
+                - header: Component
+                  template: "{cName}"
+                - header: Status
+                  template: "{cStat}"
               recordFields:
                 type: component
                 name: "{cName}"
@@ -409,21 +966,85 @@ dslV2:
               limitAfterRequire: true
               requireItemVar: iName
               itemVars:
-                iName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                iStat: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                iImp: { paths: [ impact ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                iId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                iStart1: { paths: [ started ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                iStart2: { paths: [ createdAt ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                iStartRaw: { coalesceVars: [ iStart1, iStart2 ] }
+                iName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                iStat:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                iImp:
+                  paths:
+                    - impact
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                iId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                iStart1:
+                  paths:
+                    - started
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                iStart2:
+                  paths:
+                    - createdAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                iStartRaw:
+                  coalesceVars:
+                    - iStart1
+                    - iStart2
                 iStart:
-                  coalesceVars: [ iStartRaw ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+                  coalesceVars:
+                    - iStartRaw
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                        onInvalid: empty
               columns:
-                - { header: Incident, template: "{iName}" }
-                - { header: Status, template: "{iStat}" }
-                - { header: Impact, template: "{iImp}" }
-                - { header: Started, template: "{iStart}" }
+                - header: Incident
+                  template: "{iName}"
+                - header: Status
+                  template: "{iStat}"
+                - header: Impact
+                  template: "{iImp}"
+                - header: Started
+                  template: "{iStart}"
               recordFields:
                 type: incident
                 name: "{iName}"
@@ -439,12 +1060,11 @@ dslV2:
             totalVar: finalTotal
             returnedVar: finalRet
             cursorMode: offset
-
-    # 5. Cachet `/api/v1/components` or `/api/v1/incidents` (`{ meta, data: [...] }`)
     - when:
         condition:
           field: data
-          fieldTypes: [ array ]
+          fieldTypes:
+            - array
           op: lenGte
           num: 1
       extract:
@@ -454,39 +1074,94 @@ dslV2:
             filter:
               all:
                 - any:
-                    - { field: name, fieldTypes: [ number, bool ], op: exists }
-                    - { field: name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-                - { field: name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+                    - field: name
+                      fieldTypes:
+                        - number
+                        - bool
+                      op: exists
+                    - field: name
+                      fieldTypes:
+                        - string
+                      op: matches
+                      value: "[^\\s\\x00-\\x1f\\x7f]"
+                - field: name
+                  not: true
+                  op: matches
+                  value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
                 - any:
-                    - { field: human_status, op: exists }
-                    - { field: human_status, fieldTypes: [ string ], op: equals, value: "" }
-                    - { field: is_resolved, op: exists }
-                    - { field: is_resolved, fieldTypes: [ string ], op: equals, value: "" }
-                    - { field: status_name, op: exists }
-                    - { field: status_name, fieldTypes: [ string ], op: equals, value: "" }
+                    - fields:
+                        - human_status
+                        - is_resolved
+                        - status_name
+                      op: exists
+                    - fields:
+                        - human_status
+                        - is_resolved
+                        - status_name
+                      fieldTypes:
+                        - string
+                      op: equals
+                      value: ""
           incMarkers:
             arrayPath: kept
             filter:
               any:
-                - { field: human_status, op: exists }
-                - { field: human_status, fieldTypes: [ string ], op: equals, value: "" }
-                - { field: is_resolved, op: exists }
-                - { field: is_resolved, fieldTypes: [ string ], op: equals, value: "" }
+                - fields:
+                    - human_status
+                    - is_resolved
+                  op: exists
+                - fields:
+                    - human_status
+                    - is_resolved
+                  fieldTypes:
+                    - string
+                  op: equals
+                  value: ""
             limit: 1
         vars:
-          incLen: { lenOf: incMarkers }
+          incLen:
+            lenOf: incMarkers
           isIncList:
-            coalesceVars: [ incLen ]
-            steps: [ { op: when, when: { op: gte, num: 1 }, then: "1", else: "" } ]
-          defIncTitle: { template: "Status Incidents", whenVars: [ isIncList ] }
-          defCompTitle: { literal: "Status Components" }
-          docTitle: { coalesceVars: [ slugTitle, defIncTitle, defCompTitle ] }
-          secHeadInc: { template: "Incidents", whenVars: [ isIncList ] }
-          secHeadComp: { literal: "Components" }
-          secHead: { coalesceVars: [ secHeadInc, secHeadComp ] }
-          recTypeInc: { template: "incident", whenVars: [ isIncList ] }
-          recTypeComp: { literal: "component" }
-          recType: { coalesceVars: [ recTypeInc, recTypeComp ] }
+            coalesceVars:
+              - incLen
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+                then: "1"
+                else: ""
+          defIncTitle:
+            template: Status Incidents
+            whenVars:
+              - isIncList
+          defCompTitle:
+            literal: Status Components
+          docTitle:
+            coalesceVars:
+              - slugTitle
+              - defIncTitle
+              - defCompTitle
+          secHeadInc:
+            template: Incidents
+            whenVars:
+              - isIncList
+          secHeadComp:
+            literal: Components
+          secHead:
+            coalesceVars:
+              - secHeadInc
+              - secHeadComp
+          recTypeInc:
+            template: incident
+            whenVars:
+              - isIncList
+          recTypeComp:
+            literal: component
+          recType:
+            coalesceVars:
+              - recTypeInc
+              - recTypeComp
         emit:
           titleTemplate: "{docTitle}"
           sections:
@@ -497,63 +1172,136 @@ dslV2:
               requireItemVar: itemName
               failIfEmptyRows: true
               itemVars:
-                itemName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                itemId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-                stat1:
-                  paths: [ status_name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
-                stat2:
-                  paths: [ human_status ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
-                statLabel: { coalesceVars: [ stat1, stat2 ] }
-                upd1:
-                  paths: [ updated_at ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 96 } ]
-                upd2:
-                  paths: [ occurred_at ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 96 } ]
-                upd3:
-                  paths: [ created_at ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 96 } ]
-                updRaw: { coalesceVars: [ upd1, upd2, upd3 ] }
-                updIso:
-                  coalesceVars: [ updRaw ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
-                updOrd:
-                  coalesceVars: [ updRaw ]
+                itemName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: regex, mode: replace, pattern: '(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+', to: '${1} ' }
-                    - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-                    - { op: trim }
+                    - op: plainField
+                      maxChars: 200
+                itemId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                stat1:
+                  paths:
+                    - status_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                stat2:
+                  paths:
+                    - human_status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                statLabel:
+                  coalesceVars:
+                    - stat1
+                    - stat2
+                upd1:
+                  paths:
+                    - updated_at
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 96
+                upd2:
+                  paths:
+                    - occurred_at
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 96
+                upd3:
+                  paths:
+                    - created_at
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 96
+                updRaw:
+                  coalesceVars:
+                    - upd1
+                    - upd2
+                    - upd3
+                updIso:
+                  coalesceVars:
+                    - updRaw
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                        onInvalid: empty
+                updOrd:
+                  coalesceVars:
+                    - updRaw
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)\b(\d{1,2})(?:st|nd|rd|th)\s+
+                      to: "${1} "
+                    - op: regex
+                      mode: replace
+                      pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+                      to: ""
+                    - op: trim
                     - op: formatDate
                       date:
                         inputLayouts:
-                          - "2 January 2006, 15:04"
-                          - "2 January 2006, 3:04 PM"
-                          - "2 Jan 2006, 15:04"
-                          - "01-02-2006, 03:04 PM"
-                          - "1-2-2006, 3:04 PM"
-                          - "Mon Jan 2, 2006 3:04 pm"
-                          - "Mon Jan 02, 2006 3:04 pm"
-                          - "Mon Jan 2, 2006 3:04 PM"
-                          - "Jan 2, 2006 3:04 pm"
-                          - "Jan 2, 2006 3:04 PM"
-                          - "Jan 2, 2006"
-                          - "January 2, 2006"
-                          - "01/02/2006"
-                          - "1/2/2006"
+                          - 2 January 2006, 15:04
+                          - 2 January 2006, 3:04 PM
+                          - 2 Jan 2006, 15:04
+                          - 01-02-2006, 03:04 PM
+                          - 1-2-2006, 3:04 PM
+                          - Mon Jan 2, 2006 3:04 pm
+                          - Mon Jan 02, 2006 3:04 pm
+                          - Mon Jan 2, 2006 3:04 PM
+                          - Jan 2, 2006 3:04 pm
+                          - Jan 2, 2006 3:04 PM
+                          - Jan 2, 2006
+                          - January 2, 2006
+                          - 01/02/2006
+                          - 1/2/2006
                         output: rfc3339
                         onInvalid: empty
-                updFinal: { coalesceVars: [ updIso, updOrd ] }
+                updFinal:
+                  coalesceVars:
+                    - updIso
+                    - updOrd
               columns:
-                - { header: Name, template: "{itemName}" }
-                - { header: Status, template: "{statLabel}" }
-                - { header: Updated, template: "{updFinal}" }
+                - header: Name
+                  template: "{itemName}"
+                - header: Status
+                  template: "{statLabel}"
+                - header: Updated
+                  template: "{updFinal}"
               recordFields:
                 type: "{recType}"
                 name: "{itemName}"
@@ -563,7 +1311,6 @@ dslV2:
           pagination:
             totalFromCollection: true
             cursorMode: offset
-
 routes:
   - match:
       pathEquals:
@@ -578,7 +1325,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
   - match:
       exactSegments: true
       pathSegments:
@@ -592,10 +1338,9 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: status-page-pack
     match:
       exactSegments: false
     uses: legacy/status_page_pack_html
-    justification: "Scans 150 KiB probe for hosted status-platform fingerprints while explicitly deferring Atlassian Statuspage markers."
+    justification: Scans 150 KiB probe for hosted status-platform fingerprints while explicitly deferring Atlassian Statuspage markers.

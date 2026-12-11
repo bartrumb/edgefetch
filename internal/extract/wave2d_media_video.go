@@ -144,7 +144,3 @@ func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extrac
 	}
 	return sanitizePostFetchResultDeclHTML(out)
 }
-
-func wave2dContainsASCIIFold(haystack, needleLower string) bool {
-	return indexFoldASCIIExtract(haystack, needleLower) >= 0
-}

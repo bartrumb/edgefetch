@@ -3,7 +3,7 @@
 id: ecwid
 name: Ecwid Storefronts & REST API v3
 category: commerce-social
-description: "Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with clean HTML/JSON-LD storefront fallback when disabled."
+description: Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with clean HTML/JSON-LD storefront fallback when disabled.
 domains:
   - app.ecwid.com
   - www.ecwid.com
@@ -11,9 +11,8 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://mdemo.company.site/Black-Tank-p109736045"
+  - https://mdemo.company.site/Black-Tank-p109736045
 dsl: 2
-
 dslV2:
   defaults:
     source:
@@ -30,15 +29,29 @@ dslV2:
             arrayPath: items
             filter:
               all:
-                - { field: name, op: matches, value: "\\S" }
-                - { field: name, op: matches, value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$", not: true }
+                - field: name
+                  op: matches
+                  value: \S
+                - field: name
+                  op: matches
+                  value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$"
+                  not: true
                 - any:
-                    - { field: id, op: matches, value: "\\S" }
+                    - field: id
+                      op: matches
+                      value: \S
                     - all:
-                        - { field: sku, op: matches, value: "\\S" }
-                        - { field: sku, op: matches, value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$", not: true }
-                    - { field: price, op: exists }
-                    - { field: inStock, op: exists }
+                        - field: sku
+                          op: matches
+                          value: \S
+                        - field: sku
+                          op: matches
+                          value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$"
+                          not: true
+                    - fields:
+                        - price
+                        - inStock
+                      op: exists
           keptItems:
             arrayPath: validItems
             limit: 25
@@ -47,48 +60,81 @@ dslV2:
             template: "{host}"
             trim: true
           hostCatalogTitle:
-            whenVars: [hostStr]
+            whenVars:
+              - hostStr
             template: "{hostStr} — Ecwid Catalog"
           listTitle:
-            coalesceVars: [hostCatalogTitle]
-            default: "Ecwid Store Catalog"
+            coalesceVars:
+              - hostCatalogTitle
+            default: Ecwid Store Catalog
           rawLen:
             lenOf: items
           totInt:
-            paths: [total]
-            pathTypes: [number]
+            paths:
+              - total
+            pathTypes:
+              - number
             steps:
-              - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-              - { op: toInt, mode: truncate }
+              - op: regex
+                pattern: ^[0-9]+(?:\.[0-9]+)?$
+              - op: toInt
+                mode: truncate
           effTotal:
             template: "{rawLen}"
             steps:
-              - { op: math, fn: max, args: [".", "{totInt}"], decimals: 0 }
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{totInt}"
+                decimals: 0
           offInt:
-            paths: [offset]
-            pathTypes: [number]
+            paths:
+              - offset
+            pathTypes:
+              - number
             default: "0"
             steps:
-              - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-              - { op: toInt, mode: truncate }
+              - op: regex
+                pattern: ^[0-9]+(?:\.[0-9]+)?$
+              - op: toInt
+                mode: truncate
           keptLen:
             lenOf: keptItems
           endOff:
             template: "{offInt}"
             default: "0"
             steps:
-              - { op: math, fn: add, args: [".", "{keptLen}"], decimals: 0 }
+              - op: math
+                fn: add
+                args:
+                  - .
+                  - "{keptLen}"
+                decimals: 0
           nextCur:
             template: "{effTotal}"
             steps:
-              - { op: math, fn: sub, args: [".", "{endOff}"], decimals: 0 }
-              - { op: when, when: { op: gt, value: "0" }, then: "{endOff}", else: "" }
+              - op: math
+                fn: sub
+                args:
+                  - .
+                  - "{endOff}"
+                decimals: 0
+              - op: when
+                when:
+                  op: gt
+                  value: "0"
+                then: "{endOff}"
+                else: ""
           nextCurEsc:
             template: "{nextCur}"
             steps:
-              - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 120
           cursorFooter:
-            whenVars: [nextCurEsc]
+            whenVars:
+              - nextCurEsc
             template: "_Next cursor: `{nextCurEsc}`_"
             markdownFormatted: true
         emit:
@@ -103,213 +149,424 @@ dslV2:
               failIfEmptyRows: true
               limit: 25
               requireItemVar: pTitle
-              collectLinkVars: [img1, img2, img3, img4, mediaImgs]
+              collectLinkVars:
+                - img1
+                - img2
+                - img3
+                - img4
+                - mediaImgs
               itemVars:
                 pTitle:
-                  paths: [name]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 400
                 pId:
-                  paths: [id]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
                 pRawSku:
-                  paths: [sku]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - sku
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
                 pSku:
-                  paths: [sku]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - sku
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: when, when: { op: matches, value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$", not: true }, then: "{pRawSku}" }
+                    - op: when
+                      when:
+                        op: matches
+                        value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$"
+                        not: true
+                      then: "{pRawSku}"
                 pProdId:
-                  coalesceVars: [pId, pSku, pTitle]
+                  coalesceVars:
+                    - pId
+                    - pSku
+                    - pTitle
                 pHandle:
-                  coalesceVars: [pSku, pId]
+                  coalesceVars:
+                    - pSku
+                    - pId
                 pDirectGtin:
-                  paths: [gtin, upc, ean, gtin13, gtin12, gtin14, gtin8]
+                  paths:
+                    - gtin
+                    - upc
+                    - ean
+                    - gtin13
+                    - gtin12
+                    - gtin14
+                    - gtin8
                   each:
-                    paths: [_value]
-                    pathTypes: [string, number]
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
                     steps:
-                      - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-                      - { op: checkDigit, scheme: gtin }
+                      - op: plainField
+                        mode: escapeMarkdown
+                        maxChars: 64
+                      - op: checkDigit
+                        scheme: gtin
                   limit: 1
                 pAttrGtin:
-                  paths: [attributes]
+                  paths:
+                    - attributes
                   eachVars:
                     k:
-                      paths: [type, name]
-                      pathTypes: [string]
+                      paths:
+                        - type
+                        - name
+                      pathTypes:
+                        - string
                       steps:
-                        - { op: trim }
-                        - { op: case, case: upper }
-                        - { op: regex, pattern: "^(?:UPC|EAN|GTIN)$" }
+                        - op: trim
+                        - op: case
+                          case: upper
+                        - op: regex
+                          pattern: ^(?:UPC|EAN|GTIN)$
                     g:
-                      paths: [value]
-                      pathTypes: [string, number]
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
                       steps:
-                        - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-                        - { op: checkDigit, scheme: gtin }
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 64
+                        - op: checkDigit
+                          scheme: gtin
                   each:
-                    whenVars: [k, g]
+                    whenVars:
+                      - k
+                      - g
                     template: "{g}"
                   limit: 1
                 pGtin:
-                  coalesceVars: [pDirectGtin, pAttrGtin]
+                  coalesceVars:
+                    - pDirectGtin
+                    - pAttrGtin
                 pPrice2f:
-                  paths: [price]
-                  pathTypes: [number]
+                  paths:
+                    - price
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: math, fn: add, args: ["."], decimals: 2 }
-                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                    - op: regex
+                      pattern: ^[0-9]+\.[0-9]{2}$
                 pCmp2f:
-                  paths: [compareToPrice]
-                  pathTypes: [number]
+                  paths:
+                    - compareToPrice
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: math, fn: add, args: ["."], decimals: 2 }
-                    - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                    - op: regex
+                      pattern: ^(?:0\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\.[0-9]{2})$
                 pCur:
-                  paths: [currency, currencyCode, priceCurrency]
-                  pathTypes: [string]
+                  paths:
+                    - currency
+                    - currencyCode
+                    - priceCurrency
+                  pathTypes:
+                    - string
                   trim: true
                   steps:
-                    - { op: trim }
-                    - { op: case, case: upper }
-                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                    - op: trim
+                    - op: case
+                      case: upper
+                    - op: regex
+                      pattern: ^[A-Z]{3}$
                 pQty:
-                  paths: [quantity]
-                  pathTypes: [number]
+                  paths:
+                    - quantity
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-                    - { op: toInt, mode: truncate }
+                    - op: regex
+                      pattern: ^[0-9]+(?:\.[0-9]+)?$
+                    - op: toInt
+                      mode: truncate
                 pInStock:
-                  paths: [inStock]
-                  pathTypes: [bool]
+                  paths:
+                    - inStock
+                  pathTypes:
+                    - bool
                 pUnlTrue:
-                  paths: [unlimited]
-                  pathTypes: [bool]
+                  paths:
+                    - unlimited
+                  pathTypes:
+                    - bool
                   steps:
-                    - { op: when, when: { op: equals, value: "true" }, then: "true", else: "" }
+                    - op: when
+                      when:
+                        op: equals
+                        value: "true"
+                      then: "true"
+                      else: ""
                 pQtyAv:
-                  whenVars: [pQty]
+                  whenVars:
+                    - pQty
                   template: "{pQty}"
                   steps:
-                    - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+                    - op: when
+                      when:
+                        op: gt
+                        value: "0"
+                      then: "true"
+                      else: "false"
                 pAvail:
-                  coalesceVars: [pInStock, pUnlTrue, pQtyAv]
+                  coalesceVars:
+                    - pInStock
+                    - pUnlTrue
+                    - pQtyAv
                 img1:
-                  paths: [imageUrl]
-                  pathTypes: [string]
-                  steps: [{ op: resolveUrl }]
+                  paths:
+                    - imageUrl
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
                 img2:
-                  paths: [hdThumbnailUrl]
-                  pathTypes: [string]
-                  steps: [{ op: resolveUrl }]
+                  paths:
+                    - hdThumbnailUrl
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
                 img3:
-                  paths: [thumbnailUrl]
-                  pathTypes: [string]
-                  steps: [{ op: resolveUrl }]
+                  paths:
+                    - thumbnailUrl
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
                 img4:
-                  paths: [originalImageUrl]
-                  pathTypes: [string]
-                  steps: [{ op: resolveUrl }]
+                  paths:
+                    - originalImageUrl
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
                 mediaImgs:
-                  paths: [media.images]
+                  paths:
+                    - media.images
                   each:
-                    paths: [imageOriginalUrl, image1500pxUrl, image800pxUrl, image400pxUrl]
+                    paths:
+                      - imageOriginalUrl
+                      - image1500pxUrl
+                      - image800pxUrl
+                      - image400pxUrl
                     each:
-                      paths: [_value]
-                      pathTypes: [string]
-                      steps: [{ op: resolveUrl }]
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: resolveUrl
                     limit: 1
                   dedupe: {}
-                  join: "\n"
+                  join: |+
+                    
                 pImgsJoined:
                   steps:
-                    - { op: joinNonEmpty, values: ["{img1}", "{img2}", "{img3}", "{img4}", "{mediaImgs}"], sep: "\n" }
-                    - { op: regex, pattern: "[^\\n]+", mode: findAll, dedupe: true }
-                    - { op: join, sep: "\n" }
+                    - op: joinNonEmpty
+                      values:
+                        - "{img1}"
+                        - "{img2}"
+                        - "{img3}"
+                        - "{img4}"
+                        - "{mediaImgs}"
+                      sep: |+
+                        
+                    - op: regex
+                      pattern: "[^\\n]+"
+                      mode: findAll
+                      dedupe: true
+                    - op: join
+                      sep: |+
+                        
                 pFirstImg:
                   template: "{pImgsJoined}"
                   steps:
-                    - { op: regex, pattern: "^[^\\n]+", mode: capture }
+                    - op: regex
+                      pattern: ^[^\n]+
+                      mode: capture
                 pResUrl:
-                  paths: [url]
-                  pathTypes: [string]
-                  steps: [{ op: resolveUrl }]
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
                 pUrl:
-                  coalesceVars: [pResUrl]
+                  coalesceVars:
+                    - pResUrl
                   fallbackTemplate: "{requestUrl}"
                 pCell:
                   template: "[{pTitle}]({pUrl})"
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 240
                 pDescHtml:
-                  paths: [description]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: regex, pattern: "<" }
-                    - { op: htmlToMd }
+                    - op: regex
+                      pattern: <
+                    - op: htmlToMd
                 pDescPlain:
-                  paths: [description]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 4000
                 pDescMd:
-                  coalesceVars: [pDescHtml, pDescPlain]
+                  coalesceVars:
+                    - pDescHtml
+                    - pDescPlain
                 pDescRec:
                   template: "{pDescMd}"
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 600
                 c0Sku:
-                  paths: [combinations.0.sku]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - combinations.0.sku
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
                 rowSku:
-                  coalesceVars: [c0Sku, pSku]
+                  coalesceVars:
+                    - c0Sku
+                    - pSku
                 rowSkuCell:
-                  whenVars: [rowSku]
+                  whenVars:
+                    - rowSku
                   template: "`{rowSku}`"
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 240
                 c0P2f:
-                  paths: [combinations.0.price]
-                  pathTypes: [number]
+                  paths:
+                    - combinations.0.price
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: math, fn: add, args: ["."], decimals: 2 }
-                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                    - op: regex
+                      pattern: ^[0-9]+\.[0-9]{2}$
                 rowP2f:
-                  coalesceVars: [c0P2f, pPrice2f]
+                  coalesceVars:
+                    - c0P2f
+                    - pPrice2f
                 rowPriceDisp:
-                  whenVars: [rowP2f]
+                  whenVars:
+                    - rowP2f
                   steps:
-                    - { op: joinNonEmpty, values: ["{pCur}", "{rowP2f}"], sep: " " }
+                    - op: joinNonEmpty
+                      values:
+                        - "{pCur}"
+                        - "{rowP2f}"
+                      sep: " "
                 c0InStock:
-                  paths: [combinations.0.inStock]
-                  pathTypes: [bool]
+                  paths:
+                    - combinations.0.inStock
+                  pathTypes:
+                    - bool
                 c0Qty:
-                  paths: [combinations.0.quantity]
-                  pathTypes: [number]
+                  paths:
+                    - combinations.0.quantity
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-                    - { op: toInt, mode: truncate }
+                    - op: regex
+                      pattern: ^[0-9]+(?:\.[0-9]+)?$
+                    - op: toInt
+                      mode: truncate
                 c0QtyAv:
-                  whenVars: [c0Qty]
+                  whenVars:
+                    - c0Qty
                   template: "{c0Qty}"
                   steps:
-                    - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+                    - op: when
+                      when:
+                        op: gt
+                        value: "0"
+                      then: "true"
+                      else: "false"
                 rowAv:
-                  coalesceVars: [c0InStock, pAvail, c0QtyAv]
+                  coalesceVars:
+                    - c0InStock
+                    - pAvail
+                    - c0QtyAv
                 rowAvLabel:
-                  whenVars: [rowAv]
+                  whenVars:
+                    - rowAv
                   template: "{rowAv}"
                   steps:
-                    - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+                    - op: when
+                      when:
+                        op: equals
+                        value: "true"
+                      then: In Stock
+                      else: Out of Stock
               columns:
                 - header: Product
                   template: "{pCell}"
@@ -320,19 +577,55 @@ dslV2:
                 - header: Availability
                   template: "{rowAvLabel}"
               recordTypes:
-                platform: { type: string, template: ecwid, defaultEmpty: true }
-                origin: { type: string, template: "{origin}", defaultEmpty: true }
-                productId: { type: string, template: "{pProdId}", defaultEmpty: true }
-                handle: { type: string, template: "{pHandle}", defaultEmpty: true }
-                url: { type: string, template: "{pUrl}", defaultEmpty: true }
-                title: { type: string, template: "{pTitle}", defaultEmpty: true }
-                vendor: { type: string, keepEmpty: true }
-                productType: { type: string, keepEmpty: true }
-                tags: { type: array, keepEmpty: true }
-                publishedAt: { type: string, keepEmpty: true }
-                updatedAt: { type: string, keepEmpty: true }
-                descriptionText: { type: string, template: "{pDescRec}", omitEmpty: true }
-                images: { type: array, template: "{pImgsJoined}", sep: "\n", keepEmpty: true }
+                platform:
+                  type: string
+                  template: ecwid
+                  defaultEmpty: true
+                origin:
+                  type: string
+                  template: "{origin}"
+                  defaultEmpty: true
+                productId:
+                  type: string
+                  template: "{pProdId}"
+                  defaultEmpty: true
+                handle:
+                  type: string
+                  template: "{pHandle}"
+                  defaultEmpty: true
+                url:
+                  type: string
+                  template: "{pUrl}"
+                  defaultEmpty: true
+                title:
+                  type: string
+                  template: "{pTitle}"
+                  defaultEmpty: true
+                vendor:
+                  type: string
+                  keepEmpty: true
+                productType:
+                  type: string
+                  keepEmpty: true
+                tags:
+                  type: array
+                  keepEmpty: true
+                publishedAt:
+                  type: string
+                  keepEmpty: true
+                updatedAt:
+                  type: string
+                  keepEmpty: true
+                descriptionText:
+                  type: string
+                  template: "{pDescRec}"
+                  omitEmpty: true
+                images:
+                  type: array
+                  template: "{pImgsJoined}"
+                  sep: |+
+                    
+                  keepEmpty: true
                 options:
                   type: objects
                   path: options
@@ -340,114 +633,249 @@ dslV2:
                   keepEmpty: true
                   itemVars:
                     oName:
-                      paths: [name]
-                      pathTypes: [string, number, bool]
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
                       steps:
-                        - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 120
                     oVals:
-                      paths: [choices]
+                      paths:
+                        - choices
                       each:
-                        paths: [text]
-                        pathTypes: [string, number, bool]
+                        paths:
+                          - text
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
                         steps:
-                          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
-                      join: "\n"
+                          - op: plainField
+                            mode: escapeMarkdown
+                            maxChars: 120
+                      join: |+
+                        
                   fields:
-                    name: { type: string, template: "{oName}", defaultEmpty: true }
-                    values: { type: array, template: "{oVals}", sep: "\n", keepEmpty: true }
+                    name:
+                      type: string
+                      template: "{oName}"
+                      defaultEmpty: true
+                    values:
+                      type: array
+                      template: "{oVals}"
+                      sep: |+
+                        
+                      keepEmpty: true
                 variants:
                   type: objects
-                  paths: [combinations, .]
+                  paths:
+                    - combinations
+                    - .
                   maxItems: 25
                   defaultEmpty: true
                   itemVars:
                     isProdFallback:
                       steps:
-                        - { op: when, when: { any: [{ field: name, op: exists }, { field: combinations, op: exists }] }, then: "1", else: "" }
+                        - op: when
+                          when:
+                            any:
+                              - fields:
+                                  - name
+                                  - combinations
+                                op: exists
+                          then: "1"
+                          else: ""
                     cId:
-                      paths: [id]
-                      pathTypes: [string, number, bool]
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
                       steps:
-                        - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 120
                     cRawSku:
-                      paths: [sku]
-                      pathTypes: [string, number, bool]
+                      paths:
+                        - sku
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
                       steps:
-                        - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 120
                     cSku:
                       steps:
-                        - { op: when, when: { var: isProdFallback, op: truthy }, then: "{pSku}", else: "{cRawSku}" }
+                        - op: when
+                          when:
+                            var: isProdFallback
+                            op: truthy
+                          then: "{pSku}"
+                          else: "{cRawSku}"
                     effSku:
-                      coalesceVars: [cSku, pSku]
+                      coalesceVars:
+                        - cSku
+                        - pSku
                     vId:
-                      coalesceVars: [cId, effSku]
+                      coalesceVars:
+                        - cId
+                        - effSku
                       default: default
                     cGtin:
-                      paths: [gtin]
-                      pathTypes: [string, number]
+                      paths:
+                        - gtin
+                      pathTypes:
+                        - string
+                        - number
                       steps:
-                        - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-                        - { op: checkDigit, scheme: gtin }
+                        - op: plainField
+                          mode: escapeMarkdown
+                          maxChars: 64
+                        - op: checkDigit
+                          scheme: gtin
                     effGtin:
-                      coalesceVars: [cGtin, pGtin]
+                      coalesceVars:
+                        - cGtin
+                        - pGtin
                     optSlash:
-                      paths: [options]
+                      paths:
+                        - options
                       each:
-                        paths: [value]
-                        pathTypes: [string, number, bool]
+                        paths:
+                          - value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
                         steps:
-                          - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
+                          - op: plainField
+                            mode: escapeMarkdown
+                            maxChars: 80
                       join: " / "
                     optLines:
-                      paths: [options]
+                      paths:
+                        - options
                       each:
-                        paths: [value]
-                        pathTypes: [string, number, bool]
+                        paths:
+                          - value
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
                         steps:
-                          - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
-                      join: "\n"
+                          - op: plainField
+                            mode: escapeMarkdown
+                            maxChars: 80
+                      join: |+
+                        
                     vTitle:
-                      coalesceVars: [optSlash, pTitle]
+                      coalesceVars:
+                        - optSlash
+                        - pTitle
                     cP2f:
-                      paths: [price]
-                      pathTypes: [number]
+                      paths:
+                        - price
+                      pathTypes:
+                        - number
                       steps:
-                        - { op: math, fn: add, args: ["."], decimals: 2 }
-                        - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                        - op: math
+                          fn: add
+                          args:
+                            - .
+                          decimals: 2
+                        - op: regex
+                          pattern: ^[0-9]+\.[0-9]{2}$
                     effP2f:
-                      coalesceVars: [cP2f, pPrice2f]
+                      coalesceVars:
+                        - cP2f
+                        - pPrice2f
                     cQty:
-                      paths: [quantity]
-                      pathTypes: [number]
+                      paths:
+                        - quantity
+                      pathTypes:
+                        - number
                       steps:
-                        - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-                        - { op: toInt, mode: truncate }
+                        - op: regex
+                          pattern: ^[0-9]+(?:\.[0-9]+)?$
+                        - op: toInt
+                          mode: truncate
                     cInStock:
-                      paths: [inStock]
-                      pathTypes: [bool]
+                      paths:
+                        - inStock
+                      pathTypes:
+                        - bool
                     cQtyAv:
-                      whenVars: [cQty]
+                      whenVars:
+                        - cQty
                       template: "{cQty}"
                       steps:
-                        - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+                        - op: when
+                          when:
+                            op: gt
+                            value: "0"
+                          then: "true"
+                          else: "false"
                   fields:
-                    variantId: { type: string, template: "{vId}", defaultEmpty: true }
-                    sku: { type: string, template: "{effSku}", keepEmpty: true }
-                    barcode: { type: string, template: "{effGtin}" }
-                    title: { type: string, template: "{vTitle}", keepEmpty: true }
-                    options: { type: array, template: "{optLines}", sep: "\n", defaultEmpty: true }
-                    price: { type: number, template: "{effP2f}", keepEmpty: true }
-                    compareAt: { type: number, template: "{pCmp2f}", keepEmpty: true }
-                    currency: { type: string, template: "{pCur}", keepEmpty: true }
+                    variantId:
+                      type: string
+                      template: "{vId}"
+                      defaultEmpty: true
+                    sku:
+                      type: string
+                      template: "{effSku}"
+                      keepEmpty: true
+                    barcode:
+                      type: string
+                      template: "{effGtin}"
+                    title:
+                      type: string
+                      template: "{vTitle}"
+                      keepEmpty: true
+                    options:
+                      type: array
+                      template: "{optLines}"
+                      sep: |+
+                        
+                      defaultEmpty: true
+                    price:
+                      type: number
+                      template: "{effP2f}"
+                      keepEmpty: true
+                    compareAt:
+                      type: number
+                      template: "{pCmp2f}"
+                      keepEmpty: true
+                    currency:
+                      type: string
+                      template: "{pCur}"
+                      keepEmpty: true
                     available:
                       type: bool
                       template: "{cInStock}\t{pAvail}\t{cQtyAv}"
                       steps:
-                        - { op: regex, pattern: "(true|false)", mode: capture, group: 1 }
+                        - op: regex
+                          pattern: (true|false)
+                          mode: capture
+                          group: 1
                       keepEmpty: true
-                    inventoryQuantity: { type: int, template: "{cQty}" }
-                    grams: { type: number, keepEmpty: true }
-                    image: { type: string, template: "{pFirstImg}", firstOnly: true, keepEmpty: true }
+                    inventoryQuantity:
+                      type: int
+                      template: "{cQty}"
+                    grams:
+                      type: number
+                      keepEmpty: true
+                    image:
+                      type: string
+                      template: "{pFirstImg}"
+                      firstOnly: true
+                      keepEmpty: true
             - textVar: cursorFooter
               whenVar: cursorFooter
           pagination:
@@ -456,232 +884,469 @@ dslV2:
             nextCursorVar: nextCur
   fallback:
     guard:
-      requireVars: [prodTitle, shapeOk]
+      requireVars:
+        - prodTitle
+        - shapeOk
       rejectWhen:
-        - { field: items, op: exists }
-        - { field: name, op: matches, value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$" }
+        - field: items
+          op: exists
+        - field: name
+          op: matches
+          value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$"
     vars:
       prodTitle:
-        paths: [name]
-        pathTypes: [string, number, bool]
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 400
       pId:
-        paths: [id]
-        pathTypes: [string, number, bool]
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 120
       pRawSku:
-        paths: [sku]
-        pathTypes: [string, number, bool]
+        paths:
+          - sku
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 120
       pSku:
-        paths: [sku]
-        pathTypes: [string, number, bool]
+        paths:
+          - sku
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { op: matches, value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$", not: true }, then: "{pRawSku}" }
+          - op: when
+            when:
+              op: matches
+              value: "# var |#=|\\{\\{|\\}\\}|\\$\\{|<%|%>|^\\s*#.{3,}#\\s*$"
+              not: true
+            then: "{pRawSku}"
       hasPriceOrStock:
         steps:
-          - { op: when, when: { any: [{ field: price, op: exists }, { field: inStock, op: exists }] }, then: "1", else: "" }
+          - op: when
+            when:
+              any:
+                - fields:
+                    - price
+                    - inStock
+                  op: exists
+            then: "1"
+            else: ""
       shapeOk:
-        coalesceVars: [pId, pSku, hasPriceOrStock]
+        coalesceVars:
+          - pId
+          - pSku
+          - hasPriceOrStock
       pProdId:
-        coalesceVars: [pId, pSku, prodTitle]
+        coalesceVars:
+          - pId
+          - pSku
+          - prodTitle
       pHandle:
-        coalesceVars: [pSku, pId]
+        coalesceVars:
+          - pSku
+          - pId
       pDirectGtin:
-        paths: [gtin, upc, ean, gtin13, gtin12, gtin14, gtin8]
+        paths:
+          - gtin
+          - upc
+          - ean
+          - gtin13
+          - gtin12
+          - gtin14
+          - gtin8
         each:
-          paths: [_value]
-          pathTypes: [string, number]
+          paths:
+            - _value
+          pathTypes:
+            - string
+            - number
           steps:
-            - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-            - { op: checkDigit, scheme: gtin }
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 64
+            - op: checkDigit
+              scheme: gtin
         limit: 1
       pAttrGtin:
-        paths: [attributes]
+        paths:
+          - attributes
         eachVars:
           k:
-            paths: [type, name]
-            pathTypes: [string]
+            paths:
+              - type
+              - name
+            pathTypes:
+              - string
             steps:
-              - { op: trim }
-              - { op: case, case: upper }
-              - { op: regex, pattern: "^(?:UPC|EAN|GTIN)$" }
+              - op: trim
+              - op: case
+                case: upper
+              - op: regex
+                pattern: ^(?:UPC|EAN|GTIN)$
           g:
-            paths: [value]
-            pathTypes: [string, number]
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
             steps:
-              - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-              - { op: checkDigit, scheme: gtin }
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 64
+              - op: checkDigit
+                scheme: gtin
         each:
-          whenVars: [k, g]
+          whenVars:
+            - k
+            - g
           template: "{g}"
         limit: 1
       pGtin:
-        coalesceVars: [pDirectGtin, pAttrGtin]
+        coalesceVars:
+          - pDirectGtin
+          - pAttrGtin
       pPrice2f:
-        paths: [price]
-        pathTypes: [number]
+        paths:
+          - price
+        pathTypes:
+          - number
         steps:
-          - { op: math, fn: add, args: ["."], decimals: 2 }
-          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+          - op: math
+            fn: add
+            args:
+              - .
+            decimals: 2
+          - op: regex
+            pattern: ^[0-9]+\.[0-9]{2}$
       pCmp2f:
-        paths: [compareToPrice]
-        pathTypes: [number]
+        paths:
+          - compareToPrice
+        pathTypes:
+          - number
         steps:
-          - { op: math, fn: add, args: ["."], decimals: 2 }
-          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+          - op: math
+            fn: add
+            args:
+              - .
+            decimals: 2
+          - op: regex
+            pattern: ^(?:0\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\.[0-9]{2})$
       pCur:
-        paths: [currency, currencyCode, priceCurrency]
-        pathTypes: [string]
+        paths:
+          - currency
+          - currencyCode
+          - priceCurrency
+        pathTypes:
+          - string
         trim: true
         steps:
-          - { op: trim }
-          - { op: case, case: upper }
-          - { op: regex, pattern: "^[A-Z]{3}$" }
+          - op: trim
+          - op: case
+            case: upper
+          - op: regex
+            pattern: ^[A-Z]{3}$
       pQty:
-        paths: [quantity]
-        pathTypes: [number]
+        paths:
+          - quantity
+        pathTypes:
+          - number
         steps:
-          - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-          - { op: toInt, mode: truncate }
+          - op: regex
+            pattern: ^[0-9]+(?:\.[0-9]+)?$
+          - op: toInt
+            mode: truncate
       pInStock:
-        paths: [inStock]
-        pathTypes: [bool]
+        paths:
+          - inStock
+        pathTypes:
+          - bool
       pUnlTrue:
-        paths: [unlimited]
-        pathTypes: [bool]
+        paths:
+          - unlimited
+        pathTypes:
+          - bool
         steps:
-          - { op: when, when: { op: equals, value: "true" }, then: "true", else: "" }
+          - op: when
+            when:
+              op: equals
+              value: "true"
+            then: "true"
+            else: ""
       pQtyAv:
-        whenVars: [pQty]
+        whenVars:
+          - pQty
         template: "{pQty}"
         steps:
-          - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+          - op: when
+            when:
+              op: gt
+              value: "0"
+            then: "true"
+            else: "false"
       pAvail:
-        coalesceVars: [pInStock, pUnlTrue, pQtyAv]
+        coalesceVars:
+          - pInStock
+          - pUnlTrue
+          - pQtyAv
       img1:
-        paths: [imageUrl]
-        pathTypes: [string]
-        steps: [{ op: resolveUrl }]
+        paths:
+          - imageUrl
+        pathTypes:
+          - string
+        steps:
+          - op: resolveUrl
       img2:
-        paths: [hdThumbnailUrl]
-        pathTypes: [string]
-        steps: [{ op: resolveUrl }]
+        paths:
+          - hdThumbnailUrl
+        pathTypes:
+          - string
+        steps:
+          - op: resolveUrl
       img3:
-        paths: [thumbnailUrl]
-        pathTypes: [string]
-        steps: [{ op: resolveUrl }]
+        paths:
+          - thumbnailUrl
+        pathTypes:
+          - string
+        steps:
+          - op: resolveUrl
       img4:
-        paths: [originalImageUrl]
-        pathTypes: [string]
-        steps: [{ op: resolveUrl }]
+        paths:
+          - originalImageUrl
+        pathTypes:
+          - string
+        steps:
+          - op: resolveUrl
       mediaImgs:
-        paths: [media.images]
+        paths:
+          - media.images
         each:
-          paths: [imageOriginalUrl, image1500pxUrl, image800pxUrl, image400pxUrl]
+          paths:
+            - imageOriginalUrl
+            - image1500pxUrl
+            - image800pxUrl
+            - image400pxUrl
           each:
-            paths: [_value]
-            pathTypes: [string]
-            steps: [{ op: resolveUrl }]
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: resolveUrl
           limit: 1
         dedupe: {}
-        join: "\n"
+        join: |+
+          
       imgsJoined:
         steps:
-          - { op: joinNonEmpty, values: ["{img1}", "{img2}", "{img3}", "{img4}", "{mediaImgs}"], sep: "\n" }
-          - { op: regex, pattern: "[^\\n]+", mode: findAll, dedupe: true }
-          - { op: join, sep: "\n" }
+          - op: joinNonEmpty
+            values:
+              - "{img1}"
+              - "{img2}"
+              - "{img3}"
+              - "{img4}"
+              - "{mediaImgs}"
+            sep: |+
+              
+          - op: regex
+            pattern: "[^\\n]+"
+            mode: findAll
+            dedupe: true
+          - op: join
+            sep: |+
+              
       firstImg:
         template: "{imgsJoined}"
         steps:
-          - { op: regex, pattern: "^[^\\n]+", mode: capture }
+          - op: regex
+            pattern: ^[^\n]+
+            mode: capture
       pResUrl:
-        paths: [url]
-        pathTypes: [string]
-        steps: [{ op: resolveUrl }]
+        paths:
+          - url
+        pathTypes:
+          - string
+        steps:
+          - op: resolveUrl
       pUrl:
-        coalesceVars: [pResUrl]
+        coalesceVars:
+          - pResUrl
         fallbackTemplate: "{requestUrl}"
       descHtml:
-        paths: [description]
-        pathTypes: [string, number, bool]
+        paths:
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: regex, pattern: "<" }
-          - { op: htmlToMd }
+          - op: regex
+            pattern: <
+          - op: htmlToMd
       descPlain:
-        paths: [description]
-        pathTypes: [string, number, bool]
+        paths:
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 4000
       descMd:
-        coalesceVars: [descHtml, descPlain]
+        coalesceVars:
+          - descHtml
+          - descPlain
       descMeta:
         template: "{descMd}"
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 260
       descRec:
         template: "{descMd}"
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 600
       c0Sku:
-        paths: [combinations.0.sku]
-        pathTypes: [string, number, bool]
+        paths:
+          - combinations.0.sku
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 120
       v0Sku:
-        coalesceVars: [c0Sku, pSku]
+        coalesceVars:
+          - c0Sku
+          - pSku
       c0Gtin:
-        paths: [combinations.0.gtin]
-        pathTypes: [string, number]
+        paths:
+          - combinations.0.gtin
+        pathTypes:
+          - string
+          - number
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-          - { op: checkDigit, scheme: gtin }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 64
+          - op: checkDigit
+            scheme: gtin
       v0Gtin:
-        coalesceVars: [c0Gtin, pGtin]
+        coalesceVars:
+          - c0Gtin
+          - pGtin
       c0P2f:
-        paths: [combinations.0.price]
-        pathTypes: [number]
+        paths:
+          - combinations.0.price
+        pathTypes:
+          - number
         steps:
-          - { op: math, fn: add, args: ["."], decimals: 2 }
-          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+          - op: math
+            fn: add
+            args:
+              - .
+            decimals: 2
+          - op: regex
+            pattern: ^[0-9]+\.[0-9]{2}$
       v0P2f:
-        coalesceVars: [c0P2f, pPrice2f]
+        coalesceVars:
+          - c0P2f
+          - pPrice2f
       v0PriceDisp:
-        whenVars: [v0P2f]
+        whenVars:
+          - v0P2f
         steps:
-          - { op: joinNonEmpty, values: ["{pCur}", "{v0P2f}"], sep: " " }
+          - op: joinNonEmpty
+            values:
+              - "{pCur}"
+              - "{v0P2f}"
+            sep: " "
       v0CmpDisp:
-        whenVars: [pCmp2f]
+        whenVars:
+          - pCmp2f
         steps:
-          - { op: joinNonEmpty, values: ["{pCur}", "{pCmp2f}"], sep: " " }
+          - op: joinNonEmpty
+            values:
+              - "{pCur}"
+              - "{pCmp2f}"
+            sep: " "
       c0InStock:
-        paths: [combinations.0.inStock]
-        pathTypes: [bool]
+        paths:
+          - combinations.0.inStock
+        pathTypes:
+          - bool
       c0Qty:
-        paths: [combinations.0.quantity]
-        pathTypes: [number]
+        paths:
+          - combinations.0.quantity
+        pathTypes:
+          - number
         steps:
-          - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-          - { op: toInt, mode: truncate }
+          - op: regex
+            pattern: ^[0-9]+(?:\.[0-9]+)?$
+          - op: toInt
+            mode: truncate
       c0QtyAv:
-        whenVars: [c0Qty]
+        whenVars:
+          - c0Qty
         template: "{c0Qty}"
         steps:
-          - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+          - op: when
+            when:
+              op: gt
+              value: "0"
+            then: "true"
+            else: "false"
       v0Av:
-        coalesceVars: [c0InStock, pAvail, c0QtyAv]
+        coalesceVars:
+          - c0InStock
+          - pAvail
+          - c0QtyAv
       v0AvLabel:
-        whenVars: [v0Av]
+        whenVars:
+          - v0Av
         template: "{v0Av}"
         steps:
-          - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+          - op: when
+            when:
+              op: equals
+              value: "true"
+            then: In Stock
+            else: Out of Stock
     emit:
       titleTemplate: "{prodTitle}"
       descriptionVar: descMeta
-      linksVars: [img1, img2, img3, img4, mediaImgs]
+      linksVars:
+        - img1
+        - img2
+        - img3
+        - img4
+        - mediaImgs
       bullets:
         - label: SKU
           template: "`{v0Sku}`"
@@ -704,62 +1369,117 @@ dslV2:
           limit: 25
           itemVars:
             cRawSku:
-              paths: [sku]
-              pathTypes: [string, number, bool]
+              paths:
+                - sku
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 120
             cSku:
-              coalesceVars: [cRawSku, pSku]
+              coalesceVars:
+                - cRawSku
+                - pSku
             cSkuOrDash:
-              coalesceVars: [cSku]
+              coalesceVars:
+                - cSku
               default: "-"
             cSkuCell:
               template: "`{cSkuOrDash}`"
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 240
             optSlash:
-              paths: [options]
+              paths:
+                - options
               each:
-                paths: [value]
-                pathTypes: [string, number, bool]
+                paths:
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 80
               join: " / "
             vTitle:
-              coalesceVars: [optSlash, prodTitle]
+              coalesceVars:
+                - optSlash
+                - prodTitle
             cP2f:
-              paths: [price]
-              pathTypes: [number]
+              paths:
+                - price
+              pathTypes:
+                - number
               steps:
-                - { op: math, fn: add, args: ["."], decimals: 2 }
-                - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                - op: math
+                  fn: add
+                  args:
+                    - .
+                  decimals: 2
+                - op: regex
+                  pattern: ^[0-9]+\.[0-9]{2}$
             effP2f:
-              coalesceVars: [cP2f, pPrice2f]
+              coalesceVars:
+                - cP2f
+                - pPrice2f
             vPriceDisp:
-              whenVars: [effP2f]
+              whenVars:
+                - effP2f
               steps:
-                - { op: joinNonEmpty, values: ["{pCur}", "{effP2f}"], sep: " " }
+                - op: joinNonEmpty
+                  values:
+                    - "{pCur}"
+                    - "{effP2f}"
+                  sep: " "
             cInStock:
-              paths: [inStock]
-              pathTypes: [bool]
+              paths:
+                - inStock
+              pathTypes:
+                - bool
             cQty:
-              paths: [quantity]
-              pathTypes: [number]
+              paths:
+                - quantity
+              pathTypes:
+                - number
               steps:
-                - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-                - { op: toInt, mode: truncate }
+                - op: regex
+                  pattern: ^[0-9]+(?:\.[0-9]+)?$
+                - op: toInt
+                  mode: truncate
             cQtyAv:
-              whenVars: [cQty]
+              whenVars:
+                - cQty
               template: "{cQty}"
               steps:
-                - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+                - op: when
+                  when:
+                    op: gt
+                    value: "0"
+                  then: "true"
+                  else: "false"
             effAv:
-              coalesceVars: [cInStock, pAvail, cQtyAv]
+              coalesceVars:
+                - cInStock
+                - pAvail
+                - cQtyAv
             vAvLabel:
-              whenVars: [effAv]
+              whenVars:
+                - effAv
               template: "{effAv}"
               steps:
-                - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+                - op: when
+                  when:
+                    op: equals
+                    value: "true"
+                  then: In Stock
+                  else: Out of Stock
           columns:
             - header: Variant
               template: "{vTitle}"
@@ -773,19 +1493,55 @@ dslV2:
           textVar: descMd
           whenVar: descMd
       recordTypes:
-        platform: { type: string, template: ecwid, defaultEmpty: true }
-        origin: { type: string, template: "{origin}", defaultEmpty: true }
-        productId: { type: string, template: "{pProdId}", defaultEmpty: true }
-        handle: { type: string, template: "{pHandle}", defaultEmpty: true }
-        url: { type: string, template: "{pUrl}", defaultEmpty: true }
-        title: { type: string, template: "{prodTitle}", defaultEmpty: true }
-        vendor: { type: string, keepEmpty: true }
-        productType: { type: string, keepEmpty: true }
-        tags: { type: array, keepEmpty: true }
-        publishedAt: { type: string, keepEmpty: true }
-        updatedAt: { type: string, keepEmpty: true }
-        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
-        images: { type: array, template: "{imgsJoined}", sep: "\n", keepEmpty: true }
+        platform:
+          type: string
+          template: ecwid
+          defaultEmpty: true
+        origin:
+          type: string
+          template: "{origin}"
+          defaultEmpty: true
+        productId:
+          type: string
+          template: "{pProdId}"
+          defaultEmpty: true
+        handle:
+          type: string
+          template: "{pHandle}"
+          defaultEmpty: true
+        url:
+          type: string
+          template: "{pUrl}"
+          defaultEmpty: true
+        title:
+          type: string
+          template: "{prodTitle}"
+          defaultEmpty: true
+        vendor:
+          type: string
+          keepEmpty: true
+        productType:
+          type: string
+          keepEmpty: true
+        tags:
+          type: array
+          keepEmpty: true
+        publishedAt:
+          type: string
+          keepEmpty: true
+        updatedAt:
+          type: string
+          keepEmpty: true
+        descriptionText:
+          type: string
+          template: "{descRec}"
+          omitEmpty: true
+        images:
+          type: array
+          template: "{imgsJoined}"
+          sep: |+
+            
+          keepEmpty: true
         options:
           type: objects
           path: options
@@ -793,115 +1549,249 @@ dslV2:
           keepEmpty: true
           itemVars:
             oName:
-              paths: [name]
-              pathTypes: [string, number, bool]
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 120
             oVals:
-              paths: [choices]
+              paths:
+                - choices
               each:
-                paths: [text]
-                pathTypes: [string, number, bool]
+                paths:
+                  - text
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
-              join: "\n"
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 120
+              join: |+
+                
           fields:
-            name: { type: string, template: "{oName}", defaultEmpty: true }
-            values: { type: array, template: "{oVals}", sep: "\n", keepEmpty: true }
+            name:
+              type: string
+              template: "{oName}"
+              defaultEmpty: true
+            values:
+              type: array
+              template: "{oVals}"
+              sep: |+
+                
+              keepEmpty: true
         variants:
           type: objects
-          paths: [combinations, .]
+          paths:
+            - combinations
+            - .
           maxItems: 25
           defaultEmpty: true
           itemVars:
             isProdFallback:
               steps:
-                - { op: when, when: { any: [{ field: name, op: exists }, { field: combinations, op: exists }] }, then: "1", else: "" }
+                - op: when
+                  when:
+                    any:
+                      - fields:
+                          - name
+                          - combinations
+                        op: exists
+                  then: "1"
+                  else: ""
             cId:
-              paths: [id]
-              pathTypes: [string, number, bool]
+              paths:
+                - id
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 120
             cRawSku:
-              paths: [sku]
-              pathTypes: [string, number, bool]
+              paths:
+                - sku
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 120
             cSku:
               steps:
-                - { op: when, when: { var: isProdFallback, op: truthy }, then: "{pSku}", else: "{cRawSku}" }
+                - op: when
+                  when:
+                    var: isProdFallback
+                    op: truthy
+                  then: "{pSku}"
+                  else: "{cRawSku}"
             effSku:
-              coalesceVars: [cSku, pSku]
+              coalesceVars:
+                - cSku
+                - pSku
             vId:
-              coalesceVars: [cId, effSku]
+              coalesceVars:
+                - cId
+                - effSku
               default: default
             cGtin:
-              paths: [gtin]
-              pathTypes: [string, number]
+              paths:
+                - gtin
+              pathTypes:
+                - string
+                - number
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
-                - { op: checkDigit, scheme: gtin }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 64
+                - op: checkDigit
+                  scheme: gtin
             effGtin:
-              coalesceVars: [cGtin, pGtin]
+              coalesceVars:
+                - cGtin
+                - pGtin
             optSlash:
-              paths: [options]
+              paths:
+                - options
               each:
-                paths: [value]
-                pathTypes: [string, number, bool]
+                paths:
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 80
               join: " / "
             optLines:
-              paths: [options]
+              paths:
+                - options
               each:
-                paths: [value]
-                pathTypes: [string, number, bool]
+                paths:
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
-              join: "\n"
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 80
+              join: |+
+                
             vTitle:
-              coalesceVars: [optSlash, prodTitle]
+              coalesceVars:
+                - optSlash
+                - prodTitle
             cP2f:
-              paths: [price]
-              pathTypes: [number]
+              paths:
+                - price
+              pathTypes:
+                - number
               steps:
-                - { op: math, fn: add, args: ["."], decimals: 2 }
-                - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                - op: math
+                  fn: add
+                  args:
+                    - .
+                  decimals: 2
+                - op: regex
+                  pattern: ^[0-9]+\.[0-9]{2}$
             effP2f:
-              coalesceVars: [cP2f, pPrice2f]
+              coalesceVars:
+                - cP2f
+                - pPrice2f
             cQty:
-              paths: [quantity]
-              pathTypes: [number]
+              paths:
+                - quantity
+              pathTypes:
+                - number
               steps:
-                - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-                - { op: toInt, mode: truncate }
+                - op: regex
+                  pattern: ^[0-9]+(?:\.[0-9]+)?$
+                - op: toInt
+                  mode: truncate
             cInStock:
-              paths: [inStock]
-              pathTypes: [bool]
+              paths:
+                - inStock
+              pathTypes:
+                - bool
             cQtyAv:
-              whenVars: [cQty]
+              whenVars:
+                - cQty
               template: "{cQty}"
               steps:
-                - { op: when, when: { op: gt, value: "0" }, then: "true", else: "false" }
+                - op: when
+                  when:
+                    op: gt
+                    value: "0"
+                  then: "true"
+                  else: "false"
           fields:
-            variantId: { type: string, template: "{vId}", defaultEmpty: true }
-            sku: { type: string, template: "{effSku}", keepEmpty: true }
-            barcode: { type: string, template: "{effGtin}" }
-            title: { type: string, template: "{vTitle}", keepEmpty: true }
-            options: { type: array, template: "{optLines}", sep: "\n", defaultEmpty: true }
-            price: { type: number, template: "{effP2f}", keepEmpty: true }
-            compareAt: { type: number, template: "{pCmp2f}", keepEmpty: true }
-            currency: { type: string, template: "{pCur}", keepEmpty: true }
+            variantId:
+              type: string
+              template: "{vId}"
+              defaultEmpty: true
+            sku:
+              type: string
+              template: "{effSku}"
+              keepEmpty: true
+            barcode:
+              type: string
+              template: "{effGtin}"
+            title:
+              type: string
+              template: "{vTitle}"
+              keepEmpty: true
+            options:
+              type: array
+              template: "{optLines}"
+              sep: |+
+                
+              defaultEmpty: true
+            price:
+              type: number
+              template: "{effP2f}"
+              keepEmpty: true
+            compareAt:
+              type: number
+              template: "{pCmp2f}"
+              keepEmpty: true
+            currency:
+              type: string
+              template: "{pCur}"
+              keepEmpty: true
             available:
               type: bool
               template: "{cInStock}\t{pAvail}\t{cQtyAv}"
               steps:
-                - { op: regex, pattern: "(true|false)", mode: capture, group: 1 }
+                - op: regex
+                  pattern: (true|false)
+                  mode: capture
+                  group: 1
               keepEmpty: true
-            inventoryQuantity: { type: int, template: "{cQty}" }
-            grams: { type: number, keepEmpty: true }
-            image: { type: string, template: "{firstImg}", firstOnly: true, keepEmpty: true }
-
+            inventoryQuantity:
+              type: int
+              template: "{cQty}"
+            grams:
+              type: number
+              keepEmpty: true
+            image:
+              type: string
+              template: "{firstImg}"
+              firstOnly: true
+              keepEmpty: true
 routes:
   - match:
       hosts:
@@ -920,7 +1810,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-
   - match:
       hosts:
         - app.ecwid.com
@@ -942,10 +1831,9 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-
 htmlRoutes:
   - id: ecwid
     match:
       exactSegments: false
     uses: legacy/ecwid_html
-    justification: "Universal Ecwid storefront HTML engine parsing xProductBrowser and SSR microdata."
+    justification: Universal Ecwid storefront HTML engine parsing xProductBrowser and SSR microdata.

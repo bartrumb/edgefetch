@@ -1,0 +1,50 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Executive Employee Social Media Vice President — Example Fintech Group",
+      "author": "Example Fintech Group",
+      "publishedTime": "2026-11-14",
+      "markdown": "# Executive Employee Social Media Vice President — Example Fintech Group\n\n- **Company**: Example Fintech Group\n- **Location**: New York, NY, US\n- **Employment Type**: FULL_TIME\n- **Compensation**: USD 210000 - 260000 / year\n- **Posted**: 2026-11-14\n- **URL**: https://builtin.com/job/executive-employee-social-media-vice-president/12592638\n\n## Description\n\nLead global executive communications and social media strategy.",
+      "links": [
+        "https://builtin.com/job/executive-employee-social-media-vice-president/12592638"
+      ],
+      "records": [
+        {
+          "company": "Example Fintech Group",
+          "datePosted": "2026-11-14",
+          "employmentType": "FULL_TIME",
+          "location": "New York, NY, US",
+          "salary": "USD 210000 - 260000 / year",
+          "title": "Executive Employee Social Media Vice President",
+          "url": "https://builtin.com/job/executive-employee-social-media-vice-president/12592638"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-turnstile-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-next-spa-shell",
+    "ok": false
+  }
+]

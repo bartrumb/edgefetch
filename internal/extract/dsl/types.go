@@ -296,12 +296,12 @@ type HTMLJSONLdSpec struct {
 	MaxNodes        int      `json:"maxNodes,omitempty"`
 }
 
-// HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object wins (later locators are
-// not tried, even when that object lacks the keys a route wants). MaxDepth caps the decoded nesting (default 32,
-// max MaxJSObjectDepth).
+// HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object (or JSON array when
+// AllowArray is true) wins. MaxDepth caps the decoded nesting (default 32, max MaxJSObjectDepth).
 type HTMLJSObjectSpec struct {
-	Locate   []JSObjectLocator `json:"locate"`
-	MaxDepth int               `json:"maxDepth,omitempty"`
+	Locate     []JSObjectLocator `json:"locate"`
+	MaxDepth   int               `json:"maxDepth,omitempty"`
+	AllowArray bool              `json:"allowArray,omitempty"`
 }
 
 // JSObjectLocator finds the first occurrence of the literal Anchor (case-sensitive, 1..MaxJSObjectAnchorChars bytes).
@@ -793,6 +793,7 @@ type StepSpec struct {
 // either form. Groups nest at most MaxConditionDepth deep with at most MaxConditionLeaves leaves.
 type ConditionSpec struct {
 	Field      string   `json:"field,omitempty"`    // dot-path on item/object; empty tests current value
+	Fields     []string `json:"fields,omitempty"`   // multi-field OR shorthand (1..16 non-empty dot-paths; mutually exclusive with field/var)
 	Var        string   `json:"var,omitempty"`      // variable name to test instead of current value
 	Op         string   `json:"op,omitempty"`       // see ValidConditionOp
 	Value      string   `json:"value,omitempty"`    // literal right-hand side (RE2 pattern for `matches`)
@@ -906,8 +907,10 @@ type CollectionPipelineSpec struct {
 	// ScalarRows (PRIMITIVES-RFC P9) turns string, number and bool elements of the source array, or a lone
 	// scalar at the path, into rows `{"_value": el}` (the P4 `each` scalar key), so string lists such as
 	// version arrays can be filtered, sorted and limited. Object elements stay rows; null and nested
-	// arrays are skipped.
-	ScalarRows bool `json:"scalarRows,omitempty"`
+	// arrays are skipped. When SplitSep is also set (`1..MaxScalarSplitSepBytes`), a string scalar at the path
+	// is split on SplitSep into non-blank `{"_value": part}` rows (up to MaxCollectionItems).
+	ScalarRows bool   `json:"scalarRows,omitempty"`
+	SplitSep   string `json:"splitSep,omitempty"`
 	// TupleRows projects 2D positional tuple rows (`[[v0, v1, ...], ...]`) or an embedded positional `tupleField`
 	// array on object rows into keyed row maps (positional `col0`/`col1`, first-row header matrix, or `columnsPath`).
 	TupleRows *TupleRowsSpec `json:"tupleRows,omitempty"`

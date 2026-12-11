@@ -117,6 +117,18 @@ func TestAcceptForAndStopsHost(t *testing.T) {
 	}{
 		{KindFeed, "", "application/json", false},
 		{KindJSON, "", "application/json", false},
+		{KindFeed, "application/nostr+json", "application/json", false},
+		{KindJSON, "application/nostr+json", "application/nostr+json", false},
+		{KindJSON, "application/activity+json", "application/activity+json", false},
+		{KindJSON, "application/rdap+json, application/json", "application/rdap+json, application/json", false},
+		{KindJSON, "application/geo+json;q=0.9", "application/geo+json;q=0.9", false},
+		{KindJSON, " application/hal+json ", "application/hal+json", false},
+		{KindJSON, "text/html", "application/json", false},
+		{KindJSON, "*/*", "application/json", false},
+		{KindJSON, "application/+json", "application/json", false},
+		{KindJSON, "application/json, text/html", "application/json", false},
+		{KindJSON, "application/x+json\r\nX-Evil: 1", "application/json", false},
+		{KindJSON, "application/x+json;q", "application/json", false},
 		{KindPage, "", DefaultAgentPageAccept, false},
 		{KindCatalog, "", "text/html", false},
 		{KindRender, "", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", false},
@@ -211,5 +223,26 @@ func BenchmarkClassifyFeedJSON(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		_, _ = Classify(KindFeed, 200, h, payload)
+	}
+}
+
+func TestIsJSONFamilyAcceptBounds(t *testing.T) {
+	long := "application/" + strings.Repeat("a", maxJSONFamilyAcceptLen) + "+json"
+	for _, tc := range []struct {
+		in   string
+		want bool
+	}{
+		{"application/json", true},
+		{"Application/Activity+JSON", true},
+		{"application/ld+json; profile=x", true},
+		{long, false},
+		{"application/x+json\x00", false},
+		{"application/x+jsonfoo", false},
+		{"image/svg+json", false},
+		{"application/a b+json", false},
+	} {
+		if got := IsJSONFamilyAccept(tc.in); got != tc.want {
+			t.Fatalf("IsJSONFamilyAccept(%q) = %v, want %v", tc.in, got, tc.want)
+		}
 	}
 }

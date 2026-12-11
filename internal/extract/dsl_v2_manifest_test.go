@@ -116,7 +116,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	// Reviewed, intentional match changes since v2.8.42: example URL -> the winning twin adapter it must now resolve to.
 	// Every other example URL must still match exactly as it did in v2.8.42.
 	intendedTwinChanges := map[string]string{
-		"https://reverb.com/marketplace?query=fender+stratocaster": "reverb", // v2.8.45 #8: new marketplace search twin
+		"https://reverb.com/marketplace?query=fender+stratocaster":            "reverb", // v2.8.45 #8: new marketplace search twin
+		"https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle": "neogov", // /careers/{agency}/rss was retired upstream
 	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.

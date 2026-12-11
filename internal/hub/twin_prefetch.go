@@ -43,12 +43,15 @@ type twinCandidate struct {
 	// (see extract.TwinNeedsCompanion and extract.MergeTwinCompanion).
 	companionURL, companionField, companionAccept string
 	companionMaxBytes                             int
-	format                                        func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
+	// allowPrefix: the adapter can format the prefix of a body over the size cap (DeclarativeTwinMatch.AllowTruncatedStream).
+	allowPrefix bool
+	format      func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
 }
 
 func resolveTwinCandidate(u string) (twinCandidate, bool) {
 	if twin, ok := extract.ResolveDeclarativeTwin(u); ok {
 		return twinCandidate{
+			allowPrefix: twin.AllowTruncatedStream(),
 			id:          firstNonEmpty(twin.ID, twin.AdapterID),
 			fetchURL:    twin.FetchURL,
 			fallbackURL: twin.FallbackFetchURL,
@@ -142,12 +145,17 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allo
 	}
 	tRes := rep.Results[0]
 	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
-	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || tRes.Status != http.StatusOK || tRes.Outcome != classify.OutcomeOK {
+	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge
+	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || tRes.Status != http.StatusOK || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_non_200")
 		return nil, false
 	}
 	body := decodeReplyBodyString(tRes)
+	if usablePrefix {
+		body = strings.ToValidUTF8(body, "") // the cut can split a rune
+		twinSpan.SetAttribute("edgefetch.twin.truncated", true)
+	}
 	if cand.companionURL != "" && extract.TwinNeedsCompanion(body, cand.companionField) {
 		if text, ok := fetchTwinCompanion(twinCtx, cand, allow, fetch); ok {
 			if merged, mOK := extract.MergeTwinCompanion(body, cand.companionField, text); mOK {

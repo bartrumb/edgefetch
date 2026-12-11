@@ -97,3 +97,27 @@ func TestResolvePreFetchTwinRetriesFallbackURL(t *testing.T) {
 		t.Fatalf("expected primary then fallbackFetchUrl after a failed primary, got %v", seen)
 	}
 }
+
+// TestResolvePreFetchTwinOversizedBody: an adapter that allows truncated streams formats the prefix of a body over the
+// size cap (NEOGOV feeds reach 13 MB); any other adapter still rejects it.
+func TestResolvePreFetchTwinOversizedBody(t *testing.T) {
+	oversized := func(body string) TwinFetch {
+		return func(_ context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
+			u := call.Requests[0].URL
+			return crawl.FetchReply{Results: []crawl.Result{{URL: u, FinalURL: u, Status: http.StatusOK, Outcome: classify.OutcomeTooLarge, Truncated: true, Body: body}}}, "fake", nil
+		}
+	}
+	feed := `<?xml version="1.0"?><rss version="2.0"><channel><title>City</title><item><title>Lifeguard</title><link>https://www.governmentjobs.com/careers/seattle/jobs/1-0</link><joblisting:department>Parks</joblisting:department></item><item><title>Cut off mid-it` + "\xe2\x80"
+	doc, ok := ResolvePreFetchTwin(context.Background(), "https://www.governmentjobs.com/careers/seattle/rss", nil, oversized(feed), nil)
+	if !ok || doc.AdapterID != "neogov-rss" || doc.FetchURL != "https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle" {
+		t.Fatalf("expected the feed prefix to be served: ok=%v doc=%+v", ok, doc)
+	}
+	if !strings.Contains(doc.Markdown, "Lifeguard") || !strings.Contains(doc.Markdown, "Parks") || strings.Contains(doc.Markdown, "Cut off") {
+		t.Fatalf("want complete items only, got %q", doc.Markdown)
+	}
+
+	packument := `{"name":"left-pad","dist-tags":{"latest":"1.3.0"},"versions":{"1.3.0":{"name":"left-pad","version":"1.3.0"}},"readme":"x"}`
+	if doc, ok := ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, oversized(packument), nil); ok {
+		t.Fatalf("a JSON twin must not be served from a truncated body: %+v", doc)
+	}
+}

@@ -2,6 +2,27 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.50] - 2026-12-11
+
+### Changed
+- **86% of adapter routes are now pure-data `dsl: 2`**: 961 of 1,121 (85.73%), up from 566 (50.49%) in 2.8.49, across DSL v2 batches 23–44 (#421–#449). Each migration is byte-identical to the Go formatter or HTML extractor it replaces, proven by frozen-legacy parity tests with mutation fuzzing, and the Go is deleted. `commerceMode` Go entry points are retired to 0, and every Wave 2D HTML mode is migrated. The CI ratchet rises to 85.7%.
+- Generated manifests, schema, adapter READMEs and inventory are regenerated (#450).
+- Dependency updates: `github.com/coder/websocket` 1.8.16 (#428), Alpine 3.25 (#429, #430), `jose` 6.3.0 (#432), hub dev dependencies (#431), `actions/setup-node` (#433).
+
+### Added
+- **New general DSL v2 primitives** used by the migrations, each mirrored in the hub validator and documented in `docs/dsl/PRIMITIVES-RFC.md`:
+  - list aggregation `max`/`min` (#421) and version/status sort ranking with `reverse`/`pinFirst` (#425);
+  - `urlSlugTitle`, community date formats, `unnest.keepParent` and `preferWhere` (#423);
+  - `SectionSpec.limitVar` (#427), `tupleRows`, `parseJsonFields` and raw TSV (#441), delimited headers, `skippedRows`, `listStyle`, `preserveNewlines` and `eachEntries` (#440);
+  - `html_document`, `treeText`, inline map records and `ancestorFields` (#442), `recordTypes`, pagination extensions, `editorjs` and `escapeMarkdown` (#443);
+  - shared `htmlRoutes`, WAF and title steps, and `selectAll.withinCss`/`excludeCss` (#445), HTML `allTables`/`slidingPairs` (#446);
+  - a `claimsOnly` manifest-set check that keeps `validate_manifest_set` far under its 4 MiB budget (#448);
+  - header-keyed table records, `minCols`, `rowHrefField`, `jsObjects` `maxOccurrences` and `guard.gateChallengePlatform` (#449).
+- `validate_manifest` returns specs as authored (#422).
+
+### Fixed
+- npm scoped-package URL encoding now matches between Go and the hub (#424).
+
 ## [2.8.49] - 2026-12-06
 
 ### Added

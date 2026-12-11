@@ -96,6 +96,43 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Mapping the Deep Ocean Floor in High Resolution",
+      "description": "Autonomous sonar vessels charted three previously unseen seamounts.",
+      "author": "Clara Vance, Kenji Sato",
+      "publishedTime": "2026-11-10T09:00:00Z",
+      "markdown": "# Mapping the Deep Ocean Floor in High Resolution\n\n- **Author**: Clara Vance, Kenji Sato\n- **Published**: 2026-11-10T09:00:00Z\n\nAutonomous sonar vessels operating in the Pacific charted three previously unseen seamounts rising more than two thousand meters above the abyssal plain.",
+      "records": [
+        {
+          "source": "nyt-api",
+          "title": "Mapping the Deep Ocean Floor in High Resolution",
+          "url": "https://www.nytimes.com/2026/11/10/science/deep-ocean-mapping.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "mostpopular.json",
     "case": "positive",
     "ok": true,

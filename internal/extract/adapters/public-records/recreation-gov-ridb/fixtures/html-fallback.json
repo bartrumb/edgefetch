@@ -1,0 +1,35 @@
+{
+  "adapterId": "recreation-gov-ridb",
+  "mode": "html",
+  "inputUrl": "https://www.recreation.gov/camping/gateways/2592",
+  "mockPayload": "<!doctype html><html><head><title>Yosemite National Park Camping | Recreation.gov</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Campground\",\"name\":\"Upper Pines Campground\",\"description\":\"Upper Pines Campground sits in the heart of Yosemite Valley at 4,000 feet elevation.\",\"makesOffer\":{\"price\":\"36.00\",\"priceCurrency\":\"USD\"},\"aggregateRating\":{\"ratingValue\":\"4.8\",\"ratingCount\":\"642\"},\"geo\":{\"latitude\":37.7369,\"longitude\":-119.5644}}</script></head><body><div id=\"rec-sr-content\"><h1>Upper Pines Campground</h1><p>Reservations are required year-round for all campsites in Yosemite Valley.</p></div></body></html>",
+  "expectTitleIncludes": "Upper Pines Campground",
+  "expectMarkdownIncludes": [
+    "36.00 USD",
+    "4.8 (642 reviews)",
+    "37.7369, -119.5644",
+    "Reservations are required"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "unhydrated-recapp-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Recreation.gov</title></head><body><div id=\"recApp\"></div></body></html>"
+    }
+  ]
+}

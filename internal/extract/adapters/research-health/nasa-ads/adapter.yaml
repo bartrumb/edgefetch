@@ -11,192 +11,767 @@ min_interval_ms: 1000
 exampleUrls:
   - https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author
   - https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract
-
-# Was legacy/nasa_ads_json across both twin routes (DSL v2 batch 33).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
-    guard:
-      requireWhen:
-        - { field: response, op: lenGte, num: 1, fieldTypes: [ object ] }
-        - { field: response.docs, op: lenGte, num: 1, fieldTypes: [ array ] }
-      rejectWhen:
-        - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-        - any:
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-        - all:
-            - { field: ".", op: lenLte, num: 4 }
-            - any:
-                - { field: message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                - { field: message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
     collections:
-      docObjs: { arrayPath: response.docs }
+      docObjs:
+        arrayPath: response.docs
       validDocs:
         arrayPath: docObjs
         filter:
           any:
-            - { field: bibcode, op: truthy, fieldTypes: [ string, number, bool ] }
-            - { field: title, op: truthy, fieldTypes: [ string, number, bool ] }
-            - { field: title, op: lenGte, num: 1, fieldTypes: [ array ] }
+            - field: bibcode
+              op: truthy
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: title
+              op: truthy
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: title
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
     vars:
       validOnes:
-        paths: [ docObjs ]
+        paths:
+          - docObjs
         join: ","
         eachVars:
-          bib: { paths: [ bibcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          t0: { paths: [ title.0 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-          t1: { paths: [ title.1 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-          tScalar: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 260 } ] }
-          ok: { coalesceVars: [ t0, t1, tScalar, bib ] }
-        each: { template: "1", whenVars: [ ok ] }
-      validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+          bib:
+            paths:
+              - bibcode
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          t0:
+            paths:
+              - title.0
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          t1:
+            paths:
+              - title.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          tScalar:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 260
+          ok:
+            coalesceVars:
+              - t0
+              - t1
+              - tScalar
+              - bib
+        each:
+          template: "1"
+          whenVars:
+            - ok
+      validOnesJson:
+        template: "[{validOnes}]"
+        whenVars:
+          - validOnes
       validCount:
-        coalesceVars: [ validOnesJson ]
-        steps: [ { op: parseJson }, { op: count } ]
-        default: "0"
-      validCountPos: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-      isSingle: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
-      isMulti: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ] }
-      retCount:
-        coalesceVars: [ validCount ]
-        steps: [ { op: math, fn: min, args: [ ".", "25" ] }, { op: toInt, mode: truncate } ]
-      apiTotal:
-        paths: [ response.numFound ]
-        pathTypes: [ number, string ]
+        coalesceVars:
+          - validOnesJson
         steps:
-          - { op: replaceLiteral, from: ",", to: "" }
-          - { op: trim }
-          - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
-          - { op: toInt, mode: truncate }
+          - op: parseJson
+          - op: count
+        default: "0"
+      validCountPos:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      isSingle:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: equals
+              value: "1"
+            then: "1"
+            else: ""
+      isMulti:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 1
+            then: "1"
+            else: ""
+      retCount:
+        coalesceVars:
+          - validCount
+        steps:
+          - op: math
+            fn: min
+            args:
+              - .
+              - "25"
+          - op: toInt
+            mode: truncate
+      apiTotal:
+        paths:
+          - response.numFound
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: trim
+          - op: when
+            when:
+              op: matches
+              value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+          - op: toInt
+            mode: truncate
       finalTotal:
-        template: "{retCount}\n{apiTotal}"
-        steps: [ { op: split, sep: "\n" }, { op: max, type: num }, { op: toInt, mode: truncate } ]
-      # Single-doc variables (read from the single valid doc via validDocs.0)
-      sBib: { paths: [ validDocs.0.bibcode ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 48 } ] }
-      sHasTArr: { lenOf: validDocs.0.title, pathTypes: [ array ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+        template: |-
+          {retCount}
+          {apiTotal}
+        steps:
+          - op: split
+            sep: |+
+              
+          - op: max
+            type: num
+          - op: toInt
+            mode: truncate
+      sBib:
+        paths:
+          - validDocs.0.bibcode
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 48
+      sHasTArr:
+        lenOf: validDocs.0.title
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
       sTArr:
-        paths: [ validDocs.0.title ]
+        paths:
+          - validDocs.0.title
         limit: 2
-        join: "\n"
+        join: |+
+          
         eachVars:
-          v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasTArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ v ] }
-      sTArr0: { coalesceVars: [ sTArr ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-      sTScalar: { paths: [ validDocs.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 260 } ] }
-      sTitle: { coalesceVars: [ sTArr0, sTScalar, sBib ] }
-      sHasAArr: { lenOf: validDocs.0.author, pathTypes: [ array ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasTArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sTArr0:
+        coalesceVars:
+          - sTArr
+        steps:
+          - op: split
+            sep: |+
+              
+            index: 0
+      sTScalar:
+        paths:
+          - validDocs.0.title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 260
+      sTitle:
+        coalesceVars:
+          - sTArr0
+          - sTScalar
+          - sBib
+      sHasAArr:
+        lenOf: validDocs.0.author
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
       sAuthorsNl:
-        paths: [ validDocs.0.author ]
+        paths:
+          - validDocs.0.author
         limit: 12
-        join: "\n"
+        join: |+
+          
         eachVars:
-          v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasAArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ v ] }
-      sAuthorsDisp: { coalesceVars: [ sAuthorsNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasAArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sAuthorsDisp:
+        coalesceVars:
+          - sAuthorsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
       sAuthorsTop4:
-        paths: [ validDocs.0.author ]
+        paths:
+          - validDocs.0.author
         limit: 4
         join: ", "
         eachVars:
-          v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasAArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ v ] }
-      sPub: { paths: [ validDocs.0.pub ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 120 } ] }
-      sPd1: { paths: [ validDocs.0.pubdate ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: trim } ] }
-      sPd2: { paths: [ validDocs.0.year ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: trim } ] }
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasAArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sPub:
+        paths:
+          - validDocs.0.pub
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 120
+      sPd1:
+        paths:
+          - validDocs.0.pubdate
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: trim
+      sPd2:
+        paths:
+          - validDocs.0.year
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: trim
       sPubDate:
-        coalesceVars: [ sPd1, sPd2 ]
+        coalesceVars:
+          - sPd1
+          - sPd2
         steps:
-          - { op: plainField, maxChars: 48 }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
-          - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
-          - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
-          - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
-          - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
-          - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
-      sCit: { paths: [ validDocs.0.citation_count ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 16 } ] }
-      sAbs: { paths: [ validDocs.0.abstract ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 3000 } ] }
-      sHasDArr: { lenOf: validDocs.0.doi, pathTypes: [ array ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+          - op: plainField
+            maxChars: 48
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+            to: ${1}-0${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+            to: ${1}-0${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+            to: ${1}-${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+            to: ${1}-${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+            to: ${3}-0${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-0${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+            to: ${3}-${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+            to: ${1}
+      sCit:
+        paths:
+          - validDocs.0.citation_count
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 16
+      sAbs:
+        paths:
+          - validDocs.0.abstract
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: plainField
+            maxChars: 3000
+      sHasDArr:
+        lenOf: validDocs.0.doi
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              var: isSingle
+              op: exists
+          - op: when
+            when:
+              op: gt
+              num: 0
       sDArr:
-        paths: [ validDocs.0.doi ]
+        paths:
+          - validDocs.0.doi
         limit: 2
-        join: "\n"
+        join: |+
+          
         eachVars:
-          v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasDArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ v ] }
-      sDoi0: { coalesceVars: [ sDArr ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-      sDoi:
-        coalesceVars: [ sDoi0 ]
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: sHasDArr
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      sDoi0:
+        coalesceVars:
+          - sDArr
         steps:
-          - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
-          - { op: trim }
-          - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
-      sDescCut: { coalesceVars: [ sAbs ], sliceMax: 260 }
-      sDescCutT: { coalesceVars: [ sDescCut ], steps: [ { op: trim } ] }
-      sDescShort: { literal: "-", steps: [ { op: when, when: { var: sDescCut, op: equals, valueVar: sAbs }, then: "{sAbs}", else: "{sDescCutT}..." } ] }
-      sAuthorsMd: { coalesceVars: [ sAuthorsDisp ], markdownFormatted: true }
-      sPubMd: { coalesceVars: [ sPub ], markdownFormatted: true }
-      sPubDateMd: { coalesceVars: [ sPubDate ], markdownFormatted: true }
-      sCitMd: { coalesceVars: [ sCit ], markdownFormatted: true }
-      sAbsMd: { coalesceVars: [ sAbs ], markdownFormatted: true }
-      multiTitle: { literal: "NASA ADS Search Results", steps: [ { op: when, when: { var: isMulti, op: exists } } ] }
-      docTitle: { coalesceVars: [ multiTitle, sTitle ] }
+          - op: split
+            sep: |+
+              
+            index: 0
+      sDoi:
+        coalesceVars:
+          - sDoi0
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+            to: ""
+          - op: trim
+          - op: regex
+            mode: match
+            pattern: ^10\.\d{4,9}/\S+$
+      sDescCut:
+        coalesceVars:
+          - sAbs
+        sliceMax: 260
+      sDescCutT:
+        coalesceVars:
+          - sDescCut
+        steps:
+          - op: trim
+      sDescShort:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              var: sDescCut
+              op: equals
+              valueVar: sAbs
+            then: "{sAbs}"
+            else: "{sDescCutT}..."
+      sAuthorsMd:
+        coalesceVars:
+          - sAuthorsDisp
+        markdownFormatted: true
+      sPubMd:
+        coalesceVars:
+          - sPub
+        markdownFormatted: true
+      sPubDateMd:
+        coalesceVars:
+          - sPubDate
+        markdownFormatted: true
+      sCitMd:
+        coalesceVars:
+          - sCit
+        markdownFormatted: true
+      sAbsMd:
+        coalesceVars:
+          - sAbs
+        markdownFormatted: true
+      multiTitle:
+        literal: NASA ADS Search Results
+        steps:
+          - op: when
+            when:
+              var: isMulti
+              op: exists
+      docTitle:
+        coalesceVars:
+          - multiTitle
+          - sTitle
+    guard:
+      requireWhen:
+        - field: response
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - object
+        - field: response.docs
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      rejectWhen:
+        - any:
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - any:
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - any:
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - all:
+            - field: .
+              op: lenLte
+              num: 4
+            - any:
+                - field: message
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+      requireVars:
+        - validCountPos
     emit:
       titleTemplate: "{docTitle}"
       descriptionVar: sDescShort
       authorVar: sAuthorsTop4
       publishedTimeVar: sPubDate
       bullets:
-        - { label: Bibcode, template: "`{sBib}`", whenVar: sBib }
-        - { label: Authors, template: "{sAuthorsMd}", whenVar: sAuthorsDisp }
-        - { label: Publication, template: "{sPubMd}", whenVar: sPub }
-        - { label: Published, template: "{sPubDateMd}", whenVar: sPubDate }
-        - { label: DOI, template: "`{sDoi}`", whenVar: sDoi }
-        - { label: Citations, template: "{sCitMd}", whenVar: sCit }
+        - label: Bibcode
+          template: "`{sBib}`"
+          whenVar: sBib
+        - label: Authors
+          template: "{sAuthorsMd}"
+          whenVar: sAuthorsDisp
+        - label: Publication
+          template: "{sPubMd}"
+          whenVar: sPub
+        - label: Published
+          template: "{sPubDateMd}"
+          whenVar: sPubDate
+        - label: DOI
+          template: "`{sDoi}`"
+          whenVar: sDoi
+        - label: Citations
+          template: "{sCitMd}"
+          whenVar: sCit
       sections:
-        # Single-doc record + links emitter
         - whenVar: isSingle
           arrayPath: docObjs
           limit: 1
@@ -204,65 +779,275 @@ dslV2:
           requireItemVar: titleFinal
           itemBlockTemplate: "{_none}"
           keepEmptyRecordFields: true
-          collectLinkVars: [ absUrl, doiUrl ]
+          collectLinkVars:
+            - absUrl
+            - doiUrl
           itemVars:
-            _none: { literal: "" }
-            bibcode: { paths: [ bibcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-            hasTArr: { lenOf: title, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            _none:
+              literal: ""
+            bibcode:
+              paths:
+                - bibcode
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            hasTArr:
+              lenOf: title
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             tArr:
-              paths: [ title ]
+              paths:
+                - title
               limit: 2
-              join: "\n"
+              join: |+
+                
               eachVars:
-                v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-              each: { coalesceVars: [ v ] }
-            tArr0: { coalesceVars: [ tArr ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-            tScalar: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 260 } ] }
-            titleFinal: { coalesceVars: [ tArr0, tScalar, bibcode ] }
-            hasAArr: { lenOf: author, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasTArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            tArr0:
+              coalesceVars:
+                - tArr
+              steps:
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            tScalar:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 260
+            titleFinal:
+              coalesceVars:
+                - tArr0
+                - tScalar
+                - bibcode
+            hasAArr:
+              lenOf: author
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             authorsNl:
-              paths: [ author ]
+              paths:
+                - author
               limit: 12
-              join: "\n"
+              join: |+
+                
               eachVars:
-                v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasAArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-              each: { coalesceVars: [ v ] }
-            pub: { paths: [ pub ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-            pd1: { paths: [ pubdate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            pd2: { paths: [ year ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasAArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            pub:
+              paths:
+                - pub
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            pd1:
+              paths:
+                - pubdate
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pd2:
+              paths:
+                - year
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
             pubDate:
-              coalesceVars: [ pd1, pd2 ]
+              coalesceVars:
+                - pd1
+                - pd2
               steps:
-                - { op: plainField, maxChars: 48 }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
-                - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
-                - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
-                - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
-                - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
-                - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
-            citCount: { paths: [ citation_count ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-            abstract: { paths: [ abstract ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 3000 } ] }
-            hasDArr: { lenOf: doi, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                  to: ${1}-0${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                  to: ${1}-0${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                  to: ${1}-${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                  to: ${1}-${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                  to: ${3}-0${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-0${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                  to: ${3}-${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                  to: ${1}
+            citCount:
+              paths:
+                - citation_count
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 16
+            abstract:
+              paths:
+                - abstract
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 3000
+            hasDArr:
+              lenOf: doi
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             dArr:
-              paths: [ doi ]
+              paths:
+                - doi
               limit: 2
-              join: "\n"
+              join: |+
+                
               eachVars:
-                v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-              each: { coalesceVars: [ v ] }
-            doi0: { coalesceVars: [ dArr ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-            doi:
-              coalesceVars: [ doi0 ]
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            doi0:
+              coalesceVars:
+                - dArr
               steps:
-                - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
-                - { op: trim }
-                - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
-            bibEnc: { coalesceVars: [ bibcode ], steps: [ { op: urlEncode, mode: path } ] }
-            absUrl: { template: "https://ui.adsabs.harvard.edu/abs/{bibEnc}/abstract", whenVars: [ bibEnc ], steps: [ { op: resolveUrl } ], requireHttps: true }
-            doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            doi:
+              coalesceVars:
+                - doi0
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                  to: ""
+                - op: trim
+                - op: regex
+                  mode: match
+                  pattern: ^10\.\d{4,9}/\S+$
+            bibEnc:
+              coalesceVars:
+                - bibcode
+              steps:
+                - op: urlEncode
+                  mode: path
+            absUrl:
+              template: https://ui.adsabs.harvard.edu/abs/{bibEnc}/abstract
+              whenVars:
+                - bibEnc
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            doiUrl:
+              template: https://doi.org/{doi}
+              whenVars:
+                - doi
+              steps:
+                - op: resolveUrl
+              requireHttps: true
           recordFields:
             source: nasa-ads
             bibcode: "{bibcode}"
@@ -275,15 +1060,26 @@ dslV2:
             abstract: "{abstract}"
             url: "{absUrl}"
           recordTypes:
-            authors: { type: array, sep: "\n", omitEmpty: true }
-            publication: { omitEmpty: true }
-            publishedDate: { omitEmpty: true }
-            citationCount: { omitEmpty: true }
-            doi: { omitEmpty: true }
-            abstract: { omitEmpty: true }
-            url: { omitEmpty: true }
-        - { heading: Abstract, textVar: sAbsMd, whenVar: sAbs }
-        # Multi-doc table + records + links
+            authors:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            publication:
+              omitEmpty: true
+            publishedDate:
+              omitEmpty: true
+            citationCount:
+              omitEmpty: true
+            doi:
+              omitEmpty: true
+            abstract:
+              omitEmpty: true
+            url:
+              omitEmpty: true
+        - heading: Abstract
+          textVar: sAbsMd
+          whenVar: sAbs
         - whenVar: isMulti
           arrayPath: docObjs
           limit: 25
@@ -291,75 +1087,308 @@ dslV2:
           requireItemVar: titleFinal
           failIfEmptyRows: true
           keepEmptyRecordFields: true
-          collectLinkVars: [ absUrl, doiUrl ]
+          collectLinkVars:
+            - absUrl
+            - doiUrl
           itemVars:
-            bibcode: { paths: [ bibcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-            hasTArr: { lenOf: title, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            bibcode:
+              paths:
+                - bibcode
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            hasTArr:
+              lenOf: title
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             tArr:
-              paths: [ title ]
+              paths:
+                - title
               limit: 2
-              join: "\n"
+              join: |+
+                
               eachVars:
-                v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-              each: { coalesceVars: [ v ] }
-            tArr0: { coalesceVars: [ tArr ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-            tScalar: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 260 } ] }
-            titleFinal: { coalesceVars: [ tArr0, tScalar, bibcode ] }
-            hasAArr: { lenOf: author, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasTArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            tArr0:
+              coalesceVars:
+                - tArr
+              steps:
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            tScalar:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 260
+            titleFinal:
+              coalesceVars:
+                - tArr0
+                - tScalar
+                - bibcode
+            hasAArr:
+              lenOf: author
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             authorsNl:
-              paths: [ author ]
+              paths:
+                - author
               limit: 12
-              join: "\n"
+              join: |+
+                
               eachVars:
-                v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasAArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-              each: { coalesceVars: [ v ] }
-            pub: { paths: [ pub ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-            pd1: { paths: [ pubdate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            pd2: { paths: [ year ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasAArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            pub:
+              paths:
+                - pub
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            pd1:
+              paths:
+                - pubdate
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pd2:
+              paths:
+                - year
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
             pubDate:
-              coalesceVars: [ pd1, pd2 ]
+              coalesceVars:
+                - pd1
+                - pd2
               steps:
-                - { op: plainField, maxChars: 48 }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
-                - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
-                - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
-                - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
-                - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
-                - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
-                - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
-            citCount: { paths: [ citation_count ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-            abstract: { paths: [ abstract ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 3000 } ] }
-            hasDArr: { lenOf: doi, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+                  to: ${1}-0${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+                  to: ${1}-0${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+                  to: ${1}-${2}-0${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+                  to: ${1}-${2}-${3}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+                  to: ${3}-0${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-0${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+                  to: ${3}-${1}-0${2}
+                - op: regex
+                  mode: replace
+                  pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+                  to: ${3}-${1}-${2}
+                - op: regex
+                  mode: replace
+                  pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+                  to: ${1}
+            citCount:
+              paths:
+                - citation_count
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 16
+            abstract:
+              paths:
+                - abstract
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 3000
+            hasDArr:
+              lenOf: doi
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             dArr:
-              paths: [ doi ]
+              paths:
+                - doi
               limit: 2
-              join: "\n"
+              join: |+
+                
               eachVars:
-                v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDArr, op: exists } }, { op: plainField, maxChars: 180 } ] }
-              each: { coalesceVars: [ v ] }
-            doi0: { coalesceVars: [ dArr ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-            doi:
-              coalesceVars: [ doi0 ]
+                v:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDArr
+                        op: exists
+                    - op: plainField
+                      maxChars: 180
+              each:
+                coalesceVars:
+                  - v
+            doi0:
+              coalesceVars:
+                - dArr
               steps:
-                - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
-                - { op: trim }
-                - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
-            bibEnc: { coalesceVars: [ bibcode ], steps: [ { op: urlEncode, mode: path } ] }
-            absUrl: { template: "https://ui.adsabs.harvard.edu/abs/{bibEnc}/abstract", whenVars: [ bibEnc ], steps: [ { op: resolveUrl } ], requireHttps: true }
-            doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ], steps: [ { op: resolveUrl } ], requireHttps: true }
-            cBib: { coalesceVars: [ bibcode ], default: "-", markdownFormatted: true }
-            cTitle: { coalesceVars: [ titleFinal ], markdownFormatted: true }
-            cDate: { coalesceVars: [ pubDate ], default: "-", markdownFormatted: true }
-            cCit: { coalesceVars: [ citCount ], default: "-", markdownFormatted: true }
-            cDoi: { coalesceVars: [ doi ], default: "-", markdownFormatted: true }
+                - op: split
+                  sep: |+
+                    
+                  index: 0
+            doi:
+              coalesceVars:
+                - doi0
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                  to: ""
+                - op: trim
+                - op: regex
+                  mode: match
+                  pattern: ^10\.\d{4,9}/\S+$
+            bibEnc:
+              coalesceVars:
+                - bibcode
+              steps:
+                - op: urlEncode
+                  mode: path
+            absUrl:
+              template: https://ui.adsabs.harvard.edu/abs/{bibEnc}/abstract
+              whenVars:
+                - bibEnc
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            doiUrl:
+              template: https://doi.org/{doi}
+              whenVars:
+                - doi
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            cBib:
+              coalesceVars:
+                - bibcode
+              default: "-"
+              markdownFormatted: true
+            cTitle:
+              coalesceVars:
+                - titleFinal
+              markdownFormatted: true
+            cDate:
+              coalesceVars:
+                - pubDate
+              default: "-"
+              markdownFormatted: true
+            cCit:
+              coalesceVars:
+                - citCount
+              default: "-"
+              markdownFormatted: true
+            cDoi:
+              coalesceVars:
+                - doi
+              default: "-"
+              markdownFormatted: true
           columns:
-            - { header: Bibcode, template: "{cBib}" }
-            - { header: Title, template: "{cTitle}" }
-            - { header: Date, template: "{cDate}" }
-            - { header: Citations, template: "{cCit}" }
-            - { header: DOI, template: "{cDoi}" }
+            - header: Bibcode
+              template: "{cBib}"
+            - header: Title
+              template: "{cTitle}"
+            - header: Date
+              template: "{cDate}"
+            - header: Citations
+              template: "{cCit}"
+            - header: DOI
+              template: "{cDoi}"
           recordFields:
             source: nasa-ads
             bibcode: "{bibcode}"
@@ -372,33 +1401,50 @@ dslV2:
             abstract: "{abstract}"
             url: "{absUrl}"
           recordTypes:
-            authors: { type: array, sep: "\n", omitEmpty: true }
-            publication: { omitEmpty: true }
-            publishedDate: { omitEmpty: true }
-            citationCount: { omitEmpty: true }
-            doi: { omitEmpty: true }
-            abstract: { omitEmpty: true }
-            url: { omitEmpty: true }
+            authors:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+            publication:
+              omitEmpty: true
+            publishedDate:
+              omitEmpty: true
+            citationCount:
+              omitEmpty: true
+            doi:
+              omitEmpty: true
+            abstract:
+              omitEmpty: true
+            url:
+              omitEmpty: true
   variants:
     - when:
         condition:
           all:
-            - { field: response.docs, op: lenGte, num: 1, fieldTypes: [ array ] }
-            - { field: response.docs, op: lenLte, num: 1, fieldTypes: [ array ] }
+            - field: response.docs
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: response.docs
+              op: lenLte
+              num: 1
+              fieldTypes:
+                - array
       extract:
-        guard:
-          requireVars: [ validCountPos ]
         emit:
           pagination:
             totalVar: finalTotal
             omitTruncated: true
+        source:
+          kind: json
   fallback:
-    guard:
-      requireVars: [ validCountPos ]
     emit:
       pagination:
         totalVar: finalTotal
-
+    source:
+      kind: json
 routes:
   - match:
       hosts:

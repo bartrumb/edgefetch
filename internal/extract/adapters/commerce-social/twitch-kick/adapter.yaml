@@ -3,7 +3,7 @@
 id: twitch-kick
 name: Twitch & Kick Streaming
 category: commerce-social
-description: "Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs plus Twitch/Kick channel HTML."
+description: Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs plus Twitch/Kick channel HTML.
 domains:
   - api.twitch.tv
   - www.twitch.tv
@@ -13,277 +13,714 @@ domains:
   - www.kick.com
 auth_mode: key
 exampleUrls:
-  - "https://kick.com/api/v2/channels/kick"
-  - "https://www.twitch.tv/twitch"
-  - "https://kick.com/kick"
-  - "https://api.twitch.tv/helix/users?login=twitch"
-
-# Was legacy/twitch_kick_json (DSL v2 batch 21). One spec shared by the three twin routes (P35). The guard mirrors
-# waveCommonIsJSONError with the wave2d media options (`data.status >= 400`). A Kick v2 channel (`slug` plus `user`,
-# `followers_count` or `chatroom`) wins; otherwise Twitch Helix / Kick public v1 `data[]` rows, whose login URLs use the
-# Kick or Twitch base depending on the request URL, like legacy.
+  - https://kick.com/api/v2/channels/kick
+  - https://www.twitch.tv/twitch
+  - https://kick.com/kick
+  - https://api.twitch.tv/helix/users?login=twitch
 dsl: 2
 dslV2:
   defaults:
-    source: {kind: json}
+    vars:
+      kept:
+        paths:
+          - data
+        each:
+          template: x{eRN}
+          whenVars:
+            - eKeep
+        eachVars:
+          e1:
+            paths:
+              - display_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          e2:
+            paths:
+              - user_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          e3:
+            paths:
+              - broadcaster_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          e4:
+            paths:
+              - slug
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          e5:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          eNm:
+            coalesceVars:
+              - e1
+              - e2
+              - e3
+              - e4
+              - e5
+          eT1:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          eT2:
+            paths:
+              - stream_title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          eT3:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          eKeep:
+            coalesceVars:
+              - eT1
+              - eT2
+              - eT3
+              - eNm
+          eL1:
+            paths:
+              - login
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 100
+          eL2:
+            paths:
+              - user_login
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 100
+          eL3:
+            paths:
+              - slug
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 100
+          eRN:
+            coalesceVars:
+              - eNm
+              - eL1
+              - eL2
+              - eL3
+        limit: 2
+        join: |+
+          
+      head1:
+        coalesceVars:
+          - kept
+        steps:
+          - op: when
+            when:
+              op: contains
+              value: |+
+                
+              not: true
+            else: ""
+          - op: regex
+            mode: replace
+            pattern: ^x
+            to: ""
+          - op: plainField
+            maxChars: 120
+      heading:
+        coalesceVars:
+          - head1
+        default: Twitch / Kick Channels
+      kBase:
+        template: "{requestUrl}"
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: (?i)kick\.com
+            then: https://kick.com/
+            else: https://www.twitch.tv/
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - any:
-        - {field: data.status, op: gte, num: 400}
-  variants:
-  - when:
-      condition:
-        all:
-        - {field: slug, op: matches, value: '\S', fieldTypes: [string, number, bool]}
         - any:
-          - {field: user, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-          - {field: followers_count, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-          - {field: chatroom, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-    extract:
-      guard:
-        rejectStrictJsonError: true
-        rejectWhen:
-        - any:
-          - {field: data.status, op: gte, num: 400}
-        fallbackUnlessVars: [kSlug]
-      vars:
-        kSlug: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-        kSlugMd: {coalesceVars: [kSlug], markdownFormatted: true}
-        kUser: {paths: [user.username], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-        kName: {coalesceVars: [kUser, kSlug]}
-        kBio: {paths: [user.bio], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 800}], markdownFormatted: true}
-        kShort: {coalesceVars: [kBio], sliceMax: 300}
-        kFol: {paths: [followers_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
-        kLive: {paths: [livestream.session_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-        kView: {paths: [livestream.viewer_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
-        kUrl: {template: 'https://kick.com/{kSlug}', whenVars: [kSlug], markdownFormatted: true}
-        kLink: {coalesceVars: [kUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-      emit:
-        titleTemplate: '{kName}'
-        descriptionVar: kShort
-        bullets:
-        - {label: Platform, template: Kick}
-        - {label: Channel, template: '`{kSlugMd}`'}
-        - {label: Followers, template: '{kFol}', whenVar: kFol}
-        - {label: Live Stream, template: '{kLive}', whenVar: kLive}
-        - {label: Viewers, template: '{kView}', whenVar: kView}
-        - {label: URL, template: '{kUrl}'}
-        sections:
-        - {textVar: kBio}
-        linksVars: [kLink]
-        recordFields:
-          source: twitch-kick
-          platform: kick
-          slug: '{kSlug}'
-          name: '{kName}'
-          url: '{kUrl}'
-          streamTitle: '{kLive}'
-        pagination: {defaultTotal: 1}
-      fallback:
-        source: {kind: json}
-        guard:
-          rejectStrictJsonError: true
-          rejectWhen:
-          - any:
-            - {field: data.status, op: gte, num: 400}
-        vars:
-          nItems: {lenOf: data}
-          # Legacy heading: the single kept row's name (or login), else the generic title.
-          kept:
-            paths: [data]
-            each: {template: 'x{eRN}', whenVars: [eKeep]}
-            eachVars:
-              e1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              e2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              e3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              e4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              e5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              eNm: {coalesceVars: [e1, e2, e3, e4, e5]}
-              eT1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-              eT2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-              eT3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-              eKeep: {coalesceVars: [eT1, eT2, eT3, eNm]}
-              eL1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-              eL2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-              eL3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-              eRN: {coalesceVars: [eNm, eL1, eL2, eL3]}
-            limit: 2
-            join: "\n"
-          head1:
-            coalesceVars: [kept]
-            steps:
-            - {op: when, when: {op: contains, value: "\n", not: true}, else: ''}
-            - {op: regex, mode: replace, pattern: '^x', to: ''}
-            - {op: plainField, maxChars: 120}
-          heading: {coalesceVars: [head1], default: Twitch / Kick Channels}
-          kBase:
-            template: '{requestUrl}'
-            steps: [{op: when, when: {op: matches, value: '(?i)kick\.com'}, then: 'https://kick.com/', else: 'https://www.twitch.tv/'}]
-        emit:
-          titleTemplate: '{heading}'
-          sections:
-          - arrayPath: data
-            limit: 25
-            limitAfterRequire: true
-            requireItemVar: title
-            failIfEmptyRows: true
-            itemVars:
-              n1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              n2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              n3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              n4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              n5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-              name: {coalesceVars: [n1, n2, n3, n4, n5]}
-              t1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-              t2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-              t3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-              title: {coalesceVars: [t1, t2, t3, name]}
-              i1: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-              i2: {paths: [broadcaster_user_id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-              id: {coalesceVars: [i1, i2]}
-              g1: {paths: [game_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-              g2: {paths: [category], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-              game: {coalesceVars: [g1, g2]}
-              l1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-              l2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-              l3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-              login: {coalesceVars: [l1, l2, l3]}
-              u1: {paths: [url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
-              u2: {template: '{kBase}{login}', whenVars: [login]}
-              url: {coalesceVars: [u1, u2], markdownFormatted: true}
-              urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-              vc: {paths: [viewer_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
-              rName: {coalesceVars: [name, login]}
-              cN: {coalesceVars: [name, login], default: '-', markdownFormatted: true}
-              cT: {coalesceVars: [title], markdownFormatted: true}
-              cG: {coalesceVars: [game], default: '-', markdownFormatted: true}
-              cU: {coalesceVars: [url], default: '-', markdownFormatted: true}
-            columns:
-            - {header: Channel, template: '{cN}'}
-            - {header: Title / Bio, template: '{cT}'}
-            - {header: Category, template: '{cG}'}
-            - {header: URL, template: '{cU}'}
-            collectLinkVars: [urlLink]
-            keepEmptyRecordFields: true
-            recordFields:
-              source: twitch-kick
-              name: '{rName}'
-              title: '{title}'
-              id: '{id}'
-              category: '{game}'
-              viewerCount: '{vc}'
-              url: '{url}'
-            recordTypes:
-              id: {type: string, omitEmpty: true}
-              category: {type: string, omitEmpty: true}
-              viewerCount: {type: int, omitEmpty: true}
-              url: {type: string, omitEmpty: true}
-          pagination: {totalVar: nItems, cursorMode: offset}
-
-  - when:
-      condition: {field: data, op: lenGte, num: 1, fieldTypes: [array]}
-    extract:
-      source: {kind: json}
-      guard:
-        rejectStrictJsonError: true
-        rejectWhen:
-        - any:
-          - {field: data.status, op: gte, num: 400}
-      vars:
-        nItems: {lenOf: data}
-        # Legacy heading: the single kept row's name (or login), else the generic title.
-        kept:
-          paths: [data]
-          each: {template: 'x{eRN}', whenVars: [eKeep]}
-          eachVars:
-            e1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            e2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            e3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            e4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            e5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            eNm: {coalesceVars: [e1, e2, e3, e4, e5]}
-            eT1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            eT2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            eT3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            eKeep: {coalesceVars: [eT1, eT2, eT3, eNm]}
-            eL1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            eL2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            eL3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            eRN: {coalesceVars: [eNm, eL1, eL2, eL3]}
-          limit: 2
-          join: "\n"
-        head1:
-          coalesceVars: [kept]
-          steps:
-          - {op: when, when: {op: contains, value: "\n", not: true}, else: ''}
-          - {op: regex, mode: replace, pattern: '^x', to: ''}
-          - {op: plainField, maxChars: 120}
-        heading: {coalesceVars: [head1], default: Twitch / Kick Channels}
-        kBase:
-          template: '{requestUrl}'
-          steps: [{op: when, when: {op: matches, value: '(?i)kick\.com'}, then: 'https://kick.com/', else: 'https://www.twitch.tv/'}]
-      emit:
-        titleTemplate: '{heading}'
-        sections:
+            - field: data.status
+              op: gte
+              num: 400
+    emit:
+      titleTemplate: "{heading}"
+      sections:
         - arrayPath: data
           limit: 25
           limitAfterRequire: true
           requireItemVar: title
           failIfEmptyRows: true
           itemVars:
-            n1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            n2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            n3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            n4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            n5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            name: {coalesceVars: [n1, n2, n3, n4, n5]}
-            t1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            t2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            t3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            title: {coalesceVars: [t1, t2, t3, name]}
-            i1: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-            i2: {paths: [broadcaster_user_id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-            id: {coalesceVars: [i1, i2]}
-            g1: {paths: [game_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-            g2: {paths: [category], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-            game: {coalesceVars: [g1, g2]}
-            l1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            l2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            l3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            login: {coalesceVars: [l1, l2, l3]}
-            u1: {paths: [url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
-            u2: {template: '{kBase}{login}', whenVars: [login]}
-            url: {coalesceVars: [u1, u2], markdownFormatted: true}
-            urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-            vc: {paths: [viewer_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
-            rName: {coalesceVars: [name, login]}
-            cN: {coalesceVars: [name, login], default: '-', markdownFormatted: true}
-            cT: {coalesceVars: [title], markdownFormatted: true}
-            cG: {coalesceVars: [game], default: '-', markdownFormatted: true}
-            cU: {coalesceVars: [url], default: '-', markdownFormatted: true}
+            n1:
+              paths:
+                - display_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            n2:
+              paths:
+                - user_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            n3:
+              paths:
+                - broadcaster_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            n4:
+              paths:
+                - slug
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            n5:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            name:
+              coalesceVars:
+                - n1
+                - n2
+                - n3
+                - n4
+                - n5
+            t1:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            t2:
+              paths:
+                - stream_title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            t3:
+              paths:
+                - description
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            title:
+              coalesceVars:
+                - t1
+                - t2
+                - t3
+                - name
+            i1:
+              paths:
+                - id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            i2:
+              paths:
+                - broadcaster_user_id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+            id:
+              coalesceVars:
+                - i1
+                - i2
+            g1:
+              paths:
+                - game_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            g2:
+              paths:
+                - category
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            game:
+              coalesceVars:
+                - g1
+                - g2
+            l1:
+              paths:
+                - login
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            l2:
+              paths:
+                - user_login
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            l3:
+              paths:
+                - slug
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            login:
+              coalesceVars:
+                - l1
+                - l2
+                - l3
+            u1:
+              paths:
+                - url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 400
+                - op: regex
+                  pattern: ^https://
+                - op: resolveUrl
+            u2:
+              template: "{kBase}{login}"
+              whenVars:
+                - login
+            url:
+              coalesceVars:
+                - u1
+                - u2
+              markdownFormatted: true
+            urlLink:
+              coalesceVars:
+                - url
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: ^([^#]*#[^#]*)#
+                  to: ${1}%23
+                - op: regex
+                  mode: replace
+                  pattern: ^([^#]*#[^#]*)#
+                  to: ${1}%23
+                - op: regex
+                  mode: replace
+                  pattern: ^([^#]*#[^#]*)#
+                  to: ${1}%23
+                - op: regex
+                  mode: replace
+                  pattern: ^([^#]*#[^#]*)#
+                  to: ${1}%23
+                - op: regex
+                  mode: replace
+                  pattern: ^([^#]*#[^#]*)#
+                  to: ${1}%23
+                - op: regex
+                  mode: replace
+                  pattern: ^([^#]*#[^#]*)#
+                  to: ${1}%23
+            vc:
+              paths:
+                - viewer_count
+              pathTypes:
+                - string
+                - number
+              steps:
+                - op: when
+                  when:
+                    op: gte
+                    num: 0
+                  else: ""
+                - op: toInt
+                  mode: truncate
+            rName:
+              coalesceVars:
+                - name
+                - login
+            cN:
+              coalesceVars:
+                - name
+                - login
+              default: "-"
+              markdownFormatted: true
+            cT:
+              coalesceVars:
+                - title
+              markdownFormatted: true
+            cG:
+              coalesceVars:
+                - game
+              default: "-"
+              markdownFormatted: true
+            cU:
+              coalesceVars:
+                - url
+              default: "-"
+              markdownFormatted: true
           columns:
-          - {header: Channel, template: '{cN}'}
-          - {header: Title / Bio, template: '{cT}'}
-          - {header: Category, template: '{cG}'}
-          - {header: URL, template: '{cU}'}
-          collectLinkVars: [urlLink]
+            - header: Channel
+              template: "{cN}"
+            - header: Title / Bio
+              template: "{cT}"
+            - header: Category
+              template: "{cG}"
+            - header: URL
+              template: "{cU}"
+          collectLinkVars:
+            - urlLink
           keepEmptyRecordFields: true
           recordFields:
             source: twitch-kick
-            name: '{rName}'
-            title: '{title}'
-            id: '{id}'
-            category: '{game}'
-            viewerCount: '{vc}'
-            url: '{url}'
+            name: "{rName}"
+            title: "{title}"
+            id: "{id}"
+            category: "{game}"
+            viewerCount: "{vc}"
+            url: "{url}"
           recordTypes:
-            id: {type: string, omitEmpty: true}
-            category: {type: string, omitEmpty: true}
-            viewerCount: {type: int, omitEmpty: true}
-            url: {type: string, omitEmpty: true}
-        pagination: {totalVar: nItems, cursorMode: offset}
-
+            id:
+              type: string
+              omitEmpty: true
+            category:
+              type: string
+              omitEmpty: true
+            viewerCount:
+              type: int
+              omitEmpty: true
+            url:
+              type: string
+              omitEmpty: true
+      pagination:
+        totalVar: nItems
+        cursorMode: offset
+  variants:
+    - when:
+        condition:
+          all:
+            - field: slug
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - any:
+                - field: user
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - object
+                    - array
+                - field: followers_count
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - object
+                    - array
+                - field: chatroom
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - object
+                    - array
+      extract:
+        guard:
+          fallbackUnlessVars:
+            - kSlug
+        vars:
+          kSlug:
+            paths:
+              - slug
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          kSlugMd:
+            coalesceVars:
+              - kSlug
+            markdownFormatted: true
+          kUser:
+            paths:
+              - user.username
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          kName:
+            coalesceVars:
+              - kUser
+              - kSlug
+          kBio:
+            paths:
+              - user.bio
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 800
+            markdownFormatted: true
+          kShort:
+            coalesceVars:
+              - kBio
+            sliceMax: 300
+          kFol:
+            paths:
+              - followers_count
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+                else: ""
+              - op: toInt
+                mode: truncate
+          kLive:
+            paths:
+              - livestream.session_title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          kView:
+            paths:
+              - livestream.viewer_count
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+                else: ""
+              - op: toInt
+                mode: truncate
+          kUrl:
+            template: https://kick.com/{kSlug}
+            whenVars:
+              - kSlug
+            markdownFormatted: true
+          kLink:
+            coalesceVars:
+              - kUrl
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^([^#]*#[^#]*)#
+                to: ${1}%23
+              - op: regex
+                mode: replace
+                pattern: ^([^#]*#[^#]*)#
+                to: ${1}%23
+              - op: regex
+                mode: replace
+                pattern: ^([^#]*#[^#]*)#
+                to: ${1}%23
+              - op: regex
+                mode: replace
+                pattern: ^([^#]*#[^#]*)#
+                to: ${1}%23
+              - op: regex
+                mode: replace
+                pattern: ^([^#]*#[^#]*)#
+                to: ${1}%23
+              - op: regex
+                mode: replace
+                pattern: ^([^#]*#[^#]*)#
+                to: ${1}%23
+        emit:
+          titleTemplate: "{kName}"
+          descriptionVar: kShort
+          bullets:
+            - label: Platform
+              template: Kick
+            - label: Channel
+              template: "`{kSlugMd}`"
+            - label: Followers
+              template: "{kFol}"
+              whenVar: kFol
+            - label: Live Stream
+              template: "{kLive}"
+              whenVar: kLive
+            - label: Viewers
+              template: "{kView}"
+              whenVar: kView
+            - label: URL
+              template: "{kUrl}"
+          sections:
+            - textVar: kBio
+          linksVars:
+            - kLink
+          recordFields:
+            source: twitch-kick
+            platform: kick
+            slug: "{kSlug}"
+            name: "{kName}"
+            url: "{kUrl}"
+            streamTitle: "{kLive}"
+          pagination:
+            defaultTotal: 1
+        fallback:
+          source:
+            kind: json
+          vars:
+            nItems:
+              lenOf: data
+          emit: {}
+        source:
+          kind: json
+        defaults: {}
+    - when:
+        condition:
+          field: data
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        source:
+          kind: json
+        vars:
+          nItems:
+            lenOf: data
+        emit: {}
 routes:
   - match:
       hosts:
@@ -295,7 +732,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-
   - match:
       hosts:
         - api.kick.com
@@ -306,7 +742,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-
   - match:
       hosts:
         - kick.com
@@ -325,7 +760,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: pub
-
 htmlRoutes:
   - id: twitch-kick
     match:
@@ -335,5 +769,609 @@ htmlRoutes:
         - kick.com
         - www.kick.com
       exactSegments: false
-    uses: legacy/twitch_kick_html
-    justification: "Key-gated Twitch/Kick adapter lacking a recorded HTML fixture for standalone HTML migration."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          hasLt:
+            regexExtract:
+              source: raw
+              pattern: (<)
+          hasGt:
+            regexExtract:
+              source: raw
+              pattern: (>)
+          hasBrackets:
+            template: "1"
+            whenVars:
+              - hasLt
+              - hasGt
+          jsonStart:
+            regexExtract:
+              source: probe
+              pattern: ^[ \t\r\n]*([{\[])
+          notJsonStart:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: jsonStart
+                  op: truthy
+                  not: true
+                else: ""
+          shTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+          shH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 256
+          shTitleH1Ok:
+            template: |-
+              ok
+              {shTitle}
+              {shH1}
+            steps:
+              - op: rejectNegativeTitle
+          hasLdOrSsd:
+            regexExtract:
+              source: probe
+              pattern: (?i)(application/ld\+json|serialized-server-data)
+          bodyTxt:
+            cssText:
+              - body
+            steps:
+              - op: trim
+          body20:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 20
+                then: "1"
+                else: ""
+          body12:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 12
+                then: "1"
+                else: ""
+          body400:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 400
+                then: "1"
+                else: ""
+          hasSpaMark:
+            regexExtract:
+              source: probe
+              pattern: (?i)(id="root"|id="app"|id="__next"|enable javascript)
+          noSpaMark:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpaMark
+                  op: truthy
+                  not: true
+                else: ""
+          spaBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - noSpaMark
+              - body20
+          isGenDocTitle:
+            coalesceVars:
+              - shTitle
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$
+                then: "1"
+                else: ""
+          notGenDocTitle:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isGenDocTitle
+                  op: truthy
+                  not: true
+                else: ""
+          genBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - notGenDocTitle
+              - body12
+          isErrPath:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^https?://[^/?#]+(/[^?#]*)
+                group: 1
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^/(?:error|404|not-found)$
+                then: "1"
+                else: ""
+          notErrPath:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isErrPath
+                  op: truthy
+                  not: true
+                else: ""
+          errPathOk:
+            coalesceVars:
+              - notErrPath
+              - body400
+          mvShellOk:
+            template: "1"
+            whenVars:
+              - hasBrackets
+              - notJsonStart
+              - shTitleH1Ok
+              - spaBodyOk
+              - genBodyOk
+              - errPathOk
+          one:
+            literal: "1"
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - just a moment...
+            - we're unable to allow access
+            - sign in to your wistia account
+            - geo.captcha-delivery.com
+            - datadome
+            - px-captcha
+            - <title>access restricted</title>
+            - <h1>access restricted</h1>
+        emit:
+          titleTemplate: "{title}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: twitch-kick
+            title: "{title}"
+            url: "{requestUrl}"
+      guard:
+        requireVars:
+          - mvShellOk
+        fallbackUnlessVars:
+          - videoOk
+      source:
+        kind: html
+        html:
+          jsonLd:
+            vids:
+              types:
+                - videoobject
+                - broadcastevent
+              maxNodes: 50
+      collections:
+        validVids:
+          arrayPath: vids
+          filter:
+            any:
+              - field: name
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+              - field: headline
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+      vars:
+        hasLd:
+          lenOf: validVids
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        ldN:
+          paths:
+            - validVids.0.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldH:
+          paths:
+            - validVids.0.headline
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldTitle:
+          coalesceVars:
+            - ldN
+            - ldH
+        dOgT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 280
+        dDocT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: plainField
+              maxChars: 280
+        title:
+          coalesceVars:
+            - ldTitle
+            - dOgT
+            - dH1
+            - dDocT
+            - dSlug
+        titleOk:
+          coalesceVars:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+        ldDesc:
+          paths:
+            - validVids.0.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 1200
+          markdownFormatted: true
+        ogDesc:
+          metaKeys:
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        mDesc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        desc:
+          coalesceVars:
+            - ldDesc
+            - ogDesc
+            - mDesc
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: ""
+        ldAuthStr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthObj:
+          paths:
+            - validVids.0.author.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthArr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - array
+          limit: 5
+          join: ", "
+          each:
+            coalesceVars:
+              - aN
+              - aS
+          eachVars:
+            aN:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            aS:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 160
+        author:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthObj
+            - ldAuthArr
+        up1:
+          paths:
+            - validVids.0.uploadDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        up2:
+          paths:
+            - validVids.0.datePublished
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubRaw:
+          coalesceVars:
+            - up1
+            - up2
+        pubDate:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - 2006-01-02
+                  - 2006-01-02T15:04:05Z07:00
+                  - Mon, 02 Jan 2006 15:04:05 MST
+                  - Mon, 02 Jan 2006 15:04:05 -0700
+                  - 02 Jan 06 15:04 MST
+                  - 02 Jan 06 15:04 -0700
+                output: isoDateKeepTime
+                onInvalid: empty
+        dur:
+          paths:
+            - validVids.0.duration
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        cu1:
+          paths:
+            - validVids.0.contentUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        cu2:
+          paths:
+            - validVids.0.embedUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        contentUrl:
+          coalesceVars:
+            - cu1
+            - cu2
+          markdownFormatted: true
+        bfArt:
+          cssText:
+            - article
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bfMain:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bodyFb:
+          coalesceVars:
+            - bfArt
+            - bfMain
+          markdownFormatted: true
+        bodyOut:
+          coalesceVars:
+            - desc
+            - bodyFb
+          markdownFormatted: true
+        ldOrBody:
+          coalesceVars:
+            - hasLd
+            - desc
+            - bodyFb
+        videoOk:
+          template: "1"
+          whenVars:
+            - titleOk
+            - ldOrBody
+      emit:
+        descriptionVar: metaDesc
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Duration
+            template: "{dur}"
+            whenVar: dur
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Media URL
+            template: "{contentUrl}"
+            whenVar: contentUrl
+        sections:
+          - textVar: bodyOut
+            whenVar: bodyOut
+        linksVars:
+          - contentUrl
+      fallback:
+        guard:
+          requireVars:
+            - mvShellOk
+            - title
+            - descOrMain
+        source:
+          kind: html
+        vars:
+          ogT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: plainField
+                maxChars: 240
+          docT:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 240
+          h1T:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 240
+          title:
+            coalesceVars:
+              - ogT
+              - docT
+              - h1T
+          ogD:
+            metaKeys:
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 600
+            markdownFormatted: true
+          mD:
+            metaKeys:
+              - description
+            steps:
+              - op: plainField
+                maxChars: 600
+            markdownFormatted: true
+          desc:
+            coalesceVars:
+              - ogD
+              - mD
+            markdownFormatted: true
+          main20:
+            cssText:
+              - main
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: lenGte
+                  num: 20
+          descOrMain:
+            coalesceVars:
+              - desc
+              - main20
+        emit:
+          descriptionVar: desc
+          sections:
+            - textVar: desc
+              whenVar: desc

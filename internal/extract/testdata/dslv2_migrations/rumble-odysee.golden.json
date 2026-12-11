@@ -319,6 +319,46 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Hardware CNC Build Log",
+      "description": "Machining the epoxy-granite gantry frame and linear rails.",
+      "author": "Workshop Labs",
+      "publishedTime": "2026-10-03T19:20:00Z",
+      "markdown": "# Open Hardware CNC Build Log\n\n- **Author**: Workshop Labs\n- **Duration**: PT18M05S\n- **Published**: 2026-10-03T19:20:00Z\n- **Media URL**: https://rumble.com/embed/v5hx81a/\n\nMachining the epoxy-granite gantry frame and linear rails.",
+      "links": [
+        "https://rumble.com/embed/v5hx81a/"
+      ],
+      "records": [
+        {
+          "source": "rumble-odysee",
+          "title": "Open Hardware CNC Build Log",
+          "url": "https://rumble.com/v5k9p2t-open-hardware-cnc-build-log.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "oembed-full.json",
     "case": "positive",
     "ok": true,

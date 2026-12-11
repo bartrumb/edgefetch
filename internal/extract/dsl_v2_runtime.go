@@ -743,6 +743,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			if tb.MaxCols < 0 || tb.MaxCols > dsl.MaxTableCols {
 				return fmt.Errorf("%s.source.html.tables.%s.maxCols (%d) out of range 0..%d", scope, k, tb.MaxCols, dsl.MaxTableCols)
 			}
+			if msg := dsl.ValidateHTMLTableExt(tb); msg != "" {
+				return fmt.Errorf("%s.source.html.tables.%s.%s", scope, k, msg)
+			}
 		}
 	}
 	if hy := spec.Source.Hydration; hy != nil {

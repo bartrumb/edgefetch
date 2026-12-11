@@ -103,6 +103,43 @@
     }
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Zero-Copy Parsers in Go",
+      "description": "Practical Arena and slice lifetime patterns for high-throughput services.",
+      "author": "Devon Park",
+      "publishedTime": "2026-10-28T16:45:00Z",
+      "markdown": "# Zero-Copy Parsers in Go\n\n- **Author**: Devon Park\n- **Published**: 2026-10-28T16:45:00Z\n\nZero-Copy Parsers in Go Designing bounded zero-copy scanners in Go starts with slicing immutable byte buffers and bounding token allocations up front across every request.",
+      "records": [
+        {
+          "source": "medium",
+          "title": "Zero-Copy Parsers in Go",
+          "url": "https://medium.com/engineering-notes/zero-copy-parsers-in-go-9a8b7c6d5e4f"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "post-shortlink-xssi.json",
     "case": "positive",
     "ok": true,

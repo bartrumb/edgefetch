@@ -3,7 +3,7 @@
 id: lang-registry-pack
 name: Language Registry Pack (pub.dev, CRAN, CocoaPods, Anaconda)
 category: developer
-description: "Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN HTML, CocoaPods HTML, and Anaconda/conda-forge API."
+description: Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN HTML, CocoaPods HTML, and Anaconda/conda-forge API.
 domains:
   - pub.dev
   - cran.r-project.org
@@ -12,61 +12,196 @@ domains:
   - api.anaconda.org
 auth_mode: pub
 exampleUrls:
-  - "https://pub.dev/packages/http"
-  - "https://cocoapods.org/pods/Alamofire"
-  - "https://anaconda.org/conda-forge/six"
+  - https://pub.dev/packages/http
+  - https://cocoapods.org/pods/Alamofire
+  - https://anaconda.org/conda-forge/six
 dsl: 2
 dslV2:
   dsl: 2
-  source: { kind: json }
-  guard: { rejectJsonError: true, requireVars: [ name, latestVer ] }
+  source:
+    kind: json
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - name
+  collections:
+    verLatest:
+      arrayPath: latest_version
+      scalarRows: true
+    verHead:
+      arrayPath: versions
+      scalarRows: true
+      filter:
+        all:
+          - field: _value
+            op: truthy
+      limit: 50
+    verCands:
+      arrayPath: verHead
+      concat:
+        - verLatest
+      filter:
+        all:
+          - field: _value
+            op: lenLte
+            num: 64
+          - field: _value
+            op: matches
+            value: ^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+    verStable:
+      arrayPath: verCands
+      filter:
+        all:
+          - field: _value
+            op: prerelease
+            not: true
+      sort:
+        - field: _value
+          dir: desc
+          type: version
+      limit: 1
+    verNewest:
+      arrayPath: verCands
+      sort:
+        - field: _value
+          dir: desc
+          type: version
+      limit: 1
   vars:
     name:
-      paths: [ name ]
+      paths:
+        - name
       sliceMax: 160
-    latestVer:
-      paths: [ latest.version ]
+    ver:
+      paths:
+        - verStable.0._value
+        - verNewest.0._value
+        - latest_version
       sliceMax: 64
-    desc:
-      paths: [ latest.pubspec.description ]
+    owner:
+      paths:
+        - owner.login
+      sliceMax: 100
+    summary:
+      paths:
+        - summary
       sliceMax: 800
     metaDesc:
-      paths: [ latest.pubspec.description ]
+      paths:
+        - summary
       sliceMax: 300
-    homepage:
-      paths: [ latest.pubspec.homepage ]
+    license:
+      paths:
+        - license
+      sliceMax: 160
+    homeUrl:
+      paths:
+        - home
       requireHttps: true
       sliceMax: 400
-    repoUrl:
-      paths: [ latest.pubspec.repository ]
+    devUrl:
+      paths:
+        - dev_url
       requireHttps: true
       sliceMax: 400
-    pubAt:
-      paths: [ latest.published ]
-      sliceMax: 64
-    pkgUrl:
-      template: "https://pub.dev/packages/{name}"
+    docUrl:
+      paths:
+        - doc_url
+      requireHttps: true
+      sliceMax: 400
+    htmlUrl:
+      paths:
+        - html_url
+      requireHttps: true
+      sliceMax: 400
+    htmlLink:
+      coalesceVars:
+        - htmlUrl
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)$
+          to: ${1}/
+    homeLink:
+      coalesceVars:
+        - homeUrl
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)$
+          to: ${1}/
+    devLink:
+      coalesceVars:
+        - devUrl
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)$
+          to: ${1}/
+    docLink:
+      coalesceVars:
+        - docUrl
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)$
+          to: ${1}/
+    ownerParen:
+      template: ({owner})
+      whenVars:
+        - owner
+    titleText:
+      literal: "-"
+      steps:
+        - op: joinNonEmpty
+          values:
+            - "{name}"
+            - "{ver}"
+            - "{ownerParen}"
   emit:
-    titleTemplate: "{name} {latestVer} (Dart pub.dev)"
+    titleTemplate: "{titleText}"
     descriptionVar: metaDesc
-    publishedTimeVar: pubAt
     bullets:
-      - { label: Install, template: "`dart pub add {name}`" }
-      - { label: Latest Stable, template: "`{latestVer}`" }
-      - { label: Published, template: "{pubAt}", whenVar: pubAt }
-      - { label: Homepage, template: "{homepage}", whenVar: homepage }
-      - { label: Repository, template: "{repoUrl}", whenVar: repoUrl }
-    sections:
-      - { textVar: desc }
-    linksVars: [ pkgUrl, homepage, repoUrl ]
+      - label: Channel
+        template: "`{owner}`"
+        whenVar: owner
+      - label: Latest Stable
+        template: "`{ver}`"
+        whenVar: ver
+      - label: License
+        template: "{license}"
+        whenVar: license
+      - label: Homepage
+        template: "{homeUrl}"
+        whenVar: homeUrl
+      - label: Repository
+        template: "{devUrl}"
+        whenVar: devUrl
+      - label: Docs
+        template: "{docUrl}"
+        whenVar: docUrl
+    bodyVar: summary
+    linksVars:
+      - htmlLink
+      - homeLink
+      - devLink
+      - docLink
+    keepEmptyRecordFields: true
     recordFields:
-      source: "lang-registry-pack"
-      ecosystem: "pub.dev"
+      source: lang-registry-pack
+      ecosystem: anaconda
       name: "{name}"
-      version: "{latestVer}"
-      url: "{pkgUrl}"
-      publishedAt: "{pubAt}"
-
+      channel: "{owner}"
+      version: "{ver}"
+      license: "{license}"
+      url: "{htmlUrl}"
+    recordTypes:
+      license:
+        omitEmpty: true
+      url:
+        omitEmpty: true
+    pagination:
+      defaultTotal: 1
 routes:
   - match:
       hosts:
@@ -77,7 +212,79 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
+    dslV2:
+      dsl: 2
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
+          - latestVer
+      vars:
+        name:
+          paths:
+            - name
+          sliceMax: 160
+        latestVer:
+          paths:
+            - latest.version
+          sliceMax: 64
+        desc:
+          paths:
+            - latest.pubspec.description
+          sliceMax: 800
+        metaDesc:
+          paths:
+            - latest.pubspec.description
+          sliceMax: 300
+        homepage:
+          paths:
+            - latest.pubspec.homepage
+          requireHttps: true
+          sliceMax: 400
+        repoUrl:
+          paths:
+            - latest.pubspec.repository
+          requireHttps: true
+          sliceMax: 400
+        pubAt:
+          paths:
+            - latest.published
+          sliceMax: 64
+        pkgUrl:
+          template: https://pub.dev/packages/{name}
+      emit:
+        titleTemplate: "{name} {latestVer} (Dart pub.dev)"
+        descriptionVar: metaDesc
+        publishedTimeVar: pubAt
+        bullets:
+          - label: Install
+            template: "`dart pub add {name}`"
+          - label: Latest Stable
+            template: "`{latestVer}`"
+          - label: Published
+            template: "{pubAt}"
+            whenVar: pubAt
+          - label: Homepage
+            template: "{homepage}"
+            whenVar: homepage
+          - label: Repository
+            template: "{repoUrl}"
+            whenVar: repoUrl
+        sections:
+          - textVar: desc
+        linksVars:
+          - pkgUrl
+          - homepage
+          - repoUrl
+        recordFields:
+          source: lang-registry-pack
+          ecosystem: pub.dev
+          name: "{name}"
+          version: "{latestVer}"
+          url: "{pkgUrl}"
+          publishedAt: "{pubAt}"
   - match:
       hosts:
         - pub.dev
@@ -89,11 +296,83 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://pub.dev/api/packages/{pkg}"
+      fetchUrl: https://pub.dev/api/packages/{pkg}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
+    dslV2:
+      dsl: 2
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
+          - latestVer
+      vars:
+        name:
+          paths:
+            - name
+          sliceMax: 160
+        latestVer:
+          paths:
+            - latest.version
+          sliceMax: 64
+        desc:
+          paths:
+            - latest.pubspec.description
+          sliceMax: 800
+        metaDesc:
+          paths:
+            - latest.pubspec.description
+          sliceMax: 300
+        homepage:
+          paths:
+            - latest.pubspec.homepage
+          requireHttps: true
+          sliceMax: 400
+        repoUrl:
+          paths:
+            - latest.pubspec.repository
+          requireHttps: true
+          sliceMax: 400
+        pubAt:
+          paths:
+            - latest.published
+          sliceMax: 64
+        pkgUrl:
+          template: https://pub.dev/packages/{name}
+      emit:
+        titleTemplate: "{name} {latestVer} (Dart pub.dev)"
+        descriptionVar: metaDesc
+        publishedTimeVar: pubAt
+        bullets:
+          - label: Install
+            template: "`dart pub add {name}`"
+          - label: Latest Stable
+            template: "`{latestVer}`"
+          - label: Published
+            template: "{pubAt}"
+            whenVar: pubAt
+          - label: Homepage
+            template: "{homepage}"
+            whenVar: homepage
+          - label: Repository
+            template: "{repoUrl}"
+            whenVar: repoUrl
+        sections:
+          - textVar: desc
+        linksVars:
+          - pkgUrl
+          - homepage
+          - repoUrl
+        recordFields:
+          source: lang-registry-pack
+          ecosystem: pub.dev
+          name: "{name}"
+          version: "{latestVer}"
+          url: "{pkgUrl}"
+          publishedAt: "{pubAt}"
   - match:
       hosts:
         - api.anaconda.org
@@ -103,82 +382,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      dsl: 2
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ name ] }
-      # PRIMITIVES-RFC P9: the newest stable version across latest_version and the first 50 versions[] strings,
-      # else the newest of any kind, else latest_version as given.
-      collections:
-        verLatest: { arrayPath: latest_version, scalarRows: true }
-        verHead:
-          arrayPath: versions
-          scalarRows: true
-          filter: { all: [ { field: _value, op: truthy } ] }
-          limit: 50
-        verCands:
-          arrayPath: verHead
-          concat: [ verLatest ]
-          filter:
-            all:
-              - { field: _value, op: lenLte, num: 64 }
-              - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
-        verStable:
-          arrayPath: verCands
-          filter: { all: [ { field: _value, op: prerelease, not: true } ] }
-          sort: [ { field: _value, dir: desc, type: version } ]
-          limit: 1
-        verNewest:
-          arrayPath: verCands
-          sort: [ { field: _value, dir: desc, type: version } ]
-          limit: 1
-      vars:
-        name: { paths: [ name ], sliceMax: 160 }
-        ver: { paths: [ verStable.0._value, verNewest.0._value, latest_version ], sliceMax: 64 }
-        owner: { paths: [ owner.login ], sliceMax: 100 }
-        summary: { paths: [ summary ], sliceMax: 800 }
-        metaDesc: { paths: [ summary ], sliceMax: 300 }
-        license: { paths: [ license ], sliceMax: 160 }
-        homeUrl: { paths: [ home ], requireHttps: true, sliceMax: 400 }
-        devUrl: { paths: [ dev_url ], requireHttps: true, sliceMax: 400 }
-        docUrl: { paths: [ doc_url ], requireHttps: true, sliceMax: 400 }
-        htmlUrl: { paths: [ html_url ], requireHttps: true, sliceMax: 400 }
-        # doc.Links carry the normalized URL (a bare origin gains its root "/"); bullets show it as given.
-        htmlLink: { coalesceVars: [ htmlUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        homeLink: { coalesceVars: [ homeUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        devLink: { coalesceVars: [ devUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        docLink: { coalesceVars: [ docUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        ownerParen: { template: "({owner})", whenVars: [ owner ] }
-        titleText:
-          literal: "-"
-          steps:
-            - { op: joinNonEmpty, values: [ "{name}", "{ver}", "{ownerParen}" ] }
-      emit:
-        titleTemplate: "{titleText}"
-        descriptionVar: metaDesc
-        bullets:
-          - { label: Channel, template: "`{owner}`", whenVar: owner }
-          - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
-          - { label: License, template: "{license}", whenVar: license }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
-          - { label: Repository, template: "{devUrl}", whenVar: devUrl }
-          - { label: Docs, template: "{docUrl}", whenVar: docUrl }
-        bodyVar: summary
-        linksVars: [ htmlLink, homeLink, devLink, docLink ]
-        keepEmptyRecordFields: true
-        recordFields:
-          source: "lang-registry-pack"
-          ecosystem: "anaconda"
-          name: "{name}"
-          channel: "{owner}"
-          version: "{ver}"
-          license: "{license}"
-          url: "{htmlUrl}"
-        recordTypes:
-          license: { omitEmpty: true }
-          url: { omitEmpty: true }
-        pagination: { defaultTotal: 1 }
-
   - match:
       hosts:
         - anaconda.org
@@ -204,86 +407,10 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://api.anaconda.org/package/{channel}/{pkg}"
+      fetchUrl: https://api.anaconda.org/package/{channel}/{pkg}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      dsl: 2
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ name ] }
-      # PRIMITIVES-RFC P9: the newest stable version across latest_version and the first 50 versions[] strings,
-      # else the newest of any kind, else latest_version as given.
-      collections:
-        verLatest: { arrayPath: latest_version, scalarRows: true }
-        verHead:
-          arrayPath: versions
-          scalarRows: true
-          filter: { all: [ { field: _value, op: truthy } ] }
-          limit: 50
-        verCands:
-          arrayPath: verHead
-          concat: [ verLatest ]
-          filter:
-            all:
-              - { field: _value, op: lenLte, num: 64 }
-              - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
-        verStable:
-          arrayPath: verCands
-          filter: { all: [ { field: _value, op: prerelease, not: true } ] }
-          sort: [ { field: _value, dir: desc, type: version } ]
-          limit: 1
-        verNewest:
-          arrayPath: verCands
-          sort: [ { field: _value, dir: desc, type: version } ]
-          limit: 1
-      vars:
-        name: { paths: [ name ], sliceMax: 160 }
-        ver: { paths: [ verStable.0._value, verNewest.0._value, latest_version ], sliceMax: 64 }
-        owner: { paths: [ owner.login ], sliceMax: 100 }
-        summary: { paths: [ summary ], sliceMax: 800 }
-        metaDesc: { paths: [ summary ], sliceMax: 300 }
-        license: { paths: [ license ], sliceMax: 160 }
-        homeUrl: { paths: [ home ], requireHttps: true, sliceMax: 400 }
-        devUrl: { paths: [ dev_url ], requireHttps: true, sliceMax: 400 }
-        docUrl: { paths: [ doc_url ], requireHttps: true, sliceMax: 400 }
-        htmlUrl: { paths: [ html_url ], requireHttps: true, sliceMax: 400 }
-        # doc.Links carry the normalized URL (a bare origin gains its root "/"); bullets show it as given.
-        htmlLink: { coalesceVars: [ htmlUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        homeLink: { coalesceVars: [ homeUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        devLink: { coalesceVars: [ devUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        docLink: { coalesceVars: [ docUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        ownerParen: { template: "({owner})", whenVars: [ owner ] }
-        titleText:
-          literal: "-"
-          steps:
-            - { op: joinNonEmpty, values: [ "{name}", "{ver}", "{ownerParen}" ] }
-      emit:
-        titleTemplate: "{titleText}"
-        descriptionVar: metaDesc
-        bullets:
-          - { label: Channel, template: "`{owner}`", whenVar: owner }
-          - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
-          - { label: License, template: "{license}", whenVar: license }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
-          - { label: Repository, template: "{devUrl}", whenVar: devUrl }
-          - { label: Docs, template: "{docUrl}", whenVar: docUrl }
-        bodyVar: summary
-        linksVars: [ htmlLink, homeLink, devLink, docLink ]
-        keepEmptyRecordFields: true
-        recordFields:
-          source: "lang-registry-pack"
-          ecosystem: "anaconda"
-          name: "{name}"
-          channel: "{owner}"
-          version: "{ver}"
-          license: "{license}"
-          url: "{htmlUrl}"
-        recordTypes:
-          license: { omitEmpty: true }
-          url: { omitEmpty: true }
-        pagination: { defaultTotal: 1 }
-
 htmlRoutes:
   - id: lang-registry-pack
     match:
@@ -292,8 +419,7 @@ htmlRoutes:
       pathPrefix: /web/packages/
       exactSegments: false
     uses: legacy/cran_html
-    justification: "Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata."
-
+    justification: Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata.
   - id: lang-registry-pack
     match:
       hosts:
@@ -301,4 +427,4 @@ htmlRoutes:
       pathPrefix: /pods/
       exactSegments: false
     uses: legacy/cocoapods_html
-    justification: "Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks."
+    justification: Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks.

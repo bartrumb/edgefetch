@@ -1,0 +1,30 @@
+{
+  "adapterId": "ticketmaster-discovery",
+  "mode": "html",
+  "inputUrl": "https://www.ticketmaster.com/symphony-under-the-stars-tickets/artist/987654",
+  "mockPayload": "<!doctype html><html><head><title>Symphony Under the Stars | Ticketmaster</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"MusicEvent\",\"name\":\"Symphony Under the Stars\",\"description\":\"Outdoor orchestral performance featuring Beethoven and Copland.\",\"startDate\":\"2026-12-18T20:00:00Z\",\"endDate\":\"2026-12-18T22:30:00Z\",\"eventStatus\":\"https://schema.org/EventScheduled\",\"url\":\"https://www.ticketmaster.com/symphony-under-the-stars-tickets/artist/987654\",\"location\":{\"@type\":\"Place\",\"name\":\"Hollywood Bowl\",\"address\":{\"streetAddress\":\"2301 N Highland Ave\",\"addressLocality\":\"Los Angeles\",\"addressRegion\":\"CA\",\"addressCountry\":\"US\"}},\"organizer\":{\"@type\":\"Organization\",\"name\":\"LA Philharmonic Association\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"45.00\",\"priceCurrency\":\"USD\"}}</script></head><body><h1>Symphony Under the Stars</h1></body></html>",
+  "expectTitleIncludes": "Symphony Under the Stars",
+  "expectMarkdownIncludes": [
+    "MusicEvent",
+    "Hollywood Bowl",
+    "45.00 USD",
+    "EventScheduled"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

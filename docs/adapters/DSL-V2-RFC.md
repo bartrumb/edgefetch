@@ -544,6 +544,10 @@ vars:
 - **`guard.rejectWafProbe: true`, `op: rejectNegativeTitle` & `op: cleanCompositeTitle`:** `rejectWafProbe: true` runs the 18-needle Cloudflare/Akamai/Incapsula/maintenance 64 KiB probe guard in O(n); `rejectNegativeTitle` blanks strings whose lines match standard HTTP error, challenge, maintenance, error-separator, or optional `values` (`<= 32` entries) titles; `cleanCompositeTitle` splits composite page titles on ` : ` / ` | ` / ` - `, drops bare generic shell words and optional `values` tokens, and rejoins surviving segments with `" — "`.
 - **`source.html.selectAll.<name>.excludeCss` & `withinCss`, `source.html.jsonLd.<name>.types: ["*"]` & dotted `humanDate`:** `withinCss` (`1..256` B CSS selector) scopes `selectAll` to the first matching container element; `excludeCss` (`1..16` CSS selectors) skips matched subtrees during `selectAll` before counting `maxItems`; `types: ["*"]` matches all visited JSON-LD object nodes regardless of `@type`; and `humanDate` parses dotted month abbreviations (`"Jan. 2, 2006"`).
 
+#### 3.3.10 Multi-table & spacer-tolerant KV HTML table readers (batch 41)
+
+- **`source.html.tables.<name>.allTables` & `slidingPairs` (also on `source.json.htmlFragments[].tables.<name>`):** `allTables: true` scans up to `100` matching `<table>` elements in document order (bounded by `maxRows <= 500` total rows) instead of stopping after `doc.first(css)`, handling government and county-assessor pages that split key-value summaries across multiple layout/datalet tables; `slidingPairs: true` (valid only when `mode: "kv"`) inspects every adjacent `(col[i], col[i+1])` cell pair in each row instead of fixed even pairs `(col[0], col[1])`, `(col[2], col[3])`, tolerating leading or middle layout spacer cells (`<td>&nbsp;</td>`).
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

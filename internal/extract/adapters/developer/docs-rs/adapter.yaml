@@ -3,14 +3,13 @@
 id: docs-rs
 name: Rust docs.rs Crate Documentation
 category: developer
-description: "Extracts Rust crate metadata, version, feature flags, doc coverage, and rustdoc API pages from docs.rs SSR HTML (avoiding /json zstd binary archives)."
+description: Extracts Rust crate metadata, version, feature flags, doc coverage, and rustdoc API pages from docs.rs SSR HTML (avoiding /json zstd binary archives).
 domains:
   - docs.rs
 auth_mode: pub
 exampleUrls:
-  - "https://docs.rs/crate/serde/latest"
-  - "https://docs.rs/serde/latest/serde/"
-
+  - https://docs.rs/crate/serde/latest
+  - https://docs.rs/serde/latest/serde/
 htmlRoutes:
   - id: docs-rs
     match:
@@ -26,90 +25,100 @@ htmlRoutes:
           optional: true
     mode: dsl_v2
     dslV2:
-      dsl: 2
-      variants:
-        - when: { probeContains: [ 'name="generator" content="rustdoc"', "rustdoc-main" ] }
-          extract:
-            source: { kind: html }
-            guard:
-              rejectNegativeShell: true
-              genericTitles: [ "docs.rs" ]
-              requireVars: [ title, safePath, hasContent ]
-            vars:
-              safePath:
-                template: "/{reqPath}"
-                steps:
-                  - { op: replaceLiteral, from: "/^", to: "/~" }
-                  - { op: when, when: { op: contains, value: "/~" }, then: "", else: "/{reqPath}" }
-              title: { cssText: [ h1 ], metaKeys: [ og:title, title ], sliceMax: 280 }
-              desc:
-                cssText: [ ".crate-description" ]
-                metaKeys: [ description, og:description ]
-                sliceMax: 800
-              metaDesc:
-                template: "{desc}"
-                sliceMax: 300
-              body:
-                cssText: [ ".docblock", "section#main-content", main ]
-                sliceMax: 6000
-              hasContent:
-                coalesceVars: [ desc, body ]
-              pageUrl:
-                whenVars: [ reqPath ]
-                template: "https://docs.rs/{reqPath}"
-                default: "https://docs.rs"
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: metaDesc
-              bullets:
-                - { label: Format, template: "rustdoc" }
-                - { label: URL, template: "{pageUrl}" }
-              sections:
-                - { textVar: desc }
-                - { textVar: body }
-              recordFields:
-                source: "docs-rs"
-                title: "{title}"
-                url: "{pageUrl}"
-      fallback:
-        source: { kind: html }
-        guard:
-          rejectNegativeShell: true
-          genericTitles: [ "docs.rs" ]
-          requireVars: [ title, safePath, hasContent ]
+      defaults:
         vars:
           safePath:
-            template: "/{reqPath}"
+            template: /{reqPath}
             steps:
-              - { op: replaceLiteral, from: "/^", to: "/~" }
-              - { op: when, when: { op: contains, value: "/~" }, then: "", else: "/{reqPath}" }
-          title: { cssText: [ h1 ], metaKeys: [ og:title, title ], sliceMax: 280 }
+              - op: replaceLiteral
+                from: /^
+                to: /~
+              - op: when
+                when:
+                  op: contains
+                  value: /~
+                then: ""
+                else: /{reqPath}
+          title:
+            cssText:
+              - h1
+            metaKeys:
+              - og:title
+              - title
+            sliceMax: 280
           desc:
-            cssText: [ ".crate-description" ]
-            metaKeys: [ description, og:description ]
+            cssText:
+              - .crate-description
+            metaKeys:
+              - description
+              - og:description
             sliceMax: 800
           metaDesc:
             template: "{desc}"
             sliceMax: 300
-          body:
-            cssText: [ ".package-details", ".crate-details", main, ".pure-g" ]
-            sliceMax: 6000
           hasContent:
-            coalesceVars: [ desc, body ]
+            coalesceVars:
+              - desc
+              - body
           pageUrl:
-            whenVars: [ reqPath ]
-            template: "https://docs.rs/{reqPath}"
-            default: "https://docs.rs"
+            whenVars:
+              - reqPath
+            template: https://docs.rs/{reqPath}
+            default: https://docs.rs
+        guard:
+          rejectNegativeShell: true
+          genericTitles:
+            - docs.rs
+          requireVars:
+            - title
+            - safePath
+            - hasContent
         emit:
           titleTemplate: "{title}"
           descriptionVar: metaDesc
-          bullets:
-            - { label: Format, template: "docs.rs crate overview" }
-            - { label: URL, template: "{pageUrl}" }
           sections:
-            - { textVar: desc }
-            - { textVar: body }
+            - textVar: desc
+            - textVar: body
           recordFields:
-            source: "docs-rs"
+            source: docs-rs
             title: "{title}"
             url: "{pageUrl}"
+      dsl: 2
+      variants:
+        - when:
+            probeContains:
+              - name="generator" content="rustdoc"
+              - rustdoc-main
+          extract:
+            source:
+              kind: html
+            vars:
+              body:
+                cssText:
+                  - .docblock
+                  - section#main-content
+                  - main
+                sliceMax: 6000
+            emit:
+              bullets:
+                - label: Format
+                  template: rustdoc
+                - label: URL
+                  template: "{pageUrl}"
+      fallback:
+        source:
+          kind: html
+        vars:
+          body:
+            cssText:
+              - .package-details
+              - .crate-details
+              - main
+              - .pure-g
+            sliceMax: 6000
+        emit:
+          bullets:
+            - label: Format
+              template: docs.rs crate overview
+            - label: URL
+              template: "{pageUrl}"

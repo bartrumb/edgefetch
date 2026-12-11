@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Public Booking (Calendly & Acuity) (#200)
 id: public-booking
-name: "Public Booking (Calendly & Acuity Scheduling)"
+name: Public Booking (Calendly & Acuity Scheduling)
 category: commerce-social
 description: "Extracts public Calendly event types via queryless /api/booking/profiles/{profile}/event_types (honoring Disallow: /*?*) and Calendly/Acuity HTML booking pages, rejecting unavailability_reason error-only payloads."
 domains:
@@ -12,11 +12,10 @@ domains:
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://calendly.com/api/booking/profiles/demo/event_types"
-  - "https://calendly.com/demo"
-  - "https://calendly.com/calendly-sales"
+  - https://calendly.com/api/booking/profiles/demo/event_types
+  - https://calendly.com/demo
+  - https://calendly.com/calendly-sales
 dsl: 2
-
 routes:
   - match:
       hosts:
@@ -53,38 +52,90 @@ routes:
             - "404"
             - not-found
     twin:
-      fetchUrl: "https://calendly.com/api/booking/profiles/{profile}/event_types"
+      fetchUrl: https://calendly.com/api/booking/profiles/{profile}/event_types
       kind: json
       accept: application/json
       maxBytes: 1048576
     dslV2:
-      source: { kind: json, json: { wrapRootArrayAs: event_types } }
+      source:
+        kind: json
+        json:
+          wrapRootArrayAs: event_types
       emit:
-        titleTemplate: "Calendly — {profile}"
+        titleTemplate: Calendly — {profile}
         titleWhenVar: profile
-        titleFallbackTemplate: "Calendly Event Types"
-        linksVars: [ requestUrl ]
+        titleFallbackTemplate: Calendly Event Types
+        linksVars:
+          - requestUrl
         sections:
           - arrayPath: event_types
             limit: 25
             failIfEmptyRows: true
             requireItemVar: name
             itemVars:
-              unavail: { paths: [ unavailability_reason, unavailability_reason.code ] }
-              nameRaw: { paths: [ name ], sliceMax: 160, trim: true }
-              name: { coalesceVars: [ nameRaw ], steps: [ { op: when, when: { var: unavail, op: truthy }, then: "", else: "{nameRaw}" } ] }
-              slug: { paths: [ slug ], sliceMax: 120, trim: true }
-              uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
-              dur: { paths: [ duration ], sliceMax: 16, trim: true }
-              desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 240 } ] }
+              unavail:
+                paths:
+                  - unavailability_reason
+                  - unavailability_reason.code
+              nameRaw:
+                paths:
+                  - name
+                sliceMax: 160
+                trim: true
+              name:
+                coalesceVars:
+                  - nameRaw
+                steps:
+                  - op: when
+                    when:
+                      var: unavail
+                      op: truthy
+                    then: ""
+                    else: "{nameRaw}"
+              slug:
+                paths:
+                  - slug
+                sliceMax: 120
+                trim: true
+              uuid:
+                paths:
+                  - uuid
+                sliceMax: 64
+                trim: true
+              dur:
+                paths:
+                  - duration
+                sliceMax: 16
+                trim: true
+              desc:
+                paths:
+                  - description
+                steps:
+                  - op: split
+                  - op: join
+                    sep: " "
+                  - op: truncate
+                    maxChars: 240
             columns:
-              - { header: Event Type, template: "{name}" }
-              - { header: Slug, template: "{slug}" }
-              - { header: Duration, template: "{dur}" }
-              - { header: Description, template: "{desc}" }
-            recordFields: { source: public-booking, platform: calendly, name: "{name}", slug: "{slug}", uuid: "{uuid}", duration: "{dur}", description: "{desc}" }
-        pagination: { totalFromCollection: true, cursorMode: offset }
-
+              - header: Event Type
+                template: "{name}"
+              - header: Slug
+                template: "{slug}"
+              - header: Duration
+                template: "{dur}"
+              - header: Description
+                template: "{desc}"
+            recordFields:
+              source: public-booking
+              platform: calendly
+              name: "{name}"
+              slug: "{slug}"
+              uuid: "{uuid}"
+              duration: "{dur}"
+              description: "{desc}"
+        pagination:
+          totalFromCollection: true
+          cursorMode: offset
   - match:
       hosts:
         - calendly.com
@@ -97,174 +148,385 @@ routes:
       accept: application/json
       maxBytes: 1048576
     dslV2:
+      defaults:
+        emit:
+          titleTemplate: Calendly Event Types
+          pagination:
+            totalFromCollection: true
+            cursorMode: offset
       variants:
-        - when: { checkRootArray: true }
+        - when:
+            checkRootArray: true
           extract:
-            source: { kind: json, json: { wrapRootArrayAs: event_types } }
+            source:
+              kind: json
+              json:
+                wrapRootArrayAs: event_types
             emit:
-              titleTemplate: "Calendly Event Types"
-              linksVars: [ requestUrl ]
+              linksVars:
+                - requestUrl
               sections:
                 - arrayPath: event_types
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: name
                   itemVars:
-                    unavail: { paths: [ unavailability_reason, unavailability_reason.code ] }
-                    nameRaw: { paths: [ name ], sliceMax: 160, trim: true }
-                    name: { coalesceVars: [ nameRaw ], steps: [ { op: when, when: { var: unavail, op: truthy }, then: "", else: "{nameRaw}" } ] }
-                    slug: { paths: [ slug ], sliceMax: 120, trim: true }
-                    uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
-                    dur: { paths: [ duration ], sliceMax: 16, trim: true }
-                    desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 240 } ] }
+                    unavail:
+                      paths:
+                        - unavailability_reason
+                        - unavailability_reason.code
+                    nameRaw:
+                      paths:
+                        - name
+                      sliceMax: 160
+                      trim: true
+                    name:
+                      coalesceVars:
+                        - nameRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: unavail
+                            op: truthy
+                          then: ""
+                          else: "{nameRaw}"
+                    slug:
+                      paths:
+                        - slug
+                      sliceMax: 120
+                      trim: true
+                    uuid:
+                      paths:
+                        - uuid
+                      sliceMax: 64
+                      trim: true
+                    dur:
+                      paths:
+                        - duration
+                      sliceMax: 16
+                      trim: true
+                    desc:
+                      paths:
+                        - description
+                      steps:
+                        - op: split
+                        - op: join
+                          sep: " "
+                        - op: truncate
+                          maxChars: 240
                   columns:
-                    - { header: Event Type, template: "{name}" }
-                    - { header: Slug, template: "{slug}" }
-                    - { header: Duration, template: "{dur}" }
-                    - { header: Description, template: "{desc}" }
-                  recordFields: { source: public-booking, platform: calendly, name: "{name}", slug: "{slug}", uuid: "{uuid}", duration: "{dur}", description: "{desc}" }
-              pagination: { totalFromCollection: true, cursorMode: offset }
-        - when: { nonEmptyArray: event_types }
+                    - header: Event Type
+                      template: "{name}"
+                    - header: Slug
+                      template: "{slug}"
+                    - header: Duration
+                      template: "{dur}"
+                    - header: Description
+                      template: "{desc}"
+                  recordFields:
+                    source: public-booking
+                    platform: calendly
+                    name: "{name}"
+                    slug: "{slug}"
+                    uuid: "{uuid}"
+                    duration: "{dur}"
+                    description: "{desc}"
+        - when:
+            nonEmptyArray: event_types
           extract:
-            guard: { rejectJsonError: true, rejectIfFieldTruthy: unavailability_reason }
-            source: { kind: json }
+            guard:
+              rejectJsonError: true
+              rejectIfFieldTruthy: unavailability_reason
+            source:
+              kind: json
             emit:
-              titleTemplate: "Calendly Event Types"
-              linksVars: [ requestUrl ]
+              linksVars:
+                - requestUrl
               sections:
                 - arrayPath: event_types
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: name
                   itemVars:
-                    unavail: { paths: [ unavailability_reason, unavailability_reason.code ] }
-                    nameRaw: { paths: [ name ], sliceMax: 160, trim: true }
-                    name: { coalesceVars: [ nameRaw ], steps: [ { op: when, when: { var: unavail, op: truthy }, then: "", else: "{nameRaw}" } ] }
-                    slug: { paths: [ slug ], sliceMax: 120, trim: true }
-                    uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
-                    dur: { paths: [ duration ], sliceMax: 16, trim: true }
-                    desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 240 } ] }
+                    unavail:
+                      paths:
+                        - unavailability_reason
+                        - unavailability_reason.code
+                    nameRaw:
+                      paths:
+                        - name
+                      sliceMax: 160
+                      trim: true
+                    name:
+                      coalesceVars:
+                        - nameRaw
+                      steps:
+                        - op: when
+                          when:
+                            var: unavail
+                            op: truthy
+                          then: ""
+                          else: "{nameRaw}"
+                    slug:
+                      paths:
+                        - slug
+                      sliceMax: 120
+                      trim: true
+                    uuid:
+                      paths:
+                        - uuid
+                      sliceMax: 64
+                      trim: true
+                    dur:
+                      paths:
+                        - duration
+                      sliceMax: 16
+                      trim: true
+                    desc:
+                      paths:
+                        - description
+                      steps:
+                        - op: split
+                        - op: join
+                          sep: " "
+                        - op: truncate
+                          maxChars: 240
                   columns:
-                    - { header: Event Type, template: "{name}" }
-                    - { header: Slug, template: "{slug}" }
-                    - { header: Duration, template: "{dur}" }
-                    - { header: Description, template: "{desc}" }
-                  recordFields: { source: public-booking, platform: calendly, name: "{name}", slug: "{slug}", uuid: "{uuid}", duration: "{dur}", description: "{desc}" }
-              pagination: { totalFromCollection: true, cursorMode: offset }
-        - when: { hasPath: name }
+                    - header: Event Type
+                      template: "{name}"
+                    - header: Slug
+                      template: "{slug}"
+                    - header: Duration
+                      template: "{dur}"
+                    - header: Description
+                      template: "{desc}"
+                  recordFields:
+                    source: public-booking
+                    platform: calendly
+                    name: "{name}"
+                    slug: "{slug}"
+                    uuid: "{uuid}"
+                    duration: "{dur}"
+                    description: "{desc}"
+        - when:
+            hasPath: name
           extract:
-            guard: { rejectJsonError: true, rejectIfFieldTruthy: unavailability_reason, requireVars: [ name ] }
-            source: { kind: json }
+            guard:
+              rejectJsonError: true
+              rejectIfFieldTruthy: unavailability_reason
+              requireVars:
+                - name
+            source:
+              kind: json
             vars:
-              msg: { paths: [ message ], lower: true, trim: true }
-              nameRaw: { paths: [ name ], sliceMax: 160, trim: true }
-              name: { coalesceVars: [ nameRaw ], steps: [ { op: when, when: { var: msg, op: equals, value: "not found" }, then: "", else: "{nameRaw}" } ] }
-              slug: { paths: [ slug ], sliceMax: 120, trim: true }
-              tz: { paths: [ timezone ], sliceMax: 64, trim: true }
-              desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 400 } ] }
-              ownerType: { paths: [ owner_type ], sliceMax: 40, trim: true }
+              msg:
+                paths:
+                  - message
+                lower: true
+                trim: true
+              nameRaw:
+                paths:
+                  - name
+                sliceMax: 160
+                trim: true
+              name:
+                coalesceVars:
+                  - nameRaw
+                steps:
+                  - op: when
+                    when:
+                      var: msg
+                      op: equals
+                      value: not found
+                    then: ""
+                    else: "{nameRaw}"
+              slug:
+                paths:
+                  - slug
+                sliceMax: 120
+                trim: true
+              tz:
+                paths:
+                  - timezone
+                sliceMax: 64
+                trim: true
+              desc:
+                paths:
+                  - description
+                steps:
+                  - op: split
+                  - op: join
+                    sep: " "
+                  - op: truncate
+                    maxChars: 400
+              ownerType:
+                paths:
+                  - owner_type
+                sliceMax: 40
+                trim: true
             emit:
               titleTemplate: "{name}"
               descriptionVar: desc
               bullets:
-                - { label: Profile Slug, template: "{slug}", whenVar: slug }
-                - { label: Timezone, template: "{tz}", whenVar: tz }
-                - { label: Owner Type, template: "{ownerType}", whenVar: ownerType }
+                - label: Profile Slug
+                  template: "{slug}"
+                  whenVar: slug
+                - label: Timezone
+                  template: "{tz}"
+                  whenVar: tz
+                - label: Owner Type
+                  template: "{ownerType}"
+                  whenVar: ownerType
               bodyVar: desc
-              recordFields: { source: public-booking, platform: calendly, name: "{name}", slug: "{slug}", timezone: "{tz}" }
+              recordFields:
+                source: public-booking
+                platform: calendly
+                name: "{name}"
+                slug: "{slug}"
+                timezone: "{tz}"
               keepEmptyRecordFields: true
-              pagination: { defaultTotal: 1 }
-
+              pagination:
+                defaultTotal: 1
 htmlRoutes:
   - id: public-booking
     match:
-      hosts: [calendly.com, www.calendly.com, acuityscheduling.com, app.acuityscheduling.com]
+      hosts:
+        - calendly.com
+        - www.calendly.com
+        - acuityscheduling.com
+        - app.acuityscheduling.com
       exactSegments: false
     mode: dsl_v2
     dslV2:
+      defaults:
+        vars:
+          metaTitle:
+            metaKeys:
+              - og:title
+              - twitter:title
+            sliceMax: 200
+          h1Title:
+            cssText:
+              - h1
+            sliceMax: 200
+          tagTitle:
+            metaKeys:
+              - title
+            sliceMax: 200
+          metaDesc:
+            metaKeys:
+              - og:description
+              - description
+              - twitter:description
+          canonUrl:
+            template: "{requestUrl}"
+            requireHttps: true
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: metaDesc
+          linksVars:
+            - canonUrl
+          pagination:
+            totalFromCollection: true
       variants:
         - when:
-            cssExists: ".select-item, .appointment-type-name, [data-testid=\"event-type\"]"
+            cssExists: .select-item, .appointment-type-name, [data-testid="event-type"]
           extract:
             guard:
               rejectNegativeShell: true
-              genericTitles: [calendly, acuity scheduling, sign in, log in]
-              requireVars: [title]
+              genericTitles:
+                - calendly
+                - acuity scheduling
+                - sign in
+                - log in
+              requireVars:
+                - title
             source:
               kind: html
               html:
                 selectAll:
                   services:
-                    css: ".select-item, .appointment-type-name, [data-testid=\"event-type\"]"
+                    css: .select-item, .appointment-type-name, [data-testid="event-type"]
                     maxItems: 25
                     fields:
-                      name: { cssText: [":scope"] }
+                      name:
+                        cssText:
+                          - :scope
             vars:
-              metaTitle: { metaKeys: ["og:title", "twitter:title"], sliceMax: 200 }
-              h1Title: { cssText: [h1], sliceMax: 200 }
-              tagTitle: { metaKeys: [title], sliceMax: 200 }
-              title: { coalesceVars: [metaTitle, h1Title, tagTitle] }
-              metaDesc: { metaKeys: ["og:description", description, "twitter:description"] }
-              canonUrl: { template: "{requestUrl}", requireHttps: true }
+              title:
+                coalesceVars:
+                  - metaTitle
+                  - h1Title
+                  - tagTitle
             emit:
-              titleTemplate: "{title}"
-              descriptionVar: metaDesc
               sections:
-                - { textVar: metaDesc, whenVar: metaDesc }
+                - textVar: metaDesc
+                  whenVar: metaDesc
                 - heading: Available Booking Types
                   arrayPath: services
                   filter:
                     requireField: name
                   failIfEmptyRows: true
                   itemVars:
-                    svcName: { paths: [name], sliceMax: 180 }
+                    svcName:
+                      paths:
+                        - name
+                      sliceMax: 180
                   columns:
-                    - { header: Service, template: "{svcName}" }
+                    - header: Service
+                      template: "{svcName}"
                   recordFields:
                     source: public-booking
                     name: "{svcName}"
-              linksVars: [canonUrl]
-              pagination:
-                totalFromCollection: true
       fallback:
         guard:
-          requireVars: [validUrl, title, metaDesc]
+          requireVars:
+            - validUrl
+            - title
+            - metaDesc
         source:
           kind: html
         vars:
-          metaTitle: { metaKeys: ["og:title", "twitter:title"], sliceMax: 200 }
-          h1Title: { cssText: [h1], sliceMax: 200 }
-          tagTitle: { metaKeys: [title], sliceMax: 200 }
-          rawTitle: { coalesceVars: [metaTitle, h1Title, tagTitle] }
+          rawTitle:
+            coalesceVars:
+              - metaTitle
+              - h1Title
+              - tagTitle
           title:
-            coalesceVars: [rawTitle]
+            coalesceVars:
+              - rawTitle
             steps:
               - op: when
                 when:
                   op: in
-                  values: [calendly, acuity scheduling, sign in, log in, loading..., 404 page not found, page not found, 503 service unavailable]
+                  values:
+                    - calendly
+                    - acuity scheduling
+                    - sign in
+                    - log in
+                    - loading...
+                    - 404 page not found
+                    - page not found
+                    - 503 service unavailable
                   ignoreCase: true
                 then: " "
                 else: "{rawTitle}"
-              - { op: trim }
-          metaDesc: { metaKeys: ["og:description", description, "twitter:description"] }
-          canonUrl: { template: "{requestUrl}", requireHttps: true }
+              - op: trim
           validUrl:
             template: "{requestUrl}"
             steps:
               - op: when
-                when: { op: contains, value: "/login", ignoreCase: true }
+                when:
+                  op: contains
+                  value: /login
+                  ignoreCase: true
                 then: " "
                 else: "{requestUrl}"
-              - { op: trim }
+              - op: trim
         emit:
-          titleTemplate: "{title}"
-          descriptionVar: metaDesc
           sections:
-            - { textVar: metaDesc, whenVar: metaDesc }
-          linksVars: [canonUrl]
+            - textVar: metaDesc
+              whenVar: metaDesc
           recordFields:
             source: public-booking
             title: "{title}"
-          pagination:
-            totalFromCollection: true

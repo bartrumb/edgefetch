@@ -507,5 +507,143 @@ htmlRoutes:
   - id: newsletter-archives
     match:
       exactSegments: false
-    uses: legacy/newsletter_archives_html
-    justification: "Delegates Ghost/Beehiiv/Buttondown/Kit archive post bodies to Go Readability engine."
+    mode: dsl_v2
+    # Was legacy/newsletter_archives_html (DSL v2 batch 41 — adapter is now 100% pure-data).
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe: [ "just a moment...", "we're unable to allow access", "sign in to your wistia account", "geo.captcha-delivery.com", "datadome", "px-captcha", "<title>access restricted</title>", "<h1>access restricted</h1>" ]
+        requireVars: [ mvShellOk, nlOk, title, titleOk, ldOrBody ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            arts: { types: [ article, blogposting, reportage ], maxNodes: 50 }
+          selectAll:
+            pNodes: { css: "p", maxItems: 40, fields: { t: { cssText: [ ":scope" ] } } }
+      collections:
+        validArts:
+          arrayPath: arts
+          filter:
+            any:
+              - { field: headline, fieldTypes: [ string, number, bool ], op: truthy }
+              - { field: name, fieldTypes: [ string, number, bool ], op: truthy }
+      vars:
+        hasLt: { regexExtract: { source: raw, pattern: '(<)' } }
+        hasGt: { regexExtract: { source: raw, pattern: '(>)' } }
+        hasBrackets: { template: "1", whenVars: [ hasLt, hasGt ] }
+        jsonStart: { regexExtract: { source: probe, pattern: '^[ \t\r\n]*([{\[])' } }
+        notJsonStart: { literal: "1", steps: [ { op: when, when: { var: jsonStart, op: truthy, not: true }, else: "" } ] }
+        shTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        shH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        shTitleH1Ok:
+          template: "ok\n{shTitle}\n{shH1}"
+          steps: [ { op: rejectNegativeTitle } ]
+        hasLdOrSsd: { regexExtract: { source: probe, pattern: '(?i)(application/ld\+json|serialized-server-data)' } }
+        bodyTxt: { cssText: [ "body" ], steps: [ { op: trim } ] }
+        body20: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 20 }, then: "1", else: "" } ] }
+        body12: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 12 }, then: "1", else: "" } ] }
+        body400: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 400 }, then: "1", else: "" } ] }
+        hasSpaMark: { regexExtract: { source: probe, pattern: '(?i)(id="root"|id="app"|id="__next"|enable javascript)' } }
+        noSpaMark: { literal: "1", steps: [ { op: when, when: { var: hasSpaMark, op: truthy, not: true }, else: "" } ] }
+        spaBodyOk: { coalesceVars: [ hasLdOrSsd, noSpaMark, body20 ] }
+        isGenDocTitle:
+          coalesceVars: [ shTitle ]
+          steps: [ { op: when, when: { op: matches, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$' }, then: "1", else: "" } ]
+        notGenDocTitle: { literal: "1", steps: [ { op: when, when: { var: isGenDocTitle, op: truthy, not: true }, else: "" } ] }
+        genBodyOk: { coalesceVars: [ hasLdOrSsd, notGenDocTitle, body12 ] }
+        isErrPath: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, pattern: '^https?://[^/?#]+(/[^?#]*)', group: 1 }, { op: when, when: { op: matches, value: '(?i)^/(?:error|404|not-found)$' }, then: "1", else: "" } ] }
+        notErrPath: { literal: "1", steps: [ { op: when, when: { var: isErrPath, op: truthy, not: true }, else: "" } ] }
+        errPathOk: { coalesceVars: [ notErrPath, body400 ] }
+        mvShellOk: { template: "1", whenVars: [ hasBrackets, notJsonStart, shTitleH1Ok, spaBodyOk, genBodyOk, errPathOk ] }
+        nlHost: { template: "{host}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|\.)(?:ghost\.org|buttondown\.com|beehiiv\.com|ghost\.io|ck\.page|kit\.com)$' }, then: "1", else: "" } ] }
+        nlProbe: { regexExtract: { source: raw, pattern: '(media\.beehiiv\.com|beehiivusercontent\.com|name="generator" content="ghost|storage\.ghost\.io|gh-content|name="generator" content="buttondown"|static-assets\.buttondown\.com|convertkit\.com|ck\.page)' } }
+        nlOk: { coalesceVars: [ nlHost, nlProbe ] }
+        hasLd: { lenOf: validArts, steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+        ldH: { paths: [ validArts.0.headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+        ldN: { paths: [ validArts.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+        ldTitle: { coalesceVars: [ ldH, ldN ] }
+        dH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 320 } ] }
+        dOgT: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 320 } ] }
+        dDocT: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 320 } ] }
+        dSlug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+        title: { coalesceVars: [ ldTitle, dH1, dOgT, dDocT, dSlug ] }
+        titleOk: { coalesceVars: [ title ], steps: [ { op: rejectNegativeTitle } ] }
+        ldAuthStr: { paths: [ validArts.0.author ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldAuthObj: { paths: [ validArts.0.author.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldAuthArr:
+          paths: [ validArts.0.author ]
+          pathTypes: [ array ]
+          limit: 5
+          join: ", "
+          each: { coalesceVars: [ aN, aS ] }
+          eachVars:
+            aN: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+            aS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldAuthor: { coalesceVars: [ ldAuthStr, ldAuthObj, ldAuthArr ] }
+        metaAuthor: { metaKeys: [ "author" ], steps: [ { op: plainField, maxChars: 160 } ] }
+        author: { coalesceVars: [ ldAuthor, metaAuthor ] }
+        ldPub1: { paths: [ validArts.0.datePublished ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+        ldPub2: { paths: [ validArts.0.dateModified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+        ldPubRaw: { coalesceVars: [ ldPub1, ldPub2 ] }
+        ldPub:
+          coalesceVars: [ ldPubRaw ]
+          steps: [ { op: formatDate, date: { inputLayouts: [ "2006-01-02", "2006-01-02T15:04:05Z07:00", "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ], output: isoDateKeepTime, onInvalid: empty } } ]
+        metaPubRaw: { metaKeys: [ "article:published_time" ], steps: [ { op: plainField, maxChars: 64 } ] }
+        metaPub:
+          coalesceVars: [ metaPubRaw ]
+          steps: [ { op: formatDate, date: { inputLayouts: [ "2006-01-02", "2006-01-02T15:04:05Z07:00", "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ], output: isoDateKeepTime, onInvalid: empty } } ]
+        pubDate: { coalesceVars: [ ldPub, metaPub ] }
+        ldDesc: { paths: [ validArts.0.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ], markdownFormatted: true }
+        ogDesc: { metaKeys: [ "og:description" ], steps: [ { op: plainField, maxChars: 500 } ], markdownFormatted: true }
+        mDesc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 500 } ], markdownFormatted: true }
+        desc: { coalesceVars: [ ldDesc, ogDesc, mDesc ], markdownFormatted: true }
+        ldBody: { paths: [ validArts.0.articleBody ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12000 } ], markdownFormatted: true }
+        ldBody200: { coalesceVars: [ ldBody ], steps: [ { op: when, when: { op: lenGte, num: 200 } } ], markdownFormatted: true }
+        sp0: { cssText: [ ".gh-content" ], steps: [ { op: when, when: { var: ldBody200, op: truthy, not: true } }, { op: plainField, maxChars: 12000 } ] }
+        sp120_0: { coalesceVars: [ sp0 ], steps: [ { op: when, when: { op: lenGte, num: 120 } } ] }
+        sp1: { cssText: [ ".post-content" ], steps: [ { op: when, when: { var: ldBody200, op: truthy, not: true } }, { op: plainField, maxChars: 12000 } ] }
+        sp120_1: { coalesceVars: [ sp1 ], steps: [ { op: when, when: { op: lenGte, num: 120 } } ] }
+        sp2: { cssText: [ ".newsletter-body" ], steps: [ { op: when, when: { var: ldBody200, op: truthy, not: true } }, { op: plainField, maxChars: 12000 } ] }
+        sp120_2: { coalesceVars: [ sp2 ], steps: [ { op: when, when: { op: lenGte, num: 120 } } ] }
+        ct0: { cssText: [ "article" ], steps: [ { op: when, when: { var: ldBody200, op: truthy, not: true } }, { op: plainField, maxChars: 12000 } ] }
+        ct1: { cssText: [ "main" ], steps: [ { op: when, when: { var: ldBody200, op: truthy, not: true } }, { op: plainField, maxChars: 12000 } ] }
+        ct0NotT: { coalesceVars: [ ct0 ], steps: [ { op: trimPrefix, prefix: "# " }, { op: trim }, { op: when, when: { op: equals, valueVar: title, ignoreCase: true, not: true } } ] }
+        ct0Clean: { template: "{ct0}", whenVars: [ ct0NotT ] }
+        ct1NotT: { coalesceVars: [ ct1 ], steps: [ { op: trimPrefix, prefix: "# " }, { op: trim }, { op: when, when: { op: equals, valueVar: title, ignoreCase: true, not: true } } ] }
+        ct1Clean: { template: "{ct1}", whenVars: [ ct1NotT ] }
+        selPick: { coalesceVars: [ sp120_0, sp120_1, sp120_2, sp0, sp1, sp2, ct0Clean, ct1Clean, ct0, ct1 ] }
+        paraFallback:
+          paths: [ pNodes ]
+          pathTypes: [ array ]
+          join: "\n\n"
+          each: { paths: [ t ], steps: [ { op: plainField, maxChars: 1500 } ] }
+          steps:
+            - { op: when, when: { var: selPick, op: truthy, not: true } }
+            - { op: when, when: { var: ldBody, op: truthy, not: true } }
+            - { op: truncate, maxChars: 12000, ellipsis: "" }
+        selText: { coalesceVars: [ selPick, paraFallback ], markdownFormatted: true }
+        selNotTitle:
+          coalesceVars: [ selText ]
+          steps: [ { op: trimPrefix, prefix: "# " }, { op: trim }, { op: when, when: { op: equals, valueVar: title, ignoreCase: true, not: true } } ]
+        selClean: { template: "{selText}", whenVars: [ selNotTitle ], markdownFormatted: true }
+        body: { coalesceVars: [ ldBody200, selClean, ldBody, selText, desc ], markdownFormatted: true }
+        ldOrBody: { coalesceVars: [ hasLd, body ] }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{pubDate}", whenVar: pubDate }
+        sections:
+          - { textVar: body, whenVar: body }
+        recordFields:
+          source: newsletter-archives
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

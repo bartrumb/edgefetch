@@ -13,248 +13,578 @@ exampleUrls:
   - https://api.nal.usda.gov/fdc/v1/food/171705
   - https://api.nal.usda.gov/fdc/v1/foods/search?query=avocado&pageSize=3
   - https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA
-
-# Default twin dslV2 handles USDA FoodData Central (`usda_fdc_json`, DSL v2 batch 30 — adapter is now 100% pure-data).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      qParam:
+        queryParams:
+          - query
+          - q
+        steps:
+          - op: plainField
+            maxChars: 160
     guard:
       rejectStrictJsonError: true
-
+      requireWhen:
+        - field: foods
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 1
+    emit:
+      titleTemplate: "USDA FoodData Central: {qParam}"
+      titleWhenVar: qParam
+      titleFallbackTemplate: USDA FoodData Central Search
+      bullets:
+        - label: Returned
+          template: "{_returned} of {_total} foods"
+      sections:
+        - heading: Foods
+          arrayPath: objs
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: rowOk
+          failIfEmptyRows: true
+          keepEmptyRecordFields: true
+          collectLinkVars:
+            - foodUrl
+          itemVars:
+            fidRaw:
+              paths:
+                - fdcId
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+            fid:
+              coalesceVars:
+                - fidRaw
+              steps:
+                - op: math
+                  fn: round
+                  args:
+                    - .
+                  decimals: 0
+            desc:
+              paths:
+                - description
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            rowOk:
+              coalesceVars:
+                - fid
+                - desc
+            dt:
+              paths:
+                - dataType
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            b1:
+              paths:
+                - brandOwner
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            b2:
+              paths:
+                - brandName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            brand:
+              coalesceVars:
+                - b1
+                - b2
+            pRaw:
+              paths:
+                - publicationDate
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            pHasIso:
+              coalesceVars:
+                - pRaw
+              steps:
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$
+                  then: "1"
+                  else: ""
+            pCalOk:
+              coalesceVars:
+                - pRaw
+              steps:
+                - op: when
+                  when:
+                    var: pHasIso
+                    op: exists
+                - op: regex
+                  mode: capture
+                  pattern: ^(\d{4}-\d{2}-\d{2})
+                  group: 1
+                - op: formatDate
+                  date:
+                    inputLayouts:
+                      - 2006-01-02
+                    output: 2006-01-02
+                    onInvalid: empty
+            pIso:
+              template: "{pRaw}"
+              whenVars:
+                - pHasIso
+                - pCalOk
+            pUs:
+              coalesceVars:
+                - pRaw
+              steps:
+                - op: when
+                  when:
+                    var: pHasIso
+                    not: true
+                    op: exists
+                - op: when
+                  when:
+                    op: matches
+                    value: ^\d{1,2}/\d{1,2}/\d{4}$
+                - op: formatDate
+                  date:
+                    layouts:
+                      - mdy
+                    min: 1700-01-01
+                    max: 2100-12-31
+                    output: isoDate
+                    onInvalid: empty
+            pub:
+              coalesceVars:
+                - pIso
+                - pUs
+            foodUrl:
+              template: https://fdc.nal.usda.gov/food-details/{fid}/nutrients
+              whenVars:
+                - fid
+          columns:
+            - header: FDC ID
+              template: "{fid}"
+            - header: Description
+              template: "{desc}"
+            - header: Data Type
+              template: "{dt}"
+            - header: Brand
+              template: "{brand}"
+            - header: Published
+              template: "{pub}"
+          recordFields:
+            source: usda-fdc
+            fdcId: "{fid}"
+            description: "{desc}"
+            dataType: "{dt}"
+            brand: "{brand}"
+            publicationDate: "{pub}"
+            url: "{foodUrl}"
+          recordTypes:
+            brand:
+              type: string
+              omitEmpty: true
+            publicationDate:
+              type: string
+              omitEmpty: true
+            url:
+              type: string
+              omitEmpty: true
   variants:
-    # 1. Root array (`/fdc/v1/foods/list`)
-    - when: { checkRootArray: true }
+    - when:
+        checkRootArray: true
       extract:
         source:
           kind: json
-          json: { wrapRootArrayAs: foods }
+          json:
+            wrapRootArrayAs: foods
         collections:
-          objs: { arrayPath: foods }
+          objs:
+            arrayPath: foods
         vars:
-          rawLen: { lenOf: foods, pathTypes: [ array ] }
-          qParam: { queryParams: [ query, q ], steps: [ { op: plainField, maxChars: 160 } ] }
-        guard:
-          requireWhen:
-            - { field: foods, fieldTypes: [ array ], op: lenGte, num: 1 }
+          rawLen:
+            lenOf: foods
+            pathTypes:
+              - array
         emit:
-          titleTemplate: "USDA FoodData Central: {qParam}"
-          titleWhenVar: qParam
-          titleFallbackTemplate: "USDA FoodData Central Search"
-          bullets:
-            - { label: Returned, template: "{_returned} of {_total} foods" }
-          sections:
-            - heading: Foods
-              arrayPath: objs
-              limit: 25
-              limitAfterRequire: true
-              requireItemVar: rowOk
-              failIfEmptyRows: true
-              keepEmptyRecordFields: true
-              collectLinkVars: [ foodUrl ]
-              itemVars:
-                fidRaw: { paths: [ fdcId ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
-                fid:
-                  coalesceVars: [ fidRaw ]
-                  steps: [ { op: math, fn: round, args: [ "." ], decimals: 0 } ]
-                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                rowOk: { coalesceVars: [ fid, desc ] }
-                dt: { paths: [ dataType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                b1: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-                b2: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-                brand: { coalesceVars: [ b1, b2 ] }
-                pRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                pHasIso:
-                  coalesceVars: [ pRaw ]
-                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$' }, then: "1", else: "" } ]
-                pCalOk:
-                  coalesceVars: [ pRaw ]
-                  steps: [ { op: when, when: { var: pHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-                pIso: { template: "{pRaw}", whenVars: [ pHasIso, pCalOk ] }
-                pUs:
-                  coalesceVars: [ pRaw ]
-                  steps: [ { op: when, when: { var: pHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-                pub: { coalesceVars: [ pIso, pUs ] }
-                foodUrl: { template: "https://fdc.nal.usda.gov/food-details/{fid}/nutrients", whenVars: [ fid ] }
-              columns:
-                - { header: FDC ID, template: "{fid}" }
-                - { header: Description, template: "{desc}" }
-                - { header: Data Type, template: "{dt}" }
-                - { header: Brand, template: "{brand}" }
-                - { header: Published, template: "{pub}" }
-              recordFields:
-                source: usda-fdc
-                fdcId: "{fid}"
-                description: "{desc}"
-                dataType: "{dt}"
-                brand: "{brand}"
-                publicationDate: "{pub}"
-                url: "{foodUrl}"
-              recordTypes:
-                brand: { type: string, omitEmpty: true }
-                publicationDate: { type: string, omitEmpty: true }
-                url: { type: string, omitEmpty: true }
           pagination:
             totalVar: rawLen
             cursorMode: offset
-
-    # 2. Search results (`foods[]` — blocks fallthrough even when empty!)
     - when:
-        condition: { field: foods, fieldTypes: [ array ], op: lenGte, num: 0 }
+        condition:
+          field: foods
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 0
       extract:
         collections:
-          objs: { arrayPath: foods }
+          objs:
+            arrayPath: foods
         vars:
-          rawLen: { lenOf: foods, pathTypes: [ array ] }
+          rawLen:
+            lenOf: foods
+            pathTypes:
+              - array
           thRaw:
-            paths: [ totalHits ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
-          totBase: { coalesceVars: [ thRaw, rawLen ] }
+            paths:
+              - totalHits
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+              - op: toInt
+                mode: truncate
+          totBase:
+            coalesceVars:
+              - thRaw
+              - rawLen
           totalHits:
-            coalesceVars: [ totBase ]
-            steps: [ { op: math, fn: max, args: [ ".", "{rawLen}" ] }, { op: toInt, mode: truncate } ]
-          qParam: { queryParams: [ query, q ], steps: [ { op: plainField, maxChars: 160 } ] }
-        guard:
-          requireWhen:
-            - { field: foods, fieldTypes: [ array ], op: lenGte, num: 1 }
+            coalesceVars:
+              - totBase
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{rawLen}"
+              - op: toInt
+                mode: truncate
         emit:
-          titleTemplate: "USDA FoodData Central: {qParam}"
-          titleWhenVar: qParam
-          titleFallbackTemplate: "USDA FoodData Central Search"
-          bullets:
-            - { label: Returned, template: "{_returned} of {_total} foods" }
-          sections:
-            - heading: Foods
-              arrayPath: objs
-              limit: 25
-              limitAfterRequire: true
-              requireItemVar: rowOk
-              failIfEmptyRows: true
-              keepEmptyRecordFields: true
-              collectLinkVars: [ foodUrl ]
-              itemVars:
-                fidRaw: { paths: [ fdcId ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
-                fid:
-                  coalesceVars: [ fidRaw ]
-                  steps: [ { op: math, fn: round, args: [ "." ], decimals: 0 } ]
-                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                rowOk: { coalesceVars: [ fid, desc ] }
-                dt: { paths: [ dataType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                b1: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-                b2: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-                brand: { coalesceVars: [ b1, b2 ] }
-                pRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                pHasIso:
-                  coalesceVars: [ pRaw ]
-                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$' }, then: "1", else: "" } ]
-                pCalOk:
-                  coalesceVars: [ pRaw ]
-                  steps: [ { op: when, when: { var: pHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-                pIso: { template: "{pRaw}", whenVars: [ pHasIso, pCalOk ] }
-                pUs:
-                  coalesceVars: [ pRaw ]
-                  steps: [ { op: when, when: { var: pHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-                pub: { coalesceVars: [ pIso, pUs ] }
-                foodUrl: { template: "https://fdc.nal.usda.gov/food-details/{fid}/nutrients", whenVars: [ fid ] }
-              columns:
-                - { header: FDC ID, template: "{fid}" }
-                - { header: Description, template: "{desc}" }
-                - { header: Data Type, template: "{dt}" }
-                - { header: Brand, template: "{brand}" }
-                - { header: Published, template: "{pub}" }
-              recordFields:
-                source: usda-fdc
-                fdcId: "{fid}"
-                description: "{desc}"
-                dataType: "{dt}"
-                brand: "{brand}"
-                publicationDate: "{pub}"
-                url: "{foodUrl}"
-              recordTypes:
-                brand: { type: string, omitEmpty: true }
-                publicationDate: { type: string, omitEmpty: true }
-                url: { type: string, omitEmpty: true }
           pagination:
             totalVar: totalHits
             cursorMode: offset
-
-  # 3. Single food (`/fdc/v1/food/{fdcId}`)
+        source:
+          kind: json
   fallback:
     guard:
       requireWhen:
-        - { field: foods, fieldTypes: [ array ], not: true, op: lenGte, num: 0 }
-      requireVars: [ hasFoodIdOrDesc ]
+        - field: foods
+          fieldTypes:
+            - array
+          not: true
+          op: lenGte
+          num: 0
+      requireVars:
+        - hasFoodIdOrDesc
     collections:
-      nutObjs: { arrayPath: foodNutrients }
+      nutObjs:
+        arrayPath: foodNutrients
       validNuts:
         arrayPath: foodNutrients
         filter:
           any:
             - all:
-                - { field: nutrient, fieldTypes: [ object ], op: lenGte, num: 0 }
-                - { field: nutrient.name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - field: nutrient
+                  fieldTypes:
+                    - object
+                  op: lenGte
+                  num: 0
+                - field: nutrient.name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
             - all:
-                - { field: nutrient, fieldTypes: [ object ], not: true, op: lenGte, num: 0 }
-                - { field: nutrientName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - field: nutrient
+                  fieldTypes:
+                    - object
+                  not: true
+                  op: lenGte
+                  num: 0
+                - field: nutrientName
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
         limit: 25
     vars:
-      fidRaw: { paths: [ fdcId ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
-      fdcId:
-        coalesceVars: [ fidRaw ]
-        steps: [ { op: math, fn: round, args: [ "." ], decimals: 0 } ]
-      fdcIdCode: { template: "`{fdcId}`", safeMarkdownTpl: true, whenVars: [ fdcId ], markdownFormatted: true }
-      desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-      hasFoodIdOrDesc: { coalesceVars: [ fdcId, desc ] }
-      dataType: { paths: [ dataType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      b1: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-      b2: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-      brandOwner: { coalesceVars: [ b1, b2 ] }
-      pRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      pHasIso:
-        coalesceVars: [ pRaw ]
-        steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$' }, then: "1", else: "" } ]
-      pCalOk:
-        coalesceVars: [ pRaw ]
-        steps: [ { op: when, when: { var: pHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-      pIso: { template: "{pRaw}", whenVars: [ pHasIso, pCalOk ] }
-      pUs:
-        coalesceVars: [ pRaw ]
-        steps: [ { op: when, when: { var: pHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-      pubDate: { coalesceVars: [ pIso, pUs ] }
-      ssNum:
-        paths: [ servingSize ]
-        pathTypes: [ number, string ]
+      fidRaw:
+        paths:
+          - fdcId
+        pathTypes:
+          - number
+          - string
         steps:
-          - { op: trim }
-          - { op: replaceLiteral, from: ",", to: "" }
-          - { op: when, when: { op: gt, num: 0 } }
-          - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
-          - { op: regex, mode: replace, pattern: '\.?0+$', to: "" }
-      ssUnit: { paths: [ servingSizeUnit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-      ssWithUnit: { template: "{ssNum} {ssUnit}", whenVars: [ ssNum, ssUnit ] }
-      serving: { coalesceVars: [ ssWithUnit, ssNum ] }
-      foodUrl: { template: "https://fdc.nal.usda.gov/food-details/{fdcId}/nutrients", whenVars: [ fdcId ] }
-      nutRawLen: { lenOf: foodNutrients, pathTypes: [ array ] }
-      validNutLen: { lenOf: validNuts, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-      oneLit: { literal: "1" }
-      returnedCount: { coalesceVars: [ validNutLen, oneLit ] }
-      zeroLit: { literal: "0" }
-      nutBase: { coalesceVars: [ nutRawLen, zeroLit ] }
+          - op: trim
+          - op: replaceLiteral
+            from: ","
+            to: ""
+      fdcId:
+        coalesceVars:
+          - fidRaw
+        steps:
+          - op: math
+            fn: round
+            args:
+              - .
+            decimals: 0
+      fdcIdCode:
+        template: "`{fdcId}`"
+        safeMarkdownTpl: true
+        whenVars:
+          - fdcId
+        markdownFormatted: true
+      desc:
+        paths:
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
+      hasFoodIdOrDesc:
+        coalesceVars:
+          - fdcId
+          - desc
+      dataType:
+        paths:
+          - dataType
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      b1:
+        paths:
+          - brandOwner
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 120
+      b2:
+        paths:
+          - brandName
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 120
+      brandOwner:
+        coalesceVars:
+          - b1
+          - b2
+      pRaw:
+        paths:
+          - publicationDate
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      pHasIso:
+        coalesceVars:
+          - pRaw
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$
+            then: "1"
+            else: ""
+      pCalOk:
+        coalesceVars:
+          - pRaw
+        steps:
+          - op: when
+            when:
+              var: pHasIso
+              op: exists
+          - op: regex
+            mode: capture
+            pattern: ^(\d{4}-\d{2}-\d{2})
+            group: 1
+          - op: formatDate
+            date:
+              inputLayouts:
+                - 2006-01-02
+              output: 2006-01-02
+              onInvalid: empty
+      pIso:
+        template: "{pRaw}"
+        whenVars:
+          - pHasIso
+          - pCalOk
+      pUs:
+        coalesceVars:
+          - pRaw
+        steps:
+          - op: when
+            when:
+              var: pHasIso
+              not: true
+              op: exists
+          - op: when
+            when:
+              op: matches
+              value: ^\d{1,2}/\d{1,2}/\d{4}$
+          - op: formatDate
+            date:
+              layouts:
+                - mdy
+              min: 1700-01-01
+              max: 2100-12-31
+              output: isoDate
+              onInvalid: empty
+      pubDate:
+        coalesceVars:
+          - pIso
+          - pUs
+      ssNum:
+        paths:
+          - servingSize
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: trim
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: when
+            when:
+              op: gt
+              num: 0
+          - op: formatNumber
+            number:
+              decimals: 2
+              thousandsSep: ""
+          - op: regex
+            mode: replace
+            pattern: \.?0+$
+            to: ""
+      ssUnit:
+        paths:
+          - servingSizeUnit
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 32
+      ssWithUnit:
+        template: "{ssNum} {ssUnit}"
+        whenVars:
+          - ssNum
+          - ssUnit
+      serving:
+        coalesceVars:
+          - ssWithUnit
+          - ssNum
+      foodUrl:
+        template: https://fdc.nal.usda.gov/food-details/{fdcId}/nutrients
+        whenVars:
+          - fdcId
+      nutRawLen:
+        lenOf: foodNutrients
+        pathTypes:
+          - array
+      validNutLen:
+        lenOf: validNuts
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      oneLit:
+        literal: "1"
+      returnedCount:
+        coalesceVars:
+          - validNutLen
+          - oneLit
+      zeroLit:
+        literal: "0"
+      nutBase:
+        coalesceVars:
+          - nutRawLen
+          - zeroLit
       totalCount:
-        coalesceVars: [ nutBase ]
-        steps: [ { op: math, fn: max, args: [ ".", "{returnedCount}" ] }, { op: toInt, mode: truncate } ]
+        coalesceVars:
+          - nutBase
+        steps:
+          - op: math
+            fn: max
+            args:
+              - .
+              - "{returnedCount}"
+          - op: toInt
+            mode: truncate
     emit:
       titleTemplate: "{desc}"
       titleWhenVar: desc
       titleFallbackTemplate: "USDA FoodData Central #{fdcId}"
       publishedTimeVar: pubDate
       bullets:
-        - { label: FDC ID, template: "{fdcIdCode}", whenVar: fdcIdCode }
-        - { label: Data Type, template: "{dataType}", whenVar: dataType }
-        - { label: Brand, template: "{brandOwner}", whenVar: brandOwner }
-        - { label: Published, template: "{pubDate}", whenVar: pubDate }
-        - { label: Serving Size, template: "{serving}", whenVar: serving }
+        - label: FDC ID
+          template: "{fdcIdCode}"
+          whenVar: fdcIdCode
+        - label: Data Type
+          template: "{dataType}"
+          whenVar: dataType
+        - label: Brand
+          template: "{brandOwner}"
+          whenVar: brandOwner
+        - label: Published
+          template: "{pubDate}"
+          whenVar: pubDate
+        - label: Serving Size
+          template: "{serving}"
+          whenVar: serving
       sections:
         - heading: Nutrients
           arrayPath: nutObjs
@@ -263,26 +593,114 @@ dslV2:
           requireItemVar: nName
           keepEmptyRecordFields: true
           itemVars:
-            hasNested: { literal: "1", steps: [ { op: when, when: { field: nutrient, fieldTypes: [ object ], op: lenGte, num: 0 } } ] }
-            nNested: { paths: [ nutrient.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNested, op: exists } }, { op: plainField, maxChars: 120 } ] }
+            hasNested:
+              literal: "1"
+              steps:
+                - op: when
+                  when:
+                    field: nutrient
+                    fieldTypes:
+                      - object
+                    op: lenGte
+                    num: 0
+            nNested:
+              paths:
+                - nutrient.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasNested
+                    op: exists
+                - op: plainField
+                  maxChars: 120
             nFlat:
-              paths: [ nutrientName ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: when, when: { var: hasNested, not: true, op: exists } }, { op: plainField, maxChars: 120 } ]
-            nName: { coalesceVars: [ nNested, nFlat ] }
-            uNested: { paths: [ nutrient.unitName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNested, op: exists } }, { op: plainField, maxChars: 32 } ] }
+              paths:
+                - nutrientName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasNested
+                    not: true
+                    op: exists
+                - op: plainField
+                  maxChars: 120
+            nName:
+              coalesceVars:
+                - nNested
+                - nFlat
+            uNested:
+              paths:
+                - nutrient.unitName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasNested
+                    op: exists
+                - op: plainField
+                  maxChars: 32
             uFlat:
-              paths: [ unitName ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: when, when: { var: hasNested, not: true, op: exists } }, { op: plainField, maxChars: 32 } ]
-            nUnit: { coalesceVars: [ uNested, uFlat ] }
-            a1: { paths: [ amount ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            a2: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            amt: { coalesceVars: [ a1, a2 ], steps: [ { op: plainField, maxChars: 32 } ] }
+              paths:
+                - unitName
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: when
+                  when:
+                    var: hasNested
+                    not: true
+                    op: exists
+                - op: plainField
+                  maxChars: 32
+            nUnit:
+              coalesceVars:
+                - uNested
+                - uFlat
+            a1:
+              paths:
+                - amount
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            a2:
+              paths:
+                - value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            amt:
+              coalesceVars:
+                - a1
+                - a2
+              steps:
+                - op: plainField
+                  maxChars: 32
           columns:
-            - { header: Nutrient, template: "{nName}" }
-            - { header: Amount, template: "{amt}" }
-            - { header: Unit, template: "{nUnit}" }
+            - header: Nutrient
+              template: "{nName}"
+            - header: Amount
+              template: "{amt}"
+            - header: Unit
+              template: "{nUnit}"
           recordFields:
             source: usda-fdc
             fdcId: "{fdcId}"
@@ -295,12 +713,14 @@ dslV2:
             description: "{desc}"
             dataType: "{dataType}"
             publicationDate: "{pubDate}"
-      linksVars: [ foodUrl ]
+      linksVars:
+        - foodUrl
       pagination:
         totalVar: totalCount
         returnedVar: returnedCount
         cursorMode: offset
-
+    source:
+      kind: json
 routes:
   - match:
       hosts:
@@ -346,50 +766,105 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    # QuickStats `data[]` rows -> one statistics table. Rows with no commodity, short description or value are
-    # skipped but still count toward the total (len(data)), so a partly empty page reports truncated like legacy.
     dslV2:
-      guard: { rejectJsonError: true }
-      source: { kind: json }
+      guard:
+        rejectJsonError: true
+      source:
+        kind: json
       collections:
         rows:
           arrayPath: data
           filter:
             any:
-              - { field: commodity_desc, op: truthy }
-              - { field: short_desc, op: truthy }
-              - { field: Value, op: truthy }
+              - field: commodity_desc
+                op: truthy
+              - field: short_desc
+                op: truthy
+              - field: Value
+                op: truthy
           limit: 25
       vars:
-        commodityParam: { queryParams: [ commodity_desc ], trim: true, sliceMax: 160 }
+        commodityParam:
+          queryParams:
+            - commodity_desc
+          trim: true
+          sliceMax: 160
       emit:
         titleTemplate: "USDA NASS QuickStats: {commodityParam}"
         titleWhenVar: commodityParam
-        titleFallbackTemplate: "USDA NASS QuickStats"
+        titleFallbackTemplate: USDA NASS QuickStats
         bullets:
-          - { label: Returned, template: "{_returned} of {_total} records" }
+          - label: Returned
+            template: "{_returned} of {_total} records"
         sections:
           - heading: Statistics
             arrayPath: rows
             failIfEmptyRows: true
             keepEmptyRecordFields: true
             itemVars:
-              commodity: { paths: [ commodity_desc ], trim: true, sliceMax: 80 }
-              stat: { paths: [ statisticcat_desc ], trim: true, sliceMax: 80 }
-              stateAlpha: { paths: [ state_alpha ], trim: true, sliceMax: 16 }
-              stateName: { paths: [ state_name ], trim: true, sliceMax: 64 }
-              state: { coalesceVars: [ stateAlpha, stateName ] }
-              year: { paths: [ year ], trim: true, sliceMax: 16 }
-              value: { paths: [ Value ], trim: true, sliceMax: 64 }
-              unit: { paths: [ unit_desc ], trim: true, sliceMax: 48 }
-              shortDesc: { paths: [ short_desc ], trim: true, sliceMax: 160 }
+              commodity:
+                paths:
+                  - commodity_desc
+                trim: true
+                sliceMax: 80
+              stat:
+                paths:
+                  - statisticcat_desc
+                trim: true
+                sliceMax: 80
+              stateAlpha:
+                paths:
+                  - state_alpha
+                trim: true
+                sliceMax: 16
+              stateName:
+                paths:
+                  - state_name
+                trim: true
+                sliceMax: 64
+              state:
+                coalesceVars:
+                  - stateAlpha
+                  - stateName
+              year:
+                paths:
+                  - year
+                trim: true
+                sliceMax: 16
+              value:
+                paths:
+                  - Value
+                trim: true
+                sliceMax: 64
+              unit:
+                paths:
+                  - unit_desc
+                trim: true
+                sliceMax: 48
+              shortDesc:
+                paths:
+                  - short_desc
+                trim: true
+                sliceMax: 160
             columns:
-              - { header: Commodity, template: "{commodity}", emptyValue: "" }
-              - { header: Statistic, template: "{stat}", emptyValue: "" }
-              - { header: State, template: "{state}", emptyValue: "" }
-              - { header: Year, template: "{year}", emptyValue: "" }
-              - { header: Value, template: "{value}", emptyValue: "" }
-              - { header: Unit, template: "{unit}", emptyValue: "" }
+              - header: Commodity
+                template: "{commodity}"
+                emptyValue: ""
+              - header: Statistic
+                template: "{stat}"
+                emptyValue: ""
+              - header: State
+                template: "{state}"
+                emptyValue: ""
+              - header: Year
+                template: "{year}"
+                emptyValue: ""
+              - header: Value
+                template: "{value}"
+                emptyValue: ""
+              - header: Unit
+                template: "{unit}"
+                emptyValue: ""
             recordFields:
               source: usda-nass
               commodity: "{commodity}"
@@ -400,8 +875,12 @@ routes:
               unit: "{unit}"
               shortDesc: "{shortDesc}"
             recordTypes:
-              shortDesc: { type: string, omitEmpty: true }
-        pagination: { totalPath: data, cursorMode: offset }
+              shortDesc:
+                type: string
+                omitEmpty: true
+        pagination:
+          totalPath: data
+          cursorMode: offset
 htmlRoutes:
   - id: usda-nass-fdc
     match:
@@ -409,87 +888,332 @@ htmlRoutes:
         - fdc.nal.usda.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/usda_fdc_html (the shared wave2c econ gov fallback, wave2cEconExtractGenericGovHTML): the first non-generic
-    # title of h1 > og:title > <title> > h2 > site/slug (a "Home | Site" title drops its generic segments; a negative,
-    # error-separator or missing-key title rejects), og:description > description, the first table (header row + up
-    # to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters (<main>/<article> first);
-    # one record and link for the page. An app-root / #app shell without h1, table or JSON-LD never emits.
     dslV2:
       defaults:
         source:
           kind: html
           html:
             selectAll:
-              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
-            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+              parasMain:
+                css: main p, article p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              parasAll:
+                css: p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              h2s:
+                css: main h2, article h2, h2
+                maxItems: 6
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+            tables:
+              grid:
+                css: table
+                hasHeader: false
+                maxRows: 500
+                maxCols: 32
         collections:
-          h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
-          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page.
-          paraRows: { arrayPaths: [ paraMain, paraAll ] }
+          h2Rows:
+            arrayPath: h2s
+            filter:
+              all:
+                - field: text
+                  op: matches
+                  value: (?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$
+                  not: true
+            limit: 1
+          paraMain:
+            arrayPath: parasMain
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
+          paraAll:
+            arrayPath: parasAll
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
+          paraRows:
+            arrayPaths:
+              - paraMain
+              - paraAll
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 256 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-          docTitle: { cssText: [ "title" ], sliceMax: 256 }
-          # The first of the page's first six h2s that is not blank or a bare generic word.
-          h2: { paths: [ "h2Rows.0.text" ], sliceMax: 256 }
-          siteName: { metaKeys: [ "og:site_name" ], sliceMax: 256 }
-          # The URL slug title: the last path segment that is not a generic word (api, search, v1, ...) and has 3+
-          # characters with a letter, its .html/.htm/.json/.xml extension dropped and "-" / "_" read as spaces.
-          hostName: { template: "{host}" }
-          slug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-          h1C: { template: "{h1}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          ogTitleC: { template: "{ogTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          docTitleC: { template: "{docTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          h2C: { template: "{h2}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          siteNameC: { template: "{siteName}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          slugC: { template: "{slug}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          h1:
+            cssText:
+              - h1
+            sliceMax: 256
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 256
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 256
+          h2:
+            paths:
+              - h2Rows.0.text
+            sliceMax: 256
+          siteName:
+            metaKeys:
+              - og:site_name
+            sliceMax: 256
+          hostName:
+            template: "{host}"
+          slug:
+            template: "{requestUrl}"
+            steps:
+              - op: urlSlugTitle
+          h1C:
+            template: "{h1}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          ogTitleC:
+            template: "{ogTitle}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          docTitleC:
+            template: "{docTitle}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          h2C:
+            template: "{h2}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          siteNameC:
+            template: "{siteName}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          slugC:
+            template: "{slug}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
           siteSlug:
             template: "{siteNameC} — {slugC}"
-            whenVars: [ siteNameC, slugC ]
+            whenVars:
+              - siteNameC
+              - slugC
             sliceMax: 256
-            steps: [ { op: when, when: { var: siteNameC, op: equals, valueVar: slugC, ignoreCase: true, not: true }, else: "" } ]
-          # h1 > og:title > <title> > first h2 > "site — slug" > slug > og:site_name > host, each cleaned.
-          title: { coalesceVars: [ h1C, ogTitleC, docTitleC, h2C, siteSlug, slugC, siteNameC, hostName ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block, maintenance
-          # or missing-key page; a matching line blanks the check and guard.requireVars rejects.
-          titleChk:
-            template: "{title}\n{docTitle}"
             steps:
-              - { op: rejectNegativeTitle }
-              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-          content: { coalesceVars: [ desc, paraCount, gridRows ] }
-          one: { literal: "1" }
-          # Legacy negative URL check: soft-404, maintenance, error and missing-key URLs never emit.
-          urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)', not: true }, else: "" } ] }
+              - op: when
+                when:
+                  var: siteNameC
+                  op: equals
+                  valueVar: slugC
+                  ignoreCase: true
+                  not: true
+                else: ""
+          title:
+            coalesceVars:
+              - h1C
+              - ogTitleC
+              - docTitleC
+              - h2C
+              - siteSlug
+              - slugC
+              - siteNameC
+              - hostName
+          titleChk:
+            template: |-
+              {title}
+              {docTitle}
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 1000
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          gridRows:
+            lenOf: grid
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^[01]$
+                to: ""
+          content:
+            coalesceVars:
+              - desc
+              - paraCount
+              - gridRows
+          one:
+            literal: "1"
+          urlChk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                  not: true
+                else: ""
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           introVar: desc
           sections:
-            - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: usda-fdc, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: grid
+              limit: 25
+              autoColumns:
+                from: headerRow
+                maxCols: 6
+                headerMaxChars: 80
+                cellMaxChars: 140
+                headerFallback: Col {n}
+                skipEmptyRows: true
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 900
+              itemBlockTemplate: "{para}"
+          recordFields:
+            source: usda-fdc
+            title: "{title}"
+            url: "{requestUrl}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
       variants:
-        # Legacy SPA guard: an <app-root> / #app mount without <h1>, <table> or JSON-LD never emits.
-        - when: { probeContains: [ "<h1", "<table", "application/ld+json" ] }
+        - when:
+            probeContains:
+              - <h1
+              - <table
+              - application/ld+json
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
-        - { when: { probeContains: [ "<app-root", 'id="app"' ] }, extract: { guard: { never: true } } }
-        # Legacy empty SPA / CSR shell check: an empty root mount without real body markers never emits.
-        - when: { probeContains: [ "<article", "__next_data__", "__nuxt" ] }
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk
+        - when:
+            probeContains:
+              - <app-root
+              - id="app"
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
-        - { when: { probeContains: [ "<div id=\"root\"></div>", "<div id='root'></div>", "<div id=\"app\"></div>", "<div id='app'></div>", "<div id=\"__next\"></div>", "<div id=\"__nuxt\"></div>", "<app-root></app-root>" ] }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+            guard:
+              never: true
+        - when:
+            probeContains:
+              - <article
+              - __next_data__
+              - __nuxt
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk
+        - when:
+            probeContains:
+              - <div id="root"></div>
+              - <div id='root'></div>
+              - <div id="app"></div>
+              - <div id='app'></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
+          extract:
+            guard:
+              never: true
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk

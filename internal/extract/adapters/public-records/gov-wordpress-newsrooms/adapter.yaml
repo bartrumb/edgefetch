@@ -34,132 +34,183 @@ routes:
       accept: application/json
       maxBytes: 2097152
     dslV2:
+      defaults:
+        vars:
+          agency:
+            coalesceVars:
+              - host
+            default: Federal .gov Newsroom
+            steps:
+              - op: when
+                when:
+                  op: suffix
+                  value: whitehouse.gov
+                  ignoreCase: true
+                then: The White House
+                else: "{agencySub1}"
+          agencySub1:
+            coalesceVars:
+              - host
+            default: Federal .gov Newsroom
+            steps:
+              - op: when
+                when:
+                  op: suffix
+                  value: va.gov
+                  ignoreCase: true
+                then: U.S. Department of Veterans Affairs (VA News)
+                else: "{agencySub2}"
+          agencySub2:
+            coalesceVars:
+              - host
+            default: Federal .gov Newsroom
+            steps:
+              - op: when
+                when:
+                  op: suffix
+                  value: nasa.gov
+                  ignoreCase: true
+                then: NASA
+                else: Federal .gov Newsroom
+          titleClean:
+            paths:
+              - title.rendered
+              - title
+            steps:
+              - op: stripTags
+              - op: trim
+          idStr:
+            paths:
+              - id
+            sliceMax: 32
+            trim: true
+          date:
+            paths:
+              - date_gmt
+              - date
+            sliceMax: 48
+            trim: true
+          link:
+            paths:
+              - link
+            steps:
+              - op: resolveUrl
+          canonMd:
+            template: "[{link}]({link})"
+            whenVars:
+              - link
+            safeMarkdownTpl: true
+            markdownFormatted: true
+          contentMd:
+            paths:
+              - content.rendered
+            steps:
+              - op: htmlToMd
+              - op: trim
+            markdownFormatted: true
+          excerptMd:
+            paths:
+              - excerpt.rendered
+            steps:
+              - op: htmlToMd
+              - op: trim
+            markdownFormatted: true
+          bodyMd:
+            coalesceVars:
+              - contentMd
+              - excerptMd
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{titleClean}"
+          authorVar: agency
       variants:
-        - when: { checkRootArray: true, hasPath: "1" }
+        - when:
+            checkRootArray: true
+            hasPath: "1"
           extract:
-            source: { kind: json, json: { wrapRootArrayAs: posts } }
-            vars:
-              agency:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
-                    then: The White House
-                    else: "{agencySub1}"
-              agencySub1:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: va.gov, ignoreCase: true }
-                    then: U.S. Department of Veterans Affairs (VA News)
-                    else: "{agencySub2}"
-              agencySub2:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: nasa.gov, ignoreCase: true }
-                    then: NASA
-                    else: Federal .gov Newsroom
+            source:
+              kind: json
+              json:
+                wrapRootArrayAs: posts
             emit:
               titleTemplate: "{agency} — Newsroom Posts"
-              authorVar: agency
               sections:
                 - arrayPath: posts
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: titleClean
                   keepEmptyRecordFields: true
-                  collectLinkVars: [ link ]
+                  collectLinkVars:
+                    - link
                   itemVars:
-                    idStr: { paths: [ id ], sliceMax: 32, trim: true }
+                    idStr:
+                      paths:
+                        - id
+                      sliceMax: 32
+                      trim: true
                     titleClean:
-                      paths: [ title.rendered, title ]
+                      paths:
+                        - title.rendered
+                        - title
                       steps:
-                        - { op: stripTags }
-                        - { op: trim }
-                    date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
+                        - op: stripTags
+                        - op: trim
+                    date:
+                      paths:
+                        - date_gmt
+                        - date
+                      sliceMax: 48
+                      trim: true
                     link:
-                      paths: [ link ]
+                      paths:
+                        - link
                       steps:
-                        - { op: resolveUrl }
+                        - op: resolveUrl
                   columns:
-                    - { header: Title, template: "[{titleClean}]({link})", strictHttpsLink: true }
-                    - { header: Published, template: "{date}", emptyValue: "" }
+                    - header: Title
+                      template: "[{titleClean}]({link})"
+                      strictHttpsLink: true
+                    - header: Published
+                      template: "{date}"
+                      emptyValue: ""
                   recordFields:
                     id: "{idStr}"
                     title: "{titleClean}"
                     date: "{date}"
                     url: "{link}"
                     publisher: "{agency}"
-              pagination: { totalFromCollection: true }
-        - when: { checkRootArray: true, hasPath: "0" }
+              pagination:
+                totalFromCollection: true
+        - when:
+            checkRootArray: true
+            hasPath: "0"
           extract:
-            guard: { rejectJsonError: true, requireVars: [ titleClean, bodyMd ] }
-            source: { kind: json, json: { unwrapFirstArrayElement: true } }
-            vars:
-              agency:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
-                    then: The White House
-                    else: "{agencySub1}"
-              agencySub1:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: va.gov, ignoreCase: true }
-                    then: U.S. Department of Veterans Affairs (VA News)
-                    else: "{agencySub2}"
-              agencySub2:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: nasa.gov, ignoreCase: true }
-                    then: NASA
-                    else: Federal .gov Newsroom
-              titleClean:
-                paths: [ title.rendered, title ]
-                steps:
-                  - { op: stripTags }
-                  - { op: trim }
-              idStr: { paths: [ id ], sliceMax: 32, trim: true }
-              date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
-              link:
-                paths: [ link ]
-                steps:
-                  - { op: resolveUrl }
-              canonMd: { template: "[{link}]({link})", whenVars: [ link ], safeMarkdownTpl: true, markdownFormatted: true }
-              contentMd:
-                paths: [ content.rendered ]
-                steps:
-                  - { op: htmlToMd }
-                  - { op: trim }
-                markdownFormatted: true
-              excerptMd:
-                paths: [ excerpt.rendered ]
-                steps:
-                  - { op: htmlToMd }
-                  - { op: trim }
-                markdownFormatted: true
-              bodyMd: { coalesceVars: [ contentMd, excerptMd ], markdownFormatted: true }
+            guard:
+              rejectJsonError: true
+              requireVars:
+                - titleClean
+                - bodyMd
+            source:
+              kind: json
+              json:
+                unwrapFirstArrayElement: true
             emit:
-              titleTemplate: "{titleClean}"
-              authorVar: agency
               publishedTimeVar: date
               bullets:
-                - { label: Agency, template: "{agency}" }
-                - { label: Published, template: "{date}", whenVar: date }
-                - { label: Post ID, template: "`{idStr}`", whenVar: idStr }
-                - { label: Canonical URL, template: "{canonMd}", whenVar: canonMd }
+                - label: Agency
+                  template: "{agency}"
+                - label: Published
+                  template: "{date}"
+                  whenVar: date
+                - label: Post ID
+                  template: "`{idStr}`"
+                  whenVar: idStr
+                - label: Canonical URL
+                  template: "{canonMd}"
+                  whenVar: canonMd
               bodyVar: bodyMd
-              linksVars: [ link ]
+              linksVars:
+                - link
               keepEmptyRecordFields: true
               recordFields:
                 id: "{idStr}"
@@ -167,71 +218,35 @@ routes:
                 date: "{date}"
                 url: "{link}"
                 publisher: "{agency}"
-        - when: { hasAnyPath: [ title, slug ] }
+        - when:
+            hasAnyPath:
+              - title
+              - slug
           extract:
-            guard: { rejectJsonError: true, requireVars: [ titleClean, bodyMd ] }
-            source: { kind: json }
-            vars:
-              agency:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
-                    then: The White House
-                    else: "{agencySub1}"
-              agencySub1:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: va.gov, ignoreCase: true }
-                    then: U.S. Department of Veterans Affairs (VA News)
-                    else: "{agencySub2}"
-              agencySub2:
-                coalesceVars: [ host ]
-                default: Federal .gov Newsroom
-                steps:
-                  - op: when
-                    when: { op: suffix, value: nasa.gov, ignoreCase: true }
-                    then: NASA
-                    else: Federal .gov Newsroom
-              titleClean:
-                paths: [ title.rendered, title ]
-                steps:
-                  - { op: stripTags }
-                  - { op: trim }
-              idStr: { paths: [ id ], sliceMax: 32, trim: true }
-              date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
-              link:
-                paths: [ link ]
-                steps:
-                  - { op: resolveUrl }
-              canonMd: { template: "[{link}]({link})", whenVars: [ link ], safeMarkdownTpl: true, markdownFormatted: true }
-              contentMd:
-                paths: [ content.rendered ]
-                steps:
-                  - { op: htmlToMd }
-                  - { op: trim }
-                markdownFormatted: true
-              excerptMd:
-                paths: [ excerpt.rendered ]
-                steps:
-                  - { op: htmlToMd }
-                  - { op: trim }
-                markdownFormatted: true
-              bodyMd: { coalesceVars: [ contentMd, excerptMd ], markdownFormatted: true }
+            guard:
+              rejectJsonError: true
+              requireVars:
+                - titleClean
+                - bodyMd
+            source:
+              kind: json
             emit:
-              titleTemplate: "{titleClean}"
-              authorVar: agency
               publishedTimeVar: date
               bullets:
-                - { label: Agency, template: "{agency}" }
-                - { label: Published, template: "{date}", whenVar: date }
-                - { label: Post ID, template: "`{idStr}`", whenVar: idStr }
-                - { label: Canonical URL, template: "{canonMd}", whenVar: canonMd }
+                - label: Agency
+                  template: "{agency}"
+                - label: Published
+                  template: "{date}"
+                  whenVar: date
+                - label: Post ID
+                  template: "`{idStr}`"
+                  whenVar: idStr
+                - label: Canonical URL
+                  template: "{canonMd}"
+                  whenVar: canonMd
               bodyVar: bodyMd
-              linksVars: [ link ]
+              linksVars:
+                - link
               keepEmptyRecordFields: true
               recordFields:
                 id: "{idStr}"
@@ -259,69 +274,117 @@ routes:
       accept: application/json
       maxBytes: 2097152
     dslV2:
-      guard: { rejectJsonError: true, requireVars: [ titleClean, bodyMd ] }
-      source: { kind: json }
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - titleClean
+          - bodyMd
+      source:
+        kind: json
       vars:
         agency:
-          coalesceVars: [ host ]
+          coalesceVars:
+            - host
           default: Federal .gov Newsroom
           steps:
             - op: when
-              when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
+              when:
+                op: suffix
+                value: whitehouse.gov
+                ignoreCase: true
               then: The White House
               else: "{agencySub1}"
         agencySub1:
-          coalesceVars: [ host ]
+          coalesceVars:
+            - host
           default: Federal .gov Newsroom
           steps:
             - op: when
-              when: { op: suffix, value: va.gov, ignoreCase: true }
+              when:
+                op: suffix
+                value: va.gov
+                ignoreCase: true
               then: U.S. Department of Veterans Affairs (VA News)
               else: "{agencySub2}"
         agencySub2:
-          coalesceVars: [ host ]
+          coalesceVars:
+            - host
           default: Federal .gov Newsroom
           steps:
             - op: when
-              when: { op: suffix, value: nasa.gov, ignoreCase: true }
+              when:
+                op: suffix
+                value: nasa.gov
+                ignoreCase: true
               then: NASA
               else: Federal .gov Newsroom
         titleClean:
-          paths: [ title.rendered, title ]
+          paths:
+            - title.rendered
+            - title
           steps:
-            - { op: stripTags }
-            - { op: trim }
-        idStr: { paths: [ id ], sliceMax: 32, trim: true }
-        date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
+            - op: stripTags
+            - op: trim
+        idStr:
+          paths:
+            - id
+          sliceMax: 32
+          trim: true
+        date:
+          paths:
+            - date_gmt
+            - date
+          sliceMax: 48
+          trim: true
         link:
-          paths: [ link ]
+          paths:
+            - link
           steps:
-            - { op: resolveUrl }
-        canonMd: { template: "[{link}]({link})", whenVars: [ link ], safeMarkdownTpl: true, markdownFormatted: true }
+            - op: resolveUrl
+        canonMd:
+          template: "[{link}]({link})"
+          whenVars:
+            - link
+          safeMarkdownTpl: true
+          markdownFormatted: true
         contentMd:
-          paths: [ content.rendered ]
+          paths:
+            - content.rendered
           steps:
-            - { op: htmlToMd }
-            - { op: trim }
+            - op: htmlToMd
+            - op: trim
           markdownFormatted: true
         excerptMd:
-          paths: [ excerpt.rendered ]
+          paths:
+            - excerpt.rendered
           steps:
-            - { op: htmlToMd }
-            - { op: trim }
+            - op: htmlToMd
+            - op: trim
           markdownFormatted: true
-        bodyMd: { coalesceVars: [ contentMd, excerptMd ], markdownFormatted: true }
+        bodyMd:
+          coalesceVars:
+            - contentMd
+            - excerptMd
+          markdownFormatted: true
       emit:
         titleTemplate: "{titleClean}"
         authorVar: agency
         publishedTimeVar: date
         bullets:
-          - { label: Agency, template: "{agency}" }
-          - { label: Published, template: "{date}", whenVar: date }
-          - { label: Post ID, template: "`{idStr}`", whenVar: idStr }
-          - { label: Canonical URL, template: "{canonMd}", whenVar: canonMd }
+          - label: Agency
+            template: "{agency}"
+          - label: Published
+            template: "{date}"
+            whenVar: date
+          - label: Post ID
+            template: "`{idStr}`"
+            whenVar: idStr
+          - label: Canonical URL
+            template: "{canonMd}"
+            whenVar: canonMd
         bodyVar: bodyMd
-        linksVars: [ link ]
+        linksVars:
+          - link
         keepEmptyRecordFields: true
         recordFields:
           id: "{idStr}"
@@ -329,47 +392,104 @@ routes:
           date: "{date}"
           url: "{link}"
           publisher: "{agency}"
-
 htmlRoutes:
   - id: gov-wordpress-newsrooms
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/gov_wp_newsroom_html: WordPress post page, agency by host, published/modified meta, main Markdown
-    # (or the meta description when the page has no body). WooCommerce storefronts are not newsrooms.
     dslV2:
       guard:
         rejectNegativeShell: true
-        genericTitles: [ "search" ]
-        rejectAnyProbe: [ "woocommerce", "wc-block", "wc-ajax", "nothing found", "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-        requireVars: [ title, content ]
-      source: { kind: html }
+        genericTitles:
+          - search
+        rejectAnyProbe:
+          - woocommerce
+          - wc-block
+          - wc-ajax
+          - nothing found
+          - challenge-platform
+          - cf-turnstile
+          - you don't have permission to access
+          - cf-browser-verification
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        requireVars:
+          - title
+          - content
+      source:
+        kind: html
       vars:
-        h1: { cssText: [ "h1" ] }
-        ogTitle: { metaKeys: [ "og:title" ] }
-        docTitle: { cssText: [ "title" ] }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        h1:
+          cssText:
+            - h1
+        ogTitle:
+          metaKeys:
+            - og:title
+        docTitle:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
         agency:
           template: "{host}"
           steps:
             - op: lookup
               map:
-                whitehouse.gov: "The White House"
-                www.whitehouse.gov: "The White House"
-                news.va.gov: "U.S. Department of Veterans Affairs (VA News)"
-                nasa.gov: "NASA"
-                www.nasa.gov: "NASA"
-              default: "Federal .gov Newsroom"
-        published: { metaKeys: [ "article:published_time", "article:modified_time" ] }
-        desc: { metaKeys: [ "description" ] }
-        body: { cssHtmlToMd: [ "main", "article", "body" ] }
-        content: { coalesceVars: [ body, desc ] }
+                whitehouse.gov: The White House
+                www.whitehouse.gov: The White House
+                news.va.gov: U.S. Department of Veterans Affairs (VA News)
+                nasa.gov: NASA
+                www.nasa.gov: NASA
+              default: Federal .gov Newsroom
+        published:
+          metaKeys:
+            - article:published_time
+            - article:modified_time
+        desc:
+          metaKeys:
+            - description
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+        content:
+          coalesceVars:
+            - body
+            - desc
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         authorVar: agency
         publishedTimeVar: published
         bullets:
-          - { label: Agency, template: "{agency}" }
-          - { label: Published, template: "{published}", whenVar: published }
+          - label: Agency
+            template: "{agency}"
+          - label: Published
+            template: "{published}"
+            whenVar: published
         bodyVar: content

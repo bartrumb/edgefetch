@@ -212,5 +212,76 @@ htmlRoutes:
         - medlineplus.gov
         - www.medlineplus.gov
       exactSegments: false
-    uses: legacy/medlineplus_html
-    justification: "Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes."
+    mode: dsl_v2
+    # Was legacy/medlineplus_html (DSL v2 batch 41 — adapter is now 100% pure-data).
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ]
+        requireVars: [ hasAngle, urlOk, spaOk, title, titleChk, hasContent ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            p1: { css: "#topic-summary p", maxItems: 18, fields: { text: { cssText: [ ":scope" ] } } }
+            p2: { css: "article p, main p", maxItems: 18, fields: { text: { cssText: [ ":scope" ] } } }
+            p3: { css: "p", maxItems: 18, fields: { text: { cssText: [ ":scope" ] } } }
+      vars:
+        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
+        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)^https?://[^/?#]*(?:[^?#]*(?:/sorrypages/|/controller/datarequest|/error/)[^?#]*|[^?#]*/(?:error|error\.html?|404|404\.html|homepage\.asp))(?:$|[?#])', not: true }, else: "" } ] }
+        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
+        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
+        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
+        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
+        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
+        rawDocTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ h1, ogTitle, rawDocTitle ] }
+        titleChk:
+          template: "{title}\n{rawDocTitle}"
+          steps:
+            - { op: rejectNegativeTitle, values: [ "search", "npi registry", "faa registry", "transtats", "medlineplus", "dailymed", "findtreatment.gov", "loading", "loading.", "loading..", "loading...", "please wait", "please wait...", "redirecting", "redirecting...", "just a moment", "just a moment...", "home", "welcome", "index", "untitled" ] }
+            - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b', not: true }, else: "" }
+        desc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 1000 } ], markdownFormatted: true }
+        pb1:
+          paths: [ p1 ]
+          pathTypes: [ array ]
+          dedupe: {}
+          limit: 10
+          join: "\n\n"
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 }, { op: when, when: { op: lenGte, num: 20 } } ] }
+          markdownFormatted: true
+        pb2:
+          paths: [ p2 ]
+          pathTypes: [ array ]
+          dedupe: {}
+          limit: 10
+          join: "\n\n"
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 }, { op: when, when: { op: lenGte, num: 20 } } ] }
+          markdownFormatted: true
+        pb3:
+          paths: [ p3 ]
+          pathTypes: [ array ]
+          dedupe: {}
+          limit: 10
+          join: "\n\n"
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 }, { op: when, when: { op: lenGte, num: 20 } } ] }
+          markdownFormatted: true
+        paraBlock: { coalesceVars: [ pb1, pb2, pb3 ], markdownFormatted: true }
+        hasContent: { coalesceVars: [ desc, paraBlock ] }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - { textVar: desc, whenVar: desc }
+          - { textVar: paraBlock, whenVar: paraBlock }
+        linkTemplates: [ "{requestUrl}" ]
+        recordFields:
+          source: medlineplus
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

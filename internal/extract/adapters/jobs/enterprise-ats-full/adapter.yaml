@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Enterprise ATS Full (#166)
 id: enterprise-ats-full
-name: "Enterprise ATS Full (Eightfold, Phenom, Avature, Cornerstone)"
+name: Enterprise ATS Full (Eightfold, Phenom, Avature, Cornerstone)
 category: jobs
-description: "Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/search & /api/pcsx/position_details JSON twins, plus Phenom, Avature, and Cornerstone HTML extractors."
+description: Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/search & /api/pcsx/position_details JSON twins, plus Phenom, Avature, and Cornerstone HTML extractors.
 domains:
   - www.phenom.com
   - eightfold.ai
@@ -16,63 +16,201 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://nvidia.eightfold.ai/careers/job/893391708161"
-  - "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone"
-  - "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
+  - https://nvidia.eightfold.ai/careers/job/893391708161
+  - https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone
+  - https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354
 dsl: 2
 dslV2:
   defaults:
     guard:
       rejectWhen:
-        - { field: status, op: gte, num: 400 }
-        - { field: error, op: exists }
-    source: { kind: json }
+        - field: status
+          op: gte
+          num: 400
+        - field: error
+          op: exists
+    source:
+      kind: json
     collections:
-      rows: { arrayPath: positions, limit: 25 }
+      rows:
+        arrayPath: positions
+        limit: 25
     vars:
-      metaTotal: { paths: [ count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
-      itemCount: { paths: [ positions ], steps: [ { op: count } ] }
-      total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
+      metaTotal:
+        paths:
+          - count
+        steps:
+          - op: regex
+            mode: capture
+            pattern: ^-?\d+
+      itemCount:
+        paths:
+          - positions
+        steps:
+          - op: count
+      total:
+        template: "{itemCount}"
+        steps:
+          - op: math
+            fn: max
+            args:
+              - .
+              - "{metaTotal}"
     emit:
       titleTemplate: "{host} — Open Positions ({total} total)"
       sections:
         - arrayPath: rows
           requireItemVar: title
           failIfEmptyRows: true
-          collectLinkVars: [ url ]
+          collectLinkVars:
+            - url
           itemVars:
-            rawTitle: { paths: [ name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
-            noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-            normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+            rawTitle:
+              paths:
+                - name
+              steps:
+                - op: stripTags
+                - op: regex
+                  mode: replace
+                  pattern: \s+
+                  to: " "
+                - op: trim
+              sliceMax: 180
+            noSfx:
+              template: "{rawTitle}"
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: trim
+            normTitle:
+              template: "{noSfx}"
+              steps:
+                - op: case
+                  case: lower
+                - op: regex
+                  mode: replace
+                  pattern: "[:.!]+$"
+                  to: ""
+                - op: trim
             title:
               template: "{noSfx}"
               steps:
-                - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
-                - when: { var: normTitle, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' }
+                - op: when
+                  when:
+                    op: matches
+                    ignoreCase: true
+                    not: true
+                    value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                  else: ""
+                - when:
+                    var: normTitle
+                    op: matches
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
                   op: when
                   else: ""
-            id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-            dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
-            workOpt: { paths: [ workLocationOption ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-            tsRaw: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
-            tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+            id:
+              paths:
+                - id
+              steps:
+                - op: stripTags
+                - op: trim
+              sliceMax: 64
+            dept:
+              paths:
+                - department
+              steps:
+                - op: stripTags
+                - op: trim
+              sliceMax: 100
+            workOpt:
+              paths:
+                - workLocationOption
+              steps:
+                - op: stripTags
+                - op: trim
+              sliceMax: 40
+            tsRaw:
+              paths:
+                - postedTs
+              steps:
+                - op: regex
+                  pattern: ^\d+(?:\.\d+)?$
+            tsDiv:
+              template: "{tsRaw}"
+              steps:
+                - op: math
+                  fn: div
+                  args:
+                    - .
+                    - "1000"
             tsDate:
               template: "{tsRaw}"
               steps:
-                - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
-                - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
-                - { op: formatDate, date: { epochUnit: s } }
-            loc: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
-            ownUrl: { paths: [ positionUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-            idPath: { template: "{id}", steps: [ { op: urlEncode, mode: path } ] }
-            idUrl: { template: "https://{host}/careers/job/{idPath}", whenVars: [ id ] }
-            url: { coalesceVars: [ ownUrl, idUrl ] }
+                - op: when
+                  when:
+                    op: gt
+                    num: 10000000000
+                  then: "{tsDiv}"
+                  else: "{tsRaw}"
+                - op: when
+                  when:
+                    all:
+                      - op: gte
+                        num: 946684800
+                      - op: lte
+                        num: 4102444800
+                  else: ""
+                - op: formatDate
+                  date:
+                    epochUnit: s
+            loc:
+              paths:
+                - locations
+              each:
+                paths:
+                  - _value
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              join: "; "
+            ownUrl:
+              paths:
+                - positionUrl
+              trim: true
+              sliceMax: 400
+              steps:
+                - op: regex
+                  pattern: ^(?:https://|/)
+                - op: resolveUrl
+            idPath:
+              template: "{id}"
+              steps:
+                - op: urlEncode
+                  mode: path
+            idUrl:
+              template: https://{host}/careers/job/{idPath}
+              whenVars:
+                - id
+            url:
+              coalesceVars:
+                - ownUrl
+                - idUrl
           columns:
-            - { header: Role, template: "[{title}]({url})", strictHttpsLink: true }
-            - { header: Department, template: "{dept}" }
-            - { header: Location, template: "{loc}" }
-            - { header: Workplace, template: "{workOpt}" }
-            - { header: Posted, template: "{tsDate}" }
+            - header: Role
+              template: "[{title}]({url})"
+              strictHttpsLink: true
+            - header: Department
+              template: "{dept}"
+            - header: Location
+              template: "{loc}"
+            - header: Workplace
+              template: "{workOpt}"
+            - header: Posted
+              template: "{tsDate}"
           recordFields:
             title: "{title}"
             id: "{id}"
@@ -80,17 +218,33 @@ dslV2:
             location: "{loc}"
             datePosted: "{tsDate}"
             url: "{url}"
-      pagination: { totalVar: total, cursorMode: offset }
-  source: { kind: json }
+      pagination:
+        totalVar: total
+        cursorMode: offset
+  source:
+    kind: json
   variants:
-    - when: { nonEmptyObjectPaths: [ data ] }
+    - when:
+        nonEmptyObjectPaths:
+          - data
       extract:
         collections:
-          rows: { arrayPath: data.positions, limit: 25 }
+          rows:
+            arrayPath: data.positions
+            limit: 25
         vars:
-          metaTotal: { paths: [ data.count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
-          itemCount: { paths: [ data.positions ], steps: [ { op: count } ] }
-
+          metaTotal:
+            paths:
+              - data.count
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^-?\d+
+          itemCount:
+            paths:
+              - data.positions
+            steps:
+              - op: count
 routes:
   - match:
       hostSubdomain:
@@ -110,71 +264,262 @@ routes:
         minLen: 1
         maxLen: 64
     twin:
-      fetchUrl: "https://{host}/api/pcsx/position_details?position_id={jobId}"
+      fetchUrl: https://{host}/api/pcsx/position_details?position_id={jobId}
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/eightfold_job_json: one position, optionally under a `data` envelope (the status / error guard
-    # reads the outer object only).
     dslV2:
       defaults:
-        source: { kind: json }
         vars:
-          rawTitle: { paths: [ name, title ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 220 }
-          noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-          normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+          rawTitle:
+            paths:
+              - name
+              - title
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 220
+          noSfx:
+            template: "{rawTitle}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                to: ""
+              - op: trim
+          normTitle:
+            template: "{noSfx}"
+            steps:
+              - op: case
+                case: lower
+              - op: regex
+                mode: replace
+                pattern: "[:.!]+$"
+                to: ""
+              - op: trim
           title:
             template: "{noSfx}"
             steps:
-              - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
-              - when: { var: normTitle, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' }
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                else: ""
+              - when:
+                  var: normTitle
+                  op: matches
+                  not: true
+                  value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
                 op: when
                 else: ""
-          posId: { paths: [ id, displayJobId, atsJobId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, fallbackTemplate: "{jobId}" }
-          dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-          workOpt: { paths: [ workLocationOption, work_location_option ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
-          ownLoc: { paths: [ location ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
-          locList: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
-          loc: { coalesceVars: [ ownLoc, locList ] }
-          postedTs: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
-          createTs: { paths: [ t_create ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
-          tsRaw: { coalesceVars: [ postedTs ] }
-          tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+          posId:
+            paths:
+              - id
+              - displayJobId
+              - atsJobId
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 64
+            fallbackTemplate: "{jobId}"
+          dept:
+            paths:
+              - department
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          workOpt:
+            paths:
+              - workLocationOption
+              - work_location_option
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 60
+          ownLoc:
+            paths:
+              - location
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 140
+          locList:
+            paths:
+              - locations
+            each:
+              paths:
+                - _value
+              steps:
+                - op: stripTags
+                - op: trim
+              sliceMax: 80
+            join: "; "
+          loc:
+            coalesceVars:
+              - ownLoc
+              - locList
+          postedTs:
+            paths:
+              - postedTs
+            steps:
+              - op: regex
+                pattern: ^\d+(?:\.\d+)?$
+          createTs:
+            paths:
+              - t_create
+            steps:
+              - op: regex
+                pattern: ^\d+(?:\.\d+)?$
+          tsRaw:
+            coalesceVars:
+              - postedTs
+          tsDiv:
+            template: "{tsRaw}"
+            steps:
+              - op: math
+                fn: div
+                args:
+                  - .
+                  - "1000"
           tsDate:
             template: "{tsRaw}"
             steps:
-              - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
-              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
-              - { op: formatDate, date: { epochUnit: s } }
-          createDiv: { template: "{createTs}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+              - op: when
+                when:
+                  op: gt
+                  num: 10000000000
+                then: "{tsDiv}"
+                else: "{tsRaw}"
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: 946684800
+                    - op: lte
+                      num: 4102444800
+                else: ""
+              - op: formatDate
+                date:
+                  epochUnit: s
+          createDiv:
+            template: "{createTs}"
+            steps:
+              - op: math
+                fn: div
+                args:
+                  - .
+                  - "1000"
           createDate:
             template: "{createTs}"
             steps:
-              - { op: when, when: { op: gt, num: 10000000000 }, then: "{createDiv}", else: "{createTs}" }
-              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
-              - { op: formatDate, date: { epochUnit: s } }
-          posted: { coalesceVars: [ tsDate, createDate ] }
-          descRaw: { paths: [ jobDescription, job_description, description ], trim: true }
-          descMd: { template: "{descRaw}", steps: [ { op: when, when: { op: matches, value: '<[a-zA-Z!/]' }, else: "" }, { op: htmlToMd } ], markdownFormatted: true }
-          descPlain: { template: "{descRaw}", steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ] }
-          desc: { coalesceVars: [ descMd, descPlain ], markdownFormatted: true }
-          ownUrl: { paths: [ canonicalPositionUrl, positionUrl ], trim: true, sliceMax: 500 }
-          urlRaw: { coalesceVars: [ ownUrl ], fallbackTemplate: "{requestUrl}" }
-          url: { template: "{urlRaw}", steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+              - op: when
+                when:
+                  op: gt
+                  num: 10000000000
+                then: "{createDiv}"
+                else: "{createTs}"
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: 946684800
+                    - op: lte
+                      num: 4102444800
+                else: ""
+              - op: formatDate
+                date:
+                  epochUnit: s
+          posted:
+            coalesceVars:
+              - tsDate
+              - createDate
+          descRaw:
+            paths:
+              - jobDescription
+              - job_description
+              - description
+            trim: true
+          descMd:
+            template: "{descRaw}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: <[a-zA-Z!/]
+                else: ""
+              - op: htmlToMd
+            markdownFormatted: true
+          descPlain:
+            template: "{descRaw}"
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+          desc:
+            coalesceVars:
+              - descMd
+              - descPlain
+            markdownFormatted: true
+          ownUrl:
+            paths:
+              - canonicalPositionUrl
+              - positionUrl
+            trim: true
+            sliceMax: 500
+          urlRaw:
+            coalesceVars:
+              - ownUrl
+            fallbackTemplate: "{requestUrl}"
+          url:
+            template: "{urlRaw}"
+            steps:
+              - op: regex
+                pattern: ^(?:https://|/)
+              - op: resolveUrl
+        guard:
+          requireVars:
+            - title
         emit:
           titleTemplate: "{title}"
           titleWhenVar: title
           publishedTimeVar: posted
           bullets:
-            - { label: Position ID, template: "`{posId}`", whenVar: posId }
-            - { label: Department, template: "{dept}", whenVar: dept }
-            - { label: Location, template: "{loc}", whenVar: loc }
-            - { label: Workplace, template: "{workOpt}", whenVar: workOpt }
-            - { label: Posted, template: "{posted}", whenVar: posted }
-            - { label: URL, template: "{url}", whenVar: url }
+            - label: Position ID
+              template: "`{posId}`"
+              whenVar: posId
+            - label: Department
+              template: "{dept}"
+              whenVar: dept
+            - label: Location
+              template: "{loc}"
+              whenVar: loc
+            - label: Workplace
+              template: "{workOpt}"
+              whenVar: workOpt
+            - label: Posted
+              template: "{posted}"
+              whenVar: posted
+            - label: URL
+              template: "{url}"
+              whenVar: url
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
-          linksVars: [ url ]
+            - heading: Description
+              textVar: desc
+              whenVar: desc
+          linksVars:
+            - url
+          pagination:
+            defaultTotal: 1
           recordFields:
             title: "{title}"
             id: "{posId}"
@@ -182,21 +527,35 @@ routes:
             location: "{loc}"
             datePosted: "{posted}"
             url: "{url}"
-          pagination: { defaultTotal: 1 }
       guard:
-        requireVars: [ title ]
         rejectWhen:
-          - { field: status, op: gte, num: 400 }
-          - { field: error, op: exists }
-      source: { kind: json }
+          - field: status
+            op: gte
+            num: 400
+          - field: error
+            op: exists
+      source:
+        kind: json
       variants:
         - when:
-            nonEmptyObjectPaths: [ data ]
-            condition: { all: [ { field: status, op: gte, num: 400, not: true }, { field: error, op: exists, not: true } ] }
+            nonEmptyObjectPaths:
+              - data
+            condition:
+              all:
+                - field: status
+                  op: gte
+                  num: 400
+                  not: true
+                - field: error
+                  op: exists
+                  not: true
           extract:
-            guard: { requireVars: [ title ] }
-            source: { json: { rootPath: data } }
-
+            source:
+              kind: json
+              json:
+                rootPath: data
+            emit: {}
+      emit: {}
   - match:
       hostSubdomain:
         suffix: .eightfold.ai
@@ -220,67 +579,258 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/eightfold_job_json: one position, optionally under a `data` envelope (the status / error guard
-    # reads the outer object only).
     dslV2:
       defaults:
-        source: { kind: json }
         vars:
-          rawTitle: { paths: [ name, title ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 220 }
-          noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-          normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+          rawTitle:
+            paths:
+              - name
+              - title
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+            sliceMax: 220
+          noSfx:
+            template: "{rawTitle}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                to: ""
+              - op: trim
+          normTitle:
+            template: "{noSfx}"
+            steps:
+              - op: case
+                case: lower
+              - op: regex
+                mode: replace
+                pattern: "[:.!]+$"
+                to: ""
+              - op: trim
           title:
             template: "{noSfx}"
             steps:
-              - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
-              - when: { var: normTitle, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' }
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                else: ""
+              - when:
+                  var: normTitle
+                  op: matches
+                  not: true
+                  value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
                 op: when
                 else: ""
-          posId: { paths: [ id, displayJobId, atsJobId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, fallbackTemplate: "{jobId}" }
-          dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-          workOpt: { paths: [ workLocationOption, work_location_option ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
-          ownLoc: { paths: [ location ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
-          locList: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
-          loc: { coalesceVars: [ ownLoc, locList ] }
-          postedTs: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
-          createTs: { paths: [ t_create ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
-          tsRaw: { coalesceVars: [ postedTs ] }
-          tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+          posId:
+            paths:
+              - id
+              - displayJobId
+              - atsJobId
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 64
+            fallbackTemplate: "{jobId}"
+          dept:
+            paths:
+              - department
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          workOpt:
+            paths:
+              - workLocationOption
+              - work_location_option
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 60
+          ownLoc:
+            paths:
+              - location
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 140
+          locList:
+            paths:
+              - locations
+            each:
+              paths:
+                - _value
+              steps:
+                - op: stripTags
+                - op: trim
+              sliceMax: 80
+            join: "; "
+          loc:
+            coalesceVars:
+              - ownLoc
+              - locList
+          postedTs:
+            paths:
+              - postedTs
+            steps:
+              - op: regex
+                pattern: ^\d+(?:\.\d+)?$
+          createTs:
+            paths:
+              - t_create
+            steps:
+              - op: regex
+                pattern: ^\d+(?:\.\d+)?$
+          tsRaw:
+            coalesceVars:
+              - postedTs
+          tsDiv:
+            template: "{tsRaw}"
+            steps:
+              - op: math
+                fn: div
+                args:
+                  - .
+                  - "1000"
           tsDate:
             template: "{tsRaw}"
             steps:
-              - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
-              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
-              - { op: formatDate, date: { epochUnit: s } }
-          createDiv: { template: "{createTs}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+              - op: when
+                when:
+                  op: gt
+                  num: 10000000000
+                then: "{tsDiv}"
+                else: "{tsRaw}"
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: 946684800
+                    - op: lte
+                      num: 4102444800
+                else: ""
+              - op: formatDate
+                date:
+                  epochUnit: s
+          createDiv:
+            template: "{createTs}"
+            steps:
+              - op: math
+                fn: div
+                args:
+                  - .
+                  - "1000"
           createDate:
             template: "{createTs}"
             steps:
-              - { op: when, when: { op: gt, num: 10000000000 }, then: "{createDiv}", else: "{createTs}" }
-              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
-              - { op: formatDate, date: { epochUnit: s } }
-          posted: { coalesceVars: [ tsDate, createDate ] }
-          descRaw: { paths: [ jobDescription, job_description, description ], trim: true }
-          descMd: { template: "{descRaw}", steps: [ { op: when, when: { op: matches, value: '<[a-zA-Z!/]' }, else: "" }, { op: htmlToMd } ], markdownFormatted: true }
-          descPlain: { template: "{descRaw}", steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ] }
-          desc: { coalesceVars: [ descMd, descPlain ], markdownFormatted: true }
-          ownUrl: { paths: [ canonicalPositionUrl, positionUrl ], trim: true, sliceMax: 500 }
-          urlRaw: { coalesceVars: [ ownUrl ], fallbackTemplate: "{requestUrl}" }
-          url: { template: "{urlRaw}", steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+              - op: when
+                when:
+                  op: gt
+                  num: 10000000000
+                then: "{createDiv}"
+                else: "{createTs}"
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: 946684800
+                    - op: lte
+                      num: 4102444800
+                else: ""
+              - op: formatDate
+                date:
+                  epochUnit: s
+          posted:
+            coalesceVars:
+              - tsDate
+              - createDate
+          descRaw:
+            paths:
+              - jobDescription
+              - job_description
+              - description
+            trim: true
+          descMd:
+            template: "{descRaw}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: <[a-zA-Z!/]
+                else: ""
+              - op: htmlToMd
+            markdownFormatted: true
+          descPlain:
+            template: "{descRaw}"
+            steps:
+              - op: stripTags
+              - op: regex
+                mode: replace
+                pattern: \s+
+                to: " "
+              - op: trim
+          desc:
+            coalesceVars:
+              - descMd
+              - descPlain
+            markdownFormatted: true
+          ownUrl:
+            paths:
+              - canonicalPositionUrl
+              - positionUrl
+            trim: true
+            sliceMax: 500
+          urlRaw:
+            coalesceVars:
+              - ownUrl
+            fallbackTemplate: "{requestUrl}"
+          url:
+            template: "{urlRaw}"
+            steps:
+              - op: regex
+                pattern: ^(?:https://|/)
+              - op: resolveUrl
+        guard:
+          requireVars:
+            - title
         emit:
           titleTemplate: "{title}"
           titleWhenVar: title
           publishedTimeVar: posted
           bullets:
-            - { label: Position ID, template: "`{posId}`", whenVar: posId }
-            - { label: Department, template: "{dept}", whenVar: dept }
-            - { label: Location, template: "{loc}", whenVar: loc }
-            - { label: Workplace, template: "{workOpt}", whenVar: workOpt }
-            - { label: Posted, template: "{posted}", whenVar: posted }
-            - { label: URL, template: "{url}", whenVar: url }
+            - label: Position ID
+              template: "`{posId}`"
+              whenVar: posId
+            - label: Department
+              template: "{dept}"
+              whenVar: dept
+            - label: Location
+              template: "{loc}"
+              whenVar: loc
+            - label: Workplace
+              template: "{workOpt}"
+              whenVar: workOpt
+            - label: Posted
+              template: "{posted}"
+              whenVar: posted
+            - label: URL
+              template: "{url}"
+              whenVar: url
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
-          linksVars: [ url ]
+            - heading: Description
+              textVar: desc
+              whenVar: desc
+          linksVars:
+            - url
+          pagination:
+            defaultTotal: 1
           recordFields:
             title: "{title}"
             id: "{posId}"
@@ -288,21 +838,35 @@ routes:
             location: "{loc}"
             datePosted: "{posted}"
             url: "{url}"
-          pagination: { defaultTotal: 1 }
       guard:
-        requireVars: [ title ]
         rejectWhen:
-          - { field: status, op: gte, num: 400 }
-          - { field: error, op: exists }
-      source: { kind: json }
+          - field: status
+            op: gte
+            num: 400
+          - field: error
+            op: exists
+      source:
+        kind: json
       variants:
         - when:
-            nonEmptyObjectPaths: [ data ]
-            condition: { all: [ { field: status, op: gte, num: 400, not: true }, { field: error, op: exists, not: true } ] }
+            nonEmptyObjectPaths:
+              - data
+            condition:
+              all:
+                - field: status
+                  op: gte
+                  num: 400
+                  not: true
+                - field: error
+                  op: exists
+                  not: true
           extract:
-            guard: { requireVars: [ title ] }
-            source: { json: { rootPath: data } }
-
+            source:
+              kind: json
+              json:
+                rootPath: data
+            emit: {}
+      emit: {}
   - match:
       hostSubdomain:
         suffix: .eightfold.ai
@@ -323,11 +887,10 @@ routes:
           minLen: 3
           maxLen: 120
     twin:
-      fetchUrl: "https://{host}/api/pcsx/search?domain={domain}&query=&start=0"
+      fetchUrl: https://{host}/api/pcsx/search?domain={domain}&query=&start=0
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       hostSubdomain:
         suffix: .eightfold.ai
@@ -342,11 +905,10 @@ routes:
       pathSegments:
         - careers
     twin:
-      fetchUrl: "https://{host}/api/pcsx/search?domain={tenant}.com&query=&start=0"
+      fetchUrl: https://{host}/api/pcsx/search?domain={tenant}.com&query=&start=0
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       hostSubdomain:
         suffix: .eightfold.ai
@@ -364,17 +926,9 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
 htmlRoutes:
   - id: enterprise-ats-full
     mode: dsl_v2
-    # Was legacy/enterprise_ats_full_html (DSL v2 batch 12). Precedence, as in the Go formatter:
-    #   1. the first JobPosting JSON-LD node with a usable title (the usajobs level-1 rules), else the Phenom
-    #      `phApp.ddo` (else a `"ddo"` key) jobDetail, both on level 1 (they share the posting layout);
-    #   2. the `phApp.ddo` eagerLoadRefineSearch board;
-    #   3. on a non-SPA page: an Avature JobDetail (title plus fields or a 50-byte body), else the Avature
-    #      board anchors, else the first usable heading over the first <main> (else <article>).
-    # The URL, WAF and error-title shell checks are requireVars on level 1, so they hold for the whole chain.
     match:
       excludeHosts:
         - recruiting.ultipro.com
@@ -424,537 +978,2633 @@ htmlRoutes:
           pathPrefix: /ux/ats/careersite/
           exactSegments: false
     dslV2:
+      defaults:
+        emit:
+          titleTemplate: "{lt}"
+          bodyVar: listBody
       guard:
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "turnstileload", "challenges.cloudflare.com/turnstile", "enable javascript and cookies to continue", "checking your browser before accessing", "job board does not exist", "job board is unavailable", "job board is currently disabled", "vacancy not found", "invalid vacancy id", "this vacancy is no longer available", "the requested vacancy could not be found" ]
-        requireVars: [ urlChk, titleChk ]
-        fallbackUnlessVars: [ title ]
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - turnstileload
+          - challenges.cloudflare.com/turnstile
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - job board does not exist
+          - job board is unavailable
+          - job board is currently disabled
+          - vacancy not found
+          - invalid vacancy id
+          - this vacancy is no longer available
+          - the requested vacancy could not be found
+        requireVars:
+          - urlChk
+          - titleChk
+        fallbackUnlessVars:
+          - title
       source:
         kind: html
         html:
-          jsObjects: { ddo: { locate: [ { anchor: phApp.ddo, assign: true, maxBytes: 250000 }, { anchor: '"ddo"', maxBytes: 120000 } ], maxDepth: 32 } }
-          jsonLd: { postings: { types: [ jobposting ], scriptContains: jobposting, expandItemLists: true, maxNodes: 60 } }
+          jsObjects:
+            ddo:
+              locate:
+                - anchor: phApp.ddo
+                  assign: true
+                  maxBytes: 250000
+                - anchor: '"ddo"'
+                  maxBytes: 120000
+              maxDepth: 32
+          jsonLd:
+            postings:
+              types:
+                - jobposting
+              scriptContains: jobposting
+              expandItemLists: true
+              maxNodes: 60
           selectAll:
-            shellTitles: { css: title, maxItems: 4, fields: { t: { cssText: [ ":scope" ] } } }
-            shellH1s: { css: h1, maxItems: 4, fields: { t: { cssText: [ ":scope" ] } } }
+            shellTitles:
+              css: title
+              maxItems: 4
+              fields:
+                t:
+                  cssText:
+                    - :scope
+            shellH1s:
+              css: h1
+              maxItems: 4
+              fields:
+                t:
+                  cssText:
+                    - :scope
       vars:
-        # ── Negative shell (legacy wave2dJobsNegShellOpts) ──
-        urlChk: { template: "u:{requestUrl}", steps: [ { op: when, when: { op: matches, ignoreCase: true, not: true, value: '/404|/not-found|/notfound|/error|/maintenance|/notset\.php|disabled=1|/v4/ats/web\.php/jobs|recruitingbypaycor\.com|app\.clearcompany\.com|governmentjobs\.com|workintexas\.com|/users/sign_in|/cdn-cgi/' }, else: "" } ] }
+        urlChk:
+          template: u:{requestUrl}
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: /404|/not-found|/notfound|/error|/maintenance|/notset\.php|disabled=1|/v4/ats/web\.php/jobs|recruitingbypaycor\.com|app\.clearcompany\.com|governmentjobs\.com|workintexas\.com|/users/sign_in|/cdn-cgi/
+              else: ""
         negT:
-          paths: [ shellTitles ]
-          join: ""
+          paths:
+            - shellTitles
+          join: |+
+            
           each:
-            paths: [ t ]
+            paths:
+              - t
             steps:
-              - { op: plainField, maxChars: 220 }
-              - { op: when, then: "x", else: "", when: { any: [ { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)' }, { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' }, { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' }, { op: matches, value: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }, { op: matches, value: '(?i)\b(?:job|position|requisition|vacancy) not found\b' } ] } }
+              - op: plainField
+                maxChars: 220
         negH:
-          paths: [ shellH1s ]
-          join: ""
+          paths:
+            - shellH1s
+          join: |+
+            
           each:
-            paths: [ t ]
+            paths:
+              - t
             steps:
-              - { op: plainField, maxChars: 220 }
-              - { op: when, then: "x", else: "", when: { any: [ { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)' }, { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' }, { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' }, { op: matches, value: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }, { op: matches, value: '(?i)\b(?:job|position|requisition|vacancy) not found\b' } ] } }
-        titleChk: { template: "ok{negT}{negH}", steps: [ { op: when, when: { op: equals, value: "ok" }, else: "" } ] }
-
-        # ── Level 1: JobPosting JSON-LD (legacy wave2dJobsNormalizeJobPostingLD + BuildPostingResult) ──
-        ldTRaw: { paths: [ postings.0.title ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-        ldTGn: { template: "{ldTRaw}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              - op: plainField
+                maxChars: 220
+        titleChk:
+          template: |-
+            ok
+            {negT}
+            {negH}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                not: true
+                value: (?i)\b(?:job|position|requisition|vacancy) not found\b
+              else: ""
+        ldTRaw:
+          paths:
+            - postings.0.title
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: stripTags
+            - op: plainField
+              maxChars: 240
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+              to: ""
+            - op: trim
+        ldTGn:
+          template: "{ldTRaw}"
+          steps:
+            - op: case
+              case: lower
+            - op: regex
+              mode: replace
+              pattern: "[:.!]+$"
+              to: ""
+            - op: trim
         ldT:
           template: "{ldTRaw}"
           steps:
-            - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-            - { op: when, else: "", when: { var: ldTGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-        ldNRaw: { paths: [ postings.0.name ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-        ldNGn: { template: "{ldNRaw}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+            - op: when
+              else: ""
+              when:
+                op: matches
+                not: true
+                value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+            - op: when
+              else: ""
+              when:
+                var: ldTGn
+                op: matches
+                not: true
+                value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+        ldNRaw:
+          paths:
+            - postings.0.name
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: stripTags
+            - op: plainField
+              maxChars: 240
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+              to: ""
+            - op: trim
+        ldNGn:
+          template: "{ldNRaw}"
+          steps:
+            - op: case
+              case: lower
+            - op: regex
+              mode: replace
+              pattern: "[:.!]+$"
+              to: ""
+            - op: trim
         ldN:
           template: "{ldNRaw}"
           steps:
-            - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-            - { op: when, else: "", when: { var: ldNGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-        isLd: { coalesceVars: [ ldT, ldN ] }
-        useD: { template: "x", steps: [ { op: when, else: "", when: { var: isLd, op: matches, not: true, value: '.' } } ] }
-        # Phenom phApp.ddo jobDetail fields (legacy precedence 2), used only when no JSON-LD title is usable.
-        dTitleRaw: { paths: [ ddo.jobDetail.data.job.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-        dTitleGn: { template: "{dTitleRaw}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+            - op: when
+              else: ""
+              when:
+                op: matches
+                not: true
+                value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+            - op: when
+              else: ""
+              when:
+                var: ldNGn
+                op: matches
+                not: true
+                value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+        isLd:
+          coalesceVars:
+            - ldT
+            - ldN
+        useD:
+          template: x
+          steps:
+            - op: when
+              else: ""
+              when:
+                var: isLd
+                op: matches
+                not: true
+                value: .
+        dTitleRaw:
+          paths:
+            - ddo.jobDetail.data.job.title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: stripTags
+            - op: plainField
+              maxChars: 240
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+              to: ""
+            - op: trim
+        dTitleGn:
+          template: "{dTitleRaw}"
+          steps:
+            - op: case
+              case: lower
+            - op: regex
+              mode: replace
+              pattern: "[:.!]+$"
+              to: ""
+            - op: trim
         dTitle:
           template: "{dTitleRaw}"
           steps:
-            - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-            - { op: when, else: "", when: { var: dTitleGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-        dCo: { paths: [ ddo.jobDetail.data.job.companyName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-        dLocA: { paths: [ ddo.jobDetail.data.job.location ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 }, { op: trim } ] }
-        dLocB: { paths: [ ddo.jobDetail.data.job.cityStateCountry ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 }, { op: trim } ] }
-        dLoc: { coalesceVars: [ dLocA, dLocB ] }
-        dEmp: { paths: [ ddo.jobDetail.data.job.type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-        dDp: { paths: [ ddo.jobDetail.data.job.postedDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
-        dDesc: { paths: [ ddo.jobDetail.data.job.description ], pathTypes: [ string, number, bool ] }
-        title: { coalesceVars: [ isLd, dTitle ] }
-        # hiringOrganization is an object (its `name`) or a string; any other type is ignored (PRIMITIVES-RFC P30).
-        coObj: { paths: [ postings.0.hiringOrganization.name ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-        coStr: { paths: [ postings.0.hiringOrganization ], caseInsensitive: true, pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }
-        coRaw: { coalesceVars: [ coObj, coStr ] }
-        coCl: { template: "{coRaw}", steps: [ { op: stripTags }, { op: trim } ] }
-        coGn: { template: "{coCl}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-        ldCoG: { template: "{ldCo}", whenVars: [ isLd ] }
-        dCoG: { template: "{dCo}", whenVars: [ useD ] }
-        company: { coalesceVars: [ ldCoG, dCoG ] }
+            - op: when
+              else: ""
+              when:
+                op: matches
+                not: true
+                value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+            - op: when
+              else: ""
+              when:
+                var: dTitleGn
+                op: matches
+                not: true
+                value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+        dCo:
+          paths:
+            - ddo.jobDetail.data.job.companyName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        dLocA:
+          paths:
+            - ddo.jobDetail.data.job.location
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+            - op: trim
+        dLocB:
+          paths:
+            - ddo.jobDetail.data.job.cityStateCountry
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+            - op: trim
+        dLoc:
+          coalesceVars:
+            - dLocA
+            - dLocB
+        dEmp:
+          paths:
+            - ddo.jobDetail.data.job.type
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 80
+        dDp:
+          paths:
+            - ddo.jobDetail.data.job.postedDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: trim
+        dDesc:
+          paths:
+            - ddo.jobDetail.data.job.description
+          pathTypes:
+            - string
+            - number
+            - bool
+        title:
+          coalesceVars:
+            - isLd
+            - dTitle
+        coObj:
+          paths:
+            - postings.0.hiringOrganization.name
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 140
+        coStr:
+          paths:
+            - postings.0.hiringOrganization
+          caseInsensitive: true
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 140
+        coRaw:
+          coalesceVars:
+            - coObj
+            - coStr
+        coCl:
+          template: "{coRaw}"
+          steps:
+            - op: stripTags
+            - op: trim
+        coGn:
+          template: "{coCl}"
+          steps:
+            - op: case
+              case: lower
+            - op: regex
+              mode: replace
+              pattern: "[:.!]+$"
+              to: ""
+            - op: trim
+        ldCoG:
+          template: "{ldCo}"
+          whenVars:
+            - isLd
+        dCoG:
+          template: "{dCo}"
+          whenVars:
+            - useD
+        company:
+          coalesceVars:
+            - ldCoG
+            - dCoG
         ldCo:
           template: "{coRaw}"
           steps:
-            - { op: when, else: "", when: { var: coCl, op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-            - { op: when, else: "", when: { var: coGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-        # Each jobLocation entry: a string, or an object whose `address` object (else the object itself) gives
-        # locality, region and country, else its `name`; other types are skipped (PRIMITIVES-RFC P28 eachVars,
-        # P30 pathTypes).
+            - op: when
+              else: ""
+              when:
+                var: coCl
+                op: matches
+                not: true
+                value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+            - op: when
+              else: ""
+              when:
+                var: coGn
+                op: matches
+                not: true
+                value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
         locs:
-          paths: [ postings.0.jobLocation ]
+          paths:
+            - postings.0.jobLocation
           caseInsensitive: true
-          each: { coalesceVars: [ lStr, lAddr, lName ] }
+          each:
+            coalesceVars:
+              - lStr
+              - lAddr
+              - lName
           eachVars:
-            lStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
-            hasAddr: { lenOf: address, caseInsensitive: true, pathTypes: [ object ] }
-            l1a: { paths: [ address.addressLocality ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-            l1s: { paths: [ addressLocality ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-            l1: { template: "-", steps: [ { op: when, when: { var: hasAddr, op: matches, value: '.' }, then: "{l1a}", else: "{l1s}" } ] }
-            l2a: { paths: [ address.addressRegion ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-            l2s: { paths: [ addressRegion ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-            l2: { template: "-", steps: [ { op: when, when: { var: hasAddr, op: matches, value: '.' }, then: "{l2a}", else: "{l2s}" } ] }
-            l3a: { paths: [ address.addressCountry ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-            l3s: { paths: [ addressCountry ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-            l3: { template: "-", steps: [ { op: when, when: { var: hasAddr, op: matches, value: '.' }, then: "{l3a}", else: "{l3s}" } ] }
-            lAddr: { template: "", steps: [ { op: joinNonEmpty, values: [ "{l1}", "{l2}", "{l3}" ], sep: ", " } ] }
-            lName: { paths: [ name ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            lStr:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 120
+            hasAddr:
+              lenOf: address
+              caseInsensitive: true
+              pathTypes:
+                - object
+            l1a:
+              paths:
+                - address.addressLocality
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            l1s:
+              paths:
+                - addressLocality
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            l1:
+              template: "-"
+              steps:
+                - op: when
+                  when:
+                    var: hasAddr
+                    op: matches
+                    value: .
+                  then: "{l1a}"
+                  else: "{l1s}"
+            l2a:
+              paths:
+                - address.addressRegion
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            l2s:
+              paths:
+                - addressRegion
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            l2:
+              template: "-"
+              steps:
+                - op: when
+                  when:
+                    var: hasAddr
+                    op: matches
+                    value: .
+                  then: "{l2a}"
+                  else: "{l2s}"
+            l3a:
+              paths:
+                - address.addressCountry
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            l3s:
+              paths:
+                - addressCountry
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            l3:
+              template: "-"
+              steps:
+                - op: when
+                  when:
+                    var: hasAddr
+                    op: matches
+                    value: .
+                  then: "{l3a}"
+                  else: "{l3s}"
+            lAddr:
+              template: ""
+              steps:
+                - op: joinNonEmpty
+                  values:
+                    - "{l1}"
+                    - "{l2}"
+                    - "{l3}"
+                  sep: ", "
+            lName:
+              paths:
+                - name
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
           dedupe: {}
           join: "; "
-        remote: { paths: [ postings.0.jobLocationType ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: when, when: { op: matches, value: '(?i)^telecommute$' }, then: "1", else: "" } ] }
-        remoteOnly: { template: "Remote", whenVars: [ remote ] }
-        locRemote: { template: "{locs} (Remote)", whenVars: [ remote, locs ], steps: [ { op: when, when: { var: locs, op: matches, not: true, value: '(?i)remote' }, else: "{locs}" } ] }
-        ldLocLine: { coalesceVars: [ locRemote, locs, remoteOnly ] }
-        ldLocLineG: { template: "{ldLocLine}", whenVars: [ isLd ] }
-        dLocG: { template: "{dLoc}", whenVars: [ useD ] }
-        locLine: { coalesceVars: [ ldLocLineG, dLocG ] }
-        ldRecLoc: { coalesceVars: [ locs, remoteOnly ] }
-        ldRecLocG: { template: "{ldRecLoc}", whenVars: [ isLd ] }
-        recLoc: { coalesceVars: [ ldRecLocG, dLocG ] }
-        salCur: { paths: [ postings.0.baseSalary.currency ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
-        # baseSalary: amounts and unit come from its `value` object when that is an object, else from baseSalary itself.
-        salHasV: { lenOf: postings.0.baseSalary.value, caseInsensitive: true, pathTypes: [ object ] }
-        salMinV: { paths: [ postings.0.baseSalary.value.minValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-        salMinT: { paths: [ postings.0.baseSalary.minValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-        salMin: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salMinV}", else: "{salMinT}" } ] }
-        salMaxV: { paths: [ postings.0.baseSalary.value.maxValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-        salMaxT: { paths: [ postings.0.baseSalary.maxValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-        salMax: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salMaxV}", else: "{salMaxT}" } ] }
-        salExV: { paths: [ postings.0.baseSalary.value.value ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-        salExT: { paths: [ postings.0.baseSalary.value ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-        salExact: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salExV}", else: "{salExT}" } ] }
-        salUnV: { paths: [ postings.0.baseSalary.value.unitText ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
-        salUnT: { paths: [ postings.0.baseSalary.unitText ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
-        salUnit: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salUnV}", else: "{salUnT}" }, { op: case, case: lower } ] }
-        salRange: { template: "{salMin} - {salMax}", whenVars: [ salMin, salMax ] }
-        salAmt: { coalesceVars: [ salRange, salExact, salMin, salMax ] }
-        salCurAmt: { template: "{salCur} {salAmt}", whenVars: [ salAmt ], steps: [ { op: trim } ] }
-        salWithUnit: { template: "{salCurAmt} / {salUnit}", whenVars: [ salCurAmt, salUnit ] }
-        ldSal: { coalesceVars: [ salWithUnit, salCurAmt ] }
-        ldSalG: { template: "{ldSal}", whenVars: [ isLd ] }
-        salary: { coalesceVars: [ ldSalG ] }
-        # employmentType: a string (80 chars) or an array of scalars (40 chars each); other types are ignored.
-        empArr: { paths: [ postings.0.employmentType ], caseInsensitive: true, pathTypes: [ array ], each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }, join: ", " }
-        empStr: { paths: [ postings.0.employmentType ], caseInsensitive: true, pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] }
-        ldEmp: { coalesceVars: [ empArr, empStr ] }
-        ldEmpG: { template: "{ldEmp}", whenVars: [ isLd ] }
-        dEmpG: { template: "{dEmp}", whenVars: [ useD ] }
-        emp: { coalesceVars: [ ldEmpG, dEmpG ] }
-        # Dates (legacy wave2dJobsNormalizeDate): an ISO date prefix, else M/D/YYYY (1900-2100), else "Jan 2, 2006".
-        dpLdG: { template: "{dpLd}", whenVars: [ isLd ] }
-        dDpG: { template: "{dDp}", whenVars: [ useD ] }
-        dpRaw: { coalesceVars: [ dpLdG, dDpG ] }
-        dpLd: { paths: [ postings.0.datePosted ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
-        dpIso: { template: "{dpRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        dpUs: { template: "{dpRaw}", steps: [ { op: regex, mode: replace, pattern: '^(\d)/', to: '0${1}/' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d)/', to: '${1}/0${2}/' }, { op: regex, mode: match, pattern: '^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d{2})/(\d{4})$', to: '${3}-${1}-${2}' } ] }
-        dpMon: { template: "{dpRaw}", steps: [ { op: regex, mode: match, ignoreCase: true, pattern: '^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006" ] } } ] }
-        datePosted: { coalesceVars: [ dpIso, dpUs, dpMon ] }
-        vtRaw: { paths: [ postings.0.validThrough ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
-        vtIso: { template: "{vtRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        vtUs: { template: "{vtRaw}", steps: [ { op: regex, mode: replace, pattern: '^(\d)/', to: '0${1}/' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d)/', to: '${1}/0${2}/' }, { op: regex, mode: match, pattern: '^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d{2})/(\d{4})$', to: '${3}-${1}-${2}' } ] }
-        vtMon: { template: "{vtRaw}", steps: [ { op: regex, mode: match, ignoreCase: true, pattern: '^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006" ] } } ] }
-        ldVt: { coalesceVars: [ vtIso, vtUs, vtMon ] }
-        ldVtG: { template: "{ldVt}", whenVars: [ isLd ] }
-        validThrough: { coalesceVars: [ ldVtG ] }
-        ldUrl: { paths: [ postings.0.url ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-        pageUrl: { template: "{requestUrl}", steps: [ { op: regex, mode: match, pattern: '^https://' }, { op: resolveUrl } ] }
-        ldUrlG: { template: "{ldUrl}", whenVars: [ isLd ] }
-        applyLink: { coalesceVars: [ ldUrlG, pageUrl ] }
-        # Description (legacy wave2dJobsRichText): HTML converts without images through the scraped-Markdown
-        # sanitizer (P29), anything else is a plain field; both cap at 16000 characters.
-        descLdG: { template: "{descLd}", whenVars: [ isLd ] }
-        dDescG: { template: "{dDesc}", whenVars: [ useD ] }
-        descSrc: { coalesceVars: [ descLdG, dDescG ] }
-        descLd: { paths: [ postings.0.description ], caseInsensitive: true, pathTypes: [ string, number, bool ] }
-        descProbe: { template: "{descSrc}", steps: [ { op: truncate, maxChars: 60000 }, { op: regex, mode: match, pattern: '<[A-Za-z!/]' } ] }
-        descHtml: { template: "{descSrc}", whenVars: [ descProbe ], markdownFormatted: true, steps: [ { op: trim }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 16000 } ] }
-        descPlain: { template: "{descSrc}", steps: [ { op: trim }, { op: stripTags }, { op: plainField, maxChars: 16000 } ] }
-        desc: { coalesceVars: [ descHtml, descPlain ], markdownFormatted: true }
-        heading: { template: "{title} — {company}", whenVars: [ title, company ] }
-        headingAll: { coalesceVars: [ heading, title ] }
-        bCo: { template: "- **Company**: {company}", whenVars: [ company ] }
-        bLoc: { template: "- **Location**: {locLine}", whenVars: [ locLine ] }
-        bEmp: { template: "- **Employment Type**: {emp}", whenVars: [ emp ] }
-        bSal: { template: "- **Compensation**: {salary}", whenVars: [ salary ] }
-        bPost: { template: "- **Posted**: {datePosted}", whenVars: [ datePosted ] }
-        bClose: { template: "- **Closes**: {validThrough}", whenVars: [ validThrough ] }
-        bUrl: { template: "- **URL**: {applyLink}", whenVars: [ applyLink ] }
-        bullets: { template: "-", markdownFormatted: true, steps: [ { op: joinNonEmpty, values: [ "{bCo}", "{bLoc}", "{bEmp}", "{bSal}", "{bPost}", "{bClose}", "{bUrl}" ], sep: "\n" } ] }
-        bDesc: { template: "## Description\n\n{desc}", whenVars: [ desc ], markdownFormatted: true }
-        body: { template: "# {headingAll}", markdownFormatted: true, steps: [ { op: joinNonEmpty, values: [ "# {headingAll}", "{bullets}", "{bDesc}" ], sep: "\n\n" } ] }
-        one: { literal: "1" }
+        remote:
+          paths:
+            - postings.0.jobLocationType
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: when
+              when:
+                op: matches
+                value: (?i)^telecommute$
+              then: "1"
+              else: ""
+        remoteOnly:
+          template: Remote
+          whenVars:
+            - remote
+        locRemote:
+          template: "{locs} (Remote)"
+          whenVars:
+            - remote
+            - locs
+          steps:
+            - op: when
+              when:
+                var: locs
+                op: matches
+                not: true
+                value: (?i)remote
+              else: "{locs}"
+        ldLocLine:
+          coalesceVars:
+            - locRemote
+            - locs
+            - remoteOnly
+        ldLocLineG:
+          template: "{ldLocLine}"
+          whenVars:
+            - isLd
+        dLocG:
+          template: "{dLoc}"
+          whenVars:
+            - useD
+        locLine:
+          coalesceVars:
+            - ldLocLineG
+            - dLocG
+        ldRecLoc:
+          coalesceVars:
+            - locs
+            - remoteOnly
+        ldRecLocG:
+          template: "{ldRecLoc}"
+          whenVars:
+            - isLd
+        recLoc:
+          coalesceVars:
+            - ldRecLocG
+            - dLocG
+        salCur:
+          paths:
+            - postings.0.baseSalary.currency
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 8
+        salHasV:
+          lenOf: postings.0.baseSalary.value
+          caseInsensitive: true
+          pathTypes:
+            - object
+        salMinV:
+          paths:
+            - postings.0.baseSalary.value.minValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMinT:
+          paths:
+            - postings.0.baseSalary.minValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMin:
+          template: "-"
+          steps:
+            - op: when
+              when:
+                var: salHasV
+                op: matches
+                value: .
+              then: "{salMinV}"
+              else: "{salMinT}"
+        salMaxV:
+          paths:
+            - postings.0.baseSalary.value.maxValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMaxT:
+          paths:
+            - postings.0.baseSalary.maxValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMax:
+          template: "-"
+          steps:
+            - op: when
+              when:
+                var: salHasV
+                op: matches
+                value: .
+              then: "{salMaxV}"
+              else: "{salMaxT}"
+        salExV:
+          paths:
+            - postings.0.baseSalary.value.value
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salExT:
+          paths:
+            - postings.0.baseSalary.value
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salExact:
+          template: "-"
+          steps:
+            - op: when
+              when:
+                var: salHasV
+                op: matches
+                value: .
+              then: "{salExV}"
+              else: "{salExT}"
+        salUnV:
+          paths:
+            - postings.0.baseSalary.value.unitText
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 20
+        salUnT:
+          paths:
+            - postings.0.baseSalary.unitText
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 20
+        salUnit:
+          template: "-"
+          steps:
+            - op: when
+              when:
+                var: salHasV
+                op: matches
+                value: .
+              then: "{salUnV}"
+              else: "{salUnT}"
+            - op: case
+              case: lower
+        salRange:
+          template: "{salMin} - {salMax}"
+          whenVars:
+            - salMin
+            - salMax
+        salAmt:
+          coalesceVars:
+            - salRange
+            - salExact
+            - salMin
+            - salMax
+        salCurAmt:
+          template: "{salCur} {salAmt}"
+          whenVars:
+            - salAmt
+          steps:
+            - op: trim
+        salWithUnit:
+          template: "{salCurAmt} / {salUnit}"
+          whenVars:
+            - salCurAmt
+            - salUnit
+        ldSal:
+          coalesceVars:
+            - salWithUnit
+            - salCurAmt
+        ldSalG:
+          template: "{ldSal}"
+          whenVars:
+            - isLd
+        salary:
+          coalesceVars:
+            - ldSalG
+        empArr:
+          paths:
+            - postings.0.employmentType
+          caseInsensitive: true
+          pathTypes:
+            - array
+          each:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          join: ", "
+        empStr:
+          paths:
+            - postings.0.employmentType
+          caseInsensitive: true
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 80
+        ldEmp:
+          coalesceVars:
+            - empArr
+            - empStr
+        ldEmpG:
+          template: "{ldEmp}"
+          whenVars:
+            - isLd
+        dEmpG:
+          template: "{dEmp}"
+          whenVars:
+            - useD
+        emp:
+          coalesceVars:
+            - ldEmpG
+            - dEmpG
+        dpLdG:
+          template: "{dpLd}"
+          whenVars:
+            - isLd
+        dDpG:
+          template: "{dDp}"
+          whenVars:
+            - useD
+        dpRaw:
+          coalesceVars:
+            - dpLdG
+            - dDpG
+        dpLd:
+          paths:
+            - postings.0.datePosted
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: trim
+        dpIso:
+          template: "{dpRaw}"
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+        dpUs:
+          template: "{dpRaw}"
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^(\d)/
+              to: 0${1}/
+            - op: regex
+              mode: replace
+              pattern: ^(\d{2})/(\d)/
+              to: ${1}/0${2}/
+            - op: regex
+              mode: match
+              pattern: ^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$
+            - op: regex
+              mode: replace
+              pattern: ^(\d{2})/(\d{2})/(\d{4})$
+              to: ${3}-${1}-${2}
+        dpMon:
+          template: "{dpRaw}"
+          steps:
+            - op: regex
+              mode: match
+              ignoreCase: true
+              pattern: ^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - Jan 2, 2006
+                  - January 2, 2006
+        datePosted:
+          coalesceVars:
+            - dpIso
+            - dpUs
+            - dpMon
+        vtRaw:
+          paths:
+            - postings.0.validThrough
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: trim
+        vtIso:
+          template: "{vtRaw}"
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+        vtUs:
+          template: "{vtRaw}"
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^(\d)/
+              to: 0${1}/
+            - op: regex
+              mode: replace
+              pattern: ^(\d{2})/(\d)/
+              to: ${1}/0${2}/
+            - op: regex
+              mode: match
+              pattern: ^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$
+            - op: regex
+              mode: replace
+              pattern: ^(\d{2})/(\d{2})/(\d{4})$
+              to: ${3}-${1}-${2}
+        vtMon:
+          template: "{vtRaw}"
+          steps:
+            - op: regex
+              mode: match
+              ignoreCase: true
+              pattern: ^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - Jan 2, 2006
+                  - January 2, 2006
+        ldVt:
+          coalesceVars:
+            - vtIso
+            - vtUs
+            - vtMon
+        ldVtG:
+          template: "{ldVt}"
+          whenVars:
+            - isLd
+        validThrough:
+          coalesceVars:
+            - ldVtG
+        ldUrl:
+          paths:
+            - postings.0.url
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 500
+            - op: regex
+              mode: match
+              pattern: ^(?:https://|/)
+            - op: resolveUrl
+        pageUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: match
+              pattern: ^https://
+            - op: resolveUrl
+        ldUrlG:
+          template: "{ldUrl}"
+          whenVars:
+            - isLd
+        applyLink:
+          coalesceVars:
+            - ldUrlG
+            - pageUrl
+        descLdG:
+          template: "{descLd}"
+          whenVars:
+            - isLd
+        dDescG:
+          template: "{dDesc}"
+          whenVars:
+            - useD
+        descSrc:
+          coalesceVars:
+            - descLdG
+            - dDescG
+        descLd:
+          paths:
+            - postings.0.description
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+        descProbe:
+          template: "{descSrc}"
+          steps:
+            - op: truncate
+              maxChars: 60000
+            - op: regex
+              mode: match
+              pattern: <[A-Za-z!/]
+        descHtml:
+          template: "{descSrc}"
+          whenVars:
+            - descProbe
+          markdownFormatted: true
+          steps:
+            - op: trim
+            - op: htmlToMd
+              noImages: true
+            - op: truncate
+              maxChars: 16000
+        descPlain:
+          template: "{descSrc}"
+          steps:
+            - op: trim
+            - op: stripTags
+            - op: plainField
+              maxChars: 16000
+        desc:
+          coalesceVars:
+            - descHtml
+            - descPlain
+          markdownFormatted: true
+        heading:
+          template: "{title} — {company}"
+          whenVars:
+            - title
+            - company
+        headingAll:
+          coalesceVars:
+            - heading
+            - title
+        bCo:
+          template: "- **Company**: {company}"
+          whenVars:
+            - company
+        bLoc:
+          template: "- **Location**: {locLine}"
+          whenVars:
+            - locLine
+        bEmp:
+          template: "- **Employment Type**: {emp}"
+          whenVars:
+            - emp
+        bSal:
+          template: "- **Compensation**: {salary}"
+          whenVars:
+            - salary
+        bPost:
+          template: "- **Posted**: {datePosted}"
+          whenVars:
+            - datePosted
+        bClose:
+          template: "- **Closes**: {validThrough}"
+          whenVars:
+            - validThrough
+        bUrl:
+          template: "- **URL**: {applyLink}"
+          whenVars:
+            - applyLink
+        bullets:
+          template: "-"
+          markdownFormatted: true
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "{bCo}"
+                - "{bLoc}"
+                - "{bEmp}"
+                - "{bSal}"
+                - "{bPost}"
+                - "{bClose}"
+                - "{bUrl}"
+              sep: |+
+                
+        bDesc:
+          template: |-
+            ## Description
+
+            {desc}
+          whenVars:
+            - desc
+          markdownFormatted: true
+        body:
+          template: "# {headingAll}"
+          markdownFormatted: true
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "# {headingAll}"
+                - "{bullets}"
+                - "{bDesc}"
+              sep: |+
+                
+
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{headingAll}"
         authorVar: company
         publishedTimeVar: datePosted
         bodyVar: body
-        recordFields: { title: "{title}", company: "{company}", location: "{recLoc}", salary: "{salary}", employmentType: "{emp}", datePosted: "{datePosted}", url: "{applyLink}" }
-        linkTemplates: [ "{applyLink}" ]
-        pagination: { totalVar: one, returnedVar: one }
+        recordFields:
+          title: "{title}"
+          company: "{company}"
+          location: "{recLoc}"
+          salary: "{salary}"
+          employmentType: "{emp}"
+          datePosted: "{datePosted}"
+          url: "{applyLink}"
+        linkTemplates:
+          - "{applyLink}"
+        pagination:
+          totalVar: one
+          returnedVar: one
       fallback:
-        # ── Level 2: Phenom phApp.ddo eagerLoadRefineSearch board ──
+        defaults:
+          vars:
+            ptSrc:
+              cssText:
+                - title
+            ptRaw:
+              coalesceVars:
+                - ptSrc
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 260
+                - op: trim
+            ptOkGn:
+              coalesceVars:
+                - ptRaw
+              steps:
+                - op: case
+                  case: lower
+                - op: regex
+                  mode: replace
+                  pattern: "[:.!]+$"
+                  to: ""
+                - op: trim
+            ptOk:
+              coalesceVars:
+                - ptRaw
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    op: matches
+                    not: true
+                    value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                - op: when
+                  else: ""
+                  when:
+                    var: ptOkGn
+                    op: matches
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+            ptS:
+              coalesceVars:
+                - ptOk
+              steps:
+                - op: regex
+                  mode: replace
+                  ignoreCase: true
+                  pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: trim
+            ptSOkGn:
+              coalesceVars:
+                - ptS
+              steps:
+                - op: case
+                  case: lower
+                - op: regex
+                  mode: replace
+                  pattern: "[:.!]+$"
+                  to: ""
+                - op: trim
+            ptSOk:
+              coalesceVars:
+                - ptS
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    op: matches
+                    not: true
+                    value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                - op: when
+                  else: ""
+                  when:
+                    var: ptSOkGn
+                    op: matches
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+            ptChg:
+              template: x
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    all:
+                      - var: ptS
+                        op: matches
+                        value: .
+                      - var: ptS
+                        op: equals
+                        not: true
+                        valueVar: ptOk
+            ptSplit:
+              regexSplit:
+                template: "{ptOk}"
+                pattern: \s*\|\s*|\s+[-\x{2013}\x{2014}]\s+
+                limit: 6
+              each:
+                coalesceVars:
+                  - pOk
+              eachVars:
+                p:
+                  paths:
+                    - _value
+                  steps:
+                    - op: trim
+                pGenGn:
+                  coalesceVars:
+                    - p
+                  steps:
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: replace
+                      pattern: "[:.!]+$"
+                      to: ""
+                    - op: trim
+                pGen:
+                  coalesceVars:
+                    - p
+                  steps:
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        not: true
+                        value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                    - op: when
+                      else: ""
+                      when:
+                        var: pGenGn
+                        op: matches
+                        not: true
+                        value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+                pOk:
+                  coalesceVars:
+                    - pGen
+                  steps:
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        not: true
+                        value: (?i)^(?:state of florida|state of new york|built in|wellfound|dice)$
+            ptFinal:
+              template: "-"
+              steps:
+                - op: when
+                  when:
+                    var: ptChg
+                    op: matches
+                    value: .
+                  then: "{ptSOk}"
+                  else: "{ptSplit}"
+            ltRaw:
+              coalesceVars:
+                - ptFinal
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 240
+                - op: regex
+                  mode: replace
+                  ignoreCase: true
+                  pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: trim
+            ltGn:
+              coalesceVars:
+                - ltRaw
+              steps:
+                - op: case
+                  case: lower
+                - op: regex
+                  mode: replace
+                  pattern: "[:.!]+$"
+                  to: ""
+                - op: trim
+            lt:
+              coalesceVars:
+                - ltRaw
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    op: matches
+                    not: true
+                    value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                - op: when
+                  else: ""
+                  when:
+                    var: ltGn
+                    op: matches
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+            ltDef:
+              literal: Open Positions
+            ltH:
+              coalesceVars:
+                - lt
+                - ltDef
+            isAv:
+              coalesceVars:
+                - requestUrl
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    op: matches
+                    value: (?i)avature
         guard:
-          fallbackUnlessVars: [ rowsMd ]
+          fallbackUnlessVars:
+            - rowsMd
         source:
           kind: html
           html:
-            jsObjects: { ddo: { locate: [ { anchor: phApp.ddo, assign: true, maxBytes: 250000 }, { anchor: '"ddo"', maxBytes: 120000 } ], maxDepth: 32 } }
+            jsObjects:
+              ddo:
+                locate:
+                  - anchor: phApp.ddo
+                    assign: true
+                    maxBytes: 250000
+                  - anchor: '"ddo"'
+                    maxBytes: 120000
+                maxDepth: 32
         vars:
-          # totalHits (legacy wave2dJobsIntFromAny): a JSON number truncates toward zero, a string must be a base-10
-          # integer (PRIMITIVES-RFC P34 toInt); a missing or smaller total becomes the raw jobs array length.
-          tNum: { paths: [ ddo.eagerLoadRefineSearch.totalHits ], pathTypes: [ number ], steps: [ { op: toInt, mode: truncate } ] }
-          tStr: { paths: [ ddo.eagerLoadRefineSearch.totalHits ], pathTypes: [ string ], steps: [ { op: toInt, mode: strict } ] }
-          tHits: { coalesceVars: [ tNum, tStr ] }
-          jobsLen: { lenOf: ddo.eagerLoadRefineSearch.data.jobs, pathTypes: [ array ] }
-          total: { coalesceVars: [ jobsLen ], steps: [ { op: when, when: { var: tHits, op: gte, valueVar: jobsLen }, then: "{tHits}", else: "{jobsLen}" } ] }
+          tNum:
+            paths:
+              - ddo.eagerLoadRefineSearch.totalHits
+            pathTypes:
+              - number
+            steps:
+              - op: toInt
+                mode: truncate
+          tStr:
+            paths:
+              - ddo.eagerLoadRefineSearch.totalHits
+            pathTypes:
+              - string
+            steps:
+              - op: toInt
+                mode: strict
+          tHits:
+            coalesceVars:
+              - tNum
+              - tStr
+          jobsLen:
+            lenOf: ddo.eagerLoadRefineSearch.data.jobs
+            pathTypes:
+              - array
+          total:
+            coalesceVars:
+              - jobsLen
+            steps:
+              - op: when
+                when:
+                  var: tHits
+                  op: gte
+                  valueVar: jobsLen
+                then: "{tHits}"
+                else: "{jobsLen}"
           rowsMd:
-            paths: [ ddo.eagerLoadRefineSearch.data.jobs ]
-            pathTypes: [ array ]
+            paths:
+              - ddo.eagerLoadRefineSearch.data.jobs
+            pathTypes:
+              - array
             limit: 25
-            join: "\n"
-            each: { template: "| {cell} | - | {locC} | {postC} |", whenVars: [ ct ] }
+            join: |+
+              
+            each:
+              template: "| {cell} | - | {locC} | {postC} |"
+              whenVars:
+                - ct
             eachVars:
-              ctRaw: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-              ctGn: { coalesceVars: [ ctRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              ctRaw:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 180
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 240
+                  - op: regex
+                    mode: replace
+                    ignoreCase: true
+                    pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                    to: ""
+                  - op: trim
+              ctGn:
+                coalesceVars:
+                  - ctRaw
+                steps:
+                  - op: case
+                    case: lower
+                  - op: regex
+                    mode: replace
+                    pattern: "[:.!]+$"
+                    to: ""
+                  - op: trim
               ct:
-                coalesceVars: [ ctRaw ]
+                coalesceVars:
+                  - ctRaw
                 steps:
-                  - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                  - { op: when, else: "", when: { var: ctGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-              lB: { paths: [ cityState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 }, { op: trim } ] }
-              loc: { paths: [ location ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 }, { op: trim } ], fallbackVar: lB }
-              dpRaw: { paths: [ postedDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
-              dp: { coalesceVars: [ dpRaw ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' }, { op: coalesce, values: [ "{dpUs}", "{dpMon}" ] } ] }
-              dpUs: { coalesceVars: [ dpRaw ], steps: [ { op: regex, mode: replace, pattern: '^(\d)/', to: '0${1}/' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d)/', to: '${1}/0${2}/' }, { op: regex, mode: match, pattern: '^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d{2})/(\d{4})$', to: '${3}-${1}-${2}' } ] }
-              dpMon: { coalesceVars: [ dpRaw ], steps: [ { op: regex, mode: match, ignoreCase: true, pattern: '^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006" ] } } ] }
-              uB: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: trim } ] }
-              # applyUrl, else url (each a 400-character plain field), as a safe https URL.
-              href: { paths: [ applyUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: trim }, { op: coalesce, values: [ "{uB}" ] }, { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-              cT: { coalesceVars: [ ct ], steps: [ { op: plainField, maxChars: 140 }, { op: plainField, maxChars: 180 }, { op: regex, mode: replace, pattern: '\|', to: '\|' } ] }
-              u2: { coalesceVars: [ href ], steps: [ { op: plainField, maxChars: 500 }, { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-              cell: { template: "[{cT}]({u2})", whenVars: [ cT, u2 ], fallbackVar: cT }
-              locC: { coalesceVars: [ loc ], steps: [ { op: plainField, maxChars: 100 }, { op: plainField, maxChars: 180 }, { op: regex, mode: replace, pattern: '\|', to: '\|' }, { op: coalesce, values: [ "-" ] } ] }
-              postC: { coalesceVars: [ dp ], steps: [ { op: plainField, maxChars: 32 }, { op: plainField, maxChars: 180 }, { op: regex, mode: replace, pattern: '\|', to: '\|' }, { op: coalesce, values: [ "-" ] } ] }
-          rowCount: { coalesceVars: [ rowsMd ], steps: [ { op: regex, mode: findAll, pattern: '(?m)^\| ' }, { op: count } ] }
-          # Listing title: wave2dJobsCleanPageTitle(<title>), then wave2dJobsCleanJobTitle, else "Open Positions".
-          ptSrc: { cssText: [ "title" ] }
-          ptRaw: { coalesceVars: [ ptSrc ], steps: [ { op: stripTags }, { op: plainField, maxChars: 260 }, { op: trim } ] }
-          ptOkGn: { coalesceVars: [ ptRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-          ptOk:
-            coalesceVars: [ ptRaw ]
-            steps:
-              - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-              - { op: when, else: "", when: { var: ptOkGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-          ptS: { coalesceVars: [ ptOk ], steps: [ { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-          ptSOkGn: { coalesceVars: [ ptS ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-          ptSOk:
-            coalesceVars: [ ptS ]
-            steps:
-              - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-              - { op: when, else: "", when: { var: ptSOkGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-          ptChg: { template: "x", steps: [ { op: when, else: "", when: { all: [ { var: ptS, op: matches, value: '.' }, { var: ptS, op: equals, not: true, valueVar: ptOk } ] } } ] }
-          # The first of at most 6 separator-split parts that is not blank, generic or a job-board brand (PRIMITIVES-RFC P33).
-          ptSplit:
-            regexSplit: { template: "{ptOk}", pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', limit: 6 }
-            each: { coalesceVars: [ pOk ] }
-            eachVars:
-              p: { paths: [ _value ], steps: [ { op: trim } ] }
-              pGenGn: { coalesceVars: [ p ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-              pGen:
-                coalesceVars: [ p ]
+                  - op: when
+                    else: ""
+                    when:
+                      op: matches
+                      not: true
+                      value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                  - op: when
+                    else: ""
+                    when:
+                      var: ctGn
+                      op: matches
+                      not: true
+                      value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+              lB:
+                paths:
+                  - cityState
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                  - { op: when, else: "", when: { var: pGenGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-              pOk: { coalesceVars: [ pGen ], steps: [ { op: when, else: "", when: { op: matches, not: true, value: '(?i)^(?:state of florida|state of new york|built in|wellfound|dice)$' } } ] }
-          ptFinal: { template: "-", steps: [ { op: when, when: { var: ptChg, op: matches, value: '.' }, then: "{ptSOk}", else: "{ptSplit}" } ] }
-          ltRaw: { coalesceVars: [ ptFinal ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-          ltGn: { coalesceVars: [ ltRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-          lt:
-            coalesceVars: [ ltRaw ]
+                  - op: plainField
+                    maxChars: 120
+                  - op: trim
+              loc:
+                paths:
+                  - location
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 120
+                  - op: trim
+                fallbackVar: lB
+              dpRaw:
+                paths:
+                  - postedDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 40
+                  - op: trim
+              dp:
+                coalesceVars:
+                  - dpRaw
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                  - op: coalesce
+                    values:
+                      - "{dpUs}"
+                      - "{dpMon}"
+              dpUs:
+                coalesceVars:
+                  - dpRaw
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^(\d)/
+                    to: 0${1}/
+                  - op: regex
+                    mode: replace
+                    pattern: ^(\d{2})/(\d)/
+                    to: ${1}/0${2}/
+                  - op: regex
+                    mode: match
+                    pattern: ^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$
+                  - op: regex
+                    mode: replace
+                    pattern: ^(\d{2})/(\d{2})/(\d{4})$
+                    to: ${3}-${1}-${2}
+              dpMon:
+                coalesceVars:
+                  - dpRaw
+                steps:
+                  - op: regex
+                    mode: match
+                    ignoreCase: true
+                    pattern: ^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - Jan 2, 2006
+                        - January 2, 2006
+              uB:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+                  - op: trim
+              href:
+                paths:
+                  - applyUrl
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+                  - op: trim
+                  - op: coalesce
+                    values:
+                      - "{uB}"
+                  - op: trim
+                  - op: regex
+                    mode: match
+                    pattern: ^(?:https://|/)
+                  - op: resolveUrl
+              cT:
+                coalesceVars:
+                  - ct
+                steps:
+                  - op: plainField
+                    maxChars: 140
+                  - op: plainField
+                    maxChars: 180
+                  - op: regex
+                    mode: replace
+                    pattern: \|
+                    to: \|
+              u2:
+                coalesceVars:
+                  - href
+                steps:
+                  - op: plainField
+                    maxChars: 500
+                  - op: trim
+                  - op: regex
+                    mode: match
+                    pattern: ^(?:https://|/)
+                  - op: resolveUrl
+              cell:
+                template: "[{cT}]({u2})"
+                whenVars:
+                  - cT
+                  - u2
+                fallbackVar: cT
+              locC:
+                coalesceVars:
+                  - loc
+                steps:
+                  - op: plainField
+                    maxChars: 100
+                  - op: plainField
+                    maxChars: 180
+                  - op: regex
+                    mode: replace
+                    pattern: \|
+                    to: \|
+                  - op: coalesce
+                    values:
+                      - "-"
+              postC:
+                coalesceVars:
+                  - dp
+                steps:
+                  - op: plainField
+                    maxChars: 32
+                  - op: plainField
+                    maxChars: 180
+                  - op: regex
+                    mode: replace
+                    pattern: \|
+                    to: \|
+                  - op: coalesce
+                    values:
+                      - "-"
+          rowCount:
+            coalesceVars:
+              - rowsMd
             steps:
-              - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-              - { op: when, else: "", when: { var: ltGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-          ltDef: { literal: "Open Positions" }
-          ltH: { coalesceVars: [ lt, ltDef ] }
-          listBody: { template: "# {ltH}\n\nShowing {rowCount} of {total} open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n{rowsMd}", whenVars: [ rowsMd ], markdownFormatted: true }
+              - op: regex
+                mode: findAll
+                pattern: "(?m)^\\| "
+              - op: count
+          listBody:
+            template: |-
+              # {ltH}
+
+              Showing {rowCount} of {total} open roles.
+
+              | Title | Organization | Location | Posted |
+              | --- | --- | --- | --- |
+              {rowsMd}
+            whenVars:
+              - rowsMd
+            markdownFormatted: true
         emit:
-          titleTemplate: "{lt}"
           allowEmptyTitle: true
-          bodyVar: listBody
-          # A records-only section: the same 25 kept jobs become records and links; its block renders empty.
           sections:
             - arrayPath: ddo.eagerLoadRefineSearch.data.jobs
               limit: 25
               limitAfterRequire: true
               requireItemVar: ct
               itemBlockTemplate: "{hidden}"
-              collectLinkVars: [ href ]
+              collectLinkVars:
+                - href
               itemVars:
-                hidden: { literal: " " }
-                ctRaw: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-                ctGn: { coalesceVars: [ ctRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-                ct:
-                  coalesceVars: [ ctRaw ]
+                hidden:
+                  literal: " "
+                ctRaw:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                    - { op: when, else: "", when: { var: ctGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-                lB: { paths: [ cityState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 }, { op: trim } ] }
-                loc: { paths: [ location ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 }, { op: trim } ], fallbackVar: lB }
-                dpRaw: { paths: [ postedDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
-                dp: { coalesceVars: [ dpRaw ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' }, { op: coalesce, values: [ "{dpUs}", "{dpMon}" ] } ] }
-                dpUs: { coalesceVars: [ dpRaw ], steps: [ { op: regex, mode: replace, pattern: '^(\d)/', to: '0${1}/' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d)/', to: '${1}/0${2}/' }, { op: regex, mode: match, pattern: '^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d{2})/(\d{4})$', to: '${3}-${1}-${2}' } ] }
-                dpMon: { coalesceVars: [ dpRaw ], steps: [ { op: regex, mode: match, ignoreCase: true, pattern: '^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006" ] } } ] }
-                uB: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: trim } ] }
-                # applyUrl, else url (each a 400-character plain field), as a safe https URL.
-                href: { paths: [ applyUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: trim }, { op: coalesce, values: [ "{uB}" ] }, { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-                dept: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-              recordFields: { title: "{ct}", department: "{dept}", location: "{loc}", datePosted: "{dp}", url: "{href}" }
-          pagination: { totalVar: total, returnedVar: rowCount, pageSize: 25, cursorMode: offset }
+                    - op: plainField
+                      maxChars: 180
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
+                    - op: regex
+                      mode: replace
+                      ignoreCase: true
+                      pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                      to: ""
+                    - op: trim
+                ctGn:
+                  coalesceVars:
+                    - ctRaw
+                  steps:
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: replace
+                      pattern: "[:.!]+$"
+                      to: ""
+                    - op: trim
+                ct:
+                  coalesceVars:
+                    - ctRaw
+                  steps:
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        not: true
+                        value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                    - op: when
+                      else: ""
+                      when:
+                        var: ctGn
+                        op: matches
+                        not: true
+                        value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+                lB:
+                  paths:
+                    - cityState
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                    - op: trim
+                loc:
+                  paths:
+                    - location
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                    - op: trim
+                  fallbackVar: lB
+                dpRaw:
+                  paths:
+                    - postedDate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                    - op: trim
+                dp:
+                  coalesceVars:
+                    - dpRaw
+                  steps:
+                    - op: regex
+                      mode: capture
+                      group: 1
+                      pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                    - op: coalesce
+                      values:
+                        - "{dpUs}"
+                        - "{dpMon}"
+                dpUs:
+                  coalesceVars:
+                    - dpRaw
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^(\d)/
+                      to: 0${1}/
+                    - op: regex
+                      mode: replace
+                      pattern: ^(\d{2})/(\d)/
+                      to: ${1}/0${2}/
+                    - op: regex
+                      mode: match
+                      pattern: ^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$
+                    - op: regex
+                      mode: replace
+                      pattern: ^(\d{2})/(\d{2})/(\d{4})$
+                      to: ${3}-${1}-${2}
+                dpMon:
+                  coalesceVars:
+                    - dpRaw
+                  steps:
+                    - op: regex
+                      mode: match
+                      ignoreCase: true
+                      pattern: ^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - Jan 2, 2006
+                          - January 2, 2006
+                uB:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 400
+                    - op: trim
+                href:
+                  paths:
+                    - applyUrl
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 400
+                    - op: trim
+                    - op: coalesce
+                      values:
+                        - "{uB}"
+                    - op: trim
+                    - op: regex
+                      mode: match
+                      pattern: ^(?:https://|/)
+                    - op: resolveUrl
+                dept:
+                  paths:
+                    - category
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+              recordFields:
+                title: "{ct}"
+                department: "{dept}"
+                location: "{loc}"
+                datePosted: "{dp}"
+                url: "{href}"
+          pagination:
+            totalVar: total
+            returnedVar: rowCount
+            pageSize: 25
+            cursorMode: offset
         fallback:
-          # ── Level 3: Avature JobDetail, else the Cornerstone / generic <main> or <article> view ──
           guard:
-            requireVars: [ notSpa ]
-            # Blank when neither view applies: the Avature board level runs (it yields nothing without rows).
-            fallbackUnlessVars: [ xOk ]
+            requireVars:
+              - notSpa
+            fallbackUnlessVars:
+              - xOk
           source:
             kind: html
             html:
               selectAll:
-                hA: { css: "h1", maxItems: 5, fields: { t: { cssText: [ ":scope" ] } } }
-                hB: { css: "h2.banner__text__title", maxItems: 5, fields: { t: { cssText: [ ":scope" ] } } }
-                hC: { css: ".article__header__text__title", maxItems: 5, fields: { t: { cssText: [ ":scope" ] } } }
-                flds: { css: ".article__content__view__field", maxItems: 30, fields: { l: { cssText: [ ".article__content__view__field__label" ] }, v: { cssText: [ ".article__content__view__field__value" ] } } }
-                # P31: rich text of each candidate, in document order (legacy: the first one of at least 50 bytes).
-                arts: { css: "article.article--details, main, article", maxItems: 4, fields: { b: { cssRichText: { maxChars: 16000 } } } }
-                anchors: { css: "a[href]", maxItems: 120, fields: { h: { cssAttr: { selector: ":scope", attr: href } }, t: { cssText: [ ":scope" ] } } }
-                gA: { css: "h1[data-automation-id]", maxItems: 5, fields: { t: { cssText: [ ":scope" ] } } }
-                gB: { css: "h1.job-title", maxItems: 5, fields: { t: { cssText: [ ":scope" ] } } }
-                gD: { css: "h2.job-title", maxItems: 5, fields: { t: { cssText: [ ":scope" ] } } }
-                # P32 keepEmpty: the first <main> is used when it exists, even when it reads empty.
-                mains: { css: main, maxItems: 1, keepEmpty: true, fields: { b: { cssRichText: { maxChars: 16000 } } } }
-                artsG: { css: article, maxItems: 1, keepEmpty: true, fields: { b: { cssRichText: { maxChars: 16000 } } } }
+                hA:
+                  css: h1
+                  maxItems: 5
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
+                hB:
+                  css: h2.banner__text__title
+                  maxItems: 5
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
+                hC:
+                  css: .article__header__text__title
+                  maxItems: 5
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
+                flds:
+                  css: .article__content__view__field
+                  maxItems: 30
+                  fields:
+                    l:
+                      cssText:
+                        - .article__content__view__field__label
+                    v:
+                      cssText:
+                        - .article__content__view__field__value
+                arts:
+                  css: article.article--details, main, article
+                  maxItems: 4
+                  fields:
+                    b:
+                      cssRichText:
+                        maxChars: 16000
+                anchors:
+                  css: a[href]
+                  maxItems: 120
+                  fields:
+                    h:
+                      cssAttr:
+                        selector: :scope
+                        attr: href
+                    t:
+                      cssText:
+                        - :scope
+                gA:
+                  css: h1[data-automation-id]
+                  maxItems: 5
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
+                gB:
+                  css: h1.job-title
+                  maxItems: 5
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
+                gD:
+                  css: h2.job-title
+                  maxItems: 5
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
+                mains:
+                  css: main
+                  maxItems: 1
+                  keepEmpty: true
+                  fields:
+                    b:
+                      cssRichText:
+                        maxChars: 16000
+                artsG:
+                  css: article
+                  maxItems: 1
+                  keepEmpty: true
+                  fields:
+                    b:
+                      cssRichText:
+                        maxChars: 16000
           collections:
-            cB: { arrayPath: hB }
-            cC: { arrayPath: hC }
-            avHeads: { arrayPath: hA, concat: [ cB, cC ] }
-            gcB: { arrayPath: gB }
-            gcC: { arrayPath: hA }
-            gcD: { arrayPath: gD }
-            gHeads: { arrayPath: gA, concat: [ gcB, gcC, gcD ] }
+            cB:
+              arrayPath: hB
+            cC:
+              arrayPath: hC
+            avHeads:
+              arrayPath: hA
+              concat:
+                - cB
+                - cC
+            gcB:
+              arrayPath: gB
+            gcC:
+              arrayPath: hA
+            gcD:
+              arrayPath: gD
+            gHeads:
+              arrayPath: gA
+              concat:
+                - gcB
+                - gcC
+                - gcD
           vars:
-            # Legacy wave2dJobsIsEmptySPAShell (as on the usajobs route).
-            spaTok: { regexExtract: { source: raw, pattern: '(jobposting)' } }
-            spaBox: { regexExtract: { source: probe, pattern: '(id="root"|id="app"|id="__next"|portal-sprawl-loader)' } }
-            bodyTxt: { cssText: [ "body" ], steps: [ { op: plainField, maxChars: 400 } ] }
-            bodyBytes: { coalesceVars: [ bodyTxt ], steps: [ { op: regex, mode: replace, pattern: '[\x{80}-\x{7FF}]', to: "xx" }, { op: regex, mode: replace, pattern: '[\x{800}-\x{FFFF}]', to: "xxx" }, { op: regex, mode: replace, pattern: '[\x{10000}-\x{10FFFF}]', to: "xxxx" } ] }
-            # Split into helper vars so this level stays inside the Go YAML parser's nesting cap (maxYAMLDepth).
+            spaTok:
+              regexExtract:
+                source: raw
+                pattern: (jobposting)
+            spaBox:
+              regexExtract:
+                source: probe
+                pattern: (id="root"|id="app"|id="__next"|portal-sprawl-loader)
+            bodyTxt:
+              cssText:
+                - body
+              steps:
+                - op: plainField
+                  maxChars: 400
+            bodyBytes:
+              coalesceVars:
+                - bodyTxt
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: "[\\x{80}-\\x{7FF}]"
+                  to: xx
+                - op: regex
+                  mode: replace
+                  pattern: "[\\x{800}-\\x{FFFF}]"
+                  to: xxx
+                - op: regex
+                  mode: replace
+                  pattern: "[\\x{10000}-\\x{10FFFF}]"
+                  to: xxxx
             spaPls:
-              template: "x"
+              template: x
               steps:
-                - { op: when, else: "", when: { all: [ { var: bodyTxt, op: matches, value: '[Pp][Ll][Ee][Aa][Ss][Ee] [Ee][Nn][Aa][Bb][Ll][Ee] [Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]' }, { var: bodyBytes, op: lenLte, num: 159 } ] } }
+                - op: when
+                  else: ""
+                  when:
+                    all:
+                      - var: bodyTxt
+                        op: matches
+                        value: (?i)please enable javascript
+                      - var: bodyBytes
+                        op: lenLte
+                        num: 159
             spaThin:
-              template: "x"
+              template: x
               steps:
-                - { op: when, else: "", when: { any: [ { var: bodyBytes, op: lenLte, num: 59 }, { var: spaPls, op: matches, value: '.' } ] } }
+                - op: when
+                  else: ""
+                  when:
+                    any:
+                      - var: bodyBytes
+                        op: lenLte
+                        num: 59
+                      - var: spaPls
+                        op: matches
+                        value: .
             notSpa:
-              template: "ok"
+              template: ok
               steps:
-                - { op: when, else: "", when: { not: true, all: [ { var: spaBox, op: matches, value: '.' }, { var: spaTok, op: matches, not: true, value: '.' }, { var: spaThin, op: matches, value: '.' } ] } }
-            isAv: { coalesceVars: [ requestUrl ], steps: [ { op: when, else: "", when: { op: matches, value: '(?i)avature' } } ] }
-            isDet: { coalesceVars: [ requestUrl ], steps: [ { op: when, else: "", when: { op: matches, value: '(?i)/jobdetail/' } } ] }
+                - op: when
+                  else: ""
+                  when:
+                    not: true
+                    all:
+                      - var: spaBox
+                        op: matches
+                        value: .
+                      - var: spaTok
+                        op: matches
+                        not: true
+                        value: .
+                      - var: spaThin
+                        op: matches
+                        value: .
+            isDet:
+              coalesceVars:
+                - requestUrl
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    op: matches
+                    value: (?i)/jobdetail/
             avTitle:
-              paths: [ avHeads ]
-              each: { coalesceVars: [ ct ] }
+              paths:
+                - avHeads
+              each:
+                coalesceVars:
+                  - ct
               eachVars:
-                ctRaw: { paths: [ t ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-                ctGn: { coalesceVars: [ ctRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-                ct:
-                  coalesceVars: [ ctRaw ]
+                ctRaw:
+                  paths:
+                    - t
                   steps:
-                    - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                    - { op: when, else: "", when: { var: ctGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-            # "- **label**: value" for each field with both parts (the label loses one trailing colon).
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
+                    - op: regex
+                      mode: replace
+                      ignoreCase: true
+                      pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                      to: ""
+                    - op: trim
+                ctGn:
+                  coalesceVars:
+                    - ctRaw
+                  steps:
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: replace
+                      pattern: "[:.!]+$"
+                      to: ""
+                    - op: trim
+                ct:
+                  coalesceVars:
+                    - ctRaw
+                  steps:
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        not: true
+                        value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                    - op: when
+                      else: ""
+                      when:
+                        var: ctGn
+                        op: matches
+                        not: true
+                        value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
             fieldsMd:
-              paths: [ flds ]
-              join: "\n"
+              paths:
+                - flds
+              join: |+
+                
               markdownFormatted: true
-              each: { template: "- **{lb}**: {vv}", whenVars: [ lp, vv ] }
+              each:
+                template: "- **{lb}**: {vv}"
+                whenVars:
+                  - lp
+                  - vv
               eachVars:
-                lp: { paths: [ l ], steps: [ { op: plainField, maxChars: 80 } ] }
-                lb: { coalesceVars: [ lp ], steps: [ { op: regex, mode: replace, pattern: ':$', to: "" } ] }
-                vv: { paths: [ v ], steps: [ { op: plainField, maxChars: 400 } ] }
-            # Legacy len() >= 50 counts UTF-8 bytes; multi-byte runes are widened before lenGte.
+                lp:
+                  paths:
+                    - l
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                lb:
+                  coalesceVars:
+                    - lp
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: :$
+                      to: ""
+                vv:
+                  paths:
+                    - v
+                  steps:
+                    - op: plainField
+                      maxChars: 400
             avBody:
-              paths: [ arts ]
+              paths:
+                - arts
               markdownFormatted: true
-              each: { coalesceVars: [ b ], markdownFormatted: true, steps: [ { op: when, else: "", when: { var: bBytes, op: lenGte, num: 50 } } ] }
+              each:
+                coalesceVars:
+                  - b
+                markdownFormatted: true
+                steps:
+                  - op: when
+                    else: ""
+                    when:
+                      var: bBytes
+                      op: lenGte
+                      num: 50
               eachVars:
-                bBytes: { paths: [ b ], steps: [ { op: regex, mode: replace, pattern: '[\x{80}-\x{7FF}]', to: "xx" }, { op: regex, mode: replace, pattern: '[\x{800}-\x{FFFF}]', to: "xxx" }, { op: regex, mode: replace, pattern: '[\x{10000}-\x{10FFFF}]', to: "xxxx" } ] }
-            avDet: { template: "{avTitle}", whenVars: [ isAv, isDet, avTitle ], whenAnyVars: [ fieldsMd, avBody ] }
-            avMd: { template: "-", markdownFormatted: true, steps: [ { op: joinNonEmpty, values: [ "# {avTitle}", "{fieldsMd}", "{avBody}" ], sep: "\n\n" } ] }
-            # Whether the Avature board level would list at least one anchor.
+                bBytes:
+                  paths:
+                    - b
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: "[\\x{80}-\\x{7FF}]"
+                      to: xx
+                    - op: regex
+                      mode: replace
+                      pattern: "[\\x{800}-\\x{FFFF}]"
+                      to: xxx
+                    - op: regex
+                      mode: replace
+                      pattern: "[\\x{10000}-\\x{10FFFF}]"
+                      to: xxxx
+            avDet:
+              template: "{avTitle}"
+              whenVars:
+                - isAv
+                - isDet
+                - avTitle
+              whenAnyVars:
+                - fieldsMd
+                - avBody
+            avMd:
+              template: "-"
+              markdownFormatted: true
+              steps:
+                - op: joinNonEmpty
+                  values:
+                    - "# {avTitle}"
+                    - "{fieldsMd}"
+                    - "{avBody}"
+                  sep: |+
+                    
+
             bAny:
-              paths: [ anchors ]
+              paths:
+                - anchors
               limit: 1
-              each: { template: "x", whenVars: [ ct ] }
+              each:
+                template: x
+                whenVars:
+                  - ct
               eachVars:
-                hOk: { paths: [ h ], steps: [ { op: when, else: "", when: { op: matches, value: '(?i)jobdetail' } } ] }
-                ctARaw: { paths: [ t ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-                ctAGn: { coalesceVars: [ ctARaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+                hOk:
+                  paths:
+                    - h
+                  steps:
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        value: (?i)jobdetail
+                ctARaw:
+                  paths:
+                    - t
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
+                    - op: regex
+                      mode: replace
+                      ignoreCase: true
+                      pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                      to: ""
+                    - op: trim
+                ctAGn:
+                  coalesceVars:
+                    - ctARaw
+                  steps:
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: replace
+                      pattern: "[:.!]+$"
+                      to: ""
+                    - op: trim
                 ctA:
-                  coalesceVars: [ ctARaw ]
+                  coalesceVars:
+                    - ctARaw
                   steps:
-                    - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                    - { op: when, else: "", when: { var: ctAGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-                ct: { coalesceVars: [ ctA ], steps: [ { op: when, else: "", when: { var: hOk, op: matches, value: '.' } } ] }
-                href: { paths: [ h ], steps: [ { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-            board: { template: "x", whenVars: [ isAv, bAny ] }
-            gTitle:
-              paths: [ gHeads ]
-              each: { coalesceVars: [ ct ] }
-              eachVars:
-                ctRaw: { paths: [ t ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-                ctGn: { coalesceVars: [ ctRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        not: true
+                        value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                    - op: when
+                      else: ""
+                      when:
+                        var: ctAGn
+                        op: matches
+                        not: true
+                        value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
                 ct:
-                  coalesceVars: [ ctRaw ]
+                  coalesceVars:
+                    - ctA
                   steps:
-                    - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                    - { op: when, else: "", when: { var: ctGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-            mainCnt: { lenOf: mains }
-            mainB: { paths: [ mains.0.b ], markdownFormatted: true }
-            artB: { paths: [ artsG.0.b ], markdownFormatted: true }
-            gSel: { template: "-", markdownFormatted: true, steps: [ { op: when, when: { var: mainCnt, op: equals, value: "1" }, then: "{mainB}", else: "{artB}" } ] }
-            gBytes: { coalesceVars: [ gSel ], steps: [ { op: regex, mode: replace, pattern: '[\x{80}-\x{7FF}]', to: "xx" }, { op: regex, mode: replace, pattern: '[\x{800}-\x{FFFF}]', to: "xxx" }, { op: regex, mode: replace, pattern: '[\x{10000}-\x{10FFFF}]', to: "xxxx" } ] }
-            gBody: { coalesceVars: [ gSel ], markdownFormatted: true, steps: [ { op: when, else: "", when: { var: gBytes, op: lenGte, num: 50 } } ] }
-            gOk: { template: "x", whenVars: [ gTitle, gBody ], steps: [ { op: when, else: "", when: { var: board, op: matches, not: true, value: '.' } } ] }
-            xOk: { coalesceVars: [ avDet, gOk ] }
-            xTitle: { template: "-", steps: [ { op: when, when: { var: avDet, op: matches, value: '.' }, then: "{avTitle}", else: "{gTitle}" } ] }
-            xBody: { template: "-", markdownFormatted: true, steps: [ { op: when, when: { var: avDet, op: matches, value: '.' }, then: "{avMd}", else: "# {gTitle}\n\n{gBody}" } ] }
-            pageUrl: { coalesceVars: [ requestUrl ], steps: [ { op: regex, mode: match, pattern: '^https://' }, { op: resolveUrl } ] }
+                    - op: when
+                      else: ""
+                      when:
+                        var: hOk
+                        op: matches
+                        value: .
+                href:
+                  paths:
+                    - h
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: match
+                      pattern: ^(?:https://|/)
+                    - op: resolveUrl
+            board:
+              template: x
+              whenVars:
+                - isAv
+                - bAny
+            gTitle:
+              paths:
+                - gHeads
+              each:
+                coalesceVars:
+                  - ct
+              eachVars:
+                ctRaw:
+                  paths:
+                    - t
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
+                    - op: regex
+                      mode: replace
+                      ignoreCase: true
+                      pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                      to: ""
+                    - op: trim
+                ctGn:
+                  coalesceVars:
+                    - ctRaw
+                  steps:
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: replace
+                      pattern: "[:.!]+$"
+                      to: ""
+                    - op: trim
+                ct:
+                  coalesceVars:
+                    - ctRaw
+                  steps:
+                    - op: when
+                      else: ""
+                      when:
+                        op: matches
+                        not: true
+                        value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                    - op: when
+                      else: ""
+                      when:
+                        var: ctGn
+                        op: matches
+                        not: true
+                        value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+            mainCnt:
+              lenOf: mains
+            mainB:
+              paths:
+                - mains.0.b
+              markdownFormatted: true
+            artB:
+              paths:
+                - artsG.0.b
+              markdownFormatted: true
+            gSel:
+              template: "-"
+              markdownFormatted: true
+              steps:
+                - op: when
+                  when:
+                    var: mainCnt
+                    op: equals
+                    value: "1"
+                  then: "{mainB}"
+                  else: "{artB}"
+            gBytes:
+              coalesceVars:
+                - gSel
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: "[\\x{80}-\\x{7FF}]"
+                  to: xx
+                - op: regex
+                  mode: replace
+                  pattern: "[\\x{800}-\\x{FFFF}]"
+                  to: xxx
+                - op: regex
+                  mode: replace
+                  pattern: "[\\x{10000}-\\x{10FFFF}]"
+                  to: xxxx
+            gBody:
+              coalesceVars:
+                - gSel
+              markdownFormatted: true
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    var: gBytes
+                    op: lenGte
+                    num: 50
+            gOk:
+              template: x
+              whenVars:
+                - gTitle
+                - gBody
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    var: board
+                    op: matches
+                    not: true
+                    value: .
+            xOk:
+              coalesceVars:
+                - avDet
+                - gOk
+            xTitle:
+              template: "-"
+              steps:
+                - op: when
+                  when:
+                    var: avDet
+                    op: matches
+                    value: .
+                  then: "{avTitle}"
+                  else: "{gTitle}"
+            xBody:
+              template: "-"
+              markdownFormatted: true
+              steps:
+                - op: when
+                  when:
+                    var: avDet
+                    op: matches
+                    value: .
+                  then: "{avMd}"
+                  else: |-
+                    # {gTitle}
+
+                    {gBody}
+            pageUrl:
+              coalesceVars:
+                - requestUrl
+              steps:
+                - op: regex
+                  mode: match
+                  pattern: ^https://
+                - op: resolveUrl
           emit:
             titleTemplate: "{xTitle}"
             bodyVar: xBody
-            linkTemplates: [ "{pageUrl}" ]
+            linkTemplates:
+              - "{pageUrl}"
           fallback:
-            # ── Level 4: Avature board anchors ──
             guard:
-              requireVars: [ isAv, rowsMd ]
+              requireVars:
+                - isAv
+                - rowsMd
             source:
               kind: html
               html:
                 selectAll:
-                  anchors: { css: "a[href]", maxItems: 120, fields: { h: { cssAttr: { selector: ":scope", attr: href } }, t: { cssText: [ ":scope" ] } } }
+                  anchors:
+                    css: a[href]
+                    maxItems: 120
+                    fields:
+                      h:
+                        cssAttr:
+                          selector: :scope
+                          attr: href
+                      t:
+                        cssText:
+                          - :scope
             vars:
-              isAv: { coalesceVars: [ requestUrl ], steps: [ { op: when, else: "", when: { op: matches, value: '(?i)avature' } } ] }
               rowsMd:
-                paths: [ anchors ]
+                paths:
+                  - anchors
                 limit: 25
-                join: "\n"
-                each: { template: "| {cell} | - | - | - |", whenVars: [ ct ] }
+                join: |+
+                  
+                each:
+                  template: "| {cell} | - | - | - |"
+                  whenVars:
+                    - ct
                 eachVars:
-                  hOk: { paths: [ h ], steps: [ { op: when, else: "", when: { op: matches, value: '(?i)jobdetail' } } ] }
-                  ctARaw: { paths: [ t ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-                  ctAGn: { coalesceVars: [ ctARaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+                  hOk:
+                    paths:
+                      - h
+                    steps:
+                      - op: when
+                        else: ""
+                        when:
+                          op: matches
+                          value: (?i)jobdetail
+                  ctARaw:
+                    paths:
+                      - t
+                    steps:
+                      - op: stripTags
+                      - op: plainField
+                        maxChars: 240
+                      - op: regex
+                        mode: replace
+                        ignoreCase: true
+                        pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                        to: ""
+                      - op: trim
+                  ctAGn:
+                    coalesceVars:
+                      - ctARaw
+                    steps:
+                      - op: case
+                        case: lower
+                      - op: regex
+                        mode: replace
+                        pattern: "[:.!]+$"
+                        to: ""
+                      - op: trim
                   ctA:
-                    coalesceVars: [ ctARaw ]
+                    coalesceVars:
+                      - ctARaw
                     steps:
-                      - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                      - { op: when, else: "", when: { var: ctAGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-                  ct: { coalesceVars: [ ctA ], steps: [ { op: when, else: "", when: { var: hOk, op: matches, value: '.' } } ] }
-                  href: { paths: [ h ], steps: [ { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-                  cT: { coalesceVars: [ ct ], steps: [ { op: plainField, maxChars: 140 }, { op: plainField, maxChars: 180 }, { op: regex, mode: replace, pattern: '\|', to: '\|' } ] }
-                  u2: { coalesceVars: [ href ], steps: [ { op: plainField, maxChars: 500 }, { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-                  cell: { template: "[{cT}]({u2})", whenVars: [ cT, u2 ], fallbackVar: cT }
-              rowCount: { coalesceVars: [ rowsMd ], steps: [ { op: regex, mode: findAll, pattern: '(?m)^\| ' }, { op: count } ] }
-              # Listing title: wave2dJobsCleanPageTitle(<title>), then wave2dJobsCleanJobTitle, else "Open Positions".
-              ptSrc: { cssText: [ "title" ] }
-              ptRaw: { coalesceVars: [ ptSrc ], steps: [ { op: stripTags }, { op: plainField, maxChars: 260 }, { op: trim } ] }
-              ptOkGn: { coalesceVars: [ ptRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-              ptOk:
-                coalesceVars: [ ptRaw ]
-                steps:
-                  - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                  - { op: when, else: "", when: { var: ptOkGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-              ptS: { coalesceVars: [ ptOk ], steps: [ { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-              ptSOkGn: { coalesceVars: [ ptS ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-              ptSOk:
-                coalesceVars: [ ptS ]
-                steps:
-                  - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                  - { op: when, else: "", when: { var: ptSOkGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-              ptChg: { template: "x", steps: [ { op: when, else: "", when: { all: [ { var: ptS, op: matches, value: '.' }, { var: ptS, op: equals, not: true, valueVar: ptOk } ] } } ] }
-              # The first of at most 6 separator-split parts that is not blank, generic or a job-board brand (PRIMITIVES-RFC P33).
-              ptSplit:
-                regexSplit: { template: "{ptOk}", pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', limit: 6 }
-                each: { coalesceVars: [ pOk ] }
-                eachVars:
-                  p: { paths: [ _value ], steps: [ { op: trim } ] }
-                  pGenGn: { coalesceVars: [ p ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-                  pGen:
-                    coalesceVars: [ p ]
+                      - op: when
+                        else: ""
+                        when:
+                          op: matches
+                          not: true
+                          value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                      - op: when
+                        else: ""
+                        when:
+                          var: ctAGn
+                          op: matches
+                          not: true
+                          value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+                  ct:
+                    coalesceVars:
+                      - ctA
                     steps:
-                      - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                      - { op: when, else: "", when: { var: pGenGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-                  pOk: { coalesceVars: [ pGen ], steps: [ { op: when, else: "", when: { op: matches, not: true, value: '(?i)^(?:state of florida|state of new york|built in|wellfound|dice)$' } } ] }
-              ptFinal: { template: "-", steps: [ { op: when, when: { var: ptChg, op: matches, value: '.' }, then: "{ptSOk}", else: "{ptSplit}" } ] }
-              ltRaw: { coalesceVars: [ ptFinal ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-              ltGn: { coalesceVars: [ ltRaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-              lt:
-                coalesceVars: [ ltRaw ]
+                      - op: when
+                        else: ""
+                        when:
+                          var: hOk
+                          op: matches
+                          value: .
+                  href:
+                    paths:
+                      - h
+                    steps:
+                      - op: trim
+                      - op: regex
+                        mode: match
+                        pattern: ^(?:https://|/)
+                      - op: resolveUrl
+                  cT:
+                    coalesceVars:
+                      - ct
+                    steps:
+                      - op: plainField
+                        maxChars: 140
+                      - op: plainField
+                        maxChars: 180
+                      - op: regex
+                        mode: replace
+                        pattern: \|
+                        to: \|
+                  u2:
+                    coalesceVars:
+                      - href
+                    steps:
+                      - op: plainField
+                        maxChars: 500
+                      - op: trim
+                      - op: regex
+                        mode: match
+                        pattern: ^(?:https://|/)
+                      - op: resolveUrl
+                  cell:
+                    template: "[{cT}]({u2})"
+                    whenVars:
+                      - cT
+                      - u2
+                    fallbackVar: cT
+              rowCount:
+                coalesceVars:
+                  - rowsMd
                 steps:
-                  - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                  - { op: when, else: "", when: { var: ltGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-              ltDef: { literal: "Open Positions" }
-              ltH: { coalesceVars: [ lt, ltDef ] }
-              listBody: { template: "# {ltH}\n\nShowing {rowCount} of {rowCount} open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n{rowsMd}", whenVars: [ rowsMd ], markdownFormatted: true }
+                  - op: regex
+                    mode: findAll
+                    pattern: "(?m)^\\| "
+                  - op: count
+              listBody:
+                template: |-
+                  # {ltH}
+
+                  Showing {rowCount} of {rowCount} open roles.
+
+                  | Title | Organization | Location | Posted |
+                  | --- | --- | --- | --- |
+                  {rowsMd}
+                whenVars:
+                  - rowsMd
+                markdownFormatted: true
             emit:
-              titleTemplate: "{lt}"
               allowEmptyTitle: true
-              bodyVar: listBody
               sections:
                 - arrayPath: anchors
                   limit: 25
                   limitAfterRequire: true
                   requireItemVar: ct
                   itemBlockTemplate: "{hidden}"
-                  collectLinkVars: [ href ]
+                  collectLinkVars:
+                    - href
                   itemVars:
-                    hidden: { literal: " " }
-                    hOk: { paths: [ h ], steps: [ { op: when, else: "", when: { op: matches, value: '(?i)jobdetail' } } ] }
-                    ctARaw: { paths: [ t ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
-                    ctAGn: { coalesceVars: [ ctARaw ], steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
-                    ctA:
-                      coalesceVars: [ ctARaw ]
+                    hidden:
+                      literal: " "
+                    hOk:
+                      paths:
+                        - h
                       steps:
-                        - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
-                        - { op: when, else: "", when: { var: ctAGn, op: matches, not: true, value: '^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$' } }
-                    ct: { coalesceVars: [ ctA ], steps: [ { op: when, else: "", when: { var: hOk, op: matches, value: '.' } } ] }
-                    href: { paths: [ h ], steps: [ { op: trim }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
-                  recordFields: { title: "{ct}", url: "{href}" }
-              pagination: { totalVar: rowCount, returnedVar: rowCount }
+                        - op: when
+                          else: ""
+                          when:
+                            op: matches
+                            value: (?i)jobdetail
+                    ctARaw:
+                      paths:
+                        - t
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 240
+                        - op: regex
+                          mode: replace
+                          ignoreCase: true
+                          pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                          to: ""
+                        - op: trim
+                    ctAGn:
+                      coalesceVars:
+                        - ctARaw
+                      steps:
+                        - op: case
+                          case: lower
+                        - op: regex
+                          mode: replace
+                          pattern: "[:.!]+$"
+                          to: ""
+                        - op: trim
+                    ctA:
+                      coalesceVars:
+                        - ctARaw
+                      steps:
+                        - op: when
+                          else: ""
+                          when:
+                            op: matches
+                            not: true
+                            value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                        - op: when
+                          else: ""
+                          when:
+                            var: ctAGn
+                            op: matches
+                            not: true
+                            value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|search(?: (?:jobs|results|openings|positions|careers))?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|log ?in|sign in|usajobs|statejobsny(?: - public information(?: ?: review vacancy)?|-public information)?|calcareers|builtin|wellfound|dice)$"
+                    ct:
+                      coalesceVars:
+                        - ctA
+                      steps:
+                        - op: when
+                          else: ""
+                          when:
+                            var: hOk
+                            op: matches
+                            value: .
+                    href:
+                      paths:
+                        - h
+                      steps:
+                        - op: trim
+                        - op: regex
+                          mode: match
+                          pattern: ^(?:https://|/)
+                        - op: resolveUrl
+                  recordFields:
+                    title: "{ct}"
+                    url: "{href}"
+              pagination:
+                totalVar: rowCount
+                returnedVar: rowCount
+          defaults: {}

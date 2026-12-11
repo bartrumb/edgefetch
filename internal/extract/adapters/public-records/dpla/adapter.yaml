@@ -3,7 +3,7 @@
 id: dpla
 name: Digital Public Library of America (DPLA)
 category: public-records
-description: "Digital Public Library of America (DPLA) API v2 adapter with HTML fallback and 2000ms Crawl-delay politeness."
+description: Digital Public Library of America (DPLA) API v2 adapter with HTML fallback and 2000ms Crawl-delay politeness.
 domains:
   - dp.la
   - www.dp.la
@@ -11,23 +11,30 @@ domains:
 auth_mode: key
 min_interval_ms: 2000
 exampleUrls:
-  - "https://api.dp.la/v2/items?q=kittens"
-  - "https://dp.la/item/c3e08f4945e5b7d26386942a4a7f24a2"
+  - https://api.dp.la/v2/items?q=kittens
+  - https://dp.la/item/c3e08f4945e5b7d26386942a4a7f24a2
 dsl: 2
 dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+    emit:
+      titleTemplate: "{title0}"
+      bullets:
+        - label: Returned
+          template: "{_returned} of {_total} items"
+      pagination:
+        totalPath: count
+        totalFromCollection: true
+        cursorMode: offset
   variants:
     - when:
         hasPath: docs.1
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         emit:
-          titleTemplate: "Digital Public Library of America (DPLA)"
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total} items"
+          titleTemplate: Digital Public Library of America (DPLA)
           sections:
             - heading: DPLA Items
               arrayPath: docs
@@ -35,25 +42,102 @@ dslV2:
               failIfEmptyRows: true
               requireItemVar: hasRow
               itemVars:
-                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                link: { coalesceVars: [ shownAt, dplaUrl ] }
-                hasRow: { coalesceVars: [ id, title ] }
+                id:
+                  paths:
+                    - id
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 80
+                title:
+                  paths:
+                    - sourceResource.title
+                  limit: 2
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 400
+                  markdownFormatted: true
+                creator:
+                  paths:
+                    - sourceResource.creator
+                  limit: 3
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 300
+                  markdownFormatted: true
+                date:
+                  paths:
+                    - sourceResource.date
+                    - sourceResource.date.displayDate
+                  limit: 1
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 96
+                  markdownFormatted: true
+                itemType:
+                  paths:
+                    - sourceResource.type
+                  limit: 3
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 96
+                  markdownFormatted: true
+                provider:
+                  paths:
+                    - provider.name
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                dataProvider:
+                  paths:
+                    - dataProvider
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                providerCell:
+                  coalesceVars:
+                    - dataProvider
+                    - provider
+                  markdownFormatted: true
+                shownAt:
+                  paths:
+                    - isShownAt
+                  trim: true
+                  requireHttps: true
+                dplaUrl:
+                  template: https://dp.la/item/{id}
+                  whenVars:
+                    - id
+                link:
+                  coalesceVars:
+                    - shownAt
+                    - dplaUrl
+                hasRow:
+                  coalesceVars:
+                    - id
+                    - title
               columns:
-                - { header: Title, template: "{title}" }
-                - { header: Creator, template: "{creator}" }
-                - { header: Date, template: "{date}" }
-                - { header: Provider, template: "{providerCell}" }
-                - { header: Type, template: "{itemType}" }
-              collectLinkVars: [ link ]
+                - header: Title
+                  template: "{title}"
+                - header: Creator
+                  template: "{creator}"
+                - header: Date
+                  template: "{date}"
+                - header: Provider
+                  template: "{providerCell}"
+                - header: Type
+                  template: "{itemType}"
+              collectLinkVars:
+                - link
               recordFields:
                 source: dpla
                 id: "{id}"
@@ -64,29 +148,43 @@ dslV2:
                 dataProvider: "{dataProvider}"
                 provider: "{provider}"
                 url: "{link}"
-          pagination:
-            totalPath: count
-            totalFromCollection: true
-            cursorMode: offset
     - when:
         nonEmptyArray: docs
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         vars:
-          title0: { paths: [ docs.0.sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
-          creator0: { paths: [ docs.0.sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-          desc0: { paths: [ docs.0.sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
+          title0:
+            paths:
+              - docs.0.sourceResource.title
+            limit: 2
+            join: ", "
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 400
+          creator0:
+            paths:
+              - docs.0.sourceResource.creator
+            limit: 3
+            join: ", "
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 300
+          desc0:
+            paths:
+              - docs.0.sourceResource.description
+            limit: 2
+            join: ", "
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 800
         emit:
-          titleTemplate: "{title0}"
-          titleFallbackTemplate: "Digital Public Library of America (DPLA)"
+          titleFallbackTemplate: Digital Public Library of America (DPLA)
           descriptionVar: desc0
           authorVar: creator0
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total} items"
           sections:
             - heading: DPLA Items
               arrayPath: docs
@@ -94,26 +192,111 @@ dslV2:
               failIfEmptyRows: true
               requireItemVar: hasRow
               itemVars:
-                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-                provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                link: { coalesceVars: [ shownAt, dplaUrl ] }
-                hasRow: { coalesceVars: [ id, title ] }
+                id:
+                  paths:
+                    - id
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 80
+                title:
+                  paths:
+                    - sourceResource.title
+                  limit: 2
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 400
+                  markdownFormatted: true
+                creator:
+                  paths:
+                    - sourceResource.creator
+                  limit: 3
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 300
+                  markdownFormatted: true
+                date:
+                  paths:
+                    - sourceResource.date
+                    - sourceResource.date.displayDate
+                  limit: 1
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 96
+                  markdownFormatted: true
+                itemType:
+                  paths:
+                    - sourceResource.type
+                  limit: 3
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 96
+                  markdownFormatted: true
+                desc:
+                  paths:
+                    - sourceResource.description
+                  limit: 2
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 800
+                provider:
+                  paths:
+                    - provider.name
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                dataProvider:
+                  paths:
+                    - dataProvider
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                providerCell:
+                  coalesceVars:
+                    - dataProvider
+                    - provider
+                  markdownFormatted: true
+                shownAt:
+                  paths:
+                    - isShownAt
+                  trim: true
+                  requireHttps: true
+                dplaUrl:
+                  template: https://dp.la/item/{id}
+                  whenVars:
+                    - id
+                link:
+                  coalesceVars:
+                    - shownAt
+                    - dplaUrl
+                hasRow:
+                  coalesceVars:
+                    - id
+                    - title
               columns:
-                - { header: Title, template: "{title}" }
-                - { header: Creator, template: "{creator}" }
-                - { header: Date, template: "{date}" }
-                - { header: Provider, template: "{providerCell}" }
-                - { header: Type, template: "{itemType}" }
-              collectLinkVars: [ link ]
+                - header: Title
+                  template: "{title}"
+                - header: Creator
+                  template: "{creator}"
+                - header: Date
+                  template: "{date}"
+                - header: Provider
+                  template: "{providerCell}"
+                - header: Type
+                  template: "{itemType}"
+              collectLinkVars:
+                - link
               recordFields:
                 source: dpla
                 id: "{id}"
@@ -127,56 +310,156 @@ dslV2:
                 url: "{link}"
             - heading: Description
               textVar: desc0
-          pagination:
-            totalPath: count
-            totalFromCollection: true
-            cursorMode: offset
     - when:
         hasPath: id
-        nonEmptyObjectPaths: [ sourceResource ]
+        nonEmptyObjectPaths:
+          - sourceResource
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         vars:
-          title0: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
-          creator0: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-          desc0: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
+          title0:
+            paths:
+              - sourceResource.title
+            limit: 2
+            join: ", "
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 400
+          creator0:
+            paths:
+              - sourceResource.creator
+            limit: 3
+            join: ", "
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 300
+          desc0:
+            paths:
+              - sourceResource.description
+            limit: 2
+            join: ", "
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 800
         emit:
-          titleTemplate: "{title0}"
-          titleFallbackTemplate: "Digital Public Library of America (DPLA)"
+          titleFallbackTemplate: Digital Public Library of America (DPLA)
           descriptionVar: desc0
           authorVar: creator0
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total} items"
           sections:
             - heading: DPLA Items
-              singleObjectPath: "."
+              singleObjectPath: .
               failIfEmptyRows: true
               requireItemVar: hasRow
               itemVars:
-                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-                provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                link: { coalesceVars: [ shownAt, dplaUrl ] }
-                hasRow: { coalesceVars: [ id, title ] }
+                id:
+                  paths:
+                    - id
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 80
+                title:
+                  paths:
+                    - sourceResource.title
+                  limit: 2
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 400
+                  markdownFormatted: true
+                creator:
+                  paths:
+                    - sourceResource.creator
+                  limit: 3
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 300
+                  markdownFormatted: true
+                date:
+                  paths:
+                    - sourceResource.date
+                    - sourceResource.date.displayDate
+                  limit: 1
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 96
+                  markdownFormatted: true
+                itemType:
+                  paths:
+                    - sourceResource.type
+                  limit: 3
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 96
+                  markdownFormatted: true
+                desc:
+                  paths:
+                    - sourceResource.description
+                  limit: 2
+                  join: ", "
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 800
+                provider:
+                  paths:
+                    - provider.name
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                dataProvider:
+                  paths:
+                    - dataProvider
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                providerCell:
+                  coalesceVars:
+                    - dataProvider
+                    - provider
+                  markdownFormatted: true
+                shownAt:
+                  paths:
+                    - isShownAt
+                  trim: true
+                  requireHttps: true
+                dplaUrl:
+                  template: https://dp.la/item/{id}
+                  whenVars:
+                    - id
+                link:
+                  coalesceVars:
+                    - shownAt
+                    - dplaUrl
+                hasRow:
+                  coalesceVars:
+                    - id
+                    - title
               columns:
-                - { header: Title, template: "{title}" }
-                - { header: Creator, template: "{creator}" }
-                - { header: Date, template: "{date}" }
-                - { header: Provider, template: "{providerCell}" }
-                - { header: Type, template: "{itemType}" }
-              collectLinkVars: [ link ]
+                - header: Title
+                  template: "{title}"
+                - header: Creator
+                  template: "{creator}"
+                - header: Date
+                  template: "{date}"
+                - header: Provider
+                  template: "{providerCell}"
+                - header: Type
+                  template: "{itemType}"
+              collectLinkVars:
+                - link
               recordFields:
                 source: dpla
                 id: "{id}"
@@ -190,11 +473,6 @@ dslV2:
                 url: "{link}"
             - heading: Description
               textVar: desc0
-          pagination:
-            totalPath: count
-            totalFromCollection: true
-            cursorMode: offset
-
 routes:
   - match:
       hosts:
@@ -206,7 +484,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-
   - match:
       hosts:
         - dp.la
@@ -219,12 +496,11 @@ routes:
           minLen: 4
           maxLen: 64
     twin:
-      fetchUrl: "https://api.dp.la/v2/items/{itemId}"
+      fetchUrl: https://api.dp.la/v2/items/{itemId}
       kind: json
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-
 htmlRoutes:
   - id: dpla
     match:
@@ -240,84 +516,437 @@ htmlRoutes:
       source:
         kind: html
         html:
-          jsonLd: { ld: { types: [ "*" ], maxNodes: 12 } }
-          dlKv: { dl: { css: dl } }
-          tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
-          selectAll: { paras: { css: "main p, article p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
+          jsonLd:
+            ld:
+              types:
+                - "*"
+              maxNodes: 12
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
+          selectAll:
+            paras:
+              css: main p, article p, p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
       guard:
-        requireAnyProbe: [ ">" ]
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "<title>error 403 forbidden</title>", "the requested url was rejected", "smithsonian request verification", "x-amzn-waf-action", "challenge.js", "invalid api key" ]
-        requireVars: [ title, titleChk, docTitleChk, content, urlChk, spaOk ]
+        requireAnyProbe:
+          - ">"
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - <title>error 403 forbidden</title>
+          - the requested url was rejected
+          - smithsonian request verification
+          - x-amzn-waf-action
+          - challenge.js
+          - invalid api key
+        requireVars:
+          - title
+          - titleChk
+          - docTitleChk
+          - content
+          - urlChk
+          - spaOk
       collections:
-        facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 12 }
-        paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-        ldAuthNode: { arrayPath: ld, filter: { any: [ { field: author, op: matches, value: "\\S", fieldTypes: [ string ] }, { field: author, op: lenGte, num: 1, fieldTypes: [ array, object ] } ] }, limit: 1 }
+        facts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+          limit: 12
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        ldAuthNode:
+          arrayPath: ld
+          filter:
+            any:
+              - field: author
+                op: matches
+                value: \S
+                fieldTypes:
+                  - string
+              - field: author
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+          limit: 1
       vars:
-        hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-        hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<app-root[ >]|<div class=\"layout\">)" } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 32768 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        pageTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        ldTitle:
-          paths: [ ld ]
-          limit: 1
-          join: ""
-          eachVars:
-            n: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            h: { paths: [ headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          each: { coalesceVars: [ n, h ] }
-        ldDesc:
-          paths: [ ld ]
-          limit: 1
-          join: ""
-          each: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
-          markdownFormatted: true
-        ldAuthStr: { paths: [ "ldAuthNode.0.author" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
-        ldAuthArr: { paths: [ "ldAuthNode.0.author" ], pathTypes: [ array ], limit: 3, dedupe: {}, join: ", ", eachVars: { es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }, eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] } }, each: { coalesceVars: [ es, eo ] } }
-        ldAuthObj: { paths: [ "ldAuthNode.0.author.name", "ldAuthNode.0.author.displayDate", "ldAuthNode.0.author.content", "ldAuthNode.0.author.title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-        ldAuthor: { coalesceVars: [ ldAuthStr, ldAuthArr, ldAuthObj ] }
-        ldDate:
-          paths: [ ld ]
-          limit: 1
-          join: ""
-          eachVars:
-            raw: { paths: [ datePublished, dateCreated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            dFull: { coalesceVars: [ raw ], steps: [ { op: when, when: { op: matches, value: "^(?:0001-01-01|9999-12-31)", not: true }, else: "" }, { op: formatDate, date: { layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ], min: "1600-01-01", max: "2100-12-31" } } ] }
-            dYm: { coalesceVars: [ raw ], steps: [ { op: regex, pattern: "^\\d{4}-(?:0[1-9]|1[0-2])$" } ] }
-            dY: { coalesceVars: [ raw ], steps: [ { op: regex, pattern: "^(?:1[6-9]\\d{2}|20\\d{2}|2100)$" } ] }
-          each: { coalesceVars: [ dFull, dYm, dY ] }
-        title: { coalesceVars: [ ldTitle, h1, ogTitle, pageTitle ] }
-        docTitleChk:
-          template: "ok\n{pageTitle}"
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<app-root[ >]|<div class="layout">)
+        noSpa:
+          literal: "1"
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: "(?i)\\b(?:missing\\s+key|invalid\\s+key|invalid\\s+api\\s+key|smithsonian\\s+request\\s+verification)\\b", not: true }, else: "" }
+            - op: when
+              when:
+                var: hasSpa
+                op: equals
+                value: ""
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 32768
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 256
+        ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 256
+        pageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 256
+        ldTitle:
+          paths:
+            - ld
+          limit: 1
+          join: ""
+          eachVars:
+            n:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            h:
+              paths:
+                - headline
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+          each:
+            coalesceVars:
+              - n
+              - h
+        ldDesc:
+          paths:
+            - ld
+          limit: 1
+          join: ""
+          each:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          markdownFormatted: true
+        ldAuthStr:
+          paths:
+            - ldAuthNode.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 200
+        ldAuthArr:
+          paths:
+            - ldAuthNode.0.author
+          pathTypes:
+            - array
+          limit: 3
+          dedupe: {}
+          join: ", "
+          eachVars:
+            es:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            eo:
+              paths:
+                - name
+                - title
+                - content
+                - value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+          each:
+            coalesceVars:
+              - es
+              - eo
+        ldAuthObj:
+          paths:
+            - ldAuthNode.0.author.name
+            - ldAuthNode.0.author.displayDate
+            - ldAuthNode.0.author.content
+            - ldAuthNode.0.author.title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 100
+        ldAuthor:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthArr
+            - ldAuthObj
+        ldDate:
+          paths:
+            - ld
+          limit: 1
+          join: ""
+          eachVars:
+            raw:
+              paths:
+                - datePublished
+                - dateCreated
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            dFull:
+              coalesceVars:
+                - raw
+              steps:
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:0001-01-01|9999-12-31)
+                    not: true
+                  else: ""
+                - op: formatDate
+                  date:
+                    layouts:
+                      - isoDate
+                      - rfc3339
+                      - isoDateTimeLocal
+                      - mdy
+                      - yyyymmdd
+                      - humanDate
+                    min: 1600-01-01
+                    max: 2100-12-31
+            dYm:
+              coalesceVars:
+                - raw
+              steps:
+                - op: regex
+                  pattern: ^\d{4}-(?:0[1-9]|1[0-2])$
+            dY:
+              coalesceVars:
+                - raw
+              steps:
+                - op: regex
+                  pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+          each:
+            coalesceVars:
+              - dFull
+              - dYm
+              - dY
+        title:
+          coalesceVars:
+            - ldTitle
+            - h1
+            - ogTitle
+            - pageTitle
+        docTitleChk:
+          template: |-
+            ok
+            {pageTitle}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key|smithsonian\s+request\s+verification)\b
+                not: true
+              else: ""
         titleChk:
           template: "{title}"
           steps:
-            - { op: rejectNegativeTitle, values: [ "search", "copyright public records system", "national archives nextgen catalog", "uspto", "patent public search", "dpla" ] }
-            - { op: when, when: { op: matches, value: "(?i)\\b(?:missing\\s+key|invalid\\s+key|invalid\\s+api\\s+key|smithsonian\\s+request\\s+verification)\\b", not: true }, else: "" }
-        metaDesc: { metaKeys: [ "og:description", "description" ], steps: [ { op: plainField, maxChars: 1000 } ], markdownFormatted: true }
-        desc: { coalesceVars: [ ldDesc, metaDesc ], markdownFormatted: true }
-        factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: "^[01]$", to: "" } ] }
-        content: { coalesceVars: [ desc, factCount, paraCount, gridRows ] }
-        one: { literal: "1" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - copyright public records system
+                - national archives nextgen catalog
+                - uspto
+                - patent public search
+                - dpla
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key|smithsonian\s+request\s+verification)\b
+                not: true
+              else: ""
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 1000
+          markdownFormatted: true
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+          markdownFormatted: true
+        factCount:
+          paths:
+            - facts
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        content:
+          coalesceVars:
+            - desc
+            - factCount
+            - paraCount
+            - gridRows
+        one:
+          literal: "1"
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         authorVar: ldAuthor
         publishedTimeVar: ldDate
         sections:
-          - { arrayPath: facts, itemVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 200 } ] } }, requireItemVar: v, itemTemplate: "**{key}**: {v}" }
-          - { textVar: desc }
-          - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 } ], markdownFormatted: true } }, itemBlockTemplate: "{para}" }
-        recordFields: { source: dpla, title: "{title}", url: "{requestUrl}", publishedTime: "{ldDate}" }
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+          - arrayPath: facts
+            itemVars:
+              v:
+                paths:
+                  - value
+                steps:
+                  - op: plainField
+                    maxChars: 200
+            requireItemVar: v
+            itemTemplate: "**{key}**: {v}"
+          - textVar: desc
+          - arrayPath: grid
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                steps:
+                  - op: plainField
+                    maxChars: 900
+                markdownFormatted: true
+            itemBlockTemplate: "{para}"
+        recordFields:
+          source: dpla
+          title: "{title}"
+          url: "{requestUrl}"
+          publishedTime: "{ldDate}"
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

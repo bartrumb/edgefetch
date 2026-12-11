@@ -3,124 +3,596 @@
 id: walmart
 name: Walmart Official Affiliate/IO API
 category: commerce-social
-description: "Official Walmart Affiliate/IO API product lookup only (zero HTML scraping of walmart.com)."
+description: Official Walmart Affiliate/IO API product lookup only (zero HTML scraping of walmart.com).
 domains:
   - walmart.com
   - www.walmart.com
   - developer.api.walmart.com
 auth_mode: key
 exampleUrls:
-  - "https://www.walmart.com/ip/132000132"
-  - "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132"
-
-# Was legacy/walmart_json (DSL v2 batch 32 — adapter is now 100% pure-data).
+  - https://www.walmart.com/ip/132000132
+  - https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      one:
+        literal: "1"
+      reqUrl:
+        template: "{requestUrl}"
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: ${1}/
     guard:
       rejectWhen:
-        - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - field: err
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
+          op: lenGte
+          num: 0
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
         - all:
-            - { op: lenLte, num: 3 }
-            - { field: message, fieldTypes: [ string ], op: matches, value: '(?i)(?:not found|forbidden|unauthorized|invalid|denied|expired|rate limit|bad request|error)' }
-        - { field: title, fieldTypes: [ string ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-        - { field: title, fieldTypes: [ string ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' }
-        - { field: title, fieldTypes: [ string ], op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$' }
+            - op: lenLte
+              num: 3
+            - field: message
+              fieldTypes:
+                - string
+              op: matches
+              value: (?i)(?:not found|forbidden|unauthorized|invalid|denied|expired|rate limit|bad request|error)
+        - field: title
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn'?t\s+find\s+that(?:\s+page)?|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)
+        - field: title
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)
+        - field: title
+          fieldTypes:
+            - string
+          op: matches
+          value: (?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$
+    emit:
+      pagination:
+        totalVar: one
+        returnedVar: one
   variants:
-    # 1. Search / list shape: items[] array.
-    - when: { isArray: items }
+    - when:
+        isArray: items
       extract:
         vars:
-          arrLen: { lenOf: items, pathTypes: [ array ] }
+          arrLen:
+            lenOf: items
+            pathTypes:
+              - array
           totRaw:
-            paths: [ totalResults ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
-          totBase: { coalesceVars: [ totRaw, arrLen ] }
-          totalCount: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{arrLen}" ] }, { op: toInt, mode: truncate } ] }
+            paths:
+              - totalResults
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: toInt
+                mode: truncate
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          totBase:
+            coalesceVars:
+              - totRaw
+              - arrLen
+          totalCount:
+            coalesceVars:
+              - totBase
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{arrLen}"
+              - op: toInt
+                mode: truncate
         emit:
-          titleTemplate: "Walmart Items ({_returned} of {_total})"
+          titleTemplate: Walmart Items ({_returned} of {_total})
           sections:
             - arrayPath: items
               limit: 25
               limitAfterRequire: true
               requireItemVar: itemOk
               failIfEmptyRows: true
-              collectLinkVars: [ prodUrl ]
+              collectLinkVars:
+                - prodUrl
               itemVars:
-                itemId: { paths: [ itemId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                nameRaw: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-                nameChk:
-                  coalesceVars: [ nameRaw ]
+                itemId:
+                  paths:
+                    - itemId
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)', not: true }, else: "" }
-                    - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-                    - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-                    - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
-                hasSaleKey: { literal: "1", steps: [ { op: when, when: { field: salePrice, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-                hasMsrpKey: { literal: "1", steps: [ { op: when, when: { field: msrp, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-                hasIdOrPrice: { coalesceVars: [ itemId, hasSaleKey, hasMsrpKey ] }
-                itemOk: { template: "1", whenVars: [ nameChk, hasIdOrPrice ] }
-                spNum: { paths: [ salePrice ], pathTypes: [ number ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                spStrClean: { paths: [ salePrice ], pathTypes: [ string ], steps: [ { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-                spStrVal: { coalesceVars: [ spStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                salePriceVal: { coalesceVars: [ spNum, spStrVal ] }
-                spCurNum: { template: "USD", whenVars: [ spNum ] }
-                spCurUsd: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:USD|\$)' }, then: "USD", else: "" } ] }
-                spCurCad: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: contains, value: "CAD", ignoreCase: true }, then: "CAD", else: "" } ] }
-                spCurEur: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:EUR|€)' }, then: "EUR", else: "" } ] }
-                spCurGbp: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:GBP|£)' }, then: "GBP", else: "" } ] }
-                spCurAud: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: contains, value: "AUD", ignoreCase: true }, then: "AUD", else: "" } ] }
-                spCurDet: { coalesceVars: [ spCurNum, spCurUsd, spCurCad, spCurEur, spCurGbp, spCurAud ], default: "USD" }
-                saleCur: { template: "{spCurDet}", whenVars: [ salePriceVal ] }
-                mpNum: { paths: [ msrp ], pathTypes: [ number ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                mpStrClean: { paths: [ msrp ], pathTypes: [ string ], steps: [ { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-                mpStrVal: { coalesceVars: [ mpStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                msrpVal: { coalesceVars: [ mpNum, mpStrVal ] }
-                effPrice: { coalesceVars: [ salePriceVal, msrpVal ] }
+                    - op: plainField
+                      maxChars: 64
+                nameRaw:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                nameChk:
+                  coalesceVars:
+                    - nameRaw
+                  steps:
+                    - op: rejectNegativeTitle
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                        not: true
+                      else: ""
+                hasSaleKey:
+                  literal: "1"
+                  steps:
+                    - op: when
+                      when:
+                        field: salePrice
+                        fieldTypes:
+                          - string
+                          - number
+                          - bool
+                          - array
+                          - object
+                        op: lenGte
+                        num: 0
+                      then: "1"
+                      else: ""
+                hasMsrpKey:
+                  literal: "1"
+                  steps:
+                    - op: when
+                      when:
+                        field: msrp
+                        fieldTypes:
+                          - string
+                          - number
+                          - bool
+                          - array
+                          - object
+                        op: lenGte
+                        num: 0
+                      then: "1"
+                      else: ""
+                hasIdOrPrice:
+                  coalesceVars:
+                    - itemId
+                    - hasSaleKey
+                    - hasMsrpKey
+                itemOk:
+                  template: "1"
+                  whenVars:
+                    - nameChk
+                    - hasIdOrPrice
+                spNum:
+                  paths:
+                    - salePrice
+                  pathTypes:
+                    - number
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                spStrClean:
+                  paths:
+                    - salePrice
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: replaceLiteral
+                      from: $$
+                      to: $
+                    - op: trim
+                    - op: when
+                      when:
+                        op: prefix
+                        value: "-"
+                        not: true
+                spStrVal:
+                  coalesceVars:
+                    - spStrClean
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                      group: 1
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                salePriceVal:
+                  coalesceVars:
+                    - spNum
+                    - spStrVal
+                spCurNum:
+                  template: USD
+                  whenVars:
+                    - spNum
+                spCurUsd:
+                  coalesceVars:
+                    - spStrClean
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)(?:USD|\$)
+                      then: USD
+                      else: ""
+                spCurCad:
+                  coalesceVars:
+                    - spStrClean
+                  steps:
+                    - op: when
+                      when:
+                        op: contains
+                        value: CAD
+                        ignoreCase: true
+                      then: CAD
+                      else: ""
+                spCurEur:
+                  coalesceVars:
+                    - spStrClean
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)(?:EUR|€)
+                      then: EUR
+                      else: ""
+                spCurGbp:
+                  coalesceVars:
+                    - spStrClean
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)(?:GBP|£)
+                      then: GBP
+                      else: ""
+                spCurAud:
+                  coalesceVars:
+                    - spStrClean
+                  steps:
+                    - op: when
+                      when:
+                        op: contains
+                        value: AUD
+                        ignoreCase: true
+                      then: AUD
+                      else: ""
+                spCurDet:
+                  coalesceVars:
+                    - spCurNum
+                    - spCurUsd
+                    - spCurCad
+                    - spCurEur
+                    - spCurGbp
+                    - spCurAud
+                  default: USD
+                saleCur:
+                  template: "{spCurDet}"
+                  whenVars:
+                    - salePriceVal
+                mpNum:
+                  paths:
+                    - msrp
+                  pathTypes:
+                    - number
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                mpStrClean:
+                  paths:
+                    - msrp
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: replaceLiteral
+                      from: $$
+                      to: $
+                    - op: trim
+                    - op: when
+                      when:
+                        op: prefix
+                        value: "-"
+                        not: true
+                mpStrVal:
+                  coalesceVars:
+                    - mpStrClean
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                      group: 1
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                msrpVal:
+                  coalesceVars:
+                    - mpNum
+                    - mpStrVal
+                effPrice:
+                  coalesceVars:
+                    - salePriceVal
+                    - msrpVal
                 msrpDiff:
                   template: "{msrpVal}"
-                  whenVars: [ msrpVal, effPrice ]
-                  steps: [ { op: when, when: { op: notEquals, valueVar: effPrice } } ]
-                priceWithCur: { template: "{effPrice} {saleCur}", whenVars: [ effPrice, saleCur ] }
-                priceCell: { coalesceVars: [ priceWithCur, effPrice ], default: "-" }
-                gtin: { paths: [ upc ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' } } ] }
-                brand: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                model: { paths: [ modelNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                stockDirect: { paths: [ stock ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                availBool: { paths: [ availableOnline ], pathTypes: [ bool ] }
-                stockBoolT: { coalesceVars: [ availBool ], steps: [ { op: when, when: { op: equals, value: "true" }, then: "Available", else: "" } ] }
-                stockBoolF: { template: "{availBool}", whenVars: [ availBool ], steps: [ { op: when, when: { op: equals, value: "false" }, then: "Not available", else: "" } ] }
-                stock: { coalesceVars: [ stockDirect, stockBoolT, stockBoolF ] }
-                prodUrl: { paths: [ productUrl ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-                desc: { paths: [ shortDescription ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 800 } ] }
+                  whenVars:
+                    - msrpVal
+                    - effPrice
+                  steps:
+                    - op: when
+                      when:
+                        op: notEquals
+                        valueVar: effPrice
+                priceWithCur:
+                  template: "{effPrice} {saleCur}"
+                  whenVars:
+                    - effPrice
+                    - saleCur
+                priceCell:
+                  coalesceVars:
+                    - priceWithCur
+                    - effPrice
+                  default: "-"
+                gtin:
+                  paths:
+                    - upc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                brand:
+                  paths:
+                    - brandName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                model:
+                  paths:
+                    - modelNumber
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                stockDirect:
+                  paths:
+                    - stock
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                availBool:
+                  paths:
+                    - availableOnline
+                  pathTypes:
+                    - bool
+                stockBoolT:
+                  coalesceVars:
+                    - availBool
+                  steps:
+                    - op: when
+                      when:
+                        op: equals
+                        value: "true"
+                      then: Available
+                      else: ""
+                stockBoolF:
+                  template: "{availBool}"
+                  whenVars:
+                    - availBool
+                  steps:
+                    - op: when
+                      when:
+                        op: equals
+                        value: "false"
+                      then: Not available
+                      else: ""
+                stock:
+                  coalesceVars:
+                    - stockDirect
+                    - stockBoolT
+                    - stockBoolF
+                prodUrl:
+                  paths:
+                    - productUrl
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: ${1}/
+                desc:
+                  paths:
+                    - shortDescription
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 800
               columns:
-                - { header: Item ID, template: "{itemId}" }
-                - { header: Name, template: "{nameChk}" }
-                - { header: Brand, template: "{brand}" }
-                - { header: Price, template: "{priceCell}" }
-                - { header: GTIN, template: "{gtin}" }
-                - { header: Stock, template: "{stock}" }
+                - header: Item ID
+                  template: "{itemId}"
+                - header: Name
+                  template: "{nameChk}"
+                - header: Brand
+                  template: "{brand}"
+                - header: Price
+                  template: "{priceCell}"
+                - header: GTIN
+                  template: "{gtin}"
+                - header: Stock
+                  template: "{stock}"
               recordFields:
                 source: walmart
                 name: "{nameChk}"
@@ -137,80 +609,452 @@ dslV2:
           pagination:
             totalVar: totalCount
             cursorMode: offset
-
-    # 2. Single product detail.
+        source:
+          kind: json
     - when:
         condition:
           all:
-            - { field: name, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+            - field: name
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: lenGte
+              num: 1
             - any:
-                - { field: itemId, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                - { field: salePrice, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-                - { field: msrp, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                - field: itemId
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: lenGte
+                  num: 1
+                - field: salePrice
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                - field: msrp
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
       extract:
         guard:
-          requireVars: [ itemOk ]
+          requireVars:
+            - itemOk
         vars:
-          one: { literal: "1" }
-          reqUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          itemId: { paths: [ itemId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          nameRaw: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          nameChk:
-            coalesceVars: [ nameRaw ]
+          itemId:
+            paths:
+              - itemId
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
-          hasSaleKey: { literal: "1", steps: [ { op: when, when: { field: salePrice, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-          hasMsrpKey: { literal: "1", steps: [ { op: when, when: { field: msrp, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-          hasIdOrPrice: { coalesceVars: [ itemId, hasSaleKey, hasMsrpKey ] }
-          itemOk: { template: "1", whenVars: [ nameChk, hasIdOrPrice ] }
-          spNum: { paths: [ salePrice ], pathTypes: [ number ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          spStrClean: { paths: [ salePrice ], pathTypes: [ string ], steps: [ { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-          spStrVal: { coalesceVars: [ spStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          salePriceVal: { coalesceVars: [ spNum, spStrVal ] }
-          spCurNum: { template: "USD", whenVars: [ spNum ] }
-          spCurUsd: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:USD|\$)' }, then: "USD", else: "" } ] }
-          spCurCad: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: contains, value: "CAD", ignoreCase: true }, then: "CAD", else: "" } ] }
-          spCurEur: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:EUR|€)' }, then: "EUR", else: "" } ] }
-          spCurGbp: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:GBP|£)' }, then: "GBP", else: "" } ] }
-          spCurAud: { coalesceVars: [ spStrClean ], steps: [ { op: when, when: { op: contains, value: "AUD", ignoreCase: true }, then: "AUD", else: "" } ] }
-          spCurDet: { coalesceVars: [ spCurNum, spCurUsd, spCurCad, spCurEur, spCurGbp, spCurAud ], default: "USD" }
-          saleCur: { template: "{spCurDet}", whenVars: [ salePriceVal ] }
-          mpNum: { paths: [ msrp ], pathTypes: [ number ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          mpStrClean: { paths: [ msrp ], pathTypes: [ string ], steps: [ { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-          mpStrVal: { coalesceVars: [ mpStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          msrpVal: { coalesceVars: [ mpNum, mpStrVal ] }
-          effPrice: { coalesceVars: [ salePriceVal, msrpVal ] }
+              - op: plainField
+                maxChars: 64
+          nameRaw:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          nameChk:
+            coalesceVars:
+              - nameRaw
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          hasSaleKey:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  field: salePrice
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                then: "1"
+                else: ""
+          hasMsrpKey:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  field: msrp
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                then: "1"
+                else: ""
+          hasIdOrPrice:
+            coalesceVars:
+              - itemId
+              - hasSaleKey
+              - hasMsrpKey
+          itemOk:
+            template: "1"
+            whenVars:
+              - nameChk
+              - hasIdOrPrice
+          spNum:
+            paths:
+              - salePrice
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          spStrClean:
+            paths:
+              - salePrice
+            pathTypes:
+              - string
+            steps:
+              - op: replaceLiteral
+                from: $$
+                to: $
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "-"
+                  not: true
+          spStrVal:
+            coalesceVars:
+              - spStrClean
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          salePriceVal:
+            coalesceVars:
+              - spNum
+              - spStrVal
+          spCurNum:
+            template: USD
+            whenVars:
+              - spNum
+          spCurUsd:
+            coalesceVars:
+              - spStrClean
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)(?:USD|\$)
+                then: USD
+                else: ""
+          spCurCad:
+            coalesceVars:
+              - spStrClean
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: CAD
+                  ignoreCase: true
+                then: CAD
+                else: ""
+          spCurEur:
+            coalesceVars:
+              - spStrClean
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)(?:EUR|€)
+                then: EUR
+                else: ""
+          spCurGbp:
+            coalesceVars:
+              - spStrClean
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)(?:GBP|£)
+                then: GBP
+                else: ""
+          spCurAud:
+            coalesceVars:
+              - spStrClean
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: AUD
+                  ignoreCase: true
+                then: AUD
+                else: ""
+          spCurDet:
+            coalesceVars:
+              - spCurNum
+              - spCurUsd
+              - spCurCad
+              - spCurEur
+              - spCurGbp
+              - spCurAud
+            default: USD
+          saleCur:
+            template: "{spCurDet}"
+            whenVars:
+              - salePriceVal
+          mpNum:
+            paths:
+              - msrp
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          mpStrClean:
+            paths:
+              - msrp
+            pathTypes:
+              - string
+            steps:
+              - op: replaceLiteral
+                from: $$
+                to: $
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "-"
+                  not: true
+          mpStrVal:
+            coalesceVars:
+              - mpStrClean
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          msrpVal:
+            coalesceVars:
+              - mpNum
+              - mpStrVal
+          effPrice:
+            coalesceVars:
+              - salePriceVal
+              - msrpVal
           msrpDiff:
             template: "{msrpVal}"
-            whenVars: [ msrpVal, effPrice ]
-            steps: [ { op: when, when: { op: notEquals, valueVar: effPrice } } ]
-          priceWithCur: { template: "{effPrice} {saleCur}", whenVars: [ effPrice, saleCur ] }
-          priceBullet: { coalesceVars: [ priceWithCur, effPrice ] }
-          gtin: { paths: [ upc ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' } } ] }
-          brand: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          model: { paths: [ modelNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-          stockDirect: { paths: [ stock ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          availBool: { paths: [ availableOnline ], pathTypes: [ bool ] }
-          stockBoolT: { coalesceVars: [ availBool ], steps: [ { op: when, when: { op: equals, value: "true" }, then: "Available", else: "" } ] }
-          stockBoolF: { template: "{availBool}", whenVars: [ availBool ], steps: [ { op: when, when: { op: equals, value: "false" }, then: "Not available", else: "" } ] }
-          stock: { coalesceVars: [ stockDirect, stockBoolT, stockBoolF ] }
-          prodUrl: { paths: [ productUrl ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          desc: { paths: [ shortDescription ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 800 } ] }
+            whenVars:
+              - msrpVal
+              - effPrice
+            steps:
+              - op: when
+                when:
+                  op: notEquals
+                  valueVar: effPrice
+          priceWithCur:
+            template: "{effPrice} {saleCur}"
+            whenVars:
+              - effPrice
+              - saleCur
+          priceBullet:
+            coalesceVars:
+              - priceWithCur
+              - effPrice
+          gtin:
+            paths:
+              - upc
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:[0-9]{8}|[0-9]{12,14})$
+          brand:
+            paths:
+              - brandName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          model:
+            paths:
+              - modelNumber
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          stockDirect:
+            paths:
+              - stock
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          availBool:
+            paths:
+              - availableOnline
+            pathTypes:
+              - bool
+          stockBoolT:
+            coalesceVars:
+              - availBool
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+                then: Available
+                else: ""
+          stockBoolF:
+            template: "{availBool}"
+            whenVars:
+              - availBool
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "false"
+                then: Not available
+                else: ""
+          stock:
+            coalesceVars:
+              - stockDirect
+              - stockBoolT
+              - stockBoolF
+          prodUrl:
+            paths:
+              - productUrl
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          desc:
+            paths:
+              - shortDescription
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 800
         emit:
           titleTemplate: "{nameChk}"
           descriptionVar: desc
           bullets:
-            - { label: Item ID, template: "`{itemId}`", whenVar: itemId }
-            - { label: Brand, template: "{brand}", whenVar: brand }
-            - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
-            - { label: Price, template: "{priceBullet}", whenVar: priceBullet }
-            - { label: Stock, template: "{stock}", whenVar: stock }
+            - label: Item ID
+              template: "`{itemId}`"
+              whenVar: itemId
+            - label: Brand
+              template: "{brand}"
+              whenVar: brand
+            - label: GTIN
+              template: "`{gtin}`"
+              whenVar: gtin
+            - label: Price
+              template: "{priceBullet}"
+              whenVar: priceBullet
+            - label: Stock
+              template: "{stock}"
+              whenVar: stock
           sections:
-            - { textVar: desc, whenVar: desc }
-          linksVars: [ prodUrl, reqUrl ]
+            - textVar: desc
+              whenVar: desc
+          linksVars:
+            - prodUrl
+            - reqUrl
           recordFields:
             source: walmart
             name: "{nameChk}"
@@ -224,53 +1068,162 @@ dslV2:
             stock: "{stock}"
             url: "{prodUrl}"
             description: "{desc}"
-          pagination: { totalVar: one, returnedVar: one }
-
-    # 3. Simple `{id, title, summary, updatedAt, url}` envelope fallback.
+        source:
+          kind: json
     - when:
-        condition: { field: id, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+        condition:
+          field: id
+          fieldTypes:
+            - string
+            - number
+            - bool
+          op: lenGte
+          num: 1
       extract:
         guard:
-          requireVars: [ envId, envTitleChk ]
+          requireVars:
+            - envId
+            - envTitleChk
         vars:
-          one: { literal: "1" }
-          reqUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          envId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
-          envTitleRaw: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          envId:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 96
+          envTitleRaw:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
           envTitleChk:
-            coalesceVars: [ envTitleRaw ]
+            coalesceVars:
+              - envTitleRaw
             steps:
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
-          summary: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
-          updRaw: { paths: [ updatedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          summary:
+            paths:
+              - summary
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          updRaw:
+            paths:
+              - updatedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
           updHasIso:
-            coalesceVars: [ updRaw ]
-            steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?.*$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
-          updCalOk:
-            coalesceVars: [ updRaw ]
-            steps: [ { op: when, when: { var: updHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-          updIso: { template: "{updRaw}", whenVars: [ updHasIso, updCalOk ] }
-          updRfc:
-            coalesceVars: [ updRaw ]
+            coalesceVars:
+              - updRaw
             steps:
-              - { op: when, when: { var: updHasIso, not: true, op: exists } }
-              - { op: formatDate, date: { inputLayouts: [ "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ], output: "2006-01-02T15:04:05Z", onInvalid: empty } }
-          updatedAt: { coalesceVars: [ updIso, updRfc ] }
-          updBlock: { template: "- **Updated**: {updatedAt}", whenVars: [ updatedAt ], markdownFormatted: true }
-          envUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?.*$| \d{2}:\d{2}(?::\d{2})?$)
+                then: "1"
+                else: ""
+          updCalOk:
+            coalesceVars:
+              - updRaw
+            steps:
+              - op: when
+                when:
+                  var: updHasIso
+                  op: exists
+              - op: regex
+                mode: capture
+                pattern: ^(\d{4}-\d{2}-\d{2})
+                group: 1
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                  output: 2006-01-02
+                  onInvalid: empty
+          updIso:
+            template: "{updRaw}"
+            whenVars:
+              - updHasIso
+              - updCalOk
+          updRfc:
+            coalesceVars:
+              - updRaw
+            steps:
+              - op: when
+                when:
+                  var: updHasIso
+                  not: true
+                  op: exists
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: 2006-01-02T15:04:05Z
+                  onInvalid: empty
+          updatedAt:
+            coalesceVars:
+              - updIso
+              - updRfc
+          updBlock:
+            template: "- **Updated**: {updatedAt}"
+            whenVars:
+              - updatedAt
+            markdownFormatted: true
+          envUrl:
+            paths:
+              - url
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
         emit:
           titleTemplate: "{envTitleChk}"
           descriptionVar: summary
           publishedTimeVar: updatedAt
           bullets:
-            - { label: ID, template: "`{envId}`" }
+            - label: ID
+              template: "`{envId}`"
           sections:
-            - { textVar: updBlock, whenVar: updBlock }
-            - { textVar: summary, whenVar: summary }
-          linksVars: [ reqUrl, envUrl ]
+            - textVar: updBlock
+              whenVar: updBlock
+            - textVar: summary
+              whenVar: summary
+          linksVars:
+            - reqUrl
+            - envUrl
           recordFields:
             source: walmart
             id: "{envId}"
@@ -278,8 +1231,8 @@ dslV2:
             summary: "{summary}"
             updatedAt: "{updatedAt}"
             url: "{envUrl}"
-          pagination: { totalVar: one, returnedVar: one }
-
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -304,11 +1257,10 @@ routes:
               minLen: 4
               maxLen: 16
     twin:
-      fetchUrl: "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/{itemId}"
+      fetchUrl: https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/{itemId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - developer.api.walmart.com

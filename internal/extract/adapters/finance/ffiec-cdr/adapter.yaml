@@ -4,16 +4,15 @@ id: ffiec-cdr
 name: FFIEC Central Data Repository (CDR)
 category: finance
 dsl: 2
-description: "Extracts FFIEC CDR Call Report and UBPR public web pages on cdr.ffiec.gov/public/ and optional ffieccdr.azure-api.us/public/ JSON metadata (routed via universalEngine so azure-api.us PSL private suffix is never claimed in domains)."
+description: Extracts FFIEC CDR Call Report and UBPR public web pages on cdr.ffiec.gov/public/ and optional ffieccdr.azure-api.us/public/ JSON metadata (routed via universalEngine so azure-api.us PSL private suffix is never claimed in domains).
 domains:
   - cdr.ffiec.gov
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://cdr.ffiec.gov/public/ManageFacsimiles.aspx"
-  - "https://cdr.ffiec.gov/public/PWS/DownloadBulkData.aspx"
-
+  - https://cdr.ffiec.gov/public/ManageFacsimiles.aspx
+  - https://cdr.ffiec.gov/public/PWS/DownloadBulkData.aspx
 routes:
   - match:
       hosts:
@@ -25,38 +24,58 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    # Was legacy/ffiec_cdr_json (DSL v2 batch 37): handles string-array reporting periods, dynamic object arrays, and single-record maps.
     dslV2:
       defaults:
         source:
-          kind: json
           json:
             wrapRootArrayAs: _rootArr
+          kind: json
+        emit:
+          titleTemplate: FFIEC CDR Public Web Service
+          pagination:
+            totalVar: rawTotal
+            omitFalseTruncated: true
+            cursorMode: offset
       variants:
-        - when: { checkRootArray: true }
+        - when:
+            checkRootArray: true
           extract:
-            defaults: {}
+            defaults:
+              collections:
+                rawSlice:
+                  arrayPath: _rootArr
+                  scalarRows: true
+                  limit: 25
+              vars:
+                rawTotal:
+                  lenOf: _rootArr
+              emit:
+                bullets:
+                  - label: Total Items
+                    template: "{_total}"
+                    colonInsideBold: true
             guard:
-              fallbackUnlessVars: [ hasPeriods ]
+              fallbackUnlessVars:
+                - hasPeriods
             collections:
-              rawSlice:
-                arrayPath: _rootArr
-                scalarRows: true
-                limit: 25
               periodRows:
                 arrayPath: rawSlice
                 filter:
                   all:
-                    - { field: _value, op: matches, value: '\S', fieldTypes: [ string ] }
+                    - field: _value
+                      op: matches
+                      value: \S
+                      fieldTypes:
+                        - string
             vars:
-              rawTotal: { lenOf: _rootArr }
               hasPeriods:
                 lenOf: periodRows
-                steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^0$
+                    to: ""
             emit:
-              titleTemplate: "FFIEC CDR Public Web Service"
-              bullets:
-                - { label: Total Items, template: "{_total}", colonInsideBold: true }
               sections:
                 - heading: Reporting Periods
                   arrayPath: periodRows
@@ -66,33 +85,26 @@ routes:
                   listStyle: bullet
                   itemVars:
                     p:
-                      paths: [ _value ]
-                      pathTypes: [ string ]
-                      steps: [ { op: plainField, maxChars: 40 } ]
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                      steps:
+                        - op: plainField
+                          maxChars: 40
                   itemTemplate: "{p}"
                   recordFields:
                     reportingPeriod: "{p}"
-              pagination:
-                totalVar: rawTotal
-                omitFalseTruncated: true
-                cursorMode: offset
             fallback:
               collections:
-                rawSlice:
-                  arrayPath: _rootArr
-                  scalarRows: true
-                  limit: 25
                 objRows:
                   arrayPath: rawSlice
                   filter:
                     all:
-                      - { field: _value, op: exists, not: true }
-              vars:
-                rawTotal: { lenOf: _rootArr }
+                      - field: _value
+                        op: exists
+                        not: true
               emit:
-                titleTemplate: "FFIEC CDR Public Web Service"
-                bullets:
-                  - { label: Total Items, template: "{_total}", colonInsideBold: true }
                 sections:
                   - arrayPath: objRows
                     limit: 25
@@ -106,52 +118,155 @@ routes:
                       records:
                         keys: columns
                         maxChars: 120
-                pagination:
-                  totalVar: rawTotal
-                  omitFalseTruncated: true
-                  cursorMode: offset
       fallback:
         guard:
           rejectJsonError: true
           rejectWhen:
-            - { field: quandl_error, op: exists }
-            - { field: "Error Message", op: exists }
-            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: notEquals, value: "0", fieldTypes: [ number ] }
-            - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: status, op: matches, value: '^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$', fieldTypes: [ string ] }
-            - { field: code, op: matches, value: '^(?i)\s*(?:not_found|unauthorized|rest_)', fieldTypes: [ string ] }
+            - field: quandl_error
+              op: exists
+            - field: Error Message
+              op: exists
+            - field: error
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error
+              op: equals
+              value: "true"
+              fieldTypes:
+                - bool
+            - field: errors
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: notEquals
+              value: "0"
+              fieldTypes:
+                - number
+            - field: fault
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: status
+              op: matches
+              value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+              fieldTypes:
+                - string
+            - field: code
+              op: matches
+              value: ^(?i)\s*(?:not_found|unauthorized|rest_)
+              fieldTypes:
+                - string
             - all:
-                - { field: ".", op: lenLte, num: 4 }
+                - field: .
+                  op: lenLte
+                  num: 4
                 - any:
-                    - { field: message, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|supply a token|not provided|subscription)', fieldTypes: [ string, number, bool ] }
-                    - { field: detail, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|supply a token|not provided|subscription)', fieldTypes: [ string, number, bool ] }
-            - { field: _rootArr, op: exists }
+                    - field: message
+                      op: matches
+                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|supply a token|not provided|subscription)
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: matches
+                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|supply a token|not provided|subscription)
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+            - field: _rootArr
+              op: exists
         collections:
           entries:
             objectEntries:
-              paths: [ "" ]
+              paths:
+                - ""
               keyField: _k
               valueField: _v
         vars:
-          one: { literal: "1" }
+          one:
+            literal: "1"
         emit:
-          titleTemplate: "FFIEC CDR Public Web Service Record"
+          titleTemplate: FFIEC CDR Public Web Service Record
           sections:
             - arrayPath: entries
               limit: 64
@@ -160,25 +275,35 @@ routes:
               listStyle: bullet
               itemVars:
                 key:
-                  paths: [ _k ]
-                  steps: [ { op: plainField, maxChars: 60 } ]
+                  paths:
+                    - _k
+                  steps:
+                    - op: plainField
+                      maxChars: 60
                 val:
-                  paths: [ _v ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 160 } ]
+                  paths:
+                    - _v
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
               itemTemplate: "**{key}:** {val}"
           recordTypes:
             _root:
               type: map
               inline: true
-              path: "."
+              path: .
               maxItems: 64
-              steps: [ { op: plainField, maxChars: 160 } ]
+              steps:
+                - op: plainField
+                  maxChars: 160
           pagination:
             totalVar: one
             returnedVar: one
             omitFalseTruncated: true
-
 htmlRoutes:
   - id: ffiec-cdr
     match:
@@ -186,4 +311,4 @@ htmlRoutes:
         - cdr.ffiec.gov
       pathPrefix: /public/
     uses: legacy/ffiec_cdr_html
-    justification: "Extracts ASP.NET WebForms Call Report / UBPR facsimile and bulk-download <select> option schedules while stripping ViewState."
+    justification: Extracts ASP.NET WebForms Call Report / UBPR facsimile and bulk-download <select> option schedules while stripping ViewState.

@@ -3,37 +3,153 @@
 id: khoros-lithium
 name: Khoros / Lithium Communities
 category: developer
-description: "Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messages/<msgId> JSON twins with HTML fallback."
+description: Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messages/<msgId> JSON twins with HTML fallback.
 domains:
   - community.qlik.com
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 5000
 exampleUrls:
-  - "https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737"
-  - "https://community.qlik.com/api/2.0/messages/2560737"
-
+  - https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737
+  - https://community.qlik.com/api/2.0/messages/2560737
 dsl: 2
 dslV2:
+  defaults:
+    vars:
+      slugTitle:
+        template: "{requestUrl}"
+        steps:
+          - op: urlSlugTitle
+      s1:
+        paths:
+          - subject
+        steps:
+          - op: plainField
+            maxChars: 350
+      s2:
+        paths:
+          - title
+        steps:
+          - op: plainField
+            maxChars: 350
+      subj:
+        coalesceVars:
+          - s1
+          - s2
+      id:
+        paths:
+          - id
+        steps:
+          - op: plainField
+            maxChars: 64
+      auLogin:
+        paths:
+          - author.login
+        steps:
+          - op: plainField
+            maxChars: 120
+      auScalar:
+        paths:
+          - author
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 120
+      author:
+        coalesceVars:
+          - auLogin
+          - auScalar
+      boardTitle:
+        paths:
+          - board.title
+        steps:
+          - op: plainField
+            maxChars: 160
+      pt1:
+        paths:
+          - post_time
+        steps:
+          - op: plainField
+            maxChars: 64
+          - op: formatDate
+            date:
+              output: isoPassThrough
+      pt2:
+        paths:
+          - publishedTime
+        steps:
+          - op: plainField
+            maxChars: 64
+          - op: formatDate
+            date:
+              output: isoPassThrough
+      pubTime:
+        coalesceVars:
+          - pt1
+          - pt2
+      bodyPlain:
+        paths:
+          - body
+          - summary
+        steps:
+          - op: when
+            when:
+              op: contains
+              value: <
+              not: true
+            else: ""
+          - op: plainField
+            maxChars: 8000
+    emit:
+      titleTemplate: "{subj}"
   variants:
     - when:
         condition:
           all:
-            - { field: data, fieldTypes: [ object ], op: exists }
-            - { field: data.items, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - field: data
+              fieldTypes:
+                - object
+              op: exists
+            - field: data.items
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
       extract:
-        source: { kind: json, json: { rootPath: data } }
+        defaults:
+          source:
+            json:
+              rootPath: data
+            kind: json
         collections:
           kept:
             arrayPath: items
             filter:
               any:
-                - { field: subject, fieldTypes: [ number, bool ], op: exists }
-                - { field: subject, fieldTypes: [ string ], op: matches, value: '\S' }
+                - field: subject
+                  fieldTypes:
+                    - number
+                    - bool
+                  op: exists
+                - field: subject
+                  fieldTypes:
+                    - string
+                  op: matches
+                  value: \S
         vars:
-          slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-          firstSubj: { paths: [ "kept[0].subject" ], steps: [ { op: plainField, maxChars: 240 } ] }
-          listTitle: { coalesceVars: [ slugTitle, firstSubj ] }
+          firstSubj:
+            paths:
+              - kept[0].subject
+            steps:
+              - op: plainField
+                maxChars: 240
+          listTitle:
+            coalesceVars:
+              - slugTitle
+              - firstSubj
         emit:
           titleTemplate: "{listTitle}"
           sections:
@@ -43,94 +159,173 @@ dslV2:
               requireItemVar: subj
               failIfEmptyRows: true
               itemVars:
-                subj: { paths: [ subject ], steps: [ { op: plainField, maxChars: 240 } ] }
-                id: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
-                idCell: { coalesceVars: [ id ], default: "-" }
-                author: { paths: [ author.login ], steps: [ { op: plainField, maxChars: 100 } ] }
+                subj:
+                  paths:
+                    - subject
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                id:
+                  paths:
+                    - id
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                idCell:
+                  coalesceVars:
+                    - id
+                  default: "-"
+                author:
+                  paths:
+                    - author.login
+                  steps:
+                    - op: plainField
+                      maxChars: 100
               columns:
-                - { header: Subject, template: "{subj}" }
-                - { header: Author, template: "{author}" }
-                - { header: ID, template: "{idCell}", code: true }
+                - header: Subject
+                  template: "{subj}"
+                - header: Author
+                  template: "{author}"
+                - header: ID
+                  template: "{idCell}"
+                  code: true
               recordFields:
                 subject: "{subj}"
                 id: "{id}"
                 author: "{author}"
-          pagination: { totalPath: items, pageSize: 25, omitFalseTruncated: true, cursorMode: offset }
+          pagination:
+            totalPath: items
+            pageSize: 25
+            omitFalseTruncated: true
+            cursorMode: offset
         fallback:
-          source: { kind: json, json: { rootPath: data } }
-          guard: { requireVars: [ subj ] }
+          guard:
+            requireVars:
+              - subj
           vars:
-            s1: { paths: [ subject ], steps: [ { op: plainField, maxChars: 350 } ] }
-            s2: { paths: [ title ], steps: [ { op: plainField, maxChars: 350 } ] }
-            subj: { coalesceVars: [ s1, s2 ] }
-            id: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
-            auLogin: { paths: [ author.login ], steps: [ { op: plainField, maxChars: 120 } ] }
-            auScalar: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-            author: { coalesceVars: [ auLogin, auScalar ] }
-            boardTitle: { paths: [ board.title ], steps: [ { op: plainField, maxChars: 160 } ] }
-            pt1: { paths: [ post_time ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-            pt2: { paths: [ publishedTime ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-            pubTime: { coalesceVars: [ pt1, pt2 ] }
-            bodyHtml: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<" }, else: "" }, { op: htmlToMd } ], collectLinks: true }
-            bodyPlain: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<", not: true }, else: "" }, { op: plainField, maxChars: 8000 } ] }
-            body: { coalesceVars: [ bodyHtml, bodyPlain ], markdownFormatted: true }
+            bodyHtml:
+              paths:
+                - body
+                - summary
+              steps:
+                - op: when
+                  when:
+                    op: contains
+                    value: <
+                  else: ""
+                - op: htmlToMd
+              collectLinks: true
+            body:
+              coalesceVars:
+                - bodyHtml
+                - bodyPlain
+              markdownFormatted: true
           emit:
-            titleTemplate: "{subj}"
             authorVar: author
             publishedTimeVar: pubTime
             bullets:
-              - { label: Author, template: "{author}", whenVar: author }
-              - { label: Board, template: "{boardTitle}", whenVar: boardTitle }
-              - { label: Posted, template: "{pubTime}", whenVar: pubTime }
+              - label: Author
+                template: "{author}"
+                whenVar: author
+              - label: Board
+                template: "{boardTitle}"
+                whenVar: boardTitle
+              - label: Posted
+                template: "{pubTime}"
+                whenVar: pubTime
             bodyVar: body
-            recordFields: { subject: "{subj}", id: "{id}", author: "{author}", publishedTime: "{pubTime}" }
-
+            recordFields:
+              subject: "{subj}"
+              id: "{id}"
+              author: "{author}"
+              publishedTime: "{pubTime}"
     - when:
-        condition: { field: data, fieldTypes: [ object ], op: exists }
+        condition:
+          field: data
+          fieldTypes:
+            - object
+          op: exists
       extract:
-        source: { kind: json, json: { rootPath: data } }
-        guard: { requireVars: [ subj ] }
+        source:
+          kind: json
+          json:
+            rootPath: data
+        guard:
+          requireVars:
+            - subj
         vars:
-          s1: { paths: [ subject ], steps: [ { op: plainField, maxChars: 350 } ] }
-          s2: { paths: [ title ], steps: [ { op: plainField, maxChars: 350 } ] }
-          subj: { coalesceVars: [ s1, s2 ] }
-          id: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
-          auLogin: { paths: [ author.login ], steps: [ { op: plainField, maxChars: 120 } ] }
-          auScalar: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          author: { coalesceVars: [ auLogin, auScalar ] }
-          boardTitle: { paths: [ board.title ], steps: [ { op: plainField, maxChars: 160 } ] }
-          pt1: { paths: [ post_time ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pt2: { paths: [ publishedTime ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pubTime: { coalesceVars: [ pt1, pt2 ] }
-          bodyHtml: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<" }, else: "" }, { op: htmlToMd } ], collectLinks: true }
-          bodyPlain: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<", not: true }, else: "" }, { op: plainField, maxChars: 8000 } ] }
-          body: { coalesceVars: [ bodyHtml, bodyPlain ], markdownFormatted: true }
+          bodyHtml:
+            paths:
+              - body
+              - summary
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: <
+                else: ""
+              - op: htmlToMd
+            collectLinks: true
+          body:
+            coalesceVars:
+              - bodyHtml
+              - bodyPlain
+            markdownFormatted: true
         emit:
-          titleTemplate: "{subj}"
           authorVar: author
           publishedTimeVar: pubTime
           bullets:
-            - { label: Author, template: "{author}", whenVar: author }
-            - { label: Board, template: "{boardTitle}", whenVar: boardTitle }
-            - { label: Posted, template: "{pubTime}", whenVar: pubTime }
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Board
+              template: "{boardTitle}"
+              whenVar: boardTitle
+            - label: Posted
+              template: "{pubTime}"
+              whenVar: pubTime
           bodyVar: body
-          recordFields: { subject: "{subj}", id: "{id}", author: "{author}", publishedTime: "{pubTime}" }
-
+          recordFields:
+            subject: "{subj}"
+            id: "{id}"
+            author: "{author}"
+            publishedTime: "{pubTime}"
     - when:
-        condition: { field: items, fieldTypes: [ array ], op: lenGte, num: 1 }
+        condition:
+          field: items
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 1
       extract:
-        source: { kind: json }
+        source:
+          kind: json
         collections:
           kept:
             arrayPath: items
             filter:
               any:
-                - { field: subject, fieldTypes: [ number, bool ], op: exists }
-                - { field: subject, fieldTypes: [ string ], op: matches, value: '\S' }
+                - field: subject
+                  fieldTypes:
+                    - number
+                    - bool
+                  op: exists
+                - field: subject
+                  fieldTypes:
+                    - string
+                  op: matches
+                  value: \S
         vars:
-          slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-          firstSubj: { paths: [ "kept[0].subject" ], steps: [ { op: plainField, maxChars: 240 } ] }
-          listTitle: { coalesceVars: [ slugTitle, firstSubj ] }
+          firstSubj:
+            paths:
+              - kept[0].subject
+            steps:
+              - op: plainField
+                maxChars: 240
+          listTitle:
+            coalesceVars:
+              - slugTitle
+              - firstSubj
         emit:
           titleTemplate: "{listTitle}"
           sections:
@@ -140,78 +335,135 @@ dslV2:
               requireItemVar: subj
               failIfEmptyRows: true
               itemVars:
-                subj: { paths: [ subject ], steps: [ { op: plainField, maxChars: 240 } ] }
-                id: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
-                idCell: { coalesceVars: [ id ], default: "-" }
-                author: { paths: [ author.login ], steps: [ { op: plainField, maxChars: 100 } ] }
+                subj:
+                  paths:
+                    - subject
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                id:
+                  paths:
+                    - id
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                idCell:
+                  coalesceVars:
+                    - id
+                  default: "-"
+                author:
+                  paths:
+                    - author.login
+                  steps:
+                    - op: plainField
+                      maxChars: 100
               columns:
-                - { header: Subject, template: "{subj}" }
-                - { header: Author, template: "{author}" }
-                - { header: ID, template: "{idCell}", code: true }
+                - header: Subject
+                  template: "{subj}"
+                - header: Author
+                  template: "{author}"
+                - header: ID
+                  template: "{idCell}"
+                  code: true
               recordFields:
                 subject: "{subj}"
                 id: "{id}"
                 author: "{author}"
-          pagination: { totalPath: items, pageSize: 25, omitFalseTruncated: true, cursorMode: offset }
+          pagination:
+            totalPath: items
+            pageSize: 25
+            omitFalseTruncated: true
+            cursorMode: offset
         fallback:
-          source: { kind: json }
-          guard: { requireVars: [ subj ] }
+          source:
+            kind: json
+          guard:
+            requireVars:
+              - subj
           vars:
-            s1: { paths: [ subject ], steps: [ { op: plainField, maxChars: 350 } ] }
-            s2: { paths: [ title ], steps: [ { op: plainField, maxChars: 350 } ] }
-            subj: { coalesceVars: [ s1, s2 ] }
-            id: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
-            auLogin: { paths: [ author.login ], steps: [ { op: plainField, maxChars: 120 } ] }
-            auScalar: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-            author: { coalesceVars: [ auLogin, auScalar ] }
-            boardTitle: { paths: [ board.title ], steps: [ { op: plainField, maxChars: 160 } ] }
-            pt1: { paths: [ post_time ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-            pt2: { paths: [ publishedTime ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-            pubTime: { coalesceVars: [ pt1, pt2 ] }
-            bodyHtml: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<" }, else: "" }, { op: htmlToMd } ], collectLinks: true }
-            bodyPlain: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<", not: true }, else: "" }, { op: plainField, maxChars: 8000 } ] }
-            body: { coalesceVars: [ bodyHtml, bodyPlain ], markdownFormatted: true }
+            bodyHtml:
+              paths:
+                - body
+                - summary
+              steps:
+                - op: when
+                  when:
+                    op: contains
+                    value: <
+                  else: ""
+                - op: htmlToMd
+              collectLinks: true
+            body:
+              coalesceVars:
+                - bodyHtml
+                - bodyPlain
+              markdownFormatted: true
           emit:
-            titleTemplate: "{subj}"
             authorVar: author
             publishedTimeVar: pubTime
             bullets:
-              - { label: Author, template: "{author}", whenVar: author }
-              - { label: Board, template: "{boardTitle}", whenVar: boardTitle }
-              - { label: Posted, template: "{pubTime}", whenVar: pubTime }
+              - label: Author
+                template: "{author}"
+                whenVar: author
+              - label: Board
+                template: "{boardTitle}"
+                whenVar: boardTitle
+              - label: Posted
+                template: "{pubTime}"
+                whenVar: pubTime
             bodyVar: body
-            recordFields: { subject: "{subj}", id: "{id}", author: "{author}", publishedTime: "{pubTime}" }
-
-    - when: { probeContains: [ "{" ] }
+            recordFields:
+              subject: "{subj}"
+              id: "{id}"
+              author: "{author}"
+              publishedTime: "{pubTime}"
+        defaults: {}
+    - when:
+        probeContains:
+          - "{"
       extract:
-        source: { kind: json }
-        guard: { requireVars: [ subj ] }
+        source:
+          kind: json
+        guard:
+          requireVars:
+            - subj
         vars:
-          s1: { paths: [ subject ], steps: [ { op: plainField, maxChars: 350 } ] }
-          s2: { paths: [ title ], steps: [ { op: plainField, maxChars: 350 } ] }
-          subj: { coalesceVars: [ s1, s2 ] }
-          id: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
-          auLogin: { paths: [ author.login ], steps: [ { op: plainField, maxChars: 120 } ] }
-          auScalar: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          author: { coalesceVars: [ auLogin, auScalar ] }
-          boardTitle: { paths: [ board.title ], steps: [ { op: plainField, maxChars: 160 } ] }
-          pt1: { paths: [ post_time ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pt2: { paths: [ publishedTime ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pubTime: { coalesceVars: [ pt1, pt2 ] }
-          bodyHtml: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<" }, else: "" }, { op: htmlToMd } ], collectLinks: true }
-          bodyPlain: { paths: [ body, summary ], steps: [ { op: when, when: { op: contains, value: "<", not: true }, else: "" }, { op: plainField, maxChars: 8000 } ] }
-          body: { coalesceVars: [ bodyHtml, bodyPlain ], markdownFormatted: true }
+          bodyHtml:
+            paths:
+              - body
+              - summary
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: <
+                else: ""
+              - op: htmlToMd
+            collectLinks: true
+          body:
+            coalesceVars:
+              - bodyHtml
+              - bodyPlain
+            markdownFormatted: true
         emit:
-          titleTemplate: "{subj}"
           authorVar: author
           publishedTimeVar: pubTime
           bullets:
-            - { label: Author, template: "{author}", whenVar: author }
-            - { label: Board, template: "{boardTitle}", whenVar: boardTitle }
-            - { label: Posted, template: "{pubTime}", whenVar: pubTime }
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Board
+              template: "{boardTitle}"
+              whenVar: boardTitle
+            - label: Posted
+              template: "{pubTime}"
+              whenVar: pubTime
           bodyVar: body
-          recordFields: { subject: "{subj}", id: "{id}", author: "{author}", publishedTime: "{pubTime}" }
-
+          recordFields:
+            subject: "{subj}"
+            id: "{id}"
+            author: "{author}"
+            publishedTime: "{pubTime}"
 routes:
   - match:
       pathPrefix: /t5/
@@ -241,10 +493,9 @@ routes:
             minLen: 1
             maxLen: 16
     twin:
-      fetchUrl: "https://{host}/api/2.0/messages/{msgId}"
+      fetchUrl: https://{host}/api/2.0/messages/{msgId}
       kind: json
       accept: application/json
-
   - match:
       pathSegments:
         - api
@@ -258,7 +509,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: khoros-lithium
     match:
@@ -266,38 +516,57 @@ htmlRoutes:
     mode: dsl_v2
     dslV2:
       dsl: 2
-      source: { kind: html }
+      source:
+        kind: html
       guard:
         requireAnyProbe:
-          - "lia-message"
-          - "lia-page"
-          - "lia-component-"
-          - "lia-quilt-"
-          - "lithium.communityjsonobject"
-          - "lithium."
-        requireVars: [ hasLiaMsg, title ]
+          - lia-message
+          - lia-page
+          - lia-component-
+          - lia-quilt-
+          - lithium.communityjsonobject
+          - lithium.
+        requireVars:
+          - hasLiaMsg
+          - title
       vars:
         msgSubj:
-          cssText: [ ".lia-message-subject" ]
+          cssText:
+            - .lia-message-subject
           sliceMax: 350
         msgBody:
-          cssHtmlToMd: [ ".lia-message-body-content" ]
+          cssHtmlToMd:
+            - .lia-message-body-content
         hasLiaMsg:
-          coalesceVars: [ msgSubj, msgBody ]
+          coalesceVars:
+            - msgSubj
+            - msgBody
         domTitle:
-          cssText: [ h1 ]
-          metaKeys: [ og:site_name, title ]
+          cssText:
+            - h1
+          metaKeys:
+            - og:site_name
+            - title
           sliceMax: 350
-        title: { coalesceVars: [ msgSubj, domTitle, host ] }
+        title:
+          coalesceVars:
+            - msgSubj
+            - domTitle
+            - host
         author:
-          cssText: [ ".lia-user-name-link" ]
+          cssText:
+            - .lia-user-name-link
           sliceMax: 120
         body:
-          cssHtmlToMd: [ ".lia-message-body-content", article ]
+          cssHtmlToMd:
+            - .lia-message-body-content
+            - article
       emit:
         titleTemplate: "{title}"
         authorVar: author
         bullets:
-          - { label: Author, template: "{author}", whenVar: author }
+          - label: Author
+            template: "{author}"
+            whenVar: author
         bodyVar: body
         preserveBodyLinksFromVar: body

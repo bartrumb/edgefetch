@@ -26,31 +26,29 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 524288
-    # PRIMITIVES-RFC P11: `text.mode: keyValue` groups the cms-hpt.txt directives into blank-line stanzas (`blocks`),
-    # starting a new stanza when `location-name` repeats; the table lists 50 locations and 25 records.
     dslV2:
       guard:
         rejectAnyProbe:
           - challenge-platform
           - cf-turnstile
-          - "you don't have permission to access"
+          - you don't have permission to access
           - cf-browser-verification
           - _cf_chl_opt
-          - "attention required! | cloudflare"
+          - attention required! | cloudflare
           - errors.edgesuite.net
-          - "<title>access denied</title>"
-          - "<title>403 forbidden</title>"
-          - "var dd="
-          - "var dd ="
-          - "dd={'rt'"
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - var dd=
+          - var dd =
+          - dd={'rt'
           - captcha-delivery.com
           - please enable js and disable any ad blocker
           - cf-mitigated
           - just a moment...
           - error from cloudfront
           - the request could not be satisfied
-          - "<title>error 403</title>"
-          - "<title>not acceptable</title>"
+          - <title>error 403</title>
+          - <title>not acceptable</title>
           - window.kpsdk
           - kp_uidz
           - _incapsula_resource
@@ -58,58 +56,125 @@ routes:
           - x-amzn-waf-action
           - the requested url was rejected
           - your support id is
-        requireVars: [ firstStanza ]
+        requireVars:
+          - firstStanza
       source:
         kind: text
         text:
           mode: keyValue
           rejectHtmlSoft404: true
           lines:
-            commentPrefixes: [ "#" ]
+            commentPrefixes:
+              - "#"
             keyCase: lower
-            allowKeys: [ location-name, hospital-name, source-page-url, mrf-url, contact-name, contact-email, last-updated ]
+            allowKeys:
+              - location-name
+              - hospital-name
+              - source-page-url
+              - mrf-url
+              - contact-name
+              - contact-email
+              - last-updated
             blocks: blank
-            newBlockOnRepeat: [ location-name ]
+            newBlockOnRepeat:
+              - location-name
       collections:
         stanzas:
           arrayPath: blocks
           filter:
             any:
-              - { field: location-name, op: truthy }
-              - { field: mrf-url, op: truthy }
-              - { field: source-page-url, op: truthy }
-              - { field: hospital-name, op: truthy }
+              - field: location-name
+                op: truthy
+              - field: mrf-url
+                op: truthy
+              - field: source-page-url
+                op: truthy
+              - field: hospital-name
+                op: truthy
       vars:
-        firstStanza: { paths: [ "stanzas[0].hospital-name", "stanzas[0].location-name", "stanzas[0].mrf-url", "stanzas[0].source-page-url" ] }
-        firstLoc: { paths: [ "stanzas[0].hospital-name", "stanzas[0].location-name" ] }
-        stanzaCount: { steps: [ { op: count, path: stanzas } ] }
-        recordCount: { steps: [ { op: math, fn: min, args: [ "{stanzaCount}", "25" ] } ] }
+        firstStanza:
+          paths:
+            - stanzas[0].hospital-name
+            - stanzas[0].location-name
+            - stanzas[0].mrf-url
+            - stanzas[0].source-page-url
+        firstLoc:
+          paths:
+            - stanzas[0].hospital-name
+            - stanzas[0].location-name
+        stanzaCount:
+          steps:
+            - op: count
+              path: stanzas
+        recordCount:
+          steps:
+            - op: math
+              fn: min
+              args:
+                - "{stanzaCount}"
+                - "25"
       emit:
         titleTemplate: "{firstLoc} — CMS HPT Index"
         titleWhenVar: firstLoc
         titleFallbackTemplate: CMS Hospital Price Transparency (cms-hpt.txt)
         bullets:
-          - { label: Locations Listed, template: "{stanzaCount}" }
+          - label: Locations Listed
+            template: "{stanzaCount}"
         sections:
           - arrayPath: stanzas
             limit: 50
             recordLimit: 25
             keepEmptyRecordFields: true
             itemVars:
-              loc: { paths: [ location-name, hospital-name ], fallbackTemplate: "-" }
-              mrf: { paths: [ mrf-url ], steps: [ { op: resolveUrl } ] }
-              src: { paths: [ source-page-url ], steps: [ { op: resolveUrl } ] }
-              mrfCell: { template: "[MRF]({mrf})", whenVars: [ mrf ], markdownFormatted: true }
-              srcCell: { template: "[Source]({src})", whenVars: [ src ], markdownFormatted: true }
-              contactName: { paths: [ contact-name ] }
-              contactEmail: { paths: [ contact-email ] }
-              lastUpdated: { paths: [ last-updated ] }
-            collectLinkVars: [ mrf, src ]
+              loc:
+                paths:
+                  - location-name
+                  - hospital-name
+                fallbackTemplate: "-"
+              mrf:
+                paths:
+                  - mrf-url
+                steps:
+                  - op: resolveUrl
+              src:
+                paths:
+                  - source-page-url
+                steps:
+                  - op: resolveUrl
+              mrfCell:
+                template: "[MRF]({mrf})"
+                whenVars:
+                  - mrf
+                markdownFormatted: true
+              srcCell:
+                template: "[Source]({src})"
+                whenVars:
+                  - src
+                markdownFormatted: true
+              contactName:
+                paths:
+                  - contact-name
+              contactEmail:
+                paths:
+                  - contact-email
+              lastUpdated:
+                paths:
+                  - last-updated
+            collectLinkVars:
+              - mrf
+              - src
             columns:
-              - { header: Location, template: "{loc}" }
-              - { header: MRF URL, template: "{mrfCell}", emptyValue: "-" }
-              - { header: Source Page, template: "{srcCell}", emptyValue: "-" }
-              - { header: Contact, template: "{contactEmail}", emptyValue: "-" }
+              - header: Location
+                template: "{loc}"
+              - header: MRF URL
+                template: "{mrfCell}"
+                emptyValue: "-"
+              - header: Source Page
+                template: "{srcCell}"
+                emptyValue: "-"
+              - header: Contact
+                template: "{contactEmail}"
+                emptyValue: "-"
             recordFields:
               locationName: "{loc}"
               mrfUrl: "{mrf}"
@@ -117,7 +182,9 @@ routes:
               contactName: "{contactName}"
               contactEmail: "{contactEmail}"
               lastUpdated: "{lastUpdated}"
-        pagination: { totalVar: stanzaCount, returnedVar: recordCount }
+        pagination:
+          totalVar: stanzaCount
+          returnedVar: recordCount
   - match:
       pathSuffix: standardcharges.json
     twin:
@@ -170,58 +237,121 @@ htmlRoutes:
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/cms_price_transparency_html: hospital price-transparency page, h1 > og:title > <title>, main Markdown
-    # and links to cms-hpt.txt / standard-charges / transparency files. The page must name the rule or its files
-    # (cms-hpt.txt, standardcharges, 45 CFR 180, transparency in coverage), or say "price transparency" next to a
-    # machine-readable file.
     dslV2:
       defaults:
+        vars:
+          h1:
+            cssText:
+              - h1
+          ogTitle:
+            metaKeys:
+              - og:title
+          docTitle:
+            cssText:
+              - title
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+          desc:
+            metaKeys:
+              - description
+          body:
+            cssHtmlToMd:
+              - main
+              - article
+              - body
+          mrfLinks:
+            paths:
+              - anchors[*]
+            each:
+              template: "{href}"
+              whenVars:
+                - text
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  pattern: (?i)cms-hpt\.txt|standardcharges|transparency
+            dedupe: {}
+            limit: 25
+            join: |+
+              
         guard:
           rejectNegativeShell: true
-          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-          genericTitles: [ "search" ]
-          requireVars: [ title, body ]
+          rejectAnyProbe:
+            - challenge-platform
+            - cf-turnstile
+            - you don't have permission to access
+            - cf-browser-verification
+            - cf_chl_opt
+            - attention required! | cloudflare
+            - errors.edgesuite.net
+            - <title>access denied</title>
+            - <title>403 forbidden</title>
+            - var dd=
+            - var dd =
+            - dd={'rt'
+            - captcha-delivery.com
+            - please enable js and disable any ad blocker
+            - cf-mitigated
+            - just a moment...
+            - error from cloudfront
+            - the request could not be satisfied
+            - <title>error 403</title>
+            - <title>not acceptable</title>
+            - window.kpsdk
+            - kp_uidz
+            - _incapsula_resource
+            - incapsula incident
+            - x-amzn-waf-action
+            - the requested url was rejected
+            - your support id is
+          genericTitles:
+            - search
+          requireVars:
+            - title
+            - body
         source:
-          kind: html
           html:
             selectAll:
               anchors:
-                css: "a[href]"
+                css: a[href]
                 maxItems: 75
                 fields:
-                  href: { cssAttr: { selector: ":scope", attr: href } }
-                  text: { cssText: [ ":scope" ] }
-        vars:
-          h1: { cssText: [ "h1" ] }
-          ogTitle: { metaKeys: [ "og:title" ] }
-          docTitle: { cssText: [ "title" ] }
-          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-          desc: { metaKeys: [ "description" ] }
-          body: { cssHtmlToMd: [ "main", "article", "body" ] }
-          mrfLinks:
-            paths: [ "anchors[*]" ]
-            each:
-              template: "{href}"
-              whenVars: [ text ]
-              steps: [ { op: resolveUrl }, { op: regex, pattern: '(?i)cms-hpt\.txt|standardcharges|transparency' } ]
-            dedupe: {}
-            limit: 25
-            join: "\n"
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+                  text:
+                    cssText:
+                      - :scope
+          kind: html
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           bullets:
-            - { label: Category, template: "CMS Price Transparency" }
+            - label: Category
+              template: CMS Price Transparency
           bodyVar: body
-          linksVars: [ mrfLinks ]
+          linksVars:
+            - mrfLinks
       variants:
-        - when: { probeContains: [ "cms-hpt.txt", "standardcharges", "45 cfr 180", "transparency in coverage" ] }
-          extract: {}
-        - when: { probeContains: [ "price transparency" ] }
+        - when:
+            probeContains:
+              - cms-hpt.txt
+              - standardcharges
+              - 45 cfr 180
+              - transparency in coverage
+          extract:
+            emit: {}
+        - when:
+            probeContains:
+              - price transparency
           extract:
             guard:
-              requireAnyProbe: [ "machine-readable", "machine readable", "mrf" ]
-              rejectNegativeShell: true
-              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-              genericTitles: [ "search" ]
-              requireVars: [ title, body ]
+              requireAnyProbe:
+                - machine-readable
+                - machine readable
+                - mrf
+            emit: {}

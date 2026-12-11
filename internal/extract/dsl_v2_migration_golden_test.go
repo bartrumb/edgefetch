@@ -371,6 +371,17 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/ecode360-general-code",
 	"public-records/american-legal-publishing",
 	"finance/fred",
+	// Batch 41: source.html.tables allTables & slidingPairs, plus 23 htmlMode routes retiring wave2c_health_transport,
+	// wave2c_science, wave2d_media_video, and wave2d_local (14 of the 23 adapters are already listed above).
+	"commerce-social/auto-dealer-inventory",
+	"commerce-social/brightspot",
+	"commerce-social/wordpress-vip-newspack",
+	"commerce-social/nyt-api",
+	"commerce-social/vimeo",
+	"commerce-social/wistia",
+	"commerce-social/brightcove",
+	"commerce-social/jwplayer",
+	"public-records/county-assessor",
 }
 
 type dslV2MigrationGoldenCase struct {

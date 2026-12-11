@@ -1,0 +1,29 @@
+{
+  "adapterId": "nyt-api",
+  "mode": "html",
+  "inputUrl": "https://www.nytimes.com/2026/11/10/science/deep-ocean-mapping.html",
+  "mockPayload": "<!doctype html><html><head><title>Mapping the Deep Ocean Floor - The New York Times</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Mapping the Deep Ocean Floor in High Resolution\",\"description\":\"Autonomous sonar vessels charted three previously unseen seamounts.\",\"author\":[{\"@type\":\"Person\",\"name\":\"Clara Vance\"},{\"@type\":\"Person\",\"name\":\"Kenji Sato\"}],\"datePublished\":\"2026-11-10T09:00:00Z\"}</script></head><body><article><h1>Mapping the Deep Ocean Floor in High Resolution</h1><section name=\"articleBody\"><p>Autonomous sonar vessels operating in the Pacific charted three previously unseen seamounts rising more than two thousand meters above the abyssal plain.</p></section></article></body></html>",
+  "expectTitleIncludes": "Mapping the Deep Ocean Floor in High Resolution",
+  "expectMarkdownIncludes": [
+    "Clara Vance, Kenji Sato",
+    "2026-11-10T09:00:00Z",
+    "unseen seamounts"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

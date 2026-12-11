@@ -3,15 +3,14 @@
 id: uscode-house
 name: U.S. Code (House OLRC)
 category: public-records
-description: "HTML extractor for U.S. House Office of the Law Revision Counsel United States Code sections, title browse trees, and legacy /view.xhtml pages."
+description: HTML extractor for U.S. House Office of the Law Revision Counsel United States Code sections, title browse trees, and legacy /view.xhtml pages.
 domains:
   - uscode.house.gov
 auth_mode: pub
 exampleUrls:
-  - "https://uscode.house.gov/us/usc/t17/s107/"
-  - "https://uscode.house.gov/browse.html"
-  - "https://uscode.house.gov/us/usc/t17/frontmatter/"
-
+  - https://uscode.house.gov/us/usc/t17/s107/
+  - https://uscode.house.gov/browse.html
+  - https://uscode.house.gov/us/usc/t17/frontmatter/
 htmlRoutes:
   - id: uscode-house
     match:
@@ -25,160 +24,344 @@ htmlRoutes:
     mode: dsl_v2
     dslV2:
       defaults:
-        source: { kind: html }
-        emit: { titleTemplate: "{title}" }
         vars:
-          hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-          hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<ui-view></ui-view>)" } }
-          noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-          bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-          spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-          docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-          docTitleChk: { template: "ok\n{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-          urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|unblock\\.federalregister\\.gov|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
-          reqPath: { template: "{requestUrl}", steps: [ { op: regex, mode: replace, pattern: "^(?i)https?://[^/?#]+|[?#].*$", to: "" } ] }
+          hasReal:
+            regexExtract:
+              source: raw
+              pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+          hasSpa:
+            regexExtract:
+              source: raw
+              pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<ui-view></ui-view>)
+          noSpa:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpa
+                  op: equals
+                  value: ""
+                else: ""
+          bodyBig:
+            regexExtract:
+              source: probe
+              pattern: (?s)^(.*)
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 4096
+                then: "1"
+                else: ""
+          spaOk:
+            coalesceVars:
+              - hasReal
+              - noSpa
+              - bodyBig
+          docTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 240
+          docTitleChk:
+            template: |-
+              ok
+              {docTitle}
+            steps:
+              - op: rejectNegativeTitle
+          urlChk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)/404|/not-found|/maintenance|error=true|unblock\.federalregister\.gov|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                  not: true
+                else: ""
+          reqPath:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(?i)https?://[^/?#]+|[?#].*$
+                to: ""
+          tH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 200
+          tDoc:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 200
+          tDef:
+            literal: United States Code Browse
+          title:
+            coalesceVars:
+              - tH1
+              - tDoc
+              - tDef
+        guard:
+          rejectAnyProbe:
+            - cf-browser-verification
+            - _cf_chl_opt
+            - cf_chl_opt
+            - attention required! | cloudflare
+            - errors.edgesuite.net
+            - <title>access denied</title>
+            - <title>403 forbidden</title>
+            - you don't have permission to access
+            - challenge-platform
+            - cf-turnstile
+            - just a moment...
+            - the request could not be satisfied
+            - generated by cloudfront
+            - aws-waf-captcha
+            - awswaf
+        source:
+          html:
+            selectAll:
+              anchors:
+                css: "a.section-link, details.tree-node a, details.tree-title a, #titles-list a[href*='/us/usc/'], #content a[href*='/us/usc/'], main a[href*='/us/usc/'], main a[href*='/browse-tree/'], .browse-titles a[href*='static/']"
+                maxItems: 200
+                fields:
+                  label:
+                    cssText:
+                      - :scope
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+          kind: html
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          sections:
+            - heading: Sections
+              arrayPath: anchors
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              dedupeBy:
+                keyPaths:
+                  - href
+              itemVars:
+                lbl:
+                  paths:
+                    - label
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                url:
+                  paths:
+                    - href
+                  steps:
+                    - op: resolveUrl
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - lbl
+                    - url
+                dash:
+                  literal: "-"
+                lblCell:
+                  coalesceVars:
+                    - lbl
+                    - dash
+              collectLinkVars:
+                - url
+              columns:
+                - header: Section
+                  template: "{lblCell}"
+                - header: URL
+                  template: "{url}"
+              recordFields:
+                source: uscode-house
+                title: "{lbl}"
+                url: "{url}"
+          pagination:
+            totalFromCollection: true
       variants:
-        - when: { cssExists: "details.tree-node, a.section-link" }
+        - when:
+            cssExists: details.tree-node, a.section-link
+          extract:
+            guard:
+              requireVars:
+                - docTitleChk
+                - urlChk
+                - spaOk
+            emit: {}
+        - when:
+            urlContains: browse
+          extract:
+            guard:
+              requireVars:
+                - docTitleChk
+                - urlChk
+                - spaOk
+                - pathBrowse
+            vars:
+              pathBrowse:
+                template: "{reqPath}"
+                steps:
+                  - op: regex
+                    pattern: browse
+            emit: {}
+        - when:
+            probeContains:
+              - <
+              - ">"
           extract:
             source:
               kind: html
               html:
                 selectAll:
-                  anchors:
-                    css: "a.section-link, details.tree-node a, details.tree-title a, #titles-list a[href*='/us/usc/'], #content a[href*='/us/usc/'], main a[href*='/us/usc/'], main a[href*='/browse-tree/'], .browse-titles a[href*='static/']"
-                    maxItems: 200
+                  statParas:
+                    css: p.statutory-body, p.statutory-body-1em, p.statutory-body-2em
+                    maxItems: 80
                     fields:
-                      label: { cssText: [ ":scope" ] }
-                      href: { cssAttr: { selector: ":scope", attr: href } }
-            guard:
-              rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-              requireVars: [ docTitleChk, urlChk, spaOk ]
-            vars:
-              tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tDef: { literal: "United States Code Browse" }
-              title: { coalesceVars: [ tH1, tDoc, tDef ] }
-            emit:
-              titleTemplate: "{title}"
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
-              sections:
-                - heading: Sections
-                  arrayPath: anchors
-                  limit: 25
-                  limitAfterRequire: true
-                  requireItemVar: rowOk
-                  failIfEmptyRows: true
-                  dedupeBy: { keyPaths: [ href ] }
-                  itemVars:
-                    lbl: { paths: [ label ], steps: [ { op: plainField, maxChars: 220 } ] }
-                    url: { paths: [ href ], steps: [ { op: resolveUrl } ] }
-                    rowOk: { template: "1", whenVars: [ lbl, url ] }
-                    dash: { literal: "-" }
-                    lblCell: { coalesceVars: [ lbl, dash ] }
-                  collectLinkVars: [ url ]
-                  columns:
-                    - { header: Section, template: "{lblCell}" }
-                    - { header: URL, template: "{url}" }
-                  recordFields:
-                    source: uscode-house
-                    title: "{lbl}"
-                    url: "{url}"
-              pagination: { totalFromCollection: true }
-        - when: { urlContains: "browse" }
-          extract:
-            source:
-              kind: html
-              html:
-                selectAll:
-                  anchors:
-                    css: "a.section-link, details.tree-node a, details.tree-title a, #titles-list a[href*='/us/usc/'], #content a[href*='/us/usc/'], main a[href*='/us/usc/'], main a[href*='/browse-tree/'], .browse-titles a[href*='static/']"
-                    maxItems: 200
+                      text:
+                        cssText:
+                          - :scope
+                  noteBlocks:
+                    css: div.note-block
+                    maxItems: 5
                     fields:
-                      label: { cssText: [ ":scope" ] }
-                      href: { cssAttr: { selector: ":scope", attr: href } }
+                      text:
+                        cssText:
+                          - :scope
             guard:
-              rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-              requireVars: [ docTitleChk, urlChk, spaOk, pathBrowse ]
+              requireVars:
+                - docTitleChk
+                - urlChk
+                - spaOk
+                - title
+                - titleChk
+                - bodyOut
             vars:
-              pathBrowse: { template: "{reqPath}", steps: [ { op: regex, pattern: "browse" } ] }
-              tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tDef: { literal: "United States Code Browse" }
-              title: { coalesceVars: [ tH1, tDoc, tDef ] }
-            emit:
-              titleTemplate: "{title}"
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
-              sections:
-                - heading: Sections
-                  arrayPath: anchors
-                  limit: 25
-                  limitAfterRequire: true
-                  requireItemVar: rowOk
-                  failIfEmptyRows: true
-                  dedupeBy: { keyPaths: [ href ] }
-                  itemVars:
-                    lbl: { paths: [ label ], steps: [ { op: plainField, maxChars: 220 } ] }
-                    url: { paths: [ href ], steps: [ { op: resolveUrl } ] }
-                    rowOk: { template: "1", whenVars: [ lbl, url ] }
-                    dash: { literal: "-" }
-                    lblCell: { coalesceVars: [ lbl, dash ] }
-                  collectLinkVars: [ url ]
-                  columns:
-                    - { header: Section, template: "{lblCell}" }
-                    - { header: URL, template: "{url}" }
-                  recordFields:
-                    source: uscode-house
-                    title: "{lbl}"
-                    url: "{url}"
-              pagination: { totalFromCollection: true }
-        - when: { probeContains: [ "<", ">" ] }
-          extract:
-            source:
-              kind: html
-              html:
-                selectAll:
-                  statParas: { css: "p.statutory-body, p.statutory-body-1em, p.statutory-body-2em", maxItems: 80, fields: { text: { cssText: [ ":scope" ] } } }
-                  noteBlocks: { css: "div.note-block", maxItems: 5, fields: { text: { cssText: [ ":scope" ] } } }
-            guard:
-              rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-              requireVars: [ docTitleChk, urlChk, spaOk, title, titleChk, bodyOut ]
-            vars:
-              tCtx: { cssText: [ ".contextHeadline" ], steps: [ { op: plainField, maxChars: 260 } ] }
-              tHead: { cssText: [ "h3.section-head" ], steps: [ { op: plainField, maxChars: 260 } ] }
-              tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 260 } ] }
-              title: { coalesceVars: [ tCtx, tHead, tH1, docTitle ] }
-              titleChk: { template: "{title}", steps: [ { op: rejectNegativeTitle } ] }
-              lawsInEffect: { cssText: [ ".lawsInEffect" ], steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-              titleCite: { cssText: [ ".titleExpcite" ], steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-              parentCite: { cssText: [ ".parent1ExpCite" ], steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-              srcCredit: { cssText: [ "p.source-credit" ], steps: [ { op: plainField, maxChars: 600 } ], markdownFormatted: true }
-              bodyHtmlMd: { cssHtmlToMd: [ "div.statutory-body-container", "#view", "main", "#content" ], markdownFormatted: true }
+              tCtx:
+                cssText:
+                  - .contextHeadline
+                steps:
+                  - op: plainField
+                    maxChars: 260
+              tHead:
+                cssText:
+                  - h3.section-head
+                steps:
+                  - op: plainField
+                    maxChars: 260
+              tH1:
+                cssText:
+                  - h1
+                steps:
+                  - op: plainField
+                    maxChars: 260
+              title:
+                coalesceVars:
+                  - tCtx
+                  - tHead
+                  - tH1
+                  - docTitle
+              titleChk:
+                template: "{title}"
+                steps:
+                  - op: rejectNegativeTitle
+              lawsInEffect:
+                cssText:
+                  - .lawsInEffect
+                steps:
+                  - op: plainField
+                    maxChars: 200
+                markdownFormatted: true
+              titleCite:
+                cssText:
+                  - .titleExpcite
+                steps:
+                  - op: plainField
+                    maxChars: 200
+                markdownFormatted: true
+              parentCite:
+                cssText:
+                  - .parent1ExpCite
+                steps:
+                  - op: plainField
+                    maxChars: 200
+                markdownFormatted: true
+              srcCredit:
+                cssText:
+                  - p.source-credit
+                steps:
+                  - op: plainField
+                    maxChars: 600
+                markdownFormatted: true
+              bodyHtmlMd:
+                cssHtmlToMd:
+                  - div.statutory-body-container
+                  - "#view"
+                  - main
+                  - "#content"
+                markdownFormatted: true
               bodyParaFb:
-                paths: [ statParas ]
-                each: { paths: [ text ], steps: [ { op: plainField, maxChars: 2000 } ] }
-                join: "\n\n"
+                paths:
+                  - statParas
+                each:
+                  paths:
+                    - text
+                  steps:
+                    - op: plainField
+                      maxChars: 2000
+                join: |+
+                  
+
                 markdownFormatted: true
-              bodyOut: { coalesceVars: [ bodyHtmlMd, bodyParaFb ], markdownFormatted: true }
+              bodyOut:
+                coalesceVars:
+                  - bodyHtmlMd
+                  - bodyParaFb
+                markdownFormatted: true
               notesMd:
-                paths: [ noteBlocks ]
-                each: { paths: [ text ], steps: [ { op: plainField, maxChars: 800 } ] }
-                join: "\n\n"
+                paths:
+                  - noteBlocks
+                each:
+                  paths:
+                    - text
+                  steps:
+                    - op: plainField
+                      maxChars: 800
+                join: |+
+                  
+
                 markdownFormatted: true
-              one: { literal: "1" }
+              one:
+                literal: "1"
             emit:
-              titleTemplate: "{title}"
               descriptionVar: lawsInEffect
               preserveBodyLinksFromVar: bodyHtmlMd
               bullets:
-                - { label: Title, template: "{titleCite}", whenVar: titleCite }
-                - { label: "Chapter/Part", template: "{parentCite}", whenVar: parentCite }
-                - { label: Laws in Effect, template: "{lawsInEffect}", whenVar: lawsInEffect }
+                - label: Title
+                  template: "{titleCite}"
+                  whenVar: titleCite
+                - label: Chapter/Part
+                  template: "{parentCite}"
+                  whenVar: parentCite
+                - label: Laws in Effect
+                  template: "{lawsInEffect}"
+                  whenVar: lawsInEffect
               sections:
-                - { heading: Statutory Text, textVar: bodyOut }
-                - { heading: Source Credit, textVar: srcCredit }
-                - { heading: Editorial Notes, textVar: notesMd }
+                - heading: Statutory Text
+                  textVar: bodyOut
+                - heading: Source Credit
+                  textVar: srcCredit
+                - heading: Editorial Notes
+                  textVar: notesMd
               recordFields:
                 source: uscode-house
                 title: "{title}"
@@ -187,4 +370,6 @@ htmlRoutes:
                 parentCite: "{parentCite}"
                 lawsInEffect: "{lawsInEffect}"
                 sourceCredit: "{srcCredit}"
-              pagination: { totalVar: one, returnedVar: one }
+              pagination:
+                totalVar: one
+                returnedVar: one

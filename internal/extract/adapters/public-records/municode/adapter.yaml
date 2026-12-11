@@ -3,17 +3,15 @@
 id: municode
 name: Municode Municipal Codes
 category: public-records
-description: "Municode API JSON and municipal code library HTML adapter for city and county ordinances."
+description: Municode API JSON and municipal code library HTML adapter for city and county ordinances.
 domains:
   - library.municode.com
   - api.municode.com
 auth_mode: pub
 exampleUrls:
-  - "https://library.municode.com/tx/austin/codes/code_of_ordinances"
-  - "https://api.municode.com/States"
-
+  - https://library.municode.com/tx/austin/codes/code_of_ordinances
+  - https://api.municode.com/States
 routes:
-  # Direct Municode public JSON API
   - match:
       hosts:
         - api.municode.com
@@ -24,19 +22,142 @@ routes:
       accept: application/json
       maxBytes: 4194304
     dslV2:
-      # Shapes are tried in the legacy branch order; anything else is a CodesContent node (the base spec).
+      defaults:
+        vars:
+          mcNodeId:
+            paths:
+              - NodeId
+              - nodeId
+              - Id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 80
+          mcTitleA:
+            paths:
+              - Title
+              - title
+              - Name
+              - name
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 260
+          mcTitle:
+            coalesceVars:
+              - mcTitleA
+              - mcNodeId
+            default: Municode Ordinance Content
+          mcContent:
+            paths:
+              - Content
+              - content
+            steps:
+              - op: htmlToMd
+          mcOrd:
+            paths:
+              - OrdinanceNumber
+              - ordinanceNumber
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 80
+          mcHasDocs:
+            paths:
+              - Docs
+            format: array_len
+          mcHasChildren:
+            paths:
+              - Children
+            format: array_len
+          mcHasDocsOrChildren:
+            coalesceVars:
+              - mcHasDocs
+              - mcHasChildren
+          mcKids:
+            paths:
+              - Docs
+              - Children
+              - children
+            format: array_len
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                then: "1"
+                else: ""
+          mcAny:
+            coalesceVars:
+              - mcTitleA
+              - mcNodeId
+              - mcContent
+              - mcKids
+          mcNodeLine:
+            template: "- **Node ID**: `{mcNodeId}`"
+            whenVars:
+              - mcNodeId
+          mcOrdLine:
+            template: "- **Ordinance**: `{mcOrd}`"
+            whenVars:
+              - mcOrd
+          mcBullets:
+            template: |-
+              {mcNodeLine}
+              {mcOrdLine}
+            trim: true
+            markdownFormatted: true
+          clName:
+            paths:
+              - ClientName
+              - name
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 200
+          clId:
+            paths:
+              - ClientID
+              - clientId
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 32
+            markdownFormatted: true
+          clState:
+            paths:
+              - stateCode
+              - State.StateAbbreviation
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 16
+            markdownFormatted: true
+          clSlug:
+            paths:
+              - UrlSlug
+              - urlSlug
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+            markdownFormatted: true
+        guard:
+          rejectJsonError: true
+        emit:
+          titleTemplate: Municode Directory
+          pagination:
+            totalFromCollection: true
+            cursorMode: offset
       variants:
         - when:
             checkRootArray: true
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
               json:
                 wrapRootArrayAs: items
             emit:
-              titleTemplate: "Municode Directory"
               bullets:
                 - label: Returned
                   template: "{_returned} of {_total}"
@@ -47,19 +168,90 @@ routes:
                   requireItemVar: hasKey
                   failIfEmptyRows: true
                   itemVars:
-                    idA: { paths: [ StateID, ClientID, clientId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    idB: { paths: [ NodeId, nodeId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-                    eid: { coalesceVars: [ idA, idB ] }
-                    nameA: { paths: [ StateName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                    nameB: { paths: [ ClientName, name, Title, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                    ename: { coalesceVars: [ nameA, nameB ] }
-                    codeA: { paths: [ StateAbbreviation, stateCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
-                    codeB: { paths: [ UrlSlug, urlSlug ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    ecode: { coalesceVars: [ codeA, codeB ] }
-                    hasKey: { coalesceVars: [ ename, eid ] }
-                    idCell: { template: "{eid}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                    nameCell: { template: "{ename}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                    codeCell: { template: "{ecode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+                    idA:
+                      paths:
+                        - StateID
+                        - ClientID
+                        - clientId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 32
+                    idB:
+                      paths:
+                        - NodeId
+                        - nodeId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                    eid:
+                      coalesceVars:
+                        - idA
+                        - idB
+                    nameA:
+                      paths:
+                        - StateName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 160
+                    nameB:
+                      paths:
+                        - ClientName
+                        - name
+                        - Title
+                        - title
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 200
+                    ename:
+                      coalesceVars:
+                        - nameA
+                        - nameB
+                    codeA:
+                      paths:
+                        - StateAbbreviation
+                        - stateCode
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 16
+                    codeB:
+                      paths:
+                        - UrlSlug
+                        - urlSlug
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    ecode:
+                      coalesceVars:
+                        - codeA
+                        - codeB
+                    hasKey:
+                      coalesceVars:
+                        - ename
+                        - eid
+                    idCell:
+                      template: "{eid}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
+                    nameCell:
+                      template: "{ename}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
+                    codeCell:
+                      template: "{ecode}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
                   columns:
                     - header: ID
                       template: "{idCell}"
@@ -68,22 +260,16 @@ routes:
                     - header: Code / Slug
                       template: "{codeCell}"
                   recordFields:
-                    source: "municode"
+                    source: municode
                     name: "{hasKey}"
                     id: "{eid}"
                     code: "{ecode}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
         - when:
             isArray: Clients
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "Municode Directory"
               bullets:
                 - label: Returned
                   template: "{_returned} of {_total}"
@@ -94,19 +280,90 @@ routes:
                   requireItemVar: hasKey
                   failIfEmptyRows: true
                   itemVars:
-                    idA: { paths: [ StateID, ClientID, clientId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    idB: { paths: [ NodeId, nodeId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-                    eid: { coalesceVars: [ idA, idB ] }
-                    nameA: { paths: [ StateName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                    nameB: { paths: [ ClientName, name, Title, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                    ename: { coalesceVars: [ nameA, nameB ] }
-                    codeA: { paths: [ StateAbbreviation, stateCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
-                    codeB: { paths: [ UrlSlug, urlSlug ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    ecode: { coalesceVars: [ codeA, codeB ] }
-                    hasKey: { coalesceVars: [ ename, eid ] }
-                    idCell: { template: "{eid}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                    nameCell: { template: "{ename}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                    codeCell: { template: "{ecode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+                    idA:
+                      paths:
+                        - StateID
+                        - ClientID
+                        - clientId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 32
+                    idB:
+                      paths:
+                        - NodeId
+                        - nodeId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                    eid:
+                      coalesceVars:
+                        - idA
+                        - idB
+                    nameA:
+                      paths:
+                        - StateName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 160
+                    nameB:
+                      paths:
+                        - ClientName
+                        - name
+                        - Title
+                        - title
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 200
+                    ename:
+                      coalesceVars:
+                        - nameA
+                        - nameB
+                    codeA:
+                      paths:
+                        - StateAbbreviation
+                        - stateCode
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 16
+                    codeB:
+                      paths:
+                        - UrlSlug
+                        - urlSlug
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    ecode:
+                      coalesceVars:
+                        - codeA
+                        - codeB
+                    hasKey:
+                      coalesceVars:
+                        - ename
+                        - eid
+                    idCell:
+                      template: "{eid}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
+                    nameCell:
+                      template: "{ename}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
+                    codeCell:
+                      template: "{ecode}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
                   columns:
                     - header: ID
                       template: "{idCell}"
@@ -115,24 +372,20 @@ routes:
                     - header: Code / Slug
                       template: "{codeCell}"
                   recordFields:
-                    source: "municode"
+                    source: municode
                     name: "{hasKey}"
                     id: "{eid}"
                     code: "{ecode}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
-        # Docs[] without Title/Content is a directory listing; a titled node with Docs falls back to the node spec.
         - when:
             isArray: Docs
           extract:
             guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ Title, Content ]
+              rejectIfAnyFieldTruthy:
+                - Title
+                - Content
             source:
               kind: json
             emit:
-              titleTemplate: "Municode Directory"
               bullets:
                 - label: Returned
                   template: "{_returned} of {_total}"
@@ -143,19 +396,90 @@ routes:
                   requireItemVar: hasKey
                   failIfEmptyRows: true
                   itemVars:
-                    idA: { paths: [ StateID, ClientID, clientId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    idB: { paths: [ NodeId, nodeId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-                    eid: { coalesceVars: [ idA, idB ] }
-                    nameA: { paths: [ StateName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                    nameB: { paths: [ ClientName, name, Title, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                    ename: { coalesceVars: [ nameA, nameB ] }
-                    codeA: { paths: [ StateAbbreviation, stateCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
-                    codeB: { paths: [ UrlSlug, urlSlug ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    ecode: { coalesceVars: [ codeA, codeB ] }
-                    hasKey: { coalesceVars: [ ename, eid ] }
-                    idCell: { template: "{eid}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                    nameCell: { template: "{ename}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                    codeCell: { template: "{ecode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+                    idA:
+                      paths:
+                        - StateID
+                        - ClientID
+                        - clientId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 32
+                    idB:
+                      paths:
+                        - NodeId
+                        - nodeId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                    eid:
+                      coalesceVars:
+                        - idA
+                        - idB
+                    nameA:
+                      paths:
+                        - StateName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 160
+                    nameB:
+                      paths:
+                        - ClientName
+                        - name
+                        - Title
+                        - title
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 200
+                    ename:
+                      coalesceVars:
+                        - nameA
+                        - nameB
+                    codeA:
+                      paths:
+                        - StateAbbreviation
+                        - stateCode
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 16
+                    codeB:
+                      paths:
+                        - UrlSlug
+                        - urlSlug
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    ecode:
+                      coalesceVars:
+                        - codeA
+                        - codeB
+                    hasKey:
+                      coalesceVars:
+                        - ename
+                        - eid
+                    idCell:
+                      template: "{eid}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
+                    nameCell:
+                      template: "{ename}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
+                    codeCell:
+                      template: "{ecode}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "|"
+                          to: "&#124;"
                   columns:
                     - header: ID
                       template: "{idCell}"
@@ -164,45 +488,26 @@ routes:
                     - header: Code / Slug
                       template: "{codeCell}"
                   recordFields:
-                    source: "municode"
+                    source: municode
                     name: "{hasKey}"
                     id: "{eid}"
                     code: "{ecode}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
             fallback:
               guard:
-                rejectJsonError: true
-                requireVars: [ mcAny ]
+                requireVars:
+                  - mcAny
               source:
                 kind: json
-              vars:
-                mcNodeId: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                mcTitleA: { paths: [ Title, title, Name, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
-                mcTitle: { coalesceVars: [ mcTitleA, mcNodeId ], default: "Municode Ordinance Content" }
-                mcContent: { paths: [ Content, content ], steps: [ { op: htmlToMd } ] }
-                mcOrd: { paths: [ OrdinanceNumber, ordinanceNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                mcHasDocs: { paths: [ Docs ], format: array_len }
-                mcHasChildren: { paths: [ Children ], format: array_len }
-                mcHasDocsOrChildren: { coalesceVars: [ mcHasDocs, mcHasChildren ] }
-                mcKids:
-                  paths: [ Docs, Children, children ]
-                  format: array_len
-                  steps: [ { op: when, when: { op: gt, num: 0 }, then: "1", else: "" } ]
-                # Legacy rejects a node with no title, no content and no child rows.
-                mcAny: { coalesceVars: [ mcTitleA, mcNodeId, mcContent, mcKids ] }
-                mcNodeLine: { template: "- **Node ID**: `{mcNodeId}`", whenVars: [ mcNodeId ] }
-                mcOrdLine: { template: "- **Ordinance**: `{mcOrd}`", whenVars: [ mcOrd ] }
-                mcBullets: { template: "{mcNodeLine}\n{mcOrdLine}", trim: true, markdownFormatted: true }
               emit:
                 titleTemplate: "{mcTitle}"
                 sections:
-                  # The node itself is the first record ([parentRec, ...childRecs]); its bullets + content render here.
-                  - singleObjectPath: "."
-                    itemBlockTemplate: "{mcBullets}\n\n{mcContent}"
+                  - singleObjectPath: .
+                    itemBlockTemplate: |-
+                      {mcBullets}
+
+                      {mcContent}
                     recordFields:
-                      source: "municode"
+                      source: municode
                       title: "{mcTitle}"
                       nodeId: "{mcNodeId}"
                       ordinanceNumber: "{mcOrd}"
@@ -211,11 +516,40 @@ routes:
                     limit: 25
                     requireItemVar: kidKey
                     itemVars:
-                      kidTitle: { paths: [ Title, title, Name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                      kidNode: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                      kidKey: { coalesceVars: [ kidTitle, kidNode ] }
-                      kidNodeCell: { template: "{kidNode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                      kidTitleCell: { template: "{kidTitle}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+                      kidTitle:
+                        paths:
+                          - Title
+                          - title
+                          - Name
+                        steps:
+                          - op: stripTags
+                          - op: trim
+                        sliceMax: 200
+                      kidNode:
+                        paths:
+                          - NodeId
+                          - nodeId
+                          - Id
+                        steps:
+                          - op: stripTags
+                          - op: trim
+                        sliceMax: 80
+                      kidKey:
+                        coalesceVars:
+                          - kidTitle
+                          - kidNode
+                      kidNodeCell:
+                        template: "{kidNode}"
+                        steps:
+                          - op: replaceLiteral
+                            from: "|"
+                            to: "&#124;"
+                      kidTitleCell:
+                        template: "{kidTitle}"
+                        steps:
+                          - op: replaceLiteral
+                            from: "|"
+                            to: "&#124;"
                     columns:
                       - header: Node ID
                         template: "{kidNodeCell}"
@@ -223,7 +557,7 @@ routes:
                         template: "{kidTitleCell}"
                     keepEmptyRecordFields: true
                     recordFields:
-                      source: "municode"
+                      source: municode
                       nodeId: "{kidNode}"
                       title: "{kidKey}"
                   - heading: Sections
@@ -232,11 +566,40 @@ routes:
                     limit: 25
                     requireItemVar: kidKey
                     itemVars:
-                      kidTitle: { paths: [ Title, title, Name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                      kidNode: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                      kidKey: { coalesceVars: [ kidTitle, kidNode ] }
-                      kidNodeCell: { template: "{kidNode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                      kidTitleCell: { template: "{kidTitle}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+                      kidTitle:
+                        paths:
+                          - Title
+                          - title
+                          - Name
+                        steps:
+                          - op: stripTags
+                          - op: trim
+                        sliceMax: 200
+                      kidNode:
+                        paths:
+                          - NodeId
+                          - nodeId
+                          - Id
+                        steps:
+                          - op: stripTags
+                          - op: trim
+                        sliceMax: 80
+                      kidKey:
+                        coalesceVars:
+                          - kidTitle
+                          - kidNode
+                      kidNodeCell:
+                        template: "{kidNode}"
+                        steps:
+                          - op: replaceLiteral
+                            from: "|"
+                            to: "&#124;"
+                      kidTitleCell:
+                        template: "{kidTitle}"
+                        steps:
+                          - op: replaceLiteral
+                            from: "|"
+                            to: "&#124;"
                     columns:
                       - header: Node ID
                         template: "{kidNodeCell}"
@@ -244,7 +607,7 @@ routes:
                         template: "{kidTitleCell}"
                     keepEmptyRecordFields: true
                     recordFields:
-                      source: "municode"
+                      source: municode
                       nodeId: "{kidNode}"
                       title: "{kidKey}"
                   - heading: Sections
@@ -253,11 +616,40 @@ routes:
                     limit: 25
                     requireItemVar: kidKey
                     itemVars:
-                      kidTitle: { paths: [ Title, title, Name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                      kidNode: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                      kidKey: { coalesceVars: [ kidTitle, kidNode ] }
-                      kidNodeCell: { template: "{kidNode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-                      kidTitleCell: { template: "{kidTitle}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+                      kidTitle:
+                        paths:
+                          - Title
+                          - title
+                          - Name
+                        steps:
+                          - op: stripTags
+                          - op: trim
+                        sliceMax: 200
+                      kidNode:
+                        paths:
+                          - NodeId
+                          - nodeId
+                          - Id
+                        steps:
+                          - op: stripTags
+                          - op: trim
+                        sliceMax: 80
+                      kidKey:
+                        coalesceVars:
+                          - kidTitle
+                          - kidNode
+                      kidNodeCell:
+                        template: "{kidNode}"
+                        steps:
+                          - op: replaceLiteral
+                            from: "|"
+                            to: "&#124;"
+                      kidTitleCell:
+                        template: "{kidTitle}"
+                        steps:
+                          - op: replaceLiteral
+                            from: "|"
+                            to: "&#124;"
                     columns:
                       - header: Node ID
                         template: "{kidNodeCell}"
@@ -265,24 +657,22 @@ routes:
                         template: "{kidTitleCell}"
                     keepEmptyRecordFields: true
                     recordFields:
-                      source: "municode"
+                      source: municode
                       nodeId: "{kidNode}"
                       title: "{kidKey}"
                 pagination:
                   totalFromCollection: true
+            defaults: {}
         - when:
             hasPath: ClientName
-            hasAnyPath: [ ClientID, clientId, UrlSlug, urlSlug ]
+            hasAnyPath:
+              - ClientID
+              - clientId
+              - UrlSlug
+              - urlSlug
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
-            vars:
-              clName: { paths: [ ClientName, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              clId: { paths: [ ClientID, clientId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
-              clState: { paths: [ stateCode, State.StateAbbreviation ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
-              clSlug: { paths: [ UrlSlug, urlSlug ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
             emit:
               titleTemplate: "{clName}"
               bullets:
@@ -296,7 +686,7 @@ routes:
                   template: "`{clSlug}`"
                   whenVar: clSlug
               recordFields:
-                source: "municode"
+                source: municode
                 name: "{clName}"
                 clientId: "{clId}"
                 state: "{clState}"
@@ -305,17 +695,14 @@ routes:
                 defaultTotal: 1
         - when:
             hasPath: name
-            hasAnyPath: [ ClientID, clientId, UrlSlug, urlSlug ]
+            hasAnyPath:
+              - ClientID
+              - clientId
+              - UrlSlug
+              - urlSlug
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
-            vars:
-              clName: { paths: [ ClientName, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              clId: { paths: [ ClientID, clientId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
-              clState: { paths: [ stateCode, State.StateAbbreviation ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
-              clSlug: { paths: [ UrlSlug, urlSlug ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
             emit:
               titleTemplate: "{clName}"
               bullets:
@@ -329,7 +716,7 @@ routes:
                   template: "`{clSlug}`"
                   whenVar: clSlug
               recordFields:
-                source: "municode"
+                source: municode
                 name: "{clName}"
                 clientId: "{clId}"
                 state: "{clState}"
@@ -337,36 +724,20 @@ routes:
               pagination:
                 defaultTotal: 1
       guard:
-        rejectJsonError: true
-        requireVars: [ mcAny ]
+        requireVars:
+          - mcAny
       source:
         kind: json
-      vars:
-        mcNodeId: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-        mcTitleA: { paths: [ Title, title, Name, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
-        mcTitle: { coalesceVars: [ mcTitleA, mcNodeId ], default: "Municode Ordinance Content" }
-        mcContent: { paths: [ Content, content ], steps: [ { op: htmlToMd } ] }
-        mcOrd: { paths: [ OrdinanceNumber, ordinanceNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-        mcHasDocs: { paths: [ Docs ], format: array_len }
-        mcHasChildren: { paths: [ Children ], format: array_len }
-        mcHasDocsOrChildren: { coalesceVars: [ mcHasDocs, mcHasChildren ] }
-        mcKids:
-          paths: [ Docs, Children, children ]
-          format: array_len
-          steps: [ { op: when, when: { op: gt, num: 0 }, then: "1", else: "" } ]
-        # Legacy rejects a node with no title, no content and no child rows.
-        mcAny: { coalesceVars: [ mcTitleA, mcNodeId, mcContent, mcKids ] }
-        mcNodeLine: { template: "- **Node ID**: `{mcNodeId}`", whenVars: [ mcNodeId ] }
-        mcOrdLine: { template: "- **Ordinance**: `{mcOrd}`", whenVars: [ mcOrd ] }
-        mcBullets: { template: "{mcNodeLine}\n{mcOrdLine}", trim: true, markdownFormatted: true }
       emit:
         titleTemplate: "{mcTitle}"
         sections:
-          # The node itself is the first record ([parentRec, ...childRecs]); its bullets + content render here.
-          - singleObjectPath: "."
-            itemBlockTemplate: "{mcBullets}\n\n{mcContent}"
+          - singleObjectPath: .
+            itemBlockTemplate: |-
+              {mcBullets}
+
+              {mcContent}
             recordFields:
-              source: "municode"
+              source: municode
               title: "{mcTitle}"
               nodeId: "{mcNodeId}"
               ordinanceNumber: "{mcOrd}"
@@ -375,11 +746,40 @@ routes:
             limit: 25
             requireItemVar: kidKey
             itemVars:
-              kidTitle: { paths: [ Title, title, Name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              kidNode: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              kidKey: { coalesceVars: [ kidTitle, kidNode ] }
-              kidNodeCell: { template: "{kidNode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-              kidTitleCell: { template: "{kidTitle}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+              kidTitle:
+                paths:
+                  - Title
+                  - title
+                  - Name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              kidNode:
+                paths:
+                  - NodeId
+                  - nodeId
+                  - Id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              kidKey:
+                coalesceVars:
+                  - kidTitle
+                  - kidNode
+              kidNodeCell:
+                template: "{kidNode}"
+                steps:
+                  - op: replaceLiteral
+                    from: "|"
+                    to: "&#124;"
+              kidTitleCell:
+                template: "{kidTitle}"
+                steps:
+                  - op: replaceLiteral
+                    from: "|"
+                    to: "&#124;"
             columns:
               - header: Node ID
                 template: "{kidNodeCell}"
@@ -387,7 +787,7 @@ routes:
                 template: "{kidTitleCell}"
             keepEmptyRecordFields: true
             recordFields:
-              source: "municode"
+              source: municode
               nodeId: "{kidNode}"
               title: "{kidKey}"
           - heading: Sections
@@ -396,11 +796,40 @@ routes:
             limit: 25
             requireItemVar: kidKey
             itemVars:
-              kidTitle: { paths: [ Title, title, Name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              kidNode: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              kidKey: { coalesceVars: [ kidTitle, kidNode ] }
-              kidNodeCell: { template: "{kidNode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-              kidTitleCell: { template: "{kidTitle}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+              kidTitle:
+                paths:
+                  - Title
+                  - title
+                  - Name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              kidNode:
+                paths:
+                  - NodeId
+                  - nodeId
+                  - Id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              kidKey:
+                coalesceVars:
+                  - kidTitle
+                  - kidNode
+              kidNodeCell:
+                template: "{kidNode}"
+                steps:
+                  - op: replaceLiteral
+                    from: "|"
+                    to: "&#124;"
+              kidTitleCell:
+                template: "{kidTitle}"
+                steps:
+                  - op: replaceLiteral
+                    from: "|"
+                    to: "&#124;"
             columns:
               - header: Node ID
                 template: "{kidNodeCell}"
@@ -408,7 +837,7 @@ routes:
                 template: "{kidTitleCell}"
             keepEmptyRecordFields: true
             recordFields:
-              source: "municode"
+              source: municode
               nodeId: "{kidNode}"
               title: "{kidKey}"
           - heading: Sections
@@ -417,11 +846,40 @@ routes:
             limit: 25
             requireItemVar: kidKey
             itemVars:
-              kidTitle: { paths: [ Title, title, Name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              kidNode: { paths: [ NodeId, nodeId, Id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              kidKey: { coalesceVars: [ kidTitle, kidNode ] }
-              kidNodeCell: { template: "{kidNode}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
-              kidTitleCell: { template: "{kidTitle}", steps: [ { op: replaceLiteral, from: "|", to: "&#124;" } ] }
+              kidTitle:
+                paths:
+                  - Title
+                  - title
+                  - Name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              kidNode:
+                paths:
+                  - NodeId
+                  - nodeId
+                  - Id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              kidKey:
+                coalesceVars:
+                  - kidTitle
+                  - kidNode
+              kidNodeCell:
+                template: "{kidNode}"
+                steps:
+                  - op: replaceLiteral
+                    from: "|"
+                    to: "&#124;"
+              kidTitleCell:
+                template: "{kidTitle}"
+                steps:
+                  - op: replaceLiteral
+                    from: "|"
+                    to: "&#124;"
             columns:
               - header: Node ID
                 template: "{kidNodeCell}"
@@ -429,12 +887,11 @@ routes:
                 template: "{kidTitleCell}"
             keepEmptyRecordFields: true
             recordFields:
-              source: "municode"
+              source: municode
               nodeId: "{kidNode}"
               title: "{kidKey}"
         pagination:
           totalFromCollection: true
-
 htmlRoutes:
   - id: municode
     match:
@@ -446,62 +903,258 @@ htmlRoutes:
       source:
         kind: html
         html:
-          selectAll: { secs: { css: ".chunk, .code-section, section", maxItems: 100, keepEmpty: true, fields: { h: { cssText: [ "h2, h3, .chunk-title, .section-title" ] }, b: { cssText: [ ":scope" ] } } } }
+          selectAll:
+            secs:
+              css: .chunk, .code-section, section
+              maxItems: 100
+              keepEmpty: true
+              fields:
+                h:
+                  cssText:
+                    - h2, h3, .chunk-title, .section-title
+                b:
+                  cssText:
+                    - :scope
       guard:
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-        requireVars: [ title, docTitleChk, content, urlChk, spaOk ]
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - just a moment...
+          - the request could not be satisfied
+          - generated by cloudfront
+          - aws-waf-captcha
+          - awswaf
+        requireVars:
+          - title
+          - docTitleChk
+          - content
+          - urlChk
+          - spaOk
       collections:
-        validSecs: { arrayPath: secs, filter: { any: [ { field: h, op: matches, value: "\\S" }, { field: b, op: matches, value: "\\S" } ] } }
+        validSecs:
+          arrayPath: secs
+          filter:
+            any:
+              - field: h
+                op: matches
+                value: \S
+              - field: b
+                op: matches
+                value: \S
       vars:
-        hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-        hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<ui-view></ui-view>)" } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 260 } ] }
-        docTitleChk: { template: "ok\n{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-        ts1: { cssText: [ "h1.chunk-title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        ts2: { cssText: [ ".code-title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        ts3: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        tog: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        tdoc: { template: "{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-        tslug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle }, { op: rejectNegativeTitle } ] }
-        title: { coalesceVars: [ ts1, ts2, ts3, tog, tdoc, tslug ] }
-        bodyMd: { cssHtmlToMd: [ ".chunk-content", "#code-content", ".chunks", "article", "main" ], markdownFormatted: true }
-        desc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 280 } ] }
-        rawSecCount: { lenOf: secs, steps: [ { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        validSecCount: { lenOf: validSecs, steps: [ { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        content: { coalesceVars: [ bodyMd, validSecCount ] }
-        one: { literal: "1" }
-        totWhenValid: { template: "{rawSecCount}", whenVars: [ validSecCount ] }
-        totalVal: { coalesceVars: [ totWhenValid, one ] }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|unblock\\.federalregister\\.gov|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<ui-view></ui-view>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: equals
+                value: ""
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        docTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        docTitleChk:
+          template: |-
+            ok
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+        ts1:
+          cssText:
+            - h1.chunk-title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        ts2:
+          cssText:
+            - .code-title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        ts3:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        tog:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        tdoc:
+          template: "{docTitle}"
+          steps:
+            - op: rejectNegativeTitle
+        tslug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: rejectNegativeTitle
+        title:
+          coalesceVars:
+            - ts1
+            - ts2
+            - ts3
+            - tog
+            - tdoc
+            - tslug
+        bodyMd:
+          cssHtmlToMd:
+            - .chunk-content
+            - "#code-content"
+            - .chunks
+            - article
+            - main
+          markdownFormatted: true
+        desc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 280
+        rawSecCount:
+          lenOf: secs
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        validSecCount:
+          lenOf: validSecs
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        content:
+          coalesceVars:
+            - bodyMd
+            - validSecCount
+        one:
+          literal: "1"
+        totWhenValid:
+          template: "{rawSecCount}"
+          whenVars:
+            - validSecCount
+        totalVal:
+          coalesceVars:
+            - totWhenValid
+            - one
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|unblock\.federalregister\.gov|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         preserveBodyLinksFromVar: bodyMd
         sections:
-          - { textVar: bodyMd }
+          - textVar: bodyMd
           - heading: Code Sections
             arrayPath: validSecs
             limit: 25
             itemVars:
-              h1: { paths: [ h ], steps: [ { op: plainField, maxChars: 200 } ] }
-              body: { paths: [ b ], steps: [ { op: plainField, maxChars: 600 } ] }
-              hFb: { template: "{body}", steps: [ { op: plainField, maxChars: 120 } ] }
-              heading: { coalesceVars: [ h1, hFb ] }
-              dash: { literal: "-" }
-              hClean: { template: "{heading}", steps: [ { op: plainField, maxChars: 220 } ] }
-              bClean: { template: "{body}", steps: [ { op: plainField, maxChars: 220 } ] }
-              hCell: { coalesceVars: [ hClean, dash ] }
-              bCell: { coalesceVars: [ bClean, dash ] }
+              h1:
+                paths:
+                  - h
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              body:
+                paths:
+                  - b
+                steps:
+                  - op: plainField
+                    maxChars: 600
+              hFb:
+                template: "{body}"
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              heading:
+                coalesceVars:
+                  - h1
+                  - hFb
+              dash:
+                literal: "-"
+              hClean:
+                template: "{heading}"
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              bClean:
+                template: "{body}"
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              hCell:
+                coalesceVars:
+                  - hClean
+                  - dash
+              bCell:
+                coalesceVars:
+                  - bClean
+                  - dash
             columns:
-              - { header: Section, template: "{hCell}" }
-              - { header: Excerpt, template: "{bCell}" }
+              - header: Section
+                template: "{hCell}"
+              - header: Excerpt
+                template: "{bCell}"
             recordFields:
               source: municode
               heading: "{heading}"
               excerpt: "{body}"
               url: "{requestUrl}"
-        recordFields: { source: municode, title: "{title}", url: "{requestUrl}" }
-        pagination: { totalVar: totalVal }
+        recordFields:
+          source: municode
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: totalVal

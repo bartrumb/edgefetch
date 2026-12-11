@@ -1,0 +1,191 @@
+[
+  {
+    "name": "valid-table-all-tables-rows",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": { "css": "table", "mode": "rows", "allTables": true, "maxRows": 50, "maxCols": 6 }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "valid-table-all-tables-kv-sliding-pairs",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "kv": { "css": "table", "mode": "kv", "allTables": true, "slidingPairs": true, "normalizeKeys": true }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "valid-fragment-table-kv-sliding-pairs",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "json",
+        "json": {
+          "htmlFragments": [
+            {
+              "path": "html",
+              "tables": {
+                "kv": { "css": "table", "mode": "kv", "allTables": true, "slidingPairs": true }
+              }
+            }
+          ]
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "valid-table-sliding-pairs-false-on-rows",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": { "css": "table.data", "mode": "rows", "allTables": false, "slidingPairs": false }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "invalid-table-sliding-pairs-without-kv-mode",
+    "valid": false,
+    "error": "slidingPairs requires mode \"kv\"",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": { "css": "table", "slidingPairs": true }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "invalid-table-sliding-pairs-on-rows-mode",
+    "valid": false,
+    "error": "slidingPairs requires mode \"kv\"",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": { "css": "table", "mode": "rows", "slidingPairs": true }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "invalid-fragment-table-sliding-pairs-without-kv",
+    "valid": false,
+    "error": "slidingPairs requires mode \"kv\"",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "json",
+        "json": {
+          "htmlFragments": [
+            {
+              "path": "html",
+              "tables": {
+                "grid": { "css": "table", "mode": "rows", "slidingPairs": true }
+              }
+            }
+          ]
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "invalid-table-mode-unknown",
+    "valid": false,
+    "error": "must be rows or kv",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": { "css": "table", "mode": "matrix" }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "invalid-table-max-rows-out-of-range",
+    "valid": false,
+    "error": "maxRows",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": { "css": "table", "allTables": true, "maxRows": 501 }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "invalid-table-css-too-long",
+    "valid": false,
+    "error": "css must be <= 256 bytes",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "tables": {
+            "grid": {
+              "css": "table.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "allTables": true
+            }
+          }
+        }
+      },
+      "vars": { "title": { "literal": "OK" } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  }
+]

@@ -3,7 +3,7 @@
 id: open-icecat
 name: Open Icecat Product Datasheets
 category: commerce-social
-description: "Extracts Open Icecat live API JSON product datasheets (strict 8/12/13/14-digit GTIN or Icecat ID validation) and Icecat HTML product pages while rejecting brand-restricted/missing error envelopes."
+description: Extracts Open Icecat live API JSON product datasheets (strict 8/12/13/14-digit GTIN or Icecat ID validation) and Icecat HTML product pages while rejecting brand-restricted/missing error envelopes.
 domains:
   - live.icecat.biz
   - data.icecat.biz
@@ -13,9 +13,8 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=8710103792772"
-  - "https://icecat.biz/en/p/saeco/ca6705-60/water-care-32928991.html"
-
+  - https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=8710103792772
+  - https://icecat.biz/en/p/saeco/ca6705-60/water-care-32928991.html
 routes:
   - match:
       hosts:
@@ -48,47 +47,94 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 4194304
-    # DSL v2 batch 17: pure data, byte-identical to the retired legacy/open_icecat_json formatter (goldens in
-    # testdata/dslv2_migrations/open-icecat.golden.json). GTINs are shape-checked only (8 or 12-14 digits), as legacy did.
     dslV2:
       dsl: 2
-      source: { kind: json }
+      source:
+        kind: json
       guard:
-        requireVars: [ title, statusOK ]
+        requireVars:
+          - title
+          - statusOK
         rejectStrictJsonError: true
         rejectWhen:
           - all:
-              - { field: ".", op: lenLte, num: 4 }
+              - field: .
+                op: lenLte
+                num: 4
               - any:
-                  - { field: message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                  - { field: message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS][sS] [dD][eE][nN][iI\x{130}][eE][dD]', fieldTypes: [ string, number, bool ] }
-                  - { field: detail, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                  - { field: detail, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS][sS] [dD][eE][nN][iI\x{130}][eE][dD]', fieldTypes: [ string, number, bool ] }
-                  - { field: Message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                  - { field: Message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS][sS] [dD][eE][nN][iI\x{130}][eE][dD]', fieldTypes: [ string, number, bool ] }
-          # `msg` must be blank or "OK" (trimmed, EqualFold); numbers and booleans always reject.
+                  - field: message
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                  - field: detail
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                  - field: Message
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
           - all:
-              - { field: msg, op: truthy, fieldTypes: [ string ] }
-              - { field: msg, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[oO][kK\x{212A}][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', not: true }
-          - { field: msg, op: lenGte, num: 0, fieldTypes: [ number, bool ] }
+              - field: msg
+                op: truthy
+                fieldTypes:
+                  - string
+              - field: msg
+                op: matches
+                value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*ok[\s\v\x{85}\x{A0}\p{Z}]*$
+                not: true
+          - field: msg
+            op: lenGte
+            num: 0
+            fieldTypes:
+              - number
+              - bool
       collections:
-        # FeaturesGroups[].Features[] rows with the parent group's name; a group whose Features is not an array is dropped.
         specRows:
           arrayPath: data.FeaturesGroups
           unnest:
-            - { childPath: Features, parentFields: { _feats: Features, _gname: FeatureGroup.Name.Value } }
-          filter: { all: [ { field: _feats, op: lenGte, num: 0, fieldTypes: [ array ] } ] }
+            - childPath: Features
+              parentFields:
+                _feats: Features
+                _gname: FeatureGroup.Name.Value
+          filter:
+            all:
+              - field: _feats
+                op: lenGte
+                num: 0
+                fieldTypes:
+                  - array
       vars:
-        # StatusCode parsed like legacy (`,` removed, trimmed, one leading `$` dropped): any non-zero number rejects.
         scRaw:
-          paths: [ StatusCode ]
-          pathTypes: [ string, number ]
+          paths:
+            - StatusCode
+          pathTypes:
+            - string
+            - number
           format: raw_scalar
           steps:
-            - { op: regex, mode: replace, pattern: ',', to: "" }
-            - { op: trim }
-            - { op: regex, mode: replace, pattern: '^\$', to: "" }
-            - { op: regex, mode: replace, pattern: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]', to: "x" }
+            - op: regex
+              mode: replace
+              pattern: ","
+              to: ""
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^\$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]
+              to: x
         statusOK:
           literal: "-"
           steps:
@@ -96,106 +142,460 @@ routes:
               when:
                 not: true
                 any:
-                  - { var: scRaw, op: gt, num: 0 }
-                  - { var: scRaw, op: lt, num: 0 }
-                  - { var: scRaw, op: matches, value: '^[+-]?(?i:nan|inf|infinity)$' }
+                  - var: scRaw
+                    op: gt
+                    num: 0
+                  - var: scRaw
+                    op: lt
+                    num: 0
+                  - var: scRaw
+                    op: matches
+                    value: ^[+-]?(?i:nan|inf|infinity)$
               then: "1"
               else: ""
-        icecatId: { paths: [ data.GeneralInfo.IcecatId ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
-        icecatCode: { coalesceVars: [ icecatId ], markdownFormatted: true, steps: [ { op: regex, mode: replace, pattern: '`', to: "'" }, { op: regex, mode: replace, pattern: '\|', to: "&#124;" } ] }
-        tTitle: { paths: [ data.GeneralInfo.Title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        tGen: { paths: [ data.GeneralInfo.TitleInfo.GeneratedIntTitle ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        tName: { paths: [ data.GeneralInfo.ProductName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        title: { coalesceVars: [ tTitle, tGen, tName ] }
-        bBrand: { paths: [ data.GeneralInfo.Brand ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
-        bInfo: { paths: [ data.GeneralInfo.BrandInfo.BrandName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
-        brand: { coalesceVars: [ bBrand, bInfo ] }
-        mpn: { paths: [ data.GeneralInfo.BrandPartCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
-        mpnCode: { coalesceVars: [ mpn ], markdownFormatted: true, steps: [ { op: regex, mode: replace, pattern: '`', to: "'" }, { op: regex, mode: replace, pattern: '\|', to: "&#124;" } ] }
-        category: { paths: [ data.GeneralInfo.Category.Name.Value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
-        releaseDate: { paths: [ data.GeneralInfo.ReleaseDate ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
-        # GTINs: the field (scalar or array), the route's `gtin` param, then the GTIN query param; each value is
-        # trimmed, must be digits / spaces / hyphens (at most 32), and its digits must be 8 or 12-14 long (shape only,
-        # no check digit). First spelling wins on repeats.
+        icecatId:
+          paths:
+            - data.GeneralInfo.IcecatId
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 32
+        icecatCode:
+          coalesceVars:
+            - icecatId
+          markdownFormatted: true
+          steps:
+            - op: regex
+              mode: replace
+              pattern: "`"
+              to: "'"
+            - op: regex
+              mode: replace
+              pattern: \|
+              to: "&#124;"
+        tTitle:
+          paths:
+            - data.GeneralInfo.Title
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        tGen:
+          paths:
+            - data.GeneralInfo.TitleInfo.GeneratedIntTitle
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        tName:
+          paths:
+            - data.GeneralInfo.ProductName
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - tTitle
+            - tGen
+            - tName
+        bBrand:
+          paths:
+            - data.GeneralInfo.Brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 140
+        bInfo:
+          paths:
+            - data.GeneralInfo.BrandInfo.BrandName
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 140
+        brand:
+          coalesceVars:
+            - bBrand
+            - bInfo
+        mpn:
+          paths:
+            - data.GeneralInfo.BrandPartCode
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 120
+        mpnCode:
+          coalesceVars:
+            - mpn
+          markdownFormatted: true
+          steps:
+            - op: regex
+              mode: replace
+              pattern: "`"
+              to: "'"
+            - op: regex
+              mode: replace
+              pattern: \|
+              to: "&#124;"
+        category:
+          paths:
+            - data.GeneralInfo.Category.Name.Value
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 120
+        releaseDate:
+          paths:
+            - data.GeneralInfo.ReleaseDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 32
         gtinField:
-          paths: [ data.GeneralInfo.GTIN ]
-          pathTypes: [ string, number, array ]
-          each: { coalesceVars: [ gEl ] }
+          paths:
+            - data.GeneralInfo.GTIN
+          pathTypes:
+            - string
+            - number
+            - array
+          each:
+            coalesceVars:
+              - gEl
           eachVars:
             gEl:
-              paths: [ _value ]
-              pathTypes: [ string, number, bool ]
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
               format: raw_scalar
               steps:
-                - { op: trim }
-                - { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }
-                - { op: regex, mode: replace, pattern: '[ -]', to: "" }
-                - { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" }
-          join: "\n"
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[0-9 -]{1,32}$
+                  else: ""
+                - op: regex
+                  mode: replace
+                  pattern: "[ -]"
+                  to: ""
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                  else: ""
+          join: |+
+            
         gtinParam:
           template: "{gtin}"
           steps:
-            - { op: trim }
-            - { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }
-            - { op: regex, mode: replace, pattern: '[ -]', to: "" }
-            - { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" }
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^[0-9 -]{1,32}$
+              else: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: when
+              when:
+                op: matches
+                value: ^(?:[0-9]{8}|[0-9]{12,14})$
+              else: ""
         gtinQuery:
-          queryParams: [ GTIN, gtin ]
+          queryParams:
+            - GTIN
+            - gtin
           steps:
-            - { op: trim }
-            - { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }
-            - { op: regex, mode: replace, pattern: '[ -]', to: "" }
-            - { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" }
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^[0-9 -]{1,32}$
+              else: ""
+            - op: regex
+              mode: replace
+              pattern: "[ -]"
+              to: ""
+            - op: when
+              when:
+                op: matches
+                value: ^(?:[0-9]{8}|[0-9]{12,14})$
+              else: ""
         gtins:
-          regexSplit: { template: "{gtinField}\n{gtinParam}\n{gtinQuery}", pattern: '\n', limit: 64 }
-          each: { paths: [ _value ] }
+          regexSplit:
+            template: |-
+              {gtinField}
+              {gtinParam}
+              {gtinQuery}
+            pattern: \n
+            limit: 64
+          each:
+            paths:
+              - _value
           dedupe: {}
-          join: "\n"
-        gtinFirst: { coalesceVars: [ gtins ], steps: [ { op: split, sep: "\n", index: 0 } ] }
-        gtinTicks: { coalesceVars: [ gtins ], markdownFormatted: true, steps: [ { op: regex, mode: replace, pattern: '\n', to: "`, `" } ] }
-        sShort: { paths: [ data.GeneralInfo.SummaryDescription.ShortSummaryDescription ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 600 } ] }
-        dShort: { paths: [ data.GeneralInfo.Description.ShortDesc ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 600 } ] }
-        shortDesc: { coalesceVars: [ sShort, dShort ] }
-        sLong: { paths: [ data.GeneralInfo.SummaryDescription.LongSummaryDescription ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 1600 } ] }
-        dLong: { paths: [ data.GeneralInfo.Description.LongDesc ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 1600 } ] }
-        longDesc: { coalesceVars: [ sLong, dLong, shortDesc ] }
-        descMeta: { coalesceVars: [ shortDesc ], sliceMax: 260 }
-        picUrl: { paths: [ data.GeneralInfo.ProductPicture.HighPic ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        descUrl: { paths: [ data.GeneralInfo.Description.URL ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        pdfUrl: { paths: [ data.GeneralInfo.Description.PDFURL ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          join: |+
+            
+        gtinFirst:
+          coalesceVars:
+            - gtins
+          steps:
+            - op: split
+              sep: |+
+                
+              index: 0
+        gtinTicks:
+          coalesceVars:
+            - gtins
+          markdownFormatted: true
+          steps:
+            - op: regex
+              mode: replace
+              pattern: \n
+              to: "`, `"
+        sShort:
+          paths:
+            - data.GeneralInfo.SummaryDescription.ShortSummaryDescription
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 600
+        dShort:
+          paths:
+            - data.GeneralInfo.Description.ShortDesc
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 600
+        shortDesc:
+          coalesceVars:
+            - sShort
+            - dShort
+        sLong:
+          paths:
+            - data.GeneralInfo.SummaryDescription.LongSummaryDescription
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 1600
+        dLong:
+          paths:
+            - data.GeneralInfo.Description.LongDesc
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 1600
+        longDesc:
+          coalesceVars:
+            - sLong
+            - dLong
+            - shortDesc
+        descMeta:
+          coalesceVars:
+            - shortDesc
+          sliceMax: 260
+        picUrl:
+          paths:
+            - data.GeneralInfo.ProductPicture.HighPic
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: resolveUrl
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
+        descUrl:
+          paths:
+            - data.GeneralInfo.Description.URL
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: resolveUrl
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
+        pdfUrl:
+          paths:
+            - data.GeneralInfo.Description.PDFURL
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: resolveUrl
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
       emit:
         titleTemplate: "{title}"
         descriptionVar: descMeta
         authorVar: brand
         publishedTimeVar: releaseDate
         bullets:
-          - { label: Icecat ID, template: "`{icecatCode}`", whenVar: icecatId }
-          - { label: GTIN, template: "`{gtinTicks}`", whenVar: gtins }
-          - { label: Brand, template: "{brand}", whenVar: brand }
-          - { label: Part Code (MPN), template: "`{mpnCode}`", whenVar: mpn }
-          - { label: Category, template: "{category}", whenVar: category }
-          - { label: Release Date, template: "{releaseDate}", whenVar: releaseDate }
+          - label: Icecat ID
+            template: "`{icecatCode}`"
+            whenVar: icecatId
+          - label: GTIN
+            template: "`{gtinTicks}`"
+            whenVar: gtins
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: Part Code (MPN)
+            template: "`{mpnCode}`"
+            whenVar: mpn
+          - label: Category
+            template: "{category}"
+            whenVar: category
+          - label: Release Date
+            template: "{releaseDate}"
+            whenVar: releaseDate
         sections:
-          - { heading: Summary, textVar: longDesc, whenVar: longDesc }
+          - heading: Summary
+            textVar: longDesc
+            whenVar: longDesc
           - heading: Specifications
             arrayPath: specRows
             limit: 25
             limitAfterRequire: true
             requireItemVar: ok
             itemVars:
-              gName: { paths: [ _gname ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
-              dash: { literal: "-" }
-              gCell: { coalesceVars: [ gName, dash ] }
-              fname: { paths: [ Feature.Name.Value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
-              fPres: { paths: [ PresentationValue ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
-              fRaw: { paths: [ Value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
-              fval: { coalesceVars: [ fPres, fRaw ] }
-              ok: { template: "{fname}", whenVars: [ fname, fval ] }
+              gName:
+                paths:
+                  - _gname
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              dash:
+                literal: "-"
+              gCell:
+                coalesceVars:
+                  - gName
+                  - dash
+              fname:
+                paths:
+                  - Feature.Name.Value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              fPres:
+                paths:
+                  - PresentationValue
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              fRaw:
+                paths:
+                  - Value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              fval:
+                coalesceVars:
+                  - fPres
+                  - fRaw
+              ok:
+                template: "{fname}"
+                whenVars:
+                  - fname
+                  - fval
             columns:
-              - { header: Group, template: "{gCell}" }
-              - { header: Feature, template: "{fname}" }
-              - { header: Value, template: "{fval}" }
-        linksVars: [ picUrl, descUrl, pdfUrl ]
+              - header: Group
+                template: "{gCell}"
+              - header: Feature
+                template: "{fname}"
+              - header: Value
+                template: "{fval}"
+        linksVars:
+          - picUrl
+          - descUrl
+          - pdfUrl
         recordFields:
           title: "{title}"
           icecatId: "{icecatId}"
@@ -215,4 +615,4 @@ htmlRoutes:
         - data.icecat.biz
       exactSegments: false
     uses: legacy/open_icecat_html
-    justification: "Validates GS1 GTIN-8/12/13/14 check digits and parses Icecat multi-group product spec sheets."
+    justification: Validates GS1 GTIN-8/12/13/14 check digits and parses Icecat multi-group product spec sheets.

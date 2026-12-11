@@ -1,0 +1,29 @@
+{
+  "adapterId": "jwplayer",
+  "mode": "html",
+  "inputUrl": "https://content.jwplatform.com/players/1b02B03R-demo.html",
+  "mockPayload": "<!doctype html><html><head><title>Live Encoding Pipeline Overview</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Live Encoding Pipeline Overview\",\"description\":\"Low-latency HLS segment packaging walkthrough.\",\"author\":{\"name\":\"JW Engineering\"},\"uploadDate\":\"2026-07-11T15:30:00Z\",\"duration\":\"PT4M10S\",\"contentUrl\":\"https://cdn.jwplayer.com/videos/1b02B03R.mp4\"}</script></head><body><h1>Live Encoding Pipeline Overview</h1></body></html>",
+  "expectTitleIncludes": "Live Encoding Pipeline Overview",
+  "expectMarkdownIncludes": [
+    "JW Engineering",
+    "PT4M10S",
+    "https://cdn.jwplayer.com/videos/1b02B03R.mp4"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

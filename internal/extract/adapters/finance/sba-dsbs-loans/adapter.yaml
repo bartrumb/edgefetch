@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: SBA DSBS & 7(a)/504 Loans (#300)
 id: sba-dsbs-loans
-name: "SBA DSBS & 7(a)/504 Loan Datasets (DKAN)"
+name: SBA DSBS & 7(a)/504 Loan Datasets (DKAN)
 category: finance
-description: "Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while rejecting empty React SPA shells on search.certifications.sba.gov."
+description: Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while rejecting empty React SPA shells on search.certifications.sba.gov.
 domains:
   - data.sba.gov
   - search.certifications.sba.gov
@@ -11,31 +11,82 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002"
-  - "https://data.sba.gov/dataset/sba-foia-quarterly-reports"
-
-# Was legacy/sba_dkan_json across both twin routes (DSL v2 batch 34).
+  - https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002
+  - https://data.sba.gov/dataset/sba-foia-quarterly-reports
 dsl: 2
 dslV2:
   defaults:
+    vars:
+      rawLen:
+        paths:
+          - results
+        steps:
+          - op: count
+      cntStr:
+        paths:
+          - count
+        pathTypes:
+          - string
+          - number
+        steps:
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: toInt
+            mode: truncate
+      maxCnt:
+        coalesceVars:
+          - cntStr
+        steps:
+          - op: math
+            fn: max
+            args:
+              - "{rawLen}"
+              - "{cntStr}"
+            decimals: 0
+      totalRows:
+        coalesceVars:
+          - maxCnt
+          - rawLen
     guard:
       rejectStrictJsonError: true
       rejectWhen:
         - all:
-            - { field: ".", op: lenLte, num: 3 }
+            - field: .
+              op: lenLte
+              num: 3
             - any:
-                - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
-                - { field: message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+                - field: message
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
   variants:
-    - when: { checkRootArray: true }
+    - when:
+        checkRootArray: true
       extract:
-        source: { kind: json, json: { wrapRootArrayAs: datasets } }
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: datasets
         emit:
-          titleTemplate: "SBA Open Data (DKAN) Catalog"
+          titleTemplate: SBA Open Data (DKAN) Catalog
           sections:
             - arrayPath: datasets
               limit: 25
@@ -44,56 +95,146 @@ dslV2:
               limitAfterRequire: true
               keepEmptyRecordFields: true
               itemVars:
-                ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-                mod: { paths: [ modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                hasItem: { coalesceVars: [ title, ident ] }
+                ident:
+                  paths:
+                    - identifier
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                mod:
+                  paths:
+                    - modified
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                hasItem:
+                  coalesceVars:
+                    - title
+                    - ident
               columns:
-                - { header: Identifier, template: "{ident}", code: true }
-                - { header: Title, template: "{title}" }
-                - { header: Modified, template: "{mod}" }
+                - header: Identifier
+                  template: "{ident}"
+                  code: true
+                - header: Title
+                  template: "{title}"
+                - header: Modified
+                  template: "{mod}"
               recordFields:
                 identifier: "{ident}"
                 title: "{title}"
                 modified: "{mod}"
           pagination:
             totalFromCollection: true
-
     - when:
         condition:
           all:
-            - { field: results, op: lenGte, num: 1, fieldTypes: [ array ] }
-            - { field: results.0, op: lenGte, num: 1, fieldTypes: [ object ] }
+            - field: results
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: results.0
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
           any:
-            - { field: results.0.ndc_description, op: exists }
-            - { field: results.0.nadac_per_unit, op: exists }
+            - field: results.0.ndc_description
+              op: exists
+            - field: results.0.nadac_per_unit
+              op: exists
       extract:
-        source: { kind: json }
-        vars:
-          rawLen: { paths: [ results ], steps: [ { op: count } ] }
-          cntStr: { paths: [ count ], pathTypes: [ string, number ], steps: [ { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate } ] }
-          maxCnt: { coalesceVars: [ cntStr ], steps: [ { op: math, fn: max, args: [ "{rawLen}", "{cntStr}" ], decimals: 0 } ] }
-          totalRows: { coalesceVars: [ maxCnt, rawLen ] }
+        source:
+          kind: json
         emit:
-          titleTemplate: "Medicaid NADAC Drug Pricing Query"
+          titleTemplate: Medicaid NADAC Drug Pricing Query
           bullets:
-            - { label: "Total Matching Rows", template: "{totalRows}" }
+            - label: Total Matching Rows
+              template: "{totalRows}"
           sections:
             - arrayPath: results
               limit: 25
               failIfEmptyRows: true
               itemVars:
-                ndcDesc: { paths: [ ndc_description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                ndc: { paths: [ ndc ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                nadacUnit: { paths: [ nadac_per_unit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                unit: { paths: [ pricing_unit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                effDate: { paths: [ effective_date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                ndcDesc:
+                  paths:
+                    - ndc_description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                ndc:
+                  paths:
+                    - ndc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                nadacUnit:
+                  paths:
+                    - nadac_per_unit
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                unit:
+                  paths:
+                    - pricing_unit
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                effDate:
+                  paths:
+                    - effective_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
               columns:
-                - { header: "NDC Description", template: "{ndcDesc}" }
-                - { header: NDC, template: "{ndc}" }
-                - { header: "NADAC / Unit", template: "{nadacUnit}" }
-                - { header: Unit, template: "{unit}" }
-                - { header: "Effective Date", template: "{effDate}" }
+                - header: NDC Description
+                  template: "{ndcDesc}"
+                - header: NDC
+                  template: "{ndc}"
+                - header: NADAC / Unit
+                  template: "{nadacUnit}"
+                - header: Unit
+                  template: "{unit}"
+                - header: Effective Date
+                  template: "{effDate}"
               recordFields:
                 ndc_description: "{ndcDesc}"
                 ndc: "{ndc}"
@@ -102,23 +243,27 @@ dslV2:
                 effective_date: "{effDate}"
           pagination:
             totalVar: totalRows
-
     - when:
         condition:
           all:
-            - { field: results, op: lenGte, num: 1, fieldTypes: [ array ] }
-            - { field: results.0, op: lenGte, num: 1, fieldTypes: [ object ] }
+            - field: results
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: results.0
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
       extract:
-        source: { kind: json }
-        vars:
-          rawLen: { paths: [ results ], steps: [ { op: count } ] }
-          cntStr: { paths: [ count ], pathTypes: [ string, number ], steps: [ { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate } ] }
-          maxCnt: { coalesceVars: [ cntStr ], steps: [ { op: math, fn: max, args: [ "{rawLen}", "{cntStr}" ], decimals: 0 } ] }
-          totalRows: { coalesceVars: [ maxCnt, rawLen ] }
+        source:
+          kind: json
         emit:
-          titleTemplate: "SBA Open Data (DKAN) — Datastore Query"
+          titleTemplate: SBA Open Data (DKAN) — Datastore Query
           bullets:
-            - { label: "Total Matching Rows", template: "{totalRows}" }
+            - label: Total Matching Rows
+              template: "{totalRows}"
           sections:
             - arrayPath: results
               limit: 25
@@ -134,24 +279,120 @@ dslV2:
                   keepEmpty: true
           pagination:
             totalVar: totalRows
-
-    - when: { hasAnyPath: [ title, identifier ] }
+    - when:
+        hasAnyPath:
+          - title
+          - identifier
       extract:
         guard:
-          requireVars: [ hasDs ]
-        source: { kind: json }
+          requireVars:
+            - hasDs
+        source:
+          kind: json
         vars:
-          title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
-          ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-          hasDs: { coalesceVars: [ title, ident ] }
-          desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1600 } ] }
-          descMeta: { coalesceVars: [ desc ], sliceMax: 500 }
-          modified: { paths: [ modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          hasPubObj: { lenOf: publisher, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          hasPubDataObj: { lenOf: publisher.data, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          pubFromData: { paths: [ publisher.data.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPubDataObj, op: exists } }, { op: plainField, maxChars: 120 } ] }
-          pubDirect: { paths: [ publisher.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPubObj, op: exists } }, { op: when, when: { var: hasPubDataObj, op: exists, not: true } }, { op: plainField, maxChars: 120 } ] }
-          pubName: { coalesceVars: [ pubFromData, pubDirect ] }
+          title:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+          ident:
+            paths:
+              - identifier
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          hasDs:
+            coalesceVars:
+              - title
+              - ident
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1600
+          descMeta:
+            coalesceVars:
+              - desc
+            sliceMax: 500
+          modified:
+            paths:
+              - modified
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          hasPubObj:
+            lenOf: publisher
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          hasPubDataObj:
+            lenOf: publisher.data
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          pubFromData:
+            paths:
+              - publisher.data.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubDataObj
+                  op: exists
+              - op: plainField
+                maxChars: 120
+          pubDirect:
+            paths:
+              - publisher.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubObj
+                  op: exists
+              - op: when
+                when:
+                  var: hasPubDataObj
+                  op: exists
+                  not: true
+              - op: plainField
+                maxChars: 120
+          pubName:
+            coalesceVars:
+              - pubFromData
+              - pubDirect
         emit:
           titleTemplate: "{title}"
           titleWhenVar: title
@@ -159,50 +400,122 @@ dslV2:
           descriptionVar: descMeta
           publishedTimeVar: modified
           bullets:
-            - { label: Identifier, template: "`{ident}`", whenVar: ident }
-            - { label: Publisher, template: "{pubName}", whenVar: pubName }
-            - { label: Modified, template: "{modified}", whenVar: modified }
+            - label: Identifier
+              template: "`{ident}`"
+              whenVar: ident
+            - label: Publisher
+              template: "{pubName}"
+              whenVar: pubName
+            - label: Modified
+              template: "{modified}"
+              whenVar: modified
           sections:
-            - { textVar: desc, whenVar: desc }
+            - textVar: desc
+              whenVar: desc
             - heading: Distributions
               arrayPath: distribution
               limit: 200
               requireItemVar: dl
-              collectLinkVars: [ dl ]
+              collectLinkVars:
+                - dl
               itemVars:
-                hasDataObj: { lenOf: data, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                hasDataObj:
+                  lenOf: data
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
                 dlData:
-                  paths: [ data.downloadURL, data.accessURL ]
-                  pathTypes: [ string ]
+                  paths:
+                    - data.downloadURL
+                    - data.accessURL
+                  pathTypes:
+                    - string
                   format: raw_scalar
-                  steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ]
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
                   requireHttps: true
                 dlOuter:
-                  paths: [ downloadURL, accessURL ]
-                  pathTypes: [ string ]
+                  paths:
+                    - downloadURL
+                    - accessURL
+                  pathTypes:
+                    - string
                   format: raw_scalar
-                  steps: [ { op: when, when: { var: hasDataObj, op: exists, not: true } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ]
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                        not: true
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
                   requireHttps: true
-                dl: { coalesceVars: [ dlData, dlOuter ] }
+                dl:
+                  coalesceVars:
+                    - dlData
+                    - dlOuter
                 fmData:
-                  paths: [ data.format, data.mediaType ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: plainField, maxChars: 40 } ]
+                  paths:
+                    - data.format
+                    - data.mediaType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 40
                 fmOuter:
-                  paths: [ format, mediaType ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: when, when: { var: hasDataObj, op: exists, not: true } }, { op: plainField, maxChars: 40 } ]
-                fm: { coalesceVars: [ fmData, fmOuter ], default: Data }
+                  paths:
+                    - format
+                    - mediaType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasDataObj
+                        op: exists
+                        not: true
+                    - op: plainField
+                      maxChars: 40
+                fm:
+                  coalesceVars:
+                    - fmData
+                    - fmOuter
+                  default: Data
               columns:
-                - { header: Format, template: "{fm}" }
-                - { header: URL, template: "[Download]({dl})" }
+                - header: Format
+                  template: "{fm}"
+                - header: URL
+                  template: "[Download]({dl})"
           recordFields:
             identifier: "{ident}"
             title: "{title}"
             modified: "{modified}"
             publisher: "{pubName}"
           keepEmptyRecordFields: true
-
 routes:
   - match:
       hosts:
@@ -213,7 +526,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - data.sba.gov
@@ -223,7 +535,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: sba-dsbs-loans
     match:
@@ -231,27 +542,80 @@ htmlRoutes:
     mode: dsl_v2
     dslV2:
       defaults:
-        source: { kind: html }
+        source:
+          kind: html
         vars:
-          h1: { cssText: [ "h1" ] }
-          ogTitle: { metaKeys: [ "og:title" ] }
-          docTitle: { cssText: [ "title" ] }
+          h1:
+            cssText:
+              - h1
+          ogTitle:
+            metaKeys:
+              - og:title
+          docTitle:
+            cssText:
+              - title
           title:
-            coalesceVars: [ h1, ogTitle, docTitle ]
-            steps: [ { op: trimSuffix, suffix: "| SBA open data" }, { op: trim } ]
-          desc: { metaKeys: [ "description" ] }
-          body: { cssHtmlToMd: [ "main", "article", "body" ] }
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
+            steps:
+              - op: trimSuffix
+                suffix: "| SBA open data"
+              - op: trim
+          desc:
+            metaKeys:
+              - description
+          body:
+            cssHtmlToMd:
+              - main
+              - article
+              - body
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           bullets:
-            - { label: Source, template: "U.S. Small Business Administration (SBA)" }
+            - label: Source
+              template: U.S. Small Business Administration (SBA)
           bodyVar: body
       variants:
-        - when: { cssExists: "h1, table" }
+        - when:
+            cssExists: h1, table
           extract:
             guard:
               rejectNegativeShell: true
-              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-              genericTitles: [ "search", "sba small business search", "sba open data" ]
-              requireVars: [ title, body ]
+              rejectAnyProbe:
+                - challenge-platform
+                - cf-turnstile
+                - you don't have permission to access
+                - cf-browser-verification
+                - cf_chl_opt
+                - attention required! | cloudflare
+                - errors.edgesuite.net
+                - <title>access denied</title>
+                - <title>403 forbidden</title>
+                - var dd=
+                - var dd =
+                - dd={'rt'
+                - captcha-delivery.com
+                - please enable js and disable any ad blocker
+                - cf-mitigated
+                - just a moment...
+                - error from cloudfront
+                - the request could not be satisfied
+                - <title>error 403</title>
+                - <title>not acceptable</title>
+                - window.kpsdk
+                - kp_uidz
+                - _incapsula_resource
+                - incapsula incident
+                - x-amzn-waf-action
+                - the requested url was rejected
+                - your support id is
+              genericTitles:
+                - search
+                - sba small business search
+                - sba open data
+              requireVars:
+                - title
+                - body

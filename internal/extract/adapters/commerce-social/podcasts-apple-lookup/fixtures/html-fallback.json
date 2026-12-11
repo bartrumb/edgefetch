@@ -1,0 +1,29 @@
+{
+  "adapterId": "podcasts-apple-lookup",
+  "mode": "html",
+  "inputUrl": "https://podcasts.apple.com/us/podcast/systems-weekly/id1200361736",
+  "mockPayload": "<!doctype html><html><head><title>Systems Weekly on Apple Podcasts</title><script id=\"schema:show\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"PodcastSeries\",\"name\":\"Systems Weekly\",\"description\":\"Deep dives into distributed storage, consensus, and compilers.\",\"author\":{\"name\":\"Systems Guild\"},\"genre\":\"Technology\",\"workExample\":[{\"@type\":\"PodcastEpisode\",\"name\":\"Ep 42: Deterministic Simulation\",\"datePublished\":\"2026-11-01\",\"url\":\"https://podcasts.apple.com/us/podcast/ep-42/id1200361736?i=10001\"},{\"@type\":\"PodcastEpisode\",\"name\":\"Ep 41: Bounded Parsers\",\"datePublished\":\"2026-10-25\",\"url\":\"https://podcasts.apple.com/us/podcast/ep-41/id1200361736?i=10000\"}]}</script><script id=\"serialized-server-data\" type=\"application/json\">{\"data\":[{\"feedUrl\":\"https://feeds.example.org/systems-weekly.xml\",\"artistName\":\"Systems Guild\"}]}</script></head><body><h1>Systems Weekly</h1></body></html>",
+  "expectTitleIncludes": "Systems Weekly",
+  "expectMarkdownIncludes": [
+    "Systems Guild",
+    "https://feeds.example.org/systems-weekly.xml",
+    "Ep 42: Deterministic Simulation"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -3,119 +3,346 @@
 id: google-places
 name: Google Places API (New)
 category: commerce-social
-description: "Extracts place details and text/nearby search results from the official Google Places API (New) with required X-Goog-Api-Key and X-Goog-FieldMask headers."
+description: Extracts place details and text/nearby search results from the official Google Places API (New) with required X-Goog-Api-Key and X-Goog-FieldMask headers.
 domains:
   - developers.google.com
 universalEngine: true
 auth_mode: key
 exampleUrls:
-  - "https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw"
-  - "https://places.googleapis.com/v1/places:searchText?textQuery=coffee"
-
-# Was legacy/google_places_json across both twin routes (DSL v2 batch 29 — adapter is now 100% pure-data).
+  - https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw
+  - https://places.googleapis.com/v1/places:searchText?textQuery=coffee
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-        - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
-        - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
+        - field: status
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+        - field: code
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:not_found|unauthorized)\s*$
         - any:
-            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)' }
-            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
-            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+            - field: title
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: (?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)
+            - field: title
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: (?i)(?:(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)|^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$)
         - all:
-            - { field: ".", fieldTypes: [ object ], op: lenLte, num: 3 }
+            - field: .
+              fieldTypes:
+                - object
+              op: lenLte
+              num: 3
             - any:
-                - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
-                - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
-                - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
-
+                - field: message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
+                - field: detail
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
+                - field: Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
   variants:
-    # 1. Text/Nearby Search (`places[]`)
     - when:
-        condition: { field: places, fieldTypes: [ array ], op: truthy }
+        condition:
+          field: places
+          fieldTypes:
+            - array
+          op: truthy
       extract:
         collections:
-          objs: { arrayPath: places }
+          objs:
+            arrayPath: places
         vars:
-          rawLen: { lenOf: places, pathTypes: [ array ] }
+          rawLen:
+            lenOf: places
+            pathTypes:
+              - array
         emit:
-          titleTemplate: "Google Places Search ({_returned} of {_total})"
+          titleTemplate: Google Places Search ({_returned} of {_total})
           sections:
             - arrayPath: objs
               limit: 25
               limitAfterRequire: true
               requireItemVar: rowOk
               failIfEmptyRows: true
-              collectLinkVars: [ bestUrl ]
+              collectLinkVars:
+                - bestUrl
               itemVars:
-                idDirect: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                idFromName:
-                  paths: [ name ]
-                  pathTypes: [ string, number, bool ]
+                idDirect:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 160 }
-                    - { op: when, when: { op: prefix, value: "places/" } }
-                    - { op: trimPrefix, prefix: "places/" }
-                pId: { coalesceVars: [ idDirect, idFromName ] }
-                dnTxt: { paths: [ displayName.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-                dnAddr: { paths: [ formattedAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-                pName0: { coalesceVars: [ dnTxt, dnAddr ] }
+                    - op: plainField
+                      maxChars: 120
+                idFromName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                    - op: when
+                      when:
+                        op: prefix
+                        value: places/
+                    - op: trimPrefix
+                      prefix: places/
+                pId:
+                  coalesceVars:
+                    - idDirect
+                    - idFromName
+                dnTxt:
+                  paths:
+                    - displayName.text
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                dnAddr:
+                  paths:
+                    - formattedAddress
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                pName0:
+                  coalesceVars:
+                    - dnTxt
+                    - dnAddr
                 pName:
-                  coalesceVars: [ pName0 ]
+                  coalesceVars:
+                    - pName0
+                  steps:
+                    - op: rejectNegativeTitle
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                        not: true
+                hasAddrKey:
+                  literal: "1"
                   steps:
                     - op: when
                       when:
-                        not: true
-                        any:
-                          - { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|access\s+restricted|unauthorized|attention\s+required|just\s+a\s+moment|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-                          - { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|under\s+maintenance|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
-                          - { op: matches, value: '(?i)^\s*(?:(?:(?:400|401|403|404|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
-                hasAddrKey:
-                  literal: "1"
-                  steps: [ { op: when, when: { field: formattedAddress, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 } } ]
+                        field: formattedAddress
+                        fieldTypes:
+                          - string
+                          - number
+                          - bool
+                          - array
+                          - object
+                        op: lenGte
+                        num: 0
                 hasRatKey:
                   literal: "1"
-                  steps: [ { op: when, when: { field: rating, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 } } ]
-                hasPlaceEvidence: { coalesceVars: [ pId, hasAddrKey, hasRatKey ] }
-                rowOk: { template: "1", whenVars: [ pName, hasPlaceEvidence ] }
-                pAddr: { paths: [ formattedAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 260 } ] }
-                pType: { paths: [ primaryType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                ph1: { paths: [ nationalPhoneNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                ph2: { paths: [ internationalPhoneNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                pPhone: { coalesceVars: [ ph1, ph2 ] }
+                  steps:
+                    - op: when
+                      when:
+                        field: rating
+                        fieldTypes:
+                          - string
+                          - number
+                          - bool
+                          - array
+                          - object
+                        op: lenGte
+                        num: 0
+                hasPlaceEvidence:
+                  coalesceVars:
+                    - pId
+                    - hasAddrKey
+                    - hasRatKey
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - pName
+                    - hasPlaceEvidence
+                pAddr:
+                  paths:
+                    - formattedAddress
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 260
+                pType:
+                  paths:
+                    - primaryType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                ph1:
+                  paths:
+                    - nationalPhoneNumber
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                ph2:
+                  paths:
+                    - internationalPhoneNumber
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                pPhone:
+                  coalesceVars:
+                    - ph1
+                    - ph2
                 pWeb:
-                  paths: [ websiteUri ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+                  paths:
+                    - websiteUri
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: ${1}/
                 pMaps:
-                  paths: [ googleMapsUri ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
-                bestUrl: { coalesceVars: [ pWeb, pMaps ] }
-                pStatus: { paths: [ businessStatus ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                pPriceLvl: { paths: [ priceLevel ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                  paths:
+                    - googleMapsUri
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: ${1}/
+                bestUrl:
+                  coalesceVars:
+                    - pWeb
+                    - pMaps
+                pStatus:
+                  paths:
+                    - businessStatus
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                pPriceLvl:
+                  paths:
+                    - priceLevel
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
                 pRating:
-                  paths: [ rating ]
-                  pathTypes: [ number, string ]
-                  steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 5 } ] } } ]
+                  paths:
+                    - rating
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: 0
+                          - op: lte
+                            num: 5
                 pRatingCell:
-                  coalesceVars: [ pRating ]
-                  steps: [ { op: formatNumber, number: { decimals: 1, thousandsSep: "" } } ]
+                  coalesceVars:
+                    - pRating
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 1
+                        thousandsSep: ""
                 pReviews:
-                  paths: [ userRatingCount ]
-                  pathTypes: [ number, string ]
-                  steps: [ { op: trim }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+                  paths:
+                    - userRatingCount
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                    - op: toInt
+                      mode: truncate
               columns:
-                - { header: Place, template: "{pName}" }
-                - { header: Type, template: "{pType}" }
-                - { header: Rating, template: "{pRatingCell}" }
-                - { header: Reviews, template: "{pReviews}" }
-                - { header: Address, template: "{pAddr}" }
-                - { header: URL, template: "{bestUrl}" }
+                - header: Place
+                  template: "{pName}"
+                - header: Type
+                  template: "{pType}"
+                - header: Rating
+                  template: "{pRatingCell}"
+                - header: Reviews
+                  template: "{pReviews}"
+                - header: Address
+                  template: "{pAddr}"
+                - header: URL
+                  template: "{bestUrl}"
               recordFields:
                 source: google-places
                 name: "{pName}"
@@ -130,107 +357,337 @@ dslV2:
                 businessStatus: "{pStatus}"
                 priceLevel: "{pPriceLvl}"
               recordTypes:
-                rating: { type: number }
-                userRatingCount: { type: int }
+                rating:
+                  type: number
+                userRatingCount:
+                  type: int
           pagination:
             totalVar: rawLen
             cursorMode: offset
-
-  # 2. Single Place Detail (`/v1/places/*`)
+        source:
+          kind: json
   fallback:
     guard:
       requireWhen:
-        - { field: places, fieldTypes: [ array ], not: true, op: truthy }
-      requireVars: [ pName, hasPlaceEvidence ]
+        - field: places
+          fieldTypes:
+            - array
+          not: true
+          op: truthy
+      requireVars:
+        - pName
+        - hasPlaceEvidence
     vars:
-      oneLit: { literal: "1" }
-      idDirect: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-      idFromName:
-        paths: [ name ]
-        pathTypes: [ string, number, bool ]
+      oneLit:
+        literal: "1"
+      idDirect:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, maxChars: 160 }
-          - { op: when, when: { op: prefix, value: "places/" } }
-          - { op: trimPrefix, prefix: "places/" }
-      pId: { coalesceVars: [ idDirect, idFromName ] }
-      pIdCode: { template: "`{pId}`", safeMarkdownTpl: true, whenVars: [ pId ], markdownFormatted: true }
-      dnTxt: { paths: [ displayName.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-      dnAddr: { paths: [ formattedAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-      pName0: { coalesceVars: [ dnTxt, dnAddr ] }
+          - op: plainField
+            maxChars: 120
+      idFromName:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+          - op: when
+            when:
+              op: prefix
+              value: places/
+          - op: trimPrefix
+            prefix: places/
+      pId:
+        coalesceVars:
+          - idDirect
+          - idFromName
+      pIdCode:
+        template: "`{pId}`"
+        safeMarkdownTpl: true
+        whenVars:
+          - pId
+        markdownFormatted: true
+      dnTxt:
+        paths:
+          - displayName.text
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 220
+      dnAddr:
+        paths:
+          - formattedAddress
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 220
+      pName0:
+        coalesceVars:
+          - dnTxt
+          - dnAddr
       pName:
-        coalesceVars: [ pName0 ]
+        coalesceVars:
+          - pName0
+        steps:
+          - op: rejectNegativeTitle
+          - op: when
+            when:
+              op: matches
+              value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+              not: true
+      hasAddrKey:
+        literal: "1"
         steps:
           - op: when
             when:
-              not: true
-              any:
-                - { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|access\s+restricted|unauthorized|attention\s+required|just\s+a\s+moment|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-                - { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|under\s+maintenance|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
-                - { op: matches, value: '(?i)^\s*(?:(?:(?:400|401|403|404|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
-      hasAddrKey:
-        literal: "1"
-        steps: [ { op: when, when: { field: formattedAddress, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 } } ]
+              field: formattedAddress
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              op: lenGte
+              num: 0
       hasRatKey:
         literal: "1"
-        steps: [ { op: when, when: { field: rating, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 } } ]
-      hasPlaceEvidence: { coalesceVars: [ pId, hasAddrKey, hasRatKey ] }
-      pAddr: { paths: [ formattedAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 260 } ] }
-      pType: { paths: [ primaryType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-      ph1: { paths: [ nationalPhoneNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-      ph2: { paths: [ internationalPhoneNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-      pPhone: { coalesceVars: [ ph1, ph2 ] }
+        steps:
+          - op: when
+            when:
+              field: rating
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              op: lenGte
+              num: 0
+      hasPlaceEvidence:
+        coalesceVars:
+          - pId
+          - hasAddrKey
+          - hasRatKey
+      pAddr:
+        paths:
+          - formattedAddress
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 260
+      pType:
+        paths:
+          - primaryType
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 80
+      ph1:
+        paths:
+          - nationalPhoneNumber
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 48
+      ph2:
+        paths:
+          - internationalPhoneNumber
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 48
+      pPhone:
+        coalesceVars:
+          - ph1
+          - ph2
       pWeb:
-        paths: [ websiteUri ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+        paths:
+          - websiteUri
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: ${1}/
       pMaps:
-        paths: [ googleMapsUri ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
-      bestUrl: { coalesceVars: [ pWeb, pMaps ] }
-      pStatus: { paths: [ businessStatus ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-      pPriceLvl: { paths: [ priceLevel ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+        paths:
+          - googleMapsUri
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: ${1}/
+      bestUrl:
+        coalesceVars:
+          - pWeb
+          - pMaps
+      pStatus:
+        paths:
+          - businessStatus
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 48
+      pPriceLvl:
+        paths:
+          - priceLevel
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 48
       pRating:
-        paths: [ rating ]
-        pathTypes: [ number, string ]
-        steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 5 } ] } } ]
+        paths:
+          - rating
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              all:
+                - op: gte
+                  num: 0
+                - op: lte
+                  num: 5
       pRatingFmt:
-        coalesceVars: [ pRating ]
-        steps: [ { op: formatNumber, number: { decimals: 1, thousandsSep: "" } } ]
+        coalesceVars:
+          - pRating
+        steps:
+          - op: formatNumber
+            number:
+              decimals: 1
+              thousandsSep: ""
       pReviews:
-        paths: [ userRatingCount ]
-        pathTypes: [ number, string ]
-        steps: [ { op: trim }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
-      ratBoth: { template: "{pRatingFmt} ({pReviews} ratings)", whenVars: [ pRatingFmt, pReviews ] }
-      ratLine: { coalesceVars: [ ratBoth, pRatingFmt ] }
-      hasHoursObj: { lenOf: regularOpeningHours, pathTypes: [ object ] }
+        paths:
+          - userRatingCount
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: gte
+              num: 0
+          - op: toInt
+            mode: truncate
+      ratBoth:
+        template: "{pRatingFmt} ({pReviews} ratings)"
+        whenVars:
+          - pRatingFmt
+          - pReviews
+      ratLine:
+        coalesceVars:
+          - ratBoth
+          - pRatingFmt
+      hasHoursObj:
+        lenOf: regularOpeningHours
+        pathTypes:
+          - object
       hoursLines:
-        paths: [ regularOpeningHours.weekdayDescriptions ]
-        pathTypes: [ array ]
+        paths:
+          - regularOpeningHours.weekdayDescriptions
+        pathTypes:
+          - array
         eachVars:
-          hTxt: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          hTxt:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
         each:
           template: "- {hTxt}"
-          whenVars: [ hTxt ]
-        join: "\n"
+          whenVars:
+            - hTxt
+        join: |+
+          
       hoursBlock:
-        template: "## Opening Hours\n\n{hoursLines}"
-        whenVars: [ hasHoursObj, hoursLines ]
+        template: |-
+          ## Opening Hours
+
+          {hoursLines}
+        whenVars:
+          - hasHoursObj
+          - hoursLines
         markdownFormatted: true
     emit:
       titleTemplate: "{pName}"
       bullets:
-        - { label: Place ID, template: "{pIdCode}", whenVar: pIdCode }
-        - { label: Type, template: "{pType}", whenVar: pType }
-        - { label: Rating, template: "{ratLine}", whenVar: ratLine }
-        - { label: Address, template: "{pAddr}", whenVar: pAddr }
-        - { label: Phone, template: "{pPhone}", whenVar: pPhone }
-        - { label: Website, template: "{pWeb}", whenVar: pWeb }
-        - { label: Status, template: "{pStatus}", whenVar: pStatus }
+        - label: Place ID
+          template: "{pIdCode}"
+          whenVar: pIdCode
+        - label: Type
+          template: "{pType}"
+          whenVar: pType
+        - label: Rating
+          template: "{ratLine}"
+          whenVar: ratLine
+        - label: Address
+          template: "{pAddr}"
+          whenVar: pAddr
+        - label: Phone
+          template: "{pPhone}"
+          whenVar: pPhone
+        - label: Website
+          template: "{pWeb}"
+          whenVar: pWeb
+        - label: Status
+          template: "{pStatus}"
+          whenVar: pStatus
       sections:
         - textVar: hoursBlock
           whenVar: hoursBlock
-      linksVars: [ bestUrl, pMaps ]
+      linksVars:
+        - bestUrl
+        - pMaps
       recordFields:
         source: google-places
         name: "{pName}"
@@ -245,12 +702,15 @@ dslV2:
         businessStatus: "{pStatus}"
         priceLevel: "{pPriceLvl}"
       recordTypes:
-        rating: { type: number }
-        userRatingCount: { type: int }
+        rating:
+          type: number
+        userRatingCount:
+          type: int
       pagination:
         totalVar: oneLit
         returnedVar: oneLit
-
+    source:
+      kind: json
 routes:
   - match:
       hosts:
@@ -272,12 +732,11 @@ routes:
       accept: application/json
       method: POST
       contentType: application/json
-      requestBody: "{\"textQuery\":\"{textQuery}\"}"
+      requestBody: '{"textQuery":"{textQuery}"}'
       headers:
-        X-Goog-FieldMask: "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.googleMapsUri,places.primaryType,places.businessStatus,places.priceLevel"
+        X-Goog-FieldMask: places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.googleMapsUri,places.primaryType,places.businessStatus,places.priceLevel
       maxBytes: 2097152
       auth_mode: key
-
   - match:
       hosts:
         - places.googleapis.com
@@ -287,6 +746,6 @@ routes:
       kind: json
       accept: application/json
       headers:
-        X-Goog-FieldMask: "id,displayName,formattedAddress,rating,userRatingCount,websiteUri,nationalPhoneNumber,googleMapsUri,primaryType,businessStatus,priceLevel,regularOpeningHours"
+        X-Goog-FieldMask: id,displayName,formattedAddress,rating,userRatingCount,websiteUri,nationalPhoneNumber,googleMapsUri,primaryType,businessStatus,priceLevel,regularOpeningHours
       maxBytes: 2097152
       auth_mode: key

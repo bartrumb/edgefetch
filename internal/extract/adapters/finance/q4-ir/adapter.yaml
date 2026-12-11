@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Q4 Inc. Investor Relations (#259)
 id: q4-ir
-name: "Q4 Inc. Investor Relations Portals"
+name: Q4 Inc. Investor Relations Portals
 category: finance
-description: "Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON endpoints plus HTML press release and event pages while rejecting Cloudflare challenges."
+description: Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON endpoints plus HTML press release and event pages while rejecting Cloudflare challenges.
 domains:
   - "*.q4web.com"
   - investors.braze.com
@@ -12,10 +12,9 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=0&pressReleaseDateFilter=3&pageSize=5&pageNumber=0"
-  - "https://investors.braze.com/feed/Event.svc/GetEventList?apiKey=BF185719B0464B3AB809D2E68A89D240&LanguageId=1&eventDateFilter=3&pageSize=5&pageNumber=0"
+  - https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=0&pressReleaseDateFilter=3&pageSize=5&pageNumber=0
+  - https://investors.braze.com/feed/Event.svc/GetEventList?apiKey=BF185719B0464B3AB809D2E68A89D240&LanguageId=1&eventDateFilter=3&pageSize=5&pageNumber=0
 dsl: 2
-
 routes:
   - match:
       pathPrefix: /feed/PressRelease.svc/
@@ -26,60 +25,82 @@ routes:
       accept: application/json
       maxBytes: 4194304
     dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+        emit:
+          titleTemplate: "{host} — Investor Relations Press Releases"
+          titleWhenVar: host
+          titleFallbackTemplate: Investor Relations Press Releases
       variants:
         - when:
             nonEmptyArray: GetPressReleaseListResult
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "{host} \u2014 Investor Relations Press Releases"
-              titleWhenVar: host
-              titleFallbackTemplate: "Investor Relations Press Releases"
               sections:
                 - arrayPath: GetPressReleaseListResult
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: title
-                  collectLinkVars: [ detailUrl, webcastUrl ]
-                  itemBlockTemplate: "### [{title}]({detailUrl})\n{metaBullet}\n{summary}"
+                  collectLinkVars:
+                    - detailUrl
+                    - webcastUrl
+                  itemBlockTemplate: |-
+                    ### [{title}]({detailUrl})
+                    {metaBullet}
+                    {summary}
                   itemVars:
                     title:
-                      paths: [ Headline, Title ]
+                      paths:
+                        - Headline
+                        - Title
                       sliceMax: 240
                       trim: true
                     dateStr:
-                      paths: [ PressReleaseDate, StartDate, Date ]
+                      paths:
+                        - PressReleaseDate
+                        - StartDate
+                        - Date
                       sliceMax: 64
                       trim: true
                     detailUrl:
-                      paths: [ LinkToDetailPage ]
+                      paths:
+                        - LinkToDetailPage
                       steps:
                         - op: resolveUrl
                     webcastUrl:
-                      paths: [ WebcastLink ]
+                      paths:
+                        - WebcastLink
                       steps:
                         - op: resolveUrl
                     summary:
-                      paths: [ ShortBody, Body ]
+                      paths:
+                        - ShortBody
+                        - Body
                       format: strip_tags
                       sliceMax: 360
                       trim: true
                     datePart:
                       template: "- Date: {dateStr}"
-                      whenVars: [ dateStr ]
+                      whenVars:
+                        - dateStr
                       markdownFormatted: true
                     webcastPart:
                       template: "- [Webcast]({webcastUrl})"
-                      whenVars: [ webcastUrl ]
+                      whenVars:
+                        - webcastUrl
                       safeMarkdownTpl: true
                     dateOrWebcast:
-                      coalesceVars: [ datePart, webcastPart ]
+                      coalesceVars:
+                        - datePart
+                        - webcastPart
                     metaBullet:
                       template: "- Date: {dateStr} | [Webcast]({webcastUrl})"
-                      whenVars: [ dateStr, webcastUrl ]
+                      whenVars:
+                        - dateStr
+                        - webcastUrl
                       safeMarkdownTpl: true
                       fallbackVar: dateOrWebcast
                   recordFields:
@@ -90,60 +111,74 @@ routes:
                     url: "{detailUrl}"
                     webcastUrl: "{webcastUrl}"
                     summary: "{summary}"
-
         - when:
             nonEmptyArray: GetNewsReleaseListResult
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "{host} \u2014 Investor Relations Press Releases"
-              titleWhenVar: host
-              titleFallbackTemplate: "Investor Relations Press Releases"
               sections:
                 - arrayPath: GetNewsReleaseListResult
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: title
-                  collectLinkVars: [ detailUrl, webcastUrl ]
-                  itemBlockTemplate: "### [{title}]({detailUrl})\n{metaBullet}\n{summary}"
+                  collectLinkVars:
+                    - detailUrl
+                    - webcastUrl
+                  itemBlockTemplate: |-
+                    ### [{title}]({detailUrl})
+                    {metaBullet}
+                    {summary}
                   itemVars:
                     title:
-                      paths: [ Headline, Title ]
+                      paths:
+                        - Headline
+                        - Title
                       sliceMax: 240
                       trim: true
                     dateStr:
-                      paths: [ PressReleaseDate, StartDate, Date ]
+                      paths:
+                        - PressReleaseDate
+                        - StartDate
+                        - Date
                       sliceMax: 64
                       trim: true
                     detailUrl:
-                      paths: [ LinkToDetailPage ]
+                      paths:
+                        - LinkToDetailPage
                       steps:
                         - op: resolveUrl
                     webcastUrl:
-                      paths: [ WebcastLink ]
+                      paths:
+                        - WebcastLink
                       steps:
                         - op: resolveUrl
                     summary:
-                      paths: [ ShortBody, Body ]
+                      paths:
+                        - ShortBody
+                        - Body
                       format: strip_tags
                       sliceMax: 360
                       trim: true
                     datePart:
                       template: "- Date: {dateStr}"
-                      whenVars: [ dateStr ]
+                      whenVars:
+                        - dateStr
                       markdownFormatted: true
                     webcastPart:
                       template: "- [Webcast]({webcastUrl})"
-                      whenVars: [ webcastUrl ]
+                      whenVars:
+                        - webcastUrl
                       safeMarkdownTpl: true
                     dateOrWebcast:
-                      coalesceVars: [ datePart, webcastPart ]
+                      coalesceVars:
+                        - datePart
+                        - webcastPart
                     metaBullet:
                       template: "- Date: {dateStr} | [Webcast]({webcastUrl})"
-                      whenVars: [ dateStr, webcastUrl ]
+                      whenVars:
+                        - dateStr
+                        - webcastUrl
                       safeMarkdownTpl: true
                       fallbackVar: dateOrWebcast
                   recordFields:
@@ -154,59 +189,73 @@ routes:
                     url: "{detailUrl}"
                     webcastUrl: "{webcastUrl}"
                     summary: "{summary}"
-
         - when:
             hasPath: GetPressReleaseDetailResult
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "{host} \u2014 Investor Relations Press Releases"
-              titleWhenVar: host
-              titleFallbackTemplate: "Investor Relations Press Releases"
               sections:
                 - singleObjectPath: GetPressReleaseDetailResult
                   failIfEmptyRows: true
                   requireItemVar: title
-                  collectLinkVars: [ detailUrl, webcastUrl ]
-                  itemBlockTemplate: "### [{title}]({detailUrl})\n{metaBullet}\n{summary}"
+                  collectLinkVars:
+                    - detailUrl
+                    - webcastUrl
+                  itemBlockTemplate: |-
+                    ### [{title}]({detailUrl})
+                    {metaBullet}
+                    {summary}
                   itemVars:
                     title:
-                      paths: [ Headline, Title ]
+                      paths:
+                        - Headline
+                        - Title
                       sliceMax: 240
                       trim: true
                     dateStr:
-                      paths: [ PressReleaseDate, StartDate, Date ]
+                      paths:
+                        - PressReleaseDate
+                        - StartDate
+                        - Date
                       sliceMax: 64
                       trim: true
                     detailUrl:
-                      paths: [ LinkToDetailPage ]
+                      paths:
+                        - LinkToDetailPage
                       steps:
                         - op: resolveUrl
                     webcastUrl:
-                      paths: [ WebcastLink ]
+                      paths:
+                        - WebcastLink
                       steps:
                         - op: resolveUrl
                     summary:
-                      paths: [ ShortBody, Body ]
+                      paths:
+                        - ShortBody
+                        - Body
                       format: strip_tags
                       sliceMax: 360
                       trim: true
                     datePart:
                       template: "- Date: {dateStr}"
-                      whenVars: [ dateStr ]
+                      whenVars:
+                        - dateStr
                       markdownFormatted: true
                     webcastPart:
                       template: "- [Webcast]({webcastUrl})"
-                      whenVars: [ webcastUrl ]
+                      whenVars:
+                        - webcastUrl
                       safeMarkdownTpl: true
                     dateOrWebcast:
-                      coalesceVars: [ datePart, webcastPart ]
+                      coalesceVars:
+                        - datePart
+                        - webcastPart
                     metaBullet:
                       template: "- Date: {dateStr} | [Webcast]({webcastUrl})"
-                      whenVars: [ dateStr, webcastUrl ]
+                      whenVars:
+                        - dateStr
+                        - webcastUrl
                       safeMarkdownTpl: true
                       fallbackVar: dateOrWebcast
                   recordFields:
@@ -217,7 +266,6 @@ routes:
                     url: "{detailUrl}"
                     webcastUrl: "{webcastUrl}"
                     summary: "{summary}"
-
   - match:
       pathPrefix: /feed/Event.svc/
       exactSegments: false
@@ -227,60 +275,82 @@ routes:
       accept: application/json
       maxBytes: 4194304
     dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+        emit:
+          titleTemplate: "{host} — Investor Relations Events"
+          titleWhenVar: host
+          titleFallbackTemplate: Investor Relations Events
       variants:
         - when:
             nonEmptyArray: GetEventListResult
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "{host} \u2014 Investor Relations Events"
-              titleWhenVar: host
-              titleFallbackTemplate: "Investor Relations Events"
               sections:
                 - arrayPath: GetEventListResult
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: title
-                  collectLinkVars: [ detailUrl, webcastUrl ]
-                  itemBlockTemplate: "### [{title}]({detailUrl})\n{metaBullet}\n{summary}"
+                  collectLinkVars:
+                    - detailUrl
+                    - webcastUrl
+                  itemBlockTemplate: |-
+                    ### [{title}]({detailUrl})
+                    {metaBullet}
+                    {summary}
                   itemVars:
                     title:
-                      paths: [ Headline, Title ]
+                      paths:
+                        - Headline
+                        - Title
                       sliceMax: 240
                       trim: true
                     dateStr:
-                      paths: [ PressReleaseDate, StartDate, Date ]
+                      paths:
+                        - PressReleaseDate
+                        - StartDate
+                        - Date
                       sliceMax: 64
                       trim: true
                     detailUrl:
-                      paths: [ LinkToDetailPage ]
+                      paths:
+                        - LinkToDetailPage
                       steps:
                         - op: resolveUrl
                     webcastUrl:
-                      paths: [ WebcastLink ]
+                      paths:
+                        - WebcastLink
                       steps:
                         - op: resolveUrl
                     summary:
-                      paths: [ ShortBody, Body ]
+                      paths:
+                        - ShortBody
+                        - Body
                       format: strip_tags
                       sliceMax: 360
                       trim: true
                     datePart:
                       template: "- Date: {dateStr}"
-                      whenVars: [ dateStr ]
+                      whenVars:
+                        - dateStr
                       markdownFormatted: true
                     webcastPart:
                       template: "- [Webcast]({webcastUrl})"
-                      whenVars: [ webcastUrl ]
+                      whenVars:
+                        - webcastUrl
                       safeMarkdownTpl: true
                     dateOrWebcast:
-                      coalesceVars: [ datePart, webcastPart ]
+                      coalesceVars:
+                        - datePart
+                        - webcastPart
                     metaBullet:
                       template: "- Date: {dateStr} | [Webcast]({webcastUrl})"
-                      whenVars: [ dateStr, webcastUrl ]
+                      whenVars:
+                        - dateStr
+                        - webcastUrl
                       safeMarkdownTpl: true
                       fallbackVar: dateOrWebcast
                   recordFields:
@@ -291,59 +361,73 @@ routes:
                     url: "{detailUrl}"
                     webcastUrl: "{webcastUrl}"
                     summary: "{summary}"
-
         - when:
             hasPath: GetEventDetailResult
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "{host} \u2014 Investor Relations Events"
-              titleWhenVar: host
-              titleFallbackTemplate: "Investor Relations Events"
               sections:
                 - singleObjectPath: GetEventDetailResult
                   failIfEmptyRows: true
                   requireItemVar: title
-                  collectLinkVars: [ detailUrl, webcastUrl ]
-                  itemBlockTemplate: "### [{title}]({detailUrl})\n{metaBullet}\n{summary}"
+                  collectLinkVars:
+                    - detailUrl
+                    - webcastUrl
+                  itemBlockTemplate: |-
+                    ### [{title}]({detailUrl})
+                    {metaBullet}
+                    {summary}
                   itemVars:
                     title:
-                      paths: [ Headline, Title ]
+                      paths:
+                        - Headline
+                        - Title
                       sliceMax: 240
                       trim: true
                     dateStr:
-                      paths: [ PressReleaseDate, StartDate, Date ]
+                      paths:
+                        - PressReleaseDate
+                        - StartDate
+                        - Date
                       sliceMax: 64
                       trim: true
                     detailUrl:
-                      paths: [ LinkToDetailPage ]
+                      paths:
+                        - LinkToDetailPage
                       steps:
                         - op: resolveUrl
                     webcastUrl:
-                      paths: [ WebcastLink ]
+                      paths:
+                        - WebcastLink
                       steps:
                         - op: resolveUrl
                     summary:
-                      paths: [ ShortBody, Body ]
+                      paths:
+                        - ShortBody
+                        - Body
                       format: strip_tags
                       sliceMax: 360
                       trim: true
                     datePart:
                       template: "- Date: {dateStr}"
-                      whenVars: [ dateStr ]
+                      whenVars:
+                        - dateStr
                       markdownFormatted: true
                     webcastPart:
                       template: "- [Webcast]({webcastUrl})"
-                      whenVars: [ webcastUrl ]
+                      whenVars:
+                        - webcastUrl
                       safeMarkdownTpl: true
                     dateOrWebcast:
-                      coalesceVars: [ datePart, webcastPart ]
+                      coalesceVars:
+                        - datePart
+                        - webcastPart
                     metaBullet:
                       template: "- Date: {dateStr} | [Webcast]({webcastUrl})"
-                      whenVars: [ dateStr, webcastUrl ]
+                      whenVars:
+                        - dateStr
+                        - webcastUrl
                       safeMarkdownTpl: true
                       fallbackVar: dateOrWebcast
                   recordFields:
@@ -354,10 +438,9 @@ routes:
                     url: "{detailUrl}"
                     webcastUrl: "{webcastUrl}"
                     summary: "{summary}"
-
 htmlRoutes:
   - id: q4-ir
     match:
       exactSegments: false
     uses: legacy/q4_ir_html
-    justification: "Probes Q4 portal DOM markers, JSON-LD NewsArticle/Event graphs, and Q4 module cards with date regex fallback."
+    justification: Probes Q4 portal DOM markers, JSON-LD NewsArticle/Event graphs, and Q4 module cards with date regex fallback.

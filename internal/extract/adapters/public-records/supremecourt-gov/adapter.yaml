@@ -3,7 +3,7 @@
 id: supremecourt-gov
 name: U.S. Supreme Court Opinions, Dockets & Orders
 category: public-records
-description: "Robots-enforced HTML adapter for Supreme Court slip opinions, public docket files, and orders of the Court."
+description: Robots-enforced HTML adapter for Supreme Court slip opinions, public docket files, and orders of the Court.
 domains:
   - supremecourt.gov
   - www.supremecourt.gov
@@ -11,10 +11,9 @@ auth_mode: html
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://www.supremecourt.gov/opinions/slipopinion/24"
-  - "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html"
-  - "https://www.supremecourt.gov/orders/ordersofthecourt/24"
-
+  - https://www.supremecourt.gov/opinions/slipopinion/24
+  - https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html
+  - https://www.supremecourt.gov/orders/ordersofthecourt/24
 htmlRoutes:
   - id: supremecourt-gov
     match:
@@ -25,115 +24,424 @@ htmlRoutes:
     mode: dsl_v2
     dslV2:
       defaults:
-        source: { kind: html }
-        emit: { titleTemplate: "{title}" }
         vars:
-          hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-          hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<ui-view></ui-view>)" } }
-          noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-          bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-          spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-          docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-          docTitleChk: { template: "ok\n{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-          urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|unblock\\.federalregister\\.gov|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
-          dash: { literal: "-" }
-          one: { literal: "1" }
+          hasReal:
+            regexExtract:
+              source: raw
+              pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+          hasSpa:
+            regexExtract:
+              source: raw
+              pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<ui-view></ui-view>)
+          noSpa:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpa
+                  op: equals
+                  value: ""
+                else: ""
+          bodyBig:
+            regexExtract:
+              source: probe
+              pattern: (?s)^(.*)
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 4096
+                then: "1"
+                else: ""
+          spaOk:
+            coalesceVars:
+              - hasReal
+              - noSpa
+              - bodyBig
+          docTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 240
+          docTitleChk:
+            template: |-
+              ok
+              {docTitle}
+            steps:
+              - op: rejectNegativeTitle
+          urlChk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)/404|/not-found|/maintenance|error=true|unblock\.federalregister\.gov|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                  not: true
+                else: ""
+          dash:
+            literal: "-"
+          one:
+            literal: "1"
+          tH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 200
+          title:
+            coalesceVars:
+              - tH3
+              - tH1
+              - tDoc
+          titleChk:
+            template: "{title}"
+            steps:
+              - op: rejectNegativeTitle
+          tH3:
+            cssText:
+              - "#pagetitle h3"
+            steps:
+              - op: plainField
+                maxChars: 200
+          tDoc:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 200
+        guard:
+          rejectAnyProbe:
+            - cf-browser-verification
+            - _cf_chl_opt
+            - cf_chl_opt
+            - attention required! | cloudflare
+            - errors.edgesuite.net
+            - <title>access denied</title>
+            - <title>403 forbidden</title>
+            - you don't have permission to access
+            - challenge-platform
+            - cf-turnstile
+            - just a moment...
+            - the request could not be satisfied
+            - generated by cloudfront
+            - aws-waf-captcha
+            - awswaf
+          requireVars:
+            - title
+            - titleChk
+            - docTitleChk
+            - urlChk
+            - spaOk
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
       variants:
-        # 1. Docket page: table#docketinfo / #proceedings / meta[name=CaseNumber]
-        - when: { cssExists: "table#docketinfo, #proceedings, meta[name='CaseNumber'], meta[name=\"CaseNumber\"]" }
+        - when:
+            cssExists: "table#docketinfo, #proceedings, meta[name='CaseNumber'], meta[name=\"CaseNumber\"]"
           extract:
             source:
               kind: html
               html:
-                tables: { dinfo: { css: "table#docketinfo", hasHeader: false, maxRows: 40, maxCols: 4 } }
+                tables:
+                  dinfo:
+                    css: table#docketinfo
+                    hasHeader: false
+                    maxRows: 40
+                    maxCols: 4
                 selectAll:
                   procs:
                     css: "#proceedings table.ProceedingItem"
                     maxItems: 120
                     keepEmpty: true
                     fields:
-                      pDate: { cssText: [ ".ProceedingDate" ] }
-                      rowText: { cssText: [ "tr td + td, tr th + td" ] }
-                      fullText: { cssText: [ ":scope" ] }
-                      anchors: { cssAllAttr: { selector: "a.documentanchor", attr: href, limit: 4 } }
+                      pDate:
+                        cssText:
+                          - .ProceedingDate
+                      rowText:
+                        cssText:
+                          - tr td + td, tr th + td
+                      fullText:
+                        cssText:
+                          - :scope
+                      anchors:
+                        cssAllAttr:
+                          selector: a.documentanchor
+                          attr: href
+                          limit: 4
             guard:
-              rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-              requireVars: [ title, titleChk, docTitleChk, urlChk, spaOk, docketContent ]
+              requireVars:
+                - title
+                - titleChk
+                - docTitleChk
+                - urlChk
+                - spaOk
+                - docketContent
             collections:
-              dinfoRows: { arrayPath: dinfo, filter: { all: [ { field: col0, op: matches, value: "\\S" }, { field: col1, op: matches, value: "\\S" } ] } }
+              dinfoRows:
+                arrayPath: dinfo
+                filter:
+                  all:
+                    - field: col0
+                      op: matches
+                      value: \S
+                    - field: col1
+                      op: matches
+                      value: \S
             vars:
-              caseNum: { metaKeys: [ "CaseNumber" ], steps: [ { op: plainField, maxChars: 64 } ] }
-              term: { metaKeys: [ "Term" ], steps: [ { op: plainField, maxChars: 32 } ] }
-              caseType: { metaKeys: [ "CaseType" ], steps: [ { op: plainField, maxChars: 64 } ] }
-              petitioner: { metaKeys: [ "Petitioner" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              respondent: { metaKeys: [ "Respondent" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              docketed: { metaKeys: [ "Docketed" ], steps: [ { op: plainField, maxChars: 64 } ] }
-              tVs: { template: "{petitioner} v. {respondent}", whenVars: [ petitioner, respondent ] }
-              tClass: { cssText: [ ".title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-              tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
-              title: { coalesceVars: [ tVs, tClass, tH1, docTitle ] }
-              titleChk: { template: "{title}", steps: [ { op: rejectNegativeTitle } ] }
-              bCase: { template: "**Docket Number**: `{caseNum}`", whenVars: [ caseNum ], safeMarkdownTpl: true, markdownFormatted: true }
-              bTerm: { template: "**Term**: {term}", whenVars: [ term ], markdownFormatted: true }
-              bType: { template: "**Case Type**: {caseType}", whenVars: [ caseType ], markdownFormatted: true }
-              bDock: { template: "**Docketed**: {docketed}", whenVars: [ docketed ], markdownFormatted: true }
-              bPet: { template: "**Petitioner**: {petitioner}", whenVars: [ petitioner ], markdownFormatted: true }
-              bResp: { template: "**Respondent**: {respondent}", whenVars: [ respondent ], markdownFormatted: true }
+              caseNum:
+                metaKeys:
+                  - CaseNumber
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              term:
+                metaKeys:
+                  - Term
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              caseType:
+                metaKeys:
+                  - CaseType
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              petitioner:
+                metaKeys:
+                  - Petitioner
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              respondent:
+                metaKeys:
+                  - Respondent
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              docketed:
+                metaKeys:
+                  - Docketed
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              tVs:
+                template: "{petitioner} v. {respondent}"
+                whenVars:
+                  - petitioner
+                  - respondent
+              tClass:
+                cssText:
+                  - .title
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              tH1:
+                cssText:
+                  - h1
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              title:
+                coalesceVars:
+                  - tVs
+                  - tClass
+                  - tH1
+                  - docTitle
+              bCase:
+                template: "**Docket Number**: `{caseNum}`"
+                whenVars:
+                  - caseNum
+                safeMarkdownTpl: true
+                markdownFormatted: true
+              bTerm:
+                template: "**Term**: {term}"
+                whenVars:
+                  - term
+                markdownFormatted: true
+              bType:
+                template: "**Case Type**: {caseType}"
+                whenVars:
+                  - caseType
+                markdownFormatted: true
+              bDock:
+                template: "**Docketed**: {docketed}"
+                whenVars:
+                  - docketed
+                markdownFormatted: true
+              bPet:
+                template: "**Petitioner**: {petitioner}"
+                whenVars:
+                  - petitioner
+                markdownFormatted: true
+              bResp:
+                template: "**Respondent**: {respondent}"
+                whenVars:
+                  - respondent
+                markdownFormatted: true
               dinfoLines:
-                paths: [ dinfoRows ]
+                paths:
+                  - dinfoRows
                 eachVars:
-                  k: { paths: [ col0 ], steps: [ { op: regex, mode: replace, pattern: ":$", to: "" }, { op: plainField, maxChars: 80 } ] }
-                  v: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 300 } ], markdownFormatted: true }
-                each: { template: "**{k}**: {v}", whenVars: [ k, v ], safeMarkdownTpl: true }
-                join: "\n"
+                  k:
+                    paths:
+                      - col0
+                    steps:
+                      - op: regex
+                        mode: replace
+                        pattern: :$
+                        to: ""
+                      - op: plainField
+                        maxChars: 80
+                  v:
+                    paths:
+                      - col1
+                    steps:
+                      - op: plainField
+                        maxChars: 300
+                    markdownFormatted: true
+                each:
+                  template: "**{k}**: {v}"
+                  whenVars:
+                    - k
+                    - v
+                  safeMarkdownTpl: true
+                join: |+
+                  
                 markdownFormatted: true
               allBulletLines:
-                template: "{bCase}\n{bTerm}\n{bType}\n{bDock}\n{bPet}\n{bResp}\n{dinfoLines}"
+                template: |-
+                  {bCase}
+                  {bTerm}
+                  {bType}
+                  {bDock}
+                  {bPet}
+                  {bResp}
+                  {dinfoLines}
                 markdownFormatted: true
                 steps:
-                  - { op: regex, mode: replace, pattern: "(?:^\\n+|\\n+$)", to: "" }
-                  - { op: regex, mode: replace, pattern: "\\n{2,}", to: "\n" }
-                  - { op: split, sep: "\n", limit: 20 }
-                  - { op: join, sep: "\n- " }
-              procCount: { lenOf: procs, steps: [ { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-              docketContent: { coalesceVars: [ allBulletLines, procCount ] }
-              totalVal: { coalesceVars: [ procCount, one ] }
-              procAllLinks:
-                paths: [ procs ]
-                each:
-                  paths: [ anchors ]
-                  each: { paths: [ _value ], steps: [ { op: resolveUrl } ] }
-                  join: "\n"
-                join: "\n"
+                  - op: regex
+                    mode: replace
+                    pattern: (?:^\n+|\n+$)
+                    to: ""
+                  - op: regex
+                    mode: replace
+                    pattern: \n{2,}
+                    to: |+
+                      
+                  - op: split
+                    sep: |+
+                      
+                    limit: 20
+                  - op: join
+                    sep: |-
+                      
+                      - 
+              procCount:
+                lenOf: procs
                 steps:
-                  - { op: split, sep: "\n", limit: 25 }
-                  - { op: join, sep: "\n" }
+                  - op: regex
+                    mode: replace
+                    pattern: ^0$
+                    to: ""
+              docketContent:
+                coalesceVars:
+                  - allBulletLines
+                  - procCount
+              totalVal:
+                coalesceVars:
+                  - procCount
+                  - one
+              procAllLinks:
+                paths:
+                  - procs
+                each:
+                  paths:
+                    - anchors
+                  each:
+                    paths:
+                      - _value
+                    steps:
+                      - op: resolveUrl
+                  join: |+
+                    
+                join: |+
+                  
+                steps:
+                  - op: split
+                    sep: |+
+                      
+                    limit: 25
+                  - op: join
+                    sep: |+
+                      
             emit:
-              titleTemplate: "{title}"
               bullets:
-                - { template: "{allBulletLines}", whenVar: allBulletLines }
+                - template: "{allBulletLines}"
+                  whenVar: allBulletLines
               sections:
                 - heading: Proceedings
                   arrayPath: procs
                   limit: 25
                   keepEmptyRecordFields: true
                   itemVars:
-                    pDate: { paths: [ pDate ], steps: [ { op: plainField, maxChars: 40 } ] }
-                    rTxt: { paths: [ rowText ], steps: [ { op: plainField, maxChars: 400 } ] }
-                    fTxt: { paths: [ fullText ], steps: [ { op: plainField, maxChars: 400 } ] }
-                    pText: { coalesceVars: [ rTxt, fTxt ] }
+                    pDate:
+                      paths:
+                        - pDate
+                      steps:
+                        - op: plainField
+                          maxChars: 40
+                    rTxt:
+                      paths:
+                        - rowText
+                      steps:
+                        - op: plainField
+                          maxChars: 400
+                    fTxt:
+                      paths:
+                        - fullText
+                      steps:
+                        - op: plainField
+                          maxChars: 400
+                    pText:
+                      coalesceVars:
+                        - rTxt
+                        - fTxt
                     docUrl:
-                      paths: [ anchors ]
+                      paths:
+                        - anchors
                       limit: 1
                       join: ""
-                      each: { paths: [ _value ], steps: [ { op: resolveUrl } ] }
-                    dClean: { template: "{pDate}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    tClean: { template: "{pText}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    dCell: { coalesceVars: [ dClean, dash ] }
-                    tCell: { coalesceVars: [ tClean, dash ] }
+                      each:
+                        paths:
+                          - _value
+                        steps:
+                          - op: resolveUrl
+                    dClean:
+                      template: "{pDate}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    tClean:
+                      template: "{pText}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    dCell:
+                      coalesceVars:
+                        - dClean
+                        - dash
+                    tCell:
+                      coalesceVars:
+                        - tClean
+                        - dash
                   columns:
-                    - { header: Date, template: "{dCell}" }
-                    - { header: Proceeding, template: "{tCell}" }
+                    - header: Date
+                      template: "{dCell}"
+                    - header: Proceeding
+                      template: "{tCell}"
                   recordFields:
                     source: supremecourt-gov
                     caseNumber: "{caseNum}"
@@ -141,53 +449,77 @@ htmlRoutes:
                     proceeding: "{pText}"
                     url: "{docUrl}"
                   recordTypes:
-                    url: { type: string, omitEmpty: true }
+                    url:
+                      type: string
+                      omitEmpty: true
               keepEmptyRecordFields: true
               recordFields:
                 source: supremecourt-gov
                 caseNumber: "{caseNum}"
                 title: "{title}"
                 url: "{requestUrl}"
-              linksVars: [ procAllLinks ]
-              pagination: { totalVar: totalVal }
-        # 2. Slip opinions table: table.table-bordered
-        - when: { cssExists: "table.table-bordered" }
+              linksVars:
+                - procAllLinks
+              pagination:
+                totalVar: totalVal
+        - when:
+            cssExists: table.table-bordered
           extract:
             source:
               kind: html
               html:
                 selectAll:
                   trs:
-                    withinCss: "table.table-bordered"
-                    css: "tr"
+                    withinCss: table.table-bordered
+                    css: tr
                     maxItems: 200
                     keepEmpty: true
                     fields:
-                      tds: { cssAllText: { selector: "td", limit: 10 } }
-                      c0: { cssText: [ "td" ] }
-                      c1: { cssText: [ "td + td" ] }
-                      c2: { cssText: [ "td + td + td" ] }
-                      c3: { cssText: [ "td + td + td + td" ] }
-                      c3Href: { cssAttr: { selector: "td + td + td + td a", attr: href } }
-                      c4: { cssText: [ "td + td + td + td + td" ] }
-                      c5: { cssText: [ "td + td + td + td + td + td" ] }
-            guard:
-              rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-              requireVars: [ title, titleChk, docTitleChk, urlChk, spaOk ]
+                      tds:
+                        cssAllText:
+                          selector: td
+                          limit: 10
+                      c0:
+                        cssText:
+                          - td
+                      c1:
+                        cssText:
+                          - td + td
+                      c2:
+                        cssText:
+                          - td + td + td
+                      c3:
+                        cssText:
+                          - td + td + td + td
+                      c3Href:
+                        cssAttr:
+                          selector: td + td + td + td a
+                          attr: href
+                      c4:
+                        cssText:
+                          - td + td + td + td + td
+                      c5:
+                        cssText:
+                          - td + td + td + td + td + td
             collections:
-              tdRows: { arrayPath: trs, filter: { all: [ { field: tds, op: lenGte, num: 4 } ] } }
-              namedRows: { arrayPath: tdRows, filter: { all: [ { field: c3, op: matches, value: "\\S" } ] } }
+              tdRows:
+                arrayPath: trs
+                filter:
+                  all:
+                    - field: tds
+                      op: lenGte
+                      num: 4
+              namedRows:
+                arrayPath: tdRows
+                filter:
+                  all:
+                    - field: c3
+                      op: matches
+                      value: \S
             vars:
-              tH3: { cssText: [ "#pagetitle h3" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              title: { coalesceVars: [ tH3, tH1, tDoc ] }
-              titleChk: { template: "{title}", steps: [ { op: rejectNegativeTitle } ] }
-              totalRows: { lenOf: tdRows }
+              totalRows:
+                lenOf: tdRows
             emit:
-              titleTemplate: "{title}"
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
               sections:
                 - heading: Slip Opinions
                   arrayPath: namedRows
@@ -195,30 +527,105 @@ htmlRoutes:
                   failIfEmptyRows: true
                   keepEmptyRecordFields: true
                   itemVars:
-                    rNum: { paths: [ c0 ], steps: [ { op: plainField, maxChars: 24 } ] }
-                    dateStr: { paths: [ c1 ], steps: [ { op: plainField, maxChars: 32 } ] }
-                    docket: { paths: [ c2 ], steps: [ { op: plainField, maxChars: 40 } ] }
-                    name: { paths: [ c3 ], steps: [ { op: plainField, maxChars: 240 } ] }
-                    justice: { paths: [ c4 ], steps: [ { op: plainField, maxChars: 40 } ] }
-                    citation: { paths: [ c5 ], steps: [ { op: plainField, maxChars: 48 } ] }
-                    pdfUrl: { paths: [ c3Href ], steps: [ { op: resolveUrl } ] }
-                    dClean: { template: "{dateStr}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    dkClean: { template: "{docket}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    nmClean: { template: "{name}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    jClean: { template: "{justice}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    cClean: { template: "{citation}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    dCell: { coalesceVars: [ dClean, dash ] }
-                    dkCell: { coalesceVars: [ dkClean, dash ] }
-                    nmCell: { coalesceVars: [ nmClean, dash ] }
-                    jCell: { coalesceVars: [ jClean, dash ] }
-                    cCell: { coalesceVars: [ cClean, dash ] }
-                  collectLinkVars: [ pdfUrl ]
+                    rNum:
+                      paths:
+                        - c0
+                      steps:
+                        - op: plainField
+                          maxChars: 24
+                    dateStr:
+                      paths:
+                        - c1
+                      steps:
+                        - op: plainField
+                          maxChars: 32
+                    docket:
+                      paths:
+                        - c2
+                      steps:
+                        - op: plainField
+                          maxChars: 40
+                    name:
+                      paths:
+                        - c3
+                      steps:
+                        - op: plainField
+                          maxChars: 240
+                    justice:
+                      paths:
+                        - c4
+                      steps:
+                        - op: plainField
+                          maxChars: 40
+                    citation:
+                      paths:
+                        - c5
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                    pdfUrl:
+                      paths:
+                        - c3Href
+                      steps:
+                        - op: resolveUrl
+                    dClean:
+                      template: "{dateStr}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    dkClean:
+                      template: "{docket}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    nmClean:
+                      template: "{name}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    jClean:
+                      template: "{justice}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    cClean:
+                      template: "{citation}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    dCell:
+                      coalesceVars:
+                        - dClean
+                        - dash
+                    dkCell:
+                      coalesceVars:
+                        - dkClean
+                        - dash
+                    nmCell:
+                      coalesceVars:
+                        - nmClean
+                        - dash
+                    jCell:
+                      coalesceVars:
+                        - jClean
+                        - dash
+                    cCell:
+                      coalesceVars:
+                        - cClean
+                        - dash
+                  collectLinkVars:
+                    - pdfUrl
                   columns:
-                    - { header: Date, template: "{dCell}" }
-                    - { header: Docket, template: "{dkCell}" }
-                    - { header: Name, template: "{nmCell}" }
-                    - { header: Justice, template: "{jCell}" }
-                    - { header: Citation, template: "{cCell}" }
+                    - header: Date
+                      template: "{dCell}"
+                    - header: Docket
+                      template: "{dkCell}"
+                    - header: Name
+                      template: "{nmCell}"
+                    - header: Justice
+                      template: "{jCell}"
+                    - header: Citation
+                      template: "{cCell}"
                   recordFields:
                     source: supremecourt-gov
                     name: "{name}"
@@ -229,38 +636,40 @@ htmlRoutes:
                     citation: "{citation}"
                     url: "{pdfUrl}"
                   recordTypes:
-                    rNumber: { type: string, omitEmpty: true }
-                    justice: { type: string, omitEmpty: true }
-                    citation: { type: string, omitEmpty: true }
-                    url: { type: string, omitEmpty: true }
-              pagination: { totalVar: totalRows }
-        # 3. Orders list: .card-body .column2
-        - when: { cssExists: ".card-body .column2" }
+                    rNumber:
+                      type: string
+                      omitEmpty: true
+                    justice:
+                      type: string
+                      omitEmpty: true
+                    citation:
+                      type: string
+                      omitEmpty: true
+                    url:
+                      type: string
+                      omitEmpty: true
+              pagination:
+                totalVar: totalRows
+        - when:
+            cssExists: .card-body .column2
           extract:
             source:
               kind: html
               html:
                 selectAll:
                   anchors:
-                    withinCss: ".card-body .column2"
-                    css: "a"
+                    withinCss: .card-body .column2
+                    css: a
                     maxItems: 200
                     fields:
-                      txt: { cssText: [ ":scope" ] }
-                      href: { cssAttr: { selector: ":scope", attr: href } }
-            guard:
-              rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-              requireVars: [ title, titleChk, docTitleChk, urlChk, spaOk ]
-            vars:
-              tH3: { cssText: [ "#pagetitle h3" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-              title: { coalesceVars: [ tH3, tH1, tDoc ] }
-              titleChk: { template: "{title}", steps: [ { op: rejectNegativeTitle } ] }
+                      txt:
+                        cssText:
+                          - :scope
+                      href:
+                        cssAttr:
+                          selector: :scope
+                          attr: href
             emit:
-              titleTemplate: "{title}"
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
               sections:
                 - heading: Orders
                   arrayPath: anchors
@@ -269,23 +678,71 @@ htmlRoutes:
                   requireItemVar: rowOk
                   failIfEmptyRows: true
                   itemVars:
-                    rawTitle: { paths: [ txt ], steps: [ { op: plainField, maxChars: 240 } ] }
-                    orderUrl: { paths: [ href ], steps: [ { op: resolveUrl } ] }
-                    rowOk: { template: "1", whenVars: [ rawTitle, orderUrl ] }
-                    dateStr: { template: "{rawTitle}", steps: [ { op: regex, mode: capture, pattern: "(?i)^(\\d{1,2}/\\d{1,2}/\\d{4})\\s+.+$", group: 1 } ] }
-                    strippedTitle: { template: "{rawTitle}", steps: [ { op: regex, mode: capture, pattern: "(?i)^\\d{1,2}/\\d{1,2}/\\d{4}\\s+(.+)$", group: 1 }, { op: plainField, maxChars: 240 } ] }
-                    orderTitle: { coalesceVars: [ strippedTitle, rawTitle ] }
-                    dClean: { template: "{dateStr}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    tClean: { template: "{orderTitle}", steps: [ { op: plainField, maxChars: 220 } ] }
-                    dCell: { coalesceVars: [ dClean, dash ] }
-                    tCell: { coalesceVars: [ tClean, dash ] }
-                  collectLinkVars: [ orderUrl ]
+                    rawTitle:
+                      paths:
+                        - txt
+                      steps:
+                        - op: plainField
+                          maxChars: 240
+                    orderUrl:
+                      paths:
+                        - href
+                      steps:
+                        - op: resolveUrl
+                    rowOk:
+                      template: "1"
+                      whenVars:
+                        - rawTitle
+                        - orderUrl
+                    dateStr:
+                      template: "{rawTitle}"
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: (?i)^(\d{1,2}/\d{1,2}/\d{4})\s+.+$
+                          group: 1
+                    strippedTitle:
+                      template: "{rawTitle}"
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: (?i)^\d{1,2}/\d{1,2}/\d{4}\s+(.+)$
+                          group: 1
+                        - op: plainField
+                          maxChars: 240
+                    orderTitle:
+                      coalesceVars:
+                        - strippedTitle
+                        - rawTitle
+                    dClean:
+                      template: "{dateStr}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    tClean:
+                      template: "{orderTitle}"
+                      steps:
+                        - op: plainField
+                          maxChars: 220
+                    dCell:
+                      coalesceVars:
+                        - dClean
+                        - dash
+                    tCell:
+                      coalesceVars:
+                        - tClean
+                        - dash
+                  collectLinkVars:
+                    - orderUrl
                   columns:
-                    - { header: Date, template: "{dCell}" }
-                    - { header: Order, template: "{tCell}" }
+                    - header: Date
+                      template: "{dCell}"
+                    - header: Order
+                      template: "{tCell}"
                   recordFields:
                     source: supremecourt-gov
                     title: "{orderTitle}"
                     url: "{orderUrl}"
                     date: "{dateStr}"
-              pagination: { totalFromCollection: true }
+              pagination:
+                totalFromCollection: true

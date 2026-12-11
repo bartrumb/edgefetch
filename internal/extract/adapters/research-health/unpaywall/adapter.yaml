@@ -11,95 +11,332 @@ auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
   - https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev
-
-# Was legacy/unpaywall_json across both twin routes (DSL v2 batch 33).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
         - any:
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
         - all:
-            - { field: ".", op: lenLte, num: 4 }
+            - field: .
+              op: lenLte
+              num: 4
             - any:
-                - { field: message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                - { field: message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
+                - field: message
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
   variants:
-    # 1. Search response (`results: [{response: {...}}]`)
-    - when: { isArray: results }
+    - when:
+        isArray: results
       extract:
         collections:
-          resObjs: { arrayPath: results }
+          resObjs:
+            arrayPath: results
         vars:
           validOnes:
-            paths: [ resObjs ]
+            paths:
+              - resObjs
             join: ","
             eachVars:
-              hasResp: { lenOf: response, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
-              dR: { paths: [ response.doi ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: trim } ] }
-              dM: { paths: [ doi ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: trim } ] }
-              doi:
-                coalesceVars: [ dR, dM ]
+              hasResp:
+                lenOf: response
+                pathTypes:
+                  - object
                 steps:
-                  - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
-                  - { op: trim }
-                  - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
-              tR: { paths: [ response.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: plainField, maxChars: 260 } ] }
-              tM: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: plainField, maxChars: 260 } ] }
-              ok: { coalesceVars: [ tR, tM, doi ] }
-            each: { template: "1", whenVars: [ ok ] }
-          validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              dR:
+                paths:
+                  - response.doi
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasResp
+                      op: exists
+                  - op: trim
+              dM:
+                paths:
+                  - doi
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasResp
+                      not: true
+                      op: exists
+                  - op: trim
+              doi:
+                coalesceVars:
+                  - dR
+                  - dM
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                    to: ""
+                  - op: trim
+                  - op: regex
+                    mode: match
+                    pattern: ^10\.\d{4,9}/\S+$
+              tR:
+                paths:
+                  - response.title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasResp
+                      op: exists
+                  - op: plainField
+                    maxChars: 260
+              tM:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasResp
+                      not: true
+                      op: exists
+                  - op: plainField
+                    maxChars: 260
+              ok:
+                coalesceVars:
+                  - tR
+                  - tM
+                  - doi
+            each:
+              template: "1"
+              whenVars:
+                - ok
+          validOnesJson:
+            template: "[{validOnes}]"
+            whenVars:
+              - validOnes
           validCount:
-            coalesceVars: [ validOnesJson ]
-            steps: [ { op: parseJson }, { op: count } ]
+            coalesceVars:
+              - validOnesJson
+            steps:
+              - op: parseJson
+              - op: count
             default: "0"
           retCount:
-            coalesceVars: [ validCount ]
-            steps: [ { op: math, fn: min, args: [ ".", "25" ] }, { op: toInt, mode: truncate } ]
+            coalesceVars:
+              - validCount
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+              - op: toInt
+                mode: truncate
         emit:
-          titleTemplate: "Unpaywall Search Results"
+          titleTemplate: Unpaywall Search Results
           sections:
             - arrayPath: resObjs
               limit: 25
@@ -107,47 +344,289 @@ dslV2:
               requireItemVar: titleFinal
               failIfEmptyRows: true
               keepEmptyRecordFields: true
-              collectLinkVars: [ bestUrl, doiUrl ]
+              collectLinkVars:
+                - bestUrl
+                - doiUrl
               itemVars:
-                hasResp: { lenOf: response, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
-                dR: { paths: [ response.doi ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: trim } ] }
-                dM: { paths: [ doi ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: trim } ] }
-                doi:
-                  coalesceVars: [ dR, dM ]
+                hasResp:
+                  lenOf: response
+                  pathTypes:
+                    - object
                   steps:
-                    - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
-                    - { op: trim }
-                    - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
-                doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ], steps: [ { op: resolveUrl } ], requireHttps: true }
-                tR: { paths: [ response.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: plainField, maxChars: 260 } ] }
-                tM: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: plainField, maxChars: 260 } ] }
-                titleRaw: { coalesceVars: [ tR, tM ] }
-                titleFinal: { coalesceVars: [ titleRaw, doi ] }
-                oaR: { paths: [ response.oa_status ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: plainField, maxChars: 32 } ] }
-                oaM: { paths: [ oa_status ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: plainField, maxChars: 32 } ] }
-                oaStatus: { coalesceVars: [ oaR, oaM ] }
-                jR: { paths: [ response.journal_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: plainField, maxChars: 120 } ] }
-                jM: { paths: [ journal_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: plainField, maxChars: 120 } ] }
-                journal: { coalesceVars: [ jR, jM ] }
-                hasLocR: { lenOf: response.best_oa_location, pathTypes: [ object ], steps: [ { op: when, when: { var: hasResp, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                hasLocM: { lenOf: best_oa_location, pathTypes: [ object ], steps: [ { op: when, when: { var: hasResp, not: true, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                u1R: { paths: [ response.best_oa_location.url_for_pdf ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLocR, op: exists } }, { op: trim } ] }
-                u2R: { paths: [ response.best_oa_location.url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLocR, op: exists } }, { op: trim } ] }
-                u1M: { paths: [ best_oa_location.url_for_pdf ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLocM, op: exists } }, { op: trim } ] }
-                u2M: { paths: [ best_oa_location.url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLocM, op: exists } }, { op: trim } ] }
-                bestUrl:
-                  coalesceVars: [ u1R, u2R, u1M, u2M ]
-                  steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ]
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                dR:
+                  paths:
+                    - response.doi
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        op: exists
+                    - op: trim
+                dM:
+                  paths:
+                    - doi
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        not: true
+                        op: exists
+                    - op: trim
+                doi:
+                  coalesceVars:
+                    - dR
+                    - dM
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+                      to: ""
+                    - op: trim
+                    - op: regex
+                      mode: match
+                      pattern: ^10\.\d{4,9}/\S+$
+                doiUrl:
+                  template: https://doi.org/{doi}
+                  whenVars:
+                    - doi
+                  steps:
+                    - op: resolveUrl
                   requireHttps: true
-                cTitle: { coalesceVars: [ titleFinal ], markdownFormatted: true }
-                cDoi: { coalesceVars: [ doi ], default: "-", markdownFormatted: true }
-                cOa: { coalesceVars: [ oaStatus ], default: "-", markdownFormatted: true }
-                cJrn: { coalesceVars: [ journal ], default: "-", markdownFormatted: true }
+                tR:
+                  paths:
+                    - response.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        op: exists
+                    - op: plainField
+                      maxChars: 260
+                tM:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 260
+                titleRaw:
+                  coalesceVars:
+                    - tR
+                    - tM
+                titleFinal:
+                  coalesceVars:
+                    - titleRaw
+                    - doi
+                oaR:
+                  paths:
+                    - response.oa_status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                oaM:
+                  paths:
+                    - oa_status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                oaStatus:
+                  coalesceVars:
+                    - oaR
+                    - oaM
+                jR:
+                  paths:
+                    - response.journal_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        op: exists
+                    - op: plainField
+                      maxChars: 120
+                jM:
+                  paths:
+                    - journal_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        not: true
+                        op: exists
+                    - op: plainField
+                      maxChars: 120
+                journal:
+                  coalesceVars:
+                    - jR
+                    - jM
+                hasLocR:
+                  lenOf: response.best_oa_location
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                hasLocM:
+                  lenOf: best_oa_location
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasResp
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                u1R:
+                  paths:
+                    - response.best_oa_location.url_for_pdf
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLocR
+                        op: exists
+                    - op: trim
+                u2R:
+                  paths:
+                    - response.best_oa_location.url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLocR
+                        op: exists
+                    - op: trim
+                u1M:
+                  paths:
+                    - best_oa_location.url_for_pdf
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLocM
+                        op: exists
+                    - op: trim
+                u2M:
+                  paths:
+                    - best_oa_location.url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLocM
+                        op: exists
+                    - op: trim
+                bestUrl:
+                  coalesceVars:
+                    - u1R
+                    - u2R
+                    - u1M
+                    - u2M
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                cTitle:
+                  coalesceVars:
+                    - titleFinal
+                  markdownFormatted: true
+                cDoi:
+                  coalesceVars:
+                    - doi
+                  default: "-"
+                  markdownFormatted: true
+                cOa:
+                  coalesceVars:
+                    - oaStatus
+                  default: "-"
+                  markdownFormatted: true
+                cJrn:
+                  coalesceVars:
+                    - journal
+                  default: "-"
+                  markdownFormatted: true
               columns:
-                - { header: Title, template: "{cTitle}" }
-                - { header: DOI, template: "{cDoi}" }
-                - { header: OA Status, template: "{cOa}" }
-                - { header: Journal, template: "{cJrn}" }
+                - header: Title
+                  template: "{cTitle}"
+                - header: DOI
+                  template: "{cDoi}"
+                - header: OA Status
+                  template: "{cOa}"
+                - header: Journal
+                  template: "{cJrn}"
               recordFields:
                 source: unpaywall
                 title: "{titleFinal}"
@@ -156,112 +635,523 @@ dslV2:
                 journal: "{journal}"
                 bestOaUrl: "{bestUrl}"
               recordTypes:
-                journal: { omitEmpty: true }
-                bestOaUrl: { omitEmpty: true }
+                journal:
+                  omitEmpty: true
+                bestOaUrl:
+                  omitEmpty: true
           pagination:
             totalVar: retCount
             omitTruncated: true
-  # 2. Single DOI open-access resolution
   fallback:
     guard:
-      requireVars: [ doi, title ]
+      requireVars:
+        - doi
+        - title
     collections:
-      oaLocs: { arrayPath: oa_locations }
+      oaLocs:
+        arrayPath: oa_locations
     vars:
-      one: { literal: "1" }
-      doiRaw: { paths: [ doi ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      doi:
-        coalesceVars: [ doiRaw ]
+      one:
+        literal: "1"
+      doiRaw:
+        paths:
+          - doi
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
-          - { op: trim }
-          - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
-      doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ], steps: [ { op: resolveUrl } ], requireHttps: true }
-      title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+          - op: trim
+      doi:
+        coalesceVars:
+          - doiRaw
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:https?://(?:dx\.)?doi\.org/|doi:)
+            to: ""
+          - op: trim
+          - op: regex
+            mode: match
+            pattern: ^10\.\d{4,9}/\S+$
+      doiUrl:
+        template: https://doi.org/{doi}
+        whenVars:
+          - doi
+        steps:
+          - op: resolveUrl
+        requireHttps: true
+      title:
+        paths:
+          - title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 300
       isOa:
         literal: "false"
         steps:
-          - { op: when, when: { field: is_oa, op: equals, value: "true", fieldTypes: [ bool ] }, then: "true", else: "false" }
-      oaStatus: { paths: [ oa_status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-      journal: { paths: [ journal_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-      publisher: { paths: [ publisher ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-      pdRaw: { paths: [ published_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      pdNorm:
-        coalesceVars: [ pdRaw ]
+          - op: when
+            when:
+              field: is_oa
+              op: equals
+              value: "true"
+              fieldTypes:
+                - bool
+            then: "true"
+            else: "false"
+      oaStatus:
+        paths:
+          - oa_status
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, maxChars: 48 }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
-          - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
-          - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
-          - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
-          - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
-          - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
-          - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
-      year: { paths: [ year ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
-      pubDate: { coalesceVars: [ pdNorm, year ] }
-      genre: { paths: [ genre ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-      hasZArr: { lenOf: z_authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          - op: plainField
+            maxChars: 32
+      journal:
+        paths:
+          - journal_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+      publisher:
+        paths:
+          - publisher
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 140
+      pdRaw:
+        paths:
+          - published_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      pdNorm:
+        coalesceVars:
+          - pdRaw
+        steps:
+          - op: plainField
+            maxChars: 48
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/0?([1-9])$
+            to: ${1}-0${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/0?([1-9])/([12]\d|3[01])$
+            to: ${1}-0${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/0?([1-9])$
+            to: ${1}-${2}-0${3}
+          - op: regex
+            mode: replace
+            pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
+            to: ${1}-${2}-${3}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
+            to: ${3}-0${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-0${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
+            to: ${3}-${1}-0${2}
+          - op: regex
+            mode: replace
+            pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
+            to: ${3}-${1}-${2}
+          - op: regex
+            mode: replace
+            pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
+            to: ${1}
+      year:
+        paths:
+          - year
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 8
+      pubDate:
+        coalesceVars:
+          - pdNorm
+          - year
+      genre:
+        paths:
+          - genre
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 48
+      hasZArr:
+        lenOf: z_authors
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       authorsNl:
-        paths: [ z_authors ]
+        paths:
+          - z_authors
         limit: 16
-        join: "\n"
+        join: |+
+          
         eachVars:
-          isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasZArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-          gv: { paths: [ given ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 60 } ] }
-          fm: { paths: [ family ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 60 } ] }
-          gf: { template: "{gv} {fm}", whenAnyVars: [ gv, fm ], steps: [ { op: trim } ] }
-          rawA: { paths: [ raw_author_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 100 } ] }
-        each: { coalesceVars: [ gf, rawA ] }
-      authorsDisp: { coalesceVars: [ authorsNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasZArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          gv:
+            paths:
+              - given
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 60
+          fm:
+            paths:
+              - family
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 60
+          gf:
+            template: "{gv} {fm}"
+            whenAnyVars:
+              - gv
+              - fm
+            steps:
+              - op: trim
+          rawA:
+            paths:
+              - raw_author_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 100
+        each:
+          coalesceVars:
+            - gf
+            - rawA
+      authorsDisp:
+        coalesceVars:
+          - authorsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
       authorsTop4:
-        paths: [ z_authors ]
+        paths:
+          - z_authors
         limit: 4
         join: ", "
         eachVars:
-          isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasZArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-          gv: { paths: [ given ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 60 } ] }
-          fm: { paths: [ family ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 60 } ] }
-          gf: { template: "{gv} {fm}", whenAnyVars: [ gv, fm ], steps: [ { op: trim } ] }
-          rawA: { paths: [ raw_author_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 100 } ] }
-        each: { coalesceVars: [ gf, rawA ] }
-      hasBestObj: { lenOf: best_oa_location, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-      bestUrl: { paths: [ best_oa_location.url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBestObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-      bestPdf: { paths: [ best_oa_location.url_for_pdf ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBestObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-      bestLicense: { paths: [ best_oa_location.license ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBestObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
-      bestHostType: { paths: [ best_oa_location.host_type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBestObj, op: exists } }, { op: plainField, maxChars: 48 } ] }
-      bestVersion: { paths: [ best_oa_location.version ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBestObj, op: exists } }, { op: plainField, maxChars: 48 } ] }
-      hasLocsArr: { lenOf: oa_locations, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-      oaStatusMd: { coalesceVars: [ oaStatus ], markdownFormatted: true }
-      authorsMd: { coalesceVars: [ authorsDisp ], markdownFormatted: true }
-      journalMd: { coalesceVars: [ journal ], markdownFormatted: true }
-      publisherMd: { coalesceVars: [ publisher ], markdownFormatted: true }
-      pubDateMd: { coalesceVars: [ pubDate ], markdownFormatted: true }
-      genreMd: { coalesceVars: [ genre ], markdownFormatted: true }
-      bestPdfMd: { coalesceVars: [ bestPdf ], markdownFormatted: true }
-      bestUrlMd: { coalesceVars: [ bestUrl ], markdownFormatted: true }
-      bestLicenseMd: { coalesceVars: [ bestLicense ], markdownFormatted: true }
-      bestHostTypeMd: { coalesceVars: [ bestHostType ], markdownFormatted: true }
-      bestVersionMd: { coalesceVars: [ bestVersion ], markdownFormatted: true }
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasZArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          gv:
+            paths:
+              - given
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 60
+          fm:
+            paths:
+              - family
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 60
+          gf:
+            template: "{gv} {fm}"
+            whenAnyVars:
+              - gv
+              - fm
+            steps:
+              - op: trim
+          rawA:
+            paths:
+              - raw_author_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 100
+        each:
+          coalesceVars:
+            - gf
+            - rawA
+      hasBestObj:
+        lenOf: best_oa_location
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      bestUrl:
+        paths:
+          - best_oa_location.url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBestObj
+              op: exists
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)(\?|#|$)
+            to: $1/$2
+        requireHttps: true
+      bestPdf:
+        paths:
+          - best_oa_location.url_for_pdf
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBestObj
+              op: exists
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)(\?|#|$)
+            to: $1/$2
+        requireHttps: true
+      bestLicense:
+        paths:
+          - best_oa_location.license
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBestObj
+              op: exists
+          - op: plainField
+            maxChars: 64
+      bestHostType:
+        paths:
+          - best_oa_location.host_type
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBestObj
+              op: exists
+          - op: plainField
+            maxChars: 48
+      bestVersion:
+        paths:
+          - best_oa_location.version
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBestObj
+              op: exists
+          - op: plainField
+            maxChars: 48
+      hasLocsArr:
+        lenOf: oa_locations
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      oaStatusMd:
+        coalesceVars:
+          - oaStatus
+        markdownFormatted: true
+      authorsMd:
+        coalesceVars:
+          - authorsDisp
+        markdownFormatted: true
+      journalMd:
+        coalesceVars:
+          - journal
+        markdownFormatted: true
+      publisherMd:
+        coalesceVars:
+          - publisher
+        markdownFormatted: true
+      pubDateMd:
+        coalesceVars:
+          - pubDate
+        markdownFormatted: true
+      genreMd:
+        coalesceVars:
+          - genre
+        markdownFormatted: true
+      bestPdfMd:
+        coalesceVars:
+          - bestPdf
+        markdownFormatted: true
+      bestUrlMd:
+        coalesceVars:
+          - bestUrl
+        markdownFormatted: true
+      bestLicenseMd:
+        coalesceVars:
+          - bestLicense
+        markdownFormatted: true
+      bestHostTypeMd:
+        coalesceVars:
+          - bestHostType
+        markdownFormatted: true
+      bestVersionMd:
+        coalesceVars:
+          - bestVersion
+        markdownFormatted: true
     emit:
       titleTemplate: "{title}"
       authorVar: authorsTop4
       publishedTimeVar: pubDate
       bullets:
-        - { label: DOI, template: "`{doi}`" }
-        - { label: Open Access, template: "{isOa}" }
-        - { label: OA Status, template: "{oaStatusMd}", whenVar: oaStatus }
-        - { label: Authors, template: "{authorsMd}", whenVar: authorsDisp }
-        - { label: Journal, template: "{journalMd}", whenVar: journal }
-        - { label: Publisher, template: "{publisherMd}", whenVar: publisher }
-        - { label: Published, template: "{pubDateMd}", whenVar: pubDate }
-        - { label: Type, template: "{genreMd}", whenVar: genre }
-        - { label: Best OA PDF, template: "{bestPdfMd}", whenVar: bestPdf }
-        - { label: Best OA Landing URL, template: "{bestUrlMd}", whenVar: bestUrl }
-        - { label: License, template: "{bestLicenseMd}", whenVar: bestLicense }
-        - { label: Host Type, template: "{bestHostTypeMd}", whenVar: bestHostType }
-        - { label: Version, template: "{bestVersionMd}", whenVar: bestVersion }
+        - label: DOI
+          template: "`{doi}`"
+        - label: Open Access
+          template: "{isOa}"
+        - label: OA Status
+          template: "{oaStatusMd}"
+          whenVar: oaStatus
+        - label: Authors
+          template: "{authorsMd}"
+          whenVar: authorsDisp
+        - label: Journal
+          template: "{journalMd}"
+          whenVar: journal
+        - label: Publisher
+          template: "{publisherMd}"
+          whenVar: publisher
+        - label: Published
+          template: "{pubDateMd}"
+          whenVar: pubDate
+        - label: Type
+          template: "{genreMd}"
+          whenVar: genre
+        - label: Best OA PDF
+          template: "{bestPdfMd}"
+          whenVar: bestPdf
+        - label: Best OA Landing URL
+          template: "{bestUrlMd}"
+          whenVar: bestUrl
+        - label: License
+          template: "{bestLicenseMd}"
+          whenVar: bestLicense
+        - label: Host Type
+          template: "{bestHostTypeMd}"
+          whenVar: bestHostType
+        - label: Version
+          template: "{bestVersionMd}"
+          whenVar: bestVersion
       sections:
         - heading: Open Access Locations
           whenVar: hasLocsArr
@@ -270,22 +1160,97 @@ dslV2:
           limitAfterRequire: true
           requireItemVar: locUrl
           itemVars:
-            u1: { paths: [ url_for_pdf ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            u2: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            locUrl: { coalesceVars: [ u1, u2 ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-            ht: { paths: [ host_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-            vr: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-            lc: { paths: [ license ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-            cHt: { coalesceVars: [ ht ], default: "-", markdownFormatted: true }
-            cVr: { coalesceVars: [ vr ], default: "-", markdownFormatted: true }
-            cLc: { coalesceVars: [ lc ], default: "-", markdownFormatted: true }
-            cUrl: { coalesceVars: [ locUrl ], markdownFormatted: true }
+            u1:
+              paths:
+                - url_for_pdf
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            u2:
+              paths:
+                - url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            locUrl:
+              coalesceVars:
+                - u1
+                - u2
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
+              requireHttps: true
+            ht:
+              paths:
+                - host_type
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 40
+            vr:
+              paths:
+                - version
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 40
+            lc:
+              paths:
+                - license
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 40
+            cHt:
+              coalesceVars:
+                - ht
+              default: "-"
+              markdownFormatted: true
+            cVr:
+              coalesceVars:
+                - vr
+              default: "-"
+              markdownFormatted: true
+            cLc:
+              coalesceVars:
+                - lc
+              default: "-"
+              markdownFormatted: true
+            cUrl:
+              coalesceVars:
+                - locUrl
+              markdownFormatted: true
           columns:
-            - { header: Host Type, template: "{cHt}" }
-            - { header: Version, template: "{cVr}" }
-            - { header: License, template: "{cLc}" }
-            - { header: URL, template: "{cUrl}" }
-      linksVars: [ doiUrl, bestPdf, bestUrl ]
+            - header: Host Type
+              template: "{cHt}"
+            - header: Version
+              template: "{cVr}"
+            - header: License
+              template: "{cLc}"
+            - header: URL
+              template: "{cUrl}"
+      linksVars:
+        - doiUrl
+        - bestPdf
+        - bestUrl
       keepEmptyRecordFields: true
       recordFields:
         source: unpaywall
@@ -300,18 +1265,27 @@ dslV2:
         license: "{bestLicense}"
         authors: "{authorsNl}"
       recordTypes:
-        isOa: { type: bool }
-        journalName: { omitEmpty: true }
-        publishedDate: { omitEmpty: true }
-        bestOaPdf: { omitEmpty: true }
-        bestOaUrl: { omitEmpty: true }
-        license: { omitEmpty: true }
-        authors: { type: array, sep: "\n", omitEmpty: true }
+        isOa:
+          type: bool
+        journalName:
+          omitEmpty: true
+        publishedDate:
+          omitEmpty: true
+        bestOaPdf:
+          omitEmpty: true
+        bestOaUrl:
+          omitEmpty: true
+        license:
+          omitEmpty: true
+        authors:
+          type: array
+          sep: |+
+            
+          omitEmpty: true
       pagination:
         defaultTotal: 1
         returnedVar: one
         omitTruncated: true
-
 routes:
   - match:
       hosts:

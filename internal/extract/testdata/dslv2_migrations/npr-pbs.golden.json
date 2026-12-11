@@ -47,6 +47,43 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Regional Rail Corridors Expand Battery-Electric Locomotives",
+      "description": "Short-line railroads are testing fast-charging yard tenders.",
+      "author": "Marcus Reed",
+      "publishedTime": "2026-11-08T11:15:00Z",
+      "markdown": "# Regional Rail Corridors Expand Battery-Electric Locomotives\n\n- **Author**: Marcus Reed\n- **Published**: 2026-11-08T11:15:00Z\n\nShort-line railroads in four states are testing fast-charging battery-electric yard locomotives to cut diesel emissions around intermodal terminals.",
+      "records": [
+        {
+          "source": "npr-pbs",
+          "title": "Regional Rail Corridors Expand Battery-Electric Locomotives",
+          "url": "https://www.npr.org/2026/11/08/freight-rail-electrification-corridors"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "pbs-newshour-rss.json",
     "case": "positive",
     "ok": true,
@@ -72,5 +109,41 @@
       "returned": 1,
       "truncated": false
     }
+  },
+  {
+    "fixture": "text-npr-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Watershed Restoration Milestones Across the Pacific Northwest",
+      "author": "Elena Gomez",
+      "publishedTime": "2026-11-09T15:00:00Z",
+      "markdown": "# Watershed Restoration Milestones Across the Pacific Northwest\n\n- **Author**: Elena Gomez\n- **Published**: 2026-11-09T15:00:00Z\n\nTribal and state fisheries biologists recorded the highest fall chinook return in two decades following dam removal and tributary culvert upgrades.",
+      "records": [
+        {
+          "source": "npr-pbs",
+          "title": "Watershed Restoration Milestones Across the Pacific Northwest",
+          "url": "https://text.npr.org/1211984320"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "text-npr-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "text-npr-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "text-npr-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

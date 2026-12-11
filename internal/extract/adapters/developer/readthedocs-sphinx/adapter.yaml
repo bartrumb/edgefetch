@@ -3,7 +3,7 @@
 id: readthedocs-sphinx
 name: Read the Docs & Sphinx Documentation
 category: developer
-description: "Universal HTML extractor for Sphinx and Read the Docs documentation sites (requests.readthedocs.io, docs.python.org, and Sphinx-themed portals)."
+description: Universal HTML extractor for Sphinx and Read the Docs documentation sites (requests.readthedocs.io, docs.python.org, and Sphinx-themed portals).
 domains:
   - docs.python.org
   - numpy.org
@@ -11,9 +11,8 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://numpy.org/doc/stable/user/absolute_beginners.html"
-  - "https://docs.python.org/3/library/json.html"
-
+  - https://numpy.org/doc/stable/user/absolute_beginners.html
+  - https://docs.python.org/3/library/json.html
 htmlRoutes:
   - id: readthedocs-sphinx
     match:
@@ -25,79 +24,106 @@ htmlRoutes:
           optional: true
     mode: dsl_v2
     dslV2:
-      dsl: 2
-      variants:
-        - when:
-            probeContains:
-              - "data-content_root"
-              - "documentation_options.js"
-              - "doctools.js"
-              - "sphinxsidebar"
-              - "wy-nav-content"
-              - "pydata-sphinx-theme"
-              - "readthedocs-flyout"
-              - 'name="generator" content="sphinx'
-          extract:
-            source: { kind: html }
-            guard: { rejectNegativeShell: true, requireVars: [ title, body ] }
-            vars:
-              title: { cssText: [ h1, title ], metaKeys: [ og:title ], sliceMax: 280, stripSuffix: "¶", trim: true }
-              desc:
-                metaKeys: [ description, og:description ]
-                sliceMax: 500
-              body:
-                cssText: [ 'div[role="main"]', ".document", ".wy-nav-content", "article.bd-article", main, article ]
-                sliceMax: 10000
-                steps: [ { op: replaceLiteral, from: "¶", to: "" }, { op: trim } ]
-              pageUrl:
-                whenVars: [ reqPath ]
-                template: "{origin}/{reqPath}"
-                fallbackTemplate: "{origin}"
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              bullets:
-                - { label: Engine, template: "Sphinx / Read the Docs" }
-                - { label: URL, template: "{pageUrl}" }
-              sections:
-                - { textVar: body }
-              recordFields:
-                source: "readthedocs-sphinx"
-                title: "{title}"
-                url: "{pageUrl}"
-      fallback:
-        source: { kind: html }
-        guard: { rejectNegativeShell: true, requireVars: [ knownHost, title, body ] }
+      defaults:
         vars:
-          isRtd:
-            template: "{host}"
-            steps: [ { op: when, when: { op: suffix, value: "readthedocs.io" }, then: "yes", else: "" } ]
-          isPyDocs:
-            template: "{host}"
-            steps: [ { op: when, when: { op: suffix, value: "docs.python.org" }, then: "yes", else: "" } ]
-          knownHost:
-            coalesceVars: [ isRtd, isPyDocs ]
-          title: { cssText: [ h1, title ], metaKeys: [ og:title ], sliceMax: 280, stripSuffix: "¶", trim: true }
+          title:
+            cssText:
+              - h1
+              - title
+            metaKeys:
+              - og:title
+            sliceMax: 280
+            stripSuffix: ¶
+            trim: true
           desc:
-            metaKeys: [ description, og:description ]
+            metaKeys:
+              - description
+              - og:description
             sliceMax: 500
           body:
-            cssText: [ 'div[role="main"]', ".document", ".wy-nav-content", "article.bd-article", main, article ]
+            cssText:
+              - div[role="main"]
+              - .document
+              - .wy-nav-content
+              - article.bd-article
+              - main
+              - article
             sliceMax: 10000
-            steps: [ { op: replaceLiteral, from: "¶", to: "" }, { op: trim } ]
+            steps:
+              - op: replaceLiteral
+                from: ¶
+                to: ""
+              - op: trim
           pageUrl:
-            whenVars: [ reqPath ]
+            whenVars:
+              - reqPath
             template: "{origin}/{reqPath}"
             fallbackTemplate: "{origin}"
+        guard:
+          rejectNegativeShell: true
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           bullets:
-            - { label: Engine, template: "Sphinx / Read the Docs" }
-            - { label: URL, template: "{pageUrl}" }
+            - label: Engine
+              template: Sphinx / Read the Docs
+            - label: URL
+              template: "{pageUrl}"
           sections:
-            - { textVar: body }
+            - textVar: body
           recordFields:
-            source: "readthedocs-sphinx"
+            source: readthedocs-sphinx
             title: "{title}"
             url: "{pageUrl}"
+      dsl: 2
+      variants:
+        - when:
+            probeContains:
+              - data-content_root
+              - documentation_options.js
+              - doctools.js
+              - sphinxsidebar
+              - wy-nav-content
+              - pydata-sphinx-theme
+              - readthedocs-flyout
+              - name="generator" content="sphinx
+          extract:
+            source:
+              kind: html
+            guard:
+              requireVars:
+                - title
+                - body
+            emit: {}
+      fallback:
+        source:
+          kind: html
+        guard:
+          requireVars:
+            - knownHost
+            - title
+            - body
+        vars:
+          isRtd:
+            template: "{host}"
+            steps:
+              - op: when
+                when:
+                  op: suffix
+                  value: readthedocs.io
+                then: yes
+                else: ""
+          isPyDocs:
+            template: "{host}"
+            steps:
+              - op: when
+                when:
+                  op: suffix
+                  value: docs.python.org
+                then: yes
+                else: ""
+          knownHost:
+            coalesceVars:
+              - isRtd
+              - isPyDocs
+        emit: {}

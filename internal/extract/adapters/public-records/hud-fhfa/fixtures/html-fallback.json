@@ -1,0 +1,29 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "html",
+  "inputUrl": "https://www.fhfa.gov/data/hpi/datasets",
+  "mockPayload": "<!doctype html><html><head><title>House Price Index Datasets | FHFA</title><meta name=\"description\" content=\"Download quarterly and monthly FHFA House Price Index CSV and JSON files.\" /></head><body><main><h1>FHFA House Price Index Datasets</h1><p>The FHFA House Price Index (HPI) is a broad measure of the movement of single-family house prices across the United States.</p><ul><li><a href=\"/hpi/download/monthly/hpi_master.csv\">HPI Master CSV (Monthly &amp; Quarterly)</a></li><li><a href=\"https://www.huduser.gov/hudapi/public/fmr/data/0603799999\">HUD Fair Market Rent Sample API</a></li></ul></main></body></html>",
+  "expectTitleIncludes": "FHFA House Price Index Datasets",
+  "expectMarkdownIncludes": [
+    "Datasets & Downloads",
+    "HPI Master CSV",
+    "https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

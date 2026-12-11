@@ -3,17 +3,16 @@
 id: javadoc-dokka
 name: Javadoc & Kotlin Dokka API Docs
 category: developer
-description: "Universal extractor for Javadoc and Kotlin Dokka HTML API pages as well as element-list and package-list index manifests."
+description: Universal extractor for Javadoc and Kotlin Dokka HTML API pages as well as element-list and package-list index manifests.
 domains:
   - docs.oracle.com
   - kotlinlang.org
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html"
-  - "https://docs.oracle.com/en/java/javase/21/docs/api/element-list"
-  - "https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html"
-
+  - https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html
+  - https://docs.oracle.com/en/java/javase/21/docs/api/element-list
+  - https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html
 routes:
   - match:
       anyOf:
@@ -24,48 +23,69 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 1048576
-    # PRIMITIVES-RFC P11: `text.mode: lines` sets the Dokka format, carries the current `module:` onto each package
-    # line (`sticky`) and drops `$dokka.` directives and lines that cannot be package names.
     dslV2:
       guard:
-        rejectAnyProbe: [ "<!doctype html", "<html" ]
+        rejectAnyProbe:
+          - <!doctype html
+          - <html
       source:
         kind: text
         text:
           mode: lines
           lines:
-            set: [ { prefix: "$dokka.format:", field: dokkaFormat } ]
-            sticky: [ { prefix: "module:", field: module } ]
-            commentPrefixes: [ "$dokka." ]
+            set:
+              - prefix: "$dokka.format:"
+                field: dokkaFormat
+            sticky:
+              - prefix: "module:"
+                field: module
+            commentPrefixes:
+              - $dokka.
             rejectChars: "<>{} \t"
             maxLineBytes: 256
       vars:
         label:
-          template: "Dokka package-list ({dokkaFormat})"
-          whenVars: [ dokkaFormat ]
+          template: Dokka package-list ({dokkaFormat})
+          whenVars:
+            - dokkaFormat
           fallbackTemplate: Javadoc element-list
       emit:
         titleTemplate: "{label} ({host})"
         titleWhenVar: host
         titleFallbackTemplate: "{label}"
         bullets:
-          - { label: Total Packages, template: "{rowCount}" }
+          - label: Total Packages
+            template: "{rowCount}"
         sections:
           - arrayPath: lines
             limit: 25
             itemVars:
-              mod: { paths: [ module ], steps: [ { op: stripTags } ], sliceMax: 120 }
-              pkg: { paths: [ text ], steps: [ { op: stripTags } ], sliceMax: 180 }
+              mod:
+                paths:
+                  - module
+                steps:
+                  - op: stripTags
+                sliceMax: 120
+              pkg:
+                paths:
+                  - text
+                steps:
+                  - op: stripTags
+                sliceMax: 180
             requireItemVar: pkg
             columns:
-              - { header: Module, template: "{mod}", emptyValue: "-" }
-              - { header: Package, template: "{pkg}" }
+              - header: Module
+                template: "{mod}"
+                emptyValue: "-"
+              - header: Package
+                template: "{pkg}"
             recordFields:
               source: javadoc-dokka
               package: "{pkg}"
               module: "{mod}"
-        pagination: { totalVar: rowCount, cursorMode: offset }
-
+        pagination:
+          totalVar: rowCount
+          cursorMode: offset
 htmlRoutes:
   - id: javadoc-dokka
     match:
@@ -77,99 +97,129 @@ htmlRoutes:
           optional: true
     mode: dsl_v2
     dslV2:
+      defaults:
+        vars:
+          title:
+            cssText:
+              - h1
+              - title
+            metaKeys:
+              - og:title
+            sliceMax: 280
+          sig:
+            cssText:
+              - .type-signature
+              - .signature
+              - .symbol.monospace
+              - div.header .sub-title
+            sliceMax: 600
+          sigFence:
+            whenVars:
+              - sig
+            template: |-
+              ```
+              {sig}
+              ```
+            markdownFormatted: true
+          blockDesc:
+            cssText:
+              - .class-description .block
+              - .content .paragraph
+              - .block
+            minLen: 20
+            sliceMax: 8000
+          fallbackDesc:
+            cssText:
+              - main
+              - article
+              - .block
+            sliceMax: 8000
+          desc:
+            coalesceVars:
+              - blockDesc
+              - fallbackDesc
+          metaDesc:
+            template: "{desc}"
+            sliceMax: 300
+          hasContent:
+            coalesceVars:
+              - sig
+              - desc
+        guard:
+          requireVars:
+            - title
+            - hasContent
       dsl: 2
       variants:
-        - when: { probeContains: [ "dokka", "data-dokka", "platform-hinted" ] }
+        - when:
+            probeContains:
+              - dokka
+              - data-dokka
+              - platform-hinted
           extract:
-            source: { kind: html }
-            guard: { rejectNegativeShell: true, requireVars: [ title, hasContent ] }
+            source:
+              kind: html
+            guard:
+              rejectNegativeShell: true
             vars:
-              title: { cssText: [ h1, title ], metaKeys: [ og:title ], sliceMax: 280 }
-              sig:
-                cssText: [ ".type-signature", ".signature", ".symbol.monospace", "div.header .sub-title" ]
-                sliceMax: 600
-              sigFence:
-                whenVars: [ sig ]
-                template: "```\n{sig}\n```"
-                markdownFormatted: true
-              blockDesc:
-                cssText: [ ".class-description .block", ".content .paragraph", ".block" ]
-                minLen: 20
-                sliceMax: 8000
-              fallbackDesc:
-                cssText: [ main, article, ".block" ]
-                sliceMax: 8000
-              desc:
-                coalesceVars: [ blockDesc, fallbackDesc ]
-              metaDesc:
-                template: "{desc}"
-                sliceMax: 300
-              hasContent:
-                coalesceVars: [ sig, desc ]
               pageUrl:
-                whenVars: [ reqPath ]
+                whenVars:
+                  - reqPath
                 template: "{origin}/{reqPath}"
                 fallbackTemplate: "{origin}"
             emit:
               titleTemplate: "{title}"
               descriptionVar: metaDesc
               bullets:
-                - { label: Engine, template: "Kotlin Dokka" }
-                - { label: URL, template: "{pageUrl}" }
+                - label: Engine
+                  template: Kotlin Dokka
+                - label: URL
+                  template: "{pageUrl}"
               sections:
-                - { textVar: sigFence }
-                - { textVar: desc }
+                - textVar: sigFence
+                - textVar: desc
               recordFields:
-                source: "javadoc-dokka"
-                engine: "Kotlin Dokka"
+                source: javadoc-dokka
+                engine: Kotlin Dokka
                 title: "{title}"
                 url: "{pageUrl}"
-        - when: { probeContains: [ "generated by javadoc", 'content="javadoc/', "class-description", "method-summary" ] }
+        - when:
+            probeContains:
+              - generated by javadoc
+              - content="javadoc/
+              - class-description
+              - method-summary
           extract:
-            source: { kind: html }
-            guard: { rejectNegativeShell: true, requireVars: [ title, hasContent ] }
+            source:
+              kind: html
+            guard:
+              rejectNegativeShell: true
             vars:
-              title: { cssText: [ h1, title ], metaKeys: [ og:title ], sliceMax: 280 }
-              sig:
-                cssText: [ ".type-signature", ".signature", ".symbol.monospace", "div.header .sub-title" ]
-                sliceMax: 600
-              sigFence:
-                whenVars: [ sig ]
-                template: "```\n{sig}\n```"
-                markdownFormatted: true
-              blockDesc:
-                cssText: [ ".class-description .block", ".content .paragraph", ".block" ]
-                minLen: 20
-                sliceMax: 8000
-              fallbackDesc:
-                cssText: [ main, article, ".block" ]
-                sliceMax: 8000
-              desc:
-                coalesceVars: [ blockDesc, fallbackDesc ]
-              metaDesc:
-                template: "{desc}"
-                sliceMax: 300
-              hasContent:
-                coalesceVars: [ sig, desc ]
               pageUrl:
-                whenVars: [ reqPath ]
+                whenVars:
+                  - reqPath
                 template: "{origin}/{reqPath}"
                 fallbackTemplate: "{origin}"
             emit:
               titleTemplate: "{title}"
               descriptionVar: metaDesc
               bullets:
-                - { label: Engine, template: "Javadoc" }
-                - { label: URL, template: "{pageUrl}" }
+                - label: Engine
+                  template: Javadoc
+                - label: URL
+                  template: "{pageUrl}"
               sections:
-                - { textVar: sigFence }
-                - { textVar: desc }
+                - textVar: sigFence
+                - textVar: desc
               recordFields:
-                source: "javadoc-dokka"
-                engine: "Javadoc"
+                source: javadoc-dokka
+                engine: Javadoc
                 title: "{title}"
                 url: "{pageUrl}"
       fallback:
-        source: { kind: html }
-        guard: { requireVars: [ never ] }
+        source:
+          kind: html
+        guard:
+          requireVars:
+            - never
         emit: {}

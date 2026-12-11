@@ -51,6 +51,52 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Systems Weekly",
+      "description": "Deep dives into distributed storage, consensus, and compilers.",
+      "author": "Systems Guild",
+      "markdown": "# Systems Weekly\n\n- **Publisher**: Systems Guild\n- **Genre**: Technology\n- **Feed URL**: https://feeds.example.org/systems-weekly.xml\n\nDeep dives into distributed storage, consensus, and compilers.\n\n## Episodes\n\n| Episode | Published | URL |\n| --- | --- | --- |\n| Ep 42: Deterministic Simulation | 2026-11-01 | https://podcasts.apple.com/us/podcast/ep-42/id1200361736?i=10001 |\n| Ep 41: Bounded Parsers | 2026-10-25 | https://podcasts.apple.com/us/podcast/ep-41/id1200361736?i=10000 |",
+      "links": [
+        "https://feeds.example.org/systems-weekly.xml"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-01",
+          "source": "podcasts-apple-lookup",
+          "title": "Ep 42: Deterministic Simulation",
+          "url": "https://podcasts.apple.com/us/podcast/ep-42/id1200361736?i=10001"
+        },
+        {
+          "publishedAt": "2026-10-25",
+          "source": "podcasts-apple-lookup",
+          "title": "Ep 41: Bounded Parsers",
+          "url": "https://podcasts.apple.com/us/podcast/ep-41/id1200361736?i=10000"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "multi.json",
     "case": "positive",
     "ok": true,

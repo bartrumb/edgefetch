@@ -44,5 +44,42 @@
     "fixture": "default.json",
     "case": "negative:empty-rss-shell",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Grid Announces Solid-State Substation Transformer",
+      "description": "Modular 15 kV solid-state platform enters utility field trials.",
+      "author": "PR Newswire",
+      "publishedTime": "2026-11-05T13:00:00Z",
+      "markdown": "# Acme Grid Announces Solid-State Substation Transformer\n\n- **Author**: PR Newswire\n- **Published**: 2026-11-05T13:00:00Z\n\nAUSTIN, Texas, Nov. 5, 2026 /PRNewswire/ -- Acme Grid Inc. today announced utility field trials of its modular 15 kV solid-state substation transformer.",
+      "records": [
+        {
+          "source": "newswire-pack",
+          "title": "Acme Grid Announces Solid-State Substation Transformer",
+          "url": "https://www.prnewswire.com/news-releases/acme-grid-announces-solid-state-transformer-302951995.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

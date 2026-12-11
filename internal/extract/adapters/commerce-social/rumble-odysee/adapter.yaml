@@ -3,7 +3,7 @@
 id: rumble-odysee
 name: Rumble & Odysee Video
 category: commerce-social
-description: "Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee HTML without hitting disallowed rumble.com/api/* routes."
+description: Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee HTML without hitting disallowed rumble.com/api/* routes.
 domains:
   - rumble.com
   - www.rumble.com
@@ -12,276 +12,539 @@ domains:
   - api.na-backend.odysee.com
 auth_mode: pub
 exampleUrls:
-  - "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"
-  - "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json"
-  - "https://www.rumble.com/c/Rumble"
-
-# Was legacy/rumble_odysee_json (DSL v2 batch 21). One spec shared by the three twin routes (P35). The guard mirrors
-# waveCommonIsJSONError with the wave2d media options (`data.status >= 400`); first-match variants reproduce the legacy
-# cascade: LBRY `result.items[]` claims, then `result.value`, then the oEmbed object, each falling through on no data.
+  - https://odysee.com/@Odysee:8/channel-roundup-may-2026:e
+  - https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json
+  - https://www.rumble.com/c/Rumble
 dsl: 2
 dslV2:
   defaults:
-    source: {kind: json}
+    vars:
+      vTitle:
+        paths:
+          - result.value.title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 280
+      vDesc:
+        paths:
+          - result.value.description
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 2000
+        markdownFormatted: true
+      vShort:
+        coalesceVars:
+          - vDesc
+        sliceMax: 300
+      vPub:
+        paths:
+          - result.value.release_time
+        pathTypes:
+          - string
+          - number
+        steps:
+          - op: formatDate
+            date:
+              layouts:
+                - epoch
+              output: isoDateTime
+              min: 2000-01-01
+              max: 2100-01-01
+        markdownFormatted: true
+      oTitle:
+        paths:
+          - title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 280
+      oAuthor:
+        paths:
+          - author_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+      oAuthorUrl:
+        paths:
+          - author_url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 400
+          - op: regex
+            pattern: ^https://
+          - op: resolveUrl
+        markdownFormatted: true
+      oThumb:
+        paths:
+          - thumbnail_url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 400
+          - op: regex
+            pattern: ^https://
+          - op: resolveUrl
+      oAuthorLink:
+        coalesceVars:
+          - oAuthorUrl
+        steps:
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+      oThumbLink:
+        coalesceVars:
+          - oThumb
+        steps:
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+          - op: regex
+            mode: replace
+            pattern: ^([^#]*#[^#]*)#
+            to: ${1}%23
+      oProvider:
+        paths:
+          - provider_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 80
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - any:
-        - {field: data.status, op: gte, num: 400}
-  variants:
-  - when:
-      condition: {field: result.items, op: lenGte, num: 1, fieldTypes: [array]}
-    extract:
-      guard:
-        rejectStrictJsonError: true
-        rejectWhen:
         - any:
-          - {field: data.status, op: gte, num: 400}
-        fallbackUnlessVars: [anyItem]
-      vars:
-        anyItem:
-          paths: [result.items]
-          each: {coalesceVars: [iT, iN]}
-          eachVars:
-            iT: {paths: [value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            iN: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-          limit: 1
-        nItems: {lenOf: result.items}
-      emit:
-        titleTemplate: Odysee Claims
-        sections:
-        - arrayPath: result.items
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: title
-          failIfEmptyRows: true
-          itemVars:
-            t1: {paths: [value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            t2: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            title: {coalesceVars: [t1, t2]}
-            pub:
-              paths: [value.release_time]
-              pathTypes: [string, number]
-              steps:
-              - {op: formatDate, date: {layouts: [epoch], output: isoDateTime, min: '2000-01-01', max: '2100-01-01'}}
-            url:
-              paths: [canonical_url]
-              pathTypes: [string, number, bool]
-              steps:
-              - {op: plainField, maxChars: 300}
-              - {op: regex, mode: replace, pattern: '^(.*?)lbry://', to: '${1}https://odysee.com/'}
-              - {op: regex, pattern: '^https://'}
-              - {op: resolveUrl}
-            urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-            cid: {paths: [claim_id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
-            cT: {coalesceVars: [title], markdownFormatted: true}
-            cP: {coalesceVars: [pub], default: '-', markdownFormatted: true}
-            cU: {coalesceVars: [url], default: '-', markdownFormatted: true}
-          columns:
-          - {header: Title, template: '{cT}'}
-          - {header: Released, template: '{cP}'}
-          - {header: URL, template: '{cU}'}
-          collectLinkVars: [urlLink]
-          recordFields:
-            source: rumble-odysee
-            title: '{title}'
-            claimId: '{cid}'
-            publishedAt: '{pub}'
-            url: '{url}'
-        pagination: {totalVar: nItems}
-      fallback:
-        # Variants-only (no `source`), so an unmatched shape still reaches this spec's oEmbed `fallback`.
-        variants:
-        - when:
-            condition: {field: result.value, op: lenGte, num: 0, fieldTypes: [object]}
-          extract:
-            guard:
-              rejectStrictJsonError: true
-              rejectWhen:
-              - any:
-                - {field: data.status, op: gte, num: 400}
-              fallbackUnlessVars: [vTitle]
-            source: {kind: json}
-            vars:
-              vTitle: {paths: [result.value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
-              vDesc: {paths: [result.value.description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 2000}], markdownFormatted: true}
-              vShort: {coalesceVars: [vDesc], sliceMax: 300}
-              vPub:
-                paths: [result.value.release_time]
-                pathTypes: [string, number]
+            - field: data.status
+              op: gte
+              num: 400
+    emit:
+      titleTemplate: "{oTitle}"
+      pagination:
+        defaultTotal: 1
+  variants:
+    - when:
+        condition:
+          field: result.items
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        guard:
+          fallbackUnlessVars:
+            - anyItem
+        vars:
+          anyItem:
+            paths:
+              - result.items
+            each:
+              coalesceVars:
+                - iT
+                - iN
+            eachVars:
+              iT:
+                paths:
+                  - value.title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                - {op: formatDate, date: {layouts: [epoch], output: isoDateTime, min: '2000-01-01', max: '2100-01-01'}}
-                markdownFormatted: true
-            emit:
-              titleTemplate: '{vTitle}'
-              descriptionVar: vShort
-              publishedTimeVar: vPub
-              bullets:
-              - {label: Published, template: '{vPub}', whenVar: vPub}
-              sections:
-              - {textVar: vDesc}
+                  - op: plainField
+                    maxChars: 240
+              iN:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+            limit: 1
+          nItems:
+            lenOf: result.items
+        emit:
+          titleTemplate: Odysee Claims
+          pagination:
+            totalVar: nItems
+          sections:
+            - arrayPath: result.items
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: title
+              failIfEmptyRows: true
+              itemVars:
+                t1:
+                  paths:
+                    - value.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                t2:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                title:
+                  coalesceVars:
+                    - t1
+                    - t2
+                pub:
+                  paths:
+                    - value.release_time
+                  pathTypes:
+                    - string
+                    - number
+                  steps:
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - epoch
+                        output: isoDateTime
+                        min: 2000-01-01
+                        max: 2100-01-01
+                url:
+                  paths:
+                    - canonical_url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 300
+                    - op: regex
+                      mode: replace
+                      pattern: ^(.*?)lbry://
+                      to: ${1}https://odysee.com/
+                    - op: regex
+                      pattern: ^https://
+                    - op: resolveUrl
+                urlLink:
+                  coalesceVars:
+                    - url
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                cid:
+                  paths:
+                    - claim_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cT:
+                  coalesceVars:
+                    - title
+                  markdownFormatted: true
+                cP:
+                  coalesceVars:
+                    - pub
+                  default: "-"
+                  markdownFormatted: true
+                cU:
+                  coalesceVars:
+                    - url
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: Title
+                  template: "{cT}"
+                - header: Released
+                  template: "{cP}"
+                - header: URL
+                  template: "{cU}"
+              collectLinkVars:
+                - urlLink
               recordFields:
                 source: rumble-odysee
-                title: '{vTitle}'
-              pagination: {defaultTotal: 1}
-            fallback:
-              source: {kind: json}
-              guard:
-                rejectStrictJsonError: true
-                rejectWhen:
-                - any:
-                  - {field: data.status, op: gte, num: 400}
-                requireVars: [oTitle]
-              vars:
-                oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
-                oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-                oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
-                oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
-                oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-                oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-                oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-              emit:
-                titleTemplate: '{oTitle}'
-                authorVar: oAuthor
-                bullets:
-                - {label: Provider, template: '{oProvider}', whenVar: oProvider}
-                - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
-                - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
-                linksVars: [oAuthorLink, oThumbLink]
-                recordFields:
-                  source: rumble-odysee
-                  title: '{oTitle}'
-                  author: '{oAuthor}'
-                  authorUrl: '{oAuthorUrl}'
-                pagination: {defaultTotal: 1}
-
+                title: "{title}"
+                claimId: "{cid}"
+                publishedAt: "{pub}"
+                url: "{url}"
         fallback:
-          source: {kind: json}
-          guard:
-            rejectStrictJsonError: true
-            rejectWhen:
-            - any:
-              - {field: data.status, op: gte, num: 400}
-            requireVars: [oTitle]
-          vars:
-            oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
-            oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
-            oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
-            oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-            oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-            oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
+          defaults:
+            emit:
+              bullets:
+                - label: Provider
+                  template: "{oProvider}"
+                  whenVar: oProvider
+                - label: Channel
+                  template: "{oAuthor}"
+                  whenVar: oAuthor
+                - label: Channel URL
+                  template: "{oAuthorUrl}"
+                  whenVar: oAuthorUrl
+              recordFields:
+                source: rumble-odysee
+                title: "{oTitle}"
+          variants:
+            - when:
+                condition:
+                  field: result.value
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+              extract:
+                guard:
+                  fallbackUnlessVars:
+                    - vTitle
+                source:
+                  kind: json
+                emit:
+                  titleTemplate: "{vTitle}"
+                  bullets:
+                    - label: Published
+                      template: "{vPub}"
+                      whenVar: vPub
+                  recordFields:
+                    title: "{vTitle}"
+                  descriptionVar: vShort
+                  publishedTimeVar: vPub
+                  sections:
+                    - textVar: vDesc
+                fallback:
+                  source:
+                    kind: json
+                  guard:
+                    requireVars:
+                      - oTitle
+                  emit:
+                    recordFields:
+                      author: "{oAuthor}"
+                      authorUrl: "{oAuthorUrl}"
+                    authorVar: oAuthor
+                    linksVars:
+                      - oAuthorLink
+                      - oThumbLink
+                vars:
+                  vTitle:
+                    paths:
+                      - result.value.title
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 280
+                defaults: {}
+          fallback:
+            source:
+              kind: json
+            guard:
+              requireVars:
+                - oTitle
+            emit:
+              recordFields:
+                author: "{oAuthor}"
+                authorUrl: "{oAuthorUrl}"
+              authorVar: oAuthor
+              linksVars:
+                - oAuthorLink
+                - oThumbLink
+        source:
+          kind: json
+        defaults: {}
+    - when:
+        condition:
+          field: result.value
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
+      extract:
+        defaults:
           emit:
-            titleTemplate: '{oTitle}'
-            authorVar: oAuthor
-            bullets:
-            - {label: Provider, template: '{oProvider}', whenVar: oProvider}
-            - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
-            - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
-            linksVars: [oAuthorLink, oThumbLink]
             recordFields:
               source: rumble-odysee
-              title: '{oTitle}'
-              author: '{oAuthor}'
-              authorUrl: '{oAuthorUrl}'
-            pagination: {defaultTotal: 1}
-
-  - when:
-      condition: {field: result.value, op: lenGte, num: 0, fieldTypes: [object]}
-    extract:
-      guard:
-        rejectStrictJsonError: true
-        rejectWhen:
-        - any:
-          - {field: data.status, op: gte, num: 400}
-        fallbackUnlessVars: [vTitle]
-      source: {kind: json}
-      vars:
-        vTitle: {paths: [result.value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
-        vDesc: {paths: [result.value.description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 2000}], markdownFormatted: true}
-        vShort: {coalesceVars: [vDesc], sliceMax: 300}
-        vPub:
-          paths: [result.value.release_time]
-          pathTypes: [string, number]
-          steps:
-          - {op: formatDate, date: {layouts: [epoch], output: isoDateTime, min: '2000-01-01', max: '2100-01-01'}}
-          markdownFormatted: true
-      emit:
-        titleTemplate: '{vTitle}'
-        descriptionVar: vShort
-        publishedTimeVar: vPub
-        bullets:
-        - {label: Published, template: '{vPub}', whenVar: vPub}
-        sections:
-        - {textVar: vDesc}
-        recordFields:
-          source: rumble-odysee
-          title: '{vTitle}'
-        pagination: {defaultTotal: 1}
-      fallback:
-        source: {kind: json}
         guard:
-          rejectStrictJsonError: true
-          rejectWhen:
-          - any:
-            - {field: data.status, op: gte, num: 400}
-          requireVars: [oTitle]
-        vars:
-          oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
-          oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-          oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
-          oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
-          oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-          oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-          oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
+          fallbackUnlessVars:
+            - vTitle
+        source:
+          kind: json
         emit:
-          titleTemplate: '{oTitle}'
+          titleTemplate: "{vTitle}"
+          descriptionVar: vShort
+          publishedTimeVar: vPub
+          bullets:
+            - label: Published
+              template: "{vPub}"
+              whenVar: vPub
+          sections:
+            - textVar: vDesc
+          recordFields:
+            title: "{vTitle}"
+        fallback:
+          source:
+            kind: json
+          guard:
+            requireVars:
+              - oTitle
+          emit:
+            authorVar: oAuthor
+            bullets:
+              - label: Provider
+                template: "{oProvider}"
+                whenVar: oProvider
+              - label: Channel
+                template: "{oAuthor}"
+                whenVar: oAuthor
+              - label: Channel URL
+                template: "{oAuthorUrl}"
+                whenVar: oAuthorUrl
+            linksVars:
+              - oAuthorLink
+              - oThumbLink
+            recordFields:
+              title: "{oTitle}"
+              author: "{oAuthor}"
+              authorUrl: "{oAuthorUrl}"
+        vars:
+          vTitle:
+            paths:
+              - result.value.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 280
+    - when:
+        condition:
+          field: title
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - string
+            - number
+            - bool
+      extract:
+        source:
+          kind: json
+        guard:
+          requireVars:
+            - oTitle
+        emit:
           authorVar: oAuthor
           bullets:
-          - {label: Provider, template: '{oProvider}', whenVar: oProvider}
-          - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
-          - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
-          linksVars: [oAuthorLink, oThumbLink]
+            - label: Provider
+              template: "{oProvider}"
+              whenVar: oProvider
+            - label: Channel
+              template: "{oAuthor}"
+              whenVar: oAuthor
+            - label: Channel URL
+              template: "{oAuthorUrl}"
+              whenVar: oAuthorUrl
+          linksVars:
+            - oAuthorLink
+            - oThumbLink
           recordFields:
             source: rumble-odysee
-            title: '{oTitle}'
-            author: '{oAuthor}'
-            authorUrl: '{oAuthorUrl}'
-          pagination: {defaultTotal: 1}
-
-  - when:
-      condition: {field: title, op: lenGte, num: 0, fieldTypes: [string, number, bool]}
-    extract:
-      source: {kind: json}
-      guard:
-        rejectStrictJsonError: true
-        rejectWhen:
-        - any:
-          - {field: data.status, op: gte, num: 400}
-        requireVars: [oTitle]
-      vars:
-        oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
-        oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-        oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
-        oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
-        oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-        oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
-        oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-      emit:
-        titleTemplate: '{oTitle}'
-        authorVar: oAuthor
-        bullets:
-        - {label: Provider, template: '{oProvider}', whenVar: oProvider}
-        - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
-        - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
-        linksVars: [oAuthorLink, oThumbLink]
-        recordFields:
-          source: rumble-odysee
-          title: '{oTitle}'
-          author: '{oAuthor}'
-          authorUrl: '{oAuthorUrl}'
-        pagination: {defaultTotal: 1}
-
+            title: "{oTitle}"
+            author: "{oAuthor}"
+            authorUrl: "{oAuthorUrl}"
 routes:
   - match:
       hosts:
@@ -293,7 +556,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
   - match:
       hosts:
         - odysee.com
@@ -309,10 +571,9 @@ routes:
           minLen: 2
           maxLen: 180
     twin:
-      fetchUrl: "https://{host}/$/oembed?url=https%3A%2F%2F{host}%2F{chan}%2F{claimSlug}&format=json"
+      fetchUrl: https://{host}/$/oembed?url=https%3A%2F%2F{host}%2F{chan}%2F{claimSlug}&format=json
       kind: json
       accept: application/json
-
   - match:
       hosts:
         - api.na-backend.odysee.com
@@ -322,10 +583,956 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: rumble-odysee
     match:
       exactSegments: false
-    uses: legacy/rumble_odysee_html
-    justification: "Twin-first Rumble/Odysee adapter sharing Go video JSON-LD/Readability helper without HTML fixture."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          hasLt:
+            regexExtract:
+              source: raw
+              pattern: (<)
+          hasGt:
+            regexExtract:
+              source: raw
+              pattern: (>)
+          hasBrackets:
+            template: "1"
+            whenVars:
+              - hasLt
+              - hasGt
+          jsonStart:
+            regexExtract:
+              source: probe
+              pattern: ^[ \t\r\n]*([{\[])
+          notJsonStart:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: jsonStart
+                  op: truthy
+                  not: true
+                else: ""
+          shTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+          shH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 256
+          shTitleH1Ok:
+            template: |-
+              ok
+              {shTitle}
+              {shH1}
+            steps:
+              - op: rejectNegativeTitle
+          hasLdOrSsd:
+            regexExtract:
+              source: probe
+              pattern: (?i)(application/ld\+json|serialized-server-data)
+          bodyTxt:
+            cssText:
+              - body
+            steps:
+              - op: trim
+          body20:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 20
+                then: "1"
+                else: ""
+          body12:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 12
+                then: "1"
+                else: ""
+          body400:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 400
+                then: "1"
+                else: ""
+          hasSpaMark:
+            regexExtract:
+              source: probe
+              pattern: (?i)(id="root"|id="app"|id="__next"|enable javascript)
+          noSpaMark:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpaMark
+                  op: truthy
+                  not: true
+                else: ""
+          spaBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - noSpaMark
+              - body20
+          isGenDocTitle:
+            coalesceVars:
+              - shTitle
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$
+                then: "1"
+                else: ""
+          notGenDocTitle:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isGenDocTitle
+                  op: truthy
+                  not: true
+                else: ""
+          genBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - notGenDocTitle
+              - body12
+          isErrPath:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^https?://[^/?#]+(/[^?#]*)
+                group: 1
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^/(?:error|404|not-found)$
+                then: "1"
+                else: ""
+          notErrPath:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isErrPath
+                  op: truthy
+                  not: true
+                else: ""
+          errPathOk:
+            coalesceVars:
+              - notErrPath
+              - body400
+          mvShellOk:
+            template: "1"
+            whenVars:
+              - hasBrackets
+              - notJsonStart
+              - shTitleH1Ok
+              - spaBodyOk
+              - genBodyOk
+              - errPathOk
+          titleOk:
+            coalesceVars:
+              - title
+            steps:
+              - op: rejectNegativeTitle
+          desc:
+            coalesceVars:
+              - ldDesc
+              - ogDesc
+              - mDesc
+            markdownFormatted: true
+          one:
+            literal: "1"
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - just a moment...
+            - we're unable to allow access
+            - sign in to your wistia account
+            - geo.captcha-delivery.com
+            - datadome
+            - px-captcha
+            - <title>access restricted</title>
+            - <h1>access restricted</h1>
+        emit:
+          titleTemplate: "{title}"
+          authorVar: author
+          publishedTimeVar: pubDate
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: rumble-odysee
+            title: "{title}"
+            url: "{requestUrl}"
+      guard:
+        requireVars:
+          - mvShellOk
+        fallbackUnlessVars:
+          - videoOk
+      source:
+        kind: html
+        html:
+          jsonLd:
+            vids:
+              types:
+                - videoobject
+                - broadcastevent
+              maxNodes: 50
+      collections:
+        validVids:
+          arrayPath: vids
+          filter:
+            any:
+              - field: name
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+              - field: headline
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+      vars:
+        hasLd:
+          lenOf: validVids
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        ldN:
+          paths:
+            - validVids.0.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldH:
+          paths:
+            - validVids.0.headline
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldTitle:
+          coalesceVars:
+            - ldN
+            - ldH
+        dOgT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 280
+        dDocT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: plainField
+              maxChars: 280
+        title:
+          coalesceVars:
+            - ldTitle
+            - dOgT
+            - dH1
+            - dDocT
+            - dSlug
+        ldDesc:
+          paths:
+            - validVids.0.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 1200
+          markdownFormatted: true
+        ogDesc:
+          metaKeys:
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        mDesc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: ""
+        ldAuthStr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthObj:
+          paths:
+            - validVids.0.author.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthArr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - array
+          limit: 5
+          join: ", "
+          each:
+            coalesceVars:
+              - aN
+              - aS
+          eachVars:
+            aN:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            aS:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 160
+        author:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthObj
+            - ldAuthArr
+        up1:
+          paths:
+            - validVids.0.uploadDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        up2:
+          paths:
+            - validVids.0.datePublished
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubRaw:
+          coalesceVars:
+            - up1
+            - up2
+        pubDate:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - 2006-01-02
+                  - 2006-01-02T15:04:05Z07:00
+                  - Mon, 02 Jan 2006 15:04:05 MST
+                  - Mon, 02 Jan 2006 15:04:05 -0700
+                  - 02 Jan 06 15:04 MST
+                  - 02 Jan 06 15:04 -0700
+                output: isoDateKeepTime
+                onInvalid: empty
+        dur:
+          paths:
+            - validVids.0.duration
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        cu1:
+          paths:
+            - validVids.0.contentUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        cu2:
+          paths:
+            - validVids.0.embedUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        contentUrl:
+          coalesceVars:
+            - cu1
+            - cu2
+          markdownFormatted: true
+        bfArt:
+          cssText:
+            - article
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bfMain:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bodyFb:
+          coalesceVars:
+            - bfArt
+            - bfMain
+          markdownFormatted: true
+        bodyOut:
+          coalesceVars:
+            - desc
+            - bodyFb
+          markdownFormatted: true
+        ldOrBody:
+          coalesceVars:
+            - hasLd
+            - desc
+            - bodyFb
+        videoOk:
+          template: "1"
+          whenVars:
+            - titleOk
+            - ldOrBody
+      emit:
+        descriptionVar: metaDesc
+        bullets:
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Duration
+            template: "{dur}"
+            whenVar: dur
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Media URL
+            template: "{contentUrl}"
+            whenVar: contentUrl
+        sections:
+          - textVar: bodyOut
+            whenVar: bodyOut
+        linksVars:
+          - contentUrl
+      fallback:
+        guard:
+          requireVars:
+            - mvShellOk
+            - title
+            - titleOk
+            - ldOrBody
+        source:
+          kind: html
+          html:
+            jsonLd:
+              arts:
+                types:
+                  - article
+                  - blogposting
+                  - reportage
+                maxNodes: 50
+            selectAll:
+              pNodes:
+                css: p
+                maxItems: 40
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+        collections:
+          validArts:
+            arrayPath: arts
+            filter:
+              any:
+                - field: headline
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
+                - field: name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
+        vars:
+          hasLd:
+            lenOf: validArts
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          ldH:
+            paths:
+              - validArts.0.headline
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          ldN:
+            paths:
+              - validArts.0.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          ldTitle:
+            coalesceVars:
+              - ldH
+              - ldN
+          dH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 320
+          dOgT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: plainField
+                maxChars: 320
+          dDocT:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 320
+          dSlug:
+            template: "{requestUrl}"
+            steps:
+              - op: urlSlugTitle
+          title:
+            coalesceVars:
+              - ldTitle
+              - dH1
+              - dOgT
+              - dDocT
+              - dSlug
+          ldAuthStr:
+            paths:
+              - validArts.0.author
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 160
+          ldAuthObj:
+            paths:
+              - validArts.0.author.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          ldAuthArr:
+            paths:
+              - validArts.0.author
+            pathTypes:
+              - array
+            limit: 5
+            join: ", "
+            each:
+              coalesceVars:
+                - aN
+                - aS
+            eachVars:
+              aN:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              aS:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 160
+          ldAuthor:
+            coalesceVars:
+              - ldAuthStr
+              - ldAuthObj
+              - ldAuthArr
+          metaAuthor:
+            metaKeys:
+              - author
+            steps:
+              - op: plainField
+                maxChars: 160
+          author:
+            coalesceVars:
+              - ldAuthor
+              - metaAuthor
+          ldPub1:
+            paths:
+              - validArts.0.datePublished
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ldPub2:
+            paths:
+              - validArts.0.dateModified
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ldPubRaw:
+            coalesceVars:
+              - ldPub1
+              - ldPub2
+          ldPub:
+            coalesceVars:
+              - ldPubRaw
+            steps:
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 2006-01-02T15:04:05Z07:00
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: isoDateKeepTime
+                  onInvalid: empty
+          metaPubRaw:
+            metaKeys:
+              - article:published_time
+            steps:
+              - op: plainField
+                maxChars: 64
+          metaPub:
+            coalesceVars:
+              - metaPubRaw
+            steps:
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 2006-01-02T15:04:05Z07:00
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: isoDateKeepTime
+                  onInvalid: empty
+          pubDate:
+            coalesceVars:
+              - ldPub
+              - metaPub
+          ldDesc:
+            paths:
+              - validArts.0.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 600
+            markdownFormatted: true
+          ogDesc:
+            metaKeys:
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          mDesc:
+            metaKeys:
+              - description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          ldBody:
+            paths:
+              - validArts.0.articleBody
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 12000
+            markdownFormatted: true
+          ldBody200:
+            coalesceVars:
+              - ldBody
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 200
+            markdownFormatted: true
+          ct0:
+            cssText:
+              - article
+            steps:
+              - op: when
+                when:
+                  var: ldBody200
+                  op: truthy
+                  not: true
+              - op: plainField
+                maxChars: 12000
+          ct1:
+            cssText:
+              - main
+            steps:
+              - op: when
+                when:
+                  var: ldBody200
+                  op: truthy
+                  not: true
+              - op: plainField
+                maxChars: 12000
+          ct0NotT:
+            coalesceVars:
+              - ct0
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          ct0Clean:
+            template: "{ct0}"
+            whenVars:
+              - ct0NotT
+          ct1NotT:
+            coalesceVars:
+              - ct1
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          ct1Clean:
+            template: "{ct1}"
+            whenVars:
+              - ct1NotT
+          selPick:
+            coalesceVars:
+              - ct0Clean
+              - ct1Clean
+              - ct0
+              - ct1
+          paraFallback:
+            paths:
+              - pNodes
+            pathTypes:
+              - array
+            join: |+
+              
+
+            each:
+              paths:
+                - t
+              steps:
+                - op: plainField
+                  maxChars: 1500
+            steps:
+              - op: when
+                when:
+                  var: selPick
+                  op: truthy
+                  not: true
+              - op: when
+                when:
+                  var: ldBody
+                  op: truthy
+                  not: true
+              - op: truncate
+                maxChars: 12000
+                ellipsis: ""
+          selText:
+            coalesceVars:
+              - selPick
+              - paraFallback
+            markdownFormatted: true
+          selNotTitle:
+            coalesceVars:
+              - selText
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          selClean:
+            template: "{selText}"
+            whenVars:
+              - selNotTitle
+            markdownFormatted: true
+          body:
+            coalesceVars:
+              - ldBody200
+              - selClean
+              - ldBody
+              - selText
+              - desc
+            markdownFormatted: true
+          ldOrBody:
+            coalesceVars:
+              - hasLd
+              - body
+        emit:
+          descriptionVar: desc
+          bullets:
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Published
+              template: "{pubDate}"
+              whenVar: pubDate
+          sections:
+            - textVar: body
+              whenVar: body

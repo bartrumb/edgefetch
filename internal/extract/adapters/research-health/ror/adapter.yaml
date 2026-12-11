@@ -3,7 +3,7 @@
 id: ror
 name: Research Organization Registry (ROR)
 category: research-health
-description: "Extracts Research Organization Registry (ROR) v2 organization records, domains, locations, and external IDs (GRID, ISNI, Wikidata) with Vercel challenge HTML guard."
+description: Extracts Research Organization Registry (ROR) v2 organization records, domains, locations, and external IDs (GRID, ISNI, Wikidata) with Vercel challenge HTML guard.
 domains:
   - api.ror.org
   - ror.org
@@ -11,143 +11,527 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.ror.org/v2/organizations/03yrm5c26"
-  - "https://api.ror.org/v2/organizations?query=mit"
-  - "https://ror.org/03yrm5c26"
-
-# Was legacy/ror_json across both twin routes (DSL v2 batch 34).
+  - https://api.ror.org/v2/organizations/03yrm5c26
+  - https://api.ror.org/v2/organizations?query=mit
+  - https://ror.org/03yrm5c26
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
         - any:
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - field: status
+              op: matches
+              value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
         - all:
-            - { field: ".", op: lenLte, num: 4 }
+            - field: .
+              op: lenLte
+              num: 4
             - any:
-                - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
-                - { field: message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
-                - { field: Message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+                - field: message
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: Message
+                  op: matches
+                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
   variants:
-    # 1. Search list (`items[]`)
-    - when: { condition: { field: items, op: lenGte, num: 0, fieldTypes: [ array ] } }
+    - when:
+        condition:
+          field: items
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
         guard:
           requireWhen:
-            - { field: items, op: lenGte, num: 1, fieldTypes: [ array ] }
+            - field: items
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
         vars:
           apiTot:
-            paths: [ number_of_results ]
-            pathTypes: [ string, number ]
+            paths:
+              - number_of_results
+            pathTypes:
+              - string
+              - number
             steps:
-              - { op: trim }
-              - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
-              - { op: toInt, mode: truncate }
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: toInt
+                mode: truncate
         emit:
-          titleTemplate: "ROR Organization Search"
+          titleTemplate: ROR Organization Search
           sections:
             - arrayPath: items
               limit: 25
               requireItemVar: hasRow
               limitAfterRequire: true
               failIfEmptyRows: true
-              collectLinkVars: [ rorUrl ]
+              collectLinkVars:
+                - rorUrl
               keepEmptyRecordFields: true
               itemVars:
                 rorId:
-                  paths: [ id ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: trim }
-                    - { op: regex, mode: replace, pattern: '^[hH][tT][tT][pP][sS]?://[rR][oO][rR]\.[oO][rR][gG]/', to: "" }
-                    - { op: trimPrefix, prefix: "/" }
-                    - { op: trimSuffix, suffix: "/" }
-                    - { op: case, case: lower }
-                    - { op: regex, mode: match, pattern: '^0[a-z0-9]{6}\d{2}$' }
-                hasNamesArr: { lenOf: names, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)^https?://ror\.org/
+                      to: ""
+                    - op: trimPrefix
+                      prefix: /
+                    - op: trimSuffix
+                      suffix: /
+                    - op: case
+                      case: lower
+                    - op: regex
+                      mode: match
+                      pattern: ^0[a-z0-9]{6}\d{2}$
+                hasNamesArr:
+                  lenOf: names
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 dispTag:
-                  paths: [ names ]
+                  paths:
+                    - names
                   eachVars:
-                    isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasNamesArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-                    val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
-                    t0: { paths: [ types.0 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                    t1: { paths: [ types.1 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                    t2: { paths: [ types.2 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                    t3: { paths: [ types.3 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                    typesStr: { steps: [ { op: joinNonEmpty, values: [ "{t0}", "{t1}", "{t2}", "{t3}" ], sep: "|" } ] }
-                    isDisp: { coalesceVars: [ typesStr ], steps: [ { op: regex, mode: match, pattern: '(?:^|\|)ror_display(?:\||$)' } ] }
-                  each: { template: "{val}", whenVars: [ val, isDisp ] }
+                    isObj:
+                      lenOf: .
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasNamesArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gte
+                            num: 0
+                    val:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: plainField
+                          maxChars: 180
+                    t0:
+                      paths:
+                        - types.0
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    t1:
+                      paths:
+                        - types.1
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    t2:
+                      paths:
+                        - types.2
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    t3:
+                      paths:
+                        - types.3
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                    typesStr:
+                      steps:
+                        - op: joinNonEmpty
+                          values:
+                            - "{t0}"
+                            - "{t1}"
+                            - "{t2}"
+                            - "{t3}"
+                          sep: "|"
+                    isDisp:
+                      coalesceVars:
+                        - typesStr
+                      steps:
+                        - op: regex
+                          mode: match
+                          pattern: (?:^|\|)ror_display(?:\||$)
+                  each:
+                    template: "{val}"
+                    whenVars:
+                      - val
+                      - isDisp
                 firstAnyName:
-                  paths: [ names ]
+                  paths:
+                    - names
                   eachVars:
-                    isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasNamesArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-                    val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
-                  each: { coalesceVars: [ val ] }
-                rawName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-                name: { coalesceVars: [ dispTag, firstAnyName, rawName ] }
-                hasRow: { template: "1", whenVars: [ rorId, name ] }
-                status: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-                hasTypes: { lenOf: types, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                    isObj:
+                      lenOf: .
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasNamesArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gte
+                            num: 0
+                    val:
+                      paths:
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: plainField
+                          maxChars: 180
+                  each:
+                    coalesceVars:
+                      - val
+                rawName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 180
+                name:
+                  coalesceVars:
+                    - dispTag
+                    - firstAnyName
+                    - rawName
+                hasRow:
+                  template: "1"
+                  whenVars:
+                    - rorId
+                    - name
+                status:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 24
+                hasTypes:
+                  lenOf: types
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 types:
-                  paths: [ types ]
+                  paths:
+                    - types
                   limit: 4
                   join: ", "
                   eachVars:
-                    v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTypes, op: exists } }, { op: plainField, maxChars: 180 } ] }
-                  each: { coalesceVars: [ v ] }
-                hasLocs: { lenOf: locations, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-                hasLoc0Gd: { lenOf: locations.0.geonames_details, pathTypes: [ object ], steps: [ { op: when, when: { var: hasLocs, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                country: { paths: [ locations.0.geonames_details.country_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLoc0Gd, op: exists } }, { op: plainField, maxChars: 64 } ] }
-                rorUrl: { template: "https://ror.org/{rorId}", whenVars: [ rorId ] }
+                    v:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: hasTypes
+                            op: exists
+                        - op: plainField
+                          maxChars: 180
+                  each:
+                    coalesceVars:
+                      - v
+                hasLocs:
+                  lenOf: locations
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                hasLoc0Gd:
+                  lenOf: locations.0.geonames_details
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLocs
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                country:
+                  paths:
+                    - locations.0.geonames_details.country_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasLoc0Gd
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                rorUrl:
+                  template: https://ror.org/{rorId}
+                  whenVars:
+                    - rorId
               columns:
-                - { header: "ROR ID", template: "{rorId}", emptyValue: "-" }
-                - { header: Name, template: "{name}", emptyValue: "-" }
-                - { header: Types, template: "{types}", emptyValue: "-" }
-                - { header: Country, template: "{country}", emptyValue: "-" }
-                - { header: Status, template: "{status}", emptyValue: "-" }
+                - header: ROR ID
+                  template: "{rorId}"
+                  emptyValue: "-"
+                - header: Name
+                  template: "{name}"
+                  emptyValue: "-"
+                - header: Types
+                  template: "{types}"
+                  emptyValue: "-"
+                - header: Country
+                  template: "{country}"
+                  emptyValue: "-"
+                - header: Status
+                  template: "{status}"
+                  emptyValue: "-"
               recordFields:
-                source: "ror"
+                source: ror
                 rorId: "{rorId}"
                 name: "{name}"
                 status: "{status}"
@@ -156,167 +540,691 @@ dslV2:
           pagination:
             totalVar: apiTot
             totalFromCollection: true
-
-  # 2. Single ROR v2 organization object
   fallback:
     guard:
-      requireVars: [ rorId, name ]
+      requireVars:
+        - rorId
+        - name
     vars:
       rorId:
-        paths: [ id ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: trim }
-          - { op: regex, mode: replace, pattern: '^[hH][tT][tT][pP][sS]?://[rR][oO][rR]\.[oO][rR][gG]/', to: "" }
-          - { op: trimPrefix, prefix: "/" }
-          - { op: trimSuffix, suffix: "/" }
-          - { op: case, case: lower }
-          - { op: regex, mode: match, pattern: '^0[a-z0-9]{6}\d{2}$' }
-      rorUrl: { template: "https://ror.org/{rorId}", whenVars: [ rorId ] }
-      hasNamesArr: { lenOf: names, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: (?i)^https?://ror\.org/
+            to: ""
+          - op: trimPrefix
+            prefix: /
+          - op: trimSuffix
+            suffix: /
+          - op: case
+            case: lower
+          - op: regex
+            mode: match
+            pattern: ^0[a-z0-9]{6}\d{2}$
+      rorUrl:
+        template: https://ror.org/{rorId}
+        whenVars:
+          - rorId
+      hasNamesArr:
+        lenOf: names
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       dispTag:
-        paths: [ names ]
+        paths:
+          - names
         eachVars:
-          isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasNamesArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-          val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
-          t0: { paths: [ types.0 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          t1: { paths: [ types.1 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          t2: { paths: [ types.2 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          t3: { paths: [ types.3 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          typesStr: { steps: [ { op: joinNonEmpty, values: [ "{t0}", "{t1}", "{t2}", "{t3}" ], sep: "|" } ] }
-          isDisp: { coalesceVars: [ typesStr ], steps: [ { op: regex, mode: match, pattern: '(?:^|\|)ror_display(?:\||$)' } ] }
-        each: { template: "{val}", whenVars: [ val, isDisp ] }
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasNamesArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          val:
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 180
+          t0:
+            paths:
+              - types.0
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t1:
+            paths:
+              - types.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t2:
+            paths:
+              - types.2
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t3:
+            paths:
+              - types.3
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          typesStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{t0}"
+                  - "{t1}"
+                  - "{t2}"
+                  - "{t3}"
+                sep: "|"
+          isDisp:
+            coalesceVars:
+              - typesStr
+            steps:
+              - op: regex
+                mode: match
+                pattern: (?:^|\|)ror_display(?:\||$)
+        each:
+          template: "{val}"
+          whenVars:
+            - val
+            - isDisp
       firstAnyName:
-        paths: [ names ]
+        paths:
+          - names
         eachVars:
-          isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasNamesArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-          val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ val ] }
-      rawName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-      name: { coalesceVars: [ dispTag, firstAnyName, rawName ] }
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasNamesArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          val:
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - val
+      rawName:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 180
+      name:
+        coalesceVars:
+          - dispTag
+          - firstAnyName
+          - rawName
       taggedNames:
-        paths: [ names ]
-        join: "\n"
+        paths:
+          - names
+        join: |+
+          
         eachVars:
-          isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasNamesArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-          val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
-          t0: { paths: [ types.0 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          t1: { paths: [ types.1 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          t2: { paths: [ types.2 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          t3: { paths: [ types.3 ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          typesStr: { steps: [ { op: joinNonEmpty, values: [ "{t0}", "{t1}", "{t2}", "{t3}" ], sep: "|" } ] }
-          isDisp: { coalesceVars: [ typesStr ], steps: [ { op: regex, mode: match, pattern: '(?:^|\|)ror_display(?:\||$)' } ] }
-          dTag: { template: "D\t{val}", whenVars: [ val, isDisp ] }
-          aTag: { template: "A\t{val}", whenVars: [ val ] }
-          tag: { coalesceVars: [ dTag, aTag ] }
-        each: { coalesceVars: [ tag ] }
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasNamesArr
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          val:
+            paths:
+              - value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 180
+          t0:
+            paths:
+              - types.0
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t1:
+            paths:
+              - types.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t2:
+            paths:
+              - types.2
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          t3:
+            paths:
+              - types.3
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          typesStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{t0}"
+                  - "{t1}"
+                  - "{t2}"
+                  - "{t3}"
+                sep: "|"
+          isDisp:
+            coalesceVars:
+              - typesStr
+            steps:
+              - op: regex
+                mode: match
+                pattern: (?:^|\|)ror_display(?:\||$)
+          dTag:
+            template: D	{val}
+            whenVars:
+              - val
+              - isDisp
+          aTag:
+            template: A	{val}
+            whenVars:
+              - val
+          tag:
+            coalesceVars:
+              - dTag
+              - aTag
+        each:
+          coalesceVars:
+            - tag
       remAfterDisp:
-        coalesceVars: [ taggedNames ]
+        coalesceVars:
+          - taggedNames
         steps:
-          - { op: when, when: { var: dispTag, op: exists } }
-          - { op: regex, mode: replace, pattern: '^(?P<pre>(?:A\t[^\n]*\n)*)D\t[^\n]*\n?', to: '${pre}' }
+          - op: when
+            when:
+              var: dispTag
+              op: exists
+          - op: regex
+            mode: replace
+            pattern: ^(?P<pre>(?:A\t[^\n]*\n)*)D\t[^\n]*\n?
+            to: ${pre}
       remAfterFirst:
-        coalesceVars: [ taggedNames ]
+        coalesceVars:
+          - taggedNames
         steps:
-          - { op: when, when: { var: dispTag, op: exists, not: true } }
-          - { op: regex, mode: replace, pattern: '^((?:[^\n]*(?:\n|$)){1,8})(?s:.*)$', to: '${1}' }
-          - { op: trim }
-          - { op: regex, mode: replace, pattern: '^A\t[^\n]*\n?', to: '' }
+          - op: when
+            when:
+              var: dispTag
+              op: exists
+              not: true
+          - op: regex
+            mode: replace
+            pattern: ^((?:[^\n]*(?:\n|$)){1,8})(?s:.*)$
+            to: ${1}
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ^A\t[^\n]*\n?
+            to: ""
       aliases:
-        coalesceVars: [ remAfterDisp, remAfterFirst ]
+        coalesceVars:
+          - remAfterDisp
+          - remAfterFirst
         steps:
-          - { op: regex, mode: replace, pattern: '(?m)^[DA]\t', to: '' }
-          - { op: trim }
-          - { op: regex, mode: replace, pattern: '^((?:[^\n]*(?:\n|$)){1,8})(?s:.*)$', to: '${1}' }
-          - { op: trim }
-          - { op: replaceLiteral, from: "\n", to: ", " }
-      status: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-      established: { paths: [ established ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
-      hasTypes: { lenOf: types, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          - op: regex
+            mode: replace
+            pattern: (?m)^[DA]\t
+            to: ""
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ^((?:[^\n]*(?:\n|$)){1,8})(?s:.*)$
+            to: ${1}
+          - op: trim
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      status:
+        paths:
+          - status
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 24
+      established:
+        paths:
+          - established
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 8
+      hasTypes:
+        lenOf: types
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       typesNl:
-        paths: [ types ]
+        paths:
+          - types
         limit: 6
-        join: "\n"
+        join: |+
+          
         eachVars:
-          v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTypes, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ v ] }
-      typesDisp: { coalesceVars: [ typesNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
-      hasDomains: { lenOf: domains, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasTypes
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      typesDisp:
+        coalesceVars:
+          - typesNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasDomains:
+        lenOf: domains
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       domainsNl:
-        paths: [ domains ]
+        paths:
+          - domains
         limit: 8
-        join: "\n"
+        join: |+
+          
         eachVars:
-          v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDomains, op: exists } }, { op: plainField, maxChars: 180 } ] }
-        each: { coalesceVars: [ v ] }
-      domainsDisp: { coalesceVars: [ domainsNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
-      hasLocs: { lenOf: locations, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          v:
+            paths:
+              - _value
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasDomains
+                  op: exists
+              - op: plainField
+                maxChars: 180
+        each:
+          coalesceVars:
+            - v
+      domainsDisp:
+        coalesceVars:
+          - domainsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasLocs:
+        lenOf: locations
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       locsNl:
-        paths: [ locations ]
-        join: "\n"
+        paths:
+          - locations
+        join: |+
+          
         eachVars:
-          hasGd: { lenOf: geonames_details, pathTypes: [ object ], steps: [ { op: when, when: { var: hasLocs, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-          city: { paths: [ geonames_details.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasGd, op: exists } }, { op: plainField, maxChars: 64 } ] }
-          subdiv: { paths: [ geonames_details.country_subdivision_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasGd, op: exists } }, { op: plainField, maxChars: 64 } ] }
-          ctry: { paths: [ geonames_details.country_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasGd, op: exists } }, { op: plainField, maxChars: 64 } ] }
-          locStr: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{subdiv}", "{ctry}" ], sep: ", " } ] }
-        each: { coalesceVars: [ locStr ] }
-      locsDisp: { coalesceVars: [ locsNl ], steps: [ { op: replaceLiteral, from: "\n", to: "; " } ] }
-      hasExt: { lenOf: external_ids, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          hasGd:
+            lenOf: geonames_details
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasLocs
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          city:
+            paths:
+              - geonames_details.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGd
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          subdiv:
+            paths:
+              - geonames_details.country_subdivision_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGd
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          ctry:
+            paths:
+              - geonames_details.country_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGd
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          locStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{city}"
+                  - "{subdiv}"
+                  - "{ctry}"
+                sep: ", "
+        each:
+          coalesceVars:
+            - locStr
+      locsDisp:
+        coalesceVars:
+          - locsNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: "; "
+      hasExt:
+        lenOf: external_ids
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       extIds:
-        paths: [ external_ids ]
+        paths:
+          - external_ids
         join: "; "
         eachVars:
-          isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasExt, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-          et: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 32 } ] }
-          pref1: { paths: [ preferred ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
+          isObj:
+            lenOf: .
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasExt
+                  op: exists
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+          et:
+            paths:
+              - type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 32
+          pref1:
+            paths:
+              - preferred
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isObj
+                  op: exists
+              - op: plainField
+                maxChars: 64
           pref2:
-            paths: [ all.0, all.1 ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 180 } ]
-          pref: { coalesceVars: [ pref1, pref2 ] }
-          pair: { template: "{et}: {pref}", whenVars: [ et, pref ] }
-        each: { coalesceVars: [ pair ] }
-      statusMd: { coalesceVars: [ status ], markdownFormatted: true }
-      typesMd: { coalesceVars: [ typesDisp ], markdownFormatted: true }
-      estMd: { coalesceVars: [ established ], markdownFormatted: true }
-      locsMd: { coalesceVars: [ locsDisp ], markdownFormatted: true }
-      domainsMd: { coalesceVars: [ domainsDisp ], markdownFormatted: true }
-      aliasesMd: { coalesceVars: [ aliases ], markdownFormatted: true }
-      extIdsMd: { coalesceVars: [ extIds ], markdownFormatted: true }
+            paths:
+              - all.0
+              - all.1
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          pref:
+            coalesceVars:
+              - pref1
+              - pref2
+          pair:
+            template: "{et}: {pref}"
+            whenVars:
+              - et
+              - pref
+        each:
+          coalesceVars:
+            - pair
+      statusMd:
+        coalesceVars:
+          - status
+        markdownFormatted: true
+      typesMd:
+        coalesceVars:
+          - typesDisp
+        markdownFormatted: true
+      estMd:
+        coalesceVars:
+          - established
+        markdownFormatted: true
+      locsMd:
+        coalesceVars:
+          - locsDisp
+        markdownFormatted: true
+      domainsMd:
+        coalesceVars:
+          - domainsDisp
+        markdownFormatted: true
+      aliasesMd:
+        coalesceVars:
+          - aliases
+        markdownFormatted: true
+      extIdsMd:
+        coalesceVars:
+          - extIds
+        markdownFormatted: true
     emit:
       titleTemplate: "{name}"
       bullets:
-        - { label: "ROR ID", template: "`{rorId}`" }
-        - { label: "ROR URL", template: "{rorUrl}" }
-        - { label: Status, template: "{statusMd}", whenVar: status }
-        - { label: Types, template: "{typesMd}", whenVar: typesDisp }
-        - { label: Established, template: "{estMd}", whenVar: established }
-        - { label: Location, template: "{locsMd}", whenVar: locsDisp }
-        - { label: Domains, template: "{domainsMd}", whenVar: domainsDisp }
-        - { label: "Other Names", template: "{aliasesMd}", whenVar: aliases }
-        - { label: "External IDs", template: "{extIdsMd}", whenVar: extIds }
+        - label: ROR ID
+          template: "`{rorId}`"
+        - label: ROR URL
+          template: "{rorUrl}"
+        - label: Status
+          template: "{statusMd}"
+          whenVar: status
+        - label: Types
+          template: "{typesMd}"
+          whenVar: typesDisp
+        - label: Established
+          template: "{estMd}"
+          whenVar: established
+        - label: Location
+          template: "{locsMd}"
+          whenVar: locsDisp
+        - label: Domains
+          template: "{domainsMd}"
+          whenVar: domainsDisp
+        - label: Other Names
+          template: "{aliasesMd}"
+          whenVar: aliases
+        - label: External IDs
+          template: "{extIdsMd}"
+          whenVar: extIds
       sections:
-        - singleObjectPath: "."
+        - singleObjectPath: .
           itemBlockTemplate: "{_none}"
-          collectLinkVars: [ rorUrl ]
+          collectLinkVars:
+            - rorUrl
           itemVars:
-            _none: { literal: "" }
+            _none:
+              literal: ""
         - arrayPath: links
           itemBlockTemplate: "{_none}"
-          collectLinkVars: [ lnk ]
+          collectLinkVars:
+            - lnk
           itemVars:
-            _none: { literal: "" }
+            _none:
+              literal: ""
             lnk:
-              paths: [ value ]
-              pathTypes: [ string, number, bool ]
+              paths:
+                - value
+              pathTypes:
+                - string
+                - number
+                - bool
               format: raw_scalar
               steps:
-                - { op: resolveUrl }
-                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' }
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
               requireHttps: true
       recordFields:
-        source: "ror"
+        source: ror
         rorId: "{rorId}"
         name: "{name}"
         url: "{rorUrl}"
@@ -326,13 +1234,21 @@ dslV2:
         domains: "{domainsNl}"
         locations: "{locsNl}"
       recordTypes:
-        types: { type: array, sep: "\n" }
-        domains: { type: array, sep: "\n" }
-        locations: { type: array, sep: "\n" }
+        types:
+          type: array
+          sep: |+
+            
+        domains:
+          type: array
+          sep: |+
+            
+        locations:
+          type: array
+          sep: |+
+            
       pagination:
         defaultTotal: 1
         omitTruncated: true
-
 routes:
   - match:
       hosts:
@@ -343,7 +1259,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - ror.org
@@ -360,11 +1275,10 @@ routes:
           maxLen: 9
           transform: lower
     twin:
-      fetchUrl: "https://api.ror.org/v2/organizations/{rorId}"
+      fetchUrl: https://api.ror.org/v2/organizations/{rorId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: ror
     match:
@@ -373,4 +1287,4 @@ htmlRoutes:
         - www.ror.org
       exactSegments: false
     uses: legacy/ror_html
-    justification: "Vercel bot challenge guard with ROR HTML metadata fallback"
+    justification: Vercel bot challenge guard with ROR HTML metadata fallback

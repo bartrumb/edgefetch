@@ -3,15 +3,14 @@
 id: auto-dealer-inventory
 name: Auto Dealer Inventory (Universal)
 category: commerce-social
-description: "Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extractor for Dealer.com, Dealer Inspire, and DealerOn storefronts."
+description: Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extractor for Dealer.com, Dealer Inspire, and DealerOn storefronts.
 domains:
   - www.johneaglehonda.com
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://www.johneaglehonda.com/used-inventory/index.htm"
-  - "https://www.johneaglehonda.com/used/Honda/2021-Honda-Accord--for-sale-houston-texas-f65329b9ac180db0f233180fce0b2e1d.htm"
-
+  - https://www.johneaglehonda.com/used-inventory/index.htm
+  - https://www.johneaglehonda.com/used/Honda/2021-Honda-Accord--for-sale-houston-texas-f65329b9ac180db0f233180fce0b2e1d.htm
 htmlRoutes:
   - id: auto-dealer-inventory
     match:
@@ -31,5 +30,2139 @@ htmlRoutes:
             - /searchused.aspx
             - /searchnew.aspx
             - /searchall.aspx
-    uses: legacy/auto_dealer_html
-    justification: "Multi-vendor dealer inventory parser (Dealer.com, DealerOn, CDK, DealerInspire) with VIN validation."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          hasAngle:
+            regexExtract:
+              source: raw
+              pattern: (>)
+          urlOk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^https?://[^/?#]*(?:[^?#]*(?:/sorrypages/|/controller/datarequest|/error/)[^?#]*|[^?#]*/(?:error|error\.html?|404|404\.html|homepage\.asp))(?:$|[?#])
+                  not: true
+                else: ""
+          hasReal:
+            regexExtract:
+              source: raw
+              pattern: (?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)
+          hasSpa:
+            regexExtract:
+              source: raw
+              pattern: (?i)(<div id="root"></div>|<div id='root'></div>|<div id="app"></div>|<div id='app'></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)
+          noSpa:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpa
+                  op: truthy
+                  not: true
+                else: ""
+          bodyBig:
+            regexExtract:
+              source: probe
+              pattern: (?s)^(.*)
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 4096
+                then: "1"
+                else: ""
+          spaOk:
+            coalesceVars:
+              - hasReal
+              - noSpa
+              - bodyBig
+          rawDocTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+          docTitleChk:
+            template: |-
+              ok
+              {rawDocTitle}
+            steps:
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - npi registry
+                  - faa registry
+                  - transtats
+                  - medlineplus
+                  - dailymed
+                  - findtreatment.gov
+                  - loading
+                  - loading.
+                  - loading..
+                  - loading...
+                  - please wait
+                  - please wait...
+                  - redirecting
+                  - redirecting...
+                  - just a moment
+                  - just a moment...
+                  - home
+                  - welcome
+                  - index
+                  - untitled
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                  not: true
+                else: ""
+          docTitleOk:
+            coalesceVars:
+              - docTitleChk
+          hasDdc:
+            regexExtract:
+              source: probe
+              pattern: (window\.DDC\s*=)
+          ptDoc:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 200
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - npi registry
+                  - faa registry
+                  - transtats
+                  - medlineplus
+                  - dailymed
+                  - findtreatment.gov
+                  - loading
+                  - loading.
+                  - loading..
+                  - loading...
+                  - please wait
+                  - please wait...
+                  - redirecting
+                  - redirecting...
+                  - just a moment
+                  - just a moment...
+                  - home
+                  - welcome
+                  - index
+                  - untitled
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                  not: true
+                else: ""
+          ptH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 200
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - npi registry
+                  - faa registry
+                  - transtats
+                  - medlineplus
+                  - dailymed
+                  - findtreatment.gov
+                  - loading
+                  - loading.
+                  - loading..
+                  - loading...
+                  - please wait
+                  - please wait...
+                  - redirecting
+                  - redirecting...
+                  - just a moment
+                  - just a moment...
+                  - home
+                  - welcome
+                  - index
+                  - untitled
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                  not: true
+                else: ""
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - the requested url was rejected
+            - transtats error page
+            - must provide webkey
+            - webkey not found
+            - no aircraft found
+        emit:
+          titleTemplate: "{pageTitle}"
+          pagination:
+            totalFromCollection: true
+            defaultTotal: 1
+          recordFields:
+            source: auto-dealer-inventory
+          recordTypes:
+            year:
+              type: int
+            price:
+              type: number
+      guard:
+        requireVars:
+          - hasAngle
+          - urlOk
+          - spaOk
+          - docTitleOk
+          - hasPrefilter
+        fallbackUnlessVars:
+          - hasLdVehicles
+      source:
+        kind: html
+        html:
+          jsonLd:
+            allNodes:
+              types:
+                - "*"
+              maxNodes: 32
+      collections:
+        directCars:
+          arrayPath: allNodes
+          filter:
+            any:
+              - field: "@type"
+                fieldTypes:
+                  - string
+                op: matches
+                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
+              - field: "@type.0"
+                fieldTypes:
+                  - string
+                op: matches
+                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
+              - field: "@type.1"
+                fieldTypes:
+                  - string
+                op: matches
+                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
+        nonDirect:
+          arrayPath: allNodes
+          filter:
+            all:
+              - field: "@type"
+                fieldTypes:
+                  - string
+                not: true
+                op: matches
+                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
+              - field: "@type.0"
+                fieldTypes:
+                  - string
+                not: true
+                op: matches
+                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
+              - field: "@type.1"
+                fieldTypes:
+                  - string
+                not: true
+                op: matches
+                value: (?i)^\s*(?:car|vehicle|motorizedbicycle|product)\s*$
+        aboutCars:
+          arrayPath: nonDirect
+          unnest:
+            - childPath: about.offers.itemOffered
+        ileRaw:
+          arrayPath: nonDirect
+          unnest:
+            - childPath: itemListElement
+        ileCars:
+          arrayPath: ileRaw
+          unnest:
+            - childPath: item
+              keepParent: true
+        ldCandidates:
+          concat:
+            - directCars
+            - aboutCars
+            - ileCars
+      vars:
+        hasPrefilter:
+          regexExtract:
+            source: raw
+            pattern: (application/ld\+json|vehicle-card|srp-vehicle-item|inventory-listing|data-vin)
+        dealerAuto:
+          paths:
+            - allNodes
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: "@type"
+              fieldTypes:
+                - string
+              op: matches
+              value: (?i)^\s*autodealer\s*$
+          subField: name
+          steps:
+            - op: plainField
+              maxChars: 160
+        dealerAbout:
+          paths:
+            - nonDirect
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: about.name
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: truthy
+          subField: about.name
+          steps:
+            - op: plainField
+              maxChars: 160
+        dealerSeller:
+          paths:
+            - ldCandidates
+          pathTypes:
+            - array
+          preferWhere:
+            when:
+              field: offers.seller.name
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: truthy
+          subField: offers.seller.name
+          steps:
+            - op: plainField
+              maxChars: 160
+        dealerName:
+          coalesceVars:
+            - dealerAuto
+            - dealerAbout
+            - dealerSeller
+          markdownFormatted: true
+        ddcLine:
+          literal: Dealer.com Inventory
+          whenVars:
+            - hasDdc
+          steps:
+            - op: when
+              when:
+                var: dealerName
+                op: truthy
+                not: true
+          markdownFormatted: true
+        keptCountStr:
+          paths:
+            - ldCandidates
+          pathTypes:
+            - array
+          dedupe: {}
+          limit: 25
+          join: |+
+            
+          each:
+            template: "{dedupeKey}"
+            whenVars:
+              - vOk
+          eachVars:
+            vTitle0:
+              paths:
+                - name
+                - headline
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            vVin:
+              paths:
+                - vehicleIdentificationNumber
+                - vin
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+                - op: case
+                  case: upper
+                - op: when
+                  when:
+                    op: matches
+                    value: ^[A-HJ-NPR-Z0-9]{17}$
+            vMake:
+              paths:
+                - brand.name
+                - brand
+                - make
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 80
+            vModel:
+              paths:
+                - model.name
+                - model
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            hasMM:
+              template: "1"
+              whenVars:
+                - vMake
+                - vModel
+            p1:
+              paths:
+                - offers.price
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: trimPrefix
+                  prefix: $
+                - op: when
+                  when:
+                    all:
+                      - op: gt
+                        num: 0
+                      - op: lt
+                        num: 10000000
+            p2:
+              paths:
+                - price
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: trimPrefix
+                  prefix: $
+                - op: when
+                  when:
+                    all:
+                      - op: gt
+                        num: 0
+                      - op: lt
+                        num: 10000000
+            hasSignal:
+              coalesceVars:
+                - vVin
+                - p1
+                - p2
+                - hasMM
+            vStock:
+              paths:
+                - sku
+                - stockNumber
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            vUrl:
+              paths:
+                - url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            yrRaw:
+              paths:
+                - vehicleModelDate
+                - modelDate
+                - year
+              pathTypes:
+                - string
+                - number
+              steps:
+                - op: trim
+                - op: replaceLiteral
+                  from: ","
+                  to: ""
+                - op: trimPrefix
+                  prefix: $
+                - op: when
+                  when:
+                    all:
+                      - op: gte
+                        num: 1950
+                      - op: lte
+                        num: 2030
+                - op: math
+                  fn: round
+                  decimals: 0
+            fbTitle:
+              steps:
+                - op: joinNonEmpty
+                  sep: " "
+                  values:
+                    - "{yrRaw}"
+                    - "{vMake}"
+                    - "{vModel}"
+              whenVars:
+                - vMake
+                - vModel
+            vTitle:
+              coalesceVars:
+                - vTitle0
+                - fbTitle
+            vOk:
+              template: "1"
+              whenVars:
+                - vTitle
+                - hasSignal
+            tsKey:
+              template: "{vTitle}|{vStock}"
+            dedupeKey:
+              coalesceVars:
+                - vVin
+                - vUrl
+                - tsKey
+        hasLdVehicles:
+          coalesceVars:
+            - keptCountStr
+        isMulti:
+          coalesceVars:
+            - keptCountStr
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: |+
+                  
+              then: "1"
+              else: ""
+        isSingle:
+          literal: "1"
+          whenVars:
+            - hasLdVehicles
+          steps:
+            - op: when
+              when:
+                var: isMulti
+                op: truthy
+                not: true
+              else: ""
+        v0Title1:
+          paths:
+            - ldCandidates.0.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 200
+        v0Title2:
+          paths:
+            - ldCandidates.0.headline
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 200
+        v0Make1:
+          paths:
+            - ldCandidates.0.brand.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 80
+        v0Make2:
+          paths:
+            - ldCandidates.0.brand
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 80
+        v0Make3:
+          paths:
+            - ldCandidates.0.make
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 80
+        v0Make:
+          coalesceVars:
+            - v0Make1
+            - v0Make2
+            - v0Make3
+        v0Model1:
+          paths:
+            - ldCandidates.0.model.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 100
+        v0Model2:
+          paths:
+            - ldCandidates.0.model
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 100
+        v0Model:
+          coalesceVars:
+            - v0Model1
+            - v0Model2
+        v0YrExplicit:
+          paths:
+            - ldCandidates.0.vehicleModelDate
+            - ldCandidates.0.modelDate
+            - ldCandidates.0.year
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: 1950
+                  - op: lte
+                    num: 2030
+            - op: math
+              fn: round
+              decimals: 0
+        v0FbYr:
+          template: "{v0YrExplicit} {v0Make} {v0Model}"
+          whenVars:
+            - v0YrExplicit
+            - v0Make
+            - v0Model
+        v0FbNoYr:
+          template: "{v0Make} {v0Model}"
+          whenVars:
+            - v0Make
+            - v0Model
+        v0Title:
+          coalesceVars:
+            - v0Title1
+            - v0Title2
+            - v0FbYr
+            - v0FbNoYr
+        pageTitle:
+          coalesceVars:
+            - ptDoc
+            - ptH1
+            - dealerName
+            - v0Title
+        v0TitleDiff:
+          coalesceVars:
+            - v0Title
+          whenVars:
+            - isSingle
+          steps:
+            - op: when
+              when:
+                op: equals
+                valueVar: pageTitle
+                ignoreCase: true
+                not: true
+          markdownFormatted: true
+        v0Vin1:
+          paths:
+            - ldCandidates.0.vehicleIdentificationNumber
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: when
+              when:
+                op: matches
+                value: ^[A-HJ-NPR-Z0-9]{17}$
+        v0Vin2:
+          paths:
+            - ldCandidates.0.vin
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: when
+              when:
+                op: matches
+                value: ^[A-HJ-NPR-Z0-9]{17}$
+        v0Vin:
+          coalesceVars:
+            - v0Vin1
+            - v0Vin2
+        v0VinCode:
+          template: "`{v0Vin}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - isSingle
+            - v0Vin
+          markdownFormatted: true
+        v0Stock1:
+          paths:
+            - ldCandidates.0.sku
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        v0Stock2:
+          paths:
+            - ldCandidates.0.stockNumber
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        v0Stock:
+          coalesceVars:
+            - v0Stock1
+            - v0Stock2
+        v0StockCode:
+          template: "`{v0Stock}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - isSingle
+            - v0Stock
+          markdownFormatted: true
+        v0YrFromTitle:
+          coalesceVars:
+            - v0Title
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(19\d{2}|20\d{2})\b
+              group: 1
+            - op: when
+              when:
+                all:
+                  - op: gte
+                    num: 1950
+                  - op: lte
+                    num: 2030
+        v0Year:
+          coalesceVars:
+            - v0YrExplicit
+            - v0YrFromTitle
+        v0P1:
+          paths:
+            - ldCandidates.0.offers.price
+          pathTypes:
+            - number
+            - string
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lt
+                    num: 10000000
+        v0P2:
+          paths:
+            - ldCandidates.0.price
+          pathTypes:
+            - number
+            - string
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lt
+                    num: 10000000
+        v0PriceRaw:
+          coalesceVars:
+            - v0P1
+            - v0P2
+        v0PriceRec:
+          coalesceVars:
+            - v0PriceRaw
+          steps:
+            - op: math
+              fn: round
+              decimals: 2
+        v0PriceDisp:
+          coalesceVars:
+            - v0PriceRaw
+          whenVars:
+            - isSingle
+          steps:
+            - op: formatNumber
+              number:
+                decimals: 0
+                thousandsSep: ""
+                prefix: $
+          markdownFormatted: true
+        v0Cur1:
+          paths:
+            - ldCandidates.0.offers.priceCurrency
+          pathTypes:
+            - string
+            - number
+            - bool
+          whenVars:
+            - v0P1
+          steps:
+            - op: plainField
+              maxChars: 8
+        v0CurDef:
+          literal: USD
+          whenVars:
+            - v0PriceRec
+        v0Currency:
+          coalesceVars:
+            - v0Cur1
+            - v0CurDef
+        v0Mi1:
+          paths:
+            - ldCandidates.0.mileageFromOdometer.value
+          pathTypes:
+            - number
+            - string
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lt
+                    num: 2000000
+            - op: math
+              fn: round
+              decimals: 0
+        v0Mi2:
+          paths:
+            - ldCandidates.0.mileage
+          pathTypes:
+            - number
+            - string
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: trimPrefix
+              prefix: $
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lt
+                    num: 2000000
+            - op: math
+              fn: round
+              decimals: 0
+        v0Mileage:
+          coalesceVars:
+            - v0Mi1
+            - v0Mi2
+        v0MiDisp:
+          template: "{v0Mileage} mi"
+          whenVars:
+            - isSingle
+            - v0Mileage
+          markdownFormatted: true
+        v0Col1:
+          paths:
+            - ldCandidates.0.color
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        v0Col2:
+          paths:
+            - ldCandidates.0.exteriorColor
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        v0Color:
+          coalesceVars:
+            - v0Col1
+            - v0Col2
+        v0ColorDisp:
+          coalesceVars:
+            - v0Color
+          whenVars:
+            - isSingle
+          markdownFormatted: true
+        v0Url:
+          paths:
+            - ldCandidates.0.url
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        v0UrlSingle:
+          coalesceVars:
+            - v0Url
+          whenVars:
+            - isSingle
+        bDealer:
+          template: "- **Dealer**: {dealerName}"
+          whenVars:
+            - dealerName
+          markdownFormatted: true
+        bPlat:
+          template: "- **Platform**: {ddcLine}"
+          whenVars:
+            - ddcLine
+          markdownFormatted: true
+        topMetaBlock:
+          coalesceVars:
+            - bDealer
+            - bPlat
+          markdownFormatted: true
+        bVeh:
+          template: "- **Vehicle**: {v0TitleDiff}"
+          whenVars:
+            - v0TitleDiff
+          markdownFormatted: true
+        bVin:
+          template: "- **VIN**: {v0VinCode}"
+          whenVars:
+            - v0VinCode
+          markdownFormatted: true
+        bStk:
+          template: "- **Stock #**: {v0StockCode}"
+          whenVars:
+            - v0StockCode
+          markdownFormatted: true
+        bPrc:
+          template: "- **Price**: {v0PriceDisp}"
+          whenVars:
+            - v0PriceDisp
+          markdownFormatted: true
+        bMil:
+          template: "- **Mileage**: {v0MiDisp}"
+          whenVars:
+            - v0MiDisp
+          markdownFormatted: true
+        bCol:
+          template: "- **Color**: {v0ColorDisp}"
+          whenVars:
+            - v0ColorDisp
+          markdownFormatted: true
+        singleBullets:
+          steps:
+            - op: joinNonEmpty
+              sep: |+
+                
+              values:
+                - "{bVeh}"
+                - "{bVin}"
+                - "{bStk}"
+                - "{bPrc}"
+                - "{bMil}"
+                - "{bCol}"
+          markdownFormatted: true
+        one:
+          literal: "1"
+      emit:
+        linksVars:
+          - v0UrlSingle
+        sections:
+          - textVar: topMetaBlock
+            whenVar: topMetaBlock
+          - textVar: singleBullets
+            whenVar: singleBullets
+          - heading: Inventory
+            unlessVar: isSingle
+            arrayPath: ldCandidates
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            collectLinkVars:
+              - vUrl
+            itemVars:
+              t1:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              t2:
+                paths:
+                  - headline
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              vTitle0:
+                coalesceVars:
+                  - t1
+                  - t2
+              vin1:
+                paths:
+                  - vehicleIdentificationNumber
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+                  - op: case
+                    case: upper
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^[A-HJ-NPR-Z0-9]{17}$
+              vin2:
+                paths:
+                  - vin
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+                  - op: case
+                    case: upper
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^[A-HJ-NPR-Z0-9]{17}$
+              vVin:
+                coalesceVars:
+                  - vin1
+                  - vin2
+              sk1:
+                paths:
+                  - sku
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              sk2:
+                paths:
+                  - stockNumber
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              vStock:
+                coalesceVars:
+                  - sk1
+                  - sk2
+              mk1:
+                paths:
+                  - brand.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              mk2:
+                paths:
+                  - brand
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              mk3:
+                paths:
+                  - make
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              vMake:
+                coalesceVars:
+                  - mk1
+                  - mk2
+                  - mk3
+              md1:
+                paths:
+                  - model.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              md2:
+                paths:
+                  - model
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              vModel:
+                coalesceVars:
+                  - md1
+                  - md2
+              hasMM:
+                template: "1"
+                whenVars:
+                  - vMake
+                  - vModel
+              hasTitleOrMM:
+                coalesceVars:
+                  - vTitle0
+                  - hasMM
+              yrExplicit:
+                paths:
+                  - vehicleModelDate
+                  - modelDate
+                  - year
+                pathTypes:
+                  - string
+                  - number
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      all:
+                        - op: gte
+                          num: 1950
+                        - op: lte
+                          num: 2030
+                  - op: math
+                    fn: round
+                    decimals: 0
+              fbYr:
+                template: "{yrExplicit} {vMake} {vModel}"
+                whenVars:
+                  - yrExplicit
+                  - vMake
+                  - vModel
+              fbNoYr:
+                template: "{vMake} {vModel}"
+                whenVars:
+                  - vMake
+                  - vModel
+              vTitle:
+                coalesceVars:
+                  - vTitle0
+                  - fbYr
+                  - fbNoYr
+              vTitleCell:
+                coalesceVars:
+                  - vTitle
+                markdownFormatted: true
+              yrFromTitle:
+                coalesceVars:
+                  - vTitle
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^(19\d{2}|20\d{2})\b
+                    group: 1
+                  - op: when
+                    when:
+                      all:
+                        - op: gte
+                          num: 1950
+                        - op: lte
+                          num: 2030
+              vYear:
+                coalesceVars:
+                  - yrExplicit
+                  - yrFromTitle
+              p1:
+                paths:
+                  - offers.price
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      all:
+                        - op: gt
+                          num: 0
+                        - op: lt
+                          num: 10000000
+              p2:
+                paths:
+                  - price
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      all:
+                        - op: gt
+                          num: 0
+                        - op: lt
+                          num: 10000000
+              vPriceRaw:
+                coalesceVars:
+                  - p1
+                  - p2
+              vPriceRec:
+                coalesceVars:
+                  - vPriceRaw
+                steps:
+                  - op: math
+                    fn: round
+                    decimals: 2
+              vPriceCell:
+                coalesceVars:
+                  - vPriceRaw
+                steps:
+                  - op: formatNumber
+                    number:
+                      decimals: 0
+                      thousandsSep: ""
+                      prefix: $
+                default: "-"
+                markdownFormatted: true
+              cur1:
+                paths:
+                  - offers.priceCurrency
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                whenVars:
+                  - p1
+                steps:
+                  - op: plainField
+                    maxChars: 8
+              curDef:
+                literal: USD
+                whenVars:
+                  - vPriceRec
+              vCur:
+                coalesceVars:
+                  - cur1
+                  - curDef
+              mi1:
+                paths:
+                  - mileageFromOdometer.value
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      all:
+                        - op: gt
+                          num: 0
+                        - op: lt
+                          num: 2000000
+                  - op: math
+                    fn: round
+                    decimals: 0
+              mi2:
+                paths:
+                  - mileage
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      all:
+                        - op: gt
+                          num: 0
+                        - op: lt
+                          num: 2000000
+                  - op: math
+                    fn: round
+                    decimals: 0
+              vMileage:
+                coalesceVars:
+                  - mi1
+                  - mi2
+              col1:
+                paths:
+                  - color
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              col2:
+                paths:
+                  - exteriorColor
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              vColor:
+                coalesceVars:
+                  - col1
+                  - col2
+              vColorCell:
+                coalesceVars:
+                  - vColor
+                default: "-"
+                markdownFormatted: true
+              vUrl:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              hasSignal:
+                coalesceVars:
+                  - vVin
+                  - vPriceRaw
+                  - hasMM
+              rowOk:
+                template: "1"
+                whenVars:
+                  - hasTitleOrMM
+                  - hasSignal
+              vinOrStk:
+                coalesceVars:
+                  - vVin
+                  - vStock
+                default: "-"
+                markdownFormatted: true
+            columns:
+              - header: Vehicle
+                template: "{vTitleCell}"
+              - header: VIN / Stock
+                template: "{vinOrStk}"
+              - header: Price
+                template: "{vPriceCell}"
+              - header: Color
+                template: "{vColorCell}"
+            recordFields:
+              source: auto-dealer-inventory
+              title: "{vTitle}"
+              vin: "{vVin}"
+              stockNumber: "{vStock}"
+              year: "{vYear}"
+              make: "{vMake}"
+              model: "{vModel}"
+              price: "{vPriceRec}"
+              currency: "{vCur}"
+              mileage: "{vMileage}"
+              color: "{vColor}"
+              url: "{vUrl}"
+            recordTypes:
+              year:
+                type: int
+              price:
+                type: number
+              mileage:
+                type: int
+        recordFields:
+          title: "{v0Title}"
+          vin: "{v0Vin}"
+          stockNumber: "{v0Stock}"
+          year: "{v0Year}"
+          make: "{v0Make}"
+          model: "{v0Model}"
+          price: "{v0PriceRec}"
+          currency: "{v0Currency}"
+          mileage: "{v0Mileage}"
+          color: "{v0Color}"
+          url: "{v0Url}"
+        recordTypes:
+          mileage:
+            type: int
+      fallback:
+        guard:
+          requireVars:
+            - hasAngle
+            - urlOk
+            - spaOk
+            - docTitleOk
+            - hasDomVehicles
+        source:
+          kind: html
+          html:
+            selectAll:
+              cards:
+                css: .vehicle-card, .srp-vehicle-item, .inventory-listing, [data-vin]
+                maxItems: 40
+                fields:
+                  vin1:
+                    cssAttr:
+                      selector: :scope
+                      attr: data-vin
+                  vin2:
+                    cssAttr:
+                      selector: :scope
+                      attr: data-vehicle-vin
+                  title:
+                    cssText:
+                      - .vehicle-card-title
+                      - .vehicle-title
+                      - h2
+                      - h3
+                  make:
+                    cssAttr:
+                      selector: :scope
+                      attr: data-make
+                  model:
+                    cssAttr:
+                      selector: :scope
+                      attr: data-model
+                  year:
+                    cssAttr:
+                      selector: :scope
+                      attr: data-year
+                  price1:
+                    cssAttr:
+                      selector: :scope
+                      attr: data-price
+                  price2:
+                    cssText:
+                      - .vehicle-price
+                      - .price-value
+                      - .primary-price
+                  url:
+                    cssAttr:
+                      selector: a
+                      attr: href
+        vars:
+          ddcBlock:
+            literal: "- **Platform**: Dealer.com Inventory"
+            whenVars:
+              - hasDdc
+            markdownFormatted: true
+          keptDomStr:
+            paths:
+              - cards
+            pathTypes:
+              - array
+            dedupe: {}
+            limit: 25
+            join: |+
+              
+            each:
+              template: "{dedupeKey}"
+              whenVars:
+                - rowOk
+            eachVars:
+              vTitle0:
+                paths:
+                  - title
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              rawVin:
+                paths:
+                  - vin1
+                  - vin2
+                steps:
+                  - op: trim
+              vVin:
+                coalesceVars:
+                  - rawVin
+                steps:
+                  - op: case
+                    case: upper
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^[A-HJ-NPR-Z0-9]{17}$
+              vMake:
+                paths:
+                  - make
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              vModel:
+                paths:
+                  - model
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              hasMM:
+                template: "1"
+                whenVars:
+                  - vMake
+                  - vModel
+              pA:
+                paths:
+                  - price1
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              pB:
+                paths:
+                  - price2
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              hasRawSignal:
+                coalesceVars:
+                  - rawVin
+                  - pA
+                  - pB
+                  - hasMM
+              yrExp:
+                paths:
+                  - year
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: trimPrefix
+                    prefix: $
+                  - op: when
+                    when:
+                      all:
+                        - op: gte
+                          num: 1950
+                        - op: lte
+                          num: 2030
+                  - op: math
+                    fn: round
+                    decimals: 0
+              fbTitle:
+                steps:
+                  - op: joinNonEmpty
+                    sep: " "
+                    values:
+                      - "{yrExp}"
+                      - "{vMake}"
+                      - "{vModel}"
+                whenVars:
+                  - vMake
+                  - vModel
+              vTitle:
+                coalesceVars:
+                  - vTitle0
+                  - fbTitle
+              rowOk:
+                template: "1"
+                whenVars:
+                  - vTitle
+                  - hasRawSignal
+              vUrl:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              tsKey:
+                template: "{vTitle}|"
+              dedupeKey:
+                coalesceVars:
+                  - vVin
+                  - vUrl
+                  - tsKey
+          hasDomVehicles:
+            coalesceVars:
+              - keptDomStr
+          isMulti:
+            coalesceVars:
+              - keptDomStr
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: |+
+                    
+                then: "1"
+                else: ""
+          isSingle:
+            literal: "1"
+            whenVars:
+              - hasDomVehicles
+            steps:
+              - op: when
+                when:
+                  var: isMulti
+                  op: truthy
+                  not: true
+                else: ""
+          c0Title0:
+            paths:
+              - cards.0.title
+            steps:
+              - op: plainField
+                maxChars: 200
+          c0Make:
+            paths:
+              - cards.0.make
+            steps:
+              - op: plainField
+                maxChars: 80
+          c0Model:
+            paths:
+              - cards.0.model
+            steps:
+              - op: plainField
+                maxChars: 100
+          c0YrExp:
+            paths:
+              - cards.0.year
+            steps:
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trimPrefix
+                prefix: $
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: 1950
+                    - op: lte
+                      num: 2030
+              - op: math
+                fn: round
+                decimals: 0
+          c0FbYr:
+            template: "{c0YrExp} {c0Make} {c0Model}"
+            whenVars:
+              - c0YrExp
+              - c0Make
+              - c0Model
+          c0FbNoYr:
+            template: "{c0Make} {c0Model}"
+            whenVars:
+              - c0Make
+              - c0Model
+          c0Title:
+            coalesceVars:
+              - c0Title0
+              - c0FbYr
+              - c0FbNoYr
+          pageTitle:
+            coalesceVars:
+              - ptDoc
+              - ptH1
+              - c0Title
+          c0TitleDiff:
+            coalesceVars:
+              - c0Title
+            whenVars:
+              - isSingle
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  valueVar: pageTitle
+                  ignoreCase: true
+                  not: true
+            markdownFormatted: true
+          c0Vin1:
+            paths:
+              - cards.0.vin1
+            steps:
+              - op: trim
+          c0Vin2:
+            paths:
+              - cards.0.vin2
+            steps:
+              - op: trim
+          c0Vin:
+            coalesceVars:
+              - c0Vin1
+              - c0Vin2
+            steps:
+              - op: case
+                case: upper
+              - op: when
+                when:
+                  op: matches
+                  value: ^[A-HJ-NPR-Z0-9]{17}$
+          c0VinCode:
+            template: "`{c0Vin}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - isSingle
+              - c0Vin
+            markdownFormatted: true
+          c0YrFromT:
+            coalesceVars:
+              - c0Title
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^(19\d{2}|20\d{2})\b
+                group: 1
+              - op: when
+                when:
+                  all:
+                    - op: gte
+                      num: 1950
+                    - op: lte
+                      num: 2030
+          c0Year:
+            coalesceVars:
+              - c0YrExp
+              - c0YrFromT
+          c0P1:
+            paths:
+              - cards.0.price1
+            steps:
+              - op: trim
+          c0P2:
+            paths:
+              - cards.0.price2
+            steps:
+              - op: trim
+          c0PRaw:
+            coalesceVars:
+              - c0P1
+              - c0P2
+            steps:
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trimPrefix
+                prefix: $
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          c0PRec:
+            coalesceVars:
+              - c0PRaw
+            steps:
+              - op: math
+                fn: round
+                decimals: 2
+          c0PDisp:
+            coalesceVars:
+              - c0PRaw
+            whenVars:
+              - isSingle
+            steps:
+              - op: formatNumber
+                number:
+                  decimals: 0
+                  thousandsSep: ""
+                  prefix: $
+            markdownFormatted: true
+          c0Cur:
+            literal: USD
+            whenVars:
+              - c0PRec
+          c0Url:
+            paths:
+              - cards.0.url
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+          c0UrlSingle:
+            coalesceVars:
+              - c0Url
+            whenVars:
+              - isSingle
+          bVeh:
+            template: "- **Vehicle**: {c0TitleDiff}"
+            whenVars:
+              - c0TitleDiff
+            markdownFormatted: true
+          bVin:
+            template: "- **VIN**: {c0VinCode}"
+            whenVars:
+              - c0VinCode
+            markdownFormatted: true
+          bPrc:
+            template: "- **Price**: {c0PDisp}"
+            whenVars:
+              - c0PDisp
+            markdownFormatted: true
+          singleBullets:
+            steps:
+              - op: joinNonEmpty
+                sep: |+
+                  
+                values:
+                  - "{bVeh}"
+                  - "{bVin}"
+                  - "{bPrc}"
+            markdownFormatted: true
+        emit:
+          linksVars:
+            - c0UrlSingle
+          sections:
+            - textVar: ddcBlock
+              whenVar: ddcBlock
+            - textVar: singleBullets
+              whenVar: singleBullets
+            - heading: Inventory
+              unlessVar: isSingle
+              arrayPath: cards
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              collectLinkVars:
+                - vUrl
+              itemVars:
+                vTitle0:
+                  paths:
+                    - title
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                vinA:
+                  paths:
+                    - vin1
+                  steps:
+                    - op: trim
+                vinB:
+                  paths:
+                    - vin2
+                  steps:
+                    - op: trim
+                rawVin:
+                  coalesceVars:
+                    - vinA
+                    - vinB
+                vVin:
+                  coalesceVars:
+                    - rawVin
+                  steps:
+                    - op: case
+                      case: upper
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[A-HJ-NPR-Z0-9]{17}$
+                vMake:
+                  paths:
+                    - make
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                vModel:
+                  paths:
+                    - model
+                  steps:
+                    - op: plainField
+                      maxChars: 100
+                hasMM:
+                  template: "1"
+                  whenVars:
+                    - vMake
+                    - vModel
+                hasTitleOrMM:
+                  coalesceVars:
+                    - vTitle0
+                    - hasMM
+                yrExp:
+                  paths:
+                    - year
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trimPrefix
+                      prefix: $
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: 1950
+                          - op: lte
+                            num: 2030
+                    - op: math
+                      fn: round
+                      decimals: 0
+                fbYr:
+                  template: "{yrExp} {vMake} {vModel}"
+                  whenVars:
+                    - yrExp
+                    - vMake
+                    - vModel
+                fbNoYr:
+                  template: "{vMake} {vModel}"
+                  whenVars:
+                    - vMake
+                    - vModel
+                vTitle:
+                  coalesceVars:
+                    - vTitle0
+                    - fbYr
+                    - fbNoYr
+                vTitleCell:
+                  coalesceVars:
+                    - vTitle
+                  markdownFormatted: true
+                yrFromT:
+                  coalesceVars:
+                    - vTitle
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: ^(19\d{2}|20\d{2})\b
+                      group: 1
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: 1950
+                          - op: lte
+                            num: 2030
+                vYear:
+                  coalesceVars:
+                    - yrExp
+                    - yrFromT
+                pA:
+                  paths:
+                    - price1
+                  steps:
+                    - op: trim
+                pB:
+                  paths:
+                    - price2
+                  steps:
+                    - op: trim
+                pPick:
+                  coalesceVars:
+                    - pA
+                    - pB
+                vPriceRaw:
+                  coalesceVars:
+                    - pPick
+                  steps:
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trimPrefix
+                      prefix: $
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                vPriceRec:
+                  coalesceVars:
+                    - vPriceRaw
+                  steps:
+                    - op: math
+                      fn: round
+                      decimals: 2
+                vPriceCell:
+                  coalesceVars:
+                    - vPriceRaw
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ""
+                        prefix: $
+                  default: "-"
+                  markdownFormatted: true
+                vCur:
+                  literal: USD
+                  whenVars:
+                    - vPriceRec
+                vUrl:
+                  paths:
+                    - url
+                  steps:
+                    - op: resolveUrl
+                  requireHttps: true
+                hasRawSignal:
+                  coalesceVars:
+                    - rawVin
+                    - vPriceRaw
+                    - hasMM
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - hasTitleOrMM
+                    - hasRawSignal
+                vinCell:
+                  coalesceVars:
+                    - vVin
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: Vehicle
+                  template: "{vTitleCell}"
+                - header: VIN / Stock
+                  template: "{vinCell}"
+                - header: Price
+                  template: "{vPriceCell}"
+                - header: Color
+                  template: "-"
+              recordFields:
+                source: auto-dealer-inventory
+                title: "{vTitle}"
+                vin: "{vVin}"
+                year: "{vYear}"
+                make: "{vMake}"
+                model: "{vModel}"
+                price: "{vPriceRec}"
+                currency: "{vCur}"
+                url: "{vUrl}"
+              recordTypes:
+                year:
+                  type: int
+                price:
+                  type: number
+          recordFields:
+            title: "{c0Title}"
+            vin: "{c0Vin}"
+            year: "{c0Year}"
+            make: "{c0Make}"
+            model: "{c0Model}"
+            price: "{c0PRec}"
+            currency: "{c0Cur}"
+            url: "{c0Url}"

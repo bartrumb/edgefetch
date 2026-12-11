@@ -8,69 +8,202 @@ domains:
   - projects.propublica.org
 auth_mode: pub
 exampleUrls:
-  - "https://projects.propublica.org/nonprofits/organizations/521693387"
-  - "https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json"
+  - https://projects.propublica.org/nonprofits/organizations/521693387
+  - https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json
 dsl: 2
 dslV2:
   defaults:
     guard:
       rejectJsonError: true
-      # Legacy rejects error envelopes even when data keys are also present.
-      rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-    source: { kind: json }
+      rejectIfAnyFieldTruthy:
+        - error
+        - errors.0
+        - fault
+        - exception
+        - error_message
+        - errorMessage
+        - errorMessages.0
+        - errorCode
+        - error_description
+    emit:
+      recordFields:
+        source: propublica-nonprofits
   variants:
-    # Organization envelope: `{ organization: { ... }, filings_with_data: [ ... ] }`.
-    - when: { nonEmptyObjectPaths: [ organization ] }
+    - when:
+        nonEmptyObjectPaths:
+          - organization
       extract:
         guard:
-          rejectJsonError: true
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-          requireVars: [ name, einDigits ]
+          requireVars:
+            - name
+            - einDigits
         vars:
-          name: { paths: [ organization.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-          einDigits: { paths: [ organization.ein ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 20, markdownFormatted: true }
-          # XX-XXXXXXX when the EIN has 9 digits (optional dash), else the raw value.
-          einF: { template: "{einDigits}", steps: [ { op: regex, mode: replace, pattern: '^(\d{2})-?(\d{7})$', to: "$1-$2" } ], markdownFormatted: true }
-          city: { paths: [ organization.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-          state: { paths: [ organization.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-          loc: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{state}" ], sep: ", " } ], markdownFormatted: true }
-          ntee: { paths: [ organization.ntee_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24, markdownFormatted: true }
-          subsec: { paths: [ organization.subsection_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
-          ruling: { paths: [ organization.ruling_date ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-          orgURL: { template: "https://projects.propublica.org/nonprofits/organizations/{einDigits}" }
-          noBlock: { literal: "" }
-          one: { literal: "1" }
+          name:
+            paths:
+              - organization.name
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 240
+          einDigits:
+            paths:
+              - organization.ein
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 20
+            markdownFormatted: true
+          einF:
+            template: "{einDigits}"
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(\d{2})-?(\d{7})$
+                to: $1-$2
+            markdownFormatted: true
+          city:
+            paths:
+              - organization.city
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 80
+          state:
+            paths:
+              - organization.state
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 24
+          loc:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{city}"
+                  - "{state}"
+                sep: ", "
+            markdownFormatted: true
+          ntee:
+            paths:
+              - organization.ntee_code
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 24
+            markdownFormatted: true
+          subsec:
+            paths:
+              - organization.subsection_code
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 16
+            markdownFormatted: true
+          ruling:
+            paths:
+              - organization.ruling_date
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
+            markdownFormatted: true
+          orgURL:
+            template: https://projects.propublica.org/nonprofits/organizations/{einDigits}
+          noBlock:
+            literal: ""
+          one:
+            literal: "1"
         emit:
           titleTemplate: "{name} (EIN {einF}) — ProPublica Nonprofit Explorer"
           bullets:
-            - { label: EIN, template: "`{einF}` (`{einDigits}`)" }
-            - { label: Location, template: "{loc}", whenVar: loc }
-            - { label: NTEE Code, template: "`{ntee}`", whenVar: ntee }
-            - { label: IRS Subsection, template: "501(c)({subsec})", whenVar: subsec }
-            - { label: Ruling Date, template: "{ruling}", whenVar: ruling }
-            - { label: Profile, template: "[{name}]({orgURL})" }
+            - label: EIN
+              template: "`{einF}` (`{einDigits}`)"
+            - label: Location
+              template: "{loc}"
+              whenVar: loc
+            - label: NTEE Code
+              template: "`{ntee}`"
+              whenVar: ntee
+            - label: IRS Subsection
+              template: 501(c)({subsec})
+              whenVar: subsec
+            - label: Ruling Date
+              template: "{ruling}"
+              whenVar: ruling
+            - label: Profile
+              template: "[{name}]({orgURL})"
           sections:
-            # Links-only pass: the profile URL leads doc.Links, ahead of the filing PDFs (legacy order).
-            - { singleObjectPath: organization, itemBlockTemplate: "{noBlock}", collectLinkVars: [ orgURL ] }
+            - singleObjectPath: organization
+              itemBlockTemplate: "{noBlock}"
+              collectLinkVars:
+                - orgURL
             - heading: Form 990 Filings
               arrayPath: filings_with_data
               limit: 15
               itemVars:
-                yr: { paths: [ tax_prd_yr ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12, markdownFormatted: true }
-                form: { paths: [ formtype ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
-                rev: { paths: [ totrevenue ], steps: [ { op: formatCurrency, currency: { currency: USD } } ], markdownFormatted: true }
-                exp: { paths: [ totfuncexpns ], steps: [ { op: formatCurrency, currency: { currency: USD } } ], markdownFormatted: true }
-                ast: { paths: [ totassetsend ], steps: [ { op: formatCurrency, currency: { currency: USD } } ], markdownFormatted: true }
-                pdf: { paths: [ pdf_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-              collectLinkVars: [ pdf ]
+                yr:
+                  paths:
+                    - tax_prd_yr
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 12
+                  markdownFormatted: true
+                form:
+                  paths:
+                    - formtype
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 16
+                  markdownFormatted: true
+                rev:
+                  paths:
+                    - totrevenue
+                  steps:
+                    - op: formatCurrency
+                      currency:
+                        currency: USD
+                  markdownFormatted: true
+                exp:
+                  paths:
+                    - totfuncexpns
+                  steps:
+                    - op: formatCurrency
+                      currency:
+                        currency: USD
+                  markdownFormatted: true
+                ast:
+                  paths:
+                    - totassetsend
+                  steps:
+                    - op: formatCurrency
+                      currency:
+                        currency: USD
+                  markdownFormatted: true
+                pdf:
+                  paths:
+                    - pdf_url
+                  steps:
+                    - op: trim
+                    - op: resolveUrl
+              collectLinkVars:
+                - pdf
               columns:
-                - { header: Tax Year, template: "{yr}" }
-                - { header: Form, template: "{form}" }
-                - { header: Revenue, template: "{rev}" }
-                - { header: Expenses, template: "{exp}" }
-                - { header: Assets, template: "{ast}" }
+                - header: Tax Year
+                  template: "{yr}"
+                - header: Form
+                  template: "{form}"
+                - header: Revenue
+                  template: "{rev}"
+                - header: Expenses
+                  template: "{exp}"
+                - header: Assets
+                  template: "{ast}"
           recordFields:
-            source: propublica-nonprofits
             ein: "{einDigits}"
             name: "{name}"
             url: "{orgURL}"
@@ -80,32 +213,65 @@ dslV2:
             subsectionCode: "{subsec}"
           pagination:
             defaultTotal: 1
-            # One organization record; the filings table rows are not records.
             returnedVar: one
-    # Canonical `{ id, title, summary, updatedAt }` record summary.
-    - when: { hasPath: id }
+        source:
+          kind: json
+    - when:
+        hasPath: id
       extract:
         guard:
-          rejectJsonError: true
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-          requireVars: [ id, title ]
+          requireVars:
+            - id
+            - title
         vars:
-          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-          summaryDesc: { template: "{summary}", sliceMax: 280 }
-          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+          id:
+            paths:
+              - id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          title:
+            paths:
+              - title
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 256
+          summary:
+            paths:
+              - summary
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 1000
+          summaryDesc:
+            template: "{summary}"
+            sliceMax: 280
+          updatedAt:
+            paths:
+              - updatedAt
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
         emit:
           titleTemplate: "{title}"
           descriptionVar: summaryDesc
           publishedTimeVar: updatedAt
           bullets:
-            - { label: Record ID, template: "`{id}`" }
-            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+            - label: Record ID
+              template: "`{id}`"
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
           bodyVar: summary
-          linkTemplates: [ "{requestUrl}" ]
+          linkTemplates:
+            - "{requestUrl}"
           recordFields:
-            source: propublica-nonprofits
             id: "{id}"
             title: "{title}"
             summary: "{summary}"
@@ -113,7 +279,8 @@ dslV2:
             url: "{requestUrl}"
           pagination:
             defaultTotal: 1
-
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -127,12 +294,11 @@ routes:
           minLen: 8
           maxLen: 10
     twin:
-      fetchUrl: "https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json"
+      fetchUrl: https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json
       kind: json
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-
   - match:
       hosts:
         - projects.propublica.org
@@ -143,7 +309,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-
 htmlRoutes:
   - id: propublica-nonprofits
     match:
@@ -152,47 +317,135 @@ htmlRoutes:
       pathPrefix: /nonprofits/
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/propublica_nonprofit_html (the shared money / gov portal fallback): h1 > og:title > <title> (a negative or
-    # error-separator title rejects), up to 20 sorted <dl> facts, og:description > description and up to
-    # 8 paragraphs of 20+ characters; one record and link for the page.
     dslV2:
       defaults:
-        source:
-          kind: html
-          html:
-            dlKv: { dl: { css: dl } }
-            selectAll: { paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
         collections:
-          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, limit: 8 }
-          facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 20 }
+          paraRows:
+            arrayPath: paras
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            limit: 8
+          facts:
+            objectEntries:
+              paths:
+                - dl
+              valueField: value
+            limit: 20
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 240 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
-          docTitle: { cssText: [ "title" ], sliceMax: 240 }
-          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block or
-          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          h1:
+            cssText:
+              - h1
+            sliceMax: 240
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 240
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 240
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
           titleChk:
-            template: "{title}\n{docTitle}"
+            template: |-
+              {title}
+              {docTitle}
             steps:
-              - { op: rejectNegativeTitle }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 800 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          content: { coalesceVars: [ factCount, paraCount, desc ] }
-          one: { literal: "1" }
+              - op: rejectNegativeTitle
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 800
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          factCount:
+            paths:
+              - facts
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          content:
+            coalesceVars:
+              - factCount
+              - paraCount
+              - desc
+          one:
+            literal: "1"
+        source:
+          html:
+            dlKv:
+              dl:
+                css: dl
+            selectAll:
+              paras:
+                css: main p, article p, section p, p
+                maxItems: 20
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+          kind: html
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           sections:
-            - { arrayPath: facts, itemVars: { v: { paths: [ value ], sliceMax: 300 } }, itemTemplate: "**{key}**: {v}" }
-            - { textVar: desc }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 800 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: propublica-nonprofits, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: facts
+              itemVars:
+                v:
+                  paths:
+                    - value
+                  sliceMax: 300
+              itemTemplate: "**{key}**: {v}"
+            - textVar: desc
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 800
+              itemBlockTemplate: "{para}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: propublica-nonprofits
+            title: "{title}"
+            url: "{requestUrl}"
       variants:
-        - { when: { urlContains: "/error.aspx" }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+        - when:
+            urlContains: /error.aspx
           extract:
-            guard: { rejectNegativeShell: true, rejectWafProbe: true, requireVars: [ title, titleChk, content ] }
+            guard:
+              never: true
+            emit: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              requireVars:
+                - title
+                - titleChk
+                - content
+            emit: {}

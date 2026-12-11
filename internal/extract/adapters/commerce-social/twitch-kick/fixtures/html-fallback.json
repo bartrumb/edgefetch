@@ -1,0 +1,27 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "html",
+  "inputUrl": "https://www.twitch.tv/videos/2298765432",
+  "mockPayload": "<!doctype html><html><head><title>Speedrun Charity Finale - Twitch</title><meta property=\"og:title\" content=\"Speedrun Charity Finale\" /><meta property=\"og:description\" content=\"Annual cooperative relay marathon raising funds for STEM classrooms.\" /></head><body><main><h1>Speedrun Charity Finale</h1><p>Annual cooperative relay marathon raising funds for STEM classrooms.</p></main></body></html>",
+  "expectTitleIncludes": "Speedrun Charity Finale",
+  "expectMarkdownIncludes": [
+    "Annual cooperative relay marathon"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

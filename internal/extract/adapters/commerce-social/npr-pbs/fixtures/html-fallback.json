@@ -1,0 +1,29 @@
+{
+  "adapterId": "npr-pbs",
+  "mode": "html",
+  "inputUrl": "https://www.npr.org/2026/11/08/freight-rail-electrification-corridors",
+  "mockPayload": "<!doctype html><html><head><title>Regional Rail Corridors Expand Battery-Electric Locomotives : NPR</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Regional Rail Corridors Expand Battery-Electric Locomotives\",\"description\":\"Short-line railroads are testing fast-charging yard tenders.\",\"author\":{\"name\":\"Marcus Reed\"},\"datePublished\":\"2026-11-08T11:15:00Z\"}</script></head><body><article><h1>Regional Rail Corridors Expand Battery-Electric Locomotives</h1><div class=\"storytext\"><p>Short-line railroads in four states are testing fast-charging battery-electric yard locomotives to cut diesel emissions around intermodal terminals.</p></div></article></body></html>",
+  "expectTitleIncludes": "Regional Rail Corridors Expand Battery-Electric Locomotives",
+  "expectMarkdownIncludes": [
+    "Marcus Reed",
+    "2026-11-08T11:15:00Z",
+    "battery-electric yard locomotives"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

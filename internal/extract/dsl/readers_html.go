@@ -450,8 +450,13 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 		maxCols = MaxTableCols
 	}
 
-	target := doc.first(css)
-	if target == nil {
+	var targets []*htmlNode
+	if spec.AllTables {
+		targets = doc.selectNodes(css, 100)
+	} else if first := doc.first(css); first != nil {
+		targets = []*htmlNode{first}
+	}
+	if len(targets) == 0 {
 		if spec.Mode == "kv" {
 			return map[string]any{}, nil
 		}
@@ -459,58 +464,70 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 	}
 
 	var parsedRows []rawTableRow
-	rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
+	for _, target := range targets {
+		if target == nil || target.node == nil {
+			continue
+		}
+		rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
 
-	walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
-		if rootIsTable && el != target.node && el.name == "table" {
+		walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
+			if rootIsTable && el != target.node && el.name == "table" {
+				return walkSkipDOM
+			}
+			if el.name != "tr" {
+				return walkContinueDOM
+			}
+			var cells []string
+			hasNonEmpty := false
+			allTH := true
+			sawCell := false
+			for _, child := range el.children {
+				if child.kind != nodeElementDOM {
+					continue
+				}
+				if child.name == "td" || child.name == "th" {
+					if len(cells) >= maxCols {
+						break
+					}
+					sawCell = true
+					if child.name != "th" {
+						allTH = false
+					}
+					txt := extractCleanNodeTextDOM(child, target.budget)
+					if txt != "" {
+						hasNonEmpty = true
+					}
+					cells = append(cells, txt)
+				}
+			}
+			if sawCell && hasNonEmpty {
+				inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
+				parsedRows = append(parsedRows, rawTableRow{
+					cells:   cells,
+					allHead: allTH,
+					inHead:  inHead,
+				})
+				if len(parsedRows) >= maxRows+1 {
+					return walkStopDOM
+				}
+			}
 			return walkSkipDOM
+		})
+		if len(parsedRows) >= maxRows+1 || (target.budget != nil && target.budget.remaining <= 0) {
+			break
 		}
-		if el.name != "tr" {
-			return walkContinueDOM
-		}
-		var cells []string
-		hasNonEmpty := false
-		allTH := true
-		sawCell := false
-		for _, child := range el.children {
-			if child.kind != nodeElementDOM {
-				continue
-			}
-			if child.name == "td" || child.name == "th" {
-				if len(cells) >= maxCols {
-					break
-				}
-				sawCell = true
-				if child.name != "th" {
-					allTH = false
-				}
-				txt := extractCleanNodeTextDOM(child, target.budget)
-				if txt != "" {
-					hasNonEmpty = true
-				}
-				cells = append(cells, txt)
-			}
-		}
-		if sawCell && hasNonEmpty {
-			inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
-			parsedRows = append(parsedRows, rawTableRow{
-				cells:   cells,
-				allHead: allTH,
-				inHead:  inHead,
-			})
-			if len(parsedRows) >= maxRows+1 {
-				return walkStopDOM
-			}
-		}
-		return walkSkipDOM
-	})
+	}
 
 	if spec.Mode == "kv" {
 		kv := make(map[string]any)
 		var ordKeys []string
+		step := 2
+		if spec.SlidingPairs {
+			step = 1
+		}
 		for _, r := range parsedRows {
-			// Support 2-column (K, V) AND 4-column (K1, V1, K2, V2) spec tables cleanly.
-			for c := 0; c+1 < len(r.cells); c += 2 {
+			// Support 2-column (K, V), 4-column (K1, V1, K2, V2), and optional slidingPairs spacer-tolerant KV tables.
+			for c := 0; c+1 < len(r.cells); c += step {
 				k := stripTrailingColonsAndWhitespaceDOM(r.cells[c])
 				if spec.NormalizeKeys {
 					k = strings.ToLower(k)

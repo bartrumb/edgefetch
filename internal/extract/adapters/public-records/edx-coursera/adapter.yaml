@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: edX & Coursera (#224)
 id: edx-coursera
-name: "edX & Coursera Course Catalog"
+name: edX & Coursera Course Catalog
 category: public-records
-description: "Extracts edX course catalog API JSON and Coursera / edX public course landing pages via Course JSON-LD and DOM metadata."
+description: Extracts edX course catalog API JSON and Coursera / edX public course landing pages via Course JSON-LD and DOM metadata.
 domains:
   - courses.edx.org
   - www.edx.org
@@ -14,10 +14,9 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/"
-  - "https://www.coursera.org/learn/machine-learning"
-  - "https://www.edx.org/learn/python"
-
+  - https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/
+  - https://www.coursera.org/learn/machine-learning
+  - https://www.edx.org/learn/python
 routes:
   - match:
       hosts:
@@ -29,49 +28,180 @@ routes:
       accept: application/json
       maxBytes: 2097152
     dslV2:
+      defaults:
+        guard:
+          rejectIfAnyFieldTruthy:
+            - detail
+            - error_code
+        emit:
+          descriptionVar: descMeta
+          bullets:
+            - label: Platform
+              template: edX
+            - label: Source
+              template: "{requestUrl}"
       variants:
-        # Catalog listing with 2+ results: "edX Courses (N)" plus one "###" block per named course.
         - when:
             hasPath: results.1
           extract:
-            guard:
-              rejectIfAnyFieldTruthy: [ detail, error_code ]
             source:
               kind: json
             vars:
-              count: { paths: [ results ], steps: [ { op: count } ] }
-              descMeta: { paths: [ results.0.short_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
+              count:
+                paths:
+                  - results
+                steps:
+                  - op: count
+              descMeta:
+                paths:
+                  - results.0.short_description
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 300
             emit:
-              titleTemplate: "edX Courses ({count})"
-              descriptionVar: descMeta
-              bullets:
-                - label: Platform
-                  template: edX
-                - label: Source
-                  template: "{requestUrl}"
+              titleTemplate: edX Courses ({count})
               sections:
                 - arrayPath: results
                   requireItemVar: name
                   failIfEmptyRows: true
                   itemVars:
-                    name: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                    cid: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    org: { paths: [ org ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    orgEsc: { template: "{org}", steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" }, { op: replaceLiteral, from: "\\](", to: "\\]\\(" } ] }
-                    num: { paths: [ number ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
-                    effort: { paths: [ effort ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    pacing: { paths: [ pacing ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-                    start: { paths: [ start ], steps: [ { op: stripTags }, { op: trim }, { op: split, sep: "T", index: 0 }, { op: split, sep: " ", index: 0 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: isoDate } } ] }
-                    end: { paths: [ end ], steps: [ { op: stripTags }, { op: trim }, { op: split, sep: "T", index: 0 }, { op: split, sep: " ", index: 0 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: isoDate } } ] }
-                    desc: { paths: [ short_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800, markdownFormatted: true }
-                    cidLine: { template: "- **Course ID**: `{cid}`\n", whenVars: [ cid ] }
-                    orgLine: { template: "- **Organization**: {orgEsc}\n", whenVars: [ orgEsc ] }
-                    numLine: { template: "- **Number**: `{num}`\n", whenVars: [ num ] }
-                    paceLine: { template: "- **Pacing**: {pacing}\n", whenVars: [ pacing ] }
-                    effortLine: { template: "- **Effort**: {effort}\n", whenVars: [ effort ] }
-                    startLine: { template: "- **Start**: {start}\n", whenVars: [ start ] }
-                    lines: { template: "{cidLine}{orgLine}{numLine}{paceLine}{effortLine}{startLine}", trim: true, markdownFormatted: true }
-                  itemBlockTemplate: "### {name}\n\n{lines}\n\n{desc}"
+                    name:
+                      paths:
+                        - name
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 200
+                    cid:
+                      paths:
+                        - id
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    org:
+                      paths:
+                        - org
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 80
+                    orgEsc:
+                      template: "{org}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "["
+                          to: \[
+                        - op: replaceLiteral
+                          from: "]"
+                          to: \]
+                        - op: replaceLiteral
+                          from: \](
+                          to: \]\(
+                    num:
+                      paths:
+                        - number
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 60
+                    effort:
+                      paths:
+                        - effort
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 80
+                    pacing:
+                      paths:
+                        - pacing
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 40
+                    start:
+                      paths:
+                        - start
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                        - op: split
+                          sep: T
+                          index: 0
+                        - op: split
+                          sep: " "
+                          index: 0
+                        - op: formatDate
+                          date:
+                            inputLayouts:
+                              - 2006-01-02
+                            output: isoDate
+                    end:
+                      paths:
+                        - end
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                        - op: split
+                          sep: T
+                          index: 0
+                        - op: split
+                          sep: " "
+                          index: 0
+                        - op: formatDate
+                          date:
+                            inputLayouts:
+                              - 2006-01-02
+                            output: isoDate
+                    desc:
+                      paths:
+                        - short_description
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 800
+                      markdownFormatted: true
+                    cidLine:
+                      template: |
+                        - **Course ID**: `{cid}`
+                      whenVars:
+                        - cid
+                    orgLine:
+                      template: |
+                        - **Organization**: {orgEsc}
+                      whenVars:
+                        - orgEsc
+                    numLine:
+                      template: |
+                        - **Number**: `{num}`
+                      whenVars:
+                        - num
+                    paceLine:
+                      template: |
+                        - **Pacing**: {pacing}
+                      whenVars:
+                        - pacing
+                    effortLine:
+                      template: |
+                        - **Effort**: {effort}
+                      whenVars:
+                        - effort
+                    startLine:
+                      template: |
+                        - **Start**: {start}
+                      whenVars:
+                        - start
+                    lines:
+                      template: "{cidLine}{orgLine}{numLine}{paceLine}{effortLine}{startLine}"
+                      trim: true
+                      markdownFormatted: true
+                  itemBlockTemplate: |-
+                    ### {name}
+
+                    {lines}
+
+                    {desc}
                   recordFields:
                     name: "{name}"
                     courseId: "{cid}"
@@ -79,43 +209,172 @@ routes:
                     courseNumber: "{num}"
                     start: "{start}"
                     end: "{end}"
-        # Single course object (courses/v1/courses/{course_id}/), or a listing with exactly one result.
         - when:
-            hasAnyPath: [ results.0, name, id ]
+            hasAnyPath:
+              - results.0
+              - name
+              - id
           extract:
             guard:
-              rejectIfAnyFieldTruthy: [ detail, error_code ]
-              requireVars: [ name ]
+              requireVars:
+                - name
             source:
               kind: json
             vars:
-              name: { paths: [ results.0.name, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              cid: { paths: [ results.0.id, id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              org: { paths: [ results.0.org, org ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              orgEsc: { template: "{org}", steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" }, { op: replaceLiteral, from: "\\](", to: "\\]\\(" } ] }
-              num: { paths: [ results.0.number, number ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
-              effort: { paths: [ results.0.effort, effort ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              pacing: { paths: [ results.0.pacing, pacing ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-              start: { paths: [ results.0.start, start ], steps: [ { op: stripTags }, { op: trim }, { op: split, sep: "T", index: 0 }, { op: split, sep: " ", index: 0 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: isoDate } } ] }
-              end: { paths: [ results.0.end, end ], steps: [ { op: stripTags }, { op: trim }, { op: split, sep: "T", index: 0 }, { op: split, sep: " ", index: 0 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: isoDate } } ] }
-              desc: { paths: [ results.0.short_description, short_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-              descMeta: { paths: [ results.0.short_description, short_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              cidLine: { template: "- **Course ID**: `{cid}`\n", whenVars: [ cid ] }
-              orgLine: { template: "- **Organization**: {orgEsc}\n", whenVars: [ orgEsc ] }
-              numLine: { template: "- **Number**: `{num}`\n", whenVars: [ num ] }
-              paceLine: { template: "- **Pacing**: {pacing}\n", whenVars: [ pacing ] }
-              effortLine: { template: "- **Effort**: {effort}\n", whenVars: [ effort ] }
-              startLine: { template: "- **Start**: {start}\n", whenVars: [ start ] }
-              descLine: { template: "\n{desc}\n", whenVars: [ desc ] }
-              body: { template: "{cidLine}{orgLine}{numLine}{paceLine}{effortLine}{startLine}{descLine}", trim: true, markdownFormatted: true }
+              name:
+                paths:
+                  - results.0.name
+                  - name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              cid:
+                paths:
+                  - results.0.id
+                  - id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 120
+              org:
+                paths:
+                  - results.0.org
+                  - org
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              orgEsc:
+                template: "{org}"
+                steps:
+                  - op: replaceLiteral
+                    from: "["
+                    to: \[
+                  - op: replaceLiteral
+                    from: "]"
+                    to: \]
+                  - op: replaceLiteral
+                    from: \](
+                    to: \]\(
+              num:
+                paths:
+                  - results.0.number
+                  - number
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 60
+              effort:
+                paths:
+                  - results.0.effort
+                  - effort
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 80
+              pacing:
+                paths:
+                  - results.0.pacing
+                  - pacing
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 40
+              start:
+                paths:
+                  - results.0.start
+                  - start
+                steps:
+                  - op: stripTags
+                  - op: trim
+                  - op: split
+                    sep: T
+                    index: 0
+                  - op: split
+                    sep: " "
+                    index: 0
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - 2006-01-02
+                      output: isoDate
+              end:
+                paths:
+                  - results.0.end
+                  - end
+                steps:
+                  - op: stripTags
+                  - op: trim
+                  - op: split
+                    sep: T
+                    index: 0
+                  - op: split
+                    sep: " "
+                    index: 0
+                  - op: formatDate
+                    date:
+                      inputLayouts:
+                        - 2006-01-02
+                      output: isoDate
+              desc:
+                paths:
+                  - results.0.short_description
+                  - short_description
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 800
+              descMeta:
+                paths:
+                  - results.0.short_description
+                  - short_description
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 300
+              cidLine:
+                template: |
+                  - **Course ID**: `{cid}`
+                whenVars:
+                  - cid
+              orgLine:
+                template: |
+                  - **Organization**: {orgEsc}
+                whenVars:
+                  - orgEsc
+              numLine:
+                template: |
+                  - **Number**: `{num}`
+                whenVars:
+                  - num
+              paceLine:
+                template: |
+                  - **Pacing**: {pacing}
+                whenVars:
+                  - pacing
+              effortLine:
+                template: |
+                  - **Effort**: {effort}
+                whenVars:
+                  - effort
+              startLine:
+                template: |
+                  - **Start**: {start}
+                whenVars:
+                  - start
+              descLine:
+                template: |
+                  
+                  {desc}
+                whenVars:
+                  - desc
+              body:
+                template: "{cidLine}{orgLine}{numLine}{paceLine}{effortLine}{startLine}{descLine}"
+                trim: true
+                markdownFormatted: true
             emit:
               titleTemplate: "{name}"
-              descriptionVar: descMeta
-              bullets:
-                - label: Platform
-                  template: edX
-                - label: Source
-                  template: "{requestUrl}"
               bodyVar: body
               recordFields:
                 name: "{name}"
@@ -124,7 +383,6 @@ routes:
                 courseNumber: "{num}"
                 start: "{start}"
                 end: "{end}"
-
 htmlRoutes:
   - id: edx-coursera
     match:
@@ -136,4 +394,4 @@ htmlRoutes:
         - coursera.org
       exactSegments: false
     uses: legacy/edx_coursera_html
-    justification: "Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture."
+    justification: Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture.

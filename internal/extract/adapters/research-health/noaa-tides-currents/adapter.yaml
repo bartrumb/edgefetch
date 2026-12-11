@@ -11,61 +11,306 @@ exampleUrls:
   - https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=8518750&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json
   - https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json
   - https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750
-
-# Was legacy/noaa_tides_json across all 3 twin routes (DSL v2 batch 30 — adapter is now 100% pure-data).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      stationID:
+        paths:
+          - metadata.id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 32
+      stationIDCode:
+        template: "`{stationID}`"
+        safeMarkdownTpl: true
+        whenVars:
+          - stationID
+        markdownFormatted: true
+      stationIDQ:
+        coalesceVars:
+          - stationID
+        steps:
+          - op: urlEncode
+            mode: query
+      stUrl:
+        template: https://tidesandcurrents.noaa.gov/stationhome.html?id={stationIDQ}
+        whenVars:
+          - stationID
+      stationName:
+        paths:
+          - metadata.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+      mLatOk:
+        paths:
+          - metadata.lat
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: trim
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: when
+            when:
+              all:
+                - op: gte
+                  num: -90
+                - op: lte
+                  num: 90
+      mLonOk:
+        paths:
+          - metadata.lon
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: trim
+          - op: replaceLiteral
+            from: ","
+            to: ""
+          - op: when
+            when:
+              all:
+                - op: gte
+                  num: -180
+                - op: lte
+                  num: 180
+      mLat4:
+        template: "{mLatOk}"
+        whenVars:
+          - mLatOk
+          - mLonOk
+        steps:
+          - op: formatNumber
+            number:
+              decimals: 4
+              thousandsSep: ""
+      mLon4:
+        template: "{mLonOk}"
+        whenVars:
+          - mLatOk
+          - mLonOk
+        steps:
+          - op: formatNumber
+            number:
+              decimals: 4
+              thousandsSep: ""
+      coordStr:
+        template: "{mLat4}, {mLon4}"
+        whenVars:
+          - mLat4
+          - mLon4
+      hasBothMeta:
+        template: "1"
+        whenVars:
+          - stationName
+          - stationID
     guard:
       rejectWhen:
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+    emit:
+      titleWhenVar: hasBothMeta
+      bullets:
+        - label: Station ID
+          template: "{stationIDCode}"
+          whenVar: stationIDCode
+        - label: Station Name
+          template: "{stationName}"
+          whenVar: stationName
+        - label: Coordinates
+          template: "{coordStr}"
+          whenVar: coordStr
+        - label: Readings
+          template: "{_returned} of {_total}"
+      pagination:
+        totalVar: rawLen
+        cursorMode: offset
   variants:
-    # 1. Metadata API (`/mdapi/prod/webapi/stations/{id}.json` -> `len(stations) > 0`)
     - when:
-        condition: { field: stations, fieldTypes: [ array ], op: lenGte, num: 1 }
+        condition:
+          field: stations
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 1
       extract:
         collections:
-          objs: { arrayPath: stations }
+          objs:
+            arrayPath: stations
           validStations:
             arrayPath: stations
             filter:
               any:
-                - { field: id, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - field: id
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+                - field: name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
             limit: 2
         vars:
-          rawLen: { lenOf: stations, pathTypes: [ array ] }
-          validCnt: { lenOf: validStations, pathTypes: [ array ] }
-          isSingle: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
-          s0Name: { paths: [ validStations.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 160 } ] }
-          s0Id: { paths: [ validStations.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 32 } ] }
-          singleTitle: { template: "NOAA Station {s0Name} ({s0Id})", whenVars: [ isSingle, s0Name ] }
+          rawLen:
+            lenOf: stations
+            pathTypes:
+              - array
+          validCnt:
+            lenOf: validStations
+            pathTypes:
+              - array
+          isSingle:
+            template: "1"
+            whenVars:
+              - validCnt
+            steps:
+              - op: when
+                when:
+                  var: validCnt
+                  op: equals
+                  value: "1"
+          s0Name:
+            paths:
+              - validStations.0.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: plainField
+                maxChars: 160
+          s0Id:
+            paths:
+              - validStations.0.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: plainField
+                maxChars: 32
+          singleTitle:
+            template: NOAA Station {s0Name} ({s0Id})
+            whenVars:
+              - isSingle
+              - s0Name
         emit:
           titleTemplate: "{singleTitle}"
           titleWhenVar: singleTitle
-          titleFallbackTemplate: "NOAA CO-OPS Tide & Current Stations"
+          titleFallbackTemplate: NOAA CO-OPS Tide & Current Stations
           bullets:
-            - { label: Stations, template: "{_returned} of {_total}" }
+            - label: Stations
+              template: "{_returned} of {_total}"
           sections:
             - heading: Stations
               arrayPath: objs
@@ -73,40 +318,145 @@ dslV2:
               limitAfterRequire: true
               requireItemVar: rowOk
               failIfEmptyRows: true
-              collectLinkVars: [ stUrl ]
+              collectLinkVars:
+                - stUrl
               itemVars:
-                sid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                rowOk: { coalesceVars: [ sid, name ] }
-                state: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                shef: { paths: [ shefcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                sidQ: { coalesceVars: [ sid ], steps: [ { op: urlEncode, mode: query } ] }
-                stUrl: { template: "https://tidesandcurrents.noaa.gov/stationhome.html?id={sidQ}", whenVars: [ sid ] }
+                sid:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                name:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                rowOk:
+                  coalesceVars:
+                    - sid
+                    - name
+                state:
+                  paths:
+                    - state
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                shef:
+                  paths:
+                    - shefcode
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                sidQ:
+                  coalesceVars:
+                    - sid
+                  steps:
+                    - op: urlEncode
+                      mode: query
+                stUrl:
+                  template: https://tidesandcurrents.noaa.gov/stationhome.html?id={sidQ}
+                  whenVars:
+                    - sid
                 latOk:
-                  paths: [ lat ]
-                  pathTypes: [ number, string ]
-                  steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
+                  paths:
+                    - lat
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -90
+                          - op: lte
+                            num: 90
                 lonOk:
-                  paths: [ lng ]
-                  pathTypes: [ number, string ]
-                  steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
+                  paths:
+                    - lng
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -180
+                          - op: lte
+                            num: 180
                 lat4:
                   template: "{latOk}"
-                  whenVars: [ latOk, lonOk ]
-                  steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+                  whenVars:
+                    - latOk
+                    - lonOk
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 4
+                        thousandsSep: ""
                 lon4:
                   template: "{lonOk}"
-                  whenVars: [ latOk, lonOk ]
-                  steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
-                coordStr: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ] }
-                latRec: { template: "{latOk}", whenVars: [ lat4, lon4 ] }
-                lonRec: { template: "{lonOk}", whenVars: [ lat4, lon4 ] }
+                  whenVars:
+                    - latOk
+                    - lonOk
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 4
+                        thousandsSep: ""
+                coordStr:
+                  template: "{lat4}, {lon4}"
+                  whenVars:
+                    - lat4
+                    - lon4
+                latRec:
+                  template: "{latOk}"
+                  whenVars:
+                    - lat4
+                    - lon4
+                lonRec:
+                  template: "{lonOk}"
+                  whenVars:
+                    - lat4
+                    - lon4
               columns:
-                - { header: ID, template: "{sid}" }
-                - { header: Station, template: "{name}" }
-                - { header: State, template: "{state}" }
-                - { header: Coordinates, template: "{coordStr}" }
-                - { header: SHEF, template: "{shef}" }
+                - header: ID
+                  template: "{sid}"
+                - header: Station
+                  template: "{name}"
+                - header: State
+                  template: "{state}"
+                - header: Coordinates
+                  template: "{coordStr}"
+                - header: SHEF
+                  template: "{shef}"
               recordFields:
                 source: noaa-tides-currents
                 kind: station
@@ -117,53 +467,35 @@ dslV2:
                 lat: "{latRec}"
                 lon: "{lonRec}"
               recordTypes:
-                lat: { type: number }
-                lon: { type: number }
-          pagination:
-            totalVar: rawLen
-            cursorMode: offset
-
-    # 2a. DataGetter Water Levels (`len(data) > 0`)
+                lat:
+                  type: number
+                lon:
+                  type: number
+        source:
+          kind: json
     - when:
-        condition: { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+        condition:
+          field: data
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 1
       extract:
         collections:
-          objs: { arrayPath: data }
+          objs:
+            arrayPath: data
         vars:
-          rawLen: { lenOf: data, pathTypes: [ array ] }
-          hasMeta: { lenOf: metadata, pathTypes: [ object ] }
-          stationID: { paths: [ metadata.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          stationIDCode: { template: "`{stationID}`", safeMarkdownTpl: true, whenVars: [ stationID ], markdownFormatted: true }
-          stationIDQ: { coalesceVars: [ stationID ], steps: [ { op: urlEncode, mode: query } ] }
-          stUrl: { template: "https://tidesandcurrents.noaa.gov/stationhome.html?id={stationIDQ}", whenVars: [ stationID ] }
-          stationName: { paths: [ metadata.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          mLatOk:
-            paths: [ metadata.lat ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
-          mLonOk:
-            paths: [ metadata.lon ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
-          mLat4:
-            template: "{mLatOk}"
-            whenVars: [ mLatOk, mLonOk ]
-            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
-          mLon4:
-            template: "{mLonOk}"
-            whenVars: [ mLatOk, mLonOk ]
-            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
-          coordStr: { template: "{mLat4}, {mLon4}", whenVars: [ mLat4, mLon4 ] }
-          hasBothMeta: { template: "1", whenVars: [ stationName, stationID ] }
+          rawLen:
+            lenOf: data
+            pathTypes:
+              - array
+          hasMeta:
+            lenOf: metadata
+            pathTypes:
+              - object
         emit:
-          titleTemplate: "NOAA CO-OPS Water Levels — {stationName} ({stationID})"
-          titleWhenVar: hasBothMeta
-          titleFallbackTemplate: "NOAA CO-OPS Water Levels"
-          bullets:
-            - { label: Station ID, template: "{stationIDCode}", whenVar: stationIDCode }
-            - { label: Station Name, template: "{stationName}", whenVar: stationName }
-            - { label: Coordinates, template: "{coordStr}", whenVar: coordStr }
-            - { label: Readings, template: "{_returned} of {_total}" }
+          titleTemplate: NOAA CO-OPS Water Levels — {stationName} ({stationID})
+          titleFallbackTemplate: NOAA CO-OPS Water Levels
           sections:
             - heading: Observations
               arrayPath: objs
@@ -172,33 +504,166 @@ dslV2:
               requireItemVar: rowOk
               failIfEmptyRows: true
               itemVars:
-                tRaw64: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                tRaw32: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                tRaw64:
+                  paths:
+                    - t
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                tRaw32:
+                  paths:
+                    - t
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
                 tHasIso:
-                  coalesceVars: [ tRaw64 ]
-                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                  coalesceVars:
+                    - tRaw64
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                      then: "1"
+                      else: ""
                 tCalOk:
-                  coalesceVars: [ tRaw64 ]
-                  steps: [ { op: when, when: { var: tHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-                tIso: { template: "{tRaw64}", whenVars: [ tHasIso, tCalOk ] }
+                  coalesceVars:
+                    - tRaw64
+                  steps:
+                    - op: when
+                      when:
+                        var: tHasIso
+                        op: exists
+                    - op: regex
+                      mode: capture
+                      pattern: ^(\d{4}-\d{2}-\d{2})
+                      group: 1
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                        output: 2006-01-02
+                        onInvalid: empty
+                tIso:
+                  template: "{tRaw64}"
+                  whenVars:
+                    - tHasIso
+                    - tCalOk
                 tUs:
-                  coalesceVars: [ tRaw64 ]
-                  steps: [ { op: when, when: { var: tHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-                ts: { coalesceVars: [ tIso, tUs, tRaw32 ] }
-                valStr: { paths: [ v ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                rowOk: { template: "1", whenVars: [ ts, valStr ] }
-                valNumRaw: { paths: [ v ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
-                valNumChk: { coalesceVars: [ valNumRaw ], steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: "" } } ] }
-                valNum: { template: "{valNumRaw}", whenVars: [ valNumChk ] }
-                ty1: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                ty2: { paths: [ s ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                sigmaOrType: { coalesceVars: [ ty1, ty2 ] }
-                qual: { paths: [ q ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  coalesceVars:
+                    - tRaw64
+                  steps:
+                    - op: when
+                      when:
+                        var: tHasIso
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^\d{1,2}/\d{1,2}/\d{4}$
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - mdy
+                        min: 1700-01-01
+                        max: 2100-12-31
+                        output: isoDate
+                        onInvalid: empty
+                ts:
+                  coalesceVars:
+                    - tIso
+                    - tUs
+                    - tRaw32
+                valStr:
+                  paths:
+                    - v
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - ts
+                    - valStr
+                valNumRaw:
+                  paths:
+                    - v
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                valNumChk:
+                  coalesceVars:
+                    - valNumRaw
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ""
+                valNum:
+                  template: "{valNumRaw}"
+                  whenVars:
+                    - valNumChk
+                ty1:
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                ty2:
+                  paths:
+                    - s
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                sigmaOrType:
+                  coalesceVars:
+                    - ty1
+                    - ty2
+                qual:
+                  paths:
+                    - q
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
               columns:
-                - { header: Time, template: "{ts}" }
-                - { header: Value, template: "{valStr}" }
-                - { header: Sigma, template: "{sigmaOrType}" }
-                - { header: Quality, template: "{qual}" }
+                - header: Time
+                  template: "{ts}"
+                - header: Value
+                  template: "{valStr}"
+                - header: Sigma
+                  template: "{sigmaOrType}"
+                - header: Quality
+                  template: "{qual}"
               recordFields:
                 source: noaa-tides-currents
                 time: "{ts}"
@@ -208,53 +673,35 @@ dslV2:
                 sigma: "{sigmaOrType}"
                 quality: "{qual}"
               recordTypes:
-                numericValue: { type: number }
-          linksVars: [ stUrl ]
-          pagination:
-            totalVar: rawLen
-            cursorMode: offset
-
-    # 2b. DataGetter Tide Predictions (`len(predictions) > 0` when `len(data) == 0`)
+                numericValue:
+                  type: number
+          linksVars:
+            - stUrl
+        source:
+          kind: json
     - when:
-        condition: { field: predictions, fieldTypes: [ array ], op: lenGte, num: 1 }
+        condition:
+          field: predictions
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 1
       extract:
         collections:
-          objs: { arrayPath: predictions }
+          objs:
+            arrayPath: predictions
         vars:
-          rawLen: { lenOf: predictions, pathTypes: [ array ] }
-          hasMeta: { lenOf: metadata, pathTypes: [ object ] }
-          stationID: { paths: [ metadata.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          stationIDCode: { template: "`{stationID}`", safeMarkdownTpl: true, whenVars: [ stationID ], markdownFormatted: true }
-          stationIDQ: { coalesceVars: [ stationID ], steps: [ { op: urlEncode, mode: query } ] }
-          stUrl: { template: "https://tidesandcurrents.noaa.gov/stationhome.html?id={stationIDQ}", whenVars: [ stationID ] }
-          stationName: { paths: [ metadata.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          mLatOk:
-            paths: [ metadata.lat ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
-          mLonOk:
-            paths: [ metadata.lon ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
-          mLat4:
-            template: "{mLatOk}"
-            whenVars: [ mLatOk, mLonOk ]
-            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
-          mLon4:
-            template: "{mLonOk}"
-            whenVars: [ mLatOk, mLonOk ]
-            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
-          coordStr: { template: "{mLat4}, {mLon4}", whenVars: [ mLat4, mLon4 ] }
-          hasBothMeta: { template: "1", whenVars: [ stationName, stationID ] }
+          rawLen:
+            lenOf: predictions
+            pathTypes:
+              - array
+          hasMeta:
+            lenOf: metadata
+            pathTypes:
+              - object
         emit:
-          titleTemplate: "NOAA CO-OPS Tide Predictions — {stationName} ({stationID})"
-          titleWhenVar: hasBothMeta
-          titleFallbackTemplate: "NOAA CO-OPS Tide Predictions"
-          bullets:
-            - { label: Station ID, template: "{stationIDCode}", whenVar: stationIDCode }
-            - { label: Station Name, template: "{stationName}", whenVar: stationName }
-            - { label: Coordinates, template: "{coordStr}", whenVar: coordStr }
-            - { label: Readings, template: "{_returned} of {_total}" }
+          titleTemplate: NOAA CO-OPS Tide Predictions — {stationName} ({stationID})
+          titleFallbackTemplate: NOAA CO-OPS Tide Predictions
           sections:
             - heading: Observations
               arrayPath: objs
@@ -263,33 +710,166 @@ dslV2:
               requireItemVar: rowOk
               failIfEmptyRows: true
               itemVars:
-                tRaw64: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                tRaw32: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                tRaw64:
+                  paths:
+                    - t
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                tRaw32:
+                  paths:
+                    - t
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
                 tHasIso:
-                  coalesceVars: [ tRaw64 ]
-                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                  coalesceVars:
+                    - tRaw64
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                      then: "1"
+                      else: ""
                 tCalOk:
-                  coalesceVars: [ tRaw64 ]
-                  steps: [ { op: when, when: { var: tHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-                tIso: { template: "{tRaw64}", whenVars: [ tHasIso, tCalOk ] }
+                  coalesceVars:
+                    - tRaw64
+                  steps:
+                    - op: when
+                      when:
+                        var: tHasIso
+                        op: exists
+                    - op: regex
+                      mode: capture
+                      pattern: ^(\d{4}-\d{2}-\d{2})
+                      group: 1
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                        output: 2006-01-02
+                        onInvalid: empty
+                tIso:
+                  template: "{tRaw64}"
+                  whenVars:
+                    - tHasIso
+                    - tCalOk
                 tUs:
-                  coalesceVars: [ tRaw64 ]
-                  steps: [ { op: when, when: { var: tHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-                ts: { coalesceVars: [ tIso, tUs, tRaw32 ] }
-                valStr: { paths: [ v ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                rowOk: { template: "1", whenVars: [ ts, valStr ] }
-                valNumRaw: { paths: [ v ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
-                valNumChk: { coalesceVars: [ valNumRaw ], steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: "" } } ] }
-                valNum: { template: "{valNumRaw}", whenVars: [ valNumChk ] }
-                ty1: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                ty2: { paths: [ s ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                sigmaOrType: { coalesceVars: [ ty1, ty2 ] }
-                qual: { paths: [ q ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  coalesceVars:
+                    - tRaw64
+                  steps:
+                    - op: when
+                      when:
+                        var: tHasIso
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^\d{1,2}/\d{1,2}/\d{4}$
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - mdy
+                        min: 1700-01-01
+                        max: 2100-12-31
+                        output: isoDate
+                        onInvalid: empty
+                ts:
+                  coalesceVars:
+                    - tIso
+                    - tUs
+                    - tRaw32
+                valStr:
+                  paths:
+                    - v
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - ts
+                    - valStr
+                valNumRaw:
+                  paths:
+                    - v
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                valNumChk:
+                  coalesceVars:
+                    - valNumRaw
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ""
+                valNum:
+                  template: "{valNumRaw}"
+                  whenVars:
+                    - valNumChk
+                ty1:
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                ty2:
+                  paths:
+                    - s
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                sigmaOrType:
+                  coalesceVars:
+                    - ty1
+                    - ty2
+                qual:
+                  paths:
+                    - q
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
               columns:
-                - { header: Time, template: "{ts}" }
-                - { header: Value, template: "{valStr}" }
-                - { header: Type, template: "{sigmaOrType}" }
-                - { header: Quality, template: "{qual}" }
+                - header: Time
+                  template: "{ts}"
+                - header: Value
+                  template: "{valStr}"
+                - header: Type
+                  template: "{sigmaOrType}"
+                - header: Quality
+                  template: "{qual}"
               recordFields:
                 source: noaa-tides-currents
                 time: "{ts}"
@@ -299,12 +879,12 @@ dslV2:
                 tideType: "{sigmaOrType}"
                 quality: "{qual}"
               recordTypes:
-                numericValue: { type: number }
-          linksVars: [ stUrl ]
-          pagination:
-            totalVar: rawLen
-            cursorMode: offset
-
+                numericValue:
+                  type: number
+          linksVars:
+            - stUrl
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -350,48 +930,132 @@ htmlRoutes:
         - tidesandcurrents.noaa.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/noaa_tides_html (the shared science portal fallback): h1 > og:title > <title> (a negative chosen or
-    # <title> title rejects), og:description > description, the first table (header row + up to 25 non-empty
-    # rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters; one record and link for the page.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the request could not be satisfied", "all query workers are busy", "invalid api key" ]
-        requireVars: [ title, titleChk, content ]
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - the request could not be satisfied
+          - all query workers are busy
+          - invalid api key
+        requireVars:
+          - title
+          - titleChk
+          - content
       source:
         kind: html
         html:
-          selectAll: { paras: { css: "main p, article p, p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } } }
-          tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+          selectAll:
+            paras:
+              css: main p, article p, p
+              maxItems: 24
+              fields:
+                text:
+                  cssText:
+                    - :scope
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
       collections:
-        paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
       vars:
-        h1: { cssText: [ "h1" ], sliceMax: 256 }
-        ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-        docTitle: { cssText: [ "title" ], sliceMax: 256 }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        # The chosen title and the <title> element (each line) must not read as an error, block or
-        # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+        h1:
+          cssText:
+            - h1
+          sliceMax: 256
+        ogTitle:
+          metaKeys:
+            - og:title
+          sliceMax: 256
+        docTitle:
+          cssText:
+            - title
+          sliceMax: 256
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
         titleChk:
-          template: "{title}\n{docTitle}"
+          template: |-
+            {title}
+            {docTitle}
           steps:
-            - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)', not: true }, else: "" }
-            - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-            - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|all\s+query\s+workers\s+are\s+busy)', not: true }, else: "" }
-            - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$', not: true }, else: "" }
-            - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
-        desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-        content: { coalesceVars: [ desc, paraCount, gridRows ] }
-        one: { literal: "1" }
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          sliceMax: 1000
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        content:
+          coalesceVars:
+            - desc
+            - paraCount
+            - gridRows
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         introVar: desc
         sections:
-          - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-        recordFields: { source: noaa-tides-currents, title: "{title}", url: "{requestUrl}" }
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+          - arrayPath: grid
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                sliceMax: 900
+            itemBlockTemplate: "{para}"
+        recordFields:
+          source: noaa-tides-currents
+          title: "{title}"
+          url: "{requestUrl}"
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

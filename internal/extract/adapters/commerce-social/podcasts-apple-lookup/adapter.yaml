@@ -125,5 +125,135 @@ htmlRoutes:
       hosts:
         - podcasts.apple.com
       exactSegments: false
-    uses: legacy/podcasts_apple_html
-    justification: "Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture."
+    mode: dsl_v2
+    # Was legacy/podcasts_apple_html (DSL v2 batch 41 — adapter is now 100% pure-data).
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe: [ "just a moment...", "we're unable to allow access", "sign in to your wistia account", "geo.captcha-delivery.com", "datadome", "px-captcha", "<title>access restricted</title>", "<h1>access restricted</h1>" ]
+        requireVars: [ mvShellOk, title, titleOk ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            shows: { types: [ podcast, creativeworkseries ], maxNodes: 25 }
+      collections:
+        episodes:
+          arrayPath: shows.0.workExample
+          filter:
+            all:
+              - { field: name, fieldTypes: [ string, number, bool ], op: truthy }
+          limit: 25
+      vars:
+        hasLt: { regexExtract: { source: raw, pattern: '(<)' } }
+        hasGt: { regexExtract: { source: raw, pattern: '(>)' } }
+        hasBrackets: { template: "1", whenVars: [ hasLt, hasGt ] }
+        jsonStart: { regexExtract: { source: probe, pattern: '^[ \t\r\n]*([{\[])' } }
+        notJsonStart: { literal: "1", steps: [ { op: when, when: { var: jsonStart, op: truthy, not: true }, else: "" } ] }
+        shTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        shH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        shTitleH1Ok:
+          template: "ok\n{shTitle}\n{shH1}"
+          steps: [ { op: rejectNegativeTitle } ]
+        hasLdOrSsd: { regexExtract: { source: probe, pattern: '(?i)(application/ld\+json|serialized-server-data)' } }
+        bodyTxt: { cssText: [ "body" ], steps: [ { op: trim } ] }
+        body20: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 20 }, then: "1", else: "" } ] }
+        body12: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 12 }, then: "1", else: "" } ] }
+        body400: { coalesceVars: [ bodyTxt ], steps: [ { op: when, when: { op: lenGte, num: 400 }, then: "1", else: "" } ] }
+        hasSpaMark: { regexExtract: { source: probe, pattern: '(?i)(id="root"|id="app"|id="__next"|enable javascript)' } }
+        noSpaMark: { literal: "1", steps: [ { op: when, when: { var: hasSpaMark, op: truthy, not: true }, else: "" } ] }
+        spaBodyOk: { coalesceVars: [ hasLdOrSsd, noSpaMark, body20 ] }
+        isGenDocTitle:
+          coalesceVars: [ shTitle ]
+          steps: [ { op: when, when: { op: matches, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$' }, then: "1", else: "" } ]
+        notGenDocTitle: { literal: "1", steps: [ { op: when, when: { var: isGenDocTitle, op: truthy, not: true }, else: "" } ] }
+        genBodyOk: { coalesceVars: [ hasLdOrSsd, notGenDocTitle, body12 ] }
+        isErrPath: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, pattern: '^https?://[^/?#]+(/[^?#]*)', group: 1 }, { op: when, when: { op: matches, value: '(?i)^/(?:error|404|not-found)$' }, then: "1", else: "" } ] }
+        notErrPath: { literal: "1", steps: [ { op: when, when: { var: isErrPath, op: truthy, not: true }, else: "" } ] }
+        errPathOk: { coalesceVars: [ notErrPath, body400 ] }
+        mvShellOk: { template: "1", whenVars: [ hasBrackets, notJsonStart, shTitleH1Ok, spaBodyOk, genBodyOk, errPathOk ] }
+        ldTitle: { paths: [ shows.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ldDesc: { paths: [ shows.0.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1200 } ], markdownFormatted: true }
+        metaDesc: { coalesceVars: [ ldDesc ], steps: [ { op: truncate, maxChars: 300, ellipsis: "" } ] }
+        ldAuthStr: { paths: [ shows.0.author ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldAuthObj: { paths: [ shows.0.author.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldAuthArr:
+          paths: [ shows.0.author ]
+          pathTypes: [ array ]
+          limit: 5
+          join: ", "
+          each: { coalesceVars: [ aN, aS ] }
+          eachVars:
+            aN: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+            aS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldPubStr: { paths: [ shows.0.publisher ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldPubObj: { paths: [ shows.0.publisher.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldAuthor: { coalesceVars: [ ldAuthStr, ldAuthObj, ldAuthArr, ldPubStr, ldPubObj ] }
+        genre: { paths: [ shows.0.genre ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+        # Linear extraction on <script id="serialized-server-data"> across full raw HTML (even >250 KiB blobs)
+        feedUrl:
+          regexExtract: { source: raw, pattern: '(?s)<script\b[^>]*\bid\s*=\s*["'']?serialized-server-data["'']?[^>]*>(?:[^<]|<[^/])*?"feedUrl"\s*:\s*"(https://[^"\\]+)"', group: 1 }
+          steps: [ { op: trim } ]
+          requireHttps: true
+          markdownFormatted: true
+        ssdTitle:
+          regexExtract: { source: raw, pattern: '(?s)<script\b[^>]*\bid\s*=\s*["'']?serialized-server-data["'']?[^>]*>(?:[^<]|<[^/])*?"title"\s*:\s*"([^"\\]+)"', group: 1 }
+          steps: [ { op: plainField, maxChars: 280 } ]
+        ssdAuthor:
+          regexExtract: { source: raw, pattern: '(?s)<script\b[^>]*\bid\s*=\s*["'']?serialized-server-data["'']?[^>]*>(?:[^<]|<[^/])*?"artistName"\s*:\s*"([^"\\]+)"', group: 1 }
+          steps: [ { op: plainField, maxChars: 160 } ]
+        hasHeadEnd: { regexExtract: { source: raw, pattern: '(?i)(</head>)' } }
+        dH1Head: { cssText: [ "head h1" ], steps: [ { op: plainField, maxChars: 280 } ] }
+        dH1NoHead: { cssText: [ "h1" ], steps: [ { op: when, when: { var: hasHeadEnd, op: truthy, not: true } }, { op: plainField, maxChars: 280 } ] }
+        dH1: { coalesceVars: [ dH1Head, dH1NoHead ] }
+        dOgT: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 280 } ] }
+        dDocT: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ ldTitle, ssdTitle, dH1, dOgT, dDocT ] }
+        titleOk: { coalesceVars: [ title ], steps: [ { op: rejectNegativeTitle } ] }
+        author: { coalesceVars: [ ldAuthor, ssdAuthor ] }
+        epCount: { lenOf: episodes, steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: metaDesc
+        authorVar: author
+        bullets:
+          - { label: Publisher, template: "{author}", whenVar: author }
+          - { label: Genre, template: "{genre}", whenVar: genre }
+          - { label: Feed URL, template: "{feedUrl}", whenVar: feedUrl }
+        sections:
+          - { textVar: ldDesc, whenVar: ldDesc }
+          - heading: Episodes
+            whenVar: epCount
+            arrayPath: episodes
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: epTitle
+            itemVars:
+              epTitle: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
+              epTitleCell: { coalesceVars: [ epTitle ], markdownFormatted: true }
+              epDateRaw: { paths: [ datePublished ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+              epDate:
+                coalesceVars: [ epDateRaw ]
+                steps: [ { op: formatDate, date: { inputLayouts: [ "2006-01-02", "2006-01-02T15:04:05Z07:00", "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ], output: isoDateKeepTime, onInvalid: empty } } ]
+              epDateCell: { coalesceVars: [ epDate ], default: "-", markdownFormatted: true }
+              epUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" } } ], requireHttps: true }
+              epUrlCell: { coalesceVars: [ epUrl ], default: "-", markdownFormatted: true }
+            columns:
+              - { header: Episode, template: "{epTitleCell}" }
+              - { header: Published, template: "{epDateCell}" }
+              - { header: URL, template: "{epUrlCell}" }
+            keepEmptyRecordFields: true
+            recordFields:
+              source: podcasts-apple-lookup
+              title: "{epTitle}"
+              publishedAt: "{epDate}"
+              url: "{epUrl}"
+        linksVars: [ feedUrl ]
+        recordFields:
+          source: podcasts-apple-lookup
+          title: "{title}"
+          url: "{requestUrl}"
+          feedUrl: "{feedUrl}"
+        pagination:
+          totalFromCollection: true
+          defaultTotal: 1

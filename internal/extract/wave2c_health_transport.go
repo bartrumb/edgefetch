@@ -2,47 +2,17 @@ package extract
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
-	"net/url"
-	"sort"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const (
-	wave2cHTMaxRecords   = 25
 	wave2cHTMaxJSONBytes = 4 * 1024 * 1024
-	wave2cHTMaxHTMLBytes = 512 * 1024
-	wave2cHTMaxXMLTokens = 45_000
 )
 
 var (
-	wave2cHTNegShellOpts = waveNegativeShellOpts{
-		URL: waveNegativeURLOpts{
-			SkipDefault404AndMaint: true,
-			ExtraPathSubstrings:    []string{"/sorrypages/", "/controller/datarequest"},
-			ExtraPathSuffixes:      []string{"/404", "/404.html", "/homepage.asp"},
-		},
-		Title: waveNegativeTitleOpts{
-			CheckGenericTitleInNeg:  true,
-			ExtraNotFoundWordTokens: []string{"feed not found", "missing key", "invalid key", "invalid api key", "no aircraft found", "record inactive"},
-			ExtraErrorPrefixes:      []string{"pqdc"},
-			ExtraGenericTitles:      []string{"search", "npi registry", "faa registry", "transtats", "medlineplus", "dailymed", "findtreatment.gov"},
-		},
-		HardBodyMarkers:  []string{"the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found"},
-		SPAShellMaxBytes: 4096,
-	}
-	wave2cHTJSONErrorOpts = waveJSONErrorOpts{
-		CheckStatusFailWords: true,
-		ExtraErrorKeys:       []string{"Errors"},
-	}
-	wave2cHTFinalizeOpts    = waveFinalizeOpts{SanitizeScrapedMD: true, PublishedMeta: true}
-	wave2cHTRxVIN           = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
-	wave2cHTRxUSDOT         = newLazyRegexp(`^\d{1,12}$`)
-	wave2cHTRxYearPrefix    = newLazyRegexp(`^(19\d{2}|20\d{2})\b`)
-	wave2cHTRxDDCJsonAssign = newLazyRegexp(`window\.DDC\s*=`)
+	wave2cHTRxVIN = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
 )
 
 // IsWave2cHealthTransportJSONMode reports whether mode is handled by Group A Health & Transport JSON formatters.
@@ -75,35 +45,26 @@ func IsWave2cHealthTransportTextMode(mode string) bool {
 	}
 }
 
-// wave2cHTDSLV2HTMLModes maps the generic portal HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute
-// (DSL v2 batch 9). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>` keep
-// loading and produce the adapter route's output.
+// wave2cHTDSLV2HTMLModes maps every Group A HTML mode migrated to its adapter's `mode: dsl_v2` htmlRoute
+// (DSL v2 batches 9 & 41). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>`
+// keep loading and produce the adapter route's output.
 var wave2cHTDSLV2HTMLModes = map[string]string{
 	"nppes_npi_html":     "nppes-npi",
 	"cms_data_html":      "cms-data",
+	"dailymed_html":      "dailymed",
+	"medlineplus_html":   "medlineplus",
 	"cdc_wonder_html":    "cdc-wonder-healthdata",
 	"hrsa_samhsa_html":   "hrsa-samhsa-locator",
+	"fmcsa_safer_html":   "fmcsa-safer",
 	"bts_transtats_html": "bts-transtats",
 	"transitland_html":   "transitland-gtfs",
+	"auto_dealer_html":   "auto-dealer-inventory",
 }
 
 // IsWave2cHealthTransportHTMLMode reports whether mode is handled by Group A Health & Transport HTML extractors.
 func IsWave2cHealthTransportHTMLMode(mode string) bool {
-	switch mode {
-	case "nppes_npi_html",
-		"cms_data_html",
-		"dailymed_html",
-		"medlineplus_html",
-		"cdc_wonder_html",
-		"hrsa_samhsa_html",
-		"fmcsa_safer_html",
-		"bts_transtats_html",
-		"transitland_html",
-		"auto_dealer_html":
-		return true
-	default:
-		return false
-	}
+	_, ok := wave2cHTDSLV2HTMLModes[mode]
+	return ok
 }
 
 // FormatWave2cHealthTransportJSONDoc formats a Group A Health & Transport JSON payload into a DeclarativeFormattedDoc.
@@ -115,36 +76,26 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	// Migrated to the adapters' dslV2 routes (DSL v2 batch 2 and PRIMITIVES-RFC P7 autoColumns). The mode names stay so
-	// packs and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) keep validating.
 	switch mode {
 	case "dailymed_list_json":
 		return formatAdapterDSLV2CompanionJSON("dailymed", []byte(trimmed), origURL)
 	case "medlineplus_connect_json":
-		// medlineplus has two dslV2 routes (wsearch XML first, Connect JSON second), so pick the Connect one by host.
 		return formatAdapterDSLV2HostRouteJSON("medlineplus", "connect.medlineplus.gov", []byte(trimmed), origURL)
 	case "cms_data_json":
 		return formatAdapterDSLV2CompanionJSON("cms-data", []byte(trimmed), origURL)
 	case "transitland_json":
-		// transitland-gtfs: the REST API route (first dslV2 route) comes before the www feed-page route (DSL v2 batch 24).
 		return formatAdapterDSLV2CompanionJSON("transitland-gtfs", []byte(trimmed), origURL)
 	case "fmcsa_safer_json":
-		// DSL v2 batch 25: both QCMobile routes inherit the fmcsa-safer top-level dslV2 spec (P35).
 		return formatAdapterDSLV2CompanionJSON("fmcsa-safer", []byte(trimmed), origURL)
 	case "nppes_npi_json":
-		// DSL v2 batch 25: both NPI v2.1 API routes inherit the nppes-npi top-level dslV2 spec (P35).
 		return formatAdapterDSLV2CompanionJSON("nppes-npi", []byte(trimmed), origURL)
 	case "rxnorm_json":
-		// DSL v2 batch 30: research-health/rxnorm-rxnav is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("rxnorm-rxnav", []byte(trimmed), origURL)
 	case "fueleconomy_json":
-		// DSL v2 batch 30: public-records/epa-fueleconomy is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("epa-fueleconomy", []byte(trimmed), origURL)
 	case "cdc_healthdata_json":
-		// DSL v2 batch 32: research-health/cdc-wonder-healthdata is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("cdc-wonder-healthdata", []byte(trimmed), origURL)
 	case "bts_transtats_json":
-		// DSL v2 batch 32: public-records/bts-transtats is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("bts-transtats", []byte(trimmed), origURL)
 	default:
 		return nil, false
@@ -170,12 +121,9 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 		return nil, false
 	}
 	if mode == "medlineplus_xml" {
-		// Migrated to the medlineplus adapter's dslV2 spec (PRIMITIVES-RFC P12 XML tree). The mode name stays so
-		// packs and manifests that still say `uses: legacy/medlineplus_xml` validate.
 		return formatAdapterDSLV2XMLRoute("medlineplus", []byte(rawBody), origURL)
 	}
 	if mode == "dailymed_spl_xml" {
-		// DSL v2 batch 35: research-health/dailymed SPL XML twin routes are pure-data dslV2; the kept legacy mode name dispatches to them.
 		return formatAdapterDSLV2XMLRouteParams("dailymed", []byte(rawBody), origURL, params)
 	}
 	return nil, false
@@ -183,7 +131,7 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 
 // RunWave2cHealthTransportHTMLMode executes a Group A HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunWave2cHealthTransportHTMLMode(mode string, rawHTML string, baseURL string) (string, bool) {
-	res := wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, wave2cHTDefaultExtractorIDForHTMLMode(mode))
+	res := wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, wave2cHTDSLV2HTMLModes[mode])
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return "", false
 	}
@@ -198,97 +146,12 @@ func RunWave2cHealthTransportHTMLMode(mode string, rawHTML string, baseURL strin
 	return string(encoded), true
 }
 
-func wave2cHTDefaultExtractorIDForHTMLMode(mode string) string {
-	switch mode {
-	case "nppes_npi_html":
-		return "nppes-npi"
-	case "cms_data_html":
-		return "cms-data"
-	case "dailymed_html":
-		return "dailymed"
-	case "medlineplus_html":
-		return "medlineplus"
-	case "cdc_wonder_html":
-		return "cdc-wonder-healthdata"
-	case "hrsa_samhsa_html":
-		return "hrsa-samhsa-locator"
-	case "fmcsa_safer_html":
-		return "fmcsa-safer"
-	case "bts_transtats_html":
-		return "bts-transtats"
-	case "transitland_html":
-		return "transitland-gtfs"
-	case "auto_dealer_html":
-		return "auto-dealer-inventory"
-	default:
-		return ""
-	}
-}
-
 func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !IsWave2cHealthTransportHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
+	adapterID, ok := wave2cHTDSLV2HTMLModes[mode]
+	if !ok || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
-	if adapterID, ok := wave2cHTDSLV2HTMLModes[mode]; ok {
-		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
-	}
-	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cHTNegShellOpts) {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = wave2cHTDefaultExtractorIDForHTMLMode(mode)
-	}
-	switch mode {
-	case "dailymed_html":
-		return wave2cHTExtractDailyMedHTML(rawHTML, baseURL, extractorID)
-	case "medlineplus_html":
-		return wave2cHTExtractMedlinePlusHTML(rawHTML, baseURL, extractorID)
-	case "fmcsa_safer_html":
-		return wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID)
-	case "auto_dealer_html":
-		if indexFoldASCIIExtract(rawHTML, "application/ld+json") < 0 &&
-			indexFoldASCIIExtract(rawHTML, "vehicle-card") < 0 &&
-			indexFoldASCIIExtract(rawHTML, "srp-vehicle-item") < 0 &&
-			indexFoldASCIIExtract(rawHTML, "inventory-listing") < 0 &&
-			indexFoldASCIIExtract(rawHTML, "data-vin") < 0 {
-			return nil
-		}
-		return wave2cHTExtractAutoDealerHTML(rawHTML, baseURL, extractorID)
-	default:
-		return nil
-	}
-}
-
-// ── Shared Utilities & Rule 4/5 Validators ───────────────────────────────────────────────────────
-
-func wave2cHTHead(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	return s[:max]
-}
-
-func wave2cHTIntPtr(n int) *int {
-	v := n
-	return &v
-}
-
-func wave2cHTBoolPtr(b bool) *bool {
-	v := b
-	return &v
-}
-
-func wave2cHTPlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)
-}
-
-func wave2cHTFirstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if trimmed := strings.TrimSpace(v); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
+	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
 }
 
 func wave2cHTParseFloat(v any) (float64, bool) {
@@ -311,44 +174,6 @@ func wave2cHTParseFloat(v any) (float64, bool) {
 	return f, true
 }
 
-func wave2cHTNormalizeDate(raw string) string {
-	s := SanitizeSchemaPlainField(raw, 64)
-	if s == "" {
-		return ""
-	}
-	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
-		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
-			return s[:10]
-		}
-		return ""
-	}
-	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
-		mo, _ := strconv.Atoi(mm)
-		dy, _ := strconv.Atoi(dd)
-		yr, _ := strconv.Atoi(yyyy)
-		if yr >= 1700 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
-			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
-			if _, err := time.Parse("2006-01-02", cand); err == nil {
-				return cand
-			}
-		}
-		return ""
-	}
-	if yyyy, mm, dd, ok := waveCommonParseCompactYMD(s); ok {
-		cand := yyyy + "-" + mm + "-" + dd
-		if _, err := time.Parse("2006-01-02", cand); err == nil {
-			return cand
-		}
-		return ""
-	}
-	for _, layout := range []string{"Jan 2, 2006", "Jan 02, 2006", "January 2, 2006", "2006-01-02T15:04:05Z", time.RFC3339} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t.Format("2006-01-02")
-		}
-	}
-	return ""
-}
-
 func wave2cHTValidateVIN(raw string) string {
 	s := strings.ToUpper(strings.TrimSpace(raw))
 	if wave2cHTRxVIN.MatchString(s) {
@@ -367,570 +192,4 @@ func wave2cHTValidateYear(v any) (int, bool) {
 		return 0, false
 	}
 	return yr, true
-}
-
-func wave2cHTExtractQueryParam(rawURL string, keys ...string) string {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return ""
-	}
-	q := u.Query()
-	for _, k := range keys {
-		if val := SanitizeSchemaPlainField(q.Get(k), 160); val != "" {
-			return val
-		}
-	}
-	return ""
-}
-
-// ── HTML Fallback & Native HTML Extractors ───────────────────────────────────────────────────────
-
-func wave2cHTExtractDailyMedHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2cHTNegShellOpts.Title) {
-		return nil
-	}
-	setID := wave2cHTExtractQueryParam(baseURL, "setid")
-	var bullets []string
-	if setID != "" {
-		bullets = append(bullets, "- **Set ID**: `"+setID+"`")
-	}
-	specs := doc.DLMap("dl")
-	keys := make([]string, 0, len(specs))
-	for k := range specs {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		if v := SanitizeSchemaPlainField(specs[k], 200); v != "" {
-			bullets = append(bullets, "- **"+escapeDeclMarkdownBrackets(k)+"**: "+v)
-		}
-	}
-	var paras []string
-	for _, p := range doc.Select("#drug-label p, main p, .drug-label-sections p, p", 14) {
-		if txt := SanitizeSchemaPlainField(p.Text(), 900); len(txt) >= 20 {
-			paras = append(paras, txt)
-		}
-	}
-	if len(bullets) == 0 && len(paras) == 0 {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	rec := map[string]any{
-		"source": "dailymed",
-		"title":  title,
-		"url":    baseURL,
-	}
-	if setID != "" {
-		rec["setid"] = setID
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cHTIntPtr(1),
-		Returned:    wave2cHTIntPtr(1),
-		Truncated:   wave2cHTBoolPtr(false),
-	}
-}
-
-func wave2cHTExtractMedlinePlusHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 256)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2cHTNegShellOpts.Title) {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
-	var paras []string
-	seen := make(map[string]bool)
-	for _, sel := range []string{"#topic-summary p", "article p, main p", "p"} {
-		for _, p := range doc.Select(sel, 18) {
-			txt := SanitizeSchemaPlainField(p.Text(), 900)
-			if len(txt) < 20 || seen[txt] {
-				continue
-			}
-			seen[txt] = true
-			paras = append(paras, txt)
-			if len(paras) >= 10 {
-				break
-			}
-		}
-		if len(paras) > 0 {
-			break
-		}
-	}
-	if desc == "" && len(paras) == 0 {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records: []map[string]any{{
-			"source": "medlineplus",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave2cHTIntPtr(1),
-		Returned:  wave2cHTIntPtr(1),
-		Truncated: wave2cHTBoolPtr(false),
-	}
-}
-
-func wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := asciiLowerExtractString(wave2cHTHead(rawHTML, 32768))
-	if strings.Contains(lower, "no records matching") || strings.Contains(lower, "record not found") {
-		return nil
-	}
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-	fields := make(map[string]string)
-	targetKeys := []string{
-		"Entity Type",
-		"USDOT Status",
-		"USDOT Number",
-		"Operating Authority Status",
-		"MC/MX/FF Number(s)",
-		"Legal Name",
-		"DBA Name",
-		"Physical Address",
-		"Phone",
-		"Power Units",
-		"Drivers",
-		"Out of Service Date",
-		"MCS-150 Form Date",
-	}
-	for _, tbl := range doc.Select("table", 20) {
-		rows := tbl.TableRows()
-		for _, row := range rows {
-			for i := 0; i+1 < len(row); i++ {
-				k := strings.TrimSuffix(strings.TrimSpace(row[i]), ":")
-				v := SanitizeSchemaPlainField(row[i+1], 240)
-				if k == "" || v == "" {
-					continue
-				}
-				for _, tk := range targetKeys {
-					if strings.EqualFold(k, tk) {
-						if _, exists := fields[tk]; !exists {
-							fields[tk] = v
-						}
-					}
-				}
-			}
-		}
-	}
-
-	legal := fields["Legal Name"]
-	dot := fields["USDOT Number"]
-	if dot != "" && !wave2cHTRxUSDOT.MatchString(dot) {
-		dot = wave2cHTExtractQueryParam(baseURL, "query_string")
-		if !wave2cHTRxUSDOT.MatchString(dot) {
-			dot = ""
-		}
-	}
-	if legal == "" && dot == "" {
-		return nil
-	}
-	title := wave2cHTFirstNonEmpty(legal, "USDOT "+dot)
-	if legal != "" && dot != "" {
-		title = fmt.Sprintf("%s (USDOT %s)", legal, dot)
-	}
-
-	var bullets []string
-	rec := map[string]any{
-		"source": "fmcsa-safer",
-		"url":    baseURL,
-	}
-	if dot != "" {
-		rec["dotNumber"] = dot
-		bullets = append(bullets, "- **USDOT Number**: `"+dot+"`")
-	}
-	if legal != "" {
-		rec["legalName"] = legal
-	}
-	for _, tk := range targetKeys {
-		if tk == "USDOT Number" || tk == "Legal Name" {
-			continue
-		}
-		if v := fields[tk]; v != "" {
-			bullets = append(bullets, "- **"+tk+"**: "+v)
-			switch tk {
-			case "DBA Name":
-				rec["dbaName"] = v
-			case "Entity Type":
-				rec["entityType"] = v
-			case "USDOT Status":
-				rec["usdotStatus"] = v
-			case "Operating Authority Status":
-				rec["operatingAuthorityStatus"] = v
-			case "Physical Address":
-				rec["physicalAddress"] = v
-			case "Phone":
-				rec["phone"] = v
-			case "Power Units":
-				rec["powerUnits"] = v
-			case "Drivers":
-				rec["drivers"] = v
-			case "Out of Service Date":
-				if norm := wave2cHTNormalizeDate(v); norm != "" {
-					rec["outOfServiceDate"] = norm
-				}
-			}
-		}
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cHTIntPtr(1),
-		Returned:    wave2cHTIntPtr(1),
-		Truncated:   wave2cHTBoolPtr(false),
-	}
-}
-
-// ── #120 Auto Dealer Inventory (Dealer.com / Dealer Inspire / DealerOn JSON-LD + DOM) ────────────
-
-type wave2cHTDealerVehicle struct {
-	Title    string
-	VIN      string
-	Stock    string
-	Year     int
-	Make     string
-	Model    string
-	Price    float64
-	Currency string
-	Mileage  int
-	Color    string
-	Avail    string
-	URL      string
-	Dealer   string
-}
-
-func wave2cHTExtractAutoDealerHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	var vehicles []wave2cHTDealerVehicle
-	seenKey := make(map[string]bool)
-	dealerName := ""
-
-	addVehicle := func(v wave2cHTDealerVehicle) {
-		if len(vehicles) >= wave2cHTMaxRecords {
-			return
-		}
-		v.Title = SanitizeSchemaPlainField(v.Title, 200)
-		v.VIN = wave2cHTValidateVIN(v.VIN)
-		v.Stock = SanitizeSchemaPlainField(v.Stock, 64)
-		v.Make = SanitizeSchemaPlainField(v.Make, 80)
-		v.Model = SanitizeSchemaPlainField(v.Model, 100)
-		v.Color = SanitizeSchemaPlainField(v.Color, 64)
-		v.URL = SanitizeSchemaHTTPSURL(v.URL, baseURL)
-		if v.Title == "" && (v.Make == "" || v.Model == "") {
-			return
-		}
-		if v.Title == "" {
-			if v.Year > 0 {
-				v.Title = fmt.Sprintf("%d %s %s", v.Year, v.Make, v.Model)
-			} else {
-				v.Title = v.Make + " " + v.Model
-			}
-		}
-		if v.Year == 0 {
-			if m := wave2cHTRxYearPrefix.FindStringSubmatch(v.Title); len(m) == 2 {
-				if yr, ok := wave2cHTValidateYear(m[1]); ok {
-					v.Year = yr
-				}
-			}
-		}
-		dedupe := wave2cHTFirstNonEmpty(v.VIN, v.URL, v.Title+"|"+v.Stock)
-		if seenKey[dedupe] {
-			return
-		}
-		seenKey[dedupe] = true
-		vehicles = append(vehicles, v)
-	}
-
-	parseVehicleMap := func(m map[string]any) {
-		if m == nil {
-			return
-		}
-		var v wave2cHTDealerVehicle
-		v.Title = wave2cHTFirstNonEmpty(wave2cHTPlain(m["name"], 200), wave2cHTPlain(m["headline"], 200))
-		v.VIN = jsonScalarToString(m["vehicleIdentificationNumber"])
-		if v.VIN == "" {
-			v.VIN = jsonScalarToString(m["vin"])
-		}
-		v.Stock = wave2cHTFirstNonEmpty(wave2cHTPlain(m["sku"], 64), wave2cHTPlain(m["stockNumber"], 64))
-		if yr, okY := wave2cHTValidateYear(wave2cHTFirstNonEmpty(jsonScalarToString(m["vehicleModelDate"]), jsonScalarToString(m["modelDate"]), jsonScalarToString(m["year"]))); okY {
-			v.Year = yr
-		}
-		switch br := m["brand"].(type) {
-		case map[string]any:
-			v.Make = wave2cHTPlain(br["name"], 80)
-		case string:
-			v.Make = wave2cHTPlain(br, 80)
-		}
-		if v.Make == "" {
-			v.Make = wave2cHTPlain(m["make"], 80)
-		}
-		switch md := m["model"].(type) {
-		case map[string]any:
-			v.Model = wave2cHTPlain(md["name"], 100)
-		case string:
-			v.Model = wave2cHTPlain(md, 100)
-		}
-		v.Color = wave2cHTFirstNonEmpty(wave2cHTPlain(m["color"], 64), wave2cHTPlain(m["exteriorColor"], 64))
-		v.URL = jsonScalarToString(m["url"])
-		if odo, okO := m["mileageFromOdometer"].(map[string]any); okO {
-			if f, okF := wave2cHTParseFloat(odo["value"]); okF && f >= 0 && f < 2_000_000 {
-				v.Mileage = int(math.Round(f))
-			}
-		} else if f, okF := wave2cHTParseFloat(m["mileage"]); okF && f >= 0 && f < 2_000_000 {
-			v.Mileage = int(math.Round(f))
-		}
-		if off, okOff := m["offers"].(map[string]any); okOff {
-			if p, okP := wave2cHTParseFloat(off["price"]); okP && p > 0 && p < 10_000_000 {
-				v.Price = p
-				v.Currency = wave2cHTFirstNonEmpty(wave2cHTPlain(off["priceCurrency"], 8), "USD")
-			}
-			v.Avail = wave2cHTPlain(off["availability"], 64)
-			if seller, okS := off["seller"].(map[string]any); okS && dealerName == "" {
-				dealerName = wave2cHTPlain(seller["name"], 160)
-			}
-		} else if p, okP := wave2cHTParseFloat(m["price"]); okP && p > 0 && p < 10_000_000 {
-			v.Price = p
-			v.Currency = "USD"
-		}
-		if v.VIN != "" || v.Price > 0 || (v.Make != "" && v.Model != "") {
-			addVehicle(v)
-		}
-	}
-
-	hasCarOrVehicleType := func(m map[string]any) bool {
-		tVal := m["@type"]
-		checkStr := func(s string) bool {
-			ls := strings.ToLower(strings.TrimSpace(s))
-			return ls == "car" || ls == "vehicle" || ls == "motorizedbicycle" || ls == "product"
-		}
-		switch tv := tVal.(type) {
-		case string:
-			return checkStr(tv)
-		case []any:
-			for _, el := range tv {
-				if s, okS := el.(string); okS && checkStr(s) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-
-	// 1. JSON-LD extraction (CollectionPage -> about.offers.itemOffered[], ItemList -> itemListElement[], or direct Car/Vehicle)
-	for _, ld := range extractJSONLDObjectsDeclHTML(rawHTML, 32) {
-		if hasCarOrVehicleType(ld) {
-			parseVehicleMap(ld)
-			continue
-		}
-		if dt, _ := ld["@type"].(string); strings.EqualFold(dt, "AutoDealer") && dealerName == "" {
-			dealerName = wave2cHTPlain(ld["name"], 160)
-		}
-		if about, okA := ld["about"].(map[string]any); okA {
-			if dealerName == "" {
-				dealerName = wave2cHTPlain(about["name"], 160)
-			}
-			if off, okO := about["offers"].(map[string]any); okO {
-				if items, okI := off["itemOffered"].([]any); okI {
-					for _, it := range items {
-						if im, okIM := it.(map[string]any); okIM {
-							parseVehicleMap(im)
-						}
-					}
-				}
-			}
-		}
-		if ile, okIL := ld["itemListElement"].([]any); okIL {
-			for _, el := range ile {
-				if em, okEM := el.(map[string]any); okEM {
-					if itemMap, okIt := em["item"].(map[string]any); okIt {
-						parseVehicleMap(itemMap)
-					} else {
-						parseVehicleMap(em)
-					}
-				}
-			}
-		}
-	}
-
-	// 2. Dealer.com / Dealer Inspire / DealerOn DOM card fallback when JSON-LD yielded < 1 item
-	var doc *HTMLDoc
-	if len(vehicles) == 0 {
-		doc = ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-		for _, card := range doc.Select(".vehicle-card, .srp-vehicle-item, .inventory-listing, [data-vin]", 40) {
-			if len(vehicles) >= wave2cHTMaxRecords {
-				break
-			}
-			vin := wave2cHTFirstNonEmpty(card.AttrOrEmpty("data-vin"), card.AttrOrEmpty("data-vehicle-vin"))
-			vTitle := SanitizeSchemaPlainField(card.Text(".vehicle-card-title, .vehicle-title, h2, h3"), 200)
-			vMake := card.AttrOrEmpty("data-make")
-			vModel := card.AttrOrEmpty("data-model")
-			yr, _ := wave2cHTValidateYear(card.AttrOrEmpty("data-year"))
-			price, _ := wave2cHTParseFloat(wave2cHTFirstNonEmpty(card.AttrOrEmpty("data-price"), card.Text(".vehicle-price, .price-value, .primary-price")))
-			vURL := card.AttrOf("a", "href")
-			if vin != "" || price > 0 || (vMake != "" && vModel != "") {
-				addVehicle(wave2cHTDealerVehicle{
-					Title:    vTitle,
-					VIN:      vin,
-					Year:     yr,
-					Make:     vMake,
-					Model:    vModel,
-					Price:    price,
-					Currency: "USD",
-					URL:      vURL,
-				})
-			}
-		}
-	}
-
-	if len(vehicles) == 0 {
-		return nil
-	}
-
-	pageTitle := extractTitleLinearQuick(rawHTML)
-	if pageTitle == "" || waveCommonIsNegativeTitle(pageTitle, &wave2cHTNegShellOpts.Title) {
-		if doc == nil {
-			doc = ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-		}
-		pageTitle = SanitizeSchemaPlainField(doc.Text("title"), 200)
-		if pageTitle == "" || waveCommonIsNegativeTitle(pageTitle, &wave2cHTNegShellOpts.Title) {
-			pageTitle = SanitizeSchemaPlainField(doc.Text("h1"), 200)
-		}
-	}
-	if pageTitle == "" || waveCommonIsNegativeTitle(pageTitle, &wave2cHTNegShellOpts.Title) {
-		pageTitle = wave2cHTFirstNonEmpty(dealerName, vehicles[0].Title)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-	for _, v := range vehicles {
-		rec := map[string]any{
-			"source": "auto-dealer-inventory",
-			"title":  v.Title,
-		}
-		if v.VIN != "" {
-			rec["vin"] = v.VIN
-		}
-		if v.Stock != "" {
-			rec["stockNumber"] = v.Stock
-		}
-		if v.Year > 0 {
-			rec["year"] = v.Year
-		}
-		if v.Make != "" {
-			rec["make"] = v.Make
-		}
-		if v.Model != "" {
-			rec["model"] = v.Model
-		}
-		if v.Price > 0 {
-			rec["price"] = math.Round(v.Price*100) / 100
-			rec["currency"] = wave2cHTFirstNonEmpty(v.Currency, "USD")
-		}
-		if v.Mileage > 0 {
-			rec["mileage"] = v.Mileage
-		}
-		if v.Color != "" {
-			rec["color"] = v.Color
-		}
-		if v.URL != "" {
-			rec["url"] = v.URL
-			if !seenLinks[v.URL] {
-				seenLinks[v.URL] = true
-				links = append(links, v.URL)
-			}
-		}
-		recs = append(recs, rec)
-		priceStr := "-"
-		if v.Price > 0 {
-			priceStr = fmt.Sprintf("$%.0f", v.Price)
-		}
-		rows = append(rows, []string{
-			v.Title,
-			wave2cHTFirstNonEmpty(v.VIN, v.Stock, "-"),
-			priceStr,
-			wave2cHTFirstNonEmpty(v.Color, "-"),
-		})
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(pageTitle))
-	if dealerName != "" {
-		blocks = append(blocks, "- **Dealer**: "+dealerName)
-	} else if wave2cHTRxDDCJsonAssign.MatchString(wave2cHTHead(rawHTML, 32768)) {
-		blocks = append(blocks, "- **Platform**: Dealer.com Inventory")
-	}
-	if len(recs) == 1 {
-		v0 := vehicles[0]
-		var bullets []string
-		if v0.Title != "" && !strings.EqualFold(v0.Title, pageTitle) {
-			bullets = append(bullets, "- **Vehicle**: "+v0.Title)
-		}
-		if v0.VIN != "" {
-			bullets = append(bullets, "- **VIN**: `"+v0.VIN+"`")
-		}
-		if v0.Stock != "" {
-			bullets = append(bullets, "- **Stock #**: `"+v0.Stock+"`")
-		}
-		if v0.Price > 0 {
-			bullets = append(bullets, fmt.Sprintf("- **Price**: $%.0f", v0.Price))
-		}
-		if v0.Mileage > 0 {
-			bullets = append(bullets, fmt.Sprintf("- **Mileage**: %d mi", v0.Mileage))
-		}
-		if v0.Color != "" {
-			bullets = append(bullets, "- **Color**: "+v0.Color)
-		}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-	} else {
-		blocks = append(blocks, "## Inventory\n\n"+formatDeclarativeGFMTable([]string{"Vehicle", "VIN / Stock", "Price", "Color"}, rows))
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pageTitle,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-		Total:       wave2cHTIntPtr(len(recs)),
-		Returned:    wave2cHTIntPtr(len(recs)),
-		Truncated:   wave2cHTBoolPtr(false),
-	}
 }

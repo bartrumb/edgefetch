@@ -1,0 +1,30 @@
+{
+  "adapterId": "county-assessor",
+  "mode": "html",
+  "inputUrl": "https://qpublic.schneidercorp.com/Application.aspx?AppID=1051&PageTypeID=4&KeyValue=R123450010",
+  "mockPayload": "<!doctype html><html><head><title>qPublic.net - Parcel Report</title></head><body><div id=\"ctlBodyPane_ctl00_mSection\"><table><tr><th>Parcel Number</th><td>R123450010</td></tr><tr><th>Location Address</th><td>742 EVERGREEN TER</td></tr><tr><th>Primary Owner</th><td>SIMPSON HOMER J</td></tr><tr><th>Total Market Value</th><td>$312,500</td></tr><tr><th>Land Area</th><td>0.22 Acres</td></tr></table></div></body></html>",
+  "expectTitleIncludes": "742 EVERGREEN TER",
+  "expectMarkdownIncludes": [
+    "qpublic-beacon",
+    "R123450010",
+    "312500.00 USD",
+    "SIMPSON HOMER J"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

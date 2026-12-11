@@ -217,6 +217,44 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Washington, KS (KCNK)",
+      "description": "National Weather Service point forecast for Washington County, KS.",
+      "markdown": "# Washington, KS (KCNK)\n\n- **Current Conditions**: Mostly Clear\n- **Temperature**: 68°F (20°C)\n\n## 7-Day Forecast\n\n| Period | Temp | Forecast |\n| --- | --- | --- |\n| Tonight | Low: 46 °F | Clear |\n| Thursday | High: 74 °F | Sunny |\n\nNational Weather Service point forecast for Washington County, KS.\n\n| Metric | Value |\n| --- | --- |\n| Humidity | 44% |",
+      "links": [
+        "https://forecast.weather.gov/MapClick.php?lat=39.7456\u0026lon=-97.0892"
+      ],
+      "records": [
+        {
+          "source": "weather-gov",
+          "title": "Washington, KS (KCNK)",
+          "url": "https://forecast.weather.gov/MapClick.php?lat=39.7456\u0026lon=-97.0892"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "station-observation.json",
     "case": "positive",
     "ok": true,

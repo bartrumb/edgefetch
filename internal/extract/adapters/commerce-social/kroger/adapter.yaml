@@ -3,90 +3,332 @@
 id: kroger
 name: Kroger Public Products API
 category: commerce-social
-description: "Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata via the official Kroger v1 Products API."
+description: Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata via the official Kroger v1 Products API.
 domains:
   - kroger.com
   - www.kroger.com
   - api.kroger.com
 auth_mode: key
 exampleUrls:
-  - "https://api.kroger.com/v1/products/0001111085135"
-  - "https://api.kroger.com/v1/products?filter.term=oats"
-
-# Was legacy/kroger_json (DSL v2 batch 32 — adapter is now 100% pure-data).
+  - https://api.kroger.com/v1/products/0001111085135
+  - https://api.kroger.com/v1/products?filter.term=oats
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      reqUrl:
+        template: "{requestUrl}"
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: ${1}/
+      one:
+        literal: "1"
     guard:
       rejectWhen:
-        - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - field: err
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
+          op: lenGte
+          num: 0
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
         - all:
-            - { op: lenLte, num: 3 }
-            - { field: message, fieldTypes: [ string ], op: matches, value: '(?i)(?:not found|forbidden|unauthorized|invalid|denied|expired|rate limit|bad request|error)' }
-        - { field: title, fieldTypes: [ string ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-        - { field: title, fieldTypes: [ string ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' }
-        - { field: title, fieldTypes: [ string ], op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$' }
+            - op: lenLte
+              num: 3
+            - field: message
+              fieldTypes:
+                - string
+              op: matches
+              value: (?i)(?:not found|forbidden|unauthorized|invalid|denied|expired|rate limit|bad request|error)
+        - field: title
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn'?t\s+find\s+that(?:\s+page)?|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)
+        - field: title
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)
+        - field: title
+          fieldTypes:
+            - string
+          op: matches
+          value: (?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$
+    emit:
+      titleTemplate: "{descChk}"
+      linksVars:
+        - reqUrl
+      pagination:
+        totalVar: one
+        returnedVar: one
   variants:
-    # 1. Search / list shape: data[] array (when 1 kept record, title is that record's description).
-    - when: { isArray: data }
+    - when:
+        isArray: data
       extract:
         collections:
           validRows:
             arrayPath: data
             filter:
               all:
-                - { field: description, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                - { field: description, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
-                - { field: description, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-                - { field: description, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' }
-                - { field: description, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' }
-                - { field: description, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$' }
+                - field: description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: lenGte
+                  num: 1
+                - field: description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: ^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$
+                - field: description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: (?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn'?t\s+find\s+that(?:\s+page)?|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)
+                - field: description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: (?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:'|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)
+                - field: description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: (?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)
+                - field: description
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  not: true
+                  op: matches
+                  value: (?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$
                 - any:
-                    - { field: productId, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                    - { field: upc, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-                    - { field: items, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                    - field: productId
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: lenGte
+                      num: 1
+                    - field: upc
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                        - array
+                        - object
+                      op: lenGte
+                      num: 0
+                    - field: items
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                        - array
+                        - object
+                      op: lenGte
+                      num: 0
         vars:
-          reqUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          arrLen: { lenOf: data, pathTypes: [ array ] }
-          hasMeta: { lenOf: meta, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          hasPag: { lenOf: meta.pagination, pathTypes: [ object ], steps: [ { op: when, when: { var: hasMeta, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+          arrLen:
+            lenOf: data
+            pathTypes:
+              - array
+          hasMeta:
+            lenOf: meta
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          hasPag:
+            lenOf: meta.pagination
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasMeta
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
           totRaw:
-            paths: [ meta.pagination.total ]
-            pathTypes: [ number, string ]
-            steps: [ { op: when, when: { var: hasPag, op: exists } }, { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
-          totBase: { coalesceVars: [ totRaw, arrLen ] }
-          totalCount: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{arrLen}" ] }, { op: toInt, mode: truncate } ] }
-          validCnt: { lenOf: validRows, pathTypes: [ array ] }
-          isSingleRow: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+            paths:
+              - meta.pagination.total
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasPag
+                  op: exists
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: toInt
+                mode: truncate
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          totBase:
+            coalesceVars:
+              - totRaw
+              - arrLen
+          totalCount:
+            coalesceVars:
+              - totBase
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{arrLen}"
+              - op: toInt
+                mode: truncate
+          validCnt:
+            lenOf: validRows
+            pathTypes:
+              - array
+          isSingleRow:
+            coalesceVars:
+              - validCnt
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "1"
+                then: "1"
+                else: ""
           singleDesc:
-            paths: [ validRows.0.description ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: isSingleRow, op: exists } }, { op: plainField, maxChars: 240 } ]
+            paths:
+              - validRows.0.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingleRow
+                  op: exists
+              - op: plainField
+                maxChars: 240
         emit:
           titleTemplate: "{singleDesc}"
           titleWhenVar: singleDesc
-          titleFallbackTemplate: "Kroger Products ({_returned} of {_total})"
-          linksVars: [ reqUrl ]
+          titleFallbackTemplate: Kroger Products ({_returned} of {_total})
           sections:
             - arrayPath: validRows
               limit: 25
@@ -94,36 +336,265 @@ dslV2:
               requireItemVar: descChk
               failIfEmptyRows: true
               itemVars:
-                pid: { paths: [ productId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                descChk: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-                gtin: { paths: [ upc ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' } } ] }
-                brand: { paths: [ brand ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                hasItemsArr: { lenOf: items, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-                hasFirstObj: { lenOf: items.0, pathTypes: [ object ], steps: [ { op: when, when: { var: hasItemsArr, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                size: { paths: [ items.0.size ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFirstObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
-                hasPriceObj: { lenOf: items.0.price, pathTypes: [ object ], steps: [ { op: when, when: { var: hasFirstObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                regNum: { paths: [ items.0.price.regular ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                regStrClean: { paths: [ items.0.price.regular ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-                regStrVal: { coalesceVars: [ regStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                regVal: { coalesceVars: [ regNum, regStrVal ] }
-                proNum: { paths: [ items.0.price.promo ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                proStrClean: { paths: [ items.0.price.promo ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-                proStrVal: { coalesceVars: [ proStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-                promoVal: { coalesceVars: [ proNum, proStrVal ] }
-                effPrice: { coalesceVars: [ promoVal, regVal ] }
-                effCur: { template: "USD", whenVars: [ effPrice ] }
+                pid:
+                  paths:
+                    - productId
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                descChk:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                gtin:
+                  paths:
+                    - upc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{8}|[0-9]{12,14})$
+                brand:
+                  paths:
+                    - brand
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                hasItemsArr:
+                  lenOf: items
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                hasFirstObj:
+                  lenOf: items.0
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasItemsArr
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                size:
+                  paths:
+                    - items.0.size
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasFirstObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 64
+                hasPriceObj:
+                  lenOf: items.0.price
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        var: hasFirstObj
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                regNum:
+                  paths:
+                    - items.0.price.regular
+                  pathTypes:
+                    - number
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPriceObj
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                regStrClean:
+                  paths:
+                    - items.0.price.regular
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPriceObj
+                        op: exists
+                    - op: replaceLiteral
+                      from: $$
+                      to: $
+                    - op: trim
+                    - op: when
+                      when:
+                        op: prefix
+                        value: "-"
+                        not: true
+                regStrVal:
+                  coalesceVars:
+                    - regStrClean
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                      group: 1
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                regVal:
+                  coalesceVars:
+                    - regNum
+                    - regStrVal
+                proNum:
+                  paths:
+                    - items.0.price.promo
+                  pathTypes:
+                    - number
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPriceObj
+                        op: exists
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                proStrClean:
+                  paths:
+                    - items.0.price.promo
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: when
+                      when:
+                        var: hasPriceObj
+                        op: exists
+                    - op: replaceLiteral
+                      from: $$
+                      to: $
+                    - op: trim
+                    - op: when
+                      when:
+                        op: prefix
+                        value: "-"
+                        not: true
+                proStrVal:
+                  coalesceVars:
+                    - proStrClean
+                  steps:
+                    - op: regex
+                      mode: capture
+                      pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                      group: 1
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: when
+                      when:
+                        op: lte
+                        num: 1000000
+                    - op: math
+                      fn: round
+                      decimals: 2
+                promoVal:
+                  coalesceVars:
+                    - proNum
+                    - proStrVal
+                effPrice:
+                  coalesceVars:
+                    - promoVal
+                    - regVal
+                effCur:
+                  template: USD
+                  whenVars:
+                    - effPrice
                 regDiff:
                   template: "{regVal}"
-                  whenVars: [ promoVal, regVal ]
-                  steps: [ { op: when, when: { op: notEquals, valueVar: promoVal } } ]
-                priceCell: { template: "{effPrice} USD", whenVars: [ effPrice ] }
+                  whenVars:
+                    - promoVal
+                    - regVal
+                  steps:
+                    - op: when
+                      when:
+                        op: notEquals
+                        valueVar: promoVal
+                priceCell:
+                  template: "{effPrice} USD"
+                  whenVars:
+                    - effPrice
               columns:
-                - { header: Product ID, template: "{pid}" }
-                - { header: Description, template: "{descChk}" }
-                - { header: Brand, template: "{brand}" }
-                - { header: Size, template: "{size}" }
-                - { header: Price, template: "{priceCell}" }
-                - { header: GTIN, template: "{gtin}" }
+                - header: Product ID
+                  template: "{pid}"
+                - header: Description
+                  template: "{descChk}"
+                - header: Brand
+                  template: "{brand}"
+                - header: Size
+                  template: "{size}"
+                - header: Price
+                  template: "{priceCell}"
+                - header: GTIN
+                  template: "{gtin}"
               recordFields:
                 source: kroger
                 description: "{descChk}"
@@ -137,66 +608,370 @@ dslV2:
           pagination:
             totalVar: totalCount
             cursorMode: offset
-
-    # 2. Single product under `data: {...}` object.
+        source:
+          kind: json
     - when:
         condition:
           all:
-            - { field: data, fieldTypes: [ object ], op: lenGte, num: 1 }
-            - { field: data.description, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+            - field: data
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 1
+            - field: data.description
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: lenGte
+              num: 1
             - any:
-                - { field: data.productId, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                - { field: data.upc, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-                - { field: data.items, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                - field: data.productId
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: lenGte
+                  num: 1
+                - field: data.upc
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                - field: data.items
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
       extract:
         guard:
-          requireVars: [ itemOk ]
+          requireVars:
+            - itemOk
         vars:
-          one: { literal: "1" }
-          reqUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          pid: { paths: [ data.productId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          descRaw: { paths: [ data.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          descChk:
-            coalesceVars: [ descRaw ]
+          pid:
+            paths:
+              - data.productId
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
-          hasUpc: { literal: "1", steps: [ { op: when, when: { field: data.upc, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-          hasItems: { literal: "1", steps: [ { op: when, when: { field: data.items, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-          hasKey: { coalesceVars: [ pid, hasUpc, hasItems ] }
-          itemOk: { template: "1", whenVars: [ descChk, hasKey ] }
-          gtin: { paths: [ data.upc ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' } } ] }
-          brand: { paths: [ data.brand ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          hasItemsArr: { lenOf: data.items, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          hasFirstObj: { lenOf: data.items.0, pathTypes: [ object ], steps: [ { op: when, when: { var: hasItemsArr, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-          size: { paths: [ data.items.0.size ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFirstObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
-          hasPriceObj: { lenOf: data.items.0.price, pathTypes: [ object ], steps: [ { op: when, when: { var: hasFirstObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-          regNum: { paths: [ data.items.0.price.regular ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          regStrClean: { paths: [ data.items.0.price.regular ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-          regStrVal: { coalesceVars: [ regStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          regVal: { coalesceVars: [ regNum, regStrVal ] }
-          proNum: { paths: [ data.items.0.price.promo ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          proStrClean: { paths: [ data.items.0.price.promo ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-          proStrVal: { coalesceVars: [ proStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          promoVal: { coalesceVars: [ proNum, proStrVal ] }
-          effPrice: { coalesceVars: [ promoVal, regVal ] }
-          effCur: { template: "USD", whenVars: [ effPrice ] }
+              - op: plainField
+                maxChars: 64
+          descRaw:
+            paths:
+              - data.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          descChk:
+            coalesceVars:
+              - descRaw
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          hasUpc:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  field: data.upc
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                then: "1"
+                else: ""
+          hasItems:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  field: data.items
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                then: "1"
+                else: ""
+          hasKey:
+            coalesceVars:
+              - pid
+              - hasUpc
+              - hasItems
+          itemOk:
+            template: "1"
+            whenVars:
+              - descChk
+              - hasKey
+          gtin:
+            paths:
+              - data.upc
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:[0-9]{8}|[0-9]{12,14})$
+          brand:
+            paths:
+              - data.brand
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          hasItemsArr:
+            lenOf: data.items
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          hasFirstObj:
+            lenOf: data.items.0
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasItemsArr
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          size:
+            paths:
+              - data.items.0.size
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasFirstObj
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          hasPriceObj:
+            lenOf: data.items.0.price
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasFirstObj
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          regNum:
+            paths:
+              - data.items.0.price.regular
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          regStrClean:
+            paths:
+              - data.items.0.price.regular
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: replaceLiteral
+                from: $$
+                to: $
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "-"
+                  not: true
+          regStrVal:
+            coalesceVars:
+              - regStrClean
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          regVal:
+            coalesceVars:
+              - regNum
+              - regStrVal
+          proNum:
+            paths:
+              - data.items.0.price.promo
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          proStrClean:
+            paths:
+              - data.items.0.price.promo
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: replaceLiteral
+                from: $$
+                to: $
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "-"
+                  not: true
+          proStrVal:
+            coalesceVars:
+              - proStrClean
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          promoVal:
+            coalesceVars:
+              - proNum
+              - proStrVal
+          effPrice:
+            coalesceVars:
+              - promoVal
+              - regVal
+          effCur:
+            template: USD
+            whenVars:
+              - effPrice
           regDiff:
             template: "{regVal}"
-            whenVars: [ promoVal, regVal ]
-            steps: [ { op: when, when: { op: notEquals, valueVar: promoVal } } ]
-          priceBullet: { template: "{effPrice} USD", whenVars: [ effPrice ] }
+            whenVars:
+              - promoVal
+              - regVal
+            steps:
+              - op: when
+                when:
+                  op: notEquals
+                  valueVar: promoVal
+          priceBullet:
+            template: "{effPrice} USD"
+            whenVars:
+              - effPrice
         emit:
-          titleTemplate: "{descChk}"
           bullets:
-            - { label: Product ID, template: "`{pid}`", whenVar: pid }
-            - { label: Brand, template: "{brand}", whenVar: brand }
-            - { label: Size, template: "{size}", whenVar: size }
-            - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
-            - { label: Price, template: "{priceBullet}", whenVar: priceBullet }
-          linksVars: [ reqUrl ]
+            - label: Product ID
+              template: "`{pid}`"
+              whenVar: pid
+            - label: Brand
+              template: "{brand}"
+              whenVar: brand
+            - label: Size
+              template: "{size}"
+              whenVar: size
+            - label: GTIN
+              template: "`{gtin}`"
+              whenVar: gtin
+            - label: Price
+              template: "{priceBullet}"
+              whenVar: priceBullet
           recordFields:
             source: kroger
             description: "{descChk}"
@@ -207,67 +982,371 @@ dslV2:
             price: "{effPrice}"
             currency: "{effCur}"
             regularPrice: "{regDiff}"
-          pagination: { totalVar: one, returnedVar: one }
-
-    # 3. Single product at root `{description, productId/upc/items}` (when `data` is not a non-empty object).
+        source:
+          kind: json
     - when:
         condition:
           all:
-            - { field: data, fieldTypes: [ object ], not: true, op: lenGte, num: 1 }
-            - { field: description, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+            - field: data
+              fieldTypes:
+                - object
+              not: true
+              op: lenGte
+              num: 1
+            - field: description
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: lenGte
+              num: 1
             - any:
-                - { field: productId, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-                - { field: upc, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-                - { field: items, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                - field: productId
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: lenGte
+                  num: 1
+                - field: upc
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                - field: items
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
       extract:
         guard:
-          requireVars: [ itemOk ]
+          requireVars:
+            - itemOk
         vars:
-          one: { literal: "1" }
-          reqUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          pid: { paths: [ productId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          descRaw: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          descChk:
-            coalesceVars: [ descRaw ]
+          pid:
+            paths:
+              - productId
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
-          hasUpc: { literal: "1", steps: [ { op: when, when: { field: upc, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-          hasItems: { literal: "1", steps: [ { op: when, when: { field: items, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }, then: "1", else: "" } ] }
-          hasKey: { coalesceVars: [ pid, hasUpc, hasItems ] }
-          itemOk: { template: "1", whenVars: [ descChk, hasKey ] }
-          gtin: { paths: [ upc ], pathTypes: [ string, number, bool ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' } } ] }
-          brand: { paths: [ brand ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          hasItemsArr: { lenOf: items, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          hasFirstObj: { lenOf: items.0, pathTypes: [ object ], steps: [ { op: when, when: { var: hasItemsArr, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-          size: { paths: [ items.0.size ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFirstObj, op: exists } }, { op: plainField, maxChars: 64 } ] }
-          hasPriceObj: { lenOf: items.0.price, pathTypes: [ object ], steps: [ { op: when, when: { var: hasFirstObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-          regNum: { paths: [ items.0.price.regular ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          regStrClean: { paths: [ items.0.price.regular ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-          regStrVal: { coalesceVars: [ regStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          regVal: { coalesceVars: [ regNum, regStrVal ] }
-          proNum: { paths: [ items.0.price.promo ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          proStrClean: { paths: [ items.0.price.promo ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasPriceObj, op: exists } }, { op: replaceLiteral, from: "$$", to: "$" }, { op: trim }, { op: when, when: { op: prefix, value: "-", not: true } } ] }
-          proStrVal: { coalesceVars: [ proStrClean ], steps: [ { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gt, num: 0 } }, { op: when, when: { op: lte, num: 1000000 } }, { op: math, fn: round, decimals: 2 } ] }
-          promoVal: { coalesceVars: [ proNum, proStrVal ] }
-          effPrice: { coalesceVars: [ promoVal, regVal ] }
-          effCur: { template: "USD", whenVars: [ effPrice ] }
+              - op: plainField
+                maxChars: 64
+          descRaw:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          descChk:
+            coalesceVars:
+              - descRaw
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          hasUpc:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  field: upc
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                then: "1"
+                else: ""
+          hasItems:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  field: items
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                then: "1"
+                else: ""
+          hasKey:
+            coalesceVars:
+              - pid
+              - hasUpc
+              - hasItems
+          itemOk:
+            template: "1"
+            whenVars:
+              - descChk
+              - hasKey
+          gtin:
+            paths:
+              - upc
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:[0-9]{8}|[0-9]{12,14})$
+          brand:
+            paths:
+              - brand
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          hasItemsArr:
+            lenOf: items
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          hasFirstObj:
+            lenOf: items.0
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasItemsArr
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          size:
+            paths:
+              - items.0.size
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasFirstObj
+                  op: exists
+              - op: plainField
+                maxChars: 64
+          hasPriceObj:
+            lenOf: items.0.price
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: hasFirstObj
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          regNum:
+            paths:
+              - items.0.price.regular
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          regStrClean:
+            paths:
+              - items.0.price.regular
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: replaceLiteral
+                from: $$
+                to: $
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "-"
+                  not: true
+          regStrVal:
+            coalesceVars:
+              - regStrClean
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          regVal:
+            coalesceVars:
+              - regNum
+              - regStrVal
+          proNum:
+            paths:
+              - items.0.price.promo
+            pathTypes:
+              - number
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          proStrClean:
+            paths:
+              - items.0.price.promo
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasPriceObj
+                  op: exists
+              - op: replaceLiteral
+                from: $$
+                to: $
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "-"
+                  not: true
+          proStrVal:
+            coalesceVars:
+              - proStrClean
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: when
+                when:
+                  op: lte
+                  num: 1000000
+              - op: math
+                fn: round
+                decimals: 2
+          promoVal:
+            coalesceVars:
+              - proNum
+              - proStrVal
+          effPrice:
+            coalesceVars:
+              - promoVal
+              - regVal
+          effCur:
+            template: USD
+            whenVars:
+              - effPrice
           regDiff:
             template: "{regVal}"
-            whenVars: [ promoVal, regVal ]
-            steps: [ { op: when, when: { op: notEquals, valueVar: promoVal } } ]
-          priceBullet: { template: "{effPrice} USD", whenVars: [ effPrice ] }
+            whenVars:
+              - promoVal
+              - regVal
+            steps:
+              - op: when
+                when:
+                  op: notEquals
+                  valueVar: promoVal
+          priceBullet:
+            template: "{effPrice} USD"
+            whenVars:
+              - effPrice
         emit:
-          titleTemplate: "{descChk}"
           bullets:
-            - { label: Product ID, template: "`{pid}`", whenVar: pid }
-            - { label: Brand, template: "{brand}", whenVar: brand }
-            - { label: Size, template: "{size}", whenVar: size }
-            - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
-            - { label: Price, template: "{priceBullet}", whenVar: priceBullet }
-          linksVars: [ reqUrl ]
+            - label: Product ID
+              template: "`{pid}`"
+              whenVar: pid
+            - label: Brand
+              template: "{brand}"
+              whenVar: brand
+            - label: Size
+              template: "{size}"
+              whenVar: size
+            - label: GTIN
+              template: "`{gtin}`"
+              whenVar: gtin
+            - label: Price
+              template: "{priceBullet}"
+              whenVar: priceBullet
           recordFields:
             source: kroger
             description: "{descChk}"
@@ -278,52 +1357,162 @@ dslV2:
             price: "{effPrice}"
             currency: "{effCur}"
             regularPrice: "{regDiff}"
-          pagination: { totalVar: one, returnedVar: one }
-
-    # 4. Simple `{id, title, summary, updatedAt, url}` envelope fallback.
-    - when: { condition: { field: id, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 } }
+        source:
+          kind: json
+    - when:
+        condition:
+          field: id
+          fieldTypes:
+            - string
+            - number
+            - bool
+          op: lenGte
+          num: 1
       extract:
         guard:
-          requireVars: [ envId, envTitleChk ]
+          requireVars:
+            - envId
+            - envTitleChk
         vars:
-          one: { literal: "1" }
-          reqUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-          envId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
-          envTitleRaw: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          envId:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 96
+          envTitleRaw:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
           envTitleChk:
-            coalesceVars: [ envTitleRaw ]
+            coalesceVars:
+              - envTitleRaw
             steps:
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
-          summary: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
-          updRaw: { paths: [ updatedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          summary:
+            paths:
+              - summary
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          updRaw:
+            paths:
+              - updatedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
           updHasIso:
-            coalesceVars: [ updRaw ]
-            steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?.*$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
-          updCalOk:
-            coalesceVars: [ updRaw ]
-            steps: [ { op: when, when: { var: updHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-          updIso: { template: "{updRaw}", whenVars: [ updHasIso, updCalOk ] }
-          updRfc:
-            coalesceVars: [ updRaw ]
+            coalesceVars:
+              - updRaw
             steps:
-              - { op: when, when: { var: updHasIso, not: true, op: exists } }
-              - { op: formatDate, date: { inputLayouts: [ "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ], output: "2006-01-02T15:04:05Z", onInvalid: empty } }
-          updatedAt: { coalesceVars: [ updIso, updRfc ] }
-          updBlock: { template: "- **Updated**: {updatedAt}", whenVars: [ updatedAt ], markdownFormatted: true }
-          envUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?.*$| \d{2}:\d{2}(?::\d{2})?$)
+                then: "1"
+                else: ""
+          updCalOk:
+            coalesceVars:
+              - updRaw
+            steps:
+              - op: when
+                when:
+                  var: updHasIso
+                  op: exists
+              - op: regex
+                mode: capture
+                pattern: ^(\d{4}-\d{2}-\d{2})
+                group: 1
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                  output: 2006-01-02
+                  onInvalid: empty
+          updIso:
+            template: "{updRaw}"
+            whenVars:
+              - updHasIso
+              - updCalOk
+          updRfc:
+            coalesceVars:
+              - updRaw
+            steps:
+              - op: when
+                when:
+                  var: updHasIso
+                  not: true
+                  op: exists
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: 2006-01-02T15:04:05Z
+                  onInvalid: empty
+          updatedAt:
+            coalesceVars:
+              - updIso
+              - updRfc
+          updBlock:
+            template: "- **Updated**: {updatedAt}"
+            whenVars:
+              - updatedAt
+            markdownFormatted: true
+          envUrl:
+            paths:
+              - url
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
         emit:
           titleTemplate: "{envTitleChk}"
           descriptionVar: summary
           publishedTimeVar: updatedAt
           bullets:
-            - { label: ID, template: "`{envId}`" }
+            - label: ID
+              template: "`{envId}`"
           sections:
-            - { textVar: updBlock, whenVar: updBlock }
-            - { textVar: summary, whenVar: summary }
-          linksVars: [ reqUrl, envUrl ]
+            - textVar: updBlock
+              whenVar: updBlock
+            - textVar: summary
+              whenVar: summary
+          linksVars:
+            - reqUrl
+            - envUrl
           recordFields:
             source: kroger
             id: "{envId}"
@@ -331,8 +1520,8 @@ dslV2:
             summary: "{summary}"
             updatedAt: "{updatedAt}"
             url: "{envUrl}"
-          pagination: { totalVar: one, returnedVar: one }
-
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -349,11 +1538,10 @@ routes:
           minLen: 8
           maxLen: 14
     twin:
-      fetchUrl: "https://api.kroger.com/v1/products/{upc}"
+      fetchUrl: https://api.kroger.com/v1/products/{upc}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.kroger.com

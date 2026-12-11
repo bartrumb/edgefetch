@@ -2811,8 +2811,8 @@ htmlRoutes:
           - <title>access restricted</title>
           - <h1>access restricted</h1>
         requireVars:
-          - mvShellOk
           - medOk
+          - mvShellOk
           - title
           - titleOk
           - ldOrBody
@@ -3022,17 +3022,27 @@ htmlRoutes:
                 value: (?i)(?:^|\.)medium\.com$
               then: "1"
               else: ""
+        medPre:
+          regexExtract:
+            source: raw
+            pattern: (medium\.com|"medium"|'medium'|medium://)
         headClosed:
+          whenVars:
+            - medPre
           regexExtract:
             source: raw
             pattern: (?s)^(.*?)</head>
             group: 1
         headOpen:
+          whenVars:
+            - medPre
           regexExtract:
             source: probe
             pattern: (?s)^(.*)
             group: 1
         headSlice:
+          whenVars:
+            - medPre
           coalesceVars:
             - headClosed
             - headOpen
@@ -3041,6 +3051,8 @@ htmlRoutes:
               maxChars: 49152
               ellipsis: ""
         medHead:
+          whenVars:
+            - medPre
           coalesceVars:
             - headSlice
           steps:

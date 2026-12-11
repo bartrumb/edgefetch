@@ -1,8 +1,10 @@
 package dsl
 
 import (
+	"regexp"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestBatch41HTMLTableAllTablesAndSlidingPairs(t *testing.T) {
@@ -95,6 +97,99 @@ func FuzzBatch41HTMLTableAllTablesAndSlidingPairs(f *testing.F) {
 		}
 		if ok1 && (d1.Title != d2.Title || d1.Markdown != d2.Markdown) {
 			t.Fatalf("non-deterministic output: %q vs %q", d1.Markdown, d2.Markdown)
+		}
+	})
+}
+
+func TestFastLiteralRegexExtractSimpleFoldCompleteness(t *testing.T) {
+	for r := rune(0x80); r <= unicode.MaxRune; r++ {
+		f := unicode.SimpleFold(r)
+		for f != r && f != 0 {
+			if f < 0x80 {
+				if r != '\u017f' && r != '\u212a' {
+					t.Fatalf("unexpected non-ASCII rune U+%04X folding to ASCII U+%04X", r, f)
+				}
+			}
+			f = unicode.SimpleFold(f)
+		}
+	}
+}
+
+var fastLiteralRegexParityPatterns = []string{
+	`(<)`,
+	`(>)`,
+	`(foo|foobar)`,
+	`(foobar|foo)`,
+	`(brightspotcdn\.|brightspot\.cached|bspcontentuuid|bsp-|richtextarticlebody|richtextstorybody|page-headline)`,
+	`(?i)(application/ld\+json|serialized-server-data)`,
+	`(newspack-|newspack_|wpcomvip|automattic\.com/vip|wp-vip)`,
+	`(medium\.com|"medium"|'medium'|medium://)`,
+	`(<h1|<article|<table|application/ld\+json|application/ld&#43;json|application/ld&#x2b;json|__next_data__|__nuxt)`,
+	`(?s)^(.*?)</head>`,
+	`(?is)^(.*?)</script>`,
+	`(?i)(id="root"|id="app"|id="__next"|enable javascript)`,
+}
+
+func TestFastLiteralRegexExtractMatchesRE2(t *testing.T) {
+	corpora := []string{
+		"",
+		"</head>",
+		"<html><head>\n<title>Test</title>\n</HEAD><body><h1>Hi</h1></body></html>",
+		"prefix FOOBAR suffix",
+		"later foobar and earlier bsp-widget",
+		"unicode long-s \u017ferialized-server-data and kelvin wpcomvip-\u212ait",
+		"escaped application/ld+json and automattic.com/vip",
+		`<meta property="og:site_name" content='Medium'>`,
+		strings.Repeat("<noscript>", 1000) + strings.Repeat("<script>", 1000),
+	}
+	for _, pat := range fastLiteralRegexParityPatterns {
+		plan := getFastLiteralRegexPlan(pat)
+		if plan == nil || !plan.eligible {
+			t.Fatalf("expected pattern %q to be fast-path eligible", pat)
+		}
+		re := regexp.MustCompile("(?i)" + pat)
+		for _, c := range corpora {
+			got, okGot := evalCachedLinearRegexSubmatch(pat, c, 1)
+			m := re.FindStringSubmatch(c)
+			want := ""
+			okWant := false
+			if len(m) > 1 && m[1] != "" {
+				want = m[1]
+				okWant = true
+			}
+			if okGot != okWant || got != want {
+				t.Fatalf("pattern %q on %q: got (%q, %v), want (%q, %v)", pat, c, got, okGot, want, okWant)
+			}
+		}
+	}
+}
+
+func FuzzFastLiteralRegexExtractMatchesRE2(f *testing.F) {
+	f.Add("<html><head><title>X</title></head><body><h1>Hello</h1></body></html>", uint8(0))
+	f.Add("FOOBAR foo \u017f \u212a application/ld+json", uint8(3))
+	f.Add("</head><head></HEAD>", uint8(9))
+
+	compiled := make([]*regexp.Regexp, len(fastLiteralRegexParityPatterns))
+	for i, p := range fastLiteralRegexParityPatterns {
+		compiled[i] = regexp.MustCompile("(?i)" + p)
+	}
+
+	f.Fuzz(func(t *testing.T, corpus string, idx uint8) {
+		if len(corpus) > 32768 {
+			return
+		}
+		pIdx := int(idx) % len(fastLiteralRegexParityPatterns)
+		pat := fastLiteralRegexParityPatterns[pIdx]
+		got, okGot := evalCachedLinearRegexSubmatch(pat, corpus, 1)
+		m := compiled[pIdx].FindStringSubmatch(corpus)
+		want := ""
+		okWant := false
+		if len(m) > 1 && m[1] != "" {
+			want = m[1]
+			okWant = true
+		}
+		if okGot != okWant || got != want {
+			t.Fatalf("pattern %q mismatch: got (%q, %v), want (%q, %v)", pat, got, okGot, want, okWant)
 		}
 	})
 }

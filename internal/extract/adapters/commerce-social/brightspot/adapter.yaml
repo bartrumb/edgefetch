@@ -22,7 +22,7 @@ htmlRoutes:
       guard:
         rejectWafProbe: true
         rejectAnyProbe: [ "just a moment...", "we're unable to allow access", "sign in to your wistia account", "geo.captcha-delivery.com", "datadome", "px-captcha", "<title>access restricted</title>", "<h1>access restricted</h1>" ]
-        requireVars: [ mvShellOk, bspOk, title, titleOk, ldOrBody ]
+        requireVars: [ bspOk, mvShellOk, title, titleOk, ldOrBody ]
       source:
         kind: html
         html:

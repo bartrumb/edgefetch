@@ -28,7 +28,7 @@ htmlRoutes:
       guard:
         rejectWafProbe: true
         rejectAnyProbe: [ "just a moment...", "<title>access restricted</title>", "<h1>access denied</h1>", "geo.captcha-delivery.com", "px-captcha", "x-amzn-waf-action", "awswaf" ]
-        requireVars: [ hasBrackets, notJsonStart, urlOk, spaOk, docTitleOk, maintOk, useSearchOk, platform, hasRealField, title, titleOk ]
+        requireVars: [ platform, hasBrackets, notJsonStart, urlOk, spaOk, docTitleOk, maintOk, useSearchOk, hasRealField, title, titleOk ]
       source:
         kind: html
         html:
@@ -46,8 +46,8 @@ htmlRoutes:
         jsonStart: { regexExtract: { source: probe, pattern: '^[ \t\r\n]*([{\[])' } }
         notJsonStart: { literal: "1", steps: [ { op: when, when: { var: jsonStart, op: truthy, not: true }, else: "" } ] }
         urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/(?:error(?:/[^?#]*|\.html?)?|login(?:/[^?#]*)?)(?:$|[?#]))', not: true }, else: "" } ] }
-        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
-        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
+        hasReal: { regexExtract: { source: raw, pattern: '(<h1|<article|<table|application/ld\+json|application/ld&#43;json|application/ld&#043;json|application/ld&#x2b;json|application/ld&#x02b;json|__next_data__|__nuxt)' } }
+        hasSpa: { regexExtract: { source: raw, pattern: '(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
         noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
         bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
         spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }

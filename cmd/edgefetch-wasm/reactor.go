@@ -1613,10 +1613,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 
 	case "validate_manifest_set":
 		var p struct {
-			Manifests []extract.DeclarativeAdapterManifest `json:"manifests"`
+			ClaimsOnly bool                                 `json:"claimsOnly"`
+			Manifests  []extract.DeclarativeAdapterManifest `json:"manifests"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
+		if p.ClaimsOnly {
+			if err := extract.ValidateDeclarativeManifestSetClaims(p.Manifests); err != nil {
+				return map[string]any{"ok": false, "error": err.Error()}, nil
+			}
+			return map[string]any{"ok": true}, nil
 		}
 		if err := materializeManifestSetDSLV2(p.Manifests); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil

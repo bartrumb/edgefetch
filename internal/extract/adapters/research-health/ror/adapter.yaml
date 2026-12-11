@@ -1129,5 +1129,110 @@ htmlRoutes:
         - ror.org
         - www.ror.org
       exactSegments: false
-    uses: legacy/ror_html
-    justification: Vercel bot challenge guard with ROR HTML metadata fallback
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireVars:
+          - title
+          - desc
+      source:
+        kind: html
+      vars:
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 220
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 220
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        dMeta:
+          metaKeys:
+            - description
+          trim: true
+          sliceMax: 600
+        dDom:
+          cssText:
+            - main p, p
+          trim: true
+          sliceMax: 600
+        desc:
+          coalesceVars:
+            - dMeta
+            - dDom
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: ror
+          name: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

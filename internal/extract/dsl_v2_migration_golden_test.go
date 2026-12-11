@@ -396,6 +396,17 @@ var dslV2MigrationGoldenAdapters = []string{
 	"jobs/tech-job-boards-jsonld",
 	"jobs/hourly-smb-ats",
 	"jobs/state-workforce-boards",
+	// Batch 43: all 26 Wave 3 scholarly, trade, and community htmlMode routes retiring wave3_scholarly.go,
+	// wave3_trade.go, and wave3_community.go HTML extractors (17 of the 26 adapters are already listed above).
+	"research-health/biorxiv-medrxiv",
+	"research-health/datacite",
+	"public-records/ofac-sdn",
+	"public-records/census-foreign-trade",
+	"public-records/ustr-301",
+	"public-records/bis-entity-list",
+	"public-records/import-alerts-aphis-fda",
+	"commerce-social/wild-apricot",
+	"commerce-social/association-ams-pack",
 }
 
 type dslV2MigrationGoldenCase struct {

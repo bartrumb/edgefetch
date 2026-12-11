@@ -1,0 +1,34 @@
+{
+  "adapterId": "fediverse-pack",
+  "mode": "html",
+  "inputUrl": "https://kbin.earth/m/news@lemmy.world/t/3423982",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Open Web Standards Update | kbin.earth</title><meta property=\"og:site_name\" content=\"kbin.earth\"><meta name=\"description\" content=\"Federated Mbin/Kbin thread discussing interoperable ActivityPub discovery.\"></head><body><h1>Open Web Standards Update</h1><main><div class=\"page-entry-single\"><div class=\"entry--single\"><div class=\"magazine-inline\">news@lemmy.world</div><p>New W3C community draft improves interoperable ActivityPub thread discovery and signature caching across federated servers.</p></div><div class=\"comments-tree\"><div class=\"entry-comment\">Great progress for federated threads and cross-instance search!</div></div></div></main></body></html>",
+  "expectTitleIncludes": "Open Web Standards Update",
+  "expectMarkdownIncludes": [
+    "Mbin / Kbin",
+    "kbin.earth",
+    "Great progress for federated threads"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on kbin.earth.</noscript></body></html>"
+    }
+  ]
+}

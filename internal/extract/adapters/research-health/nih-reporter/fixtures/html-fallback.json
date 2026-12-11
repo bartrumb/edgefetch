@@ -1,0 +1,33 @@
+{
+  "adapterId": "nih-reporter",
+  "mode": "html",
+  "inputUrl": "https://reporter.nih.gov/project-details/10476325",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Project Details - NIH RePORTER</title></head><body><main><h1 class=\"project-title\">Circulating Tumor DNA Biomarkers for Early Pancreatic Cancer Detection</h1><div class=\"abstract-text\">This R01 project evaluates longitudinal cell-free DNA methylation signatures across multi-center clinical cohorts to improve early-stage pancreatic ductal adenocarcinoma screening sensitivity.</div></main></body></html>",
+  "expectTitleIncludes": "Circulating Tumor DNA Biomarkers",
+  "expectMarkdownIncludes": [
+    "Circulating Tumor DNA Biomarkers",
+    "cell-free DNA methylation"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on reporter.nih.gov.</noscript></body></html>"
+    }
+  ]
+}

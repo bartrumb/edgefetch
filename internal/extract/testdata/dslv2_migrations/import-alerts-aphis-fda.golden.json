@@ -1,0 +1,96 @@
+[
+  {
+    "fixture": "aphis-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fresh Fruits and Vegetables Import Manual",
+      "description": "USDA Animal and Plant Health Inspection Service phytosanitary entry requirements and treatment schedules for imported produce.",
+      "publishedTime": "2026-10-14",
+      "markdown": "# Fresh Fruits and Vegetables Import Manual\n\n- **Published Date**: 2026-10-14\n\nUSDA Animal and Plant Health Inspection Service phytosanitary entry requirements and treatment schedules for imported produce.\n\n## Import Resources\n\n- [APHIS PPQ Treatment Manual](https://www.aphis.usda.gov/plant-imports/manuals/treatment-manual)\n\nConsult commodity-specific port-of-entry inspection procedures, phytosanitary certificate rules, and cold treatment schedules for agricultural imports.",
+      "links": [
+        "https://www.aphis.usda.gov/plant-imports/manuals/fresh-fruits-vegetables",
+        "https://www.aphis.usda.gov/plant-imports/manuals/treatment-manual"
+      ],
+      "records": [
+        {
+          "publishedDate": "2026-10-14",
+          "source": "import-alerts-aphis-fda",
+          "title": "Fresh Fruits and Vegetables Import Manual",
+          "url": "https://www.aphis.usda.gov/plant-imports/manuals/fresh-fruits-vegetables"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "aphis-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "aphis-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "aphis-html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "aphis-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Import Alert 66-41",
+      "description": "Detention Without Physical Examination of Unapproved New Drugs Promoted In The U.S.",
+      "publishedTime": "2026-11-25",
+      "markdown": "# Import Alert 66-41\n\n- **Import Alert #**: `66-41`\n- **Published Date**: 2026-11-25\n- **Import Alert Name**: Detention Without Physical Examination of Unapproved New Drugs Promoted In The U.S.\n- **Reason for Alert**: Unapproved new drugs promoted in the U.S. are subject to detention without physical examination. Firm Country Effective Date Sample Pharma Exports Ltd. India 2026-11-25\n\nDetention Without Physical Examination of Unapproved New Drugs Promoted In The U.S.\n\n| Firm | Country | Effective Date |\n| --- | --- | --- |\n| Sample Pharma Exports Ltd. | India | 2026-11-25 |\n\nImport Alert # 66-41 Published Date: 11/25/2026 Type: DWPE Import Alert Name: Detention Without Physical Examination of Unapproved New Drugs Promoted In The U.S. Reason for Alert: Unapproved new drugs promoted in the U.S. are subject to detention without physical examination.",
+      "links": [
+        "https://www.accessdata.fda.gov/cms_ia/importalert_190.html"
+      ],
+      "records": [
+        {
+          "alertName": "Detention Without Physical Examination of Unapproved New Drugs Promoted In The U.S.",
+          "alertNumber": "66-41",
+          "publishedDate": "2026-11-25",
+          "rowCount": 1,
+          "source": "import-alerts-aphis-fda",
+          "title": "Import Alert 66-41",
+          "url": "https://www.accessdata.fda.gov/cms_ia/importalert_190.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

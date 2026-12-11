@@ -1481,7 +1481,18 @@ export function compileValidatedManifestSet(manifests: readonly DeclarativeAdapt
     validatedList.push(validateDeclarativeManifestObject(raw));
   }
   const setRes = callCoreWasm<{ ok: boolean; error?: string }>('validate_manifest_set', {
-    manifests: validatedList,
+    claimsOnly: true,
+    manifests: validatedList.map(({ id, name, category, description, domains, catalog, match, twin, routes }) => ({
+      id,
+      name,
+      category,
+      description,
+      domains,
+      ...(catalog ? { catalog } : {}),
+      ...(match ? { match } : {}),
+      ...(twin ? { twin } : {}),
+      ...(routes ? { routes: routes.map((r) => ({ match: r.match, twin: r.twin })) } : {}),
+    })),
   });
   if (!setRes.ok) {
     throw new Error(setRes.error || 'Manifest set validation failed');

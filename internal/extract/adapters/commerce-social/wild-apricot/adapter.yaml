@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Wild Apricot (#243)
 id: wild-apricot
-name: "Wild Apricot Member Associations & Events"
+name: Wild Apricot Member Associations & Events
 category: commerce-social
-description: "Extracts public Wild Apricot association event details, upcoming event schedules, and member directories from WaGadget DOM while rejecting /sys/login and login-only gated shells."
+description: Extracts public Wild Apricot association event details, upcoming event schedules, and member directories from WaGadget DOM while rejecting /sys/login and login-only gated shells.
 domains:
   - www.ndshp.org
   - members.mbbi.org
@@ -11,13 +11,674 @@ domains:
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://www.ndshp.org/event-6925405"
-  - "https://members.mbbi.org/event-6156275"
-  - "https://members.mbbi.org/Member-Directory/"
-
+  - https://www.ndshp.org/event-6925405
+  - https://members.mbbi.org/event-6156275
+  - https://members.mbbi.org/Member-Directory/
 htmlRoutes:
   - id: wild-apricot
     match:
       exactSegments: false
-    uses: legacy/wild_apricot_html
-    justification: "Skips Wild Apricot Wrong-document-context banner <h1>s and gates member-only WaGadgetLoginButton shells."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - id="anubis_version"
+          - id="anubis_challenge"
+          - /.within.website/x/xess/
+          - making sure you're not a bot!
+          - making sure you&#39;re not a bot!
+        extraNotFoundSubstrings:
+          - forbidden
+        requireAnyProbe:
+          - wagadget
+          - wildapricot
+          - id="idevent
+          - id='idevent
+          - idevent=
+          - var idevent
+        requireVars:
+          - urlChk
+          - waGateOk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          selectAll:
+            h1Nodes:
+              css: h1
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pMain:
+              css: main p, main article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p, article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            liMain:
+              css: main li
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            liAll:
+              css: li
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            evLinks1:
+              css: .WaGadgetEventsStateDetails a[href]
+              maxItems: 60
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            evSnippets1:
+              css: .WaGadgetEventsStateDetails p, .WaGadgetEventsStateDetails li
+              maxItems: 40
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            evLinks2:
+              css: .WaGadgetUpcomingEvents a[href]
+              maxItems: 60
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            evSnippets2:
+              css: .WaGadgetUpcomingEvents p, .WaGadgetUpcomingEvents li
+              maxItems: 40
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            evLinks3:
+              css: .WaGadgetEvents a[href]
+              maxItems: 60
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            evSnippets3:
+              css: .WaGadgetEvents p, .WaGadgetEvents li
+              maxItems: 40
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            memItems1:
+              css: .WaGadgetMemberDirectory tr, .WaGadgetMemberDirectory li, .WaGadgetMemberDirectory p
+              maxItems: 60
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            memItems2:
+              css: .memberDirectoryContainer tr, .memberDirectoryContainer li, .memberDirectoryContainer p
+              maxItems: 60
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        h1Cands:
+          arrayPath: h1Nodes
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: text
+                op: lenLte
+                num: 220
+              - field: text
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - events
+                  - menu
+                  - navigation
+                  - wrong document context
+                  - wrong document context!
+                  - athlinks
+                  - misskey
+          limit: 1
+        cPMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        cPAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        paraSnippets:
+          arrayPaths:
+            - cPMain
+            - cPAll
+          limit: 15
+        cLiMain:
+          arrayPath: liMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 10
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        cLiAll:
+          arrayPath: liAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 10
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        liSnippets:
+          arrayPaths:
+            - cLiMain
+            - cLiAll
+          limit: 15
+        evL1:
+          arrayPath: evLinks1
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (/event-|event)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 15
+        evT1:
+          arrayPath: evSnippets1
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 18
+          limit: 20
+        evL2:
+          arrayPath: evLinks2
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (/event-|event)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 15
+        evT2:
+          arrayPath: evSnippets2
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 18
+          limit: 20
+        evL3:
+          arrayPath: evLinks3
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (/event-|event)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 15
+        evT3:
+          arrayPath: evSnippets3
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 18
+          limit: 20
+        keptEvLinks:
+          arrayPath: evL1
+          concat:
+            - evL2
+            - evL3
+          limit: 30
+        keptEvText:
+          arrayPath: evT1
+          concat:
+            - evT2
+            - evT3
+          limit: 20
+        evCombined:
+          arrayPath: evL1
+          concat:
+            - evT1
+            - evL2
+            - evT2
+            - evL3
+            - evT3
+          limit: 20
+        keptMem1:
+          arrayPath: memItems1
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 8
+              - field: text
+                op: lenLte
+                num: 240
+          limit: 30
+        keptMem2:
+          arrayPath: memItems2
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 8
+              - field: text
+                op: lenLte
+                num: 240
+          limit: 30
+        keptMembers:
+          arrayPath: keptMem1
+          concat:
+            - keptMem2
+          limit: 30
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+              else: ""
+        h1Best:
+          paths:
+            - h1Cands.0.text
+          trim: true
+          sliceMax: 220
+        ogTitle:
+          metaKeys:
+            - og:title
+          trim: true
+        pageTitleRaw:
+          cssText:
+            - title
+          trim: true
+        pageTitleCleaned:
+          coalesceVars:
+            - pageTitleRaw
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - events
+                - menu
+                - navigation
+                - wrong document context
+                - wrong document context!
+                - athlinks
+                - misskey
+        tFallback:
+          literal: Wild Apricot Portal
+        title:
+          coalesceVars:
+            - h1Best
+            - ogTitle
+            - pageTitleCleaned
+            - pageTitleRaw
+            - tFallback
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - forbidden
+        siteName:
+          metaKeys:
+            - og:site_name
+          trim: true
+        desc:
+          metaKeys:
+            - description
+          trim: true
+        srcUrl:
+          template: "{requestUrl}"
+        _hasLoginBtn:
+          regexExtract:
+            source: probe
+            pattern: (?i)(wagadgetloginbutton)
+        _hasPubGadget:
+          regexExtract:
+            source: probe
+            pattern: (?i)(wagadgetevents|wagadgetupcomingevents|wagadgetmemberdirectory|wagadgetcontent)
+        _hasLoginWallTxt:
+          regexExtract:
+            source: probe
+            pattern: (?i)(login to view|members only|log in to continue)
+        _hasStateList:
+          regexExtract:
+            source: probe
+            pattern: (?i)(wagadgeteventsstatedetails|wagadgetmemberdirectorystatelist|wagadgetupcomingevents)
+        waGateOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                any:
+                  - all:
+                      - var: _hasLoginBtn
+                        op: truthy
+                      - var: _hasPubGadget
+                        op: truthy
+                        not: true
+                  - all:
+                      - var: _hasLoginWallTxt
+                        op: truthy
+                      - var: _hasStateList
+                        op: truthy
+                        not: true
+              then: "1"
+              else: ""
+        evOutLinks:
+          paths:
+            - keptEvLinks
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  value: (/event-|event)
+                else: ""
+            requireHttps: true
+        evCount:
+          lenOf: keptEvLinks
+        memRem:
+          literal: "30"
+          steps:
+            - op: math
+              fn: sub
+              args:
+                - "30"
+                - "{evCount}"
+        hasEvText:
+          lenOf: keptEvText
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        paras:
+          paths:
+            - paraSnippets
+          each:
+            paths:
+              - text
+            trim: true
+          join: |+
+            
+
+        hasList:
+          lenOf: liSnippets
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasMem:
+          lenOf: keptMembers
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - evOutLinks
+            - hasEvText
+            - hasMem
+            - paras
+            - hasList
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: Platform
+            template: Wild Apricot
+          - label: Association
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Events
+            arrayPath: evCombined
+            limit: 20
+            itemVars:
+              lUrl:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      value: (/event-|event)
+                    else: ""
+                requireHttps: true
+              rawTxt:
+                paths:
+                  - text
+                trim: true
+              linkTxt:
+                coalesceVars:
+                  - rawTxt
+                  - lUrl
+              linkTxtEsc:
+                coalesceVars:
+                  - linkTxt
+                steps:
+                  - op: replaceLiteral
+                    from: "["
+                    to: \[
+                  - op: replaceLiteral
+                    from: "]"
+                    to: \]
+              rawTxtEsc:
+                coalesceVars:
+                  - rawTxt
+                steps:
+                  - op: replaceLiteral
+                    from: "["
+                    to: \[
+                  - op: replaceLiteral
+                    from: "]"
+                    to: \]
+              isHrefItem:
+                paths:
+                  - href
+                trim: true
+              asLink:
+                template: "[{linkTxtEsc}]({lUrl})"
+                whenVars:
+                  - lUrl
+                markdownFormatted: true
+              asPlain:
+                coalesceVars:
+                  - rawTxtEsc
+                steps:
+                  - op: when
+                    when:
+                      var: isHrefItem
+                      op: truthy
+                      not: true
+                    else: ""
+                markdownFormatted: true
+              line:
+                coalesceVars:
+                  - asLink
+                  - asPlain
+                markdownFormatted: true
+            requireItemVar: line
+            itemTemplate: "{line}"
+            listStyle: bullet
+          - arrayPath: keptEvLinks
+            itemVars:
+              lUrl:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      value: (/event-|event)
+                    else: ""
+                requireHttps: true
+              rawTxt:
+                paths:
+                  - text
+                trim: true
+              lTxt:
+                coalesceVars:
+                  - rawTxt
+                  - lUrl
+            requireItemVar: lUrl
+            recordFields:
+              kind: event
+              title: "{lTxt}"
+              url: "{lUrl}"
+          - heading: Member Directory
+            arrayPath: keptMembers
+            limitVar: memRem
+            itemVars:
+              mTxt:
+                paths:
+                  - text
+                trim: true
+                sliceMax: 240
+            requireItemVar: mTxt
+            itemTemplate: "{mTxt}"
+            listStyle: bullet
+            recordFields:
+              kind: member
+              entry: "{mTxt}"
+          - heading: Details
+            textVar: paras
+            whenVar: paras
+        linksVars:
+          - evOutLinks
+dsl: 2

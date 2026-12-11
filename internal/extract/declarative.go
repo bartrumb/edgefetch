@@ -1806,6 +1806,20 @@ func ParseDeclarativeYAMLManifest(raw []byte) (*DeclarativeAdapterManifest, erro
 // per-manifest schema/host/twin/catalog validation, approved wildcard allowlist, reserved core ATS domains,
 // exactOwners uniqueness + MatchesApprovedWildcard collision rejection, and same-registrable-domain twin.fetchUrl checks (H7).
 func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error {
+	for i := range manifests {
+		m := manifests[i]
+		if err := validateManifestRulesGo(&m); err != nil {
+			return err
+		}
+	}
+	return ValidateDeclarativeManifestSetClaims(manifests)
+}
+
+// ValidateDeclarativeManifestSetClaims enforces cross-manifest and host-claim invariants across a manifest slice
+// whose per-manifest schema/DSL rules were already validated via ParseDeclarativeManifest / validateManifestRulesGo:
+// unique manifest and twin IDs (M2), catalog.platform uniqueness (H7), reserved core ATS domains (M2), approved
+// wildcard allowlist + exact/wildcard overlap rejection (H7), and same-registrable-domain twin/companion fetchUrl checks (H7).
+func ValidateDeclarativeManifestSetClaims(manifests []DeclarativeAdapterManifest) error {
 	seenIDs := make(map[string]bool, len(manifests))
 	twinOwners := make(map[string]string, len(manifests))
 	exactOwners := make(map[string]string, len(manifests)*2)
@@ -1819,8 +1833,12 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 
 	for i := range manifests {
 		m := manifests[i]
-		if err := validateManifestRulesGo(&m); err != nil {
-			return err
+		routes := m.Routes
+		if len(routes) == 0 && m.Match != nil && m.Twin != nil {
+			routes = []DeclarativeRouteSpec{{
+				Match: *m.Match,
+				Twin:  *m.Twin,
+			}}
 		}
 		if seenIDs[m.ID] {
 			return fmt.Errorf("duplicate declarative adapter manifest id %q (M2)", m.ID)
@@ -1838,7 +1856,7 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 			catalogOwners[plat] = m.ID
 		}
 
-		for _, r := range m.Routes {
+		for _, r := range routes {
 			tid := r.Twin.ID
 			if tid == "" {
 				tid = m.ID
@@ -1896,7 +1914,7 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 			}
 		}
 
-		for rIdx, r := range m.Routes {
+		for rIdx, r := range routes {
 			twinURLs := []string{r.Twin.FetchURL}
 			if r.Twin.Companion != nil {
 				twinURLs = append(twinURLs, r.Twin.Companion.FetchURL)

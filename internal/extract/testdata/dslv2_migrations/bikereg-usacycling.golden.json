@@ -1,5 +1,46 @@
 [
   {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Green Mountain Stage Race",
+      "description": "Four-stage road race through the Mad River Valley in Vermont including time trial, circuit race, Appalachian Gap road race, and Burlington criterium.",
+      "markdown": "# Green Mountain Stage Race\n\n- **Platform**: BikeReg / USA Cycling\n- **Start Date**: 2026-09-04\n- **End Date**: 2026-09-07\n- **Location**: Mad River Valley (Waitsfield, VT, 05673)\n- **Source**: https://www.bikereg.com/green-mountain-stage-race\n\nFour-stage road race through the Mad River Valley in Vermont including time trial, circuit race, Appalachian Gap road race, and Burlington criterium.",
+      "links": [
+        "https://www.bikereg.com/green-mountain-stage-race"
+      ],
+      "records": [
+        {
+          "location": "Mad River Valley (Waitsfield, VT, 05673)",
+          "name": "Green Mountain Stage Race",
+          "startDate": "2026-09-04",
+          "url": "https://www.bikereg.com/green-mountain-stage-race"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "bikereg-jsonld-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -38,6 +79,46 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-events-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USA Cycling Events",
+      "markdown": "# USA Cycling Events\n\n- **Organization**: USA Cycling\n- **Platform**: Sport80 Inertia\n- **View**: `Public/EventLocator/FindEventsPage`\n- **Result Count**: 56\n- **Source**: https://usacycling.sport80.com/pub/e_locator/events/find\n\n## Events\n\n| Event | Date | Location |\n|---|---|---|\n| Sunshine State Criterium Series | Feb 22 2026 | Hypoluxo, Florida, 33462 |",
+      "links": [
+        "https://usacycling.sport80.com/pub/e_locator/events/view/15104"
+      ],
+      "records": [
+        {
+          "date": "Feb 22 2026",
+          "location": "Hypoluxo, Florida, 33462",
+          "name": "Sunshine State Criterium Series",
+          "url": "https://usacycling.sport80.com/pub/e_locator/events/view/15104"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   }
 ]

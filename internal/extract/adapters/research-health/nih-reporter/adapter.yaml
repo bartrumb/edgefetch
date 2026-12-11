@@ -1358,5 +1358,92 @@ htmlRoutes:
       hosts:
         - reporter.nih.gov
       exactSegments: false
-    uses: legacy/nih_reporter_html
-    justification: CSR Angular SPA shell rejection guard when twin POST fails
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireVars:
+          - title
+          - desc
+      source:
+        kind: html
+      vars:
+        title:
+          cssText:
+            - h1.project-title, h1
+          trim: true
+          sliceMax: 260
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        desc:
+          cssText:
+            - ".abstract-text, #abstract, main p"
+          trim: true
+          sliceMax: 2000
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: nih-reporter
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

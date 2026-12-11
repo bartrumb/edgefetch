@@ -100,5 +100,41 @@
     "fixture": "default.json",
     "case": "negative:anubis-pow-shell",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Web Standards Update",
+      "description": "Federated Mbin/Kbin thread discussing interoperable ActivityPub discovery.",
+      "markdown": "# Open Web Standards Update\n\n- **Platform**: Mbin / Kbin\n- **Instance**: kbin.earth\n- **Source**: https://kbin.earth/m/news@lemmy.world/t/3423982\n\nFederated Mbin/Kbin thread discussing interoperable ActivityPub discovery.\n\n## Entry\n\nNew W3C community draft improves interoperable ActivityPub thread discovery and signature caching across federated servers.\n\n## Comments\n\n- Great progress for federated threads and cross-instance search!",
+      "records": [
+        {
+          "kind": "comment",
+          "text": "Great progress for federated threads and cross-instance search!"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

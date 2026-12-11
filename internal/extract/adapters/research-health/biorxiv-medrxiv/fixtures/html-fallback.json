@@ -1,0 +1,35 @@
+{
+  "adapterId": "biorxiv-medrxiv",
+  "mode": "html",
+  "inputUrl": "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Viral Genomics Surveillance | bioRxiv</title><meta name=\"citation_title\" content=\"Viral Genomics Surveillance Across Regional Wastewater Networks\"><meta name=\"citation_author\" content=\"Smith, A.\"><meta name=\"citation_author\" content=\"Chen, L.\"><meta name=\"citation_publication_date\" content=\"2024/09/15\"><meta name=\"citation_doi\" content=\"10.1101/2020.09.02.278911\"><meta name=\"citation_preprint_server\" content=\"bioRxiv\"><meta name=\"citation_pdf_url\" content=\"https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1.full.pdf\"></head><body><main><h1>Viral Genomics Surveillance Across Regional Wastewater Networks</h1><div class=\"pane-biorxiv-abstract\"><p>Abstract: High-throughput amplicon sequencing of municipal wastewater reveals emerging viral lineage dynamics weeks ahead of clinical hospital surveillance.</p></div></main></body></html>",
+  "expectTitleIncludes": "Viral Genomics Surveillance",
+  "expectMarkdownIncludes": [
+    "Smith, A., Chen, L.",
+    "10.1101/2020.09.02.278911",
+    "2024-09-15",
+    "amplicon sequencing"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on www.biorxiv.org.</noscript></body></html>"
+    }
+  ]
+}

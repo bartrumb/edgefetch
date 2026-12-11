@@ -3,15 +3,14 @@
 id: ofac-sdn
 name: OFAC SDN Sanctions List & Actions
 category: public-records
-description: "Bounded Range-streaming XML scanner for OFAC SDN.XML (<= 2 MiB) plus recent-actions and sanctions program HTML extraction on ofac.treasury.gov."
+description: Bounded Range-streaming XML scanner for OFAC SDN.XML (<= 2 MiB) plus recent-actions and sanctions program HTML extraction on ofac.treasury.gov.
 domains:
   - sanctionslistservice.ofac.treas.gov
   - ofac.treasury.gov
 auth_mode: pub
 exampleUrls:
-  - "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML"
-  - "https://ofac.treasury.gov/recent-actions"
-
+  - https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML
+  - https://ofac.treasury.gov/recent-actions
 routes:
   - match:
       hosts:
@@ -29,13 +28,360 @@ routes:
         Range: bytes=0-2097151
       maxBytes: 2097152
     uses: legacy/ofac_sdn_xml
-    justification: "Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms."
-
+    justification: Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms.
 htmlRoutes:
   - id: ofac-sdn
     match:
       hosts:
         - ofac.treasury.gov
       exactSegments: false
-    uses: legacy/ofac_html
-    justification: Twin-primary adapter (default.json tests OFAC SLS XML twin); shares wave3TradeExtractScreeningPortalHTML fallback helper.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - missing_key.html
+          - security parameters are missing
+          - missing subscription key
+          - invalid subscription key
+          - <hts-root></hts-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - ruling not found
+          - invalid key
+        genericTitles:
+          - search
+          - menu
+          - navigation
+          - harmonized tariff schedule
+          - customs rulings online search system (cross)
+          - usa trade online
+        requireVars:
+          - pfOk
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+          selectAll:
+            pMain:
+              css: main p, article p, .field--name-body p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 100
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        cMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        cAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        paraRows:
+          arrayPaths:
+            - cMain
+            - cAll
+          limit: 10
+        nonEmptyGrid:
+          arrayPath: grid
+          filter:
+            all:
+              - fields:
+                  - col0
+                  - col1
+                  - col2
+                  - col3
+                  - col4
+                  - col5
+                op: truthy
+          limit: 26
+        validAnchors:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 25
+        matchedAnchors:
+          arrayPath: validAnchors
+          filter:
+            all:
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (/recent-actions/|/sanctions-programs)
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                not: true
+                value: missing_key.html
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: ofac\.treasury\.gov
+              then: "1"
+              else: ""
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(ofac\.treasury\.gov|office of foreign assets control|sanctions-programs)
+        pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - forbidden
+                - ruling not found
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                not: true
+                value: invalid key
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+            - dc.description
+          trim: true
+          sliceMax: 600
+        paras:
+          paths:
+            - paraRows
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 800
+          join: |+
+            
+
+        hasTable:
+          lenOf: nonEmptyGrid
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        matchedLinks:
+          paths:
+            - validAnchors
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  value: (/recent-actions/|/sanctions-programs)
+                else: ""
+            requireHttps: true
+        hasContent:
+          coalesceVars:
+            - desc
+            - hasTable
+            - paras
+            - matchedLinks
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Sanctions Actions & Programs
+            arrayPath: matchedAnchors
+            limit: 12
+            itemVars:
+              lText:
+                paths:
+                  - text
+                trim: true
+                sliceMax: 140
+              lUrl:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      value: (/recent-actions/|/sanctions-programs)
+                    else: ""
+                requireHttps: true
+            requireItemVar: lUrl
+            itemTemplate: "[{lText}]({lUrl})"
+            listStyle: bullet
+          - arrayPath: grid
+            whenVar: hasTable
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              emptyValue: ""
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: paras
+            whenVar: paras
+        linksVars:
+          - pageUrl
+          - matchedLinks
+        recordFields:
+          source: ofac-sdn
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+dsl: 2

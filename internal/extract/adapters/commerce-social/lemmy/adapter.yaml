@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Lemmy (#248)
 id: lemmy
-name: "Lemmy Federated Link Aggregator (Universal Engine)"
+name: Lemmy Federated Link Aggregator (Universal Engine)
 category: commerce-social
-description: "Upgrades Lemmy posts (/post/{id}), communities (/c/{name}), and /api/v3/* endpoints via JSON API with SSR HTML fallback while rejecting Cloudflare challenges."
+description: Upgrades Lemmy posts (/post/{id}), communities (/c/{name}), and /api/v3/* endpoints via JSON API with SSR HTML fallback while rejecting Cloudflare challenges.
 domains:
   - lemmy.world
   - lemmy.ml
@@ -12,153 +12,425 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://lemmy.world/api/v3/post?id=54926010"
-  - "https://lemmy.world/api/v3/community?name=memes"
-  - "https://lemmy.world/post/54926010"
-  - "https://lemmy.ml/post/55819348"
-
-# Was legacy/lemmy_json across all 5 Lemmy v3 JSON twin routes (DSL v2 batch 35).
+  - https://lemmy.world/api/v3/post?id=54926010
+  - https://lemmy.world/api/v3/community?name=memes
+  - https://lemmy.world/post/54926010
+  - https://lemmy.ml/post/55819348
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - { field: error, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+        - field: error
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
   variants:
-    # 1. Single post_view
     - when:
-        condition: { field: post_view, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: post_view
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
         guard:
           requireWhen:
-            - { field: post_view.post, op: lenGte, num: 0, fieldTypes: [ object ] }
-          requireVars: [ title ]
+            - field: post_view.post
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          requireVars:
+            - title
         vars:
-          title: { paths: [ post_view.post.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 260 } ] }
-          body: { paths: [ post_view.post.body ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ], markdownFormatted: true }
+          title:
+            paths:
+              - post_view.post.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 260
+          body:
+            paths:
+              - post_view.post.body
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+            markdownFormatted: true
           postUrl:
-            paths: [ post_view.post.url ]
-            pathTypes: [ string ]
+            paths:
+              - post_view.post.url
+            pathTypes:
+              - string
             steps:
-              - { op: resolveUrl }
-              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: $1/
           published:
-            paths: [ post_view.post.published ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - post_view.post.published
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: formatDate, date: { output: communityPassThrough } }
-          creatorObj: { lenOf: post_view.creator, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: communityPassThrough
+          creatorObj:
+            lenOf: post_view.creator
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
           authorDisp:
-            paths: [ post_view.creator.display_name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: creatorObj, op: exists } }, { op: plainField, maxChars: 80 } ]
+            paths:
+              - post_view.creator.display_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: creatorObj
+                  op: exists
+              - op: plainField
+                maxChars: 80
           authorName:
-            paths: [ post_view.creator.name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: creatorObj, op: exists } }, { op: plainField, maxChars: 80 } ]
-          author: { coalesceVars: [ authorDisp, authorName ] }
-          commObj: { lenOf: post_view.community, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+            paths:
+              - post_view.creator.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: creatorObj
+                  op: exists
+              - op: plainField
+                maxChars: 80
+          author:
+            coalesceVars:
+              - authorDisp
+              - authorName
+          commObj:
+            lenOf: post_view.community
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
           commName:
-            paths: [ post_view.community.name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: commObj, op: exists } }, { op: plainField, maxChars: 80 } ]
-          countsObj: { lenOf: post_view.counts, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+            paths:
+              - post_view.community.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: commObj
+                  op: exists
+              - op: plainField
+                maxChars: 80
+          countsObj:
+            lenOf: post_view.counts
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
           score:
-            paths: [ post_view.counts.score ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: countsObj, op: exists } }, { op: plainField, maxChars: 20 } ]
+            paths:
+              - post_view.counts.score
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: countsObj
+                  op: exists
+              - op: plainField
+                maxChars: 20
           cmts:
-            paths: [ post_view.counts.comments ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: countsObj, op: exists } }, { op: plainField, maxChars: 20 } ]
-          scoreDisp: { coalesceVars: [ score ], default: "0" }
-          cmtsDisp: { coalesceVars: [ cmts ], default: "0" }
-          engagement: { template: "score {scoreDisp}, {cmtsDisp} comments", whenAnyVars: [ score, cmts ] }
-          srcUrl: { template: "{requestUrl}", steps: [ { op: trim } ] }
+            paths:
+              - post_view.counts.comments
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: countsObj
+                  op: exists
+              - op: plainField
+                maxChars: 20
+          scoreDisp:
+            coalesceVars:
+              - score
+            default: "0"
+          cmtsDisp:
+            coalesceVars:
+              - cmts
+            default: "0"
+          engagement:
+            template: score {scoreDisp}, {cmtsDisp} comments
+            whenAnyVars:
+              - score
+              - cmts
+          srcUrl:
+            template: "{requestUrl}"
+            steps:
+              - op: trim
         emit:
           titleTemplate: "{title}"
           authorVar: author
           publishedTimeVar: published
           bullets:
-            - { label: Platform, template: "Lemmy" }
-            - { label: Community, template: "`!{commName}`", whenVar: commName }
-            - { label: Author, template: "{author}", whenVar: author }
-            - { label: Published, template: "{published}", whenVar: published }
-            - { label: Engagement, template: "{engagement}", whenVar: engagement }
-            - { label: External Link, template: "{postUrl}", whenVar: postUrl }
-            - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+            - label: Platform
+              template: Lemmy
+            - label: Community
+              template: "`!{commName}`"
+              whenVar: commName
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Published
+              template: "{published}"
+              whenVar: published
+            - label: Engagement
+              template: "{engagement}"
+              whenVar: engagement
+            - label: External Link
+              template: "{postUrl}"
+              whenVar: postUrl
+            - label: Source
+              template: "{srcUrl}"
+              whenVar: srcUrl
           bodyVar: body
-          linksVars: [ postUrl ]
+          linksVars:
+            - postUrl
           recordFields:
             title: "{title}"
             community: "{commName}"
             author: "{author}"
             published: "{published}"
-
-    # 2. community_view
     - when:
-        condition: { field: community_view, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: community_view
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
         guard:
           requireWhen:
-            - { field: community_view.community, op: lenGte, num: 0, fieldTypes: [ object ] }
-          requireVars: [ cTitle ]
+            - field: community_view.community
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          requireVars:
+            - cTitle
         vars:
-          cName: { paths: [ community_view.community.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-          rawTitle: { paths: [ community_view.community.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          cTitle: { coalesceVars: [ rawTitle, cName ] }
-          desc: { paths: [ community_view.community.description ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ], markdownFormatted: true }
-          countsObj: { lenOf: community_view.counts, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+          cName:
+            paths:
+              - community_view.community.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 100
+          rawTitle:
+            paths:
+              - community_view.community.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          cTitle:
+            coalesceVars:
+              - rawTitle
+              - cName
+          desc:
+            paths:
+              - community_view.community.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+            markdownFormatted: true
+          countsObj:
+            lenOf: community_view.counts
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
           subs:
-            paths: [ community_view.counts.subscribers ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: countsObj, op: exists } }, { op: plainField, maxChars: 20 } ]
+            paths:
+              - community_view.counts.subscribers
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: countsObj
+                  op: exists
+              - op: plainField
+                maxChars: 20
           posts:
-            paths: [ community_view.counts.posts ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: countsObj, op: exists } }, { op: plainField, maxChars: 20 } ]
-          srcUrl: { template: "{requestUrl}", steps: [ { op: trim } ] }
+            paths:
+              - community_view.counts.posts
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: countsObj
+                  op: exists
+              - op: plainField
+                maxChars: 20
+          srcUrl:
+            template: "{requestUrl}"
+            steps:
+              - op: trim
         emit:
           titleTemplate: "{cTitle}"
           bullets:
-            - { label: Platform, template: "Lemmy Community" }
-            - { label: Handle, template: "`!{cName}`", whenVar: cName }
-            - { label: Subscribers, template: "{subs}", whenVar: subs }
-            - { label: Posts, template: "{posts}", whenVar: posts }
-            - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+            - label: Platform
+              template: Lemmy Community
+            - label: Handle
+              template: "`!{cName}`"
+              whenVar: cName
+            - label: Subscribers
+              template: "{subs}"
+              whenVar: subs
+            - label: Posts
+              template: "{posts}"
+              whenVar: posts
+            - label: Source
+              template: "{srcUrl}"
+              whenVar: srcUrl
           bodyVar: desc
           keepEmptyRecordFields: true
           recordFields:
             name: "{cName}"
             title: "{cTitle}"
-
-    # 3. comments[] list
     - when:
-        condition: { field: comments, op: lenGte, num: 1, fieldTypes: [ array ] }
+        condition:
+          field: comments
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
       extract:
         collections:
           validComments:
             arrayPath: comments
             filter:
               all:
-                - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
-                - { field: comment, op: lenGte, num: 0, fieldTypes: [ object ] }
+                - field: .
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+                - field: comment
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
         vars:
           postTitle:
-            paths: [ validComments ]
+            paths:
+              - validComments
             eachVars:
-              postObj: { lenOf: post, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
-              pn: { paths: [ post.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: postObj, op: exists } }, { op: plainField, maxChars: 200 } ] }
-            each: { coalesceVars: [ pn ] }
-          docTitle: { coalesceVars: [ postTitle ], default: "Lemmy Comments" }
-          srcUrl: { template: "{requestUrl}", steps: [ { op: trim } ] }
+              postObj:
+                lenOf: post
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              pn:
+                paths:
+                  - post.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: postObj
+                      op: exists
+                  - op: plainField
+                    maxChars: 200
+            each:
+              coalesceVars:
+                - pn
+          docTitle:
+            coalesceVars:
+              - postTitle
+            default: Lemmy Comments
+          srcUrl:
+            template: "{requestUrl}"
+            steps:
+              - op: trim
         emit:
           titleTemplate: "{docTitle}"
           bullets:
-            - { label: Platform, template: "Lemmy Comments" }
-            - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+            - label: Platform
+              template: Lemmy Comments
+            - label: Source
+              template: "{srcUrl}"
+              whenVar: srcUrl
           sections:
             - arrayPath: validComments
               limit: 30
@@ -168,32 +440,74 @@ dslV2:
               keepEmptyRecordFields: true
               itemVars:
                 content:
-                  paths: [ comment.content ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim } ]
-                  markdownFormatted: true
-                crObj: { lenOf: creator, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
-                author:
-                  paths: [ creator.name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: when, when: { var: crObj, op: exists } }, { op: plainField, maxChars: 80 } ]
-                dispAuthor: { coalesceVars: [ author ], default: "user" }
-                pub:
-                  paths: [ comment.published ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - comment.content
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 64 }
-                    - { op: formatDate, date: { output: communityPassThrough } }
-                dispPub: { coalesceVars: [ pub ], default: "-" }
-              itemBlockTemplate: "### {dispAuthor} ({dispPub})\n\n{content}"
+                    - op: trim
+                  markdownFormatted: true
+                crObj:
+                  lenOf: creator
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                author:
+                  paths:
+                    - creator.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: crObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 80
+                dispAuthor:
+                  coalesceVars:
+                    - author
+                  default: user
+                pub:
+                  paths:
+                    - comment.published
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: communityPassThrough
+                dispPub:
+                  coalesceVars:
+                    - pub
+                  default: "-"
+              itemBlockTemplate: |-
+                ### {dispAuthor} ({dispPub})
+
+                {content}
               recordFields:
                 author: "{author}"
                 content: "{content}"
                 published: "{pub}"
               recordTypes:
-                content: { type: string, preserveNewlines: true }
-                published: { type: string, omitEmpty: true }
-
+                content:
+                  type: string
+                  preserveNewlines: true
+                published:
+                  type: string
+                  omitEmpty: true
 routes:
   - match:
       excludeHosts:
@@ -250,7 +564,7 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://{host}/api/v3/post?id={postId}"
+      fetchUrl: https://{host}/api/v3/post?id={postId}
       kind: json
       accept: application/json
       maxBytes: 2097152
@@ -276,14 +590,295 @@ routes:
             - login
             - signup
     twin:
-      fetchUrl: "https://{host}/api/v3/community?name={communityName}"
+      fetchUrl: https://{host}/api/v3/community?name={communityName}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: lemmy
     match:
       exactSegments: false
-    uses: legacy/lemmy_html
-    justification: "Twin-first Lemmy ActivityPub adapter; probed HTML post URLs returned HTTP 500 upstream."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - id="anubis_version"
+          - id="anubis_challenge"
+          - /.within.website/x/xess/
+          - making sure you're not a bot!
+          - making sure you&#39;re not a bot!
+        extraNotFoundSubstrings:
+          - forbidden
+        requireAnyProbe:
+          - isodata
+          - lemmy
+        requireVars:
+          - urlChk
+          - lemmyAppOk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          selectAll:
+            h1Nodes:
+              css: h1
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pMain:
+              css: main p, main article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p, article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            liMain:
+              css: main li
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            liAll:
+              css: li
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        h1Cands:
+          arrayPath: h1Nodes
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: text
+                op: lenLte
+                num: 220
+              - field: text
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - events
+                  - menu
+                  - navigation
+                  - wrong document context
+                  - wrong document context!
+                  - athlinks
+                  - misskey
+          limit: 1
+        cPMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        cPAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        paraSnippets:
+          arrayPaths:
+            - cPMain
+            - cPAll
+          limit: 15
+        cLiMain:
+          arrayPath: liMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 10
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        cLiAll:
+          arrayPath: liAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 10
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        liSnippets:
+          arrayPaths:
+            - cLiMain
+            - cLiAll
+          limit: 15
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+              else: ""
+        h1Best:
+          paths:
+            - h1Cands.0.text
+          trim: true
+          sliceMax: 220
+        ogTitle:
+          metaKeys:
+            - og:title
+          trim: true
+        pageTitleRaw:
+          cssText:
+            - title
+          trim: true
+        pageTitleCleaned:
+          coalesceVars:
+            - pageTitleRaw
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - events
+                - menu
+                - navigation
+                - wrong document context
+                - wrong document context!
+                - athlinks
+                - misskey
+        tFallback:
+          literal: Lemmy Discussion
+        title:
+          coalesceVars:
+            - h1Best
+            - ogTitle
+            - pageTitleCleaned
+            - pageTitleRaw
+            - tFallback
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - forbidden
+        siteName:
+          metaKeys:
+            - og:site_name
+          trim: true
+        desc:
+          metaKeys:
+            - description
+          trim: true
+        srcUrl:
+          template: "{requestUrl}"
+        _iso:
+          regexExtract:
+            source: probe
+            pattern: (?i)(isodata)
+        _lemTok:
+          regexExtract:
+            source: probe
+            pattern: (?i)(/pictrs/|lemmy-ui|/api/v3/|join-lemmy|community_view|post_view)
+        lemmyAppOk:
+          coalesceVars:
+            - _iso
+            - _lemTok
+        paras:
+          paths:
+            - paraSnippets
+          each:
+            paths:
+              - text
+            trim: true
+          join: |+
+            
+
+        hasList:
+          lenOf: liSnippets
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - desc
+            - paras
+            - hasList
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: Platform
+            template: Lemmy
+          - label: Instance
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Content
+            textVar: paras
+            whenVar: paras
+          - heading: Discussion
+            arrayPath: liSnippets
+            unlessVar: paras
+            itemVars:
+              liTxt:
+                paths:
+                  - text
+                trim: true
+            requireItemVar: liTxt
+            itemTemplate: "{liTxt}"
+            listStyle: bullet

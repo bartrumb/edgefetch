@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: BikeReg & USA Cycling (#246)
 id: bikereg-usacycling
-name: "BikeReg & USA Cycling Events & Results"
+name: BikeReg & USA Cycling Events & Results
 category: commerce-social
-description: "Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps), USA Cycling Sport80 Inertia data-page events and results, and unchallenged BikeReg HTML while rejecting Cloudflare challenges."
+description: Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps), USA Cycling Sport80 Inertia data-page events and results, and unchallenged BikeReg HTML while rejecting Cloudflare challenges.
 domains:
   - bikereg.com
   - www.bikereg.com
@@ -13,10 +13,9 @@ domains:
 universalEngine: false
 auth_mode: pub
 exampleUrls:
-  - "https://www.bikereg.com/api/search?name=Hush%20Money"
-  - "https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today"
-  - "https://usacycling.sport80.com/pub/results"
-
+  - https://www.bikereg.com/api/search?name=Hush%20Money
+  - https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today
+  - https://usacycling.sport80.com/pub/results
 routes:
   - match:
       hosts:
@@ -31,109 +30,318 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # DSL v2 batch 36: pure-data BikeReg event search with ASP.NET /Date()/ normalization and Categories[] sub-tables.
     dslV2:
       dsl: 2
-      source: { kind: json }
+      source:
+        kind: json
       guard:
         requireWhen:
-          - { field: MatchingEvents, op: lenGte, num: 1, fieldTypes: [ array ] }
+          - field: MatchingEvents
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
       collections:
         keptEvents:
           arrayPath: MatchingEvents
           filter:
             all:
-              - { field: EventName, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
-              - { field: EventName, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
+              - field: EventName
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: lenGte
+                num: 1
+              - field: EventName
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                not: true
+                op: matches
+                value: ^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$
           limit: 30
       vars:
-        keptCount: { lenOf: keptEvents, pathTypes: [ array ] }
+        keptCount:
+          lenOf: keptEvents
+          pathTypes:
+            - array
         isMulti:
-          coalesceVars: [ keptCount ]
-          steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ]
-        firstTitle: { paths: [ "keptEvents.0.EventName" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-        multiTitle: { template: "BikeReg Events ({keptCount})", whenVars: [ isMulti ] }
-        title: { coalesceVars: [ multiTitle, firstTitle ] }
-        srcUrl: { template: "{requestUrl}" }
+          coalesceVars:
+            - keptCount
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 1
+              then: "1"
+              else: ""
+        firstTitle:
+          paths:
+            - keptEvents.0.EventName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 220
+        multiTitle:
+          template: BikeReg Events ({keptCount})
+          whenVars:
+            - isMulti
+        title:
+          coalesceVars:
+            - multiTitle
+            - firstTitle
+        srcUrl:
+          template: "{requestUrl}"
       emit:
         titleTemplate: "{title}"
         bullets:
-          - { label: Platform, template: BikeReg }
-          - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+          - label: Platform
+            template: BikeReg
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
         sections:
           - arrayPath: keptEvents
             limit: 30
             failIfEmptyRows: true
             requireItemVar: name
-            collectLinkVars: [ evUrl ]
+            collectLinkVars:
+              - evUrl
             itemVars:
-              name: { paths: [ EventName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-              evId: { paths: [ EventId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+              name:
+                paths:
+                  - EventName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              evId:
+                paths:
+                  - EventId
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
               evDate:
-                paths: [ EventDate ]
-                pathTypes: [ string, number, bool ]
+                paths:
+                  - EventDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, maxChars: 64 }
-                  - { op: formatDate, date: { output: communityPassThrough } }
+                  - op: plainField
+                    maxChars: 64
+                  - op: formatDate
+                    date:
+                      output: communityPassThrough
               evEndDate:
-                paths: [ EventEndDate ]
-                pathTypes: [ string, number, bool ]
+                paths:
+                  - EventEndDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, maxChars: 64 }
-                  - { op: formatDate, date: { output: communityPassThrough } }
-              addr: { paths: [ EventAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-              city: { paths: [ EventCity ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-              state: { paths: [ EventState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-              locStr: { steps: [ { op: joinNonEmpty, values: [ "{addr}", "{city}", "{state}" ], sep: ", " } ] }
-              evUrl: { paths: [ EventUrl ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
-              bId: { template: "- **Event ID**: `{evId}`", whenVars: [ evId ], markdownFormatted: true }
-              bDate: { template: "- **Event Date**: {evDate}", whenVars: [ evDate ], markdownFormatted: true }
-              bLoc: { template: "- **Location**: {locStr}", whenVars: [ locStr ] }
-              bUrl: { template: "- **URL**: {evUrl}", whenVars: [ evUrl ], markdownFormatted: true }
+                  - op: plainField
+                    maxChars: 64
+                  - op: formatDate
+                    date:
+                      output: communityPassThrough
+              addr:
+                paths:
+                  - EventAddress
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              city:
+                paths:
+                  - EventCity
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              state:
+                paths:
+                  - EventState
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              locStr:
+                steps:
+                  - op: joinNonEmpty
+                    values:
+                      - "{addr}"
+                      - "{city}"
+                      - "{state}"
+                    sep: ", "
+              evUrl:
+                paths:
+                  - EventUrl
+                pathTypes:
+                  - string
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              bId:
+                template: "- **Event ID**: `{evId}`"
+                whenVars:
+                  - evId
+                markdownFormatted: true
+              bDate:
+                template: "- **Event Date**: {evDate}"
+                whenVars:
+                  - evDate
+                markdownFormatted: true
+              bLoc:
+                template: "- **Location**: {locStr}"
+                whenVars:
+                  - locStr
+              bUrl:
+                template: "- **URL**: {evUrl}"
+                whenVars:
+                  - evUrl
+                markdownFormatted: true
               bulletBlock:
                 markdownFormatted: true
                 steps:
                   - op: joinNonEmpty
-                    values: [ "{bId}", "{bDate}", "{bLoc}", "{bUrl}" ]
-                    sep: "\n"
+                    values:
+                      - "{bId}"
+                      - "{bDate}"
+                      - "{bLoc}"
+                      - "{bUrl}"
+                    sep: |+
+                      
               catRows:
-                paths: [ Categories ]
-                pathTypes: [ array ]
+                paths:
+                  - Categories
+                pathTypes:
+                  - array
                 limit: 15
-                join: "\n"
+                join: |+
+                  
                 markdownFormatted: true
-                each: { template: "| {cNameEsc} | {catDate} | {startTime} | {dist} | {fee} |", whenVars: [ cName ] }
+                each:
+                  template: "| {cNameEsc} | {catDate} | {startTime} | {dist} | {fee} |"
+                  whenVars:
+                    - cName
                 eachVars:
-                  cName: { paths: [ CategoryName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  cName:
+                    paths:
+                      - CategoryName
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 160
                   cNameEsc:
-                    coalesceVars: [ cName ]
+                    coalesceVars:
+                      - cName
                     steps:
-                      - { op: replaceLiteral, from: "[", to: "\\[" }
-                      - { op: replaceLiteral, from: "]", to: "\\]" }
+                      - op: replaceLiteral
+                        from: "["
+                        to: \[
+                      - op: replaceLiteral
+                        from: "]"
+                        to: \]
                   catDate:
-                    paths: [ "CategoryDates[0]" ]
-                    pathTypes: [ string, number, bool ]
+                    paths:
+                      - CategoryDates[0]
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
                     steps:
-                      - { op: plainField, maxChars: 64 }
-                      - { op: formatDate, date: { output: communityPassThrough } }
+                      - op: plainField
+                        maxChars: 64
+                      - op: formatDate
+                        date:
+                          output: communityPassThrough
                     default: "-"
-                  startTime: { paths: [ StartTime ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ], default: "-" }
-                  dist: { paths: [ Distance ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ], default: "-" }
-                  fee:
-                    paths: [ EntryFee ]
-                    pathTypes: [ number, string ]
+                  startTime:
+                    paths:
+                      - StartTime
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
                     steps:
-                      - { op: trimPrefix, prefix: "$" }
-                      - { op: replaceLiteral, from: ",", to: "" }
-                      - { op: trim }
-                      - { op: when, when: { op: gte, num: 0 }, else: "" }
-                      - { op: formatNumber, number: { prefix: "$", decimals: 2 } }
+                      - op: plainField
+                        maxChars: 32
+                    default: "-"
+                  dist:
+                    paths:
+                      - Distance
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 60
+                    default: "-"
+                  fee:
+                    paths:
+                      - EntryFee
+                    pathTypes:
+                      - number
+                      - string
+                    steps:
+                      - op: trimPrefix
+                        prefix: $
+                      - op: replaceLiteral
+                        from: ","
+                        to: ""
+                      - op: trim
+                      - op: when
+                        when:
+                          op: gte
+                          num: 0
+                        else: ""
+                      - op: formatNumber
+                        number:
+                          prefix: $
+                          decimals: 2
                     default: "-"
               catTable:
-                template: "| Category | Date | Start | Distance | Entry Fee |\n|---|---|---|---|---|\n{catRows}"
-                whenVars: [ catRows ]
+                template: |-
+                  | Category | Date | Start | Distance | Entry Fee |
+                  |---|---|---|---|---|
+                  {catRows}
+                whenVars:
+                  - catRows
                 markdownFormatted: true
-            itemBlockTemplate: "### {name}\n\n{bulletBlock}\n\n{catTable}"
+            itemBlockTemplate: |-
+              ### {name}
+
+              {bulletBlock}
+
+              {catTable}
             recordFields:
               eventName: "{name}"
               eventId: "{evId}"
@@ -141,7 +349,6 @@ routes:
               eventEndDate: "{evEndDate}"
               location: "{locStr}"
               url: "{evUrl}"
-
 htmlRoutes:
   - id: bikereg-usacycling
     match:
@@ -152,5 +359,685 @@ htmlRoutes:
         - www.usacycling.org
         - usacycling.sport80.com
       exactSegments: false
-    uses: legacy/bikereg_usacycling_html
-    justification: "Parses escaped Sport80 Inertia FindEventsPage/ResultsPage JSON; bikereg.com returns HTTP 403 WAF."
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            probeContains:
+              - data-page=
+          extract:
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - window.kpsdk
+                - kp_uidz
+                - _incapsula_resource
+                - incapsula incident
+                - id="anubis_version"
+                - id="anubis_challenge"
+                - /.within.website/x/xess/
+                - making sure you're not a bot!
+                - making sure you&#39;re not a bot!
+                - <title>404
+                - page not found
+                - service unavailable
+                - scheduled maintenance
+                - <title>error
+                - <title>forbidden
+              requireVars:
+                - urlChk
+                - hasSections
+            source:
+              kind: json
+              json:
+                embeddedFrom: inertia_data_page
+            collections:
+              evRows:
+                arrayPath: props.events
+                limit: 30
+              resRows:
+                arrayPath: props.results_page.results
+                limit: 30
+            vars:
+              urlChk:
+                template: "{requestUrl}"
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      not: true
+                      value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+                    else: ""
+              orgRaw:
+                paths:
+                  - props._shared.subdomain_data.name
+                trim: true
+                sliceMax: 120
+              orgDef:
+                literal: USA Cycling
+              orgName:
+                coalesceVars:
+                  - orgRaw
+                  - orgDef
+              component:
+                paths:
+                  - component
+                trim: true
+                sliceMax: 120
+              pTitle:
+                paths:
+                  - props.title
+                trim: true
+                sliceMax: 160
+              fbTitle:
+                template: "{orgName} ({component})"
+              rawTitle:
+                coalesceVars:
+                  - pTitle
+                  - fbTitle
+              titlePrefixed:
+                template: "{orgName} {rawTitle}"
+                steps:
+                  - op: when
+                    when:
+                      var: rawTitle
+                      op: in
+                      values:
+                        - Events
+                        - Results
+                    else: ""
+              title:
+                coalesceVars:
+                  - titlePrefixed
+                  - rawTitle
+              resultCount:
+                paths:
+                  - props.result_count
+                trim: true
+                sliceMax: 24
+              rHead:
+                paths:
+                  - props.results_page.results_heading
+                trim: true
+                sliceMax: 180
+              rOverview:
+                paths:
+                  - props.results_page.results_and_rankings_overview_text
+                steps:
+                  - op: htmlToMd
+                    noImages: true
+                  - op: trim
+              hasOverviewBlock:
+                coalesceVars:
+                  - rHead
+                  - rOverview
+              hasEvents:
+                lenOf: evRows
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "1"
+                    else: ""
+              hasResults:
+                lenOf: resRows
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "1"
+                    else: ""
+              evLinksOut:
+                paths:
+                  - evRows
+                each:
+                  paths:
+                    - full_details_url
+                    - main_action_url
+                  trim: true
+                  steps:
+                    - op: resolveUrl
+                  requireHttps: true
+                join: |+
+                  
+              hasSections:
+                coalesceVars:
+                  - hasEvents
+                  - hasOverviewBlock
+                  - hasResults
+              srcUrl:
+                template: "{requestUrl}"
+            emit:
+              titleTemplate: "{title}"
+              bullets:
+                - label: Organization
+                  template: "{orgName}"
+                - label: Platform
+                  template: Sport80 Inertia
+                - label: View
+                  template: "`{component}`"
+                  whenVar: component
+                - label: Result Count
+                  template: "{resultCount}"
+                  whenVar: resultCount
+                - label: Source
+                  template: "{srcUrl}"
+                  whenVar: srcUrl
+              sections:
+                - heading: Events
+                  arrayPath: evRows
+                  limit: 30
+                  tableSeparator: compact
+                  itemVars:
+                    evName:
+                      paths:
+                        - name
+                        - title
+                      trim: true
+                      sliceMax: 180
+                    evLoc:
+                      paths:
+                        - location
+                      trim: true
+                      sliceMax: 160
+                    evUrl:
+                      paths:
+                        - full_details_url
+                        - main_action_url
+                      trim: true
+                      sliceMax: 300
+                      steps:
+                        - op: resolveUrl
+                      requireHttps: true
+                    dMonth:
+                      paths:
+                        - date.month
+                      trim: true
+                      sliceMax: 16
+                    dDay:
+                      paths:
+                        - date.day
+                      trim: true
+                      sliceMax: 8
+                    dYear:
+                      paths:
+                        - date.year
+                      trim: true
+                      sliceMax: 8
+                    dParts:
+                      template: "{dMonth} {dDay} {dYear}"
+                      steps:
+                        - op: replaceLiteral
+                          from: "  "
+                          to: " "
+                        - op: trim
+                    dEntry:
+                      paths:
+                        - entry_open_date
+                      trim: true
+                      sliceMax: 40
+                    evDate:
+                      coalesceVars:
+                        - dParts
+                        - dEntry
+                  requireItemVar: evName
+                  columns:
+                    - header: Event
+                      template: "{evName}"
+                    - header: Date
+                      template: "{evDate}"
+                    - header: Location
+                      template: "{evLoc}"
+                  recordFields:
+                    name: "{evName}"
+                    date: "{evDate}"
+                    location: "{evLoc}"
+                    url: "{evUrl}"
+                - headingTemplate: "{rHead}"
+                  textVar: rOverview
+                  whenVar: hasOverviewBlock
+                - heading: Results
+                  arrayPath: resRows
+                  limit: 30
+                  itemVars:
+                    rName:
+                      paths:
+                        - name
+                        - event_name
+                        - title
+                      trim: true
+                      sliceMax: 160
+                    rDate:
+                      paths:
+                        - date
+                      trim: true
+                      sliceMax: 64
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: communityPassThrough
+                    rDash:
+                      literal: "-"
+                    rDateDisp:
+                      coalesceVars:
+                        - rDate
+                        - rDash
+                  requireItemVar: rName
+                  itemTemplate: "{rName} ({rDateDisp})"
+                  listStyle: bullet
+                  recordFields:
+                    name: "{rName}"
+                    date: "{rDate}"
+                  keepEmptyRecordFields: true
+              linksVars:
+                - evLinksOut
+        - when:
+            jsonLdType: Event
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - window.kpsdk
+                - kp_uidz
+                - _incapsula_resource
+                - incapsula incident
+                - id="anubis_version"
+                - id="anubis_challenge"
+                - /.within.website/x/xess/
+                - making sure you're not a bot!
+                - making sure you&#39;re not a bot!
+              extraNotFoundSubstrings:
+                - forbidden
+              requireVars:
+                - urlChk
+                - name
+            source:
+              kind: html
+              html:
+                jsonLdTypes:
+                  - SportsEvent
+                  - Event
+            vars:
+              urlChk:
+                template: "{requestUrl}"
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      not: true
+                      value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+                    else: ""
+              name:
+                jsonLdPaths:
+                  - name
+                trim: true
+                sliceMax: 220
+              startDate:
+                jsonLdPaths:
+                  - startDate
+                trim: true
+                sliceMax: 64
+                steps:
+                  - op: formatDate
+                    date:
+                      output: communityPassThrough
+              endDate:
+                jsonLdPaths:
+                  - endDate
+                trim: true
+                sliceMax: 64
+                steps:
+                  - op: formatDate
+                    date:
+                      output: communityPassThrough
+              desc:
+                jsonLdPaths:
+                  - description
+                trim: true
+                sliceMax: 1200
+              evUrl:
+                jsonLdPaths:
+                  - url
+                trim: true
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              locPlace:
+                jsonLdPaths:
+                  - location.name
+                trim: true
+                sliceMax: 120
+              street:
+                jsonLdPaths:
+                  - location.address.streetAddress
+                trim: true
+                sliceMax: 80
+              city:
+                jsonLdPaths:
+                  - location.address.addressLocality
+                trim: true
+                sliceMax: 80
+              region:
+                jsonLdPaths:
+                  - location.address.addressRegion
+                trim: true
+                sliceMax: 80
+              postal:
+                jsonLdPaths:
+                  - location.address.postalCode
+                trim: true
+                sliceMax: 80
+              addrJoined:
+                template: "{street}, {city}, {region}, {postal}"
+                steps:
+                  - op: replaceLiteral
+                    from: ", , , "
+                    to: ", "
+                  - op: replaceLiteral
+                    from: ", , "
+                    to: ", "
+                  - op: trimPrefix
+                    prefix: ", "
+                  - op: trimSuffix
+                    suffix: ", "
+                  - op: trim
+              locBoth:
+                template: "{locPlace} ({addrJoined})"
+                whenVars:
+                  - locPlace
+                  - addrJoined
+              location:
+                coalesceVars:
+                  - locBoth
+                  - locPlace
+                  - addrJoined
+              srcUrl:
+                template: "{requestUrl}"
+            emit:
+              titleTemplate: "{name}"
+              descriptionVar: desc
+              bullets:
+                - label: Platform
+                  template: BikeReg / USA Cycling
+                - label: Start Date
+                  template: "{startDate}"
+                  whenVar: startDate
+                - label: End Date
+                  template: "{endDate}"
+                  whenVar: endDate
+                - label: Location
+                  template: "{location}"
+                  whenVar: location
+                - label: Source
+                  template: "{srcUrl}"
+                  whenVar: srcUrl
+              sections:
+                - textVar: desc
+                  whenVar: desc
+              linksVars:
+                - evUrl
+              recordFields:
+                name: "{name}"
+                startDate: "{startDate}"
+                location: "{location}"
+                url: "{evUrl}"
+      fallback:
+        guard:
+          rejectNegativeShell: true
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - window.kpsdk
+            - kp_uidz
+            - _incapsula_resource
+            - incapsula incident
+            - id="anubis_version"
+            - id="anubis_challenge"
+            - /.within.website/x/xess/
+            - making sure you're not a bot!
+            - making sure you&#39;re not a bot!
+          extraNotFoundSubstrings:
+            - forbidden
+          requireAnyProbe:
+            - bikereg
+            - usacycling
+            - sport80
+          requireVars:
+            - urlChk
+            - title
+            - hasContent
+        source:
+          kind: html
+          html:
+            selectAll:
+              h1Nodes:
+                css: h1
+                maxItems: 12
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              pMain:
+                css: main p, main article
+                maxItems: 80
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              pAll:
+                css: p, article
+                maxItems: 80
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              liMain:
+                css: main li
+                maxItems: 80
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              liAll:
+                css: li
+                maxItems: 80
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+        collections:
+          h1Cands:
+            arrayPath: h1Nodes
+            filter:
+              all:
+                - field: text
+                  op: truthy
+                - field: text
+                  op: lenLte
+                  num: 220
+                - field: text
+                  op: in
+                  ignoreCase: true
+                  not: true
+                  values:
+                    - search
+                    - calendar
+                    - news
+                    - events
+                    - menu
+                    - navigation
+                    - wrong document context
+                    - wrong document context!
+                    - athlinks
+                    - misskey
+            limit: 1
+          cPMain:
+            arrayPath: pMain
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 24
+                - field: text
+                  op: lenLte
+                  num: 800
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 12
+          cPAll:
+            arrayPath: pAll
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 24
+                - field: text
+                  op: lenLte
+                  num: 800
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 12
+          paraSnippets:
+            arrayPaths:
+              - cPMain
+              - cPAll
+            limit: 12
+          cLiMain:
+            arrayPath: liMain
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 10
+                - field: text
+                  op: lenLte
+                  num: 800
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 12
+          cLiAll:
+            arrayPath: liAll
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 10
+                - field: text
+                  op: lenLte
+                  num: 800
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 12
+          liSnippets:
+            arrayPaths:
+              - cLiMain
+              - cLiAll
+            limit: 12
+        vars:
+          urlChk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+                else: ""
+          h1Best:
+            paths:
+              - h1Cands.0.text
+            trim: true
+            sliceMax: 220
+          ogTitle:
+            metaKeys:
+              - og:title
+            trim: true
+          pageTitleRaw:
+            cssText:
+              - title
+            trim: true
+          pageTitleCleaned:
+            coalesceVars:
+              - pageTitleRaw
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - events
+                  - menu
+                  - navigation
+                  - wrong document context
+                  - wrong document context!
+                  - athlinks
+                  - misskey
+          title:
+            coalesceVars:
+              - h1Best
+              - ogTitle
+              - pageTitleCleaned
+              - pageTitleRaw
+            steps:
+              - op: rejectNegativeTitle
+                values:
+                  - forbidden
+          siteName:
+            metaKeys:
+              - og:site_name
+            trim: true
+          desc:
+            metaKeys:
+              - description
+            trim: true
+          srcUrl:
+            template: "{requestUrl}"
+          paras:
+            paths:
+              - paraSnippets
+            each:
+              paths:
+                - text
+              trim: true
+            join: |+
+              
+
+          hasList:
+            lenOf: liSnippets
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                then: "1"
+                else: ""
+          hasContent:
+            coalesceVars:
+              - desc
+              - paras
+              - hasList
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - label: Platform
+              template: BikeReg / USA Cycling
+            - label: Source
+              template: "{srcUrl}"
+              whenVar: srcUrl
+          sections:
+            - textVar: desc
+              whenVar: desc
+            - heading: Event Details
+              textVar: paras
+              whenVar: paras
+dsl: 2

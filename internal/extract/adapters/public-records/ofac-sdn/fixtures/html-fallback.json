@@ -1,0 +1,34 @@
+{
+  "adapterId": "ofac-sdn",
+  "mode": "html",
+  "inputUrl": "https://ofac.treasury.gov/sanctions-programs-and-country-information",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Sanctions Programs and Country Information | Office of Foreign Assets Control</title><meta name=\"description\" content=\"Official OFAC sanctions programs, recent enforcement actions, and Specially Designated Nationals list resources.\"></head><body><main><h1>Sanctions Programs and Country Information</h1><p>The Office of Foreign Assets Control administers and enforces economic and trade sanctions based on US foreign policy and national security goals.</p><ul><li><a href=\"/recent-actions/20261115\">Treasury Targets Proliferation Procurement Networks</a></li><li><a href=\"/sanctions-programs-and-country-information/cyber-related-sanctions\">Cyber-Related Sanctions Program Overview</a></li></ul><table><thead><tr><th>Program</th><th>31 CFR Part</th></tr></thead><tbody><tr><td>Cyber-Related Sanctions</td><td>Part 578</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Sanctions Programs and Country Information",
+  "expectMarkdownIncludes": [
+    "Sanctions Actions & Programs",
+    "Treasury Targets Proliferation Procurement Networks",
+    "Part 578"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on ofac.treasury.gov.</noscript></body></html>"
+    }
+  ]
+}

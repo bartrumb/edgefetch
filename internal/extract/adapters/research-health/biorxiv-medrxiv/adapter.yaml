@@ -220,6 +220,367 @@ htmlRoutes:
         - www.medrxiv.org
         - medrxiv.org
       exactSegments: false
-    uses: legacy/biorxiv_medrxiv_html
-    justification: Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/biorxiv_medrxiv_html) lacks a dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireAnyProbe:
+          - citation_title
+          - highwire-cite-title
+          - biorxiv
+          - medrxiv
+        requireVars:
+          - title
+          - hasSignal
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldObj:
+              types:
+                - "*"
+              maxNodes: 8
+      vars:
+        titleMeta:
+          metaKeys:
+            - citation_title
+            - og:title
+          trim: true
+          sliceMax: 280
+        titleDom:
+          cssText:
+            - h1
+            - title
+          trim: true
+          sliceMax: 280
+        title:
+          coalesceVars:
+            - titleMeta
+            - titleDom
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        authors:
+          allMetaKey: citation_author
+          limit: 20
+          join: ", "
+        authorsLines:
+          allMetaKey: citation_author
+          limit: 20
+          join: |+
+            
+        authorShort:
+          allMetaKey: citation_author
+          limit: 4
+          join: ", "
+        pubDateMeta:
+          metaKeys:
+            - citation_publication_date
+            - citation_date
+            - citation_online_date
+          trim: true
+          sliceMax: 48
+        pubDateLd:
+          paths:
+            - ldObj[*].datePublished
+          trim: true
+          sliceMax: 48
+        pubDate:
+          coalesceVars:
+            - pubDateMeta
+            - pubDateLd
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d)/
+              to: $1-0$2-
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})[-/](\d{2})/(\d)(?:$|\D.*)
+              to: $1-$2-0$3
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d{2})/(\d{2})(?:$|\D.*)
+              to: $1-$2-$3
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+                  - mdy
+                output: isoDate
+                onInvalid: keep
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2}-\d{2}).+$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2})(?:$|[^-\d].*)$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})(?:$|[^-/\d].*)$
+              to: $1
+        doiMeta:
+          metaKeys:
+            - citation_doi
+            - dc.identifier
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doiLd:
+          paths:
+            - ldObj[*].sameAs
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doi:
+          coalesceVars:
+            - doiMeta
+            - doiLd
+        journal:
+          metaKeys:
+            - citation_journal_title
+            - citation_conference_title
+            - citation_preprint_server
+          trim: true
+          sliceMax: 140
+        pdfUrl:
+          metaKeys:
+            - citation_pdf_url
+          trim: true
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        absMeta:
+          metaKeys:
+            - citation_abstract
+            - description
+            - og:description
+          trim: true
+          sliceMax: 3500
+        absLd:
+          paths:
+            - ldObj[*].description
+          trim: true
+          sliceMax: 3500
+        absDom1:
+          cssText:
+            - "#abstract"
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom2:
+          cssText:
+            - .abstract
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom3:
+          cssText:
+            - .pane-biorxiv-abstract
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom4:
+          cssText:
+            - .abstract-content
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom5:
+          cssText:
+            - .s-abstract-content
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom6:
+          cssText:
+            - article p
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom7:
+          cssText:
+            - main p
+          trim: true
+          minLen: 30
+          sliceMax: 3500
+        absDom:
+          coalesceVars:
+            - absDom1
+            - absDom2
+            - absDom3
+            - absDom4
+            - absDom5
+            - absDom6
+            - absDom7
+          steps:
+            - op: trimPrefix
+              prefix: Abstract
+            - op: trimPrefix
+              prefix: ":"
+            - op: trim
+        abstract:
+          coalesceVars:
+            - absMeta
+            - absLd
+            - absDom
+        shortDesc:
+          coalesceVars:
+            - abstract
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: ...
+        hasSignal:
+          coalesceVars:
+            - authors
+            - doi
+            - abstract
+            - pdfUrl
+        pageUrl:
+          template: "{requestUrl}"
+        doiUrl:
+          template: https://doi.org/{doi}
+          whenVars:
+            - doi
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: shortDesc
+        authorVar: authorShort
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Venue / Journal
+            template: "{journal}"
+            whenVar: journal
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: DOI
+            template: "`{doi}`"
+            whenVar: doi
+          - label: PDF
+            template: "{pdfUrl}"
+            whenVar: pdfUrl
+        sections:
+          - heading: Abstract
+            textVar: abstract
+            whenVar: abstract
+        linksVars:
+          - pageUrl
+          - pdfUrl
+          - doiUrl
+        recordFields:
+          source: biorxiv-medrxiv
+          title: "{title}"
+          url: "{requestUrl}"
+          authors: "{authorsLines}"
+          venue: "{journal}"
+          publishedDate: "{pubDate}"
+          doi: "{doi}"
+          pdfUrl: "{pdfUrl}"
+        recordTypes:
+          authors:
+            type: array
+            sep: |+
+              
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true
 dsl: 2

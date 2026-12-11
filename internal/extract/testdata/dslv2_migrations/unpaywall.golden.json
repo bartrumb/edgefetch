@@ -91,6 +91,48 @@
     }
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Unpaywall Database Snapshot",
+      "description": "Open database of over fifty million free scholarly articles harvested legally from institutional repositories and open-access journals.",
+      "markdown": "# Unpaywall Database Snapshot\n\nOpen database of over fifty million free scholarly articles harvested legally from institutional repositories and open-access journals.\n\nUnpaywall harvests Open Access content from over 50,000 publishers and repositories worldwide, providing full-text links indexed by DOI.",
+      "links": [
+        "https://unpaywall.org/products/snapshot"
+      ],
+      "records": [
+        {
+          "source": "unpaywall",
+          "title": "Unpaywall Database Snapshot",
+          "url": "https://unpaywall.org/products/snapshot"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "search-results.json",
     "case": "positive",
     "ok": true,

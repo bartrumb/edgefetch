@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Association AMS Pack (#244)
 id: association-ams-pack
-name: "Association AMS Pack (Novi AMS, MemberClicks, YourMembership)"
+name: Association AMS Pack (Novi AMS, MemberClicks, YourMembership)
 category: commerce-social
-description: "Extracts association events and member directories from Novi AMS, MemberClicks / Personify WebLink, and YourMembership portals while rejecting login gates and error shells."
+description: Extracts association events and member directories from Novi AMS, MemberClicks / Personify WebLink, and YourMembership portals while rejecting login gates and error shells.
 domains:
   - www.austinaptassoc.com
   - web.arlingtonchamber.org
@@ -12,12 +12,528 @@ domains:
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://www.austinaptassoc.com/events"
-  - "https://web.arlingtonchamber.org/events"
-
+  - https://www.austinaptassoc.com/events
+  - https://web.arlingtonchamber.org/events
 htmlRoutes:
   - id: association-ams-pack
     match:
       exactSegments: false
-    uses: legacy/association_ams_html
-    justification: "Dual-engine Novi AMS and MemberClicks/Personify directory and event calendar HTML parser."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - id="anubis_version"
+          - id="anubis_challenge"
+          - /.within.website/x/xess/
+          - making sure you're not a bot!
+          - making sure you&#39;re not a bot!
+        extraNotFoundSubstrings:
+          - forbidden
+        requireAnyProbe:
+          - noviams
+          - novi-file-uploads
+          - novi-core-assets
+          - novi-content-wrapper
+          - novicon-
+          - personifycorp
+          - personify.com
+          - personifycloud
+          - personify_orig
+          - memberclicks
+          - /external/wcpages/
+          - wc-eventcalendar
+          - site-ym
+          - yourmembership
+          - ym-event
+          - ym-directory
+        requireVars:
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          selectAll:
+            h1Nodes:
+              css: h1
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pMain:
+              css: main p, main article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p, article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            liMain:
+              css: main li
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            liAll:
+              css: li
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            sc1:
+              css: .event-list-container a[href]
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            sc2:
+              css: .novi-content-wrapper a[href]
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            sc3:
+              css: .wc-EventCalendarSmallBox a[href]
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            sc4:
+              css: .g-events__content a[href]
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            pageAnchors:
+              css: a[href]
+              maxItems: 120
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        h1Cands:
+          arrayPath: h1Nodes
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: text
+                op: lenLte
+                num: 220
+              - field: text
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - events
+                  - menu
+                  - navigation
+                  - wrong document context
+                  - wrong document context!
+                  - athlinks
+                  - misskey
+          limit: 1
+        cPMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        cPAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        paraSnippets:
+          arrayPaths:
+            - cPMain
+            - cPAll
+          limit: 15
+        cLiMain:
+          arrayPath: liMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 10
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        cLiAll:
+          arrayPath: liAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 10
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 15
+        liSnippets:
+          arrayPaths:
+            - cLiMain
+            - cLiAll
+          limit: 15
+        cSc1:
+          arrayPath: sc1
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (event|directory|member|calendar)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 20
+        cSc2:
+          arrayPath: sc2
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (event|directory|member|calendar)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 20
+        cSc3:
+          arrayPath: sc3
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (event|directory|member|calendar)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 20
+        cSc4:
+          arrayPath: sc4
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (event|directory|member|calendar)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 20
+        cScopedEv:
+          arrayPath: cSc1
+          concat:
+            - cSc2
+            - cSc3
+            - cSc4
+          limit: 30
+        cPageEv:
+          arrayPath: pageAnchors
+          filter:
+            all:
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+              - field: href
+                op: matches
+                ignoreCase: true
+                value: (/events/|/event/|/directory/|/external/wcpages/)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 20
+        amsEvents:
+          arrayPaths:
+            - cScopedEv
+            - cPageEv
+          limit: 30
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+              else: ""
+        _pNoviRaw:
+          regexExtract:
+            source: probe
+            pattern: (?i)(noviams|novi-file-uploads|novi-core-assets|novi-content-wrapper|novicon-)
+        _pMCRaw:
+          regexExtract:
+            source: probe
+            pattern: (?i)(personifycorp|personify\.com|personifycloud|personify_orig|memberclicks|/external/wcpages/|wc-eventcalendar)
+        _pYMRaw:
+          regexExtract:
+            source: probe
+            pattern: (?i)(site-ym|yourmembership|ym-event|ym-directory)
+        _pNovi:
+          literal: Novi AMS
+          whenVars:
+            - _pNoviRaw
+        _pMC:
+          literal: MemberClicks / Personify
+          whenVars:
+            - _pMCRaw
+        _pYM:
+          literal: YourMembership
+          whenVars:
+            - _pYMRaw
+        platform:
+          coalesceVars:
+            - _pNovi
+            - _pMC
+            - _pYM
+        h1Best:
+          paths:
+            - h1Cands.0.text
+          trim: true
+          sliceMax: 220
+        ogTitle:
+          metaKeys:
+            - og:title
+          trim: true
+        pageTitleRaw:
+          cssText:
+            - title
+          trim: true
+        pageTitleCleaned:
+          coalesceVars:
+            - pageTitleRaw
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - events
+                - menu
+                - navigation
+                - wrong document context
+                - wrong document context!
+                - athlinks
+                - misskey
+        tFallback:
+          template: "{platform} Association Portal"
+        title:
+          coalesceVars:
+            - h1Best
+            - ogTitle
+            - pageTitleCleaned
+            - pageTitleRaw
+            - tFallback
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - forbidden
+        siteName:
+          metaKeys:
+            - og:site_name
+          trim: true
+        desc:
+          metaKeys:
+            - description
+          trim: true
+        srcUrl:
+          template: "{requestUrl}"
+        paras:
+          paths:
+            - paraSnippets
+          each:
+            paths:
+              - text
+            trim: true
+          join: |+
+            
+
+        evOutLinks:
+          paths:
+            - amsEvents
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        hasParasOrEvents:
+          coalesceVars:
+            - paras
+            - evOutLinks
+        hasList:
+          lenOf: liSnippets
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - evOutLinks
+            - paras
+            - hasList
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: Platform
+            template: "{platform}"
+          - label: Association
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Events & Directory
+            arrayPath: amsEvents
+            limit: 30
+            itemVars:
+              lUrl:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              rawTxt:
+                paths:
+                  - text
+                trim: true
+              lTxt:
+                coalesceVars:
+                  - rawTxt
+                  - lUrl
+            requireItemVar: lUrl
+            itemTemplate: "[{lTxt}]({lUrl})"
+            listStyle: bullet
+            recordFields:
+              title: "{lTxt}"
+              url: "{lUrl}"
+          - heading: Overview
+            textVar: paras
+            whenVar: paras
+          - heading: Items
+            arrayPath: liSnippets
+            unlessVar: hasParasOrEvents
+            itemVars:
+              itemTxt:
+                paths:
+                  - text
+                trim: true
+            requireItemVar: itemTxt
+            itemTemplate: "{itemTxt}"
+            listStyle: bullet
+        linksVars:
+          - evOutLinks
+dsl: 2

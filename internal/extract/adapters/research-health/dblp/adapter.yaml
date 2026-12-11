@@ -396,6 +396,124 @@ htmlRoutes:
         - dblp.org
         - www.dblp.org
       exactSegments: false
-    uses: legacy/dblp_html
-    justification: Twin-primary adapter (default.json exercises DBLP search JSON twin); HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireAnyProbe:
+          - publ-list
+          - class="data"
+          - id="headline"
+          - dblp.org
+        requireVars:
+          - title
+      source:
+        kind: html
+        html:
+          selectAll:
+            cites:
+              css: li.entry cite.data, cite.data
+              maxItems: 25
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        keptCites:
+          arrayPath: cites
+          filter:
+            all:
+              - field: text
+                op: truthy
+          limit: 25
+      vars:
+        tDom:
+          cssText:
+            - "#headline h1, h1"
+          trim: true
+          sliceMax: 260
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 260
+        title:
+          coalesceVars:
+            - tDom
+            - tOg
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - orcid
+                - report > reporter
+                - report › reporter
+                - award details - nsf award search
+                - nsf award search
+                - semantic scholar
+                - datacite commons
+                - core
+                - ror
+                - ssrn
+        pageUrl:
+          template: "{requestUrl}"
+      emit:
+        titleTemplate: "{title}"
+        sections:
+          - arrayPath: keptCites
+            failIfEmptyRows: true
+            itemVars:
+              cit:
+                paths:
+                  - text
+                trim: true
+                sliceMax: 400
+            requireItemVar: cit
+            itemTemplate: "{cit}"
+            listStyle: bullet
+            recordFields:
+              source: dblp
+              citation: "{cit}"
+        linksVars:
+          - pageUrl
+        pagination:
+          totalFromCollection: true
+          omitTruncated: true
 dsl: 2

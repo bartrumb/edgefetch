@@ -307,6 +307,50 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Chapter 87 — Vehicles Other Than Railway or Tramway Rolling-Stock",
+      "description": "Official Harmonized Tariff Schedule chapter listings and duty rates published by the U.S. International Trade Commission.",
+      "markdown": "# Chapter 87 — Vehicles Other Than Railway or Tramway Rolling-Stock\n\n## Tariff Schedule\n\n| Heading / Subheading | Article Description | General Rate |\n| --- | --- | --- |\n| 8712.00.15 | Bicycles having both wheels not exceeding 63.5 cm in diameter | 11% |\n| 8712.00.25 | Bicycles having both wheels exceeding 63.5 cm in diameter, weighing under 16.3 kg | 5.5% |\n\nBicycles and other cycles (including delivery tricycles), not motorized, classified under heading 8712.00.",
+      "links": [
+        "https://hts.usitc.gov/current"
+      ],
+      "records": [
+        {
+          "rowCount": 2,
+          "source": "usitc-hts",
+          "title": "Chapter 87 — Vehicles Other Than Railway or Tramway Rolling-Stock",
+          "url": "https://hts.usitc.gov/current"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "hts-key.json",
     "case": "positive",
     "ok": true,

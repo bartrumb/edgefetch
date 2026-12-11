@@ -52,6 +52,50 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ada Lovelace — Bibliography",
+      "markdown": "# Ada Lovelace — Bibliography\n\n- Ada Lovelace: Compositional Verification of Symbolic Engines. POPL 2025: 101-114\n- Ada Lovelace, Charles Babbage: Analytical Notes on Difference Tables. J. ACM 72(1): 1-28 (2024)",
+      "links": [
+        "https://dblp.org/pid/00/1234.html"
+      ],
+      "records": [
+        {
+          "citation": "Ada Lovelace: Compositional Verification of Symbolic Engines. POPL 2025: 101-114",
+          "source": "dblp"
+        },
+        {
+          "citation": "Ada Lovelace, Charles Babbage: Analytical Notes on Difference Tables. J. ACM 72(1): 1-28 (2024)",
+          "source": "dblp"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "rec-inproceedings-xml.json",
     "case": "positive",
     "ok": true,

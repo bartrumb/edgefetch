@@ -199,8 +199,11 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// retired all remaining Wave 2D HTML modes across wave2d_dev (12 modes / 14 htmlRoutes), wave2d_sports_misc
 	// (7 modes / 7 htmlRoutes), wave2d_retail (5 modes / 5 htmlRoutes) and wave2d_jobs (4 modes / 4 htmlRoutes) —
 	// 30 newly pure-data htmlRoutes across 28 retired Go entry points (257 -> 229).
-	if rep1.Summary.DistinctEntryPoints.Total < 229 {
-		t.Fatalf("expected >= 229 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 43 (zero new primitives; claimsOnly validate_manifest_set optimization) retired all 26 Wave 3 HTML
+	// modes across wave3_scholarly (13 modes / 13 htmlRoutes), wave3_trade (8 modes / 9 htmlRoutes) and
+	// wave3_community (5 modes / 5 htmlRoutes) — 27 newly pure-data htmlRoutes across 26 retired Go entry points (229 -> 203).
+	if rep1.Summary.DistinctEntryPoints.Total < 203 {
+		t.Fatalf("expected >= 203 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

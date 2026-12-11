@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Fediverse Pack (#250)
 id: fediverse-pack
-name: "Fediverse Pack (Misskey, Kbin, Mbin)"
+name: Fediverse Pack (Misskey, Kbin, Mbin)
 category: commerce-social
-description: "Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via ActivityPub JSON or SSR HTML while rejecting Anubis proof-of-work and /login gates."
+description: Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via ActivityPub JSON or SSR HTML while rejecting Anubis proof-of-work and /login gates.
 domains:
   - kbin.earth
   - gehirneimer.de
@@ -11,66 +11,154 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://misskey.io/notes/au4n1wud00cl0t3s"
-  - "https://gehirneimer.de/m/fragdeneimer/t/1244377/Spenden-defizit"
-
+  - https://misskey.io/notes/au4n1wud00cl0t3s
+  - https://gehirneimer.de/m/fragdeneimer/t/1244377/Spenden-defizit
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - { field: error, op: exists }
+        - field: error
+          op: exists
   variants:
     - when:
         condition:
           all:
-            - { field: "@context", op: exists }
-            - { field: type, op: exists }
+            - field: "@context"
+              op: exists
+            - field: type
+              op: exists
       extract:
         guard:
           rejectWhen:
-            - { field: error, op: exists }
-          requireVars: [ hasApContent ]
+            - field: error
+              op: exists
+          requireVars:
+            - hasApContent
         vars:
-          apType: { paths: [ type ], steps: [ { op: plainField, maxChars: 60 } ] }
-          apName: { paths: [ name ], steps: [ { op: plainField, maxChars: 240 } ] }
-          apSum: { paths: [ summary ], steps: [ { op: plainField, maxChars: 240 } ] }
-          apNamedTitle: { coalesceVars: [ apName, apSum ] }
-          apFallbackTitle: { template: "ActivityPub {apType}" }
-          apTitle: { coalesceVars: [ apNamedTitle, apFallbackTitle ] }
-          apContent: { paths: [ content ], steps: [ { op: htmlToMd, noImages: true } ], markdownFormatted: true }
-          hasApContent: { coalesceVars: [ apNamedTitle, apContent ] }
-          pub: { paths: [ published ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: communityPassThrough } } ] }
-          attr: { paths: [ attributedTo ], steps: [ { op: plainField, maxChars: 240 } ] }
-          audience: { paths: [ audience ], steps: [ { op: plainField, maxChars: 240 } ] }
-          reqUrl: { template: "{requestUrl}" }
+          apType:
+            paths:
+              - type
+            steps:
+              - op: plainField
+                maxChars: 60
+          apName:
+            paths:
+              - name
+            steps:
+              - op: plainField
+                maxChars: 240
+          apSum:
+            paths:
+              - summary
+            steps:
+              - op: plainField
+                maxChars: 240
+          apNamedTitle:
+            coalesceVars:
+              - apName
+              - apSum
+          apFallbackTitle:
+            template: ActivityPub {apType}
+          apTitle:
+            coalesceVars:
+              - apNamedTitle
+              - apFallbackTitle
+          apContent:
+            paths:
+              - content
+            steps:
+              - op: htmlToMd
+                noImages: true
+            markdownFormatted: true
+          hasApContent:
+            coalesceVars:
+              - apNamedTitle
+              - apContent
+          pub:
+            paths:
+              - published
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: communityPassThrough
+          attr:
+            paths:
+              - attributedTo
+            steps:
+              - op: plainField
+                maxChars: 240
+          audience:
+            paths:
+              - audience
+            steps:
+              - op: plainField
+                maxChars: 240
+          reqUrl:
+            template: "{requestUrl}"
           attLinks:
-            paths: [ attachment ]
-            pathTypes: [ array ]
-            join: "\n"
+            paths:
+              - attachment
+            pathTypes:
+              - array
+            join: |+
+              
             each:
-              paths: [ href ]
-              steps: [ { op: resolveUrl } ]
+              paths:
+                - href
+              steps:
+                - op: resolveUrl
           attLines:
-            paths: [ attachment ]
-            pathTypes: [ array ]
-            join: "\n"
+            paths:
+              - attachment
+            pathTypes:
+              - array
+            join: |+
+              
             each:
               template: "- **Attachment**: {u}"
-              whenVars: [ u ]
+              whenVars:
+                - u
             eachVars:
-              u: { paths: [ href ], steps: [ { op: resolveUrl } ] }
-          bPlat: { template: "- **Platform**: Fediverse ActivityPub ({apType})" }
-          bAttr: { template: "- **Attributed To**: {attr}", whenVars: [ attr ] }
-          bAud: { template: "- **Audience**: {audience}", whenVars: [ audience ] }
-          bPub: { template: "- **Published**: {pub}", whenVars: [ pub ] }
-          bSrc: { template: "- **Source**: {reqUrl}", whenVars: [ reqUrl ] }
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+          bPlat:
+            template: "- **Platform**: Fediverse ActivityPub ({apType})"
+          bAttr:
+            template: "- **Attributed To**: {attr}"
+            whenVars:
+              - attr
+          bAud:
+            template: "- **Audience**: {audience}"
+            whenVars:
+              - audience
+          bPub:
+            template: "- **Published**: {pub}"
+            whenVars:
+              - pub
+          bSrc:
+            template: "- **Source**: {reqUrl}"
+            whenVars:
+              - reqUrl
           apBullets:
             steps:
               - op: joinNonEmpty
-                sep: "\n"
-                values: [ "{bPlat}", "{bAttr}", "{bAud}", "{bPub}", "{attLines}", "{bSrc}" ]
+                sep: |+
+                  
+                values:
+                  - "{bPlat}"
+                  - "{bAttr}"
+                  - "{bAud}"
+                  - "{bPub}"
+                  - "{attLines}"
+                  - "{bSrc}"
             markdownFormatted: true
         emit:
           titleTemplate: "{apTitle}"
@@ -78,65 +166,178 @@ dslV2:
           publishedTimeVar: pub
           introVar: apBullets
           bodyVar: apContent
-          linksVars: [ attLinks ]
+          linksVars:
+            - attLinks
           keepEmptyRecordFields: true
-          recordFields: { type: "{apType}", title: "{apTitle}", published: "{pub}" }
-
-    - when: { probeContains: [ "{" ] }
+          recordFields:
+            type: "{apType}"
+            title: "{apTitle}"
+            published: "{pub}"
+    - when:
+        probeContains:
+          - "{"
       extract:
         guard:
           rejectWhen:
-            - { field: error, op: exists }
+            - field: error
+              op: exists
           requireWhen:
-            - { field: user, fieldTypes: [ object ], op: exists }
-          requireVars: [ noteId, hasNoteBody ]
+            - field: user
+              fieldTypes:
+                - object
+              op: exists
+          requireVars:
+            - noteId
+            - hasNoteBody
         vars:
-          noteId: { paths: [ id ], steps: [ { op: plainField, maxChars: 40 } ] }
-          username: { paths: [ user.username ], steps: [ { op: plainField, maxChars: 80 } ] }
-          uName: { paths: [ user.name ], steps: [ { op: plainField, maxChars: 100 } ] }
-          displayName: { coalesceVars: [ uName, username ] }
-          uHost: { paths: [ user.host ], steps: [ { op: plainField, maxChars: 120 } ] }
+          noteId:
+            paths:
+              - id
+            steps:
+              - op: plainField
+                maxChars: 40
+          username:
+            paths:
+              - user.username
+            steps:
+              - op: plainField
+                maxChars: 80
+          uName:
+            paths:
+              - user.name
+            steps:
+              - op: plainField
+                maxChars: 100
+          displayName:
+            coalesceVars:
+              - uName
+              - username
+          uHost:
+            paths:
+              - user.host
+            steps:
+              - op: plainField
+                maxChars: 120
           urlHost:
             template: "{requestUrl}"
             steps:
-              - { op: regex, mode: capture, pattern: '^https?://([^/:?#]+)', group: 1 }
-              - { op: case, case: lower }
-          paramHost: { template: "{host}" }
-          effHost: { coalesceVars: [ uHost, urlHost, paramHost ] }
-          handleWithHost: { template: "@{username}@{effHost}", whenVars: [ effHost ] }
-          handleBare: { template: "@{username}" }
-          handle: { coalesceVars: [ handleWithHost, handleBare ] }
-          createdAt: { paths: [ createdAt ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: communityPassThrough } } ] }
-          vis: { paths: [ visibility ], steps: [ { op: plainField, maxChars: 32 } ] }
-          cw: { paths: [ cw ], steps: [ { op: plainField, maxChars: 200 } ] }
-          rc: { paths: [ reactionCount ], steps: [ { op: plainField, maxChars: 20 } ] }
-          reqUrl: { template: "{requestUrl}" }
-          noteText: { paths: [ text ], steps: [ { op: trim } ], markdownFormatted: true }
-          renoteRaw: { paths: [ renote.text ], steps: [ { op: trim } ], markdownFormatted: true }
+              - op: regex
+                mode: capture
+                pattern: ^https?://([^/:?#]+)
+                group: 1
+              - op: case
+                case: lower
+          paramHost:
+            template: "{host}"
+          effHost:
+            coalesceVars:
+              - uHost
+              - urlHost
+              - paramHost
+          handleWithHost:
+            template: "@{username}@{effHost}"
+            whenVars:
+              - effHost
+          handleBare:
+            template: "@{username}"
+          handle:
+            coalesceVars:
+              - handleWithHost
+              - handleBare
+          createdAt:
+            paths:
+              - createdAt
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: communityPassThrough
+          vis:
+            paths:
+              - visibility
+            steps:
+              - op: plainField
+                maxChars: 32
+          cw:
+            paths:
+              - cw
+            steps:
+              - op: plainField
+                maxChars: 200
+          rc:
+            paths:
+              - reactionCount
+            steps:
+              - op: plainField
+                maxChars: 20
+          reqUrl:
+            template: "{requestUrl}"
+          noteText:
+            paths:
+              - text
+            steps:
+              - op: trim
+            markdownFormatted: true
+          renoteRaw:
+            paths:
+              - renote.text
+            steps:
+              - op: trim
+            markdownFormatted: true
           renoteOnly:
             template: "{renoteRaw}"
-            whenVars: [ renoteRaw ]
-            steps: [ { op: when, when: { var: noteText, op: truthy }, then: "", else: "{renoteRaw}" } ]
+            whenVars:
+              - renoteRaw
+            steps:
+              - op: when
+                when:
+                  var: noteText
+                  op: truthy
+                then: ""
+                else: "{renoteRaw}"
             markdownFormatted: true
-          hasNoteBody: { coalesceVars: [ noteText, renoteOnly, cw ] }
+          hasNoteBody:
+            coalesceVars:
+              - noteText
+              - renoteOnly
+              - cw
         emit:
           titleTemplate: "{displayName} ({handle})"
           authorVar: handle
           publishedTimeVar: createdAt
           bullets:
-            - { label: Platform, template: Misskey }
-            - { label: Author, template: "{handle}" }
-            - { label: Created, template: "{createdAt}", whenVar: createdAt }
-            - { label: Visibility, template: "{vis}", whenVar: vis }
-            - { label: Content Warning, template: "{cw}", whenVar: cw }
-            - { label: Reactions, template: "{rc}", whenVar: rc }
-            - { label: Source, template: "{reqUrl}", whenVar: reqUrl }
+            - label: Platform
+              template: Misskey
+            - label: Author
+              template: "{handle}"
+            - label: Created
+              template: "{createdAt}"
+              whenVar: createdAt
+            - label: Visibility
+              template: "{vis}"
+              whenVar: vis
+            - label: Content Warning
+              template: "{cw}"
+              whenVar: cw
+            - label: Reactions
+              template: "{rc}"
+              whenVar: rc
+            - label: Source
+              template: "{reqUrl}"
+              whenVar: reqUrl
           sections:
-            - { textVar: noteText, whenVar: noteText }
-            - { heading: Renote, textVar: renoteOnly, unlessVar: noteText, whenVar: renoteOnly }
+            - textVar: noteText
+              whenVar: noteText
+            - heading: Renote
+              textVar: renoteOnly
+              unlessVar: noteText
+              whenVar: renoteOnly
           keepEmptyRecordFields: true
-          recordFields: { noteId: "{noteId}", author: "{handle}", createdAt: "{createdAt}" }
-
+          recordFields:
+            noteId: "{noteId}"
+            author: "{handle}"
+            createdAt: "{createdAt}"
 routes:
   - match:
       exactSegments: true
@@ -147,10 +348,10 @@ routes:
           minLen: 8
           maxLen: 24
     twin:
-      fetchUrl: "https://{host}/api/notes/show"
+      fetchUrl: https://{host}/api/notes/show
       method: POST
       contentType: application/json
-      requestBody: "{\"noteId\":\"{noteId}\"}"
+      requestBody: '{"noteId":"{noteId}"}'
       kind: json
       accept: application/json
       maxBytes: 1048576
@@ -185,10 +386,280 @@ routes:
       kind: json
       accept: application/activity+json
       maxBytes: 1048576
-
 htmlRoutes:
   - id: fediverse-pack
     match:
       exactSegments: false
-    uses: legacy/fediverse_pack_html
-    justification: "Multi-engine Mbin/Kbin/Pleroma/Akkoma SSR thread parser with Anubis PoW guard; twin-first."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - id="anubis_version"
+          - id="anubis_challenge"
+          - /.within.website/x/xess/
+          - making sure you're not a bot!
+          - making sure you&#39;re not a bot!
+        extraNotFoundSubstrings:
+          - forbidden
+        requireAnyProbe:
+          - page-entry-single
+          - entry--single
+          - entry__meta
+          - magazine-inline
+          - comments-tree
+          - entry-comment
+        requireVars:
+          - urlChk
+          - misskeyOk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          selectAll:
+            h1Nodes:
+              css: h1
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pMain:
+              css: main p, main article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p, article
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            commentNodes:
+              css: .entry-comment
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        h1Cands:
+          arrayPath: h1Nodes
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: text
+                op: lenLte
+                num: 220
+              - field: text
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - events
+                  - menu
+                  - navigation
+                  - wrong document context
+                  - wrong document context!
+                  - athlinks
+                  - misskey
+          limit: 1
+        cPMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 12
+        cPAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+              - field: text
+                op: lenLte
+                num: 800
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 12
+        paraSnippets:
+          arrayPaths:
+            - cPMain
+            - cPAll
+          limit: 12
+        keptComments:
+          arrayPath: commentNodes
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 8
+              - field: text
+                op: lenLte
+                num: 600
+          limit: 30
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (/sys/login|/login(?:[/?#]|$)|/signin|/signup|/sign-in|/sign-up|/404(?:[/?#.]|$)|/error(?:[/?#.]|$)|/page-not-found|/not-found|/maintenance|404\.)
+              else: ""
+        h1Best:
+          paths:
+            - h1Cands.0.text
+          trim: true
+          sliceMax: 220
+        ogTitle:
+          metaKeys:
+            - og:title
+          trim: true
+        pageTitleRaw:
+          cssText:
+            - title
+          trim: true
+        pageTitleCleaned:
+          coalesceVars:
+            - pageTitleRaw
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - events
+                - menu
+                - navigation
+                - wrong document context
+                - wrong document context!
+                - athlinks
+                - misskey
+        tFallback:
+          literal: Mbin / Kbin Thread
+        title:
+          coalesceVars:
+            - h1Best
+            - ogTitle
+            - pageTitleCleaned
+            - pageTitleRaw
+            - tFallback
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - forbidden
+        siteName:
+          metaKeys:
+            - og:site_name
+          trim: true
+        desc:
+          metaKeys:
+            - description
+          trim: true
+        srcUrl:
+          template: "{requestUrl}"
+        _isMisskey:
+          regexExtract:
+            source: probe
+            pattern: (?i)(content="misskey")
+        _hasSingleEntry:
+          regexExtract:
+            source: probe
+            pattern: (?i)(entry--single)
+        misskeyOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                all:
+                  - var: _isMisskey
+                    op: truthy
+                  - var: _hasSingleEntry
+                    op: truthy
+                    not: true
+              then: "1"
+              else: ""
+        paras:
+          paths:
+            - paraSnippets
+          each:
+            paths:
+              - text
+            trim: true
+          join: |+
+            
+
+        hasComments:
+          lenOf: keptComments
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - paras
+            - hasComments
+            - desc
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: Platform
+            template: Mbin / Kbin
+          - label: Instance
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Entry
+            textVar: paras
+            whenVar: paras
+          - heading: Comments
+            arrayPath: keptComments
+            limit: 30
+            itemVars:
+              cTxt:
+                paths:
+                  - text
+                trim: true
+                sliceMax: 600
+            requireItemVar: cTxt
+            itemTemplate: "{cTxt}"
+            listStyle: bullet
+            recordFields:
+              kind: comment
+              text: "{cTxt}"

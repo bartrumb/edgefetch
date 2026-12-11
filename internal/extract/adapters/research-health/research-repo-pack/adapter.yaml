@@ -142,22 +142,12 @@ dslV2:
             mode: replace
             pattern: ^(\d{4})/(1[0-2])/([12]\d|3[01])$
             to: ${1}-${2}-${3}
-          - op: regex
-            mode: replace
-            pattern: ^0?([1-9])/0?([1-9])/(\d{4})$
-            to: ${3}-0${1}-0${2}
-          - op: regex
-            mode: replace
-            pattern: ^0?([1-9])/([12]\d|3[01])/(\d{4})$
-            to: ${3}-0${1}-${2}
-          - op: regex
-            mode: replace
-            pattern: ^(1[0-2])/0?([1-9])/(\d{4})$
-            to: ${3}-${1}-0${2}
-          - op: regex
-            mode: replace
-            pattern: ^(1[0-2])/([12]\d|3[01])/(\d{4})$
-            to: ${3}-${1}-${2}
+          - op: formatDate
+            date:
+              layouts:
+                - mdy
+              output: isoDate
+              onInvalid: keep
           - op: regex
             mode: replace
             pattern: (?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$
@@ -1117,5 +1107,453 @@ htmlRoutes:
         - osf.io
         - www.osf.io
       exactSegments: false
-    uses: legacy/research_repo_pack_html
-    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        genericTitles:
+          - search
+          - orcid
+          - report > reporter
+          - report › reporter
+          - award details - nsf award search
+          - nsf award search
+          - semantic scholar
+          - datacite commons
+          - core
+          - ror
+          - ssrn
+        requireVars:
+          - title
+          - hasSignal
+          - wafOk
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldObj:
+              types:
+                - "*"
+              maxNodes: 8
+      collections:
+        ldCreators:
+          arrayPaths:
+            - ldObj[*].creator
+            - ldObj[*].author
+          asArray: true
+          scalarRows: true
+          limit: 32
+        ldDescArr:
+          arrayPaths:
+            - ldObj[*].description
+          scalarRows: true
+          limit: 16
+      vars:
+        repoName:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              ignoreCase: true
+              pattern: (zenodo\.org|datadryad\.org|osf\.io|figshare\.com)
+              group: 1
+            - op: lookup
+              ignoreCase: true
+              map:
+                zenodo.org: Zenodo
+                datadryad.org: Dryad
+                osf.io: OSF
+                figshare.com: Figshare
+              default: Research Repository
+        titleMeta:
+          metaKeys:
+            - citation_title
+            - og:title
+          trim: true
+          sliceMax: 280
+        titleH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 280
+        title:
+          coalesceVars:
+            - titleMeta
+            - titleH1
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - orcid
+                  - report > reporter
+                  - report › reporter
+                  - award details - nsf award search
+                  - nsf award search
+                  - semantic scholar
+                  - datacite commons
+                  - core
+                  - ror
+                  - ssrn
+              else: ""
+        authorsMetaLines:
+          allMetaKey: citation_author
+          limit: 16
+          join: |+
+            
+        authorsLdLines:
+          paths:
+            - ldCreators
+          each:
+            paths:
+              - _value
+              - name
+            fallbackTemplate: "{givenName} {familyName}"
+            trim: true
+            sliceMax: 100
+          dedupe:
+            ignoreCase: true
+          limit: 16
+          join: |+
+            
+        authorsLines:
+          coalesceVars:
+            - authorsMetaLines
+            - authorsLdLines
+        authors:
+          coalesceVars:
+            - authorsLines
+          steps:
+            - op: replaceLiteral
+              from: |+
+                
+              to: ", "
+        pubDateMeta:
+          metaKeys:
+            - citation_publication_date
+            - citation_date
+          trim: true
+          sliceMax: 48
+        pubDateLd:
+          paths:
+            - ldObj[*].datePublished
+          trim: true
+          sliceMax: 48
+        pubDate:
+          coalesceVars:
+            - pubDateMeta
+            - pubDateLd
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d)/
+              to: $1-0$2-
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})[-/](\d{2})/(\d)(?:$|\D.*)
+              to: $1-$2-0$3
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d{2})/(\d{2})(?:$|\D.*)
+              to: $1-$2-$3
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+                  - mdy
+                output: isoDate
+                onInvalid: keep
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2}-\d{2}).+$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-\d{2})(?:$|[^-\d].*)$
+              to: $1
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})(?:$|[^-/\d].*)$
+              to: $1
+        doiMeta:
+          metaKeys:
+            - citation_doi
+            - dc.identifier
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doiLd1:
+          paths:
+            - ldObj[*].identifier
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doiLd2:
+          paths:
+            - ldObj[*].identifier.value
+            - ldObj[*].identifier.url
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doiLd3:
+          paths:
+            - ldObj[*].@id
+            - ldObj[*].url
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^10\.\d{4,9}/\S+$
+              else: ""
+        doi:
+          coalesceVars:
+            - doiMeta
+            - doiLd1
+            - doiLd2
+            - doiLd3
+        descMeta:
+          metaKeys:
+            - og:description
+            - description
+          trim: true
+          sliceMax: 3500
+        descLdScalar:
+          paths:
+            - ldObj[*].description
+          pathTypes:
+            - string
+            - number
+            - bool
+          trim: true
+          sliceMax: 3500
+        descLdArr:
+          paths:
+            - ldDescArr
+          each:
+            paths:
+              - _value
+            trim: true
+          join: " "
+          sliceMax: 3500
+        descDom1:
+          cssText:
+            - "#description"
+          trim: true
+          minLen: 25
+          sliceMax: 3500
+        descDom2:
+          cssText:
+            - .abstract
+          trim: true
+          minLen: 25
+          sliceMax: 3500
+        descDom3:
+          cssText:
+            - section p
+          trim: true
+          minLen: 25
+          sliceMax: 3500
+        descDom4:
+          cssText:
+            - main p
+          trim: true
+          minLen: 25
+          sliceMax: 3500
+        desc:
+          coalesceVars:
+            - descMeta
+            - descLdScalar
+            - descLdArr
+            - descDom1
+            - descDom2
+            - descDom3
+            - descDom4
+        shortDesc:
+          coalesceVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 260
+        hasSignal:
+          coalesceVars:
+            - authors
+            - doi
+            - desc
+        _awsWaf:
+          regexExtract:
+            source: probe
+            pattern: (?i)(x-amzn-waf|awswaf)
+        _hasLdOrCite:
+          regexExtract:
+            source: probe
+            pattern: (?i)(application/ld\+json|citation_title|<article|<main)
+        wafOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                all:
+                  - var: _awsWaf
+                    op: truthy
+                  - var: _hasLdOrCite
+                    op: truthy
+                    not: true
+              then: "1"
+              else: ""
+        pageUrl:
+          template: "{requestUrl}"
+        doiUrl:
+          template: https://doi.org/{doi}
+          whenVars:
+            - doi
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: shortDesc
+        authorVar: authors
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Repository
+            template: "{repoName}"
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: DOI
+            template: "`{doi}`"
+            whenVar: doi
+        sections:
+          - heading: Description
+            textVar: desc
+            whenVar: desc
+        linksVars:
+          - pageUrl
+          - doiUrl
+        recordFields:
+          source: research-repo-pack
+          repository: "{repoName}"
+          title: "{title}"
+          url: "{requestUrl}"
+          doi: "{doi}"
+          publishedDate: "{pubDate}"
+          authors: "{authorsLines}"
+        recordTypes:
+          authors:
+            type: array
+            sep: |+
+              
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

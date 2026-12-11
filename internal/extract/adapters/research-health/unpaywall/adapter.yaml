@@ -1167,5 +1167,127 @@ htmlRoutes:
         - unpaywall.org
         - www.unpaywall.org
       exactSegments: false
-    uses: legacy/unpaywall_html
-    justification: "Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - anubis_version
+          - anubis_challenge
+          - making sure you're not a bot!
+          - vercel security checkpoint
+          - we're verifying your browser
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - this website is under heavy load (queue full)
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        requireVars:
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          selectAll:
+            pNodes:
+              css: main p, article p, p
+              maxItems: 8
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      collections:
+        keptParas:
+          arrayPath: pNodes
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 25
+      vars:
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - "401"
+                - "403"
+                - "429"
+                - forbidden
+                - under heavy load
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          trim: true
+          sliceMax: 600
+        paras:
+          paths:
+            - keptParas
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 600
+          join: |+
+            
+
+        hasContent:
+          coalesceVars:
+            - desc
+            - paras
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - textVar: paras
+            whenVar: paras
+        linksVars:
+          - pageUrl
+        recordFields:
+          source: unpaywall
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitTruncated: true

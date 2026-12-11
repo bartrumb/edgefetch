@@ -1,0 +1,34 @@
+{
+  "adapterId": "core-ac",
+  "mode": "html",
+  "inputUrl": "https://core.ac.uk/works/11689643",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Distributed Solar Microgrid Control - CORE</title><meta name=\"citation_title\" content=\"Distributed Solar Microgrid Control Under Stochastic Load\"><meta name=\"citation_author\" content=\"Elena Vance\"><meta name=\"citation_publication_date\" content=\"2023-05-12\"><meta name=\"citation_doi\" content=\"10.1016/j.solener.2023.05.001\"><meta name=\"citation_journal_title\" content=\"Solar Energy\"><meta name=\"citation_abstract\" content=\"We present a decentralized droop-control architecture stabilizing islanded solar microgrids under rapid cloud-transient irradiance shifts.\"></head><body><main><h1>Distributed Solar Microgrid Control Under Stochastic Load</h1></main></body></html>",
+  "expectTitleIncludes": "Distributed Solar Microgrid Control",
+  "expectMarkdownIncludes": [
+    "Elena Vance",
+    "10.1016/j.solener.2023.05.001",
+    "Solar Energy"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on core.ac.uk.</noscript></body></html>"
+    }
+  ]
+}

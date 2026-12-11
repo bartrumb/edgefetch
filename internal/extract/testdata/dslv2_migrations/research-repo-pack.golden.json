@@ -149,6 +149,58 @@
     }
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Climate Observation Corpus",
+      "description": "Harmonized surface temperature and atmospheric pressure time series from global reference stations.",
+      "author": "Doe, Jane, Patel, Ravi",
+      "publishedTime": "2025-01-10",
+      "markdown": "# Open Climate Observation Corpus\n\n- **Repository**: Zenodo\n- **Authors**: Doe, Jane, Patel, Ravi\n- **Published**: 2025-01-10\n- **DOI**: `10.5281/zenodo.24485086`\n\n## Description\n\nHarmonized surface temperature and atmospheric pressure time series from global reference stations.",
+      "links": [
+        "https://zenodo.org/records/24485086",
+        "https://doi.org/10.5281/zenodo.24485086"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Doe, Jane",
+            "Patel, Ravi"
+          ],
+          "doi": "10.5281/zenodo.24485086",
+          "publishedDate": "2025-01-10",
+          "repository": "Zenodo",
+          "source": "research-repo-pack",
+          "title": "Open Climate Observation Corpus",
+          "url": "https://zenodo.org/records/24485086"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "osf-fallback-url.json",
     "case": "positive",
     "ok": true,

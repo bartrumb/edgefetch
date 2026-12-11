@@ -4,8 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
-	"math"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -18,160 +17,29 @@ const (
 	wave3TradeMaxOFACRecords = 25
 )
 
-var (
-	wave3TradeRxFDAField = newLazyRegexp(`(?i)(Import\s+Alert\s*#\s*:?|(?:Published\s+Date|Type|Import\s+Alert\s+Name|Reason\s+for\s+Alert)\s*:)\s*`)
-)
-
-var wave3TradeTitleOpts = waveNegativeTitleOpts{
-	ExtraNotFoundWordTokens: []string{
-		"406", "forbidden", "ruling not found",
-	},
-	ExtraErrorPrefixes: []string{"invalid key"},
-	ExtraGenericTitles: []string{
-		"search", "menu", "navigation", "harmonized tariff schedule",
-		"customs rulings online search system (cross)", "usa trade online",
-	},
-}
-
-var wave3TradeNegShellOpts = waveNegativeShellOpts{
-	URL: waveNegativeURLOpts{
-		RejectPageNotFound: true,
-		RejectError1:       true,
-		RejectErrorAspx:    true,
-		RejectLoginPaths:   true,
-		ExtraURLSubstrings: []string{"missing_key.html"},
-	},
-	Title:                 wave3TradeTitleOpts,
-	CheckOGURL404:         true,
-	SPAShellMaxBytes:      0,
-	UseRootDivRegex:       true,
-	IncludeMainContentDiv: true,
-	ExtraSPAShellMarkers:  []string{"<hts-root></hts-root>"},
-	FullScanRichBodyMaxB:  -1,
-	HardBodyMarkers: []string{
-		"just a moment...", "error from cloudfront",
-		"the request could not be satisfied", "the requested url was rejected",
-		"your support id is", "var dd=", "var dd =", "dd={'rt'",
-		"geo.captcha-delivery.com", "captcha-delivery.com",
-		"please enable js and disable any ad blocker", "missing_key.html",
-		"security parameters are missing", "missing subscription key",
-		"invalid subscription key", "scheduled maintenance",
-		"down for maintenance", "temporarily unavailable",
-	},
-}
-
 var wave3TradeFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3TradeMaxRecords}
 
-func wave3TradeExtractScreeningPortalHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	isOFAC := mode == "ofac_html"
-	maxScanLinks := 24
-	maxBullets := 8
-	sectionHeading := "## Screening Resources"
-	source := "trade-gov-csl"
-	if isOFAC {
-		maxScanLinks = 25
-		maxBullets = 12
-		sectionHeading = "## Sanctions Actions & Programs"
-		source = "ofac-sdn"
-	}
-
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	desc := wave3TradeExtractMetaDesc(rawHTML)
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-	paras := wave3TradeExtractParagraphs(doc, 10)
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3TradeAddLink(&links, seen, baseURL, baseURL)
-	var bullets []string
-	for _, lk := range wave3TradeExtractLinksFromHTML(rawHTML, baseURL, maxScanLinks) {
-		lu := strings.ToLower(lk.URL)
-		match := false
-		if isOFAC {
-			match = strings.Contains(lu, "/recent-actions/") || strings.Contains(lu, "/sanctions-programs")
-		} else {
-			match = strings.Contains(lu, "consolidated") || strings.Contains(lu, "csl") ||
-				strings.HasSuffix(lu, ".csv") || strings.HasSuffix(lu, ".tsv") || strings.HasSuffix(lu, ".json")
-		}
-		if match {
-			wave3TradeAddLink(&links, seen, lk.URL, baseURL)
-			if len(bullets) < maxBullets {
-				bullets = append(bullets, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(lk.Text), lk.URL))
-			}
-		}
-	}
-
-	if desc == "" && tableMD == "" && len(paras) == 0 && len(bullets) == 0 {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, sectionHeading+"\n\n"+strings.Join(bullets, "\n"))
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records: []map[string]any{{
-			"source": source,
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave3TradeIntPtr(1),
-		Returned:  wave3TradeIntPtr(1),
-		Truncated: wave3TradeBoolPtr(false),
-	}
+// wave3TradeDSLV2HTMLModes maps every Category J Trade, Tariffs & Sanctions HTML mode migrated to its adapter's
+// `mode: dsl_v2` htmlRoute (DSL v2 batch 43).
+var wave3TradeDSLV2HTMLModes = map[string]string{
+	"usitc_hts_html":               "usitc-hts",
+	"cbp_cross_html":               "cbp-cross-rulings",
+	"census_foreign_trade_html":    "census-foreign-trade",
+	"ustr_301_html":                "ustr-301",
+	"trade_gov_csl_html":           "trade-gov-csl",
+	"ofac_html":                    "ofac-sdn",
+	"bis_entity_list_html":         "bis-entity-list",
+	"import_alerts_fda_aphis_html": "import-alerts-aphis-fda",
 }
 
-// registerBuiltinHTMLModesWave3Trade registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3Trade() {
-	for _, mode := range []string{
-		"usitc_hts_html",
-		"cbp_cross_html",
-		"census_foreign_trade_html",
-		"ustr_301_html",
-		"trade_gov_csl_html",
-		"ofac_html",
-		"bis_entity_list_html",
-		"import_alerts_fda_aphis_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3TradeRunHTML(m, rawHTML, baseURL, extractorID)
-		})
-	}
+	registerDSLV2DispatchHTMLModes(wave3TradeDSLV2HTMLModes)
 }
 
 // IsWave3TradeHTMLMode reports whether mode is one of the 8 Category J Trade, Tariffs & Sanctions HTML extractors (#271-#278).
 func IsWave3TradeHTMLMode(mode string) bool {
-	switch mode {
-	case "usitc_hts_html",
-		"cbp_cross_html",
-		"census_foreign_trade_html",
-		"ustr_301_html",
-		"trade_gov_csl_html",
-		"ofac_html",
-		"bis_entity_list_html",
-		"import_alerts_fda_aphis_html":
-		return true
-	default:
-		return false
-	}
+	_, ok := wave3TradeDSLV2HTMLModes[mode]
+	return ok
 }
 
 // IsWave3TradeJSONMode reports whether mode is handled by Category J JSON formatters (#271, #272, #275).
@@ -214,9 +82,10 @@ func wave3TradeDefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3TradeRunHTML executes a Category J HTML extractor and returns DeclarativePostFetchResult.
+// Wave3TradeRunHTML executes a Category J HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3TradeRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !IsWave3TradeHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+	adapterID, ok := wave3TradeDSLV2HTMLModes[mode]
+	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
 	if len(rawHTML) > wave3TradeMaxHTMLBytes {
@@ -226,45 +95,26 @@ func Wave3TradeRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativeP
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	urlLower := asciiLowerExtractString(baseURL)
-
-	// Cheap byte prefilter BEFORE common negative-shell checks or DOM parsing.
-	if !wave3TradeMatchesModePrefilter(mode, probeLower, urlLower) {
-		return nil
-	}
-	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, baseURL, &wave3TradeNegShellOpts) {
+	trimmedBase := strings.TrimSpace(baseURL)
+	u, err := url.Parse(trimmedBase)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
 	}
 	if extractorID == "" {
-		extractorID = wave3TradeDefaultExtractorID(mode)
+		extractorID = adapterID
 	}
-
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "usitc_hts_html":
-		res = wave3TradeExtractUSITCHTSHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "cbp_cross_html":
-		res = wave3TradeExtractCBPCrossHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "census_foreign_trade_html":
-		res = wave3TradeExtractCensusForeignTradeHTML(rawHTML, baseURL, extractorID)
-	case "ustr_301_html":
-		res = wave3TradeExtractUSTR301HTML(rawHTML, baseURL, extractorID)
-	case "trade_gov_csl_html", "ofac_html":
-		res = wave3TradeExtractScreeningPortalHTML(mode, rawHTML, baseURL, extractorID)
-	case "bis_entity_list_html":
-		res = wave3TradeExtractBISEntityListHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "import_alerts_fda_aphis_html":
-		res = wave3TradeExtractImportAlertsHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
+	routeIdx := 0
+	if mode == "import_alerts_fda_aphis_html" {
+		h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+		if h == "aphis.usda.gov" || strings.HasSuffix(h, ".aphis.usda.gov") {
+			routeIdx = 1
+		}
 	}
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
+	out := dispatchLegacyHTMLModeToDSLV2Route(adapterID, routeIdx, rawHTML, trimmedBase, nil, extractorID)
+	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
 	}
-	return wave3TradeFinalizePostFetch(res)
+	return sanitizePostFetchResultDeclHTML(out)
 }
 
 // RunWave3TradeHTMLMode executes a Category J HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
@@ -356,109 +206,8 @@ func FormatWave3TradeTextMode(mode, rawBody string, params map[string]string, or
 	return string(encoded), true
 }
 
-// ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
-
-func wave3TradeMatchesModePrefilter(mode, probeLower, urlLower string) bool {
-	switch mode {
-	case "usitc_hts_html":
-		return strings.Contains(urlLower, "hts.usitc.gov") ||
-			strings.Contains(probeLower, "hts.usitc.gov") ||
-			strings.Contains(probeLower, "harmonized tariff schedule") ||
-			strings.Contains(probeLower, "hts-root")
-	case "cbp_cross_html":
-		return strings.Contains(urlLower, "rulings.cbp.gov") ||
-			strings.Contains(probeLower, "rulings.cbp.gov") ||
-			strings.Contains(probeLower, "customs rulings online search system") ||
-			strings.Contains(probeLower, "rulingnumber")
-	case "census_foreign_trade_html":
-		return strings.Contains(urlLower, "usatradeonline.census.gov") ||
-			strings.Contains(urlLower, "usatrade.census.gov") ||
-			strings.Contains(probeLower, "usa trade online") ||
-			strings.Contains(probeLower, "usatradeonline")
-	case "ustr_301_html":
-		return strings.Contains(urlLower, "ustr.gov") ||
-			strings.Contains(probeLower, "ustr.gov") ||
-			strings.Contains(probeLower, "united states trade representative") ||
-			strings.Contains(probeLower, "section 301")
-	case "trade_gov_csl_html":
-		return strings.Contains(urlLower, "trade.gov") ||
-			strings.Contains(probeLower, "trade.gov") ||
-			strings.Contains(probeLower, "consolidated screening list") ||
-			strings.Contains(probeLower, "international trade administration")
-	case "ofac_html":
-		return strings.Contains(urlLower, "ofac.treasury.gov") ||
-			strings.Contains(probeLower, "ofac.treasury.gov") ||
-			strings.Contains(probeLower, "office of foreign assets control") ||
-			strings.Contains(probeLower, "sanctions-programs")
-	case "bis_entity_list_html":
-		return strings.Contains(urlLower, "bis.gov") ||
-			strings.Contains(probeLower, "bis.gov") ||
-			strings.Contains(probeLower, "bureau of industry and security") ||
-			strings.Contains(probeLower, "export administration regulations")
-	case "import_alerts_fda_aphis_html":
-		return strings.Contains(urlLower, "accessdata.fda.gov") ||
-			strings.Contains(urlLower, "aphis.usda.gov") ||
-			strings.Contains(probeLower, "import alert") ||
-			strings.Contains(probeLower, "cms_ia") ||
-			strings.Contains(probeLower, "aphis.usda.gov") ||
-			strings.Contains(probeLower, "animal and plant health inspection service")
-	default:
-		return false
-	}
-}
-
 func wave3TradeIntPtr(n int) *int    { return &n }
 func wave3TradeBoolPtr(b bool) *bool { return &b }
-
-func wave3TradeFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return nil
-	}
-	if len(res.Records) > wave3TradeMaxRecords {
-		if res.Total == nil {
-			res.Total = wave3TradeIntPtr(len(res.Records))
-		}
-		res.Records = res.Records[:wave3TradeMaxRecords]
-		res.Returned = wave3TradeIntPtr(len(res.Records))
-		res.Truncated = wave3TradeBoolPtr(true)
-		if res.NextCursor == "" {
-			res.NextCursor = strconv.Itoa(len(res.Records))
-		}
-	}
-	return res
-}
-
-func wave3TradeStringVal(v any) string {
-	switch tv := v.(type) {
-	case string:
-		return strings.TrimSpace(tv)
-	case json.Number:
-		return tv.String()
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return ""
-		}
-		if tv == math.Trunc(tv) {
-			return strconv.FormatInt(int64(tv), 10)
-		}
-		return strconv.FormatFloat(tv, 'f', -1, 64)
-	case int:
-		return strconv.Itoa(tv)
-	case int64:
-		return strconv.FormatInt(tv, 10)
-	case bool:
-		if tv {
-			return "true"
-		}
-		return "false"
-	default:
-		return ""
-	}
-}
-
-func wave3TradePlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3TradeStringVal(v), maxLen)
-}
 
 func wave3TradeFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
@@ -486,285 +235,6 @@ func wave3TradeNormalizeDate(raw string) string {
 	}
 	return s
 }
-
-func wave3TradeAddLink(links *[]string, seen map[string]bool, raw, base string) {
-	u := SanitizeSchemaHTTPSURL(raw, base)
-	if u != "" && !seen[u] {
-		seen[u] = true
-		*links = append(*links, u)
-	}
-}
-
-func wave3TradeExtractMetaDesc(rawHTML string) string {
-	return wave3TradeFirstNonEmpty(
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 600),
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 600),
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "dc.description"), 600),
-	)
-}
-
-func wave3TradeFragToMD(frag, baseURL string) string {
-	if strings.TrimSpace(frag) == "" {
-		return ""
-	}
-	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         false,
-		IncludeImages:           false,
-		IsFragment:              true,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	return strings.TrimSpace(doc.Markdown)
-}
-
-func wave3TradeExtractParagraphs(doc *HTMLDoc, maxParas int) []string {
-	if doc == nil {
-		return nil
-	}
-	var paras []string
-	seen := make(map[string]bool)
-	for _, sel := range []string{"main p, article p, .field--name-body p", "p"} {
-		for _, p := range doc.Select(sel, maxParas*2) {
-			txt := SanitizeSchemaPlainField(waveCommonCleanText(p.Text()), 800)
-			if len(txt) < 20 || seen[txt] {
-				continue
-			}
-			seen[txt] = true
-			paras = append(paras, txt)
-			if len(paras) >= maxParas {
-				return paras
-			}
-		}
-		if len(paras) > 0 {
-			break
-		}
-	}
-	return paras
-}
-
-func wave3TradeExtractLinksFromHTML(rawHTML, baseURL string, maxLinks int) []struct{ Text, URL string } {
-	anchors := waveCommonExtractAnchors(rawHTML, maxLinks*4)
-	out := make([]struct{ Text, URL string }, 0, maxLinks)
-	seen := make(map[string]bool)
-	for _, a := range anchors {
-		if len(out) >= maxLinks {
-			break
-		}
-		href := stdhtml.UnescapeString(strings.TrimSpace(a[0]))
-		if href == "" || strings.HasPrefix(strings.ToLower(href), "javascript:") {
-			continue
-		}
-		u := SanitizeSchemaHTTPSURL(href, baseURL)
-		if u == "" || seen[u] {
-			continue
-		}
-		txt := SanitizeSchemaPlainField(waveCommonCleanText(a[1]), 140)
-		if txt == "" {
-			continue
-		}
-		seen[u] = true
-		out = append(out, struct{ Text, URL string }{Text: txt, URL: u})
-	}
-	return out
-}
-
-// ── #271 USITC HTS HTML (JSON: usitc-hts dslV2) ───────────────────────────────────────────────────────────
-
-func wave3TradeExtractUSITCHTSHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	tableMD, tableRows := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-	paras := wave3TradeExtractParagraphs(doc, 8)
-	if tableMD == "" && len(paras) == 0 {
-		return nil
-	}
-	title := wave3TradeFirstNonEmpty(waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false), "USITC Harmonized Tariff Schedule")
-	if waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if tableMD != "" {
-		blocks = append(blocks, "## Tariff Schedule\n\n"+tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	rec := map[string]any{
-		"source": "usitc-hts",
-		"title":  title,
-		"url":    baseURL,
-	}
-	if len(tableRows) > 0 {
-		rec["rowCount"] = len(tableRows)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: wave3TradeExtractMetaDesc(rawHTML),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave3TradeIntPtr(1),
-		Returned:    wave3TradeIntPtr(1),
-		Truncated:   wave3TradeBoolPtr(false),
-	}
-}
-
-// ── #272 CBP CROSS Rulings HTML (JSON: cbp-cross-rulings dslV2) ─────────────────────────────────
-
-func wave3TradeExtractCBPCrossHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-	paras := wave3TradeExtractParagraphs(doc, 8)
-	if tableMD == "" && len(paras) == 0 {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: wave3TradeExtractMetaDesc(rawHTML),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records: []map[string]any{{
-			"source": "cbp-cross-rulings",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave3TradeIntPtr(1),
-		Returned:  wave3TradeIntPtr(1),
-		Truncated: wave3TradeBoolPtr(false),
-	}
-}
-
-// ── #273 Census Foreign Trade (USA Trade Online) HTML ────────────────────────────────────────────
-
-func wave3TradeExtractCensusForeignTradeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	desc := wave3TradeExtractMetaDesc(rawHTML)
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-	paras := wave3TradeExtractParagraphs(doc, 8)
-	if desc == "" && tableMD == "" && len(paras) == 0 {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records: []map[string]any{{
-			"source": "census-foreign-trade",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave3TradeIntPtr(1),
-		Returned:  wave3TradeIntPtr(1),
-		Truncated: wave3TradeBoolPtr(false),
-	}
-}
-
-// ── #274 USTR Section 301 HTML & RSS ─────────────────────────────────────────────────────────────
-
-func wave3TradeExtractUSTR301HTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false)
-	if title == "" {
-		// USTR Drupal sometimes puts the page title in <span id="pageTitle">
-		if spanInner, ok := findElementInnerLinearDeclHTML(rawHTML, "span", func(attrStr string) bool {
-			idVal, okID := getAttrValueLinearDeclHTML(attrStr, "id")
-			return okID && strings.EqualFold(strings.TrimSpace(idVal), "pageTitle")
-		}, 0); ok {
-			title = SanitizeSchemaPlainField(waveCommonCleanText(spanInner), 240)
-		}
-	}
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	desc := wave3TradeExtractMetaDesc(rawHTML)
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-
-	bodyFrag := ""
-	if inner, ok := findElementInnerLinearDeclHTML(rawHTML, "div", func(attrStr string) bool {
-		cls, okC := getAttrValueLinearDeclHTML(attrStr, "class")
-		return okC && strings.Contains(strings.ToLower(cls), "field--name-body")
-	}, 0); ok {
-		bodyFrag = inner
-	} else if mainInner, okM := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); okM {
-		bodyFrag = mainInner
-	}
-	bodyMD := wave3TradeFragToMD(bodyFrag, baseURL)
-	paras := wave3TradeExtractParagraphs(doc, 10)
-	if desc == "" && tableMD == "" && bodyMD == "" && len(paras) == 0 {
-		return nil
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	wave3TradeAddLink(&links, seenLinks, baseURL, baseURL)
-	for _, lk := range wave3TradeExtractLinksFromHTML(rawHTML, baseURL, 20) {
-		if strings.Contains(strings.ToLower(lk.URL), "section-301") ||
-			strings.Contains(strings.ToLower(lk.URL), "tariff") ||
-			strings.Contains(strings.ToLower(lk.URL), ".pdf") {
-			wave3TradeAddLink(&links, seenLinks, lk.URL, baseURL)
-		}
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, "## Section 301 Actions\n\n"+tableMD)
-	}
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	} else if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records: []map[string]any{{
-			"source": "ustr-301",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave3TradeIntPtr(1),
-		Returned:  wave3TradeIntPtr(1),
-		Truncated: wave3TradeBoolPtr(false),
-	}
-}
-
-// ── #276 OFAC SDN Bounded Streaming XML & HTML ───────────────────────────────────────────────────
 
 func indexOFACSDNOpenGo(s string) int {
 	const needle = "<sdnentry"
@@ -1016,242 +486,4 @@ func wave3TradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedD
 		doc.NextCursor = strconv.Itoa(len(recs))
 	}
 	return doc, true
-}
-
-// ── #277 BIS Entity List / EAR HTML ──────────────────────────────────────────────────────────────
-
-func wave3TradeExtractBISEntityListHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	desc := wave3TradeExtractMetaDesc(rawHTML)
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-
-	mainFrag := ""
-	if inner, ok := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); ok {
-		mainFrag = inner
-	} else if inner, ok := findElementInnerLinearDeclHTML(rawHTML, "article", nil, 0); ok {
-		mainFrag = inner
-	}
-	mainMD := wave3TradeFragToMD(mainFrag, baseURL)
-	paras := wave3TradeExtractParagraphs(doc, 10)
-
-	// Next.js __NEXT_DATA__ supplemental metadata if DOM paragraphs are light
-	nextSummary := ""
-	if parsed := waveCommonExtractNextDataObj(rawHTML); parsed != nil {
-		{
-			if root := mapFieldMap(parsed, "props", "pageProps"); root != nil {
-				for _, k := range []string{"summary", "description", "body", "subtitle"} {
-					if v := wave3TradePlain(root[k], 600); v != "" {
-						nextSummary = v
-						break
-					}
-				}
-			}
-		}
-	}
-
-	if desc == "" && tableMD == "" && mainMD == "" && len(paras) == 0 && nextSummary == "" {
-		return nil
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3TradeAddLink(&links, seen, baseURL, baseURL)
-	for _, lk := range wave3TradeExtractLinksFromHTML(rawHTML, baseURL, 24) {
-		lu := strings.ToLower(lk.URL)
-		if strings.Contains(lu, "/regulations/") || strings.Contains(lu, "744") || strings.Contains(lu, "csl-search") {
-			wave3TradeAddLink(&links, seen, lk.URL, baseURL)
-		}
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if nextSummary != "" && nextSummary != desc {
-		blocks = append(blocks, nextSummary)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if mainMD != "" {
-		blocks = append(blocks, mainMD)
-	} else if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records: []map[string]any{{
-			"source": "bis-entity-list",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave3TradeIntPtr(1),
-		Returned:  wave3TradeIntPtr(1),
-		Truncated: wave3TradeBoolPtr(false),
-	}
-}
-
-func mapFieldMap(v any, keys ...string) map[string]any {
-	cur := v
-	for _, k := range keys {
-		m, ok := cur.(map[string]any)
-		if !ok {
-			return nil
-		}
-		cur = m[k]
-	}
-	m, _ := cur.(map[string]any)
-	return m
-}
-
-// ── #278 FDA Import Alerts & USDA APHIS HTML ─────────────────────────────────────────────────────
-
-func wave3TradeExtractImportAlertsHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3TradeTitleOpts, false, false)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3TradeTitleOpts) {
-		return nil
-	}
-	desc := wave3TradeExtractMetaDesc(rawHTML)
-	tableMD, tableRows := waveCommonExtractTableBlock(doc, "table", wave3TradeMaxRecords, false)
-	paras := wave3TradeExtractParagraphs(doc, 10)
-
-	isFDA := strings.Contains(urlLower, "accessdata.fda.gov") || strings.Contains(probeLower, "cms_ia") || strings.Contains(probeLower, "import alert #")
-	var bullets []string
-	var pubDate string
-	var alertNum, alertType, alertName string
-
-	if isFDA {
-		// Parse FDA structured labels ("Import Alert #", "Published Date:", "Type:", "Import Alert Name:", "Reason for Alert:")
-		fullText := waveCommonCleanText(doc.Text("body"))
-		if fullText == "" {
-			fullText = waveCommonCleanText(rawHTML)
-		}
-		locs := wave3TradeRxFDAField.FindAllStringSubmatchIndex(fullText, 10)
-		for i, loc := range locs {
-			if len(loc) < 4 {
-				continue
-			}
-			label := strings.TrimSpace(fullText[loc[2]:loc[3]])
-			valStart := loc[1]
-			valEnd := len(fullText)
-			if i+1 < len(locs) {
-				valEnd = locs[i+1][0]
-			}
-			if valEnd-valStart > 500 {
-				valEnd = valStart + 500
-			}
-			val := SanitizeSchemaPlainField(fullText[valStart:valEnd], 400)
-			if val == "" {
-				continue
-			}
-			lowLabel := strings.ToLower(label)
-			switch {
-			case strings.Contains(lowLabel, "import alert #"):
-				alertNum = val
-				bullets = append(bullets, "- **Import Alert #**: `"+val+"`")
-			case strings.Contains(lowLabel, "published date"):
-				pubDate = wave3TradeNormalizeDate(val)
-				bullets = append(bullets, "- **Published Date**: "+pubDate)
-			case lowLabel == "type":
-				alertType = val
-				bullets = append(bullets, "- **Type**: "+val)
-			case strings.Contains(lowLabel, "import alert name"):
-				alertName = val
-				bullets = append(bullets, "- **Import Alert Name**: "+val)
-			case strings.Contains(lowLabel, "reason for alert"):
-				bullets = append(bullets, "- **Reason for Alert**: "+val)
-			}
-		}
-	} else {
-		// APHIS Article JSON-LD metadata
-		for _, ld := range extractJSONLDObjectsDeclHTML(rawHTML, 12) {
-			if pubDate == "" {
-				pubDate = wave3TradeNormalizeDate(wave3TradePlain(ld["datePublished"], 48))
-			}
-			if desc == "" {
-				desc = wave3TradePlain(ld["description"], 600)
-			}
-		}
-		if pubDate != "" {
-			bullets = append(bullets, "- **Published Date**: "+pubDate)
-		}
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3TradeAddLink(&links, seen, baseURL, baseURL)
-	var itemBullets []string
-	for _, lk := range wave3TradeExtractLinksFromHTML(rawHTML, baseURL, 25) {
-		lu := strings.ToLower(lk.URL)
-		if strings.Contains(lu, "importalert_") || strings.Contains(lu, "import") || strings.Contains(lu, "manual") {
-			wave3TradeAddLink(&links, seen, lk.URL, baseURL)
-			if len(itemBullets) < 12 && tableMD == "" {
-				itemBullets = append(itemBullets, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(lk.Text), lk.URL))
-			}
-		}
-	}
-
-	if desc == "" && tableMD == "" && len(paras) == 0 && len(bullets) == 0 && len(itemBullets) == 0 {
-		return nil
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	} else if len(itemBullets) > 0 {
-		blocks = append(blocks, "## Import Resources\n\n"+strings.Join(itemBullets, "\n"))
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-
-	rec := map[string]any{
-		"source": "import-alerts-aphis-fda",
-		"title":  title,
-		"url":    baseURL,
-	}
-	if alertNum != "" {
-		rec["alertNumber"] = alertNum
-	}
-	if alertType != "" {
-		rec["alertType"] = alertType
-	}
-	if alertName != "" {
-		rec["alertName"] = alertName
-	}
-	if pubDate != "" {
-		rec["publishedDate"] = pubDate
-	}
-	if len(tableRows) > 0 {
-		rec["rowCount"] = len(tableRows)
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   desc,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave3TradeIntPtr(1),
-		Returned:      wave3TradeIntPtr(1),
-		Truncated:     wave3TradeBoolPtr(false),
-	}
 }

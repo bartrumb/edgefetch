@@ -61,6 +61,60 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attention Is All You Need",
+      "description": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder.",
+      "author": "Vaswani, Ashish, Shazeer, Noam",
+      "publishedTime": "2017-06-12",
+      "markdown": "# Attention Is All You Need\n\n- **Authors**: Vaswani, Ashish, Shazeer, Noam\n- **Venue / Journal**: Advances in Neural Information Processing Systems\n- **Published**: 2017-06-12\n- **DOI**: `10.48550/arXiv.1706.03762`\n- **PDF**: https://arxiv.org/pdf/1706.03762.pdf\n\n## Abstract\n\nThe dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder.",
+      "links": [
+        "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract",
+        "https://arxiv.org/pdf/1706.03762.pdf",
+        "https://doi.org/10.48550/arXiv.1706.03762"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Vaswani, Ashish",
+            "Shazeer, Noam"
+          ],
+          "doi": "10.48550/arXiv.1706.03762",
+          "pdfUrl": "https://arxiv.org/pdf/1706.03762.pdf",
+          "publishedDate": "2017-06-12",
+          "source": "nasa-ads",
+          "title": "Attention Is All You Need",
+          "url": "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract",
+          "venue": "Advances in Neural Information Processing Systems"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "search-multi.json",
     "case": "positive",
     "ok": true,

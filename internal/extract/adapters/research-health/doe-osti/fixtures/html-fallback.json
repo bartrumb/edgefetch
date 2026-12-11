@@ -1,0 +1,34 @@
+{
+  "adapterId": "doe-osti",
+  "mode": "html",
+  "inputUrl": "https://www.osti.gov/biblio/1800000",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Quantum Melting of a Two-Dimensional Wigner Solid | OSTI.GOV</title><meta name=\"citation_title\" content=\"Quantum Melting of a Two-Dimensional Wigner Solid\"><meta name=\"citation_author\" content=\"Park, J.\"><meta name=\"citation_date\" content=\"2022/07/14\"><meta name=\"citation_doi\" content=\"10.1103/physrevlett.125.036601\"><meta name=\"citation_journal_title\" content=\"Physical Review Letters\"><meta name=\"description\" content=\"Experimental observation of quantum phase transitions in ultra-clean two-dimensional electron systems at millikelvin temperatures.\"></head><body><main><h1 class=\"biblio-title\">Quantum Melting of a Two-Dimensional Wigner Solid</h1></main></body></html>",
+  "expectTitleIncludes": "Quantum Melting of a Two-Dimensional Wigner Solid",
+  "expectMarkdownIncludes": [
+    "Park, J.",
+    "2022-07-14",
+    "10.1103/physrevlett.125.036601"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on www.osti.gov.</noscript></body></html>"
+    }
+  ]
+}

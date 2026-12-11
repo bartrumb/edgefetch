@@ -1,0 +1,33 @@
+{
+  "adapterId": "ror",
+  "mode": "html",
+  "inputUrl": "https://ror.org/03yrm5c26",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>California Digital Library - Research Organization Registry</title><meta name=\"description\" content=\"Research Organization Registry record for California Digital Library (ROR ID 03yrm5c26) in Oakland, California.\"></head><body><main><h1>California Digital Library</h1><p>California Digital Library supports open scholarly infrastructure, digital preservation, and persistent identifier registries across the University of California system.</p></main></body></html>",
+  "expectTitleIncludes": "California Digital Library",
+  "expectMarkdownIncludes": [
+    "California Digital Library",
+    "ROR ID 03yrm5c26"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on ror.org.</noscript></body></html>"
+    }
+  ]
+}

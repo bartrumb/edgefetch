@@ -60,6 +60,48 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "California Digital Library",
+      "description": "Research Organization Registry record for California Digital Library (ROR ID 03yrm5c26) in Oakland, California.",
+      "markdown": "# California Digital Library\n\nResearch Organization Registry record for California Digital Library (ROR ID 03yrm5c26) in Oakland, California.",
+      "links": [
+        "https://ror.org/03yrm5c26"
+      ],
+      "records": [
+        {
+          "name": "California Digital Library",
+          "source": "ror",
+          "url": "https://ror.org/03yrm5c26"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "page-twin.json",
     "case": "positive",
     "ok": true,

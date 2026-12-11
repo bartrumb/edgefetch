@@ -133,5 +133,35 @@
     "fixture": "default.json",
     "case": "negative:empty-comments-json",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Source Weekend Thread",
+      "description": "Weekly federated link aggregator thread on lemmy-ui for self-hosted and open source software.",
+      "markdown": "# Open Source Weekend Thread\n\n- **Platform**: Lemmy\n- **Instance**: lemmy.ml\n- **Source**: https://lemmy.ml/post/55819348\n\nWeekly federated link aggregator thread on lemmy-ui for self-hosted and open source software.\n\n## Content\n\nShare the open source tools, Linux utilities, and federated protocols you have been testing this week across the Fediverse."
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

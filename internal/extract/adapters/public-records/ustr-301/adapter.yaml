@@ -28,17 +28,44 @@ routes:
       source:
         kind: xml
         xml:
-          requireAnyTags: [ rss, feed, item, entry ]
-          itemTags: [ item, entry ]
+          requireAnyTags:
+            - rss
+            - feed
+            - item
+            - entry
+          itemTags:
+            - item
+            - entry
           maxItems: 60
           fields:
-            title: { tags: [ title ], sliceMax: 240 }
-            link: { tags: [ link, link@href ] }
-            date: { tags: [ pubDate, updated, dc:date ], sliceMax: 48 }
-            desc: { tags: [ description, summary ] }
+            title:
+              tags:
+                - title
+              sliceMax: 240
+            link:
+              tags:
+                - link
+                - link@href
+            date:
+              tags:
+                - pubDate
+                - updated
+                - dc:date
+              sliceMax: 48
+            desc:
+              tags:
+                - description
+                - summary
       vars:
-        chTitle: { paths: [ channelTitle ], sliceMax: 200, default: United States Trade Representative }
-        itemCount: { paths: [ items ], format: array_len }
+        chTitle:
+          paths:
+            - channelTitle
+          sliceMax: 200
+          default: United States Trade Representative
+        itemCount:
+          paths:
+            - items
+          format: array_len
       emit:
         titleTemplate: "{chTitle} ({itemCount} items)"
         sections:
@@ -47,45 +74,73 @@ routes:
             limit: 30
             failIfEmptyRows: true
             requireItemVar: title
-            collectLinkVars: [ url ]
+            collectLinkVars:
+              - url
             itemVars:
-              title: { paths: [ title ], sliceMax: 240, trim: true }
+              title:
+                paths:
+                  - title
+                sliceMax: 240
+                trim: true
               url:
-                paths: [ link ]
+                paths:
+                  - link
                 steps:
-                  - { op: resolveUrl }
-              rawDate: { paths: [ date ], sliceMax: 48, trim: true }
+                  - op: resolveUrl
+              rawDate:
+                paths:
+                  - date
+                sliceMax: 48
+                trim: true
               isoShort:
-                paths: [ date ]
+                paths:
+                  - date
                 sliceMax: 48
                 trim: true
                 steps:
                   - op: formatDate
                     date:
-                      inputLayouts: [ 2006-01-02, 2006-01-02T15:04:05Z07:00, 2006-01-02T15:04:05Z, 01/02/2006, 1/2/2006 ]
+                      inputLayouts:
+                        - 2006-01-02
+                        - 2006-01-02T15:04:05Z07:00
+                        - 2006-01-02T15:04:05Z
+                        - 01/02/2006
+                        - 1/2/2006
                       output: isoDate
                       onInvalid: keep
               pubDate:
-                coalesceVars: [ rawDate ]
+                coalesceVars:
+                  - rawDate
                 steps:
-                  - { op: when, when: { op: contains, value: "," }, then: "{rawDate}", else: "{isoShort}" }
+                  - op: when
+                    when:
+                      op: contains
+                      value: ","
+                    then: "{rawDate}"
+                    else: "{isoShort}"
               desc:
-                paths: [ desc ]
+                paths:
+                  - desc
                 steps:
-                  - { op: stripTags }
-                  - { op: truncate, maxChars: 240 }
+                  - op: stripTags
+                  - op: truncate
+                    maxChars: 240
             columns:
-              - { header: Date, template: "{pubDate}" }
-              - { header: Title, template: "{title}" }
-              - { header: Summary, template: "{desc}" }
+              - header: Date
+                template: "{pubDate}"
+              - header: Title
+                template: "{title}"
+              - header: Summary
+                template: "{desc}"
             recordFields:
               source: ustr-301
               title: "{title}"
               url: "{url}"
               publishedAt: "{pubDate}"
               description: "{desc}"
-        pagination: { totalFromCollection: true, cursorMode: offset }
-
+        pagination:
+          totalFromCollection: true
+          cursorMode: offset
 htmlRoutes:
   - id: ustr-301
     match:
@@ -93,5 +148,344 @@ htmlRoutes:
         - ustr.gov
         - www.ustr.gov
       exactSegments: false
-    uses: legacy/ustr_301_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - missing_key.html
+          - security parameters are missing
+          - missing subscription key
+          - invalid subscription key
+          - <hts-root></hts-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - ruling not found
+          - invalid key
+        genericTitles:
+          - search
+          - menu
+          - navigation
+          - harmonized tariff schedule
+          - customs rulings online search system (cross)
+          - usa trade online
+        requireVars:
+          - pfOk
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+          selectAll:
+            pMain:
+              css: main p, article p, .field--name-body p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 80
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        cMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        cAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        paraRows:
+          arrayPaths:
+            - cMain
+            - cAll
+          limit: 10
+        nonEmptyGrid:
+          arrayPath: grid
+          filter:
+            all:
+              - fields:
+                  - col0
+                  - col1
+                  - col2
+                  - col3
+                  - col4
+                  - col5
+                op: truthy
+          limit: 26
+        validAnchors:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 20
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                not: true
+                value: missing_key.html
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: ustr\.gov
+              then: "1"
+              else: ""
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(ustr\.gov|united states trade representative|section 301)
+        pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tSpan:
+          cssText:
+            - span#pageTitle
+          trim: true
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+            - tSpan
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - forbidden
+                - ruling not found
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                not: true
+                value: invalid key
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+            - dc.description
+          trim: true
+          sliceMax: 600
+        bodyFieldMd:
+          cssHtmlToMd:
+            - div.field--name-body
+          cssHtmlToMdNoImages: true
+          trim: true
+        bodyMainMd:
+          cssHtmlToMd:
+            - main
+          cssHtmlToMdNoImages: true
+          trim: true
+        bodyMd:
+          coalesceVars:
+            - bodyFieldMd
+            - bodyMainMd
+        paras:
+          paths:
+            - paraRows
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 800
+          join: |+
+            
+
+        proseOut:
+          coalesceVars:
+            - bodyMd
+            - paras
+        hasTable:
+          lenOf: nonEmptyGrid
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        matchedLinks:
+          paths:
+            - validAnchors
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  value: (section-301|tariff|\.pdf)
+                else: ""
+            requireHttps: true
+        hasContent:
+          coalesceVars:
+            - desc
+            - hasTable
+            - proseOut
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - heading: Section 301 Actions
+            arrayPath: grid
+            whenVar: hasTable
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              emptyValue: ""
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: proseOut
+            whenVar: proseOut
+        linksVars:
+          - pageUrl
+          - matchedLinks
+        recordFields:
+          source: ustr-301
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

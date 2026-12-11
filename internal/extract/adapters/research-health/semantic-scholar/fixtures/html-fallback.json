@@ -1,0 +1,34 @@
+{
+  "adapterId": "semantic-scholar",
+  "mode": "html",
+  "inputUrl": "https://www.semanticscholar.org/paper/Attention-Is-All-You-Need/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Attention Is All You Need | Semantic Scholar</title><meta name=\"citation_title\" content=\"Attention Is All You Need\"><meta name=\"citation_author\" content=\"Ashish Vaswani\"><meta name=\"citation_publication_date\" content=\"2017\"><meta name=\"citation_doi\" content=\"doi:10.48550/arXiv.1706.03762\"><meta name=\"citation_conference_title\" content=\"NeurIPS\"><meta name=\"citation_pdf_url\" content=\"https://arxiv.org/pdf/1706.03762.pdf\"><meta name=\"description\" content=\"We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.\"></head><body><main><h1 data-test-id=\"paper-detail-title\">Attention Is All You Need</h1></main></body></html>",
+  "expectTitleIncludes": "Attention Is All You Need",
+  "expectMarkdownIncludes": [
+    "Ashish Vaswani",
+    "10.48550/arXiv.1706.03762",
+    "NeurIPS"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on www.semanticscholar.org.</noscript></body></html>"
+    }
+  ]
+}

@@ -61,6 +61,59 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attention Is All You Need",
+      "description": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+      "author": "Ashish Vaswani",
+      "publishedTime": "2017",
+      "markdown": "# Attention Is All You Need\n\n- **Authors**: Ashish Vaswani\n- **Venue / Journal**: NeurIPS\n- **Published**: 2017\n- **DOI**: `10.48550/arXiv.1706.03762`\n- **PDF**: https://arxiv.org/pdf/1706.03762.pdf\n\n## Abstract\n\nWe propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+      "links": [
+        "https://www.semanticscholar.org/paper/Attention-Is-All-You-Need/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+        "https://arxiv.org/pdf/1706.03762.pdf",
+        "https://doi.org/10.48550/arXiv.1706.03762"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Ashish Vaswani"
+          ],
+          "doi": "10.48550/arXiv.1706.03762",
+          "pdfUrl": "https://arxiv.org/pdf/1706.03762.pdf",
+          "publishedDate": "2017",
+          "source": "semantic-scholar",
+          "title": "Attention Is All You Need",
+          "url": "https://www.semanticscholar.org/paper/Attention-Is-All-You-Need/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+          "venue": "NeurIPS"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "paper-search-list.json",
     "case": "positive",
     "ok": true,

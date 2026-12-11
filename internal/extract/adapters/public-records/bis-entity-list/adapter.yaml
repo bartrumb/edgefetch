@@ -3,17 +3,16 @@
 id: bis-entity-list
 name: BIS Export Administration Regulations & Entity List
 category: public-records
-description: "Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidance and enforcement press releases from www.bis.gov, bis.gov, and media.bis.gov."
+description: Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidance and enforcement press releases from www.bis.gov, bis.gov, and media.bis.gov.
 domains:
   - www.bis.gov
   - bis.gov
   - media.bis.gov
 auth_mode: pub
 exampleUrls:
-  - "https://www.bis.gov/about-bis"
-  - "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
-  - "https://www.bis.gov/press-release/bis-reaches-administrative-enforcement-settlement-lambda-research-corporation"
-
+  - https://www.bis.gov/about-bis
+  - https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology
+  - https://www.bis.gov/press-release/bis-reaches-administrative-enforcement-settlement-lambda-research-corporation
 htmlRoutes:
   - id: bis-entity-list
     match:
@@ -22,5 +21,364 @@ htmlRoutes:
         - bis.gov
         - media.bis.gov
       exactSegments: false
-    uses: legacy/bis_entity_list_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - missing_key.html
+          - security parameters are missing
+          - missing subscription key
+          - invalid subscription key
+          - <hts-root></hts-root>
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - ruling not found
+          - invalid key
+        genericTitles:
+          - search
+          - menu
+          - navigation
+          - harmonized tariff schedule
+          - customs rulings online search system (cross)
+          - usa trade online
+        requireVars:
+          - pfOk
+          - urlChk
+          - title
+          - hasContent
+      source:
+        kind: html
+        html:
+          jsObjects:
+            nextObj:
+              locate:
+                - anchor: __NEXT_DATA__
+                  maxBytes: 262144
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+          selectAll:
+            pMain:
+              css: main p, article p, .field--name-body p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 96
+              fields:
+                text:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        cMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        cAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        paraRows:
+          arrayPaths:
+            - cMain
+            - cAll
+          limit: 10
+        nonEmptyGrid:
+          arrayPath: grid
+          filter:
+            all:
+              - fields:
+                  - col0
+                  - col1
+                  - col2
+                  - col3
+                  - col4
+                  - col5
+                op: truthy
+          limit: 26
+        validAnchors:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: text
+                op: truthy
+              - field: href
+                op: truthy
+              - field: href
+                op: matches
+                ignoreCase: true
+                not: true
+                value: ^(?:http://|javascript:|mailto:|tel:|data:|#)
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 24
+      vars:
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                not: true
+                value: missing_key.html
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                value: bis\.gov
+              then: "1"
+              else: ""
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(bis\.gov|bureau of industry and security|export administration regulations)
+        pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        tH1:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tOg:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        tTag:
+          cssText:
+            - title
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+              else: ""
+        title:
+          coalesceVars:
+            - tH1
+            - tOg
+            - tTag
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - "406"
+                - forbidden
+                - ruling not found
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                not: true
+                value: invalid key
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+            - dc.description
+          trim: true
+          sliceMax: 600
+        nextSummaryRaw:
+          paths:
+            - nextObj.props.pageProps.summary
+            - nextObj.props.pageProps.description
+            - nextObj.props.pageProps.body
+            - nextObj.props.pageProps.subtitle
+          trim: true
+          sliceMax: 600
+        nextSummaryDistinct:
+          coalesceVars:
+            - nextSummaryRaw
+          steps:
+            - op: when
+              when:
+                op: equals
+                valueVar: desc
+                not: true
+              else: ""
+        mainMd1:
+          cssHtmlToMd:
+            - main
+          cssHtmlToMdNoImages: true
+          trim: true
+        mainMd2:
+          cssHtmlToMd:
+            - article
+          cssHtmlToMdNoImages: true
+          trim: true
+        mainMd:
+          coalesceVars:
+            - mainMd1
+            - mainMd2
+        paras:
+          paths:
+            - paraRows
+          each:
+            paths:
+              - text
+            trim: true
+            sliceMax: 800
+          join: |+
+            
+
+        proseOut:
+          coalesceVars:
+            - mainMd
+            - paras
+        hasTable:
+          lenOf: nonEmptyGrid
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+              then: "1"
+              else: ""
+        matchedLinks:
+          paths:
+            - validAnchors
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  value: (/regulations/|744|csl-search)
+                else: ""
+            requireHttps: true
+        hasContent:
+          coalesceVars:
+            - desc
+            - hasTable
+            - proseOut
+            - nextSummaryRaw
+        pageUrl:
+          template: "{requestUrl}"
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        sections:
+          - textVar: desc
+            whenVar: desc
+          - textVar: nextSummaryDistinct
+            whenVar: nextSummaryDistinct
+          - arrayPath: grid
+            whenVar: hasTable
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              emptyValue: ""
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: proseOut
+            whenVar: proseOut
+        linksVars:
+          - pageUrl
+          - matchedLinks
+        recordFields:
+          source: bis-entity-list
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+dsl: 2

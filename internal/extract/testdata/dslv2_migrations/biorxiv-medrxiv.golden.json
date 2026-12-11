@@ -1,0 +1,111 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Genomic surveillance of viral transmission clusters",
+      "description": "High-throughput genomic sequencing provides insights into viral transmission dynamics.",
+      "author": "Smith, A.; Jones, B.",
+      "publishedTime": "2020-09-03",
+      "markdown": "# Genomic surveillance of viral transmission clusters\n\n- **DOI**: `10.1101/2020.09.02.278911`\n- **Server**: bioRxiv\n- **Version**: v1\n- **Authors**: Smith, A.; Jones, B.\n- **Posted**: 2020-09-03\n- **Category**: Microbiology\n- **License**: cc_by\n- **Published DOI**: 10.1038/s41564-020-00800-0\n- **JATS XML**: https://www.biorxiv.org/content/early/2020/09/03/2020.09.02.278911.source.xml\n\n## Abstract\n\nHigh-throughput genomic sequencing provides insights into viral transmission dynamics.",
+      "links": [
+        "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1",
+        "https://doi.org/10.1101/2020.09.02.278911",
+        "https://www.biorxiv.org/content/early/2020/09/03/2020.09.02.278911.source.xml"
+      ],
+      "records": [
+        {
+          "authors": "Smith, A.; Jones, B.",
+          "category": "Microbiology",
+          "date": "2020-09-03",
+          "doi": "10.1101/2020.09.02.278911",
+          "license": "cc_by",
+          "server": "bioRxiv",
+          "source": "biorxiv-medrxiv",
+          "title": "Genomic surveillance of viral transmission clusters",
+          "version": "1"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:medrxiv-cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Viral Genomics Surveillance Across Regional Wastewater Networks",
+      "description": "High-throughput amplicon sequencing of municipal wastewater reveals emerging viral lineage dynamics weeks ahead of clinical hospital surveillance.",
+      "author": "Smith, A., Chen, L.",
+      "publishedTime": "2024-09-15",
+      "markdown": "# Viral Genomics Surveillance Across Regional Wastewater Networks\n\n- **Authors**: Smith, A., Chen, L.\n- **Venue / Journal**: bioRxiv\n- **Published**: 2024-09-15\n- **DOI**: `10.1101/2020.09.02.278911`\n- **PDF**: https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1.full.pdf\n\n## Abstract\n\nHigh-throughput amplicon sequencing of municipal wastewater reveals emerging viral lineage dynamics weeks ahead of clinical hospital surveillance.",
+      "links": [
+        "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1",
+        "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1.full.pdf",
+        "https://doi.org/10.1101/2020.09.02.278911"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Smith, A.",
+            "Chen, L."
+          ],
+          "doi": "10.1101/2020.09.02.278911",
+          "pdfUrl": "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1.full.pdf",
+          "publishedDate": "2024-09-15",
+          "source": "biorxiv-medrxiv",
+          "title": "Viral Genomics Surveillance Across Regional Wastewater Networks",
+          "url": "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1",
+          "venue": "bioRxiv"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

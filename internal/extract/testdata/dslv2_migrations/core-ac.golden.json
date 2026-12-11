@@ -58,6 +58,57 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Distributed Solar Microgrid Control Under Stochastic Load",
+      "description": "We present a decentralized droop-control architecture stabilizing islanded solar microgrids under rapid cloud-transient irradiance shifts.",
+      "author": "Elena Vance",
+      "publishedTime": "2023-05-12",
+      "markdown": "# Distributed Solar Microgrid Control Under Stochastic Load\n\n- **Authors**: Elena Vance\n- **Venue / Journal**: Solar Energy\n- **Published**: 2023-05-12\n- **DOI**: `10.1016/j.solener.2023.05.001`\n\n## Abstract\n\nWe present a decentralized droop-control architecture stabilizing islanded solar microgrids under rapid cloud-transient irradiance shifts.",
+      "links": [
+        "https://core.ac.uk/works/11689643",
+        "https://doi.org/10.1016/j.solener.2023.05.001"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Elena Vance"
+          ],
+          "doi": "10.1016/j.solener.2023.05.001",
+          "publishedDate": "2023-05-12",
+          "source": "core-ac",
+          "title": "Distributed Solar Microgrid Control Under Stochastic Load",
+          "url": "https://core.ac.uk/works/11689643",
+          "venue": "Solar Energy"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "search-works.json",
     "case": "positive",
     "ok": true,

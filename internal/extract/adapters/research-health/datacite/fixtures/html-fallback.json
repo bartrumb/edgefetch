@@ -1,0 +1,33 @@
+{
+  "adapterId": "datacite",
+  "mode": "html",
+  "inputUrl": "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Multilingual Open Corpus - DataCite Commons</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"work\":{\"doi\":\"https://doi.org/10.5281/zenodo.24485086\",\"title\":\"Multilingual Open Corpus for Scientific Information Extraction\",\"description\":\"Benchmark dataset covering structured bibliographic records and tables across twelve languages.\"}}}}</script></head><body><main><h1>Multilingual Open Corpus for Scientific Information Extraction</h1></main></body></html>",
+  "expectTitleIncludes": "Multilingual Open Corpus",
+  "expectMarkdownIncludes": [
+    "10.5281/zenodo.24485086",
+    "Benchmark dataset covering structured bibliographic records"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript on commons.datacite.org.</noscript></body></html>"
+    }
+  ]
+}

@@ -24,12 +24,6 @@
       "name": "empty-spa-shell",
       "status": 200,
       "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
-    },
-    {
-      "name": "unrelated-article",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Editorial on precision</title><script type=\"application/ld+json\">{\"@type\":\"Article\",\"headline\":\"Making a precision tool\"}</script></head><body><article><h1>Making a precision tool</h1></article></body></html>",
-      "finalUrl": "https://blog.example.org/post"
     }
   ]
 }

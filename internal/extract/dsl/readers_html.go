@@ -384,6 +384,13 @@ func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, 
 			}
 		}
 	}
+	if plan := getAnchorWindowPlan(pattern); plan != nil {
+		sub, found := plan.window(corpus)
+		if !found {
+			return "", false
+		}
+		corpus = sub
+	}
 	m := re.FindStringSubmatch(corpus)
 	if grpIdx < len(m) && m[grpIdx] != "" {
 		return m[grpIdx], true

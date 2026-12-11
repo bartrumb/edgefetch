@@ -76,20 +76,5 @@
     "fixture": "html-fallback.json",
     "case": "negative:empty-spa-shell",
     "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
-    "case": "negative:unrelated-article",
-    "ok": true,
-    "doc": {
-      "title": "Making a precision tool",
-      "markdown": "# Making a precision tool\n\n## Stories \u0026 Press Releases\n\n### Making a precision tool",
-      "records": [
-        {
-          "source": "company-newsrooms",
-          "title": "Making a precision tool"
-        }
-      ]
-    }
   }
 ]

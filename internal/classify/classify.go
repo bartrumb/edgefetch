@@ -268,10 +268,77 @@ func StopsHost(kind Kind, o Outcome) bool {
 // DefaultAgentPageAccept negotiates Markdown for Agents first (`G1`), falling back cleanly to HTML.
 const DefaultAgentPageAccept = "text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7"
 
+// maxJSONFamilyAcceptLen bounds a caller-requested `KindJSON` Accept header.
+const maxJSONFamilyAcceptLen = 128
+
+// IsJSONFamilyAccept reports whether `accept` is a bounded list of JSON media ranges that `KindJSON` may send verbatim:
+// every comma-separated range is `application/json` or a structured-syntax `application/<vendor>+json` type (RFC 6839),
+// optionally followed by `;q=` / `;` parameters. Vendor types matter for content negotiation: NIP-11 relays answer
+// `application/nostr+json`, ActivityPub servers `application/activity+json`, and both return HTML to plain
+// `application/json`. Anything else (wildcards, non-JSON types, control characters, overlong values) is rejected so
+// `AcceptFor` falls back to `application/json` and no caller-controlled bytes reach the request header.
+func IsJSONFamilyAccept(accept string) bool {
+	accept = strings.TrimSpace(accept)
+	if accept == "" || len(accept) > maxJSONFamilyAcceptLen {
+		return false
+	}
+	for _, r := range accept {
+		if r < 0x20 || r > 0x7e {
+			return false
+		}
+	}
+	for _, part := range strings.Split(accept, ",") {
+		media, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		media = strings.ToLower(strings.TrimSpace(media))
+		if media != "application/json" {
+			sub, ok := strings.CutPrefix(media, "application/")
+			if !ok {
+				return false
+			}
+			vendor, ok := strings.CutSuffix(sub, "+json")
+			if !ok || vendor == "" || !isMediaTypeToken(vendor) {
+				return false
+			}
+		}
+		for _, p := range strings.Split(params, ";") {
+			if p = strings.TrimSpace(p); p != "" && !isMediaTypeParam(p) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// isMediaTypeToken reports whether s uses only RFC 6838 restricted-name characters.
+func isMediaTypeToken(s string) bool {
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+		case strings.ContainsRune("!#$&-^_.+", r):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// isMediaTypeParam reports whether p is a simple `name=value` media-type parameter with token characters only.
+func isMediaTypeParam(p string) bool {
+	name, value, ok := strings.Cut(p, "=")
+	name = strings.ToLower(strings.TrimSpace(name))
+	value = strings.ToLower(strings.TrimSpace(value))
+	return ok && name != "" && value != "" && isMediaTypeToken(name) && isMediaTypeToken(value)
+}
+
 // AcceptFor validates `(kind, requestedAccept)` and returns the outbound `Accept` header value.
 func AcceptFor(kind Kind, requested string) (string, error) {
 	switch kind {
-	case KindFeed, KindJSON:
+	case KindFeed:
+		return "application/json", nil
+	case KindJSON:
+		if IsJSONFamilyAccept(requested) {
+			return strings.TrimSpace(requested), nil
+		}
 		return "application/json", nil
 	case KindPage:
 		return DefaultAgentPageAccept, nil

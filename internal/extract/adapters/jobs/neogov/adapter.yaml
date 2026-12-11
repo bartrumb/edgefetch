@@ -14,10 +14,11 @@ domains:
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - https://www.governmentjobs.com/careers/lacounty/rss
+  - https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle
   - https://www.governmentjobs.com/careers/lacounty
   - https://www.schooljobs.com/careers/lausd
 routes:
+  # /careers/{agency}/rss was retired by NEOGOV and now 404s; the live feed is /SearchEngine/JobsFeed?agency={agency}.
   - match:
       anyOf:
         - hosts:
@@ -27,8 +28,16 @@ routes:
             - schooljobs.com
             - www.schooljobs.com
             - "*.schooljobs.com"
-          pathSuffix: /rss
-          exactSegments: false
+          exactSegments: true
+          pathSegments:
+            - SearchEngine
+            - JobsFeed
+          queryParams:
+            - name: agency
+              param: agency
+              charset: slug
+              minLen: 1
+              maxLen: 80
         - hosts:
             - governmentjobs.com
             - www.governmentjobs.com
@@ -36,13 +45,20 @@ routes:
             - schooljobs.com
             - www.schooljobs.com
             - "*.schooljobs.com"
-          pathSuffix: .rss
-          exactSegments: false
+          exactSegments: true
+          pathSegments:
+            - careers
+            - param: agency
+              charset: slug
+              maxLen: 80
+            - rss
     twin:
       id: neogov-rss
-      fetchUrl: "{requestUrl}"
+      fetchUrl: "https://{host}/SearchEngine/JobsFeed?agency={agency}"
       kind: text
       accept: application/rss+xml
+      # Feeds carry full descriptions (about 20-30 KB a job, 13 MB for large agencies). 50 rows fit in a 2 MiB prefix.
+      maxBytes: 2097152
     extract:
       xml:
         mode: items_table
@@ -50,12 +66,12 @@ routes:
           - rss
           - channel
         itemTag: item
-        titleTemplate: NeoGov Public Sector Jobs ({itemCount})
+        # No count: a large agency's feed is read as a prefix, so any total would be wrong.
+        titleTemplate: NeoGov Public Sector Jobs
         emptyText: No open positions currently listed.
         limit: 50
         requireItemVar: jTitle
         collectLinkVar: jLink
-        emitTotals: true
         itemVars:
           jTitle:
             tags:
@@ -65,11 +81,13 @@ routes:
               - link
           dept:
             tags:
+              - "joblisting:department"
               - category
               - department
             default: "-"
           loc:
             tags:
+              - "joblisting:location"
               - location
             default: "-"
           pubDate:

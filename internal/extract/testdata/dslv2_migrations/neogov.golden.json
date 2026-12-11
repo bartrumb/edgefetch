@@ -47,6 +47,52 @@
     "ok": false
   },
   {
+    "fixture": "jobs-feed-legacy-rss-url.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NeoGov Public Sector Jobs",
+      "markdown": "# NeoGov Public Sector Jobs\n\n| Role | Department | Location | Published |\n| --- | --- | --- | --- |\n| [Logistics Sr. Capital Projects Coordinator](https://www.governmentjobs.com/careers/seattle/jobs/5577940-0) | Seattle Public Utilities | SPU Operation Control Center, 2700 Airport Way S., Seattle | Fri, 11 Dec 2026 |\n| [Lifeguard](https://www.governmentjobs.com/careers/seattle/jobs/5500001-0) | Seattle Parks and Recreation | Various, Seattle | Fri, 11 Dec 2026 |",
+      "links": [
+        "https://www.governmentjobs.com/careers/seattle/jobs/5577940-0",
+        "https://www.governmentjobs.com/careers/seattle/jobs/5500001-0"
+      ]
+    }
+  },
+  {
+    "fixture": "jobs-feed-legacy-rss-url.json",
+    "case": "negative:invalid-agency",
+    "ok": false
+  },
+  {
+    "fixture": "jobs-feed-legacy-rss-url.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "jobs-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NeoGov Public Sector Jobs",
+      "markdown": "# NeoGov Public Sector Jobs\n\n| Role | Department | Location | Published |\n| --- | --- | --- | --- |\n| [Logistics Sr. Capital Projects Coordinator](https://www.governmentjobs.com/careers/seattle/jobs/5577940-0) | Seattle Public Utilities | SPU Operation Control Center, 2700 Airport Way S., Seattle | Fri, 11 Dec 2026 |\n| [Lifeguard](https://www.governmentjobs.com/careers/seattle/jobs/5500001-0) | Seattle Parks and Recreation | Various, Seattle | Fri, 11 Dec 2026 |",
+      "links": [
+        "https://www.governmentjobs.com/careers/seattle/jobs/5577940-0",
+        "https://www.governmentjobs.com/careers/seattle/jobs/5500001-0"
+      ]
+    }
+  },
+  {
+    "fixture": "jobs-feed.json",
+    "case": "negative:invalid-agency",
+    "ok": false
+  },
+  {
+    "fixture": "jobs-feed.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
     "fixture": "json-envelope.json",
     "case": "positive",
     "ok": true,

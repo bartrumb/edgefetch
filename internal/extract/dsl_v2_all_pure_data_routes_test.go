@@ -344,6 +344,16 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 		}
 		m := byID[fx.AdapterID]
 		if m == nil {
+			// HTML fixtures name the emitted extractorId, which is the route id when it differs from the adapter id.
+			for _, cand := range byID {
+				for i := range cand.HTMLRoutes {
+					if cand.HTMLRoutes[i].ID == fx.AdapterID {
+						m = cand
+					}
+				}
+			}
+		}
+		if m == nil {
 			continue
 		}
 		switch fx.Mode {

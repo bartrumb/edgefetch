@@ -230,7 +230,7 @@ func TestBatch43HTMLParityAndDiffFuzz26000(t *testing.T) {
 		sp := sp
 		seedVal := int64(43000 + idx)
 		t.Run(sp.mode, func(t *testing.T) {
-			seeds := loadBatch43Seeds(t, sp.adapterDir)
+			seeds := batch43LegacyComparableSeeds(sp.mode, loadBatch43Seeds(t, sp.adapterDir))
 			// 1. Exact byte-for-byte parity on every recorded HTML fixture & negativeCase
 			for sIdx, sd := range seeds {
 				wantBytes, wantOK := batch43NormalizeResult(sp.legacyRun(sd.html, sd.url))
@@ -3269,4 +3269,21 @@ func wave3CommExtractFediversePackHTML(rawHTML, baseURL, extractorID string) *De
 		Markdown:    md,
 		Records:     records,
 	}
+}
+
+// batch43LegacyComparableSeeds drops seeds owned by htmlRoutes added after the batch 43 migration, which have no frozen
+// legacy equivalent: fediverse-pack's misskey.io /notes/{id} meta route (misskey.io disallows /api in robots.txt, so
+// the POST /api/notes/show twin never runs live and legacy fediverse_pack_html rejected Misskey pages outright).
+func batch43LegacyComparableSeeds(mode string, seeds []batch43HTMLSeed) []batch43HTMLSeed {
+	if mode != "fediverse_pack_html" {
+		return seeds
+	}
+	out := seeds[:0:0]
+	for _, sd := range seeds {
+		if u, err := url.Parse(sd.url); err == nil && strings.EqualFold(u.Hostname(), "misskey.io") && strings.HasPrefix(u.Path, "/notes/") {
+			continue
+		}
+		out = append(out, sd)
+	}
+	return out
 }

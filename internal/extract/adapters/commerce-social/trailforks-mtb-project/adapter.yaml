@@ -13,7 +13,7 @@ auth_mode: key
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://www.trailforks.com/trails/betasso-preserve-canyon-loop/"
+  - "https://www.trailforks.com/trails/canyon-loop/"
   - "https://www.trailforks.com/api/1/trail?id=40401"
   - "https://www.mtbproject.com/trail/12376/buffehr-creek-trail"
 

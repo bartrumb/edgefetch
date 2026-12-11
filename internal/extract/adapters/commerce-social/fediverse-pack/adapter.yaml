@@ -387,6 +387,73 @@ routes:
       accept: application/activity+json
       maxBytes: 1048576
 htmlRoutes:
+  - id: fediverse-pack-misskey-note
+    match:
+      exactSegments: true
+      pathSegments:
+        - notes
+        - param: noteId
+          charset: alnum
+          minLen: 8
+          maxLen: 24
+    mode: dsl_v2
+    dslV2:
+      # No rejectWafProbe: live note pages embed instance settings JSON (turnstile/captcha keys) and Cloudflare's passive
+      # /cdn-cgi/challenge-platform JSD beacon. A challenge interstitial never carries misskey:note-id + og:title meta,
+      # so requireVars is the real-page check.
+      guard:
+        requireVars:
+          - noteMetaId
+          - author
+      source:
+        kind: html
+      vars:
+        noteMetaId:
+          metaKeys:
+            - misskey:note-id
+          trim: true
+        username:
+          metaKeys:
+            - misskey:user-username
+          trim: true
+        author:
+          metaKeys:
+            - og:title
+          trim: true
+          sliceMax: 220
+        noteText:
+          metaKeys:
+            - og:description
+            - description
+          trim: true
+          sliceMax: 4000
+        canonUrl:
+          metaKeys:
+            - og:url
+          trim: true
+        reqUrl:
+          template: "{requestUrl}"
+        srcUrl:
+          coalesceVars:
+            - canonUrl
+            - reqUrl
+      emit:
+        titleTemplate: "{author}"
+        descriptionVar: noteText
+        bullets:
+          - label: Platform
+            template: Misskey
+          - label: Author
+            template: "@{username}"
+            whenVar: username
+          - label: Note ID
+            template: "{noteMetaId}"
+          - label: Source
+            template: "{srcUrl}"
+        sections:
+          - heading: Note
+            textVar: noteText
+            whenVar: noteText
   - id: fediverse-pack
     match:
       exactSegments: false

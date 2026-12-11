@@ -136,5 +136,15 @@
     "fixture": "html-fallback.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "misskey-note-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Rider (@example_rider)",
+      "description": "Finished the 80 km gravel loop today. Tubeless held up fine.",
+      "markdown": "# Example Rider (@example_rider)\n\n- **Platform**: Misskey\n- **Author**: @example_rider\n- **Note ID**: aexamplenote01\n- **Source**: https://misskey.io/notes/aexamplenote01\n\n## Note\n\nFinished the 80 km gravel loop today. Tubeless held up fine."
+    }
   }
 ]

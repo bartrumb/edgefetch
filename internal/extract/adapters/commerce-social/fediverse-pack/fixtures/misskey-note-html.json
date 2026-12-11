@@ -1,0 +1,13 @@
+{
+  "adapterId": "fediverse-pack",
+  "mode": "html",
+  "inputUrl": "https://misskey.io/notes/aexamplenote01",
+  "mockPayload": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"application-name\" content=\"Misskey\"><title>Example Rider (@example_rider) | Misskey.io</title><meta name=\"description\" content=\"Finished the 80 km gravel loop today. Tubeless held up fine.\"/><meta name=\"misskey:user-username\" content=\"example_rider\"/><meta name=\"misskey:user-id\" content=\"9abcdefghi\"/><meta name=\"misskey:note-id\" content=\"aexamplenote01\"/><link rel=\"alternate\" type=\"application/activity+json\" href=\"https://misskey.io/notes/aexamplenote01\"/><meta property=\"og:type\" content=\"article\"/><meta property=\"og:title\" content=\"Example Rider (@example_rider)\"/><meta property=\"og:description\" content=\"Finished the 80 km gravel loop today. Tubeless held up fine.\"/><meta property=\"og:url\" content=\"https://misskey.io/notes/aexamplenote01\"/><meta property=\"og:image\" content=\"https://media.example.com/avatar.webp\"/><script type=\"application/json\" id=\"misskey_meta\">{\"enableRecaptcha\":false,\"enableTurnstile\":true,\"turnstileSiteKey\":\"0x4AAAAAAAEXAMPLE\",\"enableMcaptcha\":false}</script></head><body><noscript><p>JavaScript を有効にしてください<br>Please turn on your JavaScript</p></noscript><div id=\"splash\"><img id=\"splashIcon\" src=\"/static-assets/splash.png\"></div><script>(function(){var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=0000000000000000';var a=document.createElement('script');a.src=u;document.head.appendChild(a);})();</script></body></html>",
+  "expectTitleIncludes": "Example Rider",
+  "expectMarkdownIncludes": [
+    "Misskey",
+    "@example_rider",
+    "aexamplenote01",
+    "Finished the 80 km gravel loop today."
+  ]
+}

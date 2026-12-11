@@ -50,8 +50,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	if twinRoutes != 696 {
 		t.Fatalf("expected 696 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	if htmlRoutes != 425 {
-		t.Fatalf("expected 425 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 426 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin).
+	if htmlRoutes != 426 {
+		t.Fatalf("expected 426 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
@@ -117,6 +118,13 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	intendedTwinChanges := map[string]string{
 		"https://reverb.com/marketplace?query=fender+stratocaster": "reverb", // v2.8.45 #8: new marketplace search twin
 	}
+	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
+	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.
+	intendedHTMLChainPrefix := map[string][]string{
+		// v2.8.50 live validation: misskey.io disallows /api in robots.txt, so the note twin never runs and the new
+		// fediverse-pack-misskey-note meta route matches ahead of the generic fediverse-pack HTML route.
+		"https://misskey.io/notes/au4n1wud00cl0t3s": {"fediverse-pack", "fediverse-pack"},
+	}
 
 	var changed []string
 	for _, exURL := range exampleURLs {
@@ -165,6 +173,19 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 			}
 		}
 
+		if prefix, ok := intendedHTMLChainPrefix[exURL]; ok {
+			// The where-report chain is capped, so compare the shared overlap after the new leading route.
+			okChain := len(htmlV42) > 0 && len(htmlCur) >= len(prefix) && reflect.DeepEqual(htmlCur[:len(prefix)], prefix)
+			if okChain {
+				tail, want := htmlCur[len(prefix):], htmlV42[1:]
+				n := min(len(tail), len(want))
+				okChain = reflect.DeepEqual(tail[:n], want[:n])
+			}
+			if !okChain {
+				changed = append(changed, exURL+": intended htmlChain prefix "+strings.Join(prefix, "->")+" not resolved: "+strings.Join(htmlCur, "->"))
+			}
+			htmlCur = htmlV42
+		}
 		if !reflect.DeepEqual(hostsV42, hostsCur) || twinV42 != twinCur || !reflect.DeepEqual(htmlV42, htmlCur) {
 			changed = append(changed,
 				exURL+": hostCandidates "+strings.Join(hostsV42, "->")+" vs "+strings.Join(hostsCur, "->")+

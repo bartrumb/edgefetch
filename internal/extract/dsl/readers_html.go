@@ -658,9 +658,10 @@ func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) st
 }
 
 type rawTableRow struct {
-	cells   []string
-	allHead bool
-	inHead  bool
+	cells     []string
+	firstHref string
+	allHead   bool
+	inHead    bool
 }
 
 func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
@@ -711,6 +712,7 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 				return walkContinueDOM
 			}
 			var cells []string
+			var firstHref string
 			hasNonEmpty := false
 			allTH := true
 			sawCell := false
@@ -731,14 +733,18 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 						hasNonEmpty = true
 					}
 					cells = append(cells, txt)
+					if spec.RowHrefField != "" && firstHref == "" {
+						firstHref = findFirstTableCellHrefDOM(child, target.budget)
+					}
 				}
 			}
 			if sawCell && hasNonEmpty {
 				inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
 				parsedRows = append(parsedRows, rawTableRow{
-					cells:   cells,
-					allHead: allTH,
-					inHead:  inHead,
+					cells:     cells,
+					firstHref: firstHref,
+					allHead:   allTH,
+					inHead:    inHead,
 				})
 				if len(parsedRows) >= maxRows+1 {
 					return walkStopDOM
@@ -816,10 +822,20 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 		}
 	}
 
+	if spec.MinCols > 0 {
+		colCount := len(parsedRows[0].cells)
+		if len(headers) > 0 {
+			colCount = len(headers)
+		}
+		if colCount < spec.MinCols {
+			return []any{}, nil
+		}
+	}
+
 	out := make([]any, 0, minInt(len(parsedRows)-dataStart, maxRows))
 	for rIdx := dataStart; rIdx < len(parsedRows) && len(out) < maxRows; rIdx++ {
 		r := parsedRows[rIdx]
-		rowMap := make(map[string]any, len(r.cells))
+		rowMap := make(map[string]any, len(r.cells)+1)
 		for cIdx, cellVal := range r.cells {
 			key := ""
 			if cIdx < len(headers) && headers[cIdx] != "" {
@@ -829,9 +845,41 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 			}
 			rowMap[key] = cellVal
 		}
+		if spec.RowHrefField != "" && r.firstHref != "" {
+			if _, exists := rowMap[spec.RowHrefField]; !exists {
+				rowMap[spec.RowHrefField] = r.firstHref
+			}
+		}
 		out = append(out, rowMap)
 	}
 	return out, nil
+}
+
+func findFirstTableCellHrefDOM(cell *domNodeDOM, budget *visitBudgetDOM) string {
+	var found string
+	walkSubtreeElementsDOM(cell, budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if el.name != "a" {
+			return walkContinueDOM
+		}
+		href, has := el.attribs["href"]
+		if !has {
+			return walkContinueDOM
+		}
+		href = strings.TrimSpace(href)
+		if href == "" || strings.HasPrefix(href, "#") {
+			return walkContinueDOM
+		}
+		low := strings.ToLower(href)
+		if strings.HasPrefix(low, "javascript:") || strings.HasPrefix(low, "mailto:") || strings.HasPrefix(low, "tel:") || strings.HasPrefix(low, "data:") {
+			return walkContinueDOM
+		}
+		if extractCleanNodeTextDOM(el, budget) == "" {
+			return walkContinueDOM
+		}
+		found = href
+		return walkStopDOM
+	})
+	return found
 }
 
 func normalizeHeaderIdentifier(raw string) string {

@@ -3,6 +3,7 @@
 id: msrb-emma
 name: MSRB EMMA Municipal Bond Disclosures
 category: finance
+dsl: 2
 description: "Extracts municipal bond CUSIP, issue disclosure, and market activity HTML pages from emma.msrb.org while strictly rejecting 403/awselb WAF and empty shells."
 domains:
   - emma.msrb.org
@@ -18,5 +19,438 @@ htmlRoutes:
   - id: msrb-emma
     match:
       exactSegments: false
-    uses: legacy/msrb_emma_html
-    justification: "Extracts municipal bond CUSIPs, coupon/maturity/par specs, and Official Statement PDF links across EMMA disclosure tables."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - awselb/2.0
+            - 403 forbidden
+            - cf-mitigated
+            - just a moment...
+            - checking your browser
+            - error from cloudfront
+            - the request could not be satisfied
+            - the requested url was rejected
+            - your support id is
+            - _incapsula_resource
+            - incapsula incident
+            - scheduled maintenance
+            - down for maintenance
+            - temporarily unavailable
+            - site maintenance
+            - server error in '/' application
+            - runtime error
+            - you must log in to continue
+            - id="login_form"
+          extraNotFoundSubstrings:
+            - forbidden
+            - blocked
+          requireVars:
+            - _uOk
+            - _pfOk
+            - _titleGateOk
+            - _emmaContentOk
+        source:
+          kind: html
+          html:
+            dlKv:
+              dl:
+                css: dl
+            tables:
+              tbl:
+                css: table
+                hasHeader: false
+                minCols: 2
+                maxCols: 6
+                maxRows: 200
+            selectAll:
+              anchors:
+                css: a[href]
+                maxItems: 60
+                fields:
+                  h:
+                    cssAttr:
+                      attr: href
+        collections:
+          discLinks:
+            arrayPath: anchors
+            filter:
+              all:
+                - field: h
+                  op: matches
+                  value: official|/er/|/security/|/issueview/|\.pdf$
+                  ignoreCase: true
+            dedupeBy:
+              keyPaths:
+                - h
+            limit: 15
+        vars:
+          _uBad:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+                then: "1"
+                else: ""
+          _uOk:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: _uBad
+                  op: equals
+                  value: ""
+                else: ""
+          _pfUrl:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                mode: capture
+                pattern: msrb\.org
+          _pfProbe:
+            regexExtract:
+              source: probe
+              pattern: (?i)(emma\.msrb\.org|municipal securities rulemaking board|cusip|official statement)
+          _pfOk:
+            coalesceVars:
+              - _pfUrl
+              - _pfProbe
+          _h1:
+            cssText:
+              - h1
+            sliceMax: 220
+          _pgT:
+            cssText:
+              - title
+            sliceMax: 220
+          _rawTitle:
+            coalesceVars:
+              - _h1
+              - _pgT
+          _cleanTitle:
+            coalesceVars:
+              - _rawTitle
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: in
+                  ignoreCase: true
+                  values:
+                    - search
+                    - login
+                    - log in
+                    - signin
+                    - sign in
+                    - emma
+                    - msrb emma
+                    - ffiec cdr
+                    - federal reserve
+                  not: true
+                else: ""
+          _dlLen:
+            lenOf: dl
+          _hasDl:
+            coalesceVars:
+              - _dlLen
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                then: "1"
+                else: ""
+          _tblLen:
+            lenOf: tbl
+          _hasTbl:
+            coalesceVars:
+              - _tblLen
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 2
+                then: "1"
+                else: ""
+          _titleGateOk:
+            coalesceVars:
+              - _cleanTitle
+              - _hasTbl
+              - _hasDl
+          _bodyTxt:
+            cssText:
+              - main
+              - body
+            sliceMax: 8000
+          _cusipLbl:
+            coalesceVars:
+              - _bodyTxt
+            upper: true
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?i)\bCUSIP\s*(?:No\.?|Number|#|:)?\s*([0-9A-Za-z]{9})\b
+                group: 1
+          _cusipAny:
+            template: "{requestUrl} {_rawTitle} {_bodyTxt}"
+            upper: true
+            steps:
+              - op: regex
+                mode: capture
+                pattern: \b([0-9A-Z]{6}[0-9A-Z*@#]{2}[0-9])\b
+                group: 1
+          cusip:
+            coalesceVars:
+              - _cusipLbl
+              - _cusipAny
+          coupon:
+            coalesceVars:
+              - _bodyTxt
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?i)\b(?:coupon(?:\s+rate)?|interest\s+rate)\s*:?\s*([0-9]+(?:\.[0-9]+)?\s*%)
+                group: 1
+              - op: plainField
+                maxChars: 32
+          maturity:
+            coalesceVars:
+              - _bodyTxt
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?i)\bmaturity\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})
+                group: 1
+              - op: plainField
+                maxChars: 40
+          dated:
+            coalesceVars:
+              - _bodyTxt
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?i)\bdated\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})
+                group: 1
+              - op: plainField
+                maxChars: 40
+          amount:
+            coalesceVars:
+              - _bodyTxt
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?i)\b(?:par\s+amount|offering\s+amount|principal\s+amount|issue\s+amount)\s*:?\s*(\$[0-9][0-9,]*(?:\.[0-9]{1,2})?)
+                group: 1
+              - op: plainField
+                maxChars: 40
+          allDiscUrls:
+            paths:
+              - discLinks
+            each:
+              template: "{_u}"
+            eachVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            dedupe: {}
+            limit: 15
+            join: |+
+              
+          discLinksList:
+            paths:
+              - discLinks
+            each:
+              template: "- {_u}"
+            eachVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            dedupe: {}
+            limit: 15
+            join: |+
+              
+            markdownFormatted: true
+          _emmaContentOk:
+            coalesceVars:
+              - cusip
+              - _hasDl
+              - _hasTbl
+              - allDiscUrls
+          _fbTitleCusip:
+            template: MSRB EMMA Security {cusip}
+            whenVars:
+              - cusip
+          title:
+            coalesceVars:
+              - _rawTitle
+              - _fbTitleCusip
+            default: MSRB EMMA Municipal Bond Disclosure
+          desc:
+            metaKeys:
+              - description
+          _cusipSafe:
+            coalesceVars:
+              - cusip
+            steps:
+              - op: replaceLiteral
+                from: "`"
+                to: "'"
+          _bCusip:
+            template: "- **CUSIP:** `{_cusipSafe}`"
+            whenVars:
+              - _cusipSafe
+          _couponEsc:
+            coalesceVars:
+              - coupon
+            steps:
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 32
+          _bCoupon:
+            template: "- **Coupon Rate:** {_couponEsc}"
+            whenVars:
+              - _couponEsc
+          _matEsc:
+            coalesceVars:
+              - maturity
+            steps:
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 40
+          _bMat:
+            template: "- **Maturity Date:** {_matEsc}"
+            whenVars:
+              - _matEsc
+          _datEsc:
+            coalesceVars:
+              - dated
+            steps:
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 40
+          _bDat:
+            template: "- **Dated Date:** {_datEsc}"
+            whenVars:
+              - _datEsc
+          _amtEsc:
+            coalesceVars:
+              - amount
+            steps:
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 40
+          _bAmt:
+            template: "- **Amount:** {_amtEsc}"
+            whenVars:
+              - _amtEsc
+          _bDl:
+            paths:
+              - dl
+            eachEntries: true
+            each:
+              template: "- **{_kEsc}:** {_vEsc}"
+              whenVars:
+                - _kEsc
+                - _vEsc
+            eachVars:
+              _kEsc:
+                paths:
+                  - _key
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 80
+              _vEsc:
+                paths:
+                  - _value
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 200
+            join: |+
+              
+          topBullets:
+            literal: "1"
+            markdownFormatted: true
+            steps:
+              - op: joinNonEmpty
+                sep: |+
+                  
+                values:
+                  - "{_bCusip}"
+                  - "{_bCoupon}"
+                  - "{_bMat}"
+                  - "{_bDat}"
+                  - "{_bAmt}"
+                  - "{_bDl}"
+          _hasCusipOrDl:
+            coalesceVars:
+              - cusip
+              - _hasDl
+          one:
+            literal: "1"
+      guard:
+        fallbackUnlessVars:
+          - _hasTbl
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: topBullets
+        linksVars:
+          - allDiscUrls
+        sections:
+          - heading: Securities & Disclosures
+            arrayPath: tbl
+            limit: 25
+            failIfEmptyRows: true
+            recordFields:
+              cusip: "{cusip}"
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 60
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+              records:
+                keys: headers
+          - heading: Disclosure Links
+            textVar: discLinksList
+            whenVar: discLinksList
+        pagination:
+          totalFromCollection: true
+          omitFalseTruncated: true
+      fallback:
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bodyVar: topBullets
+          linksVars:
+            - allDiscUrls
+          sections:
+            - singleObjectPath: .
+              whenVar: _hasCusipOrDl
+              recordFields:
+                title: "{title}"
+                cusip: "{cusip}"
+                coupon: "{coupon}"
+                maturityDate: "{maturity}"
+                amount: "{amount}"
+            - heading: Disclosure Links
+              textVar: discLinksList
+              whenVar: discLinksList
+          pagination:
+            totalVar: one
+            returnedVar: one
+            omitFalseTruncated: true

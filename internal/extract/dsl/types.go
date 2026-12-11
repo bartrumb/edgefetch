@@ -310,9 +310,10 @@ type HTMLJSObjectSpec struct {
 // double-quote- and backslash-aware brace count within MaxBytes (default 250000, max MaxJSObjectBytes) and must
 // decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas).
 type JSObjectLocator struct {
-	Anchor   string `json:"anchor"`
-	Assign   bool   `json:"assign,omitempty"`
-	MaxBytes int    `json:"maxBytes,omitempty"`
+	Anchor         string `json:"anchor"`
+	Assign         bool   `json:"assign,omitempty"`
+	MaxBytes       int    `json:"maxBytes,omitempty"`
+	MaxOccurrences int    `json:"maxOccurrences,omitempty"`
 }
 
 // HTMLSelectAllSpec extracts up to `MaxSelectAllItems` (`500`) repeated elements as `[]map[string]any`.
@@ -381,6 +382,10 @@ type HTMLTableSpec struct {
 	AllTables bool `json:"allTables,omitempty"`
 	// SlidingPairs (valid only when `mode: "kv"`) inspects every adjacent `(col[i], col[i+1])` cell pair in each row instead of fixed even pairs `(col[0], col[1])`, `(col[2], col[3])`.
 	SlidingPairs bool `json:"slidingPairs,omitempty"`
+	// MinCols (valid when `mode != "kv"`, 0..MaxTableCols) returns an empty table when the first/header row has fewer than MinCols columns.
+	MinCols int `json:"minCols,omitempty"`
+	// RowHrefField (valid when `mode != "kv"`, 1..64-char ASCII identifier) writes the first non-anchor `<a href>` with non-empty text inside each `<tr>` onto `rowMap[RowHrefField]`.
+	RowHrefField string `json:"rowHrefField,omitempty"`
 }
 
 // HTMLDLKvSpec parses `<dl>/<dt>/<dd>` definition lists into a key-value map (`maxRows <= 500`).
@@ -491,6 +496,8 @@ type GuardSpec struct {
 	RejectAnyProbe []string `json:"rejectAnyProbe,omitempty"`
 	// RejectWAFProbe rejects common Cloudflare / Akamai / Incapsula bot-challenge and site-maintenance 64 KiB probes.
 	RejectWAFProbe bool `json:"rejectWafProbe,omitempty"`
+	// GateChallengePlatform exempts passive `challenge-platform` script embeds on >= 16 KiB content pages when RejectWAFProbe is set.
+	GateChallengePlatform bool `json:"gateChallengePlatform,omitempty"`
 
 	// Negative HTML shell guard (`#3`: 404/403/410/429/5xx/WAF/maintenance/login/empty-CSR + adapter-scoped genericTitles).
 	RejectNegativeShell     bool     `json:"rejectNegativeShell,omitempty"`

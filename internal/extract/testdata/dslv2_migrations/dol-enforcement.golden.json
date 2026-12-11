@@ -51,6 +51,44 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wage and Hour Division Enforcement Data",
+      "description": "U.S. Department of Labor Wage and Hour Division enforcement datasets and compliance statistics.",
+      "markdown": "# Wage and Hour Division Enforcement Data\n\n- **Agency**: U.S. Department of Labor (`dol.gov`)\n\n# Wage and Hour Division Enforcement Data\n\nExplore Fair Labor Standards Act back wages, civil money penalties, and enforcement case records published by the U.S. Department of Labor across regional offices.\n\n[WHD Enforcement JSON Dataset](https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=10) | [Download WHD CSV](https://www.dol.gov/agencies/whd/data/enforcement.csv)",
+      "links": [
+        "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=10",
+        "https://www.dol.gov/agencies/whd/data/enforcement.csv"
+      ],
+      "records": [
+        {
+          "source": "dol-enforcement",
+          "title": "WHD Enforcement JSON Dataset",
+          "url": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=10"
+        },
+        {
+          "source": "dol-enforcement",
+          "title": "Download WHD CSV",
+          "url": "https://www.dol.gov/agencies/whd/data/enforcement.csv"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-react-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "osha-multi-penalties.json",
     "case": "positive",
     "ok": true,

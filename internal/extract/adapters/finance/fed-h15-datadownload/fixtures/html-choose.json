@@ -1,0 +1,19 @@
+{
+  "adapterId": "fed-h15-datadownload",
+  "mode": "html",
+  "inputUrl": "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Data Download Program - H.15 Selected Interest Rates</title></head><body><main><h1>H.15 Selected Interest Rates - Data Download Program</h1><form><select name=\"Preselect\"><option value=\"a93e0080\">Selected Interest Rates (Daily / Business Day)</option><option value=\"b4182291\">Treasury Constant Maturities (Monthly)</option></select></form><a href=\"https://www.federalreserve.gov/releases/h15/\">Return to H.15 Statistical Release</a></main></body></html>",
+  "expectTitleIncludes": "H.15 Selected Interest Rates",
+  "expectMarkdownIncludes": [
+    "Available Data Download Options",
+    "Selected Interest Rates (Daily / Business Day)",
+    "Treasury Constant Maturities (Monthly)"
+  ],
+  "negativeCases": [
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>Down for maintenance.</p></body></html>"
+    }
+  ]
+}

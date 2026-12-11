@@ -352,7 +352,7 @@ func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string, vc *variant
 			}
 			low = asciiLowerString(probe)
 		}
-		if CheckWAFProbe(low) {
+		if CheckWAFProbeOpts(low, g.GateChallengePlatform) {
 			return false
 		}
 	}

@@ -1,0 +1,19 @@
+{
+  "adapterId": "mitre-attack",
+  "mode": "html",
+  "inputUrl": "https://attack.mitre.org/techniques/T1059/001/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Command and Scripting Interpreter: PowerShell, Sub-technique T1059.001 - Enterprise | MITRE ATT&amp;CK</title><meta name=\"description\" content=\"Adversaries may abuse PowerShell commands and scripts for execution across Windows environments.\"></head><body><main><h1>Command and Scripting Interpreter: PowerShell</h1><div class=\"card-data\"><span class=\"h5 card-title\">ID:</span> T1059.001</div><div class=\"card-data\"><span class=\"h5 card-title\">Tactic:</span> Execution</div><div class=\"card-data\"><span class=\"h5 card-title\">Platforms:</span> Windows</div><div class=\"description-body\"><p>Adversaries may abuse PowerShell commands and scripts for execution. PowerShell is a powerful interactive command-line interface and scripting environment included in the Windows operating system.</p><p>Reference: <a href=\"https://attack.mitre.org/techniques/T1059/\">Command and Scripting Interpreter (T1059)</a>.</p></div></main></body></html>",
+  "expectTitleIncludes": "PowerShell",
+  "expectMarkdownIncludes": [
+    "ID: T1059.001",
+    "Platforms: Windows",
+    "interactive command-line interface"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found | MITRE ATT&amp;CK</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

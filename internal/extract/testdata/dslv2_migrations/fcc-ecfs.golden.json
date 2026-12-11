@@ -55,6 +55,41 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "WC Docket No. 23-65 Filings",
+      "description": "Electronic Comment Filing System docket filings for WC Docket No. 23-65.",
+      "markdown": "# WC Docket No. 23-65 Filings\n\n- **System**: FCC Electronic Comment Filing System (ECFS)\n\n| Proceeding | Name of Filer | Date Received | Filing Type | \n|---|---|---|---|\n| 23-65 | Public Knowledge | 2026-04-15 | COMMENT | \n\n# WC Docket No. 23-65 Filings\n\nPublic comments and ex parte submissions filed in FCC Electronic Comment Filing System proceeding 23-65 regarding broadband resilience and network reliability reporting.\n\n| Proceeding | Name of Filer | Date Received | Filing Type |\n| --- | --- | --- | --- |\n| [23-65](https://www.fcc.gov/ecfs/document/1041529104512/1) | Public Knowledge | 2026-04-15 | COMMENT |",
+      "links": [
+        "https://www.fcc.gov/ecfs/document/1041529104512/1"
+      ],
+      "records": [
+        {
+          "date_received": "2026-04-15",
+          "filing_type": "COMMENT",
+          "name_of_filer": "Public Knowledge",
+          "proceeding": "23-65",
+          "source": "fcc-ecfs",
+          "url": "https://www.fcc.gov/ecfs/document/1041529104512/1"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:akamai-403",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "multi.json",
     "case": "positive",
     "ok": true,

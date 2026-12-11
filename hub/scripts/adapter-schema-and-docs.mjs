@@ -1406,7 +1406,19 @@ export function validateSectionAutoColumnsV2(sec) {
   const r = ac.records;
   if (r !== undefined && r !== null) {
     const keys = r.keys ?? '';
-    if (keys !== '' && keys !== 'columns' && keys !== 'row') return `autoColumns.records.keys ${JSON.stringify(String(keys))} must be columns or row`;
+    if (keys !== '' && keys !== 'columns' && keys !== 'row' && keys !== 'headers' && keys !== 'headersSnake') {
+      return `autoColumns.records.keys ${JSON.stringify(String(keys))} must be columns, row, headers or headersSnake`;
+    }
+    const col0Key = r.col0Key ?? '';
+    if (col0Key !== '') {
+      if (keys !== 'headers' && keys !== 'headersSnake') {
+        return 'autoColumns.records.col0Key only applies to keys headers or headersSnake';
+      }
+      if (typeof col0Key !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(col0Key) ||
+        col0Key === '__proto__' || col0Key === 'constructor' || col0Key === 'prototype') {
+        return 'autoColumns.records.col0Key must be a 1..64-char ASCII identifier';
+      }
+    }
     const maxFields = r.maxFields ?? 0;
     if (!dslV2IntIn(maxFields, 0, L.maxRecordFields)) {
       return `autoColumns.records.maxFields (${maxFields}) out of range 0..${L.maxRecordFields}`;
@@ -1697,7 +1709,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
-  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes']),
+  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss']),
   htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
@@ -1705,7 +1717,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   cssAttr: new Set(['selector', 'attr']),
   cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
   cssAllAttr: new Set(['selector', 'attr', 'limit', 'dedupe', 'join']),
-  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'normalizeKeys', 'allTables', 'slidingPairs']),
+  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'minCols', 'normalizeKeys', 'allTables', 'slidingPairs', 'rowHrefField']),
   htmlDlKv: new Set(['css', 'normalizeKeys']),
   hydrationSource: new Set([
     'scriptId', 'assignPrefixes', 'balancedKey', 'maxBytes', 'maxDepth', 'rootPath', 'wrapRootArrayAs',
@@ -1732,7 +1744,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   lineBlock: new Set(['start', 'end']),
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectWafProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectStrictJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
@@ -1835,7 +1847,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   autoColumnsKeySource: new Set(['from', 'firstN', 'exclude', 'pinFirst', 'order']),
   autoColumnsExclude: new Set(['prefixes', 'keys']),
-  autoColumnsRecords: new Set(['keys', 'maxFields', 'maxChars', 'keepEmpty', 'keepEmptyValues']),
+  autoColumnsRecords: new Set(['keys', 'col0Key', 'maxFields', 'maxChars', 'keepEmpty', 'keepEmptyValues']),
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
@@ -2203,6 +2215,9 @@ function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   }
   if (guard.rejectWafProbe !== undefined && typeof guard.rejectWafProbe !== 'boolean') {
     throw new Error(`${ctxPath}.rejectWafProbe: must be a boolean`);
+  }
+  if (guard.gateChallengePlatform !== undefined && typeof guard.gateChallengePlatform !== 'boolean') {
+    throw new Error(`${ctxPath}.gateChallengePlatform: must be a boolean`);
   }
   if (guard.requireFieldEquals !== undefined) {
     assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
@@ -3054,7 +3069,7 @@ export function validateSelectAllExcludeCssV2(sa) {
   return '';
 }
 
-// Mirrors dsl.ValidateHTMLTableExt (`allTables` and `slidingPairs` on `tables`).
+// Mirrors dsl.ValidateHTMLTableExt (`allTables`, `slidingPairs`, `minCols`, `rowHrefField` on `tables`).
 export function validateHtmlTableExtV2(tb) {
   if (!tb || typeof tb !== 'object') return '';
   if (tb.allTables !== undefined && typeof tb.allTables !== 'boolean') {
@@ -3065,6 +3080,23 @@ export function validateHtmlTableExtV2(tb) {
   }
   if (tb.slidingPairs === true && tb.mode !== 'kv') {
     return 'slidingPairs requires mode "kv"';
+  }
+  if (tb.minCols !== undefined) {
+    if (!Number.isInteger(tb.minCols) || tb.minCols < 0 || tb.minCols > 32) {
+      return 'minCols must be 0..32';
+    }
+    if (tb.minCols > 0 && tb.mode === 'kv') {
+      return 'minCols is not valid with mode "kv"';
+    }
+  }
+  if (tb.rowHrefField !== undefined && tb.rowHrefField !== '') {
+    if (tb.mode === 'kv') {
+      return 'rowHrefField is not valid with mode "kv"';
+    }
+    if (typeof tb.rowHrefField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(tb.rowHrefField) ||
+      tb.rowHrefField === '__proto__' || tb.rowHrefField === 'constructor' || tb.rowHrefField === 'prototype') {
+      return 'rowHrefField must be a 1..64-char ASCII identifier';
+    }
   }
   if (tb.css !== undefined && tb.css !== '') {
     if (typeof tb.css !== 'string' || Buffer.byteLength(tb.css, 'utf8') > 256) {
@@ -3310,7 +3342,7 @@ export function validateFallbackUnlessVarsV2(spec) {
 // PRIMITIVES-RFC P25/P26 caps; equal to the constants in internal/extract/dsl/script_state.go.
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
-  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectBytes: 512 * 1024, jsObjectDepth: 64,
+  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 512 * 1024, jsObjectDepth: 64,
 });
 
 function scriptStateNameReason(name, at) {
@@ -3380,6 +3412,7 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (anchor.trim() !== anchor) return `${la}.anchor must not start or end with whitespace`;
       if (/[{}\r\n\0]/.test(anchor)) return `${la}.anchor must not contain braces, newlines or NUL`;
       if (!isIntIn(loc.maxBytes, 0, L.jsObjectBytes)) return `${la}.maxBytes must be 0..${L.jsObjectBytes}`;
+      if (!isIntIn(loc.maxOccurrences, 0, L.jsObjectOccurrences)) return `${la}.maxOccurrences must be 0..${L.jsObjectOccurrences}`;
     }
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;
     if (jo.allowArray !== undefined && typeof jo.allowArray !== 'boolean') return `${at}.allowArray must be a boolean`;
@@ -3849,8 +3882,8 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
     const autoErr = validateSectionAutoColumnsV2(sec);
     if (autoErr) throw new Error(`${secPath}.${autoErr}`);
   }
-  if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact') {
-    throw new Error(`${secPath}.tableSeparator: must be "compact" when set`);
+  if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact' && sec.tableSeparator !== 'compactTrailingSpace') {
+    throw new Error(`${secPath}.tableSeparator: must be "compact" or "compactTrailingSpace" when set`);
   }
   if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
   if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
@@ -5067,6 +5100,7 @@ export function generateAdapterSchemaObject({
               rejectJsonError: { type: 'boolean' },
               rejectStrictJsonError: { type: 'boolean' },
               rejectWafProbe: { type: 'boolean' },
+              gateChallengePlatform: { type: 'boolean' },
               rejectNegativeShell: { type: 'boolean' },
               rejectWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
               requireWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
@@ -5435,7 +5469,7 @@ export function generateAdapterSchemaObject({
                     limitVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
                     limitAfterRequire: { type: 'boolean' },
                     rowNumberVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
-                    tableSeparator: { type: 'string', enum: ['compact'] },
+                    tableSeparator: { type: 'string', enum: ['compact', 'compactTrailingSpace'] },
                     listStyle: { type: 'string', enum: ['bullet', 'ordered', 'none'] },
                     autoColumns: { $ref: '#/$defs/DslV2AutoColumns' },
                     sort: { $ref: '#/$defs/DslV2Sort' },
@@ -5537,7 +5571,8 @@ export function generateAdapterSchemaObject({
               type: 'object',
               additionalProperties: false,
               properties: propsFromSet(DSL_V2_SCHEMA_KEYS.autoColumnsRecords, {
-                keys: { type: 'string', enum: ['columns', 'row'] },
+                keys: { type: 'string', enum: ['columns', 'row', 'headers', 'headersSnake'] },
+                col0Key: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
                 maxFields: { type: 'integer', minimum: 0, maximum: L.maxRecordFields },
                 maxChars: chars,
                 keepEmpty: { type: 'boolean' },

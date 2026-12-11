@@ -92,5 +92,26 @@
     "fixture": "default.json",
     "case": "negative:empty-issuances-array",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "crt.sh Certificate Search: example.com",
+      "markdown": "# crt.sh Certificate Search: example.com\n\n| crt.sh ID | Logged At | Not Before | Common Name | Issuer Name |\n| --- | --- | --- | --- | --- |\n| 12983741234 | 2026-11-01 | 2026-11-01 | example.com | C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1 |\n| 12983740001 | 2026-08-15 | 2026-08-15 | www.example.com | C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1 |",
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-502",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

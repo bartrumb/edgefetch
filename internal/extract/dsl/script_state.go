@@ -22,6 +22,8 @@ const (
 	MaxJSObjectLocators = 4
 	// MaxJSObjectAnchorChars caps a locator anchor (a literal, never a regex).
 	MaxJSObjectAnchorChars = 128
+	// MaxJSObjectOccurrences caps how many occurrences of an anchor one locator may inspect when maxOccurrences > 1.
+	MaxJSObjectOccurrences = 8
 	// DefaultJSObjectBytes / MaxJSObjectBytes bound the bytes one locator scans for the closing brace.
 	DefaultJSObjectBytes = 250_000
 	MaxJSObjectBytes     = 512 << 10
@@ -94,51 +96,13 @@ func readJSValue(body string, spec HTMLJSObjectSpec) any {
 	return nil
 }
 
-// locateJSValue finds the anchor's first occurrence and decodes the brace-balanced object (or bracket-balanced
-// array when allowArray is true) after it. The delimiter count is one forward pass that tracks double-quoted strings
-// and backslash escapes, so closing delimiters or `</script>` inside a string never close early; it stops at maxBytes.
-// Depth is enforced by decodeBoundedJSON.
+// locateJSValue finds the anchor's first occurrence (or up to loc.MaxOccurrences occurrences when > 1) and decodes the
+// brace-balanced object (or bracket-balanced array when allowArray is true) after it. The delimiter count is one forward
+// pass that tracks double-quoted strings and backslash escapes, so closing delimiters or `</script>` inside a string never
+// close early; it stops at maxBytes. Depth is enforced by decodeBoundedJSON.
 func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray bool) any {
 	if loc.Anchor == "" || len(loc.Anchor) > MaxJSObjectAnchorChars {
 		return nil
-	}
-	idx := strings.Index(src, loc.Anchor)
-	if idx < 0 {
-		return nil
-	}
-	pos := idx + len(loc.Anchor)
-	var openCh, closeCh byte = '{', '}'
-	if loc.Assign {
-		pos = skipJSObjectSpace(src, pos)
-		if pos >= len(src) || (src[pos] != '=' && src[pos] != ':') {
-			return nil
-		}
-		pos = skipJSObjectSpace(src, pos+1)
-		if pos >= len(src) {
-			return nil
-		}
-		if src[pos] == '{' {
-			openCh, closeCh = '{', '}'
-		} else if allowArray && src[pos] == '[' {
-			openCh, closeCh = '[', ']'
-		} else {
-			return nil
-		}
-	} else {
-		relObj := strings.IndexByte(src[pos:], '{')
-		relArr := -1
-		if allowArray {
-			relArr = strings.IndexByte(src[pos:], '[')
-		}
-		if relArr >= 0 && (relObj < 0 || relArr < relObj) {
-			pos += relArr
-			openCh, closeCh = '[', ']'
-		} else if relObj >= 0 {
-			pos += relObj
-			openCh, closeCh = '{', '}'
-		} else {
-			return nil
-		}
 	}
 	maxBytes := loc.MaxBytes
 	if maxBytes <= 0 {
@@ -147,26 +111,86 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 	if maxBytes > MaxJSObjectBytes {
 		maxBytes = MaxJSObjectBytes
 	}
-	end := balancedDelimEnd(src, pos, openCh, closeCh, maxBytes)
-	if end < 0 {
-		return nil
+	maxOcc := loc.MaxOccurrences
+	if maxOcc <= 0 {
+		maxOcc = 1
 	}
-	parsed, ok := decodeBoundedJSON([]byte(src[pos:end]), maxBytes, maxDepth, 0)
-	if !ok {
-		return nil
+	if maxOcc > MaxJSObjectOccurrences {
+		maxOcc = MaxJSObjectOccurrences
 	}
-	if openCh == '[' {
-		arr, _ := parsed.([]any)
-		if arr == nil {
-			return nil
+	var emptyFallback any
+	searchFrom := 0
+	for attempt := 0; attempt < maxOcc && searchFrom < len(src); attempt++ {
+		rel := strings.Index(src[searchFrom:], loc.Anchor)
+		if rel < 0 {
+			break
 		}
-		return arr
+		idx := searchFrom + rel
+		afterAnchor := idx + len(loc.Anchor)
+		searchFrom = afterAnchor
+		pos := afterAnchor
+		var openCh, closeCh byte = '{', '}'
+		if loc.Assign {
+			pos = skipJSObjectSpace(src, pos)
+			if pos >= len(src) || (src[pos] != '=' && src[pos] != ':') {
+				continue
+			}
+			pos = skipJSObjectSpace(src, pos+1)
+			if pos >= len(src) {
+				break
+			}
+			if src[pos] == '{' {
+				openCh, closeCh = '{', '}'
+			} else if allowArray && src[pos] == '[' {
+				openCh, closeCh = '[', ']'
+			} else {
+				continue
+			}
+		} else {
+			relObj := strings.IndexByte(src[pos:], '{')
+			relArr := -1
+			if allowArray {
+				relArr = strings.IndexByte(src[pos:], '[')
+			}
+			if relArr >= 0 && (relObj < 0 || relArr < relObj) {
+				pos += relArr
+				openCh, closeCh = '[', ']'
+			} else if relObj >= 0 {
+				pos += relObj
+				openCh, closeCh = '{', '}'
+			} else {
+				break
+			}
+		}
+		end := balancedDelimEnd(src, pos, openCh, closeCh, maxBytes)
+		if end < 0 {
+			continue
+		}
+		parsed, ok := decodeBoundedJSON([]byte(src[pos:end]), maxBytes, maxDepth, 0)
+		if !ok {
+			continue
+		}
+		if openCh == '[' {
+			if arr, _ := parsed.([]any); arr != nil {
+				if len(arr) > 0 {
+					return arr
+				}
+				if emptyFallback == nil {
+					emptyFallback = arr
+				}
+			}
+			continue
+		}
+		if obj, _ := parsed.(map[string]any); obj != nil {
+			if len(obj) > 0 {
+				return obj
+			}
+			if emptyFallback == nil {
+				emptyFallback = obj
+			}
+		}
 	}
-	obj, _ := parsed.(map[string]any)
-	if obj == nil {
-		return nil
-	}
-	return obj
+	return emptyFallback
 }
 
 func skipJSObjectSpace(src string, pos int) int {
@@ -271,6 +295,9 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 			}
 			if loc.MaxBytes < 0 || loc.MaxBytes > MaxJSObjectBytes {
 				return fmt.Sprintf("%s.maxBytes must be 0..%d", la, MaxJSObjectBytes)
+			}
+			if loc.MaxOccurrences < 0 || loc.MaxOccurrences > MaxJSObjectOccurrences {
+				return fmt.Sprintf("%s.maxOccurrences must be 0..%d", la, MaxJSObjectOccurrences)
 			}
 		}
 		if jo.MaxDepth < 0 || jo.MaxDepth > MaxJSObjectDepth {

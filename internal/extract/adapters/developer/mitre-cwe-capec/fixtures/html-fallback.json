@@ -1,0 +1,19 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "html",
+  "inputUrl": "https://cwe.mitre.org/data/definitions/79.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>CWE - CWE-79: Improper Neutralization of Input During Web Page Generation (Cross-site Scripting)</title></head><body><main><h1>CWE-79: Improper Neutralization of Input During Web Page Generation</h1><div id=\"Description\"><p>The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.</p></div><div id=\"Potential_Mitigations\"><p>Context-aware output encoding should be applied whenever untrusted data is rendered into HTML attributes, elements, or scripts.</p></div></main></body></html>",
+  "expectTitleIncludes": "CWE-79",
+  "expectMarkdownIncludes": [
+    "## Description",
+    "## Potential Mitigations",
+    "Context-aware output encoding"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found | CWE</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    }
+  ]
+}

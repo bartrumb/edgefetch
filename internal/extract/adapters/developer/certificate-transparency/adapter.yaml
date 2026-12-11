@@ -226,5 +226,176 @@ htmlRoutes:
       hosts:
         - crt.sh
       exactSegments: false
-    uses: legacy/cert_transparency_html
-    justification: Extracts dynamic-header crt.sh certificate search tables with row-count pagination.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - anubis_version
+          - anubis_challenge
+          - cae-xauth-err
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - 502 bad gateway
+          - none found
+          - no certificates found
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - bad gateway
+          - 502 bad gateway
+        requireVars:
+          - _uOk
+          - _pfOk
+          - _noNoneRaw
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxCols: 6
+              maxRows: 26
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: crt\.sh
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(crt\.sh|certificate search|logged at)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _noneRaw:
+          regexExtract:
+            source: raw
+            pattern: (?i)(none found|no certificates found)
+        _noNoneRaw:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _noneRaw
+                op: equals
+                value: ""
+              else: ""
+        _h1:
+          cssText:
+            - h1
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _ogT:
+          metaKeys:
+            - og:title
+            - twitter:title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _pgT:
+          cssText:
+            - title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+        desc:
+          metaKeys:
+            - description
+            - og:description
+        finalTitle:
+          coalesceVars:
+            - title
+          default: crt.sh Certificate Search
+      emit:
+        titleTemplate: "{finalTitle}"
+        sections:
+          - arrayPath: tbl
+            limit: 25
+            failIfEmptyRows: true
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+        pagination:
+          totalFromCollection: true
+          omitFalseTruncated: true

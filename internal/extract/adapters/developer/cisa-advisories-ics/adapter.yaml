@@ -3,6 +3,7 @@
 id: cisa-advisories-ics
 name: CISA Cybersecurity & ICS Advisories
 category: developer
+dsl: 2
 description: Extracts CISA cybersecurity and ICS advisory RSS feeds (with embedded CVE and CSAF links) and Drupal 11 SSR advisory/alert HTML pages on www.cisa.gov.
 domains:
   - www.cisa.gov
@@ -184,5 +185,237 @@ htmlRoutes:
       anyOf:
         - pathPrefix: /news-events/
         - pathPrefix: /cybersecurity-advisories
-    uses: legacy/cisa_advisories_html
-    justification: "Extracts deduplicated CVE ID arrays (cves: []string) across full CISA Drupal 11 advisory HTML."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - anubis_version
+          - anubis_challenge
+          - cae-xauth-err
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - 502 bad gateway
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - bad gateway
+          - 502 bad gateway
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - body
+      source:
+        kind: html
+        html:
+          selectAll:
+            aMain:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 60
+              fields:
+                h:
+                  cssAttr:
+                    attr: href
+      collections:
+        cleanLinks:
+          arrayPath: aMain
+          filter:
+            all:
+              - field: h
+                op: matches
+                value: ^(?:#|javascript:|mailto:|tel:|data:)
+                ignoreCase: true
+                not: true
+          dedupeBy:
+            keyPaths:
+              - h
+          limit: 20
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: cisa\.gov
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(cisa\.gov|l-page__main|icsa-|icsma-)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _h1:
+          cssText:
+            - h1
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _ogT:
+          metaKeys:
+            - og:title
+            - twitter:title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _pgT:
+          cssText:
+            - title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+        desc:
+          metaKeys:
+            - description
+            - og:description
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+          cssHtmlToMdNoImages: true
+        _rawDoc:
+          regexExtract:
+            source: raw
+            pattern: (?s)(.+)
+        cvesCsv:
+          coalesceVars:
+            - _rawDoc
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \bCVE-\d{4}-\d{4,7}\b
+              ignoreCase: true
+              case: upper
+              dedupe: true
+              maxMatches: 15
+            - op: join
+              sep: ","
+        cvesDisplay:
+          coalesceVars:
+            - _rawDoc
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \bCVE-\d{4}-\d{4,7}\b
+              ignoreCase: true
+              case: upper
+              dedupe: true
+              maxMatches: 15
+            - op: join
+              sep: "`, `"
+        cvesDisplayMd:
+          template: "`{cvesDisplay}`"
+          markdownFormatted: true
+          whenVars:
+            - cvesDisplay
+        allUrls:
+          paths:
+            - cleanLinks
+          each:
+            template: "{_u}"
+          eachVars:
+            _u:
+              paths:
+                - h
+              steps:
+                - op: resolveUrl
+          dedupe: {}
+          limit: 20
+          join: |+
+            
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        blockquoteTemplate: "> {desc}"
+        blockquoteWhenVar: desc
+        bullets:
+          - label: CVEs Referenced
+            template: "{cvesDisplayMd}"
+            whenVar: cvesDisplayMd
+        bodyVar: body
+        linksVars:
+          - allUrls
+        sections:
+          - singleObjectPath: .
+            whenVar: cvesCsv
+            recordFields:
+              title: "{title}"
+              url: "{requestUrl}"
+              cves: "{cvesCsv}"
+            recordTypes:
+              cves:
+                type: array
+                sep: ","

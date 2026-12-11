@@ -22,6 +22,17 @@ func TestBatch40WAFProbe(t *testing.T) {
 			t.Fatalf("expected CheckWAFProbe true for %q", sample)
 		}
 	}
+	smallCP := `<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>`
+	largeCP := smallCP + strings.Repeat("a", 16384)
+	if !CheckWAFProbeOpts(smallCP, true) {
+		t.Fatal("small challenge-platform page must still trigger when gateChallengePlatform is true")
+	}
+	if !CheckWAFProbe(largeCP) {
+		t.Fatal("default CheckWAFProbe must reject challenge-platform even on >= 16 KiB pages")
+	}
+	if CheckWAFProbeOpts(largeCP, true) {
+		t.Fatal("gateChallengePlatform must exempt passive challenge-platform embeds on >= 16 KiB pages")
+	}
 }
 
 func TestBatch40RejectNegativeTitle(t *testing.T) {

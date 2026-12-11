@@ -342,6 +342,350 @@ routes:
                   steps:
                     - op: plainField
                       maxChars: 40
+dslV2:
+  defaults:
+    guard:
+      rejectWafProbe: true
+      rejectAnyProbe:
+        - awselb/2.0
+        - 403 forbidden
+        - cf-mitigated
+        - just a moment...
+        - checking your browser
+        - error from cloudfront
+        - the request could not be satisfied
+        - the requested url was rejected
+        - your support id is
+        - _incapsula_resource
+        - incapsula incident
+        - scheduled maintenance
+        - down for maintenance
+        - temporarily unavailable
+        - site maintenance
+        - server error in '/' application
+        - runtime error
+        - you must log in to continue
+        - id="login_form"
+        - <title>404
+        - <title>error
+        - <title>forbidden
+        - page not found
+        - <div id="root"></div>
+        - <div id="app"></div>
+      extraNotFoundSubstrings:
+        - forbidden
+        - blocked
+      requireVars:
+        - _uOk
+        - _pfOk
+        - _titleNotNeg
+    source:
+      kind: html
+      html:
+        tables:
+          tH15:
+            css: "#h15table"
+            hasHeader: false
+            minCols: 2
+            maxCols: 8
+            maxRows: 200
+          tAny:
+            css: table
+            hasHeader: false
+            minCols: 2
+            maxCols: 8
+            maxRows: 200
+        selectAll:
+          opts:
+            css: select option
+            maxItems: 40
+            fields:
+              lbl:
+                cssText:
+                  - :scope
+              val:
+                cssAttr:
+                  attr: value
+          anchors:
+            css: a[href]
+            maxItems: 60
+            fields:
+              h:
+                cssAttr:
+                  attr: href
+    collections:
+      chosenTbl:
+        arrayPaths:
+          - tH15
+          - tAny
+      cleanOpts:
+        arrayPath: opts
+        filter:
+          all:
+            - field: lbl
+              op: truthy
+      dlLinks:
+        arrayPath: anchors
+        filter:
+          all:
+            - field: h
+              op: matches
+              value: /datadownload/|/releases/h15
+              ignoreCase: true
+        dedupeBy:
+          keyPaths:
+            - h
+        limit: 15
+    vars:
+      _uBad:
+        template: "{requestUrl}"
+        lower: true
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+            then: "1"
+            else: ""
+      _uOk:
+        literal: "1"
+        steps:
+          - op: when
+            when:
+              var: _uBad
+              op: equals
+              value: ""
+            else: ""
+      _pfUrl:
+        template: "{requestUrl}"
+        lower: true
+        steps:
+          - op: regex
+            mode: capture
+            pattern: federalreserve\.gov
+      _pfProbe:
+        regexExtract:
+          source: probe
+          pattern: (?i)(h15table|selected interest rates|federal reserve|datadownload)
+      _pfOk:
+        coalesceVars:
+          - _pfUrl
+          - _pfProbe
+      _h1:
+        cssText:
+          - h1
+        sliceMax: 200
+      _pgT:
+        cssText:
+          - title
+        sliceMax: 200
+      _rawTitle:
+        coalesceVars:
+          - _h1
+          - _pgT
+      _chkTitle:
+        coalesceVars:
+          - _rawTitle
+        steps:
+          - op: rejectNegativeTitle
+          - op: when
+            when:
+              op: in
+              ignoreCase: true
+              values:
+                - search
+                - login
+                - log in
+                - signin
+                - sign in
+                - emma
+                - msrb emma
+                - ffiec cdr
+                - federal reserve
+              not: true
+            else: ""
+      _titleNotNeg:
+        literal: "1"
+        steps:
+          - op: when
+            when:
+              any:
+                - var: _rawTitle
+                  op: equals
+                  value: ""
+                - var: _chkTitle
+                  op: truthy
+            else: ""
+      title:
+        coalesceVars:
+          - _chkTitle
+        default: Federal Reserve H.15 Selected Interest Rates
+      allDlUrls:
+        paths:
+          - dlLinks
+        each:
+          template: "{_u}"
+        eachVars:
+          _u:
+            paths:
+              - h
+            steps:
+              - op: resolveUrl
+        dedupe: {}
+        limit: 15
+        join: |+
+          
+      dlLinksList:
+        paths:
+          - dlLinks
+        each:
+          template: "- {_u}"
+        eachVars:
+          _u:
+            paths:
+              - h
+            steps:
+              - op: resolveUrl
+        dedupe: {}
+        limit: 15
+        join: |+
+          
+        markdownFormatted: true
+      _tblLen:
+        lenOf: chosenTbl
+      _hasTbl:
+        coalesceVars:
+          - _tblLen
+        steps:
+          - op: when
+            when:
+              op: gte
+              num: 2
+            then: "1"
+            else: ""
+      _optCnt:
+        lenOf: cleanOpts
+      _hasOpts:
+        coalesceVars:
+          - _optCnt
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+            else: ""
+      _optRet:
+        coalesceVars:
+          - _optCnt
+        steps:
+          - op: math
+            fn: min
+            args:
+              - .
+              - "25"
+      _h15Marker:
+        regexExtract:
+          source: raw
+          pattern: (?i)(h15|interest rate)
+      body:
+        cssHtmlToMd:
+          - main
+          - article
+          - body
+        cssHtmlToMdNoImages: true
+        whenVars:
+          - _h15Marker
+        minLen: 80
+  guard:
+    fallbackUnlessVars:
+      - _hasTbl
+  emit:
+    titleTemplate: "{title}"
+    linksVars:
+      - allDlUrls
+    sections:
+      - heading: Selected Interest Rates
+        arrayPath: chosenTbl
+        limit: 25
+        failIfEmptyRows: true
+        autoColumns:
+          from: headerRow
+          maxCols: 8
+          headerMaxChars: 60
+          cellMaxChars: 120
+          headerFallback: Col {n}
+          skipEmptyRows: true
+          records:
+            keys: headers
+            col0Key: instrument
+      - heading: Data Download Links
+        textVar: dlLinksList
+        whenVar: dlLinksList
+    pagination:
+      totalFromCollection: true
+      omitFalseTruncated: true
+  fallback:
+    defaults: {}
+    guard:
+      fallbackUnlessVars:
+        - _hasOpts
+    vars:
+      _hasOpts:
+        coalesceVars:
+          - _optCnt
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+            else: ""
+    emit:
+      titleTemplate: "{title}"
+      linksVars:
+        - allDlUrls
+      sections:
+        - heading: Available Data Download Options
+          arrayPath: cleanOpts
+          limit: 25
+          listStyle: bullet
+          itemVars:
+            _l:
+              paths:
+                - lbl
+              sliceMax: 140
+            _v:
+              paths:
+                - val
+              sliceMax: 80
+          requireItemVar: _l
+          itemTemplate: "{_l}"
+          recordFields:
+            label: >-
+              {_l}
+            value: "{_v}"
+        - heading: Data Download Links
+          textVar: dlLinksList
+          whenVar: dlLinksList
+      pagination:
+        totalVar: _optCnt
+        returnedVar: _optRet
+        omitFalseTruncated: true
+    fallback:
+      guard:
+        requireVars:
+          - _uOk
+          - _pfOk
+          - _titleNotNeg
+          - body
+      emit:
+        titleTemplate: "{title}"
+        bodyVar: body
+        linksVars:
+          - allDlUrls
+        sections:
+          - heading: Data Download Links
+            textVar: dlLinksList
+            whenVar: dlLinksList
 htmlRoutes:
   - id: fed-h15-datadownload
     match:
@@ -349,13 +693,11 @@ htmlRoutes:
         - www.federalreserve.gov
         - federalreserve.gov
       pathPrefix: /releases/h15
-    uses: legacy/fed_h15_html
-    justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."
+    mode: dsl_v2
   - id: fed-h15-datadownload
     match:
       hosts:
         - www.federalreserve.gov
         - federalreserve.gov
       pathPrefix: /datadownload/Choose.aspx
-    uses: legacy/fed_h15_html
-    justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."
+    mode: dsl_v2

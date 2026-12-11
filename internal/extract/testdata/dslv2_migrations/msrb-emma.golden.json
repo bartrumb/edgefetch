@@ -1,0 +1,50 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "State of California General Obligation Bond, Series 2025A",
+      "markdown": "# State of California General Obligation Bond, Series 2025A\n\n- **CUSIP:** `13063D2M4`\n- **Coupon Rate:** 5.00%\n- **Maturity Date:** 2035-10-01 Par Amount\n- **Amount:** $150,000,000\n- **coupon rate:** 5.00%\n- **cusip:** 13063D2M4\n- **issuer:** State of California\n- **maturity date:** 2035-10-01\n- **par amount:** $150,000,000\n\n## Securities \u0026 Disclosures\n\n| Trade Date | Price | Yield | Amount |\n| --- | --- | --- | --- |\n| 2026-11-24 | 106.45 | 4.12% | $250,000 |\n\n## Disclosure Links\n\n- https://emma.msrb.org/ER123456.pdf",
+      "links": [
+        "https://emma.msrb.org/ER123456.pdf"
+      ],
+      "records": [
+        {
+          "Amount": "$250,000",
+          "Price": "106.45",
+          "Trade Date": "2026-11-24",
+          "Yield": "4.12%",
+          "cusip": "13063D2M4"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:awselb-403-waf",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -407,6 +407,20 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/import-alerts-aphis-fda",
 	"commerce-social/wild-apricot",
 	"commerce-social/association-ams-pack",
+	// Batch 44: all 26 Wave 3 regulators, gov, finance, and security-intel htmlMode routes retiring wave3_regulators.go,
+	// wave3_gov.go, wave3_finance.go, and wave3_security_intel.go HTML extractors (14 of the 26 adapters are already listed above).
+	"public-records/osha-establishment",
+	"public-records/nlrb-cases",
+	"public-records/eeoc-litigation",
+	"public-records/ftc-cases",
+	"public-records/fcc-ecfs",
+	"public-records/ferc-nrc-dockets",
+	"finance/financial-regulators-enforcement",
+	"public-records/oversight-gov",
+	"public-records/granicus-govdelivery",
+	"public-records/public-bid-portals",
+	"finance/msrb-emma",
+	"developer/mitre-attack",
 }
 
 type dslV2MigrationGoldenCase struct {

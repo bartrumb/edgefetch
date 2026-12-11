@@ -85,3 +85,16 @@ test('autoColumns rejects unknown keys at compile time', () => {
     /unknown key "labelsPath"/,
   );
 });
+
+test('htmlTable minCols and rowHrefField compile-time validation parity', () => {
+  const htmlSpec = (tb: Record<string, unknown>) => ({
+    source: { kind: 'html', html: { tables: { tbl: tb } } },
+    emit: { titleTemplate: 'T' },
+  });
+  assert.doesNotThrow(() => validateDslV2Spec(htmlSpec({ css: 'table', hasHeader: false, minCols: 2, rowHrefField: '_href' }), 't', assertKeys));
+  assert.throws(() => validateDslV2Spec(htmlSpec({ minCols: 33 }), 't', assertKeys), /minCols must be 0\.\.32/);
+  assert.throws(() => validateDslV2Spec(htmlSpec({ mode: 'kv', minCols: 2 }), 't', assertKeys), /minCols is not valid with mode "kv"/);
+  assert.throws(() => validateDslV2Spec(htmlSpec({ mode: 'kv', rowHrefField: '_href' }), 't', assertKeys), /rowHrefField is not valid with mode "kv"/);
+  assert.throws(() => validateDslV2Spec(htmlSpec({ rowHrefField: 'bad-key' }), 't', assertKeys), /rowHrefField must be a 1\.\.64-char ASCII identifier/);
+  assert.throws(() => validateDslV2Spec(htmlSpec({ rowHrefField: '__proto__' }), 't', assertKeys), /rowHrefField must be a 1\.\.64-char ASCII identifier/);
+});

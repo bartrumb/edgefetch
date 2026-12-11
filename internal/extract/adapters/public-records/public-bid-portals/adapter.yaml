@@ -3,6 +3,7 @@
 id: public-bid-portals
 name: Public Procurement & Bid Portals (Bonfire, BidNet, Periscope)
 category: public-records
+dsl: 2
 description: "Extracts public municipal solicitations and RFPs from BidNet Direct, Bonfire, and Periscope S2G while classifying login-gated bid details as login_wall."
 domains:
   - "*.bonfirehub.com"
@@ -20,5 +21,522 @@ htmlRoutes:
   - id: public-bid-portals
     match:
       exactSegments: false
-    uses: legacy/public_bid_html
-    justification: Strips header .loginWindow password forms before login-wall detection and scans nested balanced .mets-field solicitation pairs.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - <title>404
+          - <title>error
+          - <title>forbidden
+          - page not found
+          - scheduled maintenance
+          - temporarily unavailable
+          - <div id="root"></div>
+          - <div id="app"></div>
+        extraNotFoundSubstrings:
+          - "406"
+          - not acceptable
+          - forbidden
+          - str_error_page_title
+          - opengov - page not found
+          - opengov-page not found
+          - opengov – page not found
+          - opengov — page not found
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _bidContentOk
+      source:
+        kind: html
+        html:
+          jsonLd:
+            orgs:
+              types:
+                - Organization
+                - GovernmentOrganization
+          selectAll:
+            mets:
+              css: div[class*='mets-field']
+              excludeCss:
+                - header
+                - nav
+              maxItems: 60
+              fields:
+                k:
+                  cssText:
+                    - div[class*='mets-field-label']
+                    - span[class*='mets-field-label']
+                v:
+                  cssText:
+                    - div[class*='mets-field-body']
+                    - span[class*='mets-field-body']
+            anchors:
+              css: a[href]
+              excludeCss:
+                - header
+                - nav
+              maxItems: 120
+              fields:
+                t:
+                  cssText:
+                    - :scope
+                h:
+                  cssAttr:
+                    attr: href
+            pwdInputs:
+              css: input[type='password'], input[type='PASSWORD']
+              excludeCss:
+                - header
+                - nav
+              maxItems: 3
+              keepEmpty: true
+              fields:
+                t:
+                  cssAttr:
+                    attr: type
+      collections:
+        metsClean:
+          arrayPath: mets
+          filter:
+            all:
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+        metsClosing:
+          arrayPath: metsClean
+          filter:
+            all:
+              - field: k
+                op: matches
+                value: closing|due
+                ignoreCase: true
+        metsSolId:
+          arrayPath: metsClean
+          filter:
+            all:
+              - field: k
+                op: matches
+                value: reference|solicitation|bid number
+                ignoreCase: true
+        metsLoc:
+          arrayPath: metsClean
+          filter:
+            all:
+              - field: k
+                op: matches
+                value: location|state
+                ignoreCase: true
+        dedupAnchors:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: t
+                op: truthy
+              - field: h
+                op: matches
+                value: ^(?:#|javascript:|mailto:|tel:|data:)
+                ignoreCase: true
+                not: true
+          dedupeBy:
+            keyPaths:
+              - h
+          limit: 40
+        solLinks:
+          arrayPath: dedupAnchors
+          filter:
+            all:
+              - field: h
+                op: matches
+                value: /solicitations/|/portal/opportunities/|biddetail
+                ignoreCase: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?:bidnetdirect|bonfirehub|bidsync)\.com
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(bidnet|bonfirehub|bidsync|periscope|mets-field)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _bonfireUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: bonfirehub.com
+              then: "1"
+              else: ""
+        _bonfireProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(bonfirehub)
+        _isBonfire:
+          coalesceVars:
+            - _bonfireUrl
+            - _bonfireProbe
+        _platBonfire:
+          literal: bonfire
+          whenVars:
+            - _isBonfire
+        _periUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: bidsync.com
+              then: "1"
+              else: ""
+        _periProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(bidsync|periscope)
+        _isPeri:
+          coalesceVars:
+            - _periUrl
+            - _periProbe
+        _platPeri:
+          literal: periscope
+          whenVars:
+            - _isPeri
+        platform:
+          coalesceVars:
+            - _platBonfire
+            - _platPeri
+          default: bidnet
+        orgName:
+          paths:
+            - orgs[0].name.name
+            - orgs[0].name.data.name
+            - orgs[0].name
+        _h1:
+          cssText:
+            - main h1
+            - h1
+        _ogT:
+          metaKeys:
+            - og:title
+        _pgT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - home
+                  - welcome to portal home
+                  - search
+                  - message bar
+                  - accela citizen access
+                  - selfservice public site
+                  - arcgis hub
+                  - public portal
+                  - public portal | civicclerk
+                  - public portal|civicclerk
+                  - public portal - civicclerk
+                  - public portal-civicclerk
+                  - public portal • civicclerk
+                  - public portal•civicclerk
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - description
+        _metsCnt:
+          lenOf: metsClean
+        _hasMets:
+          coalesceVars:
+            - _metsCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        _solCnt:
+          lenOf: solLinks
+        _hasSols:
+          coalesceVars:
+            - _solCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        _hasMultiSols:
+          coalesceVars:
+            - _solCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 1
+              then: "1"
+              else: ""
+        _hasBidData:
+          coalesceVars:
+            - _hasMets
+            - _hasSols
+        _mainBodyAll:
+          cssHtmlToMd:
+            - body
+          cssHtmlToMdExclude:
+            - header
+            - nav
+          cssHtmlToMdNoImages: true
+        _pwdCnt:
+          lenOf: pwdInputs
+        _hasPwd:
+          coalesceVars:
+            - _pwdCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        _loginPhrase:
+          coalesceVars:
+            - _mainBodyAll
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: register to download|must be logged in|sign in to view|log in to view
+        _isGated:
+          coalesceVars:
+            - _hasPwd
+            - _loginPhrase
+        _unguardedBody25:
+          coalesceVars:
+            - _mainBodyAll
+          steps:
+            - op: when
+              when:
+                var: _isGated
+                op: equals
+                value: ""
+              else: ""
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 25
+              limit: 25
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 25
+              then: "1"
+              else: ""
+        _bidContentOk:
+          coalesceVars:
+            - _hasBidData
+            - _unguardedBody25
+        detailsMd:
+          cssHtmlToMd:
+            - main
+          cssHtmlToMdExclude:
+            - header
+            - nav
+          cssHtmlToMdNoImages: true
+        _hasDetails10:
+          coalesceVars:
+            - detailsMd
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 10
+              limit: 10
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 10
+              then: "1"
+              else: ""
+        detailsOut:
+          coalesceVars:
+            - detailsMd
+          whenVars:
+            - _hasDetails10
+        _bPlat:
+          template: "- **Platform**: {platform}"
+        _bOrg:
+          template: "- **Agency**: {orgName}"
+          whenVars:
+            - orgName
+        _bMets:
+          paths:
+            - metsClean
+          each:
+            template: "- **{_k}**: {v}"
+          eachVars:
+            _k:
+              paths:
+                - k
+              steps:
+                - op: trimSuffix
+                  suffix: ":"
+                - op: trim
+          join: |+
+            
+        topBulletsBlock:
+          literal: "1"
+          markdownFormatted: true
+          steps:
+            - op: joinNonEmpty
+              sep: |+
+                
+              values:
+                - "{_bPlat}"
+                - "{_bOrg}"
+                - "{_bMets}"
+        closingDate:
+          paths:
+            - metsClosing[-1].v
+        solicitationId:
+          paths:
+            - metsSolId[-1].v
+        bidLocation:
+          paths:
+            - metsLoc[-1].v
+        allSolUrls:
+          paths:
+            - solLinks
+          each:
+            template: "{_u}"
+          eachVars:
+            _u:
+              paths:
+                - h
+              steps:
+                - op: resolveUrl
+          dedupe: {}
+          join: |+
+            
+        totalRecs:
+          coalesceVars:
+            - _hasSols
+          default: "1"
+        retRecs:
+          coalesceVars:
+            - totalRecs
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "25"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: topBulletsBlock
+        linksVars:
+          - allSolUrls
+        sections:
+          - heading: Solicitation Summary
+            textVar: desc
+            whenVar: desc
+          - heading: Details
+            textVar: detailsOut
+            whenVar: detailsOut
+          - heading: Open Solicitations
+            whenVar: _hasMultiSols
+            arrayPath: solLinks
+            limit: 25
+            tableSeparator: compact
+            itemVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            requireItemVar: _u
+            columns:
+              - header: Solicitation
+                template: "{t}"
+              - header: URL
+                template: "{_u}"
+          - arrayPath: solLinks
+            whenVar: _hasSols
+            limit: 25
+            itemVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            requireItemVar: _u
+            recordFields:
+              source: public-bid-portals
+              platform: "{platform}"
+              title: "{t}"
+              url: "{_u}"
+          - singleObjectPath: .
+            unlessVar: _hasSols
+            recordFields:
+              source: public-bid-portals
+              platform: "{platform}"
+              title: "{title}"
+              url: "{requestUrl}"
+              agency: "{orgName}"
+              closingDate: "{closingDate}"
+              solicitationId: "{solicitationId}"
+              location: "{bidLocation}"
+        pagination:
+          totalVar: totalRecs
+          returnedVar: retRecs
+          omitFalseTruncated: true

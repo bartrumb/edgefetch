@@ -1,0 +1,18 @@
+{
+  "adapterId": "cisa-kev",
+  "mode": "html",
+  "inputUrl": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Known Exploited Vulnerabilities Catalog | CISA</title><meta name=\"description\" content=\"CISA maintains the authoritative source of vulnerabilities that have been exploited in the wild.\"></head><body><main class=\"l-page__main\"><h1>Known Exploited Vulnerabilities Catalog</h1><p>For the benefit of the cybersecurity community and network defenders, CISA maintains the authoritative catalog of vulnerabilities exploited in the wild.</p><p><a href=\"https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json\">Download KEV JSON Feed</a> | <a href=\"https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv\">Download KEV CSV</a></p></main></body></html>",
+  "expectTitleIncludes": "Known Exploited Vulnerabilities Catalog",
+  "expectMarkdownIncludes": [
+    "authoritative source of vulnerabilities",
+    "known_exploited_vulnerabilities.json"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | CISA</title></head><body><h1>Page Not Found</h1></body></html>"
+    }
+  ]
+}

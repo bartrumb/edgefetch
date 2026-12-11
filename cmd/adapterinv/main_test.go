@@ -202,11 +202,15 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 43 (zero new primitives; claimsOnly validate_manifest_set optimization) retired all 26 Wave 3 HTML
 	// modes across wave3_scholarly (13 modes / 13 htmlRoutes), wave3_trade (8 modes / 9 htmlRoutes) and
 	// wave3_community (5 modes / 5 htmlRoutes) — 27 newly pure-data htmlRoutes across 26 retired Go entry points (229 -> 203).
-	if rep1.Summary.DistinctEntryPoints.Total < 203 {
-		t.Fatalf("expected >= 203 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 44 (autoColumns.records.keys headers/headersSnake + col0Key, tables minCols/rowHrefField,
+	// tableSeparator compactTrailingSpace, multi-occurrence locateJSValue) retired all 26 Wave 3 HTML modes across
+	// wave3_regulators (10 modes), wave3_gov (5 remaining modes), wave3_finance (3 modes / 4 htmlRoutes) and
+	// wave3_security_intel (8 modes) — 27 newly pure-data htmlRoutes across 26 retired Go entry points (203 -> 177).
+	if rep1.Summary.DistinctEntryPoints.Total < 177 {
+		t.Fatalf("expected >= 177 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
-	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
-		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
+	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
+		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
 	}
 	if rep1.ClassifierManualAudit.SampleSize != 20 || len(rep1.ClassifierManualAudit.Samples) != 20 {
 		t.Fatalf("expected 20 manual audit samples, got %d", rep1.ClassifierManualAudit.SampleSize)

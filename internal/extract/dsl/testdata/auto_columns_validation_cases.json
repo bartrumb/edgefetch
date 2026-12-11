@@ -547,7 +547,7 @@
   {
     "name": "records keys unknown",
     "valid": false,
-    "error": "autoColumns.records.keys \"all\" must be columns or row",
+    "error": "autoColumns.records.keys \"all\" must be columns, row, headers or headersSnake",
     "spec": {
       "source": {
         "kind": "json"
@@ -1097,6 +1097,106 @@
               "records": {
                 "keys": "columns",
                 "keepEmpty": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records headers with col0Key",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "headerFallback": "Col {n}",
+              "skipEmptyRows": true,
+              "records": {
+                "keys": "headers",
+                "col0Key": "instrument"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records headersSnake",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "headerFallback": "Column",
+              "records": {
+                "keys": "headersSnake"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records col0Key on columns",
+    "valid": false,
+    "error": "autoColumns.records.col0Key only applies to keys headers or headersSnake",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "records": {
+                "keys": "columns",
+                "col0Key": "instrument"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records col0Key invalid identifier",
+    "valid": false,
+    "error": "autoColumns.records.col0Key must be a 1..64-char ASCII identifier",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "records": {
+                "keys": "headers",
+                "col0Key": "bad key!"
               }
             }
           }

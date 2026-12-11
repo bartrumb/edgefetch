@@ -1,0 +1,18 @@
+{
+  "adapterId": "cisa-advisories-ics",
+  "mode": "html",
+  "inputUrl": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-114-01",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>ICSA-26-114-01 Rockwell Automation ControlLogix | CISA</title><meta name=\"description\" content=\"Successful exploitation of CVE-2026-12345 and CVE-2026-12346 could allow remote code execution.\"></head><body><main class=\"l-page__main\"><h1>ICSA-26-114-01: Rockwell Automation ControlLogix</h1><p>CISA released an Industrial Control Systems Advisory detailing vulnerabilities CVE-2026-12345 and CVE-2026-12346 affecting ControlLogix Ethernet communication modules.</p><p>Operators should consult <a href=\"https://www.cisa.gov/cybersecurity-advisories\">CISA Cybersecurity Advisories</a> for mitigation guidance.</p></main></body></html>",
+  "expectTitleIncludes": "ICSA-26-114-01",
+  "expectMarkdownIncludes": [
+    "**CVEs Referenced**: `CVE-2026-12345`, `CVE-2026-12346`",
+    "ControlLogix Ethernet"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | CISA</title></head><body><h1>Page Not Found</h1></body></html>"
+    }
+  ]
+}

@@ -42,11 +42,20 @@ var standardWAFProbeNeedles = []string{
 // Embedded `cf-turnstile` form widgets on >= 32 KiB content pages (e.g. report/feedback modals) are exempted
 // unless another challenge marker is present, matching Wave 2D's `GateTurnstileBodyMaxB = 32768`.
 func CheckWAFProbe(lowProbe64K string) bool {
+	return CheckWAFProbeOpts(lowProbe64K, false)
+}
+
+// CheckWAFProbeOpts evaluates `guard.rejectWafProbe`, additionally exempting passive `challenge-platform` script
+// embeds on >= 16 KiB pages when `gateChallengePlatform` is true (`waveCommonHasNegativeShell` `GateChallengePlatform`).
+func CheckWAFProbeOpts(lowProbe64K string, gateChallengePlatform bool) bool {
 	if lowProbe64K == "" {
 		return false
 	}
 	for _, nd := range standardWAFProbeNeedles {
 		if nd == "cf-turnstile" && len(lowProbe64K) >= 32768 {
+			continue
+		}
+		if gateChallengePlatform && nd == "challenge-platform" && len(lowProbe64K) >= 16384 {
 			continue
 		}
 		if strings.Contains(lowProbe64K, nd) {

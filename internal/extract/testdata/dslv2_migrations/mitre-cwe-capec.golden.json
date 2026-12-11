@@ -99,6 +99,21 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CWE-79: Improper Neutralization of Input During Web Page Generation",
+      "description": "The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
+      "markdown": "# CWE-79: Improper Neutralization of Input During Web Page Generation\n\n## Description\n\nThe product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.\n\n## Potential Mitigations\n\nContext-aware output encoding should be applied whenever untrusted data is rendered into HTML attributes, elements, or scripts."
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "view-definition-page.json",
     "case": "positive",
     "ok": true,

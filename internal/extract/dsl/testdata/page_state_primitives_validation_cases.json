@@ -373,5 +373,23 @@
     "valid": false,
     "error": "fieldTypes",
     "spec": { "guard": { "rejectWhen": [ { "any": [ { "field": "error", "op": "truthy" } ], "fieldTypes": ["string"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P26 jsObjects locator with maxOccurrences",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 8 } ] } } } },
+      "vars": { "t": { "paths": ["gon.title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P26 jsObjects locator maxOccurrences out of range",
+    "valid": false,
+    "error": "maxOccurrences must be 0..8",
+    "spec": {
+      "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 9 } ] } } } },
+      "emit": { "titleTemplate": "T" }
+    }
   }
 ]

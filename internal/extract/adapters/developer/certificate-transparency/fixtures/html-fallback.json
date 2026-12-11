@@ -1,0 +1,23 @@
+{
+  "adapterId": "certificate-transparency",
+  "mode": "html",
+  "inputUrl": "https://crt.sh/?q=example.com",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>crt.sh | example.com</title></head><body><h1>crt.sh Certificate Search: example.com</h1><table><tr><th>crt.sh ID</th><th>Logged At</th><th>Not Before</th><th>Common Name</th><th>Issuer Name</th></tr><tr><td>12983741234</td><td>2026-11-01</td><td>2026-11-01</td><td>example.com</td><td>C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1</td></tr><tr><td>12983740001</td><td>2026-08-15</td><td>2026-08-15</td><td>www.example.com</td><td>C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1</td></tr></table></body></html>",
+  "expectTitleIncludes": "crt.sh Certificate Search: example.com",
+  "expectMarkdownIncludes": [
+    "12983741234",
+    "DigiCert Global G2"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-502",
+      "status": 502,
+      "payload": "<html><head><title>502 Bad Gateway</title></head><body><center><h1>502 Bad Gateway</h1></center></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

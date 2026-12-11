@@ -1,0 +1,20 @@
+{
+  "adapterId": "bgp-asn",
+  "mode": "html",
+  "inputUrl": "https://bgp.he.net/AS13335",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>AS13335 Cloudflare, Inc. - bgp.he.net</title><meta name=\"description\" content=\"AS13335 Cloudflare, Inc. Network Information, IPv4 and IPv6 Prefixes, and Peers.\"></head><body><h1>AS13335 Cloudflare, Inc.</h1><div id=\"asinfo\"><p>Originates 2,140 IPv4 prefixes and 1,390 IPv6 prefixes across global internet exchange points (Hurricane Electric BGP Toolkit).</p></div><table><thead><tr><th>Prefix</th><th>Description</th></tr></thead><tbody><tr><td>1.1.1.0/24</td><td>Cloudflare DNS Resolver</td></tr><tr><td>104.16.0.0/13</td><td>Cloudflare Anycast Edge</td></tr></tbody></table></body></html>",
+  "expectTitleIncludes": "AS13335 Cloudflare, Inc.",
+  "expectMarkdownIncludes": [
+    "- **ASN**: `AS13335`",
+    "## AS Information",
+    "## Prefixes & Peers",
+    "1.1.1.0/24"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found - bgp.he.net</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

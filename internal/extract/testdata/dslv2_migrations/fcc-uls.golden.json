@@ -100,6 +100,41 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ULS License - Industrial/Business Pool License - WQVF475 - Electronic Innovations Inc.",
+      "description": "FCC Universal Licensing System active license record WQVF475.",
+      "markdown": "# ULS License - Industrial/Business Pool License - WQVF475 - Electronic Innovations Inc.\n\n- **System**: FCC Universal Licensing System (ULS)\n- **Call Sign**: `WQVF475`\n\n| Call Sign | FRN | Radio Service | Status | \n|---|---|---|---|\n| WQVF475 | 0024248098 | IG | Active | \n\n# ULS License - Industrial/Business Pool License - WQVF475 - Electronic Innovations Inc.\n\nUniversal Licensing System official station authorization and frequency assignment summary for call sign WQVF475.\n\n| Call Sign | FRN | Radio Service | Status |\n| --- | --- | --- | --- |\n| [WQVF475](https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=4123456) | 0024248098 | IG | Active |",
+      "links": [
+        "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=4123456"
+      ],
+      "records": [
+        {
+          "call_sign": "WQVF475",
+          "frn": "0024248098",
+          "radio_service": "IG",
+          "source": "fcc-uls",
+          "status": "Active",
+          "url": "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=4123456"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "license-view.json",
     "case": "positive",
     "ok": true,

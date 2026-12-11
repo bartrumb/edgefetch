@@ -23,10 +23,9 @@ import (
 // fpds-sam-contract-awards, grants-gov, opencorporates, sam-gov and state-sos-business moved there in DSL v2 batch 6 for the same reason.
 // civicclerk and primegov moved there in DSL v2 batch 7 for the same reason.
 // municode moved there in DSL v2 batch 40 for the same reason.
+// fcc-ecfs and fcc-uls moved there in DSL v2 batch 44 for the same reason.
 var dslV2Batch1Adapters = []string{
 	"public-records/edx-coursera",
-	"public-records/fcc-ecfs",
-	"public-records/fcc-uls",
 	"public-records/transitland-gtfs",
 	"public-records/usps-addresses",
 }

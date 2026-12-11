@@ -4,113 +4,53 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 )
 
 const (
-	wave3SecMaxHTMLBytes   = 2 * 1024 * 1024
-	wave3SecBGPHEMaxBytes  = 1 * 1024 * 1024
-	wave3SecMaxJSONBytes   = 4 * 1024 * 1024
-	wave3SecMaxTextBytes   = 4 * 1024 * 1024
-	wave3SecMaxRecords     = 25
-	wave3SecMaxSnippetByte = 2400
+	wave3SecMaxHTMLBytes  = 2 * 1024 * 1024
+	wave3SecBGPHEMaxBytes = 1 * 1024 * 1024
+	wave3SecMaxJSONBytes  = 4 * 1024 * 1024
+	wave3SecMaxTextBytes  = 4 * 1024 * 1024
+	wave3SecMaxRecords    = 25
 )
-
-var (
-	wave3SecRxCVE     = newLazyRegexp(`(?i)\bCVE-\d{4}-\d{4,7}\b`)
-	wave3SecRxEDBID   = newLazyRegexp(`(?i)(?:/exploits/|EDB-ID\s*:?\s*)(\d{1,8})`)
-	wave3SecRxASN     = newLazyRegexp(`(?i)\bAS\d{1,10}\b`)
-	wave3SecRxPreCode = newLazyRegexp(`(?is)<pre\b[^>]*>(.*?)</pre>|<code\b[^>]*>(.*?)</code>`)
-)
-
-var wave3SecTitleOpts = waveNegativeTitleOpts{
-	ExtraNotFoundWordTokens: []string{
-		"406", "forbidden", "bad gateway", "502 bad gateway",
-	},
-	ExtraGenericTitles: []string{
-		"search", "crt.sh", "bgp.he.net", "cve record",
-	},
-}
-
-var wave3SecNegShellOpts = waveNegativeShellOpts{
-	URL: waveNegativeURLOpts{
-		RejectPageNotFound: true,
-		RejectError1:       true,
-		RejectErrorAspx:    true,
-		RejectLoginPaths:   true,
-	},
-	Title:                 wave3SecTitleOpts,
-	CheckOGURL404:         true,
-	SPAShellMaxBytes:      0,
-	UseRootDivRegex:       true,
-	IncludeMainContentDiv: true,
-	CheckAppRootPrefix:    true,
-	FullScanRichBodyMaxB:  -1,
-	HardBodyMarkers: []string{
-		"just a moment...", "error from cloudfront",
-		"the request could not be satisfied", "the requested url was rejected",
-		"your support id is", "var dd=", "var dd =", "dd={'rt'",
-		"geo.captcha-delivery.com", "captcha-delivery.com",
-		"vercel security checkpoint", "anubis_version", "anubis_challenge",
-		"cae-xauth-err", "scheduled maintenance", "down for maintenance",
-		"temporarily unavailable", "502 bad gateway",
-	},
-}
-
-var wave3SecJSONErrOpts = waveJSONErrorOpts{
-	CheckStatusFailWords: true,
-	CheckTypeError:       true,
-	CheckMessageMaxKeys:  4,
-}
 
 var wave3SecFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3SecMaxRecords}
+
+// wave3SecurityIntelDSLV2HTMLModes maps every Category M Cybersecurity & Threat Intelligence HTML mode migrated
+// to its adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 44).
+var wave3SecurityIntelDSLV2HTMLModes = map[string]string{
+	"cisa_kev_html":          "cisa-kev",
+	"mitre_attack_html":      "mitre-attack",
+	"mitre_cwe_capec_html":   "mitre-cwe-capec",
+	"cve_org_html":           "cve-org",
+	"cisa_advisories_html":   "cisa-advisories-ics",
+	"exploit_db_html":        "exploit-db",
+	"cert_transparency_html": "certificate-transparency",
+	"bgp_he_html":            "bgp-asn",
+}
 
 // registerBuiltinHTMLModesWave3SecurityIntel registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3SecurityIntel() {
 	registerWave3SecurityIntelHTMLModes()
 }
 
-// RegisterWave3SecurityIntelHTMLModes registers all Category M HTML modes via RegisterExternalHTMLModeLazy.
+// RegisterWave3SecurityIntelHTMLModes registers all Category M HTML mode dispatchers.
 func RegisterWave3SecurityIntelHTMLModes() {
 	registerWave3SecurityIntelHTMLModes()
 }
 
 func registerWave3SecurityIntelHTMLModes() {
-	for _, mode := range []string{
-		"cisa_kev_html",
-		"mitre_attack_html",
-		"mitre_cwe_capec_html",
-		"cve_org_html",
-		"cisa_advisories_html",
-		"exploit_db_html",
-		"cert_transparency_html",
-		"bgp_he_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3SecurityIntelRunHTML(m, rawHTML, baseURL, extractorID)
-		})
-	}
+	registerDSLV2DispatchHTMLModes(wave3SecurityIntelDSLV2HTMLModes)
 }
 
 // IsWave3SecurityIntelHTMLMode reports whether mode is one of the Category M HTML extractors.
 func IsWave3SecurityIntelHTMLMode(mode string) bool {
-	switch mode {
-	case "cisa_kev_html",
-		"mitre_attack_html",
-		"mitre_cwe_capec_html",
-		"cve_org_html",
-		"cisa_advisories_html",
-		"exploit_db_html",
-		"cert_transparency_html",
-		"bgp_he_html":
-		return true
-	default:
-		return false
-	}
+	_, ok := wave3SecurityIntelDSLV2HTMLModes[mode]
+	return ok
 }
 
 func isWave3SecurityIntelJSONMode(mode string) bool {
@@ -185,9 +125,10 @@ func wave3SecDefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3SecurityIntelRunHTML executes a Category M HTML extractor and returns DeclarativePostFetchResult.
+// Wave3SecurityIntelRunHTML executes a Category M HTML extractor via its pure-data dslV2 htmlRoute.
 func Wave3SecurityIntelRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !IsWave3SecurityIntelHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+	adapterID, ok := wave3SecurityIntelDSLV2HTMLModes[mode]
+	if !ok || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
 	if mode == "bgp_he_html" {
@@ -201,48 +142,19 @@ func Wave3SecurityIntelRunHTML(mode, rawHTML, baseURL, extractorID string) *Decl
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	urlLower := asciiLowerExtractString(baseURL)
-
-	// Cheap byte prefilter BEFORE common negative-shell checks or DOM parsing.
-	if !wave3SecMatchesModePrefilter(mode, probeLower, urlLower) {
-		return nil
-	}
-	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3SecNegShellOpts) {
+	trimmedBase := strings.TrimSpace(baseURL)
+	u, err := url.Parse(trimmedBase)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
 	}
 	if extractorID == "" {
-		extractorID = wave3SecDefaultExtractorID(mode)
+		extractorID = adapterID
 	}
-
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "cisa_kev_html":
-		res = wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID)
-	case "mitre_attack_html":
-		res = wave3SecExtractMitreAttackHTML(rawHTML, baseURL, extractorID)
-	case "mitre_cwe_capec_html":
-		res = wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
-	case "cve_org_html":
-		res = wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "cisa_advisories_html":
-		res = wave3SecExtractCISAAdvisoriesHTML(rawHTML, baseURL, extractorID)
-	case "exploit_db_html":
-		res = wave3SecExtractExploitDBHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "cert_transparency_html":
-		res = wave3SecExtractCertTransparencyHTML(rawHTML, baseURL, extractorID)
-	case "bgp_he_html":
-		res = wave3SecExtractBGPHEHTML(rawHTML, probeLower, baseURL, extractorID)
-	}
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
+	out := dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, trimmedBase, nil, extractorID)
+	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
 	}
-	return wave3SecFinalizePostFetch(res)
+	return sanitizePostFetchResultDeclHTML(out)
 }
 
 // RunWave3SecurityIntelHTMLMode executes a Category M HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
@@ -375,75 +287,8 @@ func FormatWave3SecurityIntelTextMode(mode, rawBody string, params map[string]st
 	return string(encoded), true
 }
 
-// ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
-
-func wave3SecMatchesModePrefilter(mode, probeLower, urlLower string) bool {
-	switch mode {
-	case "cisa_kev_html":
-		return strings.Contains(urlLower, "known-exploited-vulnerabilities-catalog") ||
-			strings.Contains(probeLower, "known exploited vulnerabilities") ||
-			strings.Contains(probeLower, "known_exploited_vulnerabilities")
-	case "mitre_attack_html":
-		return strings.Contains(urlLower, "attack.mitre.org") ||
-			strings.Contains(probeLower, "attack.mitre.org") ||
-			strings.Contains(probeLower, "card-data") ||
-			strings.Contains(probeLower, "description-body") ||
-			strings.Contains(probeLower, "mitre att&ck")
-	case "mitre_cwe_capec_html":
-		return strings.Contains(urlLower, "cwe.mitre.org") ||
-			strings.Contains(urlLower, "capec.mitre.org") ||
-			strings.Contains(probeLower, "cwe-") ||
-			strings.Contains(probeLower, "capec-")
-	case "cve_org_html":
-		return strings.Contains(urlLower, "cve.org") ||
-			strings.Contains(probeLower, "cve-") ||
-			strings.Contains(probeLower, "common vulnerabilities and exposures")
-	case "cisa_advisories_html":
-		return strings.Contains(urlLower, "cisa.gov") ||
-			strings.Contains(probeLower, "cisa.gov") ||
-			strings.Contains(probeLower, "l-page__main") ||
-			strings.Contains(probeLower, "icsa-") ||
-			strings.Contains(probeLower, "icsma-")
-	case "exploit_db_html":
-		return strings.Contains(urlLower, "exploit-db.com") ||
-			strings.Contains(probeLower, "exploit-db") ||
-			strings.Contains(probeLower, "exploit database") ||
-			strings.Contains(probeLower, "edb-id")
-	case "cert_transparency_html":
-		return strings.Contains(urlLower, "crt.sh") ||
-			strings.Contains(probeLower, "crt.sh") ||
-			strings.Contains(probeLower, "certificate search") ||
-			strings.Contains(probeLower, "logged at")
-	case "bgp_he_html":
-		return strings.Contains(urlLower, "bgp.he.net") ||
-			strings.Contains(probeLower, "bgp.he.net") ||
-			strings.Contains(probeLower, "asinfo") ||
-			strings.Contains(probeLower, "hurricane electric")
-	default:
-		return false
-	}
-}
-
 func wave3SecIntPtr(n int) *int    { return &n }
 func wave3SecBoolPtr(b bool) *bool { return &b }
-
-func wave3SecFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return nil
-	}
-	if len(res.Records) > wave3SecMaxRecords {
-		if res.Total == nil {
-			res.Total = wave3SecIntPtr(len(res.Records))
-		}
-		res.Records = res.Records[:wave3SecMaxRecords]
-		res.Returned = wave3SecIntPtr(len(res.Records))
-		res.Truncated = wave3SecBoolPtr(true)
-		if res.NextCursor == "" {
-			res.NextCursor = strconv.Itoa(len(res.Records))
-		}
-	}
-	return res
-}
 
 func wave3SecStringVal(v any) string {
 	switch tv := v.(type) {
@@ -473,40 +318,16 @@ func wave3SecStringVal(v any) string {
 	}
 }
 
-func wave3SecFloatVal(v any) (float64, bool) {
-	switch tv := v.(type) {
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return 0, false
-		}
-		return tv, true
-	case int:
-		return float64(tv), true
-	case int64:
-		return float64(tv), true
-	case json.Number:
-		f, err := tv.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	case string:
-		s := strings.TrimSpace(strings.ReplaceAll(tv, ",", ""))
-		if s == "" {
-			return 0, false
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	default:
-		return 0, false
-	}
-}
-
 func wave3SecPlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(wave3SecStringVal(v), maxLen)
+}
+
+func wave3SecAddLink(links *[]string, seen map[string]bool, raw, base string) {
+	u := SanitizeSchemaHTTPSURL(raw, base)
+	if u != "" && !seen[u] {
+		seen[u] = true
+		*links = append(*links, u)
+	}
 }
 
 func wave3SecFirstNonEmpty(vals ...string) string {
@@ -532,133 +353,6 @@ func wave3SecNormalizeDate(raw string) string {
 	return s
 }
 
-func wave3SecAddLink(links *[]string, seen map[string]bool, raw, base string) {
-	u := SanitizeSchemaHTTPSURL(raw, base)
-	if u != "" && !seen[u] {
-		seen[u] = true
-		*links = append(*links, u)
-	}
-}
-
-func wave3SecFragToMD(frag, baseURL string) string {
-	if strings.TrimSpace(frag) == "" {
-		return ""
-	}
-	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         false,
-		IncludeImages:           false,
-		IsFragment:              true,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	return strings.TrimSpace(doc.Markdown)
-}
-
-func wave3SecExtractCVEs(text string, max int) []string {
-	if text == "" {
-		return nil
-	}
-	matches := wave3SecRxCVE.FindAllString(text, max*3)
-	if len(matches) == 0 {
-		return nil
-	}
-	seen := make(map[string]bool, len(matches))
-	out := make([]string, 0, len(matches))
-	for _, m := range matches {
-		up := strings.ToUpper(m)
-		if !seen[up] {
-			seen[up] = true
-			out = append(out, up)
-			if len(out) >= max {
-				break
-			}
-		}
-	}
-	return out
-}
-
-// ── #315 CISA KEV (HTML; the JSON and CSV feeds run the adapter's dslV2 routes) ─────────────────────
-
-func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	headProbe := rawHTML
-	if len(headProbe) > 131_072 {
-		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
-	}
-	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
-	if len(slimHTML) > wave3SecMaxHTMLBytes {
-		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, wave3SecMaxHTMLBytes)
-	}
-
-	h1 := ""
-	if h1Inner, okH1 := findElementInnerLinearDeclHTML(slimHTML, "h1", nil, 0); okH1 {
-		h1 = SanitizeSchemaPlainField(waveCommonCleanText(h1Inner), 240)
-		if waveCommonIsGenericTitle(h1, &wave3SecTitleOpts) {
-			h1 = ""
-		}
-	}
-	ogTitle := SanitizeSchemaPlainField(extractMetaContentDeclHTML(headProbe, "og:title"), 240)
-	if waveCommonIsGenericTitle(ogTitle, &wave3SecTitleOpts) {
-		ogTitle = ""
-	}
-	desc := waveCommonExtractMetaDesc(headProbe)
-	mainDoc := ExtractHTMLDocumentFull(slimHTML, FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	mainTitle := SanitizeSchemaPlainField(mainDoc.Title, 240)
-	if waveCommonIsGenericTitle(mainTitle, &wave3SecTitleOpts) {
-		mainTitle = ""
-	}
-	rawTitle := SanitizeSchemaPlainField(extractTitleLinearQuick(headProbe), 240)
-	if waveCommonIsGenericTitle(rawTitle, &wave3SecTitleOpts) {
-		rawTitle = ""
-	}
-	title := wave3SecFirstNonEmpty(h1, ogTitle, mainTitle, rawTitle, "Known Exploited Vulnerabilities Catalog")
-
-	bodyMD := strings.TrimSpace(mainDoc.Markdown)
-	if bodyMD == "" && desc == "" {
-		return nil
-	}
-	var links []string
-	seen := make(map[string]bool)
-	for _, l := range mainDoc.Links {
-		if strings.Contains(l, "known_exploited_vulnerabilities") || strings.Contains(l, "cisa.gov") {
-			wave3SecAddLink(&links, seen, l, baseURL)
-		}
-	}
-	for _, l := range mainDoc.Links {
-		wave3SecAddLink(&links, seen, l, baseURL)
-		if len(links) >= 20 {
-			break
-		}
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if desc != "" {
-		md.WriteString("> " + desc + "\n\n")
-	}
-	if bodyMD != "" {
-		md.WriteString(bodyMD)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md.String(),
-		Links:       links,
-	}
-}
-
-// ── #316 FIRST EPSS (JSON) ───────────────────────────────────────────────────────────────────────
-
-// ── #317 MITRE ATT&CK (STIX Index JSON / Linear Prefix STIX Scanner / HTML) ──────────────────────
-
-// wave3SecFormatMitreAttackSTIXBundle linearly scans a bounded (possibly Range-truncated) STIX 2.1
-// bundle prefix without failing on truncated EOF, extracting collection metadata + up to 25 complete objects.
 func wave3SecSkipJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
 	if err != nil {
@@ -1037,394 +731,4 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 		Returned:      wave3SecIntPtr(len(records)),
 		Truncated:     wave3SecBoolPtr(trunc),
 	}, true
-}
-
-func wave3SecExtractMitreAttackHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	var bullets []string
-	if doc != nil {
-		for _, cardNode := range doc.Select(".card-data", 12) {
-			if c := SanitizeSchemaPlainField(waveCommonCleanText(cardNode.Text()), 180); c != "" {
-				bullets = append(bullets, "- "+c)
-			}
-		}
-	}
-	mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	bodyMD := strings.TrimSpace(mainDoc.Markdown)
-	if bodyMD == "" && len(bullets) == 0 {
-		return nil
-	}
-	var links []string
-	seen := make(map[string]bool)
-	for _, l := range mainDoc.Links {
-		wave3SecAddLink(&links, seen, l, baseURL)
-		if len(links) >= 20 {
-			break
-		}
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if desc != "" {
-		md.WriteString("> " + desc + "\n\n")
-	}
-	if len(bullets) > 0 {
-		md.WriteString(strings.Join(bullets, "\n") + "\n\n")
-	}
-	if bodyMD != "" {
-		md.WriteString(bodyMD)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md.String(),
-		Links:       links,
-	}
-}
-
-// ── #318 MITRE CWE & CAPEC (JSON + XHTML) ────────────────────────────────────────────────────────
-
-func wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
-	if title == "" {
-		return nil
-	}
-	desc := ""
-	var sectionBlocks []string
-	if doc != nil {
-		for _, sid := range []string{"Description", "Extended_Description", "Execution_Flow", "Common_Consequences", "Potential_Mitigations", "Mitigations", "Related_Weaknesses", "Observed_Examples"} {
-			node := doc.First("#" + sid)
-			if node == nil {
-				continue
-			}
-			frag := node.HTML()
-			secMD := wave3SecFragToMD(frag, baseURL)
-			if secMD != "" {
-				heading := strings.ReplaceAll(sid, "_", " ")
-				sectionBlocks = append(sectionBlocks, "## "+heading+"\n\n"+secMD)
-				if sid == "Description" && desc == "" {
-					desc = SanitizeSchemaPlainField(waveCommonCleanText(node.Text()), 320)
-				}
-			}
-		}
-	}
-	if len(sectionBlocks) == 0 {
-		mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-			BaseURL:                 baseURL,
-			OnlyMainContent:         true,
-			IncludeImages:           false,
-			SkipUniversalExtractors: true,
-			SkipPlainText:           true,
-		})
-		if strings.TrimSpace(mainDoc.Markdown) == "" {
-			return nil
-		}
-		sectionBlocks = append(sectionBlocks, strings.TrimSpace(mainDoc.Markdown))
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	md.WriteString(strings.Join(sectionBlocks, "\n\n"))
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md.String(),
-	}
-}
-
-// ── #319 CVE.org (CVE JSON 5.x + Vue CSR Shell Guard) ────────────────────────────────────────────
-
-func wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Strictly reject Vue CSR SPA shell (<div id="app"></div> + <h1 hidden>)
-	if strings.Contains(probeLower, "<div id=\"app\"></div>") || strings.Contains(probeLower, "<div id='app'></div>") {
-		return nil
-	}
-	if strings.Contains(probeLower, "<h1 hidden") && !strings.Contains(probeLower, "description") {
-		return nil
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
-	if title == "" {
-		return nil
-	}
-	mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	bodyMD := strings.TrimSpace(mainDoc.Markdown)
-	if len(bodyMD) < 40 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaDesc(rawHTML),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + bodyMD,
-	}
-}
-
-// ── #320 CISA Advisories & ICS (RSS + Drupal 11 HTML) ────────────────────────────────────────────
-
-func wave3SecExtractCISAAdvisoriesHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	bodyMD := strings.TrimSpace(mainDoc.Markdown)
-	if bodyMD == "" {
-		return nil
-	}
-	cves := wave3SecExtractCVEs(rawHTML, 15)
-	var links []string
-	seen := make(map[string]bool)
-	for _, l := range mainDoc.Links {
-		wave3SecAddLink(&links, seen, l, baseURL)
-		if len(links) >= 20 {
-			break
-		}
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if desc != "" {
-		md.WriteString("> " + desc + "\n\n")
-	}
-	if len(cves) > 0 {
-		md.WriteString("- **CVEs Referenced**: `" + strings.Join(cves, "`, `") + "`\n\n")
-	}
-	md.WriteString(bodyMD)
-
-	var records []map[string]any
-	if len(cves) > 0 {
-		records = []map[string]any{{"title": title, "url": baseURL, "cves": cves}}
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md.String(),
-		Links:       links,
-		Records:     records,
-	}
-}
-
-// ── #322 RFC 9116 security.txt (Text) ────────────────────────────────────────────────────────────
-
-// ── #323 Exploit-DB (Bounded CSV / RSS / HTML) ───────────────────────────────────────────────────
-
-func wave3SecExtractExploitDBHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	rawTitle := extractTitleLinearQuick(rawHTML)
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(rawTitle)), "exploit database - exploits") &&
-		!strings.Contains(probeLower, "edb-id") && !strings.Contains(probeLower, "<code") && !strings.Contains(probeLower, "<pre") {
-		return nil
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
-	if title == "" {
-		return nil
-	}
-	edbID := ""
-	if m := wave3SecRxEDBID.FindStringSubmatch(baseURL + " " + rawHTML); len(m) >= 2 {
-		edbID = m[1]
-	}
-	cves := wave3SecExtractCVEs(rawHTML, 10)
-	mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	snippet := ""
-	if pm := wave3SecRxPreCode.FindStringSubmatch(rawHTML); len(pm) >= 2 {
-		rawCode := wave3SecFirstNonEmpty(pm[1], pm[2])
-		cleanCode := strings.TrimSpace(stdhtml.UnescapeString(waveCommonStripHTMLTags(rawCode, false)))
-		if len(cleanCode) > wave3SecMaxSnippetByte {
-			cleanCode = truncateUTF8SafeFullDocGo(cleanCode, wave3SecMaxSnippetByte) + "\n..."
-		}
-		snippet = cleanCode
-	}
-	bodyMD := strings.TrimSpace(mainDoc.Markdown)
-	if bodyMD == "" && snippet == "" {
-		return nil
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if edbID != "" {
-		md.WriteString("- **EDB-ID**: `" + edbID + "`\n")
-	}
-	if len(cves) > 0 {
-		md.WriteString("- **CVEs**: `" + strings.Join(cves, "`, `") + "`\n")
-	}
-	md.WriteString("\n")
-	if bodyMD != "" {
-		md.WriteString(bodyMD + "\n\n")
-	}
-	if snippet != "" && !strings.Contains(bodyMD, snippet[:wave3SecMinInt(len(snippet), 64)]) {
-		md.WriteString("## Exploit Snippet\n\n```\n" + snippet + "\n```\n")
-	}
-	rec := map[string]any{"title": title, "url": baseURL}
-	if edbID != "" {
-		rec["edbId"] = edbID
-	}
-	if len(cves) > 0 {
-		rec["cves"] = cves
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaDesc(rawHTML),
-		Markdown:    md.String(),
-		Records:     []map[string]any{rec},
-	}
-}
-
-func wave3SecMinInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-// ── #324 Certificate Transparency (Cert Spotter + crt.sh JSON/HTML) ──────────────────────────────
-
-func wave3SecExtractCertTransparencyHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := asciiLowerExtractString(rawHTML)
-	if strings.Contains(lower, "none found") || strings.Contains(lower, "no certificates found") {
-		return nil
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	tblMD, rows := waveCommonExtractTableBlock(doc, "table", wave3SecMaxRecords, true)
-	if tblMD == "" || len(rows) == 0 {
-		return nil
-	}
-	title := wave3SecFirstNonEmpty(waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false), "crt.sh Certificate Search")
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + tblMD,
-		Total:       wave3SecIntPtr(len(rows)),
-		Returned:    wave3SecIntPtr(len(rows)),
-	}
-}
-
-// ── #326 BGP & ASN (RIPEstat JSON + bgp.he.net <= 1 MiB HTML) ────────────────────────────────────
-
-func wave3SecIsASCIIAlphaNum(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
-}
-
-func wave3SecContainsWordPhraseASCII(s, lowerNeedle string) bool {
-	nLen := len(lowerNeedle)
-	if nLen == 0 || len(s) < nLen {
-		return false
-	}
-	pos := 0
-	for pos <= len(s)-nLen {
-		rel := indexFoldASCIIExtract(s[pos:], lowerNeedle)
-		if rel < 0 {
-			return false
-		}
-		idx := pos + rel
-		end := idx + nLen
-		leftOK := idx == 0 || !wave3SecIsASCIIAlphaNum(s[idx-1])
-		rightOK := end == len(s) || !wave3SecIsASCIIAlphaNum(s[end])
-		if leftOK && rightOK {
-			return true
-		}
-		pos = idx + 1
-	}
-	return false
-}
-
-func wave3SecExtractBGPHEHTML(rawHTML, _ /* probeLower */, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if wave3SecContainsWordPhraseASCII(rawHTML, "invalid as") ||
-		wave3SecContainsWordPhraseASCII(rawHTML, "not a valid asn") ||
-		indexFoldASCIIExtract(rawHTML, "could not find") >= 0 {
-		return nil
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3SecBGPHEMaxBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
-	if title == "" {
-		return nil
-	}
-	asn := ""
-	if m := wave3SecRxASN.FindString(title + " " + baseURL); m != "" {
-		asn = strings.ToUpper(m)
-	}
-	asInfoMD := ""
-	if doc != nil {
-		if asInfoNode := doc.First("#asinfo"); asInfoNode != nil {
-			asInfoMD = wave3SecFragToMD(asInfoNode.HTML(), baseURL)
-		}
-	}
-	tblMD, rows := waveCommonExtractTableBlock(doc, "table", wave3SecMaxRecords, true)
-	if asInfoMD == "" && tblMD == "" {
-		mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-			BaseURL:                 baseURL,
-			OnlyMainContent:         true,
-			IncludeImages:           false,
-			SkipUniversalExtractors: true,
-			SkipPlainText:           true,
-		})
-		if strings.TrimSpace(mainDoc.Markdown) == "" {
-			return nil
-		}
-		asInfoMD = strings.TrimSpace(mainDoc.Markdown)
-	}
-
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if asn != "" {
-		md.WriteString("- **ASN**: `" + asn + "`\n\n")
-	}
-	if asInfoMD != "" {
-		md.WriteString("## AS Information\n\n" + asInfoMD + "\n\n")
-	}
-	if tblMD != "" {
-		md.WriteString("## Prefixes & Peers\n\n" + tblMD)
-	}
-	rec := map[string]any{"title": title, "url": baseURL}
-	if asn != "" {
-		rec["asn"] = asn
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaDesc(rawHTML),
-		Markdown:    md.String(),
-		Records:     []map[string]any{rec},
-		Total:       wave3SecIntPtr(wave3SecMaxInt(1, len(rows))),
-		Returned:    wave3SecIntPtr(wave3SecMaxInt(1, len(rows))),
-	}
-}
-
-func wave3SecMaxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

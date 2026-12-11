@@ -3,6 +3,7 @@
 id: granicus-govdelivery
 name: Granicus GovDelivery Public Bulletins
 category: public-records
+dsl: 2
 description: "Extracts public government bulletins and optional RSS feeds from Granicus GovDelivery without rewriting HTML bulletins to .rss."
 domains:
   - content.govdelivery.com
@@ -64,5 +65,301 @@ htmlRoutes:
   - id: granicus-govdelivery
     match:
       exactSegments: false
-    uses: legacy/govdelivery_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+        extraNotFoundSubstrings:
+          - "406"
+          - not acceptable
+          - forbidden
+          - str_error_page_title
+          - opengov - page not found
+          - opengov-page not found
+          - opengov – page not found
+          - opengov — page not found
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _body5
+      source:
+        kind: html
+        html:
+          selectAll:
+            aMain:
+              css: div#bulletin_body a[href], div#bulletin_content a[href], div#shared_bulletin a[href], div[class*='bulletin_body'] a[href], div[class*='bulletin_content'] a[href], main a[href], article a[href]
+              maxItems: 75
+              fields:
+                t:
+                  cssText:
+                    - :scope
+                h:
+                  cssAttr:
+                    attr: href
+            aAll:
+              css: a[href]
+              maxItems: 75
+              fields:
+                t:
+                  cssText:
+                    - :scope
+                h:
+                  cssAttr:
+                    attr: href
+            abeCols:
+              css: div[class*='abe-column-block']
+              maxItems: 8
+              fields:
+                md:
+                  cssRichText:
+                    maxChars: 8000
+      collections:
+        rawLinks:
+          arrayPaths:
+            - aMain
+            - aAll
+          filter:
+            all:
+              - field: t
+                op: truthy
+              - field: h
+                op: matches
+                value: ^(?:#|javascript:|mailto:|tel:|data:)
+                ignoreCase: true
+                not: true
+          dedupeBy:
+            keyPaths:
+              - h
+          limit: 25
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: govdelivery\.com
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(shared_bulletin|bulletin_display|bulletin_content|bulletin_subject|bulletin_body)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _subj:
+          cssText:
+            - h1[class*='bulletin_subject']
+            - div[class*='bulletin_subject']
+            - h1
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - home
+                  - welcome to portal home
+                  - search
+                  - message bar
+                  - accela citizen access
+                  - selfservice public site
+                  - arcgis hub
+                  - public portal
+                  - public portal | civicclerk
+                  - public portal|civicclerk
+                  - public portal - civicclerk
+                  - public portal-civicclerk
+                  - public portal • civicclerk
+                  - public portal•civicclerk
+                not: true
+              else: ""
+        _ogT:
+          metaKeys:
+            - og:title
+        _pgT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - _subj
+            - _ogT
+            - _pgT
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - home
+                  - welcome to portal home
+                  - search
+                  - message bar
+                  - accela citizen access
+                  - selfservice public site
+                  - arcgis hub
+                  - public portal
+                  - public portal | civicclerk
+                  - public portal|civicclerk
+                  - public portal - civicclerk
+                  - public portal-civicclerk
+                  - public portal • civicclerk
+                  - public portal•civicclerk
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - description
+        _abeBody:
+          paths:
+            - abeCols
+          each:
+            paths:
+              - md
+          join: |+
+            
+
+          markdownFormatted: true
+        _domBody:
+          cssHtmlToMd:
+            - div#bulletin_body
+            - div#bulletin_content
+            - div#shared_bulletin
+            - div[class*='bulletin_body']
+            - div[class*='bulletin_content']
+            - main
+            - article
+            - table
+            - body
+          cssHtmlToMdNoImages: true
+        body:
+          coalesceVars:
+            - _abeBody
+            - _domBody
+          markdownFormatted: true
+        _body5:
+          coalesceVars:
+            - body
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 5
+              limit: 5
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 5
+              then: "1"
+              else: ""
+        _hdrRaw:
+          cssText:
+            - div#bulletin_header
+        sender:
+          coalesceVars:
+            - _hdrRaw
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 181
+                not: true
+              else: ""
+        _ftrRaw:
+          cssText:
+            - div#bulletin_footer
+        _hdrDate:
+          coalesceVars:
+            - _hdrRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+        _ftrDate:
+          coalesceVars:
+            - _ftrRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+        pubDate:
+          coalesceVars:
+            - _hdrDate
+            - _ftrDate
+        allUrls:
+          paths:
+            - rawLinks
+          each:
+            template: "{_u}"
+          eachVars:
+            _u:
+              paths:
+                - h
+              steps:
+                - op: resolveUrl
+          dedupe: {}
+          limit: 25
+          join: |+
+            
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Platform
+            template: Granicus GovDelivery
+          - label: Date
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Sender
+            template: "{sender}"
+            whenVar: sender
+        sections:
+          - heading: Bulletin
+            textVar: body
+        linksVars:
+          - allUrls
+        recordFields:
+          source: granicus-govdelivery
+          title: "{title}"
+          url: "{requestUrl}"
+          date: "{pubDate}"
+        pagination:
+          totalVar: one
+          returnedVar: one
+          omitFalseTruncated: true

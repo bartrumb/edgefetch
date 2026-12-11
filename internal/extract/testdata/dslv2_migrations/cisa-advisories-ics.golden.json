@@ -47,6 +47,34 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ICSA-26-114-01: Rockwell Automation ControlLogix",
+      "description": "Successful exploitation of CVE-2026-12345 and CVE-2026-12346 could allow remote code execution.",
+      "markdown": "# ICSA-26-114-01: Rockwell Automation ControlLogix\n\n\u003e Successful exploitation of CVE-2026-12345 and CVE-2026-12346 could allow remote code execution.\n\n- **CVEs Referenced**: `CVE-2026-12345`, `CVE-2026-12346`\n\n# ICSA-26-114-01: Rockwell Automation ControlLogix\n\nCISA released an Industrial Control Systems Advisory detailing vulnerabilities CVE-2026-12345 and CVE-2026-12346 affecting ControlLogix Ethernet communication modules.\n\nOperators should consult [CISA Cybersecurity Advisories](https://www.cisa.gov/cybersecurity-advisories) for mitigation guidance.",
+      "links": [
+        "https://www.cisa.gov/cybersecurity-advisories"
+      ],
+      "records": [
+        {
+          "cves": [
+            "CVE-2026-12345",
+            "CVE-2026-12346"
+          ],
+          "title": "ICSA-26-114-01: Rockwell Automation ControlLogix",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-114-01"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "rss-feed.json",
     "case": "positive",
     "ok": true,

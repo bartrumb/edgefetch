@@ -39,6 +39,30 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AS13335 Cloudflare, Inc.",
+      "description": "AS13335 Cloudflare, Inc. Network Information, IPv4 and IPv6 Prefixes, and Peers.",
+      "markdown": "# AS13335 Cloudflare, Inc.\n\n- **ASN**: `AS13335`\n\n## AS Information\n\nOriginates 2,140 IPv4 prefixes and 1,390 IPv6 prefixes across global internet exchange points (Hurricane Electric BGP Toolkit).\n\n## Prefixes \u0026 Peers\n\n| Prefix | Description |\n| --- | --- |\n| 1.1.1.0/24 | Cloudflare DNS Resolver |\n| 104.16.0.0/13 | Cloudflare Anycast Edge |",
+      "records": [
+        {
+          "asn": "AS13335",
+          "title": "AS13335 Cloudflare, Inc.",
+          "url": "https://bgp.he.net/AS13335"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "prefixes.json",
     "case": "positive",
     "ok": true,

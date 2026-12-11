@@ -69,8 +69,12 @@ type AutoColumnsKeySource struct {
 
 // AutoColumnsRecordsSpec emits each rendered row as a record keyed by data keys (PRIMITIVES-RFC P7).
 type AutoColumnsRecordsSpec struct {
-	// Keys is "columns" (default: the column keys) or "row" (every row key, sorted, after `exclude`).
+	// Keys is "columns" (default: the column keys), "row" (every row key, sorted, after `exclude`),
+	// "headers" (the resolved plain column headers), or "headersSnake" (resolved column headers normalized
+	// to lowercase underscore identifiers with 1-based `col1..colN` fallback).
 	Keys string `json:"keys,omitempty"`
+	// Col0Key overrides column 0's record key in `keys: headers` or `keys: headersSnake` mode (1..64-char ASCII identifier).
+	Col0Key string `json:"col0Key,omitempty"`
 	// MaxFields caps the non-empty fields one record takes in `keys: row` mode (default and max MaxAutoColumnsRecordFields).
 	MaxFields int `json:"maxFields,omitempty"`
 	// MaxChars truncates each value (default 160).
@@ -253,8 +257,16 @@ func ValidateSectionAutoColumns(sec SectionSpec) string {
 		return "autoColumns.emptyValue must be <= 64 chars"
 	}
 	if r := ac.Records; r != nil {
-		if r.Keys != "" && r.Keys != "columns" && r.Keys != "row" {
-			return fmt.Sprintf("autoColumns.records.keys %q must be columns or row", r.Keys)
+		if r.Keys != "" && r.Keys != "columns" && r.Keys != "row" && r.Keys != "headers" && r.Keys != "headersSnake" {
+			return fmt.Sprintf("autoColumns.records.keys %q must be columns, row, headers or headersSnake", r.Keys)
+		}
+		if r.Col0Key != "" {
+			if r.Keys != "headers" && r.Keys != "headersSnake" {
+				return "autoColumns.records.col0Key only applies to keys headers or headersSnake"
+			}
+			if !isValidDSLFieldIdent64(r.Col0Key) {
+				return "autoColumns.records.col0Key must be a 1..64-char ASCII identifier"
+			}
 		}
 		if r.MaxFields < 0 || r.MaxFields > MaxAutoColumnsRecordFields {
 			return fmt.Sprintf("autoColumns.records.maxFields (%d) out of range 0..%d", r.MaxFields, MaxAutoColumnsRecordFields)
@@ -267,6 +279,27 @@ func ValidateSectionAutoColumns(sec SectionSpec) string {
 		}
 	}
 	return ""
+}
+
+func isValidDSLFieldIdent64(s string) bool {
+	if len(s) == 0 || len(s) > 64 {
+		return false
+	}
+	if s == "__proto__" || s == "constructor" || s == "prototype" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAlpha := (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 && !isAlpha {
+			return false
+		}
+		if i > 0 && !isAlpha && !isDigit {
+			return false
+		}
+	}
+	return true
 }
 
 func autoColumnsExcluded(k string, ex *AutoColumnsExclude) bool {
@@ -452,8 +485,9 @@ func autoColumnsSourceKeyOrder(sec SectionSpec, rootObj, row map[string]any, ord
 
 // autoColumnsTable is the resolved column set of one section.
 type autoColumnsTable struct {
-	keys    []string
-	headers []string
+	keys       []string
+	headers    []string
+	rawHeaders []string
 }
 
 // resolveAutoColumns picks the columns of an autoColumns section from its rows (after filter, dedupe and sort)
@@ -544,6 +578,7 @@ func resolveAutoColumnsWithTuple(ac *AutoColumnsSpec, rows []map[string]any, roo
 		headerMax = defaultAutoColumnsHeaderChars
 	}
 	headers := make([]string, len(keys))
+	rawHeaders := make([]string, len(keys))
 	for i, k := range keys {
 		h := ""
 		if labels != nil {
@@ -558,9 +593,10 @@ func resolveAutoColumnsWithTuple(ac *AutoColumnsSpec, rows []map[string]any, roo
 		if h == "" {
 			h = strings.TrimSpace(stripInvisibleSmugglingChars(k))
 		}
+		rawHeaders[i] = h
 		headers[i] = escapeMarkdownBrackets(h)
 	}
-	return autoColumnsTable{keys: keys, headers: headers}
+	return autoColumnsTable{keys: keys, headers: headers, rawHeaders: rawHeaders}
 }
 
 // headerRowKeys returns the positional keys `col0`, `col1`, ... that the header row carries, in column order,
@@ -596,6 +632,7 @@ func resolveAutoColumnsHeaderRow(ac *AutoColumnsSpec, header map[string]any) aut
 	}
 	keys := headerRowKeys(header, maxCols)
 	headers := make([]string, len(keys))
+	rawHeaders := make([]string, len(keys))
 	for i, k := range keys {
 		h := autoColumnsPlain(header[k], headerMax)
 		if h == "" {
@@ -605,9 +642,10 @@ func resolveAutoColumnsHeaderRow(ac *AutoColumnsSpec, header map[string]any) aut
 				h = k
 			}
 		}
+		rawHeaders[i] = h
 		headers[i] = escapeMarkdownBrackets(h)
 	}
-	return autoColumnsTable{keys: keys, headers: headers}
+	return autoColumnsTable{keys: keys, headers: headers, rawHeaders: rawHeaders}
 }
 
 // cells renders one row's cells (plain text, Markdown brackets escaped, emptyValue for blanks). nonEmpty reports
@@ -640,6 +678,38 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 	maxChars := r.MaxChars
 	if maxChars <= 0 {
 		maxChars = defaultAutoColumnsCellChars
+	}
+	if r.Keys == "headers" || r.Keys == "headersSnake" {
+		for i, k := range t.keys {
+			recKey := ""
+			if i == 0 && r.Col0Key != "" {
+				recKey = r.Col0Key
+			} else if r.Keys == "headers" {
+				if i < len(t.rawHeaders) && t.rawHeaders[i] != "" {
+					recKey = t.rawHeaders[i]
+				} else {
+					recKey = k
+				}
+			} else {
+				rh := ""
+				if i < len(t.rawHeaders) {
+					rh = t.rawHeaders[i]
+				}
+				recKey = normalizeHeaderIdentifier(rh)
+				if recKey == "" {
+					recKey = "col" + strconv.Itoa(i+1)
+				}
+			}
+			if recKey == "" || recKey == "__proto__" || recKey == "constructor" || recKey == "prototype" {
+				continue
+			}
+			rawVal, hasKey := row[k]
+			v := autoColumnsPlain(rawVal, maxChars)
+			if v != "" || (r.KeepEmptyValues && hasKey) {
+				rec[recKey] = v
+			}
+		}
+		return
 	}
 	if r.Keys != "row" {
 		for _, k := range t.keys {

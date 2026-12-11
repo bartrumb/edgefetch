@@ -230,5 +230,416 @@ htmlRoutes:
       hosts:
         - cdr.ffiec.gov
       pathPrefix: /public/
-    uses: legacy/ffiec_cdr_html
-    justification: Extracts ASP.NET WebForms Call Report / UBPR facsimile and bulk-download <select> option schedules while stripping ViewState.
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - awselb/2.0
+            - 403 forbidden
+            - cf-mitigated
+            - just a moment...
+            - checking your browser
+            - error from cloudfront
+            - the request could not be satisfied
+            - the requested url was rejected
+            - your support id is
+            - _incapsula_resource
+            - incapsula incident
+            - scheduled maintenance
+            - down for maintenance
+            - temporarily unavailable
+            - site maintenance
+            - server error in '/' application
+            - runtime error
+            - you must log in to continue
+            - id="login_form"
+          extraNotFoundSubstrings:
+            - forbidden
+            - blocked
+          requireVars:
+            - _uOk
+            - _pfOk
+            - _titleGateOk
+            - _cdrContentOk
+        source:
+          kind: html
+          html:
+            tables:
+              tbl:
+                css: table
+                hasHeader: false
+                minCols: 2
+                maxCols: 6
+                maxRows: 200
+            selectAll:
+              perSelOpts:
+                css: select[name*='period'] option, select[name*='Period'] option, select[id*='period'] option, select[id*='Period'] option, select[name*='date'] option, select[name*='Date'] option, select[id*='date'] option, select[id*='Date'] option, select[name*='quarter'] option, select[name*='Quarter'] option, select[id*='quarter'] option, select[id*='Quarter'] option
+                maxItems: 120
+                fields:
+                  txt:
+                    cssText:
+                      - :scope
+              allSelOpts:
+                css: select option
+                maxItems: 120
+                fields:
+                  txt:
+                    cssText:
+                      - :scope
+              anchors:
+                css: a[href]
+                maxItems: 80
+                fields:
+                  h:
+                    cssAttr:
+                      attr: href
+        collections:
+          cleanPerSel:
+            arrayPath: perSelOpts
+            filter:
+              all:
+                - field: txt
+                  op: truthy
+                - field: txt
+                  op: notPrefix
+                  value: --
+                - field: txt
+                  op: notEquals
+                  value: select
+                  ignoreCase: true
+          dateLikeOpts:
+            arrayPath: allSelOpts
+            filter:
+              all:
+                - field: txt
+                  op: matches
+                  value: ^(?:\d{4}(?:-\d{2}(?:-\d{2})?)?|\d{1,2}/\d{1,2}/\d{4})$
+          periods:
+            concat:
+              - cleanPerSel
+              - dateLikeOpts
+            dedupeBy:
+              keyPaths:
+                - txt
+          products:
+            arrayPath: allSelOpts
+            filter:
+              all:
+                - field: txt
+                  op: truthy
+                - field: txt
+                  op: notPrefix
+                  value: --
+                - field: txt
+                  op: notEquals
+                  value: select
+                  ignoreCase: true
+                - field: txt
+                  op: matches
+                  value: ^(?:\d{4}(?:-\d{2}(?:-\d{2})?)?|\d{1,2}/\d{1,2}/\d{4})$
+                  not: true
+          cdrLinks:
+            arrayPath: anchors
+            filter:
+              all:
+                - field: h
+                  op: matches
+                  value: /public/|download|facsimile|xbrl|ubpr
+                  ignoreCase: true
+            dedupeBy:
+              keyPaths:
+                - h
+            limit: 15
+        vars:
+          _uBad:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+                then: "1"
+                else: ""
+          _uOk:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: _uBad
+                  op: equals
+                  value: ""
+                else: ""
+          _pfUrl:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                mode: capture
+                pattern: cdr\.ffiec\.gov
+          _pfProbe:
+            regexExtract:
+              source: probe
+              pattern: (?i)(central data repository|ffiec|managefacsimiles|downloadbulkdata|ubpr)
+          _pfOk:
+            coalesceVars:
+              - _pfUrl
+              - _pfProbe
+          _h1:
+            cssText:
+              - h1
+            sliceMax: 200
+          _h2:
+            cssText:
+              - h2
+            sliceMax: 200
+          _pgT:
+            cssText:
+              - title
+            sliceMax: 200
+          _rawTitle:
+            coalesceVars:
+              - _h1
+              - _h2
+              - _pgT
+          _cleanTitle:
+            coalesceVars:
+              - _rawTitle
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: in
+                  ignoreCase: true
+                  values:
+                    - search
+                    - login
+                    - log in
+                    - signin
+                    - sign in
+                    - emma
+                    - msrb emma
+                    - ffiec cdr
+                    - federal reserve
+                  not: true
+                else: ""
+          _tblLen:
+            lenOf: tbl
+          _hasTbl:
+            coalesceVars:
+              - _tblLen
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 2
+                then: "1"
+                else: ""
+          _allOptLen:
+            lenOf: allSelOpts
+          _hasSel:
+            coalesceVars:
+              - _allOptLen
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                then: "1"
+                else: ""
+          _titleGateOk:
+            coalesceVars:
+              - _cleanTitle
+              - _hasTbl
+              - _hasSel
+          title:
+            coalesceVars:
+              - _rawTitle
+            default: FFIEC Central Data Repository
+          periodsJoined:
+            paths:
+              - periods
+            each:
+              template: "{_p}"
+            eachVars:
+              _p:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 140
+            limit: 12
+            join: ", "
+          periodsLine:
+            template: "- **Available Periods:** {periodsJoined}"
+            markdownFormatted: true
+            whenVars:
+              - periodsJoined
+          allCdrUrls:
+            paths:
+              - cdrLinks
+            each:
+              template: "{_u}"
+            eachVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            dedupe: {}
+            limit: 15
+            join: |+
+              
+          cdrLinksList:
+            paths:
+              - cdrLinks
+            each:
+              template: "- {_u}"
+            eachVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            dedupe: {}
+            limit: 15
+            join: |+
+              
+            markdownFormatted: true
+          prodsList:
+            paths:
+              - products
+            each:
+              template: "- {_t}"
+            eachVars:
+              _t:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 140
+            limit: 25
+            join: |+
+              
+            markdownFormatted: true
+          _prodCnt:
+            lenOf: products
+          _hasProds:
+            coalesceVars:
+              - _prodCnt
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                else: ""
+          _perCnt:
+            lenOf: periods
+          _hasPers:
+            coalesceVars:
+              - _perCnt
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                else: ""
+          _cdrContentOk:
+            coalesceVars:
+              - _hasTbl
+              - _hasProds
+              - _hasPers
+              - allCdrUrls
+          _fbTotal:
+            coalesceVars:
+              - _hasProds
+              - _hasPers
+          _fbRet:
+            coalesceVars:
+              - _fbTotal
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+      guard:
+        fallbackUnlessVars:
+          - _hasTbl
+      emit:
+        titleTemplate: "{title}"
+        linksVars:
+          - allCdrUrls
+        sections:
+          - heading: Data Products & Report Types
+            textVar: prodsList
+            whenVar: prodsList
+          - heading: Reporting Periods
+            textVar: periodsLine
+            whenVar: periodsLine
+          - heading: CDR Records
+            arrayPath: tbl
+            limit: 25
+            failIfEmptyRows: true
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 60
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+              records:
+                keys: headers
+          - heading: Public CDR Links
+            textVar: cdrLinksList
+            whenVar: cdrLinksList
+        pagination:
+          totalFromCollection: true
+          omitFalseTruncated: true
+      fallback:
+        emit:
+          titleTemplate: "{title}"
+          linksVars:
+            - allCdrUrls
+          sections:
+            - heading: Data Products & Report Types
+              textVar: prodsList
+              whenVar: prodsList
+            - heading: Reporting Periods
+              textVar: periodsLine
+              whenVar: periodsLine
+            - arrayPath: products
+              whenVar: _hasProds
+              limit: 25
+              itemVars:
+                _t:
+                  paths:
+                    - txt
+                  sliceMax: 140
+              requireItemVar: _t
+              recordFields:
+                product: "{_t}"
+            - arrayPath: periods
+              unlessVar: _hasProds
+              whenVar: _hasPers
+              limit: 25
+              itemVars:
+                _t:
+                  paths:
+                    - txt
+                  sliceMax: 140
+              requireItemVar: _t
+              recordFields:
+                reportingPeriod: "{_t}"
+            - heading: Public CDR Links
+              textVar: cdrLinksList
+              whenVar: cdrLinksList
+          pagination:
+            totalVar: _fbTotal
+            returnedVar: _fbRet
+            omitFalseTruncated: true

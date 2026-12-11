@@ -439,5 +439,24 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Known Exploited Vulnerabilities Catalog",
+      "description": "CISA maintains the authoritative source of vulnerabilities that have been exploited in the wild.",
+      "markdown": "# Known Exploited Vulnerabilities Catalog\n\n\u003e CISA maintains the authoritative source of vulnerabilities that have been exploited in the wild.\n\n# Known Exploited Vulnerabilities Catalog\n\nFor the benefit of the cybersecurity community and network defenders, CISA maintains the authoritative catalog of vulnerabilities exploited in the wild.\n\n[Download KEV JSON Feed](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json) | [Download KEV CSV](https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv)",
+      "links": [
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

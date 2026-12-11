@@ -3,6 +3,7 @@
 id: opengov-portals
 name: OpenGov Transparency & Procurement Portals
 category: public-records
+dsl: 2
 description: Extracts fiscal transparency datasets, window.gon/Zeus hydration, and public API data from OpenGov portals while classifying Cloudflare challenges honestly.
 domains:
   - "*.opengov.com"
@@ -114,5 +115,445 @@ htmlRoutes:
   - id: opengov-portals
     match:
       exactSegments: false
-    uses: legacy/opengov_html
-    justification: Probes multiple JS globals (window.gon skipping empty stubs, window.__data, __OG_ZEUS_GLOBAL_VARS) with title-less host fallback.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - opengov - page not found
+          - opengov-page not found
+          - opengov – page not found
+          - opengov — page not found
+          - <title>404
+          - <title>error
+          - <title>forbidden
+          - scheduled maintenance
+          - temporarily unavailable
+        extraNotFoundSubstrings:
+          - "406"
+          - not acceptable
+          - forbidden
+          - str_error_page_title
+          - opengov - page not found
+          - opengov-page not found
+          - opengov – page not found
+          - opengov — page not found
+        requireVars:
+          - _uOk
+          - _pfOk
+          - _titlesNotNeg
+          - title
+          - _signalOk
+      source:
+        kind: html
+        html:
+          jsObjects:
+            gon:
+              locate:
+                - anchor: window.gon
+                  assign: true
+                  maxBytes: 262144
+                  maxOccurrences: 8
+                - anchor: window.__data
+                  assign: true
+                  maxBytes: 262144
+                  maxOccurrences: 8
+            zeus:
+              locate:
+                - anchor: window.__OG_ZEUS_GLOBAL_VARS
+                  assign: false
+                  maxBytes: 131072
+          selectAll:
+            aAll:
+              css: a[href]
+              maxItems: 75
+              fields:
+                t:
+                  cssText:
+                    - :scope
+                h:
+                  cssAttr:
+                    attr: href
+      collections:
+        gonViews:
+          arrayPaths:
+            - gon.views
+            - wdata.views
+          filter:
+            all:
+              - fields:
+                  - title
+                  - name
+                op: truthy
+        ogLinks:
+          arrayPath: aAll
+          filter:
+            all:
+              - field: t
+                op: truthy
+              - field: h
+                op: contains
+                value: opengov.com
+                ignoreCase: true
+          dedupeBy:
+            keyPaths:
+              - h
+          limit: 25
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: opengov\.com
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(opengov|window\.__og_zeus|rapp_standalone)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _rawPgT:
+          cssText:
+            - title
+        _rawH1:
+          cssText:
+            - h1
+        _rawOgT:
+          metaKeys:
+            - og:title
+        desc:
+          metaKeys:
+            - description
+        _pgChk:
+          coalesceVars:
+            - _rawPgT
+          steps:
+            - op: rejectNegativeTitle
+        _h1Chk:
+          coalesceVars:
+            - _rawH1
+          steps:
+            - op: rejectNegativeTitle
+        _ogChk:
+          coalesceVars:
+            - _rawOgT
+          steps:
+            - op: rejectNegativeTitle
+        _dsChk:
+          coalesceVars:
+            - desc
+          steps:
+            - op: rejectNegativeTitle
+        _titlesNotNeg:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                all:
+                  - any:
+                      - var: _rawPgT
+                        op: equals
+                        value: ""
+                      - var: _pgChk
+                        op: truthy
+                  - any:
+                      - var: _rawH1
+                        op: equals
+                        value: ""
+                      - var: _h1Chk
+                        op: truthy
+                  - any:
+                      - var: _rawOgT
+                        op: equals
+                        value: ""
+                      - var: _ogChk
+                        op: truthy
+                  - any:
+                      - var: desc
+                        op: equals
+                        value: ""
+                      - var: _dsChk
+                        op: truthy
+              else: ""
+        entityName:
+          paths:
+            - gon.entity.name
+            - gon.site.name
+            - gon.entityName
+            - wdata.entity.name
+            - wdata.site.name
+            - wdata.entityName
+            - zeus.entityName
+            - zeus.title
+          sliceMax: 180
+        fiscalYear:
+          paths:
+            - gon.currentFiscalYear
+            - wdata.currentFiscalYear
+          sliceMax: 24
+        _hasMarkersRaw:
+          regexExtract:
+            source: raw
+            pattern: (window\.gon\s*=|window\.__data|__OG_ZEUS_GLOBAL_VARS|reporting-classic-app)
+        _hasMarkers:
+          literal: "1"
+          whenVars:
+            - _hasMarkersRaw
+        _isOgHost:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: opengov.com
+              then: "1"
+              else: ""
+        _canFallbackTitle:
+          coalesceVars:
+            - _hasMarkers
+            - _isOgHost
+        _descTitle:
+          coalesceVars:
+            - desc
+          whenVars:
+            - _canFallbackTitle
+          sliceMax: 140
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - home
+                  - welcome to portal home
+                  - search
+                  - message bar
+                  - accela citizen access
+                  - selfservice public site
+                  - arcgis hub
+                  - public portal
+                  - public portal | civicclerk
+                  - public portal|civicclerk
+                  - public portal - civicclerk
+                  - public portal-civicclerk
+                  - public portal • civicclerk
+                  - public portal•civicclerk
+                not: true
+              else: ""
+        _hostName:
+          template: "{origin}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^https?://([^/:]+)
+              group: 1
+        _hostTitle:
+          template: OpenGov Transparency — {_hostName}
+          whenVars:
+            - _canFallbackTitle
+            - _hostName
+        title:
+          coalesceVars:
+            - entityName
+            - _h1Chk
+            - _ogChk
+            - _pgChk
+            - _descTitle
+            - _hostTitle
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - home
+                  - welcome to portal home
+                  - search
+                  - message bar
+                  - accela citizen access
+                  - selfservice public site
+                  - arcgis hub
+                  - public portal
+                  - public portal | civicclerk
+                  - public portal|civicclerk
+                  - public portal - civicclerk
+                  - public portal-civicclerk
+                  - public portal • civicclerk
+                  - public portal•civicclerk
+                not: true
+              else: ""
+        body:
+          cssHtmlToMd:
+            - main#main
+            - div#App
+          cssHtmlToMdNoImages: true
+        _body15:
+          coalesceVars:
+            - body
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 15
+              limit: 15
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 15
+              then: "1"
+              else: ""
+        _viewCnt:
+          lenOf: gonViews
+        _hasViews:
+          coalesceVars:
+            - _viewCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        _linkCnt:
+          lenOf: ogLinks
+        _hasLinks:
+          coalesceVars:
+            - _linkCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        _isTranspUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: /transparency
+              then: "1"
+              else: ""
+        _transpAny:
+          coalesceVars:
+            - desc
+            - _hasLinks
+            - _isTranspUrl
+        _transpSig:
+          literal: "1"
+          whenVars:
+            - _hasMarkers
+            - _transpAny
+        _signalOk:
+          coalesceVars:
+            - _hasViews
+            - entityName
+            - _body15
+            - _transpSig
+        allOgUrls:
+          paths:
+            - ogLinks
+          each:
+            template: "{_u}"
+          eachVars:
+            _u:
+              paths:
+                - h
+              steps:
+                - op: resolveUrl
+          dedupe: {}
+          limit: 25
+          join: |+
+            
+        totalRecs:
+          coalesceVars:
+            - _hasViews
+          default: "1"
+        retRecs:
+          coalesceVars:
+            - totalRecs
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "25"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: Platform
+            template: OpenGov Portal
+          - label: Fiscal Year
+            template: "{fiscalYear}"
+            whenVar: fiscalYear
+          - label: Description
+            template: "{desc}"
+            whenVar: desc
+        bodyVar: body
+        linksVars:
+          - allOgUrls
+        sections:
+          - arrayPath: gonViews
+            limit: 25
+            itemVars:
+              _vt:
+                paths:
+                  - title
+                  - name
+                sliceMax: 180
+              _vid:
+                paths:
+                  - id
+                sliceMax: 64
+            requireItemVar: _vt
+            keepEmptyRecordFields: true
+            recordFields:
+              source: opengov-portals
+              title: "{_vt}"
+              id: "{_vid}"
+          - singleObjectPath: .
+            unlessVar: _hasViews
+            recordFields:
+              source: opengov-portals
+              title: "{title}"
+              url: "{requestUrl}"
+              description: "{desc}"
+        pagination:
+          totalVar: totalRecs
+          returnedVar: retRecs
+          omitFalseTruncated: true

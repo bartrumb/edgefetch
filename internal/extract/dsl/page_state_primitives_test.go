@@ -21,6 +21,8 @@ func TestReadJSObjectLocators(t *testing.T) {
 		{"assignment with colon and newlines", "x = {phApp.ddo\n:\n {\"a\":\"b\"}}", ddo, `{"a":"b"}`},
 		{"second locator after a failed assignment", `phApp.ddo("x"); var s = {"ddo": {"k": true}}`, ddo, `{"k":true}`},
 		{"only the first anchor occurrence is tried", `phApp.ddo; phApp.ddo = {"a":1}`, HTMLJSObjectSpec{Locate: []JSObjectLocator{{Anchor: "phApp.ddo", Assign: true}}}, ""},
+		{"maxOccurrences skips non-object and empty initializer", `window.gon = window.gon || {}; window.gon.k = "x"; window.gon = {"a":1}`, HTMLJSObjectSpec{Locate: []JSObjectLocator{{Anchor: "window.gon", Assign: true, MaxOccurrences: 4}}}, `{"a":1}`},
+		{"maxOccurrences keeps empty initializer when nothing non-empty follows", `window.gon.k = "x"; window.gon = {};`, HTMLJSObjectSpec{Locate: []JSObjectLocator{{Anchor: "window.gon", Assign: true, MaxOccurrences: 4}}}, `{}`},
 		{"braces inside strings", `phApp.ddo = {"s":"}{}}","t":"\"}"}`, ddo, `{"s":"}{}}","t":"\"}"}`},
 		{"script end inside a string", `<script>phApp.ddo = {"h":"</script><script>alert(1)</script>"}</script>`, ddo, `{"h":"\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e"}`},
 		{"unclosed object", `phApp.ddo = {"a": {"b": 1}`, ddo, ""},

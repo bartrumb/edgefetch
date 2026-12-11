@@ -3,6 +3,7 @@
 id: municipal-cms-pack
 name: Municipal CMS Pack (Revize & OpenCities)
 category: public-records
+dsl: 2
 description: "Universal HTML extractor for Revize and Granicus OpenCities (formerly Vision Internet) municipal government portals."
 domains:
   - www.maplevalleywa.gov
@@ -20,5 +21,369 @@ htmlRoutes:
   - id: municipal-cms-pack
     match:
       exactSegments: false
-    uses: legacy/municipal_cms_html
-    justification: Linear <script>/<style> stripper + 80 KiB body cap required for <25ms latency on 1.4 MiB OpenCities/Revize portals and generic H1 fallback.
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - just a moment...
+            - error from cloudfront
+            - the request could not be satisfied
+            - <title>not acceptable</title>
+            - window.kpsdk
+            - kp_uidz
+            - _incapsula_resource
+            - incapsula incident
+            - x-amzn-waf-action
+            - <title>404
+            - <title>error
+            - <title>forbidden
+            - page not found
+            - scheduled maintenance
+            - temporarily unavailable
+            - <div id="root"></div>
+            - <div id="app"></div>
+          extraNotFoundSubstrings:
+            - "406"
+            - not acceptable
+            - forbidden
+            - str_error_page_title
+            - opengov - page not found
+            - opengov-page not found
+            - opengov – page not found
+            - opengov — page not found
+          requireAnyProbe:
+            - revize
+            - opencities
+            - visioninternet
+            - revizebaseurl
+          requireVars:
+            - _uOk
+            - _h1NotNeg
+            - title
+            - _contentOk
+        source:
+          kind: html
+          html:
+            selectAll:
+              aMain:
+                css: div#main-content a[href], div#main a[href], div#post a[href], main#main a[href], div[class*='document-center'] a[href], div[class*='main-content'] a[href], main a[href], article a[href]
+                maxItems: 120
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+                  h:
+                    cssAttr:
+                      attr: href
+              aAll:
+                css: a[href]
+                maxItems: 120
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+                  h:
+                    cssAttr:
+                      attr: href
+        collections:
+          dedupAnchors:
+            arrayPaths:
+              - aMain
+              - aAll
+            filter:
+              all:
+                - field: t
+                  op: truthy
+                - field: h
+                  op: matches
+                  value: ^(?:#|javascript:|mailto:|tel:|data:)
+                  ignoreCase: true
+                  not: true
+            dedupeBy:
+              keyPaths:
+                - h
+            limit: 40
+          docLinks:
+            arrayPath: dedupAnchors
+            filter:
+              all:
+                - field: h
+                  op: matches
+                  value: \.pdf$|document_center|agenda|minutes|revize
+                  ignoreCase: true
+        vars:
+          _uBad:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+                then: "1"
+                else: ""
+          _uOk:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: _uBad
+                  op: equals
+                  value: ""
+                else: ""
+          _isOpenCities:
+            regexExtract:
+              source: probe
+              pattern: (?i)(opencities|visioninternet)
+          _platOC:
+            literal: opencities
+            whenVars:
+              - _isOpenCities
+          platform:
+            coalesceVars:
+              - _platOC
+            default: revize
+          _rawH1:
+            cssText:
+              - h1
+          _rawH1NonGen:
+            coalesceVars:
+              - _rawH1
+            steps:
+              - op: when
+                when:
+                  op: in
+                  ignoreCase: true
+                  values:
+                    - home
+                    - welcome
+                    - index
+                    - untitled
+                    - document
+                    - page
+                    - home
+                    - welcome to portal home
+                    - search
+                    - message bar
+                    - accela citizen access
+                    - selfservice public site
+                    - arcgis hub
+                    - public portal
+                    - public portal | civicclerk
+                    - public portal|civicclerk
+                    - public portal - civicclerk
+                    - public portal-civicclerk
+                    - public portal • civicclerk
+                    - public portal•civicclerk
+                  not: true
+                else: ""
+          _h1CheckedNeg:
+            coalesceVars:
+              - _rawH1NonGen
+            steps:
+              - op: rejectNegativeTitle
+          _h1NotNeg:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  any:
+                    - var: _rawH1NonGen
+                      op: equals
+                      value: ""
+                    - var: _h1CheckedNeg
+                      op: truthy
+                else: ""
+          _cleanH1:
+            coalesceVars:
+              - _h1CheckedNeg
+            steps:
+              - op: when
+                when:
+                  op: in
+                  ignoreCase: true
+                  values:
+                    - home
+                    - welcome to portal home
+                    - search
+                    - message bar
+                    - accela citizen access
+                    - selfservice public site
+                    - arcgis hub
+                    - public portal
+                    - public portal | civicclerk
+                    - public portal|civicclerk
+                    - public portal - civicclerk
+                    - public portal-civicclerk
+                    - public portal • civicclerk
+                    - public portal•civicclerk
+                  not: true
+                else: ""
+          _ogT:
+            metaKeys:
+              - og:title
+          _pgT:
+            cssText:
+              - title
+          title:
+            coalesceVars:
+              - _cleanH1
+              - _ogT
+              - _pgT
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: in
+                  ignoreCase: true
+                  values:
+                    - home
+                    - welcome to portal home
+                    - search
+                    - message bar
+                    - accela citizen access
+                    - selfservice public site
+                    - arcgis hub
+                    - public portal
+                    - public portal | civicclerk
+                    - public portal|civicclerk
+                    - public portal - civicclerk
+                    - public portal-civicclerk
+                    - public portal • civicclerk
+                    - public portal•civicclerk
+                  not: true
+                else: ""
+          desc:
+            metaKeys:
+              - description
+          body:
+            cssHtmlToMd:
+              - div#main-content
+              - div#main
+              - div#post
+              - main#main
+              - div[class*='document-center']
+              - div[class*='main-content']
+              - main
+              - article
+            cssHtmlToMdNoImages: true
+            sliceMax: 75000
+          _body12:
+            coalesceVars:
+              - body
+            steps:
+              - op: regex
+                mode: findAll
+                pattern: \S+
+                maxMatches: 12
+                limit: 12
+              - op: count
+              - op: when
+                when:
+                  op: gte
+                  num: 12
+                then: "1"
+                else: ""
+          _docCnt:
+            lenOf: docLinks
+          _hasDocs:
+            coalesceVars:
+              - _docCnt
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+                else: ""
+          _contentOk:
+            coalesceVars:
+              - _hasDocs
+              - _body12
+          _shownCnt:
+            coalesceVars:
+              - _docCnt
+            steps:
+              - op: math
+                fn: min
+                args:
+                  - .
+                  - "25"
+          allDocUrls:
+            paths:
+              - docLinks
+            each:
+              template: "{_u}"
+            eachVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            dedupe: {}
+            join: |+
+              
+      guard:
+        requireVars:
+          - _uOk
+          - _h1NotNeg
+          - title
+        fallbackUnlessVars:
+          - _hasDocs
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: CMS Platform
+            template: "{platform}"
+          - label: Summary
+            template: "{desc}"
+            whenVar: desc
+        linksVars:
+          - allDocUrls
+        sections:
+          - heading: Documents & Resources
+            arrayPath: docLinks
+            limit: 25
+            tableSeparator: compact
+            itemVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            requireItemVar: _u
+            columns:
+              - header: Title
+                template: "{t}"
+              - header: URL
+                template: "{_u}"
+            recordFields:
+              source: municipal-cms-pack
+              platform: "{platform}"
+              title: "{t}"
+              url: "{_u}"
+          - textVar: body
+            whenVar: body
+        pagination:
+          totalVar: _docCnt
+          returnedVar: _shownCnt
+          omitFalseTruncated: true
+      fallback:
+        guard:
+          requireVars:
+            - _uOk
+            - _h1NotNeg
+            - title
+            - _body12
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - label: CMS Platform
+              template: "{platform}"
+            - label: Summary
+              template: "{desc}"
+              whenVar: desc
+          bodyVar: body

@@ -58,6 +58,68 @@
     "ok": false
   },
   {
+    "fixture": "html-choose.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "H.15 Selected Interest Rates - Data Download Program",
+      "markdown": "# H.15 Selected Interest Rates - Data Download Program\n\n## Available Data Download Options\n\n- Selected Interest Rates (Daily / Business Day)\n- Treasury Constant Maturities (Monthly)\n\n## Data Download Links\n\n- https://www.federalreserve.gov/releases/h15/",
+      "links": [
+        "https://www.federalreserve.gov/releases/h15/"
+      ],
+      "records": [
+        {
+          "label": "Selected Interest Rates (Daily / Business Day)",
+          "value": "a93e0080"
+        },
+        {
+          "label": "Treasury Constant Maturities (Monthly)",
+          "value": "b4182291"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "html-choose.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-table.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Selected Interest Rates (Daily) - H.15",
+      "markdown": "# Selected Interest Rates (Daily) - H.15\n\n## Selected Interest Rates\n\n| Instruments | 2026-11-18 | 2026-11-19 | 2026-11-20 |\n| --- | --- | --- | --- |\n| Federal funds (effective) | 4.58 | 4.58 | 4.57 |\n| Treasury constant maturities - 10-year | 4.41 | 4.39 | 4.42 |\n\n## Data Download Links\n\n- https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15",
+      "links": [
+        "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15"
+      ],
+      "records": [
+        {
+          "2026-11-18": "4.58",
+          "2026-11-19": "4.58",
+          "2026-11-20": "4.57",
+          "instrument": "Federal funds (effective)"
+        },
+        {
+          "2026-11-18": "4.41",
+          "2026-11-19": "4.39",
+          "2026-11-20": "4.42",
+          "instrument": "Treasury constant maturities - 10-year"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "html-table.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "multi-series.json",
     "case": "positive",
     "ok": true,

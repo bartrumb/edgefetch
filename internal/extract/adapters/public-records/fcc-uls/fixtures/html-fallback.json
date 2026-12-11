@@ -1,0 +1,24 @@
+{
+  "adapterId": "fcc-uls",
+  "mode": "html",
+  "inputUrl": "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=4123456",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>ULS License - WQVF475 - Electronic Innovations Inc.</title><meta name=\"description\" content=\"FCC Universal Licensing System active license record WQVF475.\"></head><body><main><h1>ULS License - Industrial/Business Pool License - WQVF475 - Electronic Innovations Inc.</h1><p>Universal Licensing System official station authorization and frequency assignment summary for call sign WQVF475.</p><table><thead><tr><th>Call Sign</th><th>FRN</th><th>Radio Service</th><th>Status</th></tr></thead><tbody><tr><td><a href=\"https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=4123456\">WQVF475</a></td><td>0024248098</td><td>IG</td><td>Active</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "WQVF475",
+  "expectMarkdownIncludes": [
+    "FCC Universal Licensing System",
+    "`WQVF475`",
+    "0024248098"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>ULS</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

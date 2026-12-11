@@ -2341,9 +2341,13 @@ func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*stri
 }
 
 // TableSeparatorCompact renders the header separator row as `|---|---|` instead of the default `| --- | --- |`.
-const TableSeparatorCompact = "compact"
+// TableSeparatorCompactTrailingSpace renders `|---|---|` with ` | ` row line endings (`| A | B | `) for legacy GFM byte parity.
+const (
+	TableSeparatorCompact              = "compact"
+	TableSeparatorCompactTrailingSpace = "compactTrailingSpace"
+)
 
-// formatGFMTableSep renders a GFM table; `separator` is "" (default `| --- | --- |`) or TableSeparatorCompact.
+// formatGFMTableSep renders a GFM table; `separator` is "", TableSeparatorCompact, or TableSeparatorCompactTrailingSpace.
 func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
@@ -2354,9 +2358,13 @@ func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, se
 		headCells[i] = escapeGFMCell(h, 80)
 		sepCells[i] = "---"
 	}
+	rowTail := " |"
+	if separator == TableSeparatorCompactTrailingSpace {
+		rowTail = " | "
+	}
 	lines := make([]string, 0, len(rows)+2)
-	lines = append(lines, "| "+strings.Join(headCells, " | ")+" |")
-	if separator == TableSeparatorCompact {
+	lines = append(lines, "| "+strings.Join(headCells, " | ")+rowTail)
+	if separator == TableSeparatorCompact || separator == TableSeparatorCompactTrailingSpace {
 		lines = append(lines, "|"+strings.Join(sepCells, "|")+"|")
 	} else {
 		lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
@@ -2374,7 +2382,7 @@ func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, se
 			}
 			cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
 		}
-		lines = append(lines, "| "+strings.Join(cells, " | ")+" |")
+		lines = append(lines, "| "+strings.Join(cells, " | ")+rowTail)
 	}
 	return strings.Join(lines, "\n")
 }

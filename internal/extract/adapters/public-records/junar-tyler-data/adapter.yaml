@@ -3,6 +3,7 @@
 id: junar-tyler-data
 name: Junar & Tyler Data & Insights Open Data Portals
 category: public-records
+dsl: 2
 description: Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & Insights /api/catalog/v1 datasets (without overlapping Socrata claims).
 domains:
   - data.paloalto.gov
@@ -279,5 +280,266 @@ htmlRoutes:
   - id: junar-tyler-data
     match:
       exactSegments: false
-    uses: legacy/junar_tyler_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - <title>404
+          - <title>error
+          - <title>forbidden
+          - page not found
+          - scheduled maintenance
+          - temporarily unavailable
+          - <div id="root"></div>
+          - <div id="app"></div>
+        extraNotFoundSubstrings:
+          - "406"
+          - not acceptable
+          - forbidden
+          - str_error_page_title
+          - opengov - page not found
+          - opengov-page not found
+          - opengov – page not found
+          - opengov — page not found
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _contentOk
+      source:
+        kind: html
+        html:
+          selectAll:
+            aMain:
+              css: div[class*='dataStreamBox'] a[href], div[class*='datastream'] a[href], main#main a[href]
+              maxItems: 105
+              fields:
+                t:
+                  cssText:
+                    - :scope
+                h:
+                  cssAttr:
+                    attr: href
+            aAll:
+              css: a[href]
+              maxItems: 105
+              fields:
+                t:
+                  cssText:
+                    - :scope
+                h:
+                  cssAttr:
+                    attr: href
+      collections:
+        dedupAnchors:
+          arrayPaths:
+            - aMain
+            - aAll
+          filter:
+            all:
+              - field: t
+                op: truthy
+              - field: h
+                op: matches
+                value: ^(?:#|javascript:|mailto:|tel:|data:)
+                ignoreCase: true
+                not: true
+          dedupeBy:
+            keyPaths:
+              - h
+          limit: 35
+        dsLinks:
+          arrayPath: dedupAnchors
+          filter:
+            all:
+              - field: h
+                op: matches
+                value: /dataviews/|/datastreams/|\.csv$
+                ignoreCase: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: junar\.com|data\.paloalto\.gov|data\.tylertech\.com
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(junar|datastreambox|datastream/datatable|dataviews/)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _h1:
+          cssText:
+            - h1
+        _ogT:
+          metaKeys:
+            - og:title
+        _pgT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - home
+                  - welcome to portal home
+                  - search
+                  - message bar
+                  - accela citizen access
+                  - selfservice public site
+                  - arcgis hub
+                  - public portal
+                  - public portal | civicclerk
+                  - public portal|civicclerk
+                  - public portal - civicclerk
+                  - public portal-civicclerk
+                  - public portal • civicclerk
+                  - public portal•civicclerk
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - description
+        body:
+          cssHtmlToMd:
+            - div[class*='dataStreamBox']
+            - div[class*='datastream']
+            - main#main
+          cssHtmlToMdNoImages: true
+        _body10:
+          coalesceVars:
+            - body
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \S+
+              maxMatches: 10
+              limit: 10
+            - op: count
+            - op: when
+              when:
+                op: gte
+                num: 10
+              then: "1"
+              else: ""
+        _hasDatatable:
+          regexExtract:
+            source: probe
+            pattern: (?i)(datatable)
+        _dsCnt:
+          lenOf: dsLinks
+        _hasDs:
+          coalesceVars:
+            - _dsCnt
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        _contentOk:
+          coalesceVars:
+            - _hasDs
+            - _body10
+            - _hasDatatable
+        allDsUrls:
+          paths:
+            - dsLinks
+          each:
+            template: "{_u}"
+          eachVars:
+            _u:
+              paths:
+                - h
+              steps:
+                - op: resolveUrl
+          dedupe: {}
+          join: |+
+            
+        totalRecs:
+          coalesceVars:
+            - _hasDs
+          default: "1"
+        retRecs:
+          coalesceVars:
+            - totalRecs
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "25"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - label: Platform
+            template: Junar / Tyler Open Data
+        bodyVar: body
+        linksVars:
+          - allDsUrls
+        sections:
+          - arrayPath: dsLinks
+            limit: 25
+            itemVars:
+              _u:
+                paths:
+                  - h
+                steps:
+                  - op: resolveUrl
+            requireItemVar: _u
+            recordFields:
+              source: junar-tyler-data
+              title: "{t}"
+              url: "{_u}"
+          - singleObjectPath: .
+            unlessVar: _hasDs
+            recordFields:
+              source: junar-tyler-data
+              title: "{title}"
+              url: "{requestUrl}"
+        pagination:
+          totalVar: totalRecs
+          returnedVar: retRecs
+          omitFalseTruncated: true

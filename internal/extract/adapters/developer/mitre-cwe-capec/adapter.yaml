@@ -431,5 +431,232 @@ htmlRoutes:
         - cwe.mitre.org
         - capec.mitre.org
       exactSegments: false
-    uses: legacy/mitre_cwe_capec_html
-    justification: Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - anubis_version
+          - anubis_challenge
+          - cae-xauth-err
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - 502 bad gateway
+        extraNotFoundSubstrings:
+          - "406"
+          - forbidden
+          - bad gateway
+          - 502 bad gateway
+        requireVars:
+          - _uOk
+          - _pfOk
+          - title
+          - _contentOk
+      source:
+        kind: html
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
+              then: "1"
+              else: ""
+        _uOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: equals
+                value: ""
+              else: ""
+        _pfUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?:cwe|capec)\.mitre\.org
+        _pfProbe:
+          regexExtract:
+            source: probe
+            pattern: (?i)(cwe-|capec-)
+        _pfOk:
+          coalesceVars:
+            - _pfUrl
+            - _pfProbe
+        _h1:
+          cssText:
+            - h1
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _ogT:
+          metaKeys:
+            - og:title
+            - twitter:title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        _pgT:
+          cssText:
+            - title
+          sliceMax: 240
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                values:
+                  - search
+                  - crt.sh
+                  - bgp.he.net
+                  - cve record
+                not: true
+              else: ""
+        title:
+          coalesceVars:
+            - _h1
+            - _ogT
+            - _pgT
+        desc:
+          metaKeys:
+            - description
+            - og:description
+        sDesc:
+          cssHtmlToMd:
+            - "#Description"
+          cssHtmlToMdNoImages: true
+        descPlain:
+          cssText:
+            - "#Description"
+          sliceMax: 320
+          whenVars:
+            - sDesc
+        sExt:
+          cssHtmlToMd:
+            - "#Extended_Description"
+          cssHtmlToMdNoImages: true
+        sFlow:
+          cssHtmlToMd:
+            - "#Execution_Flow"
+          cssHtmlToMdNoImages: true
+        sCons:
+          cssHtmlToMd:
+            - "#Common_Consequences"
+          cssHtmlToMdNoImages: true
+        sPotMit:
+          cssHtmlToMd:
+            - "#Potential_Mitigations"
+          cssHtmlToMdNoImages: true
+        sMit:
+          cssHtmlToMd:
+            - "#Mitigations"
+          cssHtmlToMdNoImages: true
+        sRel:
+          cssHtmlToMd:
+            - "#Related_Weaknesses"
+          cssHtmlToMdNoImages: true
+        sObs:
+          cssHtmlToMd:
+            - "#Observed_Examples"
+          cssHtmlToMdNoImages: true
+        _hasAnySec:
+          coalesceVars:
+            - sDesc
+            - sExt
+            - sFlow
+            - sCons
+            - sPotMit
+            - sMit
+            - sRel
+            - sObs
+        _mainBody:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+          cssHtmlToMdNoImages: true
+        fallbackBody:
+          coalesceVars:
+            - _mainBody
+          steps:
+            - op: when
+              when:
+                var: _hasAnySec
+                op: equals
+                value: ""
+              else: ""
+        _contentOk:
+          coalesceVars:
+            - _hasAnySec
+            - fallbackBody
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descPlain
+        bodyVar: fallbackBody
+        sections:
+          - heading: Description
+            textVar: sDesc
+            whenVar: sDesc
+          - heading: Extended Description
+            textVar: sExt
+            whenVar: sExt
+          - heading: Execution Flow
+            textVar: sFlow
+            whenVar: sFlow
+          - heading: Common Consequences
+            textVar: sCons
+            whenVar: sCons
+          - heading: Potential Mitigations
+            textVar: sPotMit
+            whenVar: sPotMit
+          - heading: Mitigations
+            textVar: sMit
+            whenVar: sMit
+          - heading: Related Weaknesses
+            textVar: sRel
+            whenVar: sRel
+          - heading: Observed Examples
+            textVar: sObs
+            whenVar: sObs

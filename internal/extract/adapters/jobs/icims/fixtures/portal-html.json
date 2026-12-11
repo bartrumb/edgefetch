@@ -1,0 +1,27 @@
+{
+  "adapterId": "icims",
+  "mode": "html",
+  "inputUrl": "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job",
+  "mockPayload": "<!doctype html><html><head><title>Senior Cloud Architect | ComPsych</title><meta property=\"og:site_name\" content=\"ComPsych Corporation\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Senior Cloud Architect\",\"hiringOrganization\":{\"name\":\"ComPsych Corporation\"},\"datePosted\":\"2026-11-18\",\"employmentType\":\"FULL_TIME\",\"jobLocation\":{\"address\":{\"addressLocality\":\"Chicago\",\"addressRegion\":\"IL\"}},\"description\":\"<p>Design resilient multi-region cloud systems and platform tooling.</p>\"}</script></head><body><div class=\"iCIMS_JobContent\"><h1 class=\"iCIMS_Header\">Senior Cloud Architect</h1></div></body></html>",
+  "expectTitleIncludes": "Senior Cloud Architect",
+  "expectMarkdownIncludes": [
+    "Senior Cloud Architect",
+    "ComPsych Corporation",
+    "Chicago, IL"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "outer-iframe-shell",
+      "status": 200,
+      "inputUrl": "https://careers-compsych.icims.com/jobs/search",
+      "payload": "<html><body><iframe id=\"icims_content_iframe\" src=\"/jobs/search?in_iframe=1\"></iframe><div>Sorry, no jobs were found</div></body></html>"
+    }
+  ]
+}

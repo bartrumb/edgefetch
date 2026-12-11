@@ -98,6 +98,9 @@ func ValidateHTMLFragments(frags []HTMLFragmentSpec) string {
 			if msg := ValidateSelectAllStructuredFields(sa); msg != "" {
 				return fmt.Sprintf("%s.selectAll.%s.%s", ctx, name, msg)
 			}
+			if msg := ValidateSelectAllExcludeCSS(sa); msg != "" {
+				return fmt.Sprintf("%s.selectAll.%s.%s", ctx, name, msg)
+			}
 		}
 		for _, name := range sortedMapKeys(fr.Tables) {
 			if msg := checkName("tables", name); msg != "" {

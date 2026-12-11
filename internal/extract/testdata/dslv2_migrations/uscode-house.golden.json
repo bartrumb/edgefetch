@@ -1,0 +1,79 @@
+[
+  {
+    "fixture": "browse.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "United States Code Titles",
+      "markdown": "# United States Code Titles\n\n- **Returned**: 2 of 2\n\n## Sections\n\n| Section | URL |\n| --- | --- |\n| Title 17 - Copyrights | https://uscode.house.gov/us/usc/t17 |\n| Title 35 - Patents | https://uscode.house.gov/us/usc/t35 |",
+      "links": [
+        "https://uscode.house.gov/us/usc/t17",
+        "https://uscode.house.gov/us/usc/t35"
+      ],
+      "records": [
+        {
+          "source": "uscode-house",
+          "title": "Title 17 - Copyrights",
+          "url": "https://uscode.house.gov/us/usc/t17"
+        },
+        {
+          "source": "uscode-house",
+          "title": "Title 35 - Patents",
+          "url": "https://uscode.house.gov/us/usc/t35"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "browse.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "17 U.S.C. 107 - Limitations on exclusive rights: Fair use",
+      "description": "In effect as of 2025-01-01",
+      "markdown": "# 17 U.S.C. 107 - Limitations on exclusive rights: Fair use\n\n- **Title**: TITLE 17—COPYRIGHTS\n- **Chapter/Part**: CHAPTER 1—SUBJECT MATTER AND SCOPE OF COPYRIGHT\n- **Laws in Effect**: In effect as of 2025-01-01\n\n## Statutory Text\n\nNotwithstanding the provisions of sections 106 and 106A, the fair use of a copyrighted work, including such use by reproduction in copies or phonorecords or by any other means specified by that section, for purposes such as criticism, comment, news reporting, teaching (including multiple copies for classroom use), scholarship, or research, is not an infringement of copyright.\n\n## Source Credit\n\n(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)",
+      "records": [
+        {
+          "lawsInEffect": "In effect as of 2025-01-01",
+          "parentCite": "CHAPTER 1—SUBJECT MATTER AND SCOPE OF COPYRIGHT",
+          "source": "uscode-house",
+          "sourceCredit": "(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)",
+          "title": "17 U.S.C. 107 - Limitations on exclusive rights: Fair use",
+          "titleCite": "TITLE 17—COPYRIGHTS",
+          "url": "https://uscode.house.gov/us/usc/t17/s107/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-uscode",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-content-shell",
+    "ok": false
+  }
+]

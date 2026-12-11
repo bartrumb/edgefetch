@@ -20,11 +20,12 @@ func TestSharedRouteSpecValidationCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Name      string          `json:"name"`
-		Valid     bool            `json:"valid"`
-		Error     string          `json:"error"`
-		Inherited []int           `json:"inherited"`
-		Manifest  json.RawMessage `json:"manifest"`
+		Name          string          `json:"name"`
+		Valid         bool            `json:"valid"`
+		Error         string          `json:"error"`
+		Inherited     []int           `json:"inherited"`
+		InheritedHTML []int           `json:"inheritedHtml"`
+		Manifest      json.RawMessage `json:"manifest"`
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
@@ -44,16 +45,24 @@ func TestSharedRouteSpecValidationCases(t *testing.T) {
 			if err != nil {
 				t.Fatalf("want valid, got %v", err)
 			}
-			var got []int
+			var got, gotHTML []int
 			if manifestSharesRouteDSLV2(m) {
 				for i, r := range m.Routes {
 					if r.DSLV2 == m.DSLV2 {
 						got = append(got, i)
 					}
 				}
+				for i, hr := range m.HTMLRoutes {
+					if hr.DSLV2 == m.DSLV2 {
+						gotHTML = append(gotHTML, i)
+					}
+				}
 			}
 			if fmt.Sprint(got) != fmt.Sprint(nilIfEmpty(tc.Inherited)) {
 				t.Fatalf("inherited routes %v, want %v", got, tc.Inherited)
+			}
+			if fmt.Sprint(gotHTML) != fmt.Sprint(nilIfEmpty(tc.InheritedHTML)) {
+				t.Fatalf("inherited htmlRoutes %v, want %v", gotHTML, tc.InheritedHTML)
 			}
 			if err := ValidatePackTemplates([]DeclarativeAdapterManifest{*m}); err != nil {
 				t.Fatalf("ValidatePackTemplates: %v", err)

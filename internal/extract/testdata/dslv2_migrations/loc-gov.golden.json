@@ -76,6 +76,34 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Brooklyn Bridge Panorama",
+      "description": "Panoramic silver gelatin photograph of the Brooklyn Bridge, ca. 1903.",
+      "markdown": "# Brooklyn Bridge Panorama\n\n- **created / published**: New York, ca. 1903\n- **repository**: Library of Congress Prints and Photographs Division\n\nPanoramic silver gelatin photograph of the Brooklyn Bridge, ca. 1903.\n\nHigh-resolution archival digitization from the Detroit Publishing Company collection.",
+      "links": [
+        "https://www.loc.gov/item/2004671621/"
+      ],
+      "records": [
+        {
+          "source": "loc-gov",
+          "title": "Brooklyn Bridge Panorama",
+          "url": "https://www.loc.gov/item/2004671621/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "resource.json",
     "case": "positive",
     "ok": true,

@@ -187,8 +187,13 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// spree_solidus_json (2 routes), woocommerce_catalog_page + woocommerce_product (3 routes) and
 	// shopify_catalog_page + shopify_product + shopify_product_js (7 routes across shopify & used-bikes-shopify;
 	// 20 newly pure-data twin routes total across 9 retired Go entry points, retiring commerceMode to 0) to pure-data dslV2 specs (311 -> 302).
-	if rep1.Summary.DistinctEntryPoints.Total < 302 {
-		t.Fatalf("expected >= 302 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 40 (P35 htmlRoutes shared-spec inheritance, guard.rejectWafProbe, op: rejectNegativeTitle,
+	// op: cleanCompositeTitle, selectAll excludeCss/withinCss, wildcard jsonLd) moved icims_portal (1 htmlRoute),
+	// all 9 wave2c_ip_archives htmlModes, all 9 wave2c_law htmlModes, opencorporates_html + state_sos_html (2 wave2c_money
+	// htmlModes) and fred_html (1 wave2c_econ htmlMode; 22 newly pure-data htmlRoutes across 22 retired Go entry points)
+	// to pure-data dslV2 specs (302 -> 280).
+	if rep1.Summary.DistinctEntryPoints.Total < 280 {
+		t.Fatalf("expected >= 280 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

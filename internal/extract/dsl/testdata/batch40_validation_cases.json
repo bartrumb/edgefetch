@@ -1,0 +1,209 @@
+[
+  {
+    "name": "valid rejectWafProbe, rejectNegativeTitle, cleanCompositeTitle, selectAll.excludeCss, and wildcard jsonLd",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "guard": { "rejectWafProbe": true, "rejectNegativeShell": true, "requireVars": ["titleChk"] },
+      "source": {
+        "kind": "html",
+        "html": {
+          "jsonLd": { "any": { "types": ["*"], "maxNodes": 12 } },
+          "selectAll": {
+            "paras": {
+              "css": "main p, p",
+              "withinCss": "body",
+              "maxItems": 12,
+              "excludeCss": ["#switch-prod-list", ".copyright-note"],
+              "fields": { "text": { "cssText": [":scope"] } }
+            }
+          }
+        }
+      },
+      "vars": {
+        "h1": { "cssText": ["h1"], "steps": [{ "op": "cleanCompositeTitle", "values": ["careers"], "maxChars": 240 }] },
+        "titleChk": { "template": "{h1}", "steps": [{ "op": "rejectNegativeTitle", "values": ["search", "uspto"] }] }
+      },
+      "emit": { "titleTemplate": "{h1}" }
+    }
+  },
+  {
+    "name": "valid selectAll.excludeCss inside source.json.htmlFragments",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "json",
+        "json": {
+          "htmlFragments": [
+            {
+              "path": "bodyHtml",
+              "selectAll": {
+                "items": {
+                  "css": "li",
+                  "excludeCss": ["nav", ".sidebar"],
+                  "fields": { "t": { "cssText": [":scope"] } }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "vars": { "t": { "paths": ["title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "guard.never rejects rejectWafProbe",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": {
+      "dsl": 2,
+      "guard": { "never": true, "rejectWafProbe": true },
+      "source": { "kind": "html" },
+      "emit": { "titleTemplate": "Never" }
+    }
+  },
+  {
+    "name": "rejectNegativeTitle rejects maxChars",
+    "valid": false,
+    "error": "rejectNegativeTitle.maxChars is not valid on rejectNegativeTitle",
+    "spec": {
+      "dsl": 2,
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["h1"], "steps": [{ "op": "rejectNegativeTitle", "maxChars": 100 }] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "rejectNegativeTitle rejects blank values entry",
+    "valid": false,
+    "error": "rejectNegativeTitle.values allows at most 32 non-empty entries of <= 128 bytes",
+    "spec": {
+      "dsl": 2,
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["h1"], "steps": [{ "op": "rejectNegativeTitle", "values": ["  "] }] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "cleanCompositeTitle rejects oversized values entry",
+    "valid": false,
+    "error": "cleanCompositeTitle.values allows at most 32 non-empty entries of <= 128 bytes",
+    "spec": {
+      "dsl": 2,
+      "source": { "kind": "html" },
+      "vars": {
+        "t": {
+          "cssText": ["h1"],
+          "steps": [{ "op": "cleanCompositeTitle", "values": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] }]
+        }
+      },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "cleanCompositeTitle rejects maxChars > 32000",
+    "valid": false,
+    "error": "cleanCompositeTitle.maxChars must be 0..32000",
+    "spec": {
+      "dsl": 2,
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["h1"], "steps": [{ "op": "cleanCompositeTitle", "maxChars": 32001 }] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.excludeCss rejects empty array",
+    "valid": false,
+    "error": "source.html.selectAll.paras.excludeCss must list 1..16 selectors",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "selectAll": {
+            "paras": {
+              "css": "p",
+              "excludeCss": [],
+              "fields": { "t": { "cssText": [":scope"] } }
+            }
+          }
+        }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.excludeCss rejects empty selector string",
+    "valid": false,
+    "error": "source.html.selectAll.paras.excludeCss[0] must be 1..256 bytes",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "selectAll": {
+            "paras": {
+              "css": "p",
+              "excludeCss": [""],
+              "fields": { "t": { "cssText": [":scope"] } }
+            }
+          }
+        }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "htmlFragments selectAll.excludeCss rejects > 16 selectors",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].selectAll.items.excludeCss must list 1..16 selectors",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "json",
+        "json": {
+          "htmlFragments": [
+            {
+              "path": "bodyHtml",
+              "selectAll": {
+                "items": {
+                  "css": "li",
+                  "excludeCss": ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q"],
+                  "fields": { "t": { "cssText": [":scope"] } }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "vars": { "t": { "paths": ["title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.withinCss rejects blank selector",
+    "valid": false,
+    "error": "source.html.selectAll.paras.withinCss must be 1..256 bytes",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": {
+          "selectAll": {
+            "paras": {
+              "css": "p",
+              "withinCss": "   ",
+              "fields": { "t": { "cssText": [":scope"] } }
+            }
+          }
+        }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  }
+]

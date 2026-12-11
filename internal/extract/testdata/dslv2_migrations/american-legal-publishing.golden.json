@@ -1,0 +1,42 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "San Francisco Transportation Code",
+      "markdown": "# San Francisco Transportation Code\n\n## Sec. 7.2.12 Bicycle Lanes\n\nParking or standing a motor vehicle in a designated bicycle lane is prohibited.\n\n## Code Sections\n\n| Section | Excerpt |\n| --- | --- |\n| Sec. 7.2.12 Bicycle Lanes | Sec. 7.2.12 Bicycle Lanes Parking or standing a motor vehicle in a designated bicycle lane is prohibited. |",
+      "records": [
+        {
+          "excerpt": "Sec. 7.2.12 Bicycle Lanes Parking or standing a motor vehicle in a designated bicycle lane is prohibited.",
+          "heading": "Sec. 7.2.12 Bicycle Lanes",
+          "source": "american-legal-publishing",
+          "url": "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

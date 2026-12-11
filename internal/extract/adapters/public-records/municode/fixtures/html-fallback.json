@@ -1,0 +1,18 @@
+{
+  "adapterId": "municode",
+  "mode": "html",
+  "inputUrl": "https://library.municode.com/fl/tallahassee/codes/code_of_ordinances?nodeId=PTIICOOR_CH20TRVE",
+  "mockPayload": "<!doctype html><html><head><title>Tallahassee Code of Ordinances | Municode</title><meta name=\"description\" content=\"Tallahassee municipal traffic and micromobility ordinances.\"></head><body><main><h1 class=\"chunk-title\">Chapter 20 - Traffic and Vehicles</h1><div class=\"chunk-content\"><div class=\"chunk\"><h2 class=\"section-title\">Sec. 20-45. Bicycle lane right-of-way.</h2><p>Drivers shall yield the right-of-way to cyclists operating within a marked bicycle lane.</p></div></div></main></body></html>",
+  "expectTitleIncludes": "Chapter 20 - Traffic and Vehicles",
+  "expectMarkdownIncludes": [
+    "Sec. 20-45",
+    "marked bicycle lane"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

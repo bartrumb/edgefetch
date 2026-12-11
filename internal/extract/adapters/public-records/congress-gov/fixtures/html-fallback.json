@@ -1,0 +1,19 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "html",
+  "inputUrl": "https://www.congress.gov/bill/118th-congress/house-bill/2882",
+  "mockPayload": "<!doctype html><html><head><title>H.R.2882 - Further Consolidated Appropriations Act | Congress.gov</title><meta property=\"og:description\" content=\"Summary and legislative status for H.R.2882 in the 118th Congress.\"></head><body><h1 class=\"legDetail\">H.R.2882 - Further Consolidated Appropriations Act</h1><dl><dt>Sponsor:</dt><dd>Rep. Granger, Kay [R-TX-12]</dd><dt>Committees:</dt><dd>House - Appropriations</dd></dl><div id=\"bill-summary\"><p>This act provides fiscal year appropriations across federal departments and <a href=\"/bill/118th-congress/house-bill/2882/text\">related agencies</a>.</p></div></body></html>",
+  "expectTitleIncludes": "H.R.2882",
+  "expectMarkdownIncludes": [
+    "H.R.2882",
+    "Rep. Granger",
+    "fiscal year appropriations"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

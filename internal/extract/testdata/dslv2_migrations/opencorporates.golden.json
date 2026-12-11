@@ -128,6 +128,39 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ACME INFRASTRUCTURE INC.",
+      "markdown": "# ACME INFRASTRUCTURE INC.\n\n- **company number**: 4745219\n- **company type**: Corporation\n- **incorporation date**: 2019-10-22\n- **jurisdiction**: Delaware (US)\n- **registered address**: 1209 Orange Street, Wilmington, DE 19801\n- **status**: Active",
+      "links": [
+        "https://opencorporates.com/companies/us_de/4745219"
+      ],
+      "records": [
+        {
+          "companyNumber": "4745219",
+          "companyType": "Corporation",
+          "incorporationDate": "2019-10-22",
+          "jurisdiction": "Delaware (US)",
+          "name": "ACME INFRASTRUCTURE INC.",
+          "registeredAddress": "1209 Orange Street, Wilmington, DE 19801",
+          "source": "opencorporates",
+          "status": "Active",
+          "url": "https://opencorporates.com/companies/us_de/4745219"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "minimal-company.json",
     "case": "positive",
     "ok": true,

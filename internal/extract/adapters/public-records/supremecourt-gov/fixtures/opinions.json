@@ -1,0 +1,20 @@
+{
+  "adapterId": "supremecourt-gov",
+  "mode": "html",
+  "inputUrl": "https://www.supremecourt.gov/opinions/slipopinion/24",
+  "mockPayload": "<!doctype html><html><head><title>Slip Opinions - Supreme Court of the United States</title></head><body><div id=\"pagetitle\"><h3>Opinions of the Court - 2024</h3></div><table class=\"table table-bordered\"><tr><th>R-</th><th>Date</th><th>Docket</th><th>Name</th><th>J.</th><th>Pt.</th></tr><tr><td>1</td><td>12/10/24</td><td>23-939</td><td><a href=\"/opinions/24pdf/23-939_abc1.pdf\">Smith v. United States</a></td><td>JR</td><td>604/1</td></tr></table></body></html>",
+  "expectTitleIncludes": "Opinions of the Court - 2024",
+  "expectMarkdownIncludes": [
+    "Slip Opinions",
+    "23-939",
+    "Smith v. United States",
+    "604/1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 - Page Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>"
+    }
+  ]
+}

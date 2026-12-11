@@ -22,11 +22,11 @@ import (
 // batch 3): their remaining legacy routes gained fixtures, and those goldens hold every case these did.
 // fpds-sam-contract-awards, grants-gov, opencorporates, sam-gov and state-sos-business moved there in DSL v2 batch 6 for the same reason.
 // civicclerk and primegov moved there in DSL v2 batch 7 for the same reason.
+// municode moved there in DSL v2 batch 40 for the same reason.
 var dslV2Batch1Adapters = []string{
 	"public-records/edx-coursera",
 	"public-records/fcc-ecfs",
 	"public-records/fcc-uls",
-	"public-records/municode",
 	"public-records/transitland-gtfs",
 	"public-records/usps-addresses",
 }

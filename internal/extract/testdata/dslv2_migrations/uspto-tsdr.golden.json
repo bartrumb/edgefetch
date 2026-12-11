@@ -147,6 +147,44 @@
     }
   },
   {
+    "fixture": "status-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ACME CLOUD (SN 88123456)",
+      "publishedTime": "2020-05-19",
+      "markdown": "# ACME CLOUD (SN 88123456)\n\n- **Mark**: ACME CLOUD\n- **US Serial Number**: 88123456\n- **US Registration Number**: 6123456\n- **Application Filing Date**: Sep. 14, 2018\n- **Registration Date**: 2020-05-19\n- **Status**: Registered\n- **Mark Drawing Type**: 4 - STANDARD CHARACTER MARK",
+      "links": [
+        "https://tsdr.uspto.gov/#caseNumber=88123456\u0026caseType=SERIAL_NO\u0026searchType=statusSearch"
+      ],
+      "records": [
+        {
+          "filingDate": "2018-09-14",
+          "mark": "ACME CLOUD",
+          "registrationDate": "2020-05-19",
+          "registrationNumber": "6123456",
+          "serialNumber": "88123456",
+          "source": "uspto-tsdr",
+          "status": "Registered",
+          "url": "https://tsdr.uspto.gov/#caseNumber=88123456\u0026caseType=SERIAL_NO\u0026searchType=statusSearch"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "status-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "status-html.json",
+    "case": "negative:generic-uspto-shell",
+    "ok": false
+  },
+  {
     "fixture": "statusview-default.json",
     "case": "positive",
     "ok": true,

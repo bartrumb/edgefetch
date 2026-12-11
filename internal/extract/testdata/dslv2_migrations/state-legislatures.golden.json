@@ -65,6 +65,31 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "California AB1755 - Digital Right to Repair",
+      "description": "California Assembly Bill 1755 legislative summary.",
+      "markdown": "# California AB1755 - Digital Right to Repair\n\n- **session**: 2025-2026 Regular Session\n- **status**: Chaptered\n\nRequires manufacturers of electronic equipment to make diagnostic documentation and replacement parts available.",
+      "records": [
+        {
+          "source": "state-legislatures",
+          "title": "California AB1755 - Digital Right to Repair",
+          "url": "https://legiscan.com/CA/bill/AB1755/2025"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "legiscan-bill.json",
     "case": "positive",
     "ok": true,

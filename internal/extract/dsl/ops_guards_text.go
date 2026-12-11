@@ -341,6 +341,21 @@ func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string, vc *variant
 			return false
 		}
 	}
+	if g.RejectWAFProbe {
+		var low string
+		if vc != nil {
+			low = vc.getLowerProbe64K()
+		} else {
+			probe := input.Body
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			low = asciiLowerString(probe)
+		}
+		if CheckWAFProbe(low) {
+			return false
+		}
+	}
 	if len(g.RejectAnyProbe) > 0 {
 		var low string
 		if vc != nil {

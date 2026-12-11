@@ -158,5 +158,85 @@ htmlRoutes:
         - www.opencorporates.com
       pathPrefix: /companies/
       exactSegments: false
-    uses: legacy/opencorporates_html
-    justification: Twin-primary adapter (default.json tests OpenCorporates API twin); HTML company fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          dlKv: { dl: { css: "dl.attributes, dl" } }
+      guard:
+        rejectWafProbe: true
+        requireVars: [ urlChk, title, titleChk, bulletCount ]
+      collections:
+        rawFacts: { objectEntries: { paths: [ dl ], valueField: value } }
+        facts: { arrayPath: rawFacts, filter: { all: [ { field: value, op: matches, value: "(?i)please\\s+log\\s+in\\s+to\\s+see\\s+this\\s+data|log\\s+in\\s+to\\s+view", not: true } ] } }
+      vars:
+        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        titleChk:
+          template: "{title}\n{docTitle}"
+          steps:
+            - { op: rejectNegativeTitle }
+            - { op: when, when: { op: matches, value: "(?i)ezsearch\\s*-\\s*page\\s+not\\s+found", not: true }, else: "" }
+        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|/error\\.aspx|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+        bulletCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
+        compNum:
+          paths: [ facts ]
+          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
+          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "company number", ignoreCase: true }, else: "" } ] }
+          join: "\n"
+          steps: [ { op: split, sep: "\n", index: -1 } ]
+        statusVal:
+          paths: [ facts ]
+          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
+          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "company number", ignoreCase: true, not: true }, else: "" }, { op: when, when: { field: key, op: contains, value: "status", ignoreCase: true }, else: "" } ] }
+          join: "\n"
+          steps: [ { op: split, sep: "\n", index: -1 } ]
+        incDateRaw:
+          paths: [ facts ]
+          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
+          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "incorporation date", ignoreCase: true }, else: "" }, { op: plainField, maxChars: 64 } ] }
+          join: "\n"
+          steps: [ { op: split, sep: "\n", index: -1 } ]
+        incIsoKeep: { coalesceVars: [ incDateRaw ], steps: [ { op: regex, pattern: "^\\d{4}-\\d{2}-\\d{2}" }, { op: formatDate, date: { output: isoPassThrough } } ] }
+        incIsoDay: { coalesceVars: [ incDateRaw ], steps: [ { op: regex, mode: capture, pattern: "^(\\d{4}-\\d{2}-\\d{2})", group: 1 }, { op: formatDate, date: { layouts: [ isoDate ] } } ] }
+        incYmdSlash: { coalesceVars: [ incDateRaw ], steps: [ { op: regex, mode: replace, pattern: "^(\\d{4})/(\\d{1,2})/(\\d{1,2})$", to: "${2}/${3}/${1}" }, { op: formatDate, date: { layouts: [ mdy ] } } ] }
+        incMdy: { coalesceVars: [ incDateRaw ], steps: [ { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31" } } ] }
+        incDate: { coalesceVars: [ incIsoKeep, incIsoDay, incYmdSlash, incMdy ] }
+        compType:
+          paths: [ facts ]
+          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
+          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "company type", ignoreCase: true }, else: "" } ] }
+          join: "\n"
+          steps: [ { op: split, sep: "\n", index: -1 } ]
+        jurisdiction:
+          paths: [ facts ]
+          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
+          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "jurisdiction", ignoreCase: true }, else: "" } ] }
+          join: "\n"
+          steps: [ { op: split, sep: "\n", index: -1 } ]
+        regAddr:
+          paths: [ facts ]
+          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
+          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: matches, value: "(?i)registered address|agent address" }, else: "" } ] }
+          join: "\n"
+          steps: [ { op: split, sep: "\n", index: -1 } ]
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        sections:
+          - { arrayPath: facts, itemVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ], markdownFormatted: true } }, requireItemVar: v, itemTemplate: "**{key}**: {v}" }
+        recordFields:
+          source: opencorporates
+          name: "{title}"
+          url: "{requestUrl}"
+          companyNumber: "{compNum}"
+          status: "{statusVal}"
+          incorporationDate: "{incDate}"
+          companyType: "{compType}"
+          jurisdiction: "{jurisdiction}"
+          registeredAddress: "{regAddr}"
+        linkTemplates: [ "{requestUrl}" ]
+        pagination: { totalVar: one, returnedVar: one }

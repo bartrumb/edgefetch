@@ -1,0 +1,129 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Firefighter Kayla.",
+      "author": "Author Example;",
+      "publishedTime": "2021-06-18",
+      "markdown": "# Firefighter Kayla.\n\n- **Returned**: 1 of 1 records\n\n## Copyright Records\n\n| Number | Title | Type | Reg Date | Claimant / Author |\n| --- | --- | --- | --- | --- |\n| TX0009000001 | Firefighter Kayla. | Text | 2021-06-18 | Author Example. |",
+      "links": [
+        "https://publicrecords.copyright.gov/detailed-record/voyager_32941460"
+      ],
+      "records": [
+        {
+          "author": "Author Example;",
+          "claimant": "Author Example.",
+          "firstPublishedDate": "2021-01-01",
+          "isbn": "9781515882404",
+          "publicRecordsId": "voyager_32941460",
+          "registrationClass": "TX",
+          "registrationDate": "2021-06-18",
+          "registrationNumber": "TX0009000001",
+          "source": "copyright-office",
+          "title": "Firefighter Kayla.",
+          "url": "https://publicrecords.copyright.gov/detailed-record/voyager_32941460",
+          "workType": "Text"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:zero-hits-empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "TX0009123456 - Distributed Ledger Handbook",
+      "description": "Official U.S. Copyright Public Records catalog entry.",
+      "markdown": "# TX0009123456 - Distributed Ledger Handbook\n\n- **registration number**: TX0009123456\n- **type of work**: Text\n\nOfficial U.S. Copyright Public Records catalog entry.\n\nRegistered literary work covering consensus protocols and fault-tolerant replication.",
+      "links": [
+        "https://publicrecords.copyright.gov/detailed-record/voyager_31245678"
+      ],
+      "records": [
+        {
+          "source": "copyright-office",
+          "title": "TX0009123456 - Distributed Ledger Handbook",
+          "url": "https://publicrecords.copyright.gov/detailed-record/voyager_31245678"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:generic-cprs-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-0-api-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Copyright Office Public Records",
+      "markdown": "# U.S. Copyright Office Public Records\n\n- **Returned**: 2 of 2 records\n\n## Copyright Records\n\n| Number | Title | Type | Reg Date | Claimant / Author |\n| --- | --- | --- | --- | --- |\n| TX0009000001 | Firefighter Kayla. | Text | 2021-06-18 | Author Example. |\n| V15029D389 | Firefighter Kayla ;Book/ Author Example aka Authorine Example and Authora Example/ From Book Katie Woo's Neighborhood; Reg. TX0009000001 (2021). | recordation | 2024-10-13 | - |",
+      "links": [
+        "https://publicrecords.copyright.gov/detailed-record/voyager_32941460",
+        "https://publicrecords.copyright.gov/detailed-record/rmm_voyager_V01502938900097"
+      ],
+      "records": [
+        {
+          "author": "Author Example;",
+          "claimant": "Author Example.",
+          "firstPublishedDate": "2021-01-01",
+          "isbn": "9781515882404",
+          "publicRecordsId": "voyager_32941460",
+          "registrationClass": "TX",
+          "registrationDate": "2021-06-18",
+          "registrationNumber": "TX0009000001",
+          "source": "copyright-office",
+          "title": "Firefighter Kayla.",
+          "url": "https://publicrecords.copyright.gov/detailed-record/voyager_32941460",
+          "workType": "Text"
+        },
+        {
+          "publicRecordsId": "rmm_voyager_V01502938900097",
+          "registrationDate": "2024-10-13",
+          "registrationNumber": "V15029D389",
+          "source": "copyright-office",
+          "title": "Firefighter Kayla ;Book/ Author Example aka Authorine Example and Authora Example/ From Book Katie Woo's Neighborhood; Reg. TX0009000001 (2021).",
+          "url": "https://publicrecords.copyright.gov/detailed-record/rmm_voyager_V01502938900097",
+          "workType": "recordation"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

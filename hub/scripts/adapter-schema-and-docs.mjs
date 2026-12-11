@@ -212,7 +212,8 @@ export const DSL_V2_SOURCE_KINDS = new Set(['json', 'html', 'hydration', 'xml', 
 export const DSL_V2_STEP_OPS = new Set([
   'parseJson', 'path', 'resolveUrl',
   'split', 'join', 'replaceLiteral', 'trimPrefix', 'trimSuffix', 'stripFrontmatter',
-  'truncate', 'case', 'slugToTitle', 'urlSlugTitle', 'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
+  'truncate', 'case', 'slugToTitle', 'urlSlugTitle', 'rejectNegativeTitle', 'cleanCompositeTitle',
+  'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
   'coalesce', 'lookup', 'when', 'boolMap',
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum', 'max', 'min',
@@ -953,6 +954,8 @@ export function validateJsonHtmlFragmentsV2(frags) {
       if (!dslV2IntIn(sa.maxItems, 0, L.maxSelectAllItems)) return `${ctx}.selectAll.${name}.maxItems must be 0..${L.maxSelectAllItems}`;
       const structErr = validateSelectAllStructuredFieldsV2(sa);
       if (structErr) return `${ctx}.selectAll.${name}.${structErr}`;
+      const exclErr = validateSelectAllExcludeCssV2(sa);
+      if (exclErr) return `${ctx}.selectAll.${name}.${exclErr}`;
     }
     for (const name of tbl) {
       const msg = checkName('tables', name);
@@ -1685,7 +1688,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
   htmlJsObject: new Set(['locate', 'maxDepth']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes']),
-  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty']),
+  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss']),
   htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
   regexSplit: new Set(['template', 'pattern', 'limit']),
@@ -1719,7 +1722,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   lineBlock: new Set(['start', 'end']),
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectWafProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectStrictJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
@@ -2188,6 +2191,9 @@ function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   if (guard.rejectStrictJsonError !== undefined && typeof guard.rejectStrictJsonError !== 'boolean') {
     throw new Error(`${ctxPath}.rejectStrictJsonError: must be a boolean`);
   }
+  if (guard.rejectWafProbe !== undefined && typeof guard.rejectWafProbe !== 'boolean') {
+    throw new Error(`${ctxPath}.rejectWafProbe: must be a boolean`);
+  }
   if (guard.requireFieldEquals !== undefined) {
     assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
   }
@@ -2315,6 +2321,8 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
               if (richErr) throw new Error(`${fctx}.selectAll.${sk}.${richErr}`);
               const structErr = validateSelectAllStructuredFieldsV2(sv);
               if (structErr) throw new Error(`${fctx}.selectAll.${sk}.${structErr}`);
+              const exclErr = validateSelectAllExcludeCssV2(sv);
+              if (exclErr) throw new Error(`${fctx}.selectAll.${sk}.${exclErr}`);
             }
             for (const [tk, tv] of Object.entries(fr?.tables ?? {})) {
               assertKeysFn(tv, DSL_V2_SCHEMA_KEYS.htmlTable, `${fctx}.tables.${tk}`);
@@ -2365,6 +2373,8 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
           if (richErr) throw new Error(`${ctxPath}.source.html.selectAll.${sk}.${richErr}`);
           const structErr = validateSelectAllStructuredFieldsV2(sv);
           if (structErr) throw new Error(`${ctxPath}.source.html.selectAll.${sk}.${structErr}`);
+          const exclErr = validateSelectAllExcludeCssV2(sv);
+          if (exclErr) throw new Error(`${ctxPath}.source.html.selectAll.${sk}.${exclErr}`);
         }
       }
       if (spec.source.html.tables !== undefined) {
@@ -2994,6 +3004,53 @@ export function validateSelectAllStructuredFieldsV2(sa) {
   return '';
 }
 
+// Mirrors dsl.ValidateSelectAllExcludeCSS (`excludeCss` and `withinCss` on `selectAll`).
+export function validateSelectAllExcludeCssV2(sa) {
+  if (!sa || typeof sa !== 'object') return '';
+  if (sa.withinCss !== undefined) {
+    if (typeof sa.withinCss !== 'string' || sa.withinCss.trim() === '' || Buffer.byteLength(sa.withinCss, 'utf8') > 256) {
+      return 'withinCss must be 1..256 bytes';
+    }
+  }
+  if (sa.excludeCss === undefined) return '';
+  const ex = sa.excludeCss;
+  if (!Array.isArray(ex) || ex.length === 0 || ex.length > 16) {
+    return 'excludeCss must list 1..16 selectors';
+  }
+  for (let i = 0; i < ex.length; i++) {
+    const sel = ex[i];
+    if (typeof sel !== 'string' || sel.length === 0 || sel.length > 256) {
+      return `excludeCss[${i}] must be 1..256 bytes`;
+    }
+  }
+  return '';
+}
+
+// Mirrors dsl.ValidateTitleStep (`rejectNegativeTitle` and `cleanCompositeTitle`).
+export function validateTitleStepV2(st) {
+  if (!st || (st.op !== 'rejectNegativeTitle' && st.op !== 'cleanCompositeTitle')) return '';
+  if (st.values !== undefined) {
+    if (!Array.isArray(st.values) || st.values.length > 32) {
+      return `${st.op}.values allows at most 32 non-empty entries of <= 128 bytes`;
+    }
+    for (const sv of st.values) {
+      if (typeof sv !== 'string' || sv.trim() === '' || utf8ByteLength(sv) > 128) {
+        return `${st.op}.values allows at most 32 non-empty entries of <= 128 bytes`;
+      }
+    }
+  }
+  if (st.op === 'rejectNegativeTitle') {
+    if (st.maxChars !== undefined && st.maxChars !== 0) {
+      return `${st.op}.maxChars is not valid on rejectNegativeTitle`;
+    }
+    return '';
+  }
+  if (st.maxChars !== undefined && (!Number.isInteger(st.maxChars) || st.maxChars < 0 || st.maxChars > 32000)) {
+    return `${st.op}.maxChars must be 0..32000`;
+  }
+  return '';
+}
+
 // Mirrors dsl.ValidateURLQueryStep.
 export function validateUrlQueryStepV2(st) {
   if (!st || typeof st !== 'object') return '';
@@ -3430,6 +3487,8 @@ function validateDslV2StepsList(steps, ctxPath, maxSteps, assertKeysFn, meta) {
         throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleMaxChars}`);
       }
     }
+    const titleReason = validateTitleStepV2(st);
+    if (titleReason) throw new Error(`${sPath}.${titleReason}`);
     if (st.map !== undefined && Object.keys(st.map).length > 256) {
       throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
     }
@@ -4405,8 +4464,15 @@ export function generateAdapterSchemaObject({
     },
   };
   const nonEmptyRoutes = { required: ['routes'], properties: { routes: { minItems: 1 } } };
+  const nonEmptyHtmlRoutes = { required: ['htmlRoutes'], properties: { htmlRoutes: { minItems: 1 } } };
+  const nonEmptyAnyRoutes = { anyOf: [nonEmptyRoutes, nonEmptyHtmlRoutes] };
   const routeWithoutImpl = {
     not: { anyOf: [{ required: ['extract'] }, { required: ['dslV2'] }, { required: ['uses'] }] },
+  };
+  const htmlRouteWithoutSpec = {
+    required: ['mode'],
+    properties: { mode: { const: 'dsl_v2' } },
+    not: { anyOf: [{ required: ['dslV2'] }, { required: ['uses'] }] },
   };
   const twinImplExactlyOneOf = [
     {
@@ -4517,13 +4583,13 @@ export function generateAdapterSchemaObject({
         ],
       },
       {
-        // A top-level dslV2 next to routes[] is the routes' shared spec (PRIMITIVES-RFC P35), not the shorthand.
+        // A top-level dslV2 next to routes[] / htmlRoutes[] is the shared spec (PRIMITIVES-RFC P35), not the shorthand.
         if: {
           anyOf: [
             { required: ['match'] },
             { required: ['twin'] },
             { required: ['extract'] },
-            { required: ['dslV2'], not: nonEmptyRoutes },
+            { required: ['dslV2'], not: nonEmptyAnyRoutes },
             { required: ['uses'] },
             { required: ['params'] },
             { required: ['justification'] },
@@ -4536,20 +4602,29 @@ export function generateAdapterSchemaObject({
         },
       },
       {
-        // Shared route spec (P35): it needs dsl: 2, and at least one route must inherit it.
+        // Shared route spec (P35): it needs dsl: 2, and at least one route or htmlRoute must inherit it.
         if: {
-          required: ['dslV2', 'routes'],
-          properties: { routes: { minItems: 1 } },
+          required: ['dslV2'],
+          anyOf: [nonEmptyRoutes, nonEmptyHtmlRoutes],
           not: { anyOf: [{ required: ['match'] }, { required: ['twin'] }] },
         },
         then: {
           required: ['dsl'],
-          properties: { dsl: { const: 2 }, routes: { contains: routeWithoutImpl } },
+          properties: { dsl: { const: 2 } },
+          anyOf: [
+            { required: ['routes'], properties: { routes: { contains: routeWithoutImpl } } },
+            { required: ['htmlRoutes'], properties: { htmlRoutes: { contains: htmlRouteWithoutSpec } } },
+          ],
         },
       },
       {
         // A route without extract / dslV2 / uses only exists to inherit the shared spec.
         if: { required: ['routes'], properties: { routes: { contains: routeWithoutImpl } } },
+        then: { required: ['dslV2'] },
+      },
+      {
+        // An htmlRoute with mode: "dsl_v2" and no inline dslV2 only exists to inherit the shared spec.
+        if: { required: ['htmlRoutes'], properties: { htmlRoutes: { contains: htmlRouteWithoutSpec } } },
         then: { required: ['dslV2'] },
       },
       nonLegacyUsesIfThen,
@@ -4882,9 +4957,8 @@ export function generateAdapterSchemaObject({
             if: { required: ['mode'] },
             then: {
               required: ['match'],
-              if: { properties: { mode: { const: 'dsl_v2' } } },
-              then: { required: ['dslV2'] },
-              else: { not: { required: ['dslV2'] } },
+              if: { properties: { mode: { not: { const: 'dsl_v2' } } } },
+              then: { not: { required: ['dslV2'] } },
             },
           },
         ],
@@ -4938,6 +5012,7 @@ export function generateAdapterSchemaObject({
               never: { type: 'boolean' },
               rejectJsonError: { type: 'boolean' },
               rejectStrictJsonError: { type: 'boolean' },
+              rejectWafProbe: { type: 'boolean' },
               rejectNegativeShell: { type: 'boolean' },
               rejectWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
               requireWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },

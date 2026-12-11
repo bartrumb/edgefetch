@@ -598,5 +598,30 @@
     "fixture": "docket-single.json",
     "case": "negative:untitled-without-id",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPA-HQ-OAR-2023-0072 Rulemaking Docket",
+      "description": "Federal rulemaking docket for power sector greenhouse gas standards.",
+      "markdown": "# EPA-HQ-OAR-2023-0072 Rulemaking Docket\n\n- **agency**: Environmental Protection Agency\n- **docket type**: Rulemaking\n\nPublic comments and supporting technical analyses for Clean Air Act section 111 standards.",
+      "records": [
+        {
+          "source": "regulations.gov",
+          "title": "EPA-HQ-OAR-2023-0072 Rulemaking Docket",
+          "url": "https://www.regulations.gov/docket/EPA-HQ-OAR-2023-0072"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

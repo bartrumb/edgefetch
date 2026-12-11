@@ -49,7 +49,11 @@ func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurren
 		if id == "" {
 			id = m.ID
 		}
-		if out := executeDSLV2HTMLRouteGo(hr, ctx, nil, id, true); out != nil {
+		var params map[string]string
+		if p, ok := matchDeclarativeRoute(hr.Match, ctx.u, ctx.host, rawParts); ok {
+			params = p
+		}
+		if out := executeDSLV2HTMLRouteGo(hr, ctx, params, id, true); out != nil {
 			return out
 		}
 	}

@@ -360,6 +360,17 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/woocommerce",
 	"commerce-social/shopify",
 	"commerce-social/used-bikes-shopify",
+	// Batch 40: P35 htmlRoutes shared-spec inheritance, guard.rejectWafProbe, op:rejectNegativeTitle,
+	// op:cleanCompositeTitle, selectAll.excludeCss, and wildcard jsonLd (22 htmlMode routes across icims +
+	// wave2c_ip_archives, wave2c_law, wave2c_money, and wave2c_econ; 14 of the 22 adapters are already listed above).
+	"public-records/uspto-ppubs",
+	"public-records/copyright-office",
+	"public-records/supremecourt-gov",
+	"public-records/uscode-house",
+	"public-records/municode",
+	"public-records/ecode360-general-code",
+	"public-records/american-legal-publishing",
+	"finance/fred",
 }
 
 type dslV2MigrationGoldenCase struct {

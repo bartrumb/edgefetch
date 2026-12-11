@@ -1,0 +1,18 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "html",
+  "inputUrl": "https://www.courtlistener.com/opinion/9876543/acme-corp-v-federal-commission/",
+  "mockPayload": "<!doctype html><html><head><title>Acme Corp. v. Federal Commission</title><meta property=\"og:description\" content=\"Published appellate opinion in Acme Corp. v. Federal Commission.\"></head><body><h1>Acme Corp. v. Federal Commission</h1><dl><dt>Court:</dt><dd>Court of Appeals for the D.C. Circuit</dd><dt>Date Filed:</dt><dd>2026-03-14</dd></dl><div id=\"opinion-content\"><p>We hold that the agency articulated a reasoned explanation supported by substantial administrative record evidence.</p></div></body></html>",
+  "expectTitleIncludes": "Acme Corp. v. Federal Commission",
+  "expectMarkdownIncludes": [
+    "D.C. Circuit",
+    "substantial administrative record evidence"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

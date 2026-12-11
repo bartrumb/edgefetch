@@ -33,6 +33,29 @@
     "ok": false
   },
   {
+    "fixture": "portal-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Cloud Architect @ ComPsych Corporation",
+      "publishedTime": "2026-11-18",
+      "markdown": "# Senior Cloud Architect @ ComPsych Corporation\n\n- **Company**: ComPsych Corporation\n- **Location**: Chicago, IL\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-11-18\n\nDesign resilient multi-region cloud systems and platform tooling.",
+      "links": [
+        "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
+      ]
+    }
+  },
+  {
+    "fixture": "portal-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "portal-html.json",
+    "case": "negative:outer-iframe-shell",
+    "ok": false
+  },
+  {
     "fixture": "root-portal.json",
     "case": "positive",
     "ok": true,

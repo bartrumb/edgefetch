@@ -538,6 +538,12 @@ vars:
 - **`collections.*.treeWalk` & `collections.*.join`:** `treeWalk` flattens bounded recursive JSON object trees (`rootPaths`, `maxDepth <= 16`, `maxNodes <= 2000`, `includeRoot`, `childrenKey`, `orderKey`, `walkObjectFields`, `skipKeys`, `skipKeyPrefixes`, `requireKey`) with `_key`, `_path`, and `_depth`; `join` left-joins against another declared `fromCollection` by `keyField` / `foreignField` (optional RE2 `keyPattern`) into `intoField`.
 - **Typed commerce records, page-level pagination, Editor.js/Markdown-escape steps & scoped DOM readers:** `recordTypes` adds `template`, `defaultEmpty`, `firstOnly`, `whenVar`, and `itemVars`; `pagination` adds `nextCursorVar` and `pageInfo` (`pageVar`, `limit`/`limitVar`, `nextUrlVar`, `onlyWhenTruncated`); `treeText` adds `mode: editorjs`; `plainField` adds `mode: escapeMarkdown`; `htmlToMd` adds `publicHttpsImagesOnly: true`; and `selectAll.fields[*]` adds scoped `dlKv` and `cssAllAttr`.
 
+#### 3.3.9 HTML shared route specs, WAF/title hygiene & `selectAll` `excludeCss` / `withinCss` (batch 40)
+
+- **P35 top-level `dslV2` inheritance for `htmlRoutes[]`:** an `htmlRoutes[]` entry with `mode: "dsl_v2"` and omitted `dslV2` inherits the manifest's shared top-level `dslV2` spec (allowing `routes[]` and `htmlRoutes[]`, or multiple `htmlRoutes[]`, to share one spec and serialize once in `SharedRouteDSLV2AsAuthored`).
+- **`guard.rejectWafProbe: true`, `op: rejectNegativeTitle` & `op: cleanCompositeTitle`:** `rejectWafProbe: true` runs the 18-needle Cloudflare/Akamai/Incapsula/maintenance 64 KiB probe guard in O(n); `rejectNegativeTitle` blanks strings whose lines match standard HTTP error, challenge, maintenance, error-separator, or optional `values` (`<= 32` entries) titles; `cleanCompositeTitle` splits composite page titles on ` : ` / ` | ` / ` - `, drops bare generic shell words and optional `values` tokens, and rejoins surviving segments with `" — "`.
+- **`source.html.selectAll.<name>.excludeCss` & `withinCss`, `source.html.jsonLd.<name>.types: ["*"]` & dotted `humanDate`:** `withinCss` (`1..256` B CSS selector) scopes `selectAll` to the first matching container element; `excludeCss` (`1..16` CSS selectors) skips matched subtrees during `selectAll` before counting `maxItems`; `types: ["*"]` matches all visited JSON-LD object nodes regardless of `@type`; and `humanDate` parses dotted month abbreviations (`"Jan. 2, 2006"`).
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

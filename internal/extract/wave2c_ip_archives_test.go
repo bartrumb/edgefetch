@@ -473,7 +473,21 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 				}
 			}
 		} else if fx.Mode == "html" {
-			hRaw, hOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL)
+			runHTML := func(payload, targetURL string) (string, bool) {
+				if m.HTMLRoutes[0].EffectiveMode() == "dsl_v2" {
+					res := dispatchLegacyHTMLModeToDSLV2(m.ID, payload, targetURL, nil, m.ID)
+					if res == nil || strings.TrimSpace(res.Markdown) == "" {
+						return "", false
+					}
+					enc, err := json.Marshal(res)
+					if err != nil {
+						return "", false
+					}
+					return string(enc), true
+				}
+				return RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), payload, targetURL)
+			}
+			hRaw, hOK := runHTML(fx.MockPayload, fx.InputURL)
 			if !hOK {
 				t.Fatalf("%s: positive HTML extraction failed", slug)
 			}
@@ -487,7 +501,7 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 				if nc.FinalURL != "" {
 					u = nc.FinalURL
 				}
-				if negRaw, negOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, u); negOK && strings.TrimSpace(negRaw) != "" {
+				if negRaw, negOK := runHTML(nc.Payload, u); negOK && strings.TrimSpace(negRaw) != "" {
 					t.Fatalf("%s:%s unexpectedly formatted negative HTML payload", slug, nc.Name)
 				}
 			}

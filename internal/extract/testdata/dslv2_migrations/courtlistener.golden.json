@@ -216,6 +216,31 @@
     }
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Corp. v. Federal Commission",
+      "description": "Published appellate opinion in Acme Corp. v. Federal Commission.",
+      "markdown": "# Acme Corp. v. Federal Commission\n\n- **court**: Court of Appeals for the D.C. Circuit\n- **date filed**: 2026-03-14\n\nWe hold that the agency articulated a reasoned explanation supported by substantial administrative record evidence.",
+      "records": [
+        {
+          "source": "courtlistener.com",
+          "title": "Acme Corp. v. Federal Commission",
+          "url": "https://www.courtlistener.com/opinion/9876543/acme-corp-v-federal-commission/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "opinion-html.json",
     "case": "positive",
     "ok": true,

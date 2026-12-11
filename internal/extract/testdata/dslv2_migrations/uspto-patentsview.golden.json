@@ -57,6 +57,37 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PatentsView Longitudinal Patent Dataset",
+      "description": "Open patent innovation dataset and longitudinal inventor disambiguation.",
+      "author": "USPTO Office of the Chief Economist",
+      "publishedTime": "2026-06-15",
+      "markdown": "# PatentsView Longitudinal Patent Dataset\n\n- **coverage**: 1976 to Present\n- **update frequency**: Quarterly\n\nOpen patent innovation dataset and longitudinal inventor disambiguation.\n\nPatentsView links granted U.S. patents, pre-grant publications, inventors, assignees, and locations.",
+      "links": [
+        "https://patentsview.org/apis/purpose"
+      ],
+      "records": [
+        {
+          "publishedTime": "2026-06-15",
+          "source": "uspto-patentsview",
+          "title": "PatentsView Longitudinal Patent Dataset",
+          "url": "https://patentsview.org/apis/purpose"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "multi-application.json",
     "case": "positive",
     "ok": true,

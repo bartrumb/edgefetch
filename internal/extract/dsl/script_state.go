@@ -54,7 +54,7 @@ func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 	for _, n := range nodes {
 		tVal := strings.ToLower(jsonLDTypeString(n))
 		for _, w := range want {
-			if strings.Contains(tVal, w) {
+			if w == "*" || strings.Contains(tVal, w) {
 				out = append(out, n)
 				break
 			}

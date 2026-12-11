@@ -415,7 +415,8 @@ func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int)
 		switch st.Op {
 		case "parseJson", "path", "resolveUrl",
 			"split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
-			"truncate", "case", "slugToTitle", "urlSlugTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
+			"truncate", "case", "slugToTitle", "urlSlugTitle", "rejectNegativeTitle", "cleanCompositeTitle",
+			"trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum", "max", "min",
@@ -428,6 +429,9 @@ func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int)
 			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}
 		if reason := dsl.ValidateURLSlugTitleStep(st); reason != "" {
+			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
+		}
+		if reason := dsl.ValidateTitleStep(st); reason != "" {
 			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}
 		if st.Op == "toInt" {
@@ -723,6 +727,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 				return fmt.Errorf("%s.source.html.selectAll.%s.%s", scope, k, msg)
 			}
 			if msg := dsl.ValidateSelectAllStructuredFields(sa); msg != "" {
+				return fmt.Errorf("%s.source.html.selectAll.%s.%s", scope, k, msg)
+			}
+			if msg := dsl.ValidateSelectAllExcludeCSS(sa); msg != "" {
 				return fmt.Errorf("%s.source.html.selectAll.%s.%s", scope, k, msg)
 			}
 		}

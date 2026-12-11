@@ -117,5 +117,41 @@
         }
       ]
     }
+  },
+  {
+    "name": "twin routes and htmlRoutes share one top-level dslV2 spec",
+    "valid": true,
+    "inherited": [0],
+    "inheritedHtml": [0],
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "dslV2": { "source": { "kind": "html" }, "vars": { "t": { "cssText": ["h1"] } }, "emit": { "titleTemplate": "{t}" } },
+      "routes": [
+        { "match": { "pathPrefix": "/v1/items/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "text", "accept": "text/html" } }
+      ],
+      "htmlRoutes": [
+        { "id": "shared-spec-case", "mode": "dsl_v2", "match": { "pathPrefix": "/v1/items/" } }
+      ]
+    }
+  },
+  {
+    "name": "htmlRoutes-only manifest shares top-level dslV2 spec",
+    "valid": true,
+    "inherited": [],
+    "inheritedHtml": [0, 1],
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "dslV2": { "source": { "kind": "html" }, "vars": { "t": { "cssText": ["h1"] } }, "emit": { "titleTemplate": "{t}" } },
+      "htmlRoutes": [
+        { "id": "shared-a", "mode": "dsl_v2", "match": { "pathPrefix": "/a/" } },
+        { "id": "shared-b", "mode": "dsl_v2", "match": { "pathPrefix": "/b/" } }
+      ]
+    }
   }
 ]

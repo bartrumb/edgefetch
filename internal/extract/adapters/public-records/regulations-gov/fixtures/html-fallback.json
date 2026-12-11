@@ -1,0 +1,18 @@
+{
+  "adapterId": "regulations-gov",
+  "mode": "html",
+  "inputUrl": "https://www.regulations.gov/docket/EPA-HQ-OAR-2023-0072",
+  "mockPayload": "<!doctype html><html><head><title>EPA-HQ-OAR-2023-0072 Rulemaking Docket</title><meta name=\"description\" content=\"Federal rulemaking docket for power sector greenhouse gas standards.\"></head><body><h1>EPA-HQ-OAR-2023-0072 Rulemaking Docket</h1><dl><dt>Agency:</dt><dd>Environmental Protection Agency</dd><dt>Docket Type:</dt><dd>Rulemaking</dd></dl><div class=\"document-details\"><p>Public comments and supporting technical analyses for Clean Air Act section 111 standards.</p></div></body></html>",
+  "expectTitleIncludes": "EPA-HQ-OAR-2023-0072",
+  "expectMarkdownIncludes": [
+    "Environmental Protection Agency",
+    "Clean Air Act section 111"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

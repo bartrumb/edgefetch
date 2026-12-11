@@ -149,5 +149,58 @@ htmlRoutes:
         - mycpa.cpa.state.tx.us
         - comptroller.texas.gov
       exactSegments: false
-    uses: legacy/state_sos_html
-    justification: Twin-primary adapter (default.json tests State SOS JSON twin); multi-state SOS HTML table fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          tables: { tbl: { css: table, hasHeader: false, maxRows: 60, maxCols: 6 } }
+          dlKv: { dl: { css: dl } }
+          selectAll:
+            pMain: { css: "main p, #main-content p, article p, form p", maxItems: 12, fields: { text: { cssText: [ ":scope" ] } } }
+            pAll: { css: "p", maxItems: 12, fields: { text: { cssText: [ ":scope" ] } } }
+      guard:
+        rejectWafProbe: true
+        requireVars: [ urlChk, title, titleChk, content ]
+      collections:
+        tblRows: { arrayPath: tbl, filter: { all: [ { field: col0, op: matches, value: "\\S" }, { field: col1, op: matches, value: "\\S" } ] } }
+        dlRows: { objectEntries: { paths: [ dl ], keyField: col0, valueField: col1 } }
+        allKv: { arrayPath: tblRows, concat: [ dlRows ] }
+        paraMain: { arrayPath: pMain, filter: { all: [ { field: text, op: lenGte, num: 24 } ] }, dedupeBy: { keyPaths: [ text ] } }
+        paraAll: { arrayPath: pAll, filter: { all: [ { field: text, op: lenGte, num: 24 } ] }, dedupeBy: { keyPaths: [ text ] } }
+        paraRows: { arrayPaths: [ paraMain, paraAll ] }
+      vars:
+        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        titleChk:
+          template: "{title}\n{docTitle}"
+          steps:
+            - { op: rejectNegativeTitle }
+            - { op: when, when: { op: matches, value: "(?i)ezsearch\\s*-\\s*page\\s+not\\s+found", not: true }, else: "" }
+        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|/error\\.aspx|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+        bulletLines:
+          paths: [ allKv ]
+          limit: 20
+          eachVars:
+            k: { paths: [ col0 ], steps: [ { op: regex, mode: replace, pattern: ":$", to: "" }, { op: plainField, maxChars: 80 } ] }
+            v: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 300 } ], markdownFormatted: true }
+          each: { template: "**{k}**: {v}", whenVars: [ k, v ], safeMarkdownTpl: true }
+          join: "\n- "
+          markdownFormatted: true
+        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
+        content: { coalesceVars: [ bulletLines, paraCount ] }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { template: "{bulletLines}", whenVar: bulletLines }
+        sections:
+          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], steps: [ { op: plainField, maxChars: 500 } ], markdownFormatted: true } }, itemBlockTemplate: "{para}" }
+        recordFields:
+          source: state-sos-business
+          title: "{title}"
+          url: "{requestUrl}"
+        linkTemplates: [ "{requestUrl}" ]
+        pagination: { totalVar: one, returnedVar: one }

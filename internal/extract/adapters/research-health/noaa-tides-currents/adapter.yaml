@@ -119,67 +119,7 @@ dslV2:
           - stationID
     guard:
       rejectWhen:
-        - field: success
-          op: equals
-          value: "false"
-          fieldTypes:
-            - bool
         - any:
-            - field: error
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errors
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
             - field: WebServiceError
               op: truthy
               fieldTypes:
@@ -191,19 +131,7 @@ dslV2:
               fieldTypes:
                 - array
                 - object
-        - any:
-            - field: error_code
-              op: gte
-              num: 400
-            - field: statusCode
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
+      rejectStrictJsonError: true
     emit:
       titleWhenVar: hasBothMeta
       bullets:
@@ -237,14 +165,9 @@ dslV2:
             arrayPath: stations
             filter:
               any:
-                - field: id
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                  op: matches
-                  value: \S
-                - field: name
+                - fields:
+                    - id
+                    - name
                   fieldTypes:
                     - string
                     - number

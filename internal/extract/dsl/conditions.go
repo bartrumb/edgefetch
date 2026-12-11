@@ -12,6 +12,8 @@ import (
 const (
 	MaxConditionDepth      = 3        // nesting levels of all/any groups below the root condition
 	MaxConditionLeaves     = 16       // comparison leaves per condition tree
+	MaxConditionFields     = 16       // multi-field OR shorthand paths per leaf
+	MaxConditionFieldBytes = 256      // max byte length per `fields` entry
 	MaxConditionRegexBytes = 512      // `matches` pattern length
 	MaxConditionMatchInput = 64 << 10 // `matches` subject bytes considered
 	maxConditionRegexCache = 256
@@ -53,6 +55,17 @@ func evalConditionAny(cond ConditionSpec, currentVal any, obj any, varLookup fun
 					res = true
 					break
 				}
+			}
+		}
+	} else if len(cond.Fields) > 0 {
+		leaf := cond
+		leaf.Fields = nil
+		leaf.Not = false
+		for _, f := range cond.Fields {
+			leaf.Field = f
+			if evalConditionLeaf(leaf, currentVal, obj, varLookup) {
+				res = true
+				break
 			}
 		}
 	} else {
@@ -141,8 +154,8 @@ func validateConditionNode(c ConditionSpec, allowVars bool, depth int, leaves *i
 		return fmt.Errorf("condition nesting exceeds depth %d", MaxConditionDepth)
 	}
 	if isConditionGroup(c) {
-		if c.Op != "" || c.Field != "" || c.Var != "" || c.Value != "" || c.ValueVar != "" || len(c.Values) > 0 || c.Num != nil || c.CaseInsensitive || len(c.FieldTypes) > 0 {
-			return fmt.Errorf("an all/any group cannot also set op/field/var/value/valueVar/values/num/caseInsensitive/fieldTypes")
+		if c.Op != "" || c.Field != "" || len(c.Fields) > 0 || c.Var != "" || c.Value != "" || c.ValueVar != "" || len(c.Values) > 0 || c.Num != nil || c.CaseInsensitive || len(c.FieldTypes) > 0 {
+			return fmt.Errorf("an all/any group cannot also set op/field/fields/var/value/valueVar/values/num/caseInsensitive/fieldTypes")
 		}
 		for _, ch := range append(append([]ConditionSpec{}, c.All...), c.Any...) {
 			if err := validateConditionNode(ch, allowVars, depth+1, leaves); err != nil {
@@ -154,6 +167,19 @@ func validateConditionNode(c ConditionSpec, allowVars bool, depth int, leaves *i
 	*leaves++
 	if *leaves > MaxConditionLeaves {
 		return fmt.Errorf("condition has more than %d leaves", MaxConditionLeaves)
+	}
+	if c.Fields != nil {
+		if c.Field != "" || c.Var != "" {
+			return fmt.Errorf("fields cannot be combined with field or var")
+		}
+		if len(c.Fields) == 0 || len(c.Fields) > MaxConditionFields {
+			return fmt.Errorf("fields must contain 1..16 non-empty field paths")
+		}
+		for _, f := range c.Fields {
+			if strings.TrimSpace(f) == "" || len(f) > MaxConditionFieldBytes {
+				return fmt.Errorf("fields entries must be non-empty strings of <= 256 bytes")
+			}
+		}
 	}
 	if !ValidConditionOp(c.Op) {
 		return fmt.Errorf("condition op %q is invalid", c.Op)

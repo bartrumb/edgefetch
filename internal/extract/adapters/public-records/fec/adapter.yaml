@@ -23,9 +23,9 @@ dslV2:
             - field: name
               op: truthy
             - any:
-                - field: candidate_id
-                  op: truthy
-                - field: committee_id
+                - fields:
+                    - candidate_id
+                    - committee_id
                   op: truthy
             - any:
                 - field: candidate_id

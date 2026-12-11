@@ -3,84 +3,169 @@
 id: certificate-transparency
 name: Certificate Transparency (Cert Spotter & crt.sh)
 category: developer
-description: "Extracts Certificate Transparency log issuances from api.certspotter.com and crt.sh JSON/HTML endpoints with bounded records and negative shell guards."
+description: Extracts Certificate Transparency log issuances from api.certspotter.com and crt.sh JSON/HTML endpoints with bounded records and negative shell guards.
 domains:
   - api.certspotter.com
   - crt.sh
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.certspotter.com/v1/issuances?domain=example.com"
+  - https://api.certspotter.com/v1/issuances?domain=example.com
 dsl: 2
 dslV2:
-  guard: { rejectJsonError: true }
-  # Cert Spotter and crt.sh both return a root array; an object root (error envelope) matches no variant.
+  guard:
+    rejectJsonError: true
   variants:
-    - when: { checkRootArray: true }
+    - when:
+        checkRootArray: true
       extract:
-        source: { kind: json, json: { wrapRootArrayAs: items } }
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: items
         collections:
           certs:
             arrayPath: items
             filter:
               any:
-                - { field: id, op: matches, value: '\S' }
-                - { field: dns_names, op: lenGte, num: 1 }
-                - { field: name_value, op: matches, value: '\S' }
-                - { field: common_name, op: matches, value: '\S' }
+                - fields:
+                    - id
+                    - name_value
+                    - common_name
+                  op: matches
+                  value: \S
+                - field: dns_names
+                  op: lenGte
+                  num: 1
             limit: 25
         vars:
-          rawCount: { lenOf: items }
-          certCount: { lenOf: certs }
-          domain: { queryParams: [ domain, q ], sliceMax: 120, trim: true }
-          title: { template: "Certificate Transparency — {domain}", whenVars: [ domain ], default: "Certificate Transparency Log Issuances" }
+          rawCount:
+            lenOf: items
+          certCount:
+            lenOf: certs
+          domain:
+            queryParams:
+              - domain
+              - q
+            sliceMax: 120
+            trim: true
+          title:
+            template: Certificate Transparency — {domain}
+            whenVars:
+              - domain
+            default: Certificate Transparency Log Issuances
         emit:
           titleTemplate: "{title}"
           bullets:
-            - { label: Total Issuances, template: "{rawCount}" }
-            - { label: Returned, template: "{certCount}" }
+            - label: Total Issuances
+              template: "{rawCount}"
+            - label: Returned
+              template: "{certCount}"
           sections:
             - arrayPath: certs
               failIfEmptyRows: true
               requireItemVar: keep
               itemVars:
-                id: { paths: [ id ], sliceMax: 48, trim: true }
+                id:
+                  paths:
+                    - id
+                  sliceMax: 48
+                  trim: true
                 dnsArr:
-                  paths: [ dns_names ]
-                  each: { paths: [ _value ], sliceMax: 120, trim: true }
+                  paths:
+                    - dns_names
+                  each:
+                    paths:
+                      - _value
+                    sliceMax: 120
+                    trim: true
                   limit: 8
-                  join: "\n"
+                  join: |+
+                    
                 nameValue:
-                  paths: [ name_value ]
-                  steps: [ { op: regex, mode: replace, pattern: '\s+', to: " " } ]
+                  paths:
+                    - name_value
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: \s+
+                      to: " "
                   sliceMax: 200
                   trim: true
-                commonName: { paths: [ common_name ], sliceMax: 120, trim: true }
-                dnsJoined: { coalesceVars: [ dnsArr, nameValue, commonName ] }
-                keep: { coalesceVars: [ id, dnsJoined ] }
+                commonName:
+                  paths:
+                    - common_name
+                  sliceMax: 120
+                  trim: true
+                dnsJoined:
+                  coalesceVars:
+                    - dnsArr
+                    - nameValue
+                    - commonName
+                keep:
+                  coalesceVars:
+                    - id
+                    - dnsJoined
                 dnsCell:
-                  coalesceVars: [ dnsJoined ]
-                  steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
+                  coalesceVars:
+                    - dnsJoined
+                  steps:
+                    - op: replaceLiteral
+                      from: |+
+                        
+                      to: ", "
                   default: "-"
                 notBefore:
-                  paths: [ not_before ]
+                  paths:
+                    - not_before
                   sliceMax: 48
                   trim: true
-                  steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^(.{4}-.{2}-.{2})(?s:.*)$
+                      to: $1
                 notAfter:
-                  paths: [ not_after ]
+                  paths:
+                    - not_after
                   sliceMax: 48
                   trim: true
-                  steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
-                issuer: { paths: [ issuer_name, issuer.name ], sliceMax: 140, trim: true }
-                certSha: { paths: [ cert_sha256 ], sliceMax: 80, trim: true }
-                serial: { paths: [ serial_number ], sliceMax: 80, trim: true }
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^(.{4}-.{2}-.{2})(?s:.*)$
+                      to: $1
+                issuer:
+                  paths:
+                    - issuer_name
+                    - issuer.name
+                  sliceMax: 140
+                  trim: true
+                certSha:
+                  paths:
+                    - cert_sha256
+                  sliceMax: 80
+                  trim: true
+                serial:
+                  paths:
+                    - serial_number
+                  sliceMax: 80
+                  trim: true
               columns:
-                - { header: ID, template: "{id}", emptyValue: "-" }
-                - { header: DNS Names, template: "{dnsCell}" }
-                - { header: Not Before, template: "{notBefore}", emptyValue: "-" }
-                - { header: Not After, template: "{notAfter}", emptyValue: "-" }
-                - { header: Issuer, template: "{issuer}", emptyValue: "-" }
+                - header: ID
+                  template: "{id}"
+                  emptyValue: "-"
+                - header: DNS Names
+                  template: "{dnsCell}"
+                - header: Not Before
+                  template: "{notBefore}"
+                  emptyValue: "-"
+                - header: Not After
+                  template: "{notAfter}"
+                  emptyValue: "-"
+                - header: Issuer
+                  template: "{issuer}"
+                  emptyValue: "-"
               keepEmptyRecordFields: true
               recordFields:
                 id: "{id}"
@@ -91,13 +176,25 @@ dslV2:
                 certSha256: "{certSha}"
                 serialNumber: "{serial}"
               recordTypes:
-                dnsNames: { type: array, sep: "\n" }
-                issuer: { type: string, omitEmpty: true }
-                certSha256: { type: string, omitEmpty: true }
-                serialNumber: { type: string, omitEmpty: true }
-                revoked: { type: bool, path: revoked, omitEmpty: true }
-          pagination: { totalVar: rawCount }
-
+                dnsNames:
+                  type: array
+                  sep: |+
+                    
+                issuer:
+                  type: string
+                  omitEmpty: true
+                certSha256:
+                  type: string
+                  omitEmpty: true
+                serialNumber:
+                  type: string
+                  omitEmpty: true
+                revoked:
+                  type: bool
+                  path: revoked
+                  omitEmpty: true
+          pagination:
+            totalVar: rawCount
 routes:
   - match:
       hosts:
@@ -109,7 +206,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - crt.sh
@@ -124,7 +220,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
 htmlRoutes:
   - id: certificate-transparency
     match:
@@ -132,4 +227,4 @@ htmlRoutes:
         - crt.sh
       exactSegments: false
     uses: legacy/cert_transparency_html
-    justification: "Extracts dynamic-header crt.sh certificate search tables with row-count pagination."
+    justification: Extracts dynamic-header crt.sh certificate search tables with row-count pagination.

@@ -3,15 +3,14 @@
 id: sap-commerce-occ
 name: SAP Commerce Cloud (OCC v2)
 category: commerce-social
-description: "Extracts SAP Commerce Cloud OCC v2 /rest/v2 product and search JSON endpoints plus Spartacus storefront HTML/companion twins."
+description: Extracts SAP Commerce Cloud OCC v2 /rest/v2 product and search JSON endpoints plus Spartacus storefront HTML/companion twins.
 domains:
   - www.kay.com
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701"
+  - https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701
 dsl: 2
-
 dslV2:
   defaults:
     source:
@@ -21,43 +20,71 @@ dslV2:
         hasPath: products
       extract:
         guard:
-          requireVars: [searchTitle]
+          requireVars:
+            - searchTitle
         collections:
           validProds:
             arrayPath: products
             filter:
               any:
-                - { field: name, op: matches, value: "\\S" }
-                - { field: code, op: matches, value: "\\S" }
+                - fields:
+                    - name
+                    - code
+                  op: matches
+                  value: \S
         vars:
           freeSearch:
-            paths: [freeTextSearch]
-            pathTypes: [string, number, bool]
+            paths:
+              - freeTextSearch
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           slugTitle:
             template: "{requestUrl}"
             steps:
-              - { op: urlSlugTitle }
-              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              - op: urlSlugTitle
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           firstProdTitle:
-            paths: [validProds.0.name, validProds.0.code]
-            pathTypes: [string, number, bool]
+            paths:
+              - validProds.0.name
+              - validProds.0.code
+            pathTypes:
+              - string
+              - number
+              - bool
             trim: true
             steps:
-              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           searchTitle:
-            coalesceVars: [freeSearch, slugTitle, firstProdTitle]
+            coalesceVars:
+              - freeSearch
+              - slugTitle
+              - firstProdTitle
           rawLen:
             lenOf: products
           pagTotal:
-            paths: [pagination.totalResults]
-            pathTypes: [number]
+            paths:
+              - pagination.totalResults
+            pathTypes:
+              - number
             steps:
-              - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
-              - { op: toInt, mode: truncate }
+              - op: regex
+                pattern: ^[0-9]+(?:\.[0-9]+)?$
+              - op: toInt
+                mode: truncate
           effTotal:
-            coalesceVars: [pagTotal, rawLen]
+            coalesceVars:
+              - pagTotal
+              - rawLen
         emit:
           titleTemplate: "{searchTitle}"
           sections:
@@ -66,39 +93,73 @@ dslV2:
               limit: 25
               itemVars:
                 pname:
-                  paths: [name]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 240
                 pcode:
-                  paths: [code]
-                  pathTypes: [string, number, bool]
+                  paths:
+                    - code
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 120
                 ptitle:
-                  coalesceVars: [pname, pcode]
+                  coalesceVars:
+                    - pname
+                    - pcode
                 codeCell:
                   template: "`{pcode}`"
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 240
                 p2f:
-                  paths: [price.value]
-                  pathTypes: [number]
+                  paths:
+                    - price.value
+                  pathTypes:
+                    - number
                   steps:
-                    - { op: math, fn: add, args: ["."], decimals: 2 }
-                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                    - op: math
+                      fn: add
+                      args:
+                        - .
+                      decimals: 2
+                    - op: regex
+                      pattern: ^[0-9]+\.[0-9]{2}$
                 pCur:
-                  paths: [price.currencyIso]
-                  pathTypes: [string]
+                  paths:
+                    - price.currencyIso
+                  pathTypes:
+                    - string
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 8 }
-                    - { op: trim }
-                    - { op: case, case: upper }
-                    - { op: regex, pattern: "^[A-Z]{3}$" }
+                    - op: plainField
+                      mode: escapeMarkdown
+                      maxChars: 8
+                    - op: trim
+                    - op: case
+                      case: upper
+                    - op: regex
+                      pattern: ^[A-Z]{3}$
                 pDisp:
-                  whenVars: [p2f]
+                  whenVars:
+                    - p2f
                   steps:
-                    - { op: joinNonEmpty, values: ["{pCur}", "{p2f}"], sep: " " }
+                    - op: joinNonEmpty
+                      values:
+                        - "{pCur}"
+                        - "{p2f}"
+                      sep: " "
               columns:
                 - header: Product
                   template: "{ptitle}"
@@ -107,33 +168,87 @@ dslV2:
                 - header: Price
                   template: "{pDisp}"
               recordTypes:
-                platform: { type: string, template: sap-commerce-occ, defaultEmpty: true }
-                origin: { type: string, template: "{origin}", defaultEmpty: true }
-                productId: { type: string, template: "{pcode}", defaultEmpty: true }
-                handle: { type: string, defaultEmpty: true }
-                url: { type: string, template: "{requestUrl}", defaultEmpty: true }
-                title: { type: string, template: "{ptitle}", defaultEmpty: true }
-                vendor: { type: string, keepEmpty: true }
-                productType: { type: string, keepEmpty: true }
-                tags: { type: array, keepEmpty: true }
-                publishedAt: { type: string, keepEmpty: true }
-                updatedAt: { type: string, keepEmpty: true }
-                options: { type: array, defaultEmpty: true }
+                platform:
+                  type: string
+                  template: sap-commerce-occ
+                  defaultEmpty: true
+                origin:
+                  type: string
+                  template: "{origin}"
+                  defaultEmpty: true
+                productId:
+                  type: string
+                  template: "{pcode}"
+                  defaultEmpty: true
+                handle:
+                  type: string
+                  defaultEmpty: true
+                url:
+                  type: string
+                  template: "{requestUrl}"
+                  defaultEmpty: true
+                title:
+                  type: string
+                  template: "{ptitle}"
+                  defaultEmpty: true
+                vendor:
+                  type: string
+                  keepEmpty: true
+                productType:
+                  type: string
+                  keepEmpty: true
+                tags:
+                  type: array
+                  keepEmpty: true
+                publishedAt:
+                  type: string
+                  keepEmpty: true
+                updatedAt:
+                  type: string
+                  keepEmpty: true
+                options:
+                  type: array
+                  defaultEmpty: true
                 variants:
                   type: objects
-                  path: "."
+                  path: .
                   defaultEmpty: true
                   fields:
-                    variantId: { type: string, template: "{pcode}", defaultEmpty: true }
-                    sku: { type: string, template: "{pcode}", keepEmpty: true }
-                    title: { type: string, template: "{pname}", keepEmpty: true }
-                    options: { type: array, defaultEmpty: true }
-                    price: { type: number, template: "{p2f}", keepEmpty: true }
-                    compareAt: { type: number, keepEmpty: true }
-                    currency: { type: string, template: "{pCur}", keepEmpty: true }
-                    available: { type: bool, keepEmpty: true }
-                    grams: { type: number, keepEmpty: true }
-                    image: { type: string, keepEmpty: true }
+                    variantId:
+                      type: string
+                      template: "{pcode}"
+                      defaultEmpty: true
+                    sku:
+                      type: string
+                      template: "{pcode}"
+                      keepEmpty: true
+                    title:
+                      type: string
+                      template: "{pname}"
+                      keepEmpty: true
+                    options:
+                      type: array
+                      defaultEmpty: true
+                    price:
+                      type: number
+                      template: "{p2f}"
+                      keepEmpty: true
+                    compareAt:
+                      type: number
+                      keepEmpty: true
+                    currency:
+                      type: string
+                      template: "{pCur}"
+                      keepEmpty: true
+                    available:
+                      type: bool
+                      keepEmpty: true
+                    grams:
+                      type: number
+                      keepEmpty: true
+                    image:
+                      type: string
+                      keepEmpty: true
           pagination:
             totalVar: effTotal
             omitFalseTruncated: true
@@ -142,7 +257,8 @@ dslV2:
               onlyWhenTruncated: true
   fallback:
     guard:
-      requireVars: [title]
+      requireVars:
+        - title
     collections:
       specFeatures:
         arrayPath: classifications
@@ -150,82 +266,159 @@ dslV2:
           - childPath: features
     vars:
       nameVal:
-        paths: [name]
-        pathTypes: [string, number, bool]
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 400
       codeVal:
-        paths: [code]
-        pathTypes: [string, number, bool]
+        paths:
+          - code
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 120
       title:
-        coalesceVars: [nameVal, codeVal]
+        coalesceVars:
+          - nameVal
+          - codeVal
       prodId:
-        coalesceVars: [codeVal, title]
+        coalesceVars:
+          - codeVal
+          - title
       brand:
-        paths: [manufacturer]
-        pathTypes: [string, number, bool]
+        paths:
+          - manufacturer
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 200 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 200
       price2f:
-        paths: [price.value]
-        pathTypes: [number]
+        paths:
+          - price.value
+        pathTypes:
+          - number
         steps:
-          - { op: math, fn: add, args: ["."], decimals: 2 }
-          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+          - op: math
+            fn: add
+            args:
+              - .
+            decimals: 2
+          - op: regex
+            pattern: ^[0-9]+\.[0-9]{2}$
       cur:
-        paths: [price.currencyIso]
-        pathTypes: [string]
+        paths:
+          - price.currencyIso
+        pathTypes:
+          - string
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 8 }
-          - { op: trim }
-          - { op: case, case: upper }
-          - { op: regex, pattern: "^[A-Z]{3}$" }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 8
+          - op: trim
+          - op: case
+            case: upper
+          - op: regex
+            pattern: ^[A-Z]{3}$
       priceDisp:
-        whenVars: [price2f]
+        whenVars:
+          - price2f
         steps:
-          - { op: joinNonEmpty, values: ["{cur}", "{price2f}"], sep: " " }
+          - op: joinNonEmpty
+            values:
+              - "{cur}"
+              - "{price2f}"
+            sep: " "
       stockStatus:
-        paths: [stock.stockLevelStatus]
-        pathTypes: [string, number, bool]
+        paths:
+          - stock.stockLevelStatus
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 64 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 64
       availIn:
         template: "{stockStatus}"
         steps:
-          - { op: regex, pattern: "instock|lowstock", ignoreCase: true }
-          - { op: when, when: { op: truthy }, then: "true" }
+          - op: regex
+            pattern: instock|lowstock
+            ignoreCase: true
+          - op: when
+            when:
+              op: truthy
+            then: "true"
       availOut:
         template: "{stockStatus}"
         steps:
-          - { op: regex, pattern: "outofstock", ignoreCase: true }
-          - { op: when, when: { op: truthy }, then: "false" }
+          - op: regex
+            pattern: outofstock
+            ignoreCase: true
+          - op: when
+            when:
+              op: truthy
+            then: "false"
       availBool:
-        coalesceVars: [availIn, availOut]
+        coalesceVars:
+          - availIn
+          - availOut
       descHtml:
-        paths: [description, summary]
-        pathTypes: [string, number, bool]
+        paths:
+          - description
+          - summary
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: regex, pattern: "<" }
-          - { op: htmlToMd }
+          - op: regex
+            pattern: <
+          - op: htmlToMd
       descPlain:
-        paths: [description, summary]
-        pathTypes: [string, number, bool]
+        paths:
+          - description
+          - summary
+        pathTypes:
+          - string
+          - number
+          - bool
         trim: true
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 4000
       descMd:
-        coalesceVars: [descHtml, descPlain]
+        coalesceVars:
+          - descHtml
+          - descPlain
       descMeta:
         template: "{descMd}"
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 260
       descRec:
         template: "{descMd}"
         steps:
-          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+          - op: plainField
+            mode: escapeMarkdown
+            maxChars: 600
     emit:
       titleTemplate: "{title}"
       descriptionVar: descMeta
@@ -234,7 +427,7 @@ dslV2:
         - label: Manufacturer
           template: "{brand}"
           whenVar: brand
-        - label: "SKU / Code"
+        - label: SKU / Code
           template: "`{codeVal}`"
           whenVar: codeVal
         - label: Price
@@ -249,21 +442,36 @@ dslV2:
           requireItemVar: rowOk
           itemVars:
             fname:
-              paths: [name]
-              pathTypes: [string, number, bool]
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                - op: plainField
+                  mode: escapeMarkdown
+                  maxChars: 120
             fvals:
-              paths: [featureValues]
+              paths:
+                - featureValues
               each:
-                paths: [value]
-                pathTypes: [string, number, bool]
+                paths:
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                  - op: plainField
+                    mode: escapeMarkdown
+                    maxChars: 120
               join: ", "
             rowOk:
               template: "1"
-              whenVars: [fname, fvals]
+              whenVars:
+                - fname
+                - fvals
           columns:
             - header: Feature
               template: "{fname}"
@@ -273,35 +481,94 @@ dslV2:
           textVar: descMd
           whenVar: descMd
       recordTypes:
-        platform: { type: string, template: sap-commerce-occ, defaultEmpty: true }
-        origin: { type: string, template: "{origin}", defaultEmpty: true }
-        productId: { type: string, template: "{prodId}", defaultEmpty: true }
-        handle: { type: string, template: "{codeVal}", defaultEmpty: true }
-        url: { type: string, template: "{requestUrl}", defaultEmpty: true }
-        title: { type: string, template: "{title}", defaultEmpty: true }
-        vendor: { type: string, template: "{brand}", keepEmpty: true }
-        productType: { type: string, keepEmpty: true }
-        tags: { type: array, keepEmpty: true }
-        publishedAt: { type: string, keepEmpty: true }
-        updatedAt: { type: string, keepEmpty: true }
-        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
-        options: { type: array, defaultEmpty: true }
+        platform:
+          type: string
+          template: sap-commerce-occ
+          defaultEmpty: true
+        origin:
+          type: string
+          template: "{origin}"
+          defaultEmpty: true
+        productId:
+          type: string
+          template: "{prodId}"
+          defaultEmpty: true
+        handle:
+          type: string
+          template: "{codeVal}"
+          defaultEmpty: true
+        url:
+          type: string
+          template: "{requestUrl}"
+          defaultEmpty: true
+        title:
+          type: string
+          template: "{title}"
+          defaultEmpty: true
+        vendor:
+          type: string
+          template: "{brand}"
+          keepEmpty: true
+        productType:
+          type: string
+          keepEmpty: true
+        tags:
+          type: array
+          keepEmpty: true
+        publishedAt:
+          type: string
+          keepEmpty: true
+        updatedAt:
+          type: string
+          keepEmpty: true
+        descriptionText:
+          type: string
+          template: "{descRec}"
+          omitEmpty: true
+        options:
+          type: array
+          defaultEmpty: true
         variants:
           type: objects
-          path: "."
+          path: .
           defaultEmpty: true
           fields:
-            variantId: { type: string, template: "{codeVal}", defaultEmpty: true }
-            sku: { type: string, template: "{codeVal}", keepEmpty: true }
-            title: { type: string, template: "{title}", keepEmpty: true }
-            options: { type: array, defaultEmpty: true }
-            price: { type: number, template: "{price2f}", keepEmpty: true }
-            compareAt: { type: number, keepEmpty: true }
-            currency: { type: string, template: "{cur}", keepEmpty: true }
-            available: { type: bool, template: "{availBool}", keepEmpty: true }
-            grams: { type: number, keepEmpty: true }
-            image: { type: string, keepEmpty: true }
-
+            variantId:
+              type: string
+              template: "{codeVal}"
+              defaultEmpty: true
+            sku:
+              type: string
+              template: "{codeVal}"
+              keepEmpty: true
+            title:
+              type: string
+              template: "{title}"
+              keepEmpty: true
+            options:
+              type: array
+              defaultEmpty: true
+            price:
+              type: number
+              template: "{price2f}"
+              keepEmpty: true
+            compareAt:
+              type: number
+              keepEmpty: true
+            currency:
+              type: string
+              template: "{cur}"
+              keepEmpty: true
+            available:
+              type: bool
+              template: "{availBool}"
+              keepEmpty: true
+            grams:
+              type: number
+              keepEmpty: true
+            image:
+              type: string
+              keepEmpty: true
 routes:
   - match:
       pathSegments:
@@ -317,7 +584,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
   - match:
       pathSegments:
         - occ
@@ -339,7 +605,6 @@ routes:
         fields: FULL
       kind: json
       accept: application/json
-
   - match:
       pathSegments:
         - rest
@@ -361,10 +626,9 @@ routes:
         fields: FULL
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: sap-commerce-occ
     match:
       exactSegments: false
     uses: legacy/sap_occ_html
-    justification: "Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction."
+    justification: Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction.

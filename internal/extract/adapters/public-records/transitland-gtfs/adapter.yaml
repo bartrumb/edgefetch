@@ -19,130 +19,6 @@ dslV2:
     guard:
       rejectWhen:
         - any:
-            - field: error
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errors
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessages
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessages
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error-code
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-                - number
-            - field: error-code
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_description
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_description
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-        - any:
-            - field: developer-message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: developer-message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: fault
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: fault
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: exception
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: exception
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
             - field: Errors
               op: truthy
               fieldTypes:
@@ -154,43 +30,13 @@ dslV2:
               fieldTypes:
                 - array
                 - object
-        - any:
-            - field: error_code
-              op: gte
-              num: 400
-            - field: statusCode
-              op: gte
-              num: 400
-            - field: status_code
-              op: gte
-              num: 400
-            - field: HTTP_status_code
-              op: gte
-              num: 400
-            - field: status-code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
-            - field: success
-              op: equals
-              value: "false"
-              fieldTypes:
-                - bool
-            - field: code
-              op: matches
-              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
-            - field: code
-              op: matches
-              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
-        - any:
-            - field: status
-              op: matches
-              value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+        - field: code
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+        - field: status
+          op: matches
+          value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+      rejectStrictJsonError: true
     collections:
       named:
         arrayPath: tlRows
@@ -793,21 +639,15 @@ routes:
           arrayPath: feeds
           filter:
             any:
-              - field: name
-                op: exists
-              - field: route_long_name
-                op: exists
-              - field: route_short_name
-                op: exists
-              - field: stop_name
-                op: exists
-              - field: agency_name
-                op: exists
-              - field: onestop_id
-                op: exists
-              - field: sha1
-                op: exists
-              - field: id
+              - fields:
+                  - name
+                  - route_long_name
+                  - route_short_name
+                  - stop_name
+                  - agency_name
+                  - onestop_id
+                  - sha1
+                  - id
                 op: exists
       vars:
         single:

@@ -78,21 +78,10 @@ routes:
                   op: lenLte
                   num: 3
                 - any:
-                    - field: message
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
-                    - field: detail
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
-                    - field: Message
+                    - fields:
+                        - message
+                        - detail
+                        - Message
                       fieldTypes:
                         - string
                         - number
@@ -2980,21 +2969,10 @@ routes:
                   op: lenLte
                   num: 3
                 - any:
-                    - field: message
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
-                    - field: detail
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
-                    - field: Message
+                    - fields:
+                        - message
+                        - detail
+                        - Message
                       fieldTypes:
                         - string
                         - number
@@ -3361,10 +3339,9 @@ routes:
                 op: lenGte
                 num: 4
               - any:
-                  - field: place_id
-                    op: matches
-                    value: \S
-                  - field: place_name
+                  - fields:
+                      - place_id
+                      - place_name
                     op: matches
                     value: \S
               - field: yr
@@ -3418,7 +3395,6 @@ htmlRoutes:
       guard:
         rejectWafProbe: true
         rejectAnyProbe:
-          - just a moment...
           - <title>access restricted</title>
           - <h1>access denied</h1>
           - geo.captcha-delivery.com
@@ -3691,7 +3667,8 @@ htmlRoutes:
                 template: "{urlCell}"
             recordFields:
               source: hud-fhfa
-              "label": "{lbl}"
+              label: >-
+                {lbl}
               url: "{absUrl}"
           - textVar: bodyMd
             whenVar: bodyMd

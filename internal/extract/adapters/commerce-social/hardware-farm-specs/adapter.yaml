@@ -3,7 +3,7 @@
 id: hardware-farm-specs
 name: Hardware & Farm Supply Spec Extractor
 category: commerce-social
-description: "Extracts Product JSON-LD, specification tables, and Apollo SimpleProduct metadata for Tractor Supply and Harbor Freight."
+description: Extracts Product JSON-LD, specification tables, and Apollo SimpleProduct metadata for Tractor Supply and Harbor Freight.
 domains:
   - tractorsupply.com
   - www.tractorsupply.com
@@ -13,11 +13,1048 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-tool-only-59420.html"
-
+  - https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-tool-only-59420.html
 htmlRoutes:
   - id: hardware-farm-specs
     match:
       exactSegments: false
-    uses: legacy/hardware_farm_specs_html
-    justification: "Extracts Tractor Supply, Grainger, and McMaster-Carr industrial/ag specification tables and SKUs."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+                - IndividualProduct
+          jsObjects:
+            apollo:
+              locate:
+                - anchor: __APOLLO_STATE__
+          selectAll:
+            dts:
+              css: "#productSpecificationsWrap dt"
+              maxItems: 120
+              keepEmpty: true
+              fields:
+                k:
+                  cssText:
+                    - :scope
+            dds:
+              css: "#productSpecificationsWrap dd"
+              maxItems: 120
+              keepEmpty: true
+              fields:
+                v:
+                  cssText:
+                    - :scope
+            tale:
+              css: table.tale-of-tape-table
+              maxItems: 1
+              keepEmpty: true
+              fields:
+                x:
+                  cssText:
+                    - :scope
+          tables:
+            tSpec:
+              css: "table.tech-specs, #specs table, .product-specs table, table.specs, table"
+              headers:
+                - k
+                - v
+              maxRows: 60
+          dlKv:
+            dlSpec:
+              css: dl
+              normalizeKeys: false
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - challenge-platform
+          - errors.edgesuite.net
+          - just a moment...
+        requireVars:
+          - shellOk
+          - apolloRedirectOk
+        fallbackUnlessVars:
+          - name
+      collections:
+        validProds:
+          arrayPath: prods
+          filter:
+            all:
+              - field: name
+                op: truthy
+          limit: 1
+        offs:
+          arrayPath: validProds.0.offers
+          asArray: true
+        apolloProds:
+          objectEntries:
+            paths:
+              - apollo
+            keyField: _key
+          filter:
+            all:
+              - field: name
+                op: truthy
+              - any:
+                  - field: _key
+                    op: prefix
+                    value: "SimpleProduct:"
+                  - field: _key
+                    op: prefix
+                    value: "ConfigurableProduct:"
+          limit: 1
+        hfDl:
+          parallelArrays:
+            fields:
+              dt: dts
+              dd: dds
+            maxItems: 120
+          filter:
+            all:
+              - var: isHf
+                op: truthy
+              - var: nDts
+                op: equals
+                valueVar: nDds
+              - field: dt.k
+                op: truthy
+              - field: dd.v
+                op: truthy
+              - field: dt.k
+                op: notEquals
+                ignoreCase: true
+                value: ca residents
+              - field: dd.v
+                op: contains
+                ignoreCase: true
+                not: true
+                value: prop 65
+          dedupeBy:
+            keyPaths:
+              - dt.k
+        hfAddProps:
+          arrayPath: validProds.0.additionalProperty
+          filter:
+            all:
+              - var: isHf
+                op: truthy
+              - field: name
+                op: truthy
+              - field: value
+                op: truthy
+              - field: name
+                op: notEquals
+                ignoreCase: true
+                value: ca residents
+              - field: value
+                op: contains
+                ignoreCase: true
+                not: true
+                value: prop 65
+          limit: 120
+        tblRows:
+          arrayPath: tSpec
+          filter:
+            all:
+              - var: allowGenericTbl
+                op: truthy
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+        dlRows:
+          objectEntries:
+            paths:
+              - dlSpec
+            keyField: k
+            valueField: v
+          filter:
+            all:
+              - var: allowGenericTbl
+                op: truthy
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+        specList:
+          arrayPaths:
+            - hfDl
+            - hfAddProps
+            - tblRows
+            - dlRows
+      vars:
+        shellOk:
+          literal: "1"
+        ldName:
+          paths:
+            - validProds.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        ldDesc:
+          paths:
+            - validProds.0.description
+          steps:
+            - op: plainField
+              maxChars: 1200
+        ldBrand:
+          paths:
+            - validProds.0.brand.name
+            - validProds.0.brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldSku:
+          paths:
+            - validProds.0.sku
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMpn:
+          paths:
+            - validProds.0.mpn
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPartNum:
+          paths:
+            - validProds.0.partNumber
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPid:
+          paths:
+            - validProds.0.productID
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMaterial:
+          paths:
+            - validProds.0.material
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldColor:
+          paths:
+            - validProds.0.color
+          steps:
+            - op: plainField
+              maxChars: 80
+        g13:
+          paths:
+            - validProds.0.gtin13
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g12:
+          paths:
+            - validProds.0.gtin12
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g14:
+          paths:
+            - validProds.0.gtin14
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g8:
+          paths:
+            - validProds.0.gtin8
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g0:
+          paths:
+            - validProds.0.gtin
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        ldGtin:
+          coalesceVars:
+            - g13
+            - g12
+            - g14
+            - g8
+            - g0
+        widthVal:
+          paths:
+            - validProds.0.width.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        widthUnit:
+          paths:
+            - validProds.0.width.unitText
+            - validProds.0.width.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        widthObj:
+          template: "width: {widthVal} {widthUnit}"
+          whenVars:
+            - widthVal
+          steps:
+            - op: trim
+        widthScal:
+          paths:
+            - validProds.0.width
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        widthScalFmt:
+          template: "width: {widthScal}"
+          whenVars:
+            - widthScal
+        dim_width:
+          coalesceVars:
+            - widthObj
+            - widthScalFmt
+        heightVal:
+          paths:
+            - validProds.0.height.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        heightUnit:
+          paths:
+            - validProds.0.height.unitText
+            - validProds.0.height.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        heightObj:
+          template: "height: {heightVal} {heightUnit}"
+          whenVars:
+            - heightVal
+          steps:
+            - op: trim
+        heightScal:
+          paths:
+            - validProds.0.height
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        heightScalFmt:
+          template: "height: {heightScal}"
+          whenVars:
+            - heightScal
+        dim_height:
+          coalesceVars:
+            - heightObj
+            - heightScalFmt
+        depthVal:
+          paths:
+            - validProds.0.depth.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        depthUnit:
+          paths:
+            - validProds.0.depth.unitText
+            - validProds.0.depth.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        depthObj:
+          template: "depth: {depthVal} {depthUnit}"
+          whenVars:
+            - depthVal
+          steps:
+            - op: trim
+        depthScal:
+          paths:
+            - validProds.0.depth
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        depthScalFmt:
+          template: "depth: {depthScal}"
+          whenVars:
+            - depthScal
+        dim_depth:
+          coalesceVars:
+            - depthObj
+            - depthScalFmt
+        weightVal:
+          paths:
+            - validProds.0.weight.value
+          steps:
+            - op: plainField
+              maxChars: 32
+        weightUnit:
+          paths:
+            - validProds.0.weight.unitText
+            - validProds.0.weight.unitCode
+          steps:
+            - op: plainField
+              maxChars: 24
+        weightObj:
+          template: "weight: {weightVal} {weightUnit}"
+          whenVars:
+            - weightVal
+          steps:
+            - op: trim
+        weightScal:
+          paths:
+            - validProds.0.weight
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        weightScalFmt:
+          template: "weight: {weightScal}"
+          whenVars:
+            - weightScal
+        dim_weight:
+          coalesceVars:
+            - weightObj
+            - weightScalFmt
+        ldDims:
+          template: "{dim_width}"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{dim_width}"
+                - "{dim_height}"
+                - "{dim_depth}"
+                - "{dim_weight}"
+        offCurRaw:
+          paths:
+            - offs.0.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: match
+              pattern: ^[A-Z]{3}$
+        offCur:
+          coalesceVars:
+            - offCurRaw
+          default: USD
+        offPriceRaw:
+          paths:
+            - offs.0.price
+            - offs.0.lowPrice
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                not: true
+                value: "-"
+              else: ""
+            - op: regex
+              mode: capture
+              pattern: (\d+(?:,\d{3})*(?:\.\d+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lte
+                    num: 1000000
+              else: ""
+            - op: formatNumber
+              number:
+                decimals: 2
+        ldPrice:
+          coalesceVars:
+            - offPriceRaw
+        ldCurrency:
+          coalesceVars:
+            - offCur
+          whenVars:
+            - ldPrice
+        ldAvail:
+          paths:
+            - offs.0.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: ^https?://schema\.org/
+              to: ""
+            - op: trimPrefix
+              prefix: /
+            - op: lookup
+              ignoreCase: true
+              map:
+                instock: InStock
+                in_stock: InStock
+                outofstock: OutOfStock
+                out_of_stock: OutOfStock
+                preorder: PreOrder
+                pre_order: PreOrder
+                backorder: BackOrder
+                limitedavailability: LimitedAvailability
+                discontinued: Discontinued
+                onlineonly: OnlineOnly
+                instoreonly: InStoreOnly
+        isHf:
+          template: "{host}"
+          steps:
+            - op: regex
+              mode: match
+              ignoreCase: true
+              pattern: ^(?:www\.)?harborfreight\.com$
+        nDts:
+          lenOf: dts
+        nDds:
+          lenOf: dds
+        nTale:
+          lenOf: tale
+        allowGenericTbl:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                all:
+                  - var: isHf
+                    op: truthy
+                  - var: nTale
+                    op: gt
+                    num: 0
+              then: "1"
+              else: ""
+        hasApolloRedirect:
+          regexExtract:
+            source: raw
+            pattern: '"redirect_code"\s*:\s*30[12378]'
+        apolloRedirectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                not: true
+                all:
+                  - var: ldName
+                    op: truthy
+                    not: true
+                  - var: hasApolloRedirect
+                    op: truthy
+              then: "1"
+              else: ""
+        apName:
+          paths:
+            - apolloProds.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        apSku:
+          paths:
+            - apolloProds.0.sku
+          steps:
+            - op: plainField
+              maxChars: 64
+        apDesc:
+          paths:
+            - apolloProds.0.short_description
+            - apolloProds.0.description
+          steps:
+            - op: plainField
+              maxChars: 800
+        apBrand:
+          paths:
+            - apolloProds.0.brand
+          steps:
+            - op: plainField
+              maxChars: 120
+        apGtin:
+          paths:
+            - apolloProds.0.upc
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        apCurRaw:
+          paths:
+            - apolloProds.0.price_range.minimum_price.final_price.currency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: match
+              pattern: ^[A-Z]{3}$
+        apCur:
+          coalesceVars:
+            - apCurRaw
+          default: USD
+        apPrice:
+          paths:
+            - apolloProds.0.price_range.minimum_price.final_price.value
+            - apolloProds.0.price
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: regex
+              mode: capture
+              pattern: (\d+(?:,\d{3})*(?:\.\d+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lte
+                    num: 1000000
+              else: ""
+            - op: formatNumber
+              number:
+                decimals: 2
+        apCurrency:
+          coalesceVars:
+            - apCur
+          whenVars:
+            - apPrice
+        nSpecs:
+          lenOf: specList
+        hasSpecs:
+          coalesceVars:
+            - nSpecs
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        domName:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          whenVars:
+            - hasSpecs
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        domDesc:
+          metaKeys:
+            - description
+          whenVars:
+            - domName
+          steps:
+            - op: plainField
+              maxChars: 800
+        name:
+          coalesceVars:
+            - ldName
+            - apName
+            - domName
+        desc:
+          coalesceVars:
+            - ldDesc
+            - apDesc
+            - domDesc
+        brand:
+          coalesceVars:
+            - ldBrand
+            - apBrand
+        sku:
+          coalesceVars:
+            - ldSku
+            - apSku
+        mpn:
+          coalesceVars:
+            - ldMpn
+        productID:
+          coalesceVars:
+            - ldPid
+        gtin:
+          coalesceVars:
+            - ldGtin
+            - apGtin
+        price:
+          coalesceVars:
+            - ldPrice
+            - apPrice
+        currency:
+          coalesceVars:
+            - ldCurrency
+            - apCurrency
+        avail:
+          coalesceVars:
+            - ldAvail
+        material:
+          coalesceVars:
+            - ldMaterial
+        color:
+          coalesceVars:
+            - ldColor
+        dims:
+          coalesceVars:
+            - ldDims
+        skuCode:
+          template: "`{sku}`"
+          whenVars:
+            - sku
+          markdownFormatted: true
+        mpnDiff:
+          coalesceVars:
+            - mpn
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{mpn}"
+              else: ""
+        mpnCode:
+          template: "`{mpnDiff}`"
+          whenVars:
+            - mpnDiff
+          markdownFormatted: true
+        pidDiff:
+          coalesceVars:
+            - productID
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{productID}"
+              else: ""
+        pidCode:
+          template: "`{pidDiff}`"
+          whenVars:
+            - pidDiff
+          markdownFormatted: true
+        gtinCode:
+          template: "`{gtin}`"
+          whenVars:
+            - gtin
+          markdownFormatted: true
+        priceBullet:
+          template: "{price} {currency}"
+          whenVars:
+            - price
+            - currency
+        cappedSpecRecs:
+          coalesceVars:
+            - nSpecs
+          default: "0"
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "24"
+        recCount:
+          coalesceVars:
+            - cappedSpecRecs
+          steps:
+            - op: math
+              fn: add
+              args:
+                - .
+                - "1"
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: SKU
+            template: "{skuCode}"
+            whenVar: sku
+          - label: MPN
+            template: "{mpnCode}"
+            whenVar: mpnDiff
+          - label: Product ID
+            template: "{pidCode}"
+            whenVar: pidDiff
+          - label: GTIN
+            template: "{gtinCode}"
+            whenVar: gtin
+          - label: Price
+            template: "{priceBullet}"
+            whenVar: priceBullet
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: Material
+            template: "{material}"
+            whenVar: material
+          - label: Color
+            template: "{color}"
+            whenVar: color
+          - label: Dimensions
+            template: "{dims}"
+            whenVar: dims
+        bodyVar: desc
+        sections:
+          - singleObjectPath: .
+            recordFields:
+              source: hardware-farm-specs
+              type: product
+              name: "{name}"
+              url: "{requestUrl}"
+              brand: "{brand}"
+              sku: "{sku}"
+              mpn: "{mpn}"
+              productID: "{productID}"
+              gtin: "{gtin}"
+              price: "{price}"
+              currency: "{currency}"
+              availability: "{avail}"
+              material: "{material}"
+              color: "{color}"
+              dimensions: "{dims}"
+          - heading: Technical Specifications
+            arrayPath: specList
+            limit: 120
+            recordLimit: 24
+            requireItemVar: rowOk
+            itemVars:
+              skRaw:
+                paths:
+                  - dt.k
+                  - name
+                  - k
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              sk:
+                coalesceVars:
+                  - skRaw
+                steps:
+                  - op: when
+                    when:
+                      op: lenLte
+                      num: 80
+                    else: ""
+              sv:
+                paths:
+                  - dd.v
+                  - value
+                  - v
+                steps:
+                  - op: plainField
+                    maxChars: 400
+              rowOk:
+                template: "1"
+                whenVars:
+                  - sk
+                  - sv
+            columns:
+              - header: Specification
+                template: "{sk}"
+              - header: Value
+                template: "{sv}"
+            recordFields:
+              type: spec
+              name: "{sk}"
+              value: "{sv}"
+        linksVars:
+          - requestUrl
+        pagination:
+          totalVar: recCount
+          returnedVar: recCount
+      fallback:
+        dsl: 2
+        source:
+          kind: html
+          html:
+            jsonLd:
+              pages:
+                types:
+                  - WebPage
+                  - ItemPage
+            selectAll:
+              paras:
+                css: main p, section p, p
+                maxItems: 8
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+        guard:
+          requireVars:
+            - wpName
+            - wpHasIdOrDesc
+        vars:
+          wpName:
+            paths:
+              - pages.0.name
+            steps:
+              - op: plainField
+                maxChars: 240
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - product details
+                  - item details
+                  - store
+                  - missing key
+                  - invalid key
+                  - invalid api key
+                  - autozone
+                  - home depot
+                  - lowe's
+                  - wayfair
+                  - micro center
+                  - harbor freight
+          wpId:
+            paths:
+              - pages.0.identifier
+            steps:
+              - op: plainField
+                maxChars: 96
+          wpIdCode:
+            template: "`{wpId}`"
+            whenVars:
+              - wpId
+            markdownFormatted: true
+          wpDesc:
+            paths:
+              - pages.0.description
+            steps:
+              - op: plainField
+                maxChars: 1000
+          wpHasIdOrDesc:
+            coalesceVars:
+              - wpId
+              - wpDesc
+          paraText:
+            paths:
+              - paras
+            each:
+              paths:
+                - t
+              steps:
+                - op: plainField
+                  maxChars: 600
+                - op: when
+                  when:
+                    op: lenGte
+                    num: 12
+                  else: ""
+            join: |+
+              
+
+          wpBody:
+            template: "{wpDesc}"
+            steps:
+              - op: joinNonEmpty
+                sep: |+
+                  
+
+                values:
+                  - "{wpDesc}"
+                  - "{paraText}"
+        emit:
+          titleTemplate: "{wpName}"
+          descriptionVar: wpDesc
+          bullets:
+            - label: Identifier
+              template: "{wpIdCode}"
+              whenVar: wpId
+          bodyVar: wpBody
+          linksVars:
+            - requestUrl
+          recordFields:
+            source: hardware-farm-specs
+            name: "{wpName}"
+            url: "{requestUrl}"
+            identifier: "{wpId}"
+            description: "{wpDesc}"
+          pagination:
+            defaultTotal: 1
+dsl: 2

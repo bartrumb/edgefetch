@@ -3,7 +3,7 @@
 id: vendor-csaf
 name: Vendor CSAF 2.0 Advisories & Provider Metadata
 category: developer
-description: "Universal parser for OASIS CSAF 2.0 provider-metadata.json discovery files and CSAF 2.0 security advisory JSON documents across vendor CSIRTs."
+description: Universal parser for OASIS CSAF 2.0 provider-metadata.json discovery files and CSAF 2.0 security advisory JSON documents across vendor CSIRTs.
 domains:
   - security.access.redhat.com
   - cert-portal.siemens.com
@@ -11,262 +11,911 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json"
-  - "https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json"
-  - "https://cert-portal.siemens.com/productcert/csaf/provider-metadata.json"
-
-# Was legacy/vendor_csaf_json across both twin routes (DSL v2 batch 31 — adapter is now 100% pure-data).
+  - https://security.access.redhat.com/data/csaf/v2/provider-metadata.json
+  - https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json
+  - https://cert-portal.siemens.com/productcert/csaf/provider-metadata.json
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: status, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
-        - { field: type, op: equals, value: error, ignoreCase: true, fieldTypes: [ string ] }
         - field: status
-          fieldTypes: [ string ]
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - field: type
+          op: equals
+          value: error
+          ignoreCase: true
+          fieldTypes:
+            - string
+        - field: status
+          fieldTypes:
+            - string
           op: in
           ignoreCase: true
-          values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ]
-        - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true, fieldTypes: [ string ] }
+          values:
+            - error
+            - err
+            - fail
+            - failed
+            - not_found
+            - permission_denied
+            - unauthenticated
+            - notauthenticated
+            - unauthorized
+            - not_authorized
+            - invalid_argument
+            - forbidden
+        - field: code
+          op: in
+          values:
+            - not_found
+            - unauthorized
+          ignoreCase: true
+          fieldTypes:
+            - string
         - all:
-            - { field: ".", op: lenLte, num: 4 }
+            - field: .
+              op: lenLte
+              num: 4
             - any:
-                - { field: message, fieldTypes: [ string ], op: matches, value: '(?i)(?:not\s+found|unauthorized|invalid\s+(?:api\s+)?key|forbidden|bad\s+request|access\s+denied|does\s+not\s+exist|rate\s+limit)' }
-                - { field: status_message, fieldTypes: [ string ], op: matches, value: '(?i)(?:not\s+found|unauthorized|invalid\s+(?:api\s+)?key|forbidden|bad\s+request|access\s+denied|does\s+not\s+exist|rate\s+limit)' }
-                - { field: detail, fieldTypes: [ string ], op: matches, value: '(?i)(?:not\s+found|unauthorized|invalid\s+(?:api\s+)?key|forbidden|bad\s+request|access\s+denied|does\s+not\s+exist|rate\s+limit)' }
-
+                - fields:
+                    - message
+                    - status_message
+                    - detail
+                  fieldTypes:
+                    - string
+                  op: matches
+                  value: (?i)(?:not\s+found|unauthorized|invalid\s+(?:api\s+)?key|forbidden|bad\s+request|access\s+denied|does\s+not\s+exist|rate\s+limit)
+      rejectStrictJsonError: true
   variants:
-    # Case A: CSAF 2.0 provider-metadata.json (`canonical_url` / `distributions` / `metadata_version`)
     - when:
         condition:
           any:
-            - { field: canonical_url, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-            - { field: distributions, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-            - { field: metadata_version, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - fields:
+                - canonical_url
+                - distributions
+                - metadata_version
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              num: 0
+              op: lenGte
       extract:
         collections:
-          dists: { arrayPath: distributions, limit: 25 }
+          dists:
+            arrayPath: distributions
+            limit: 25
           distFeedRows:
             arrayPath: dists
             unnest:
               - childPath: rolie.feeds
-                parentFields: { _dirUrl: directory_url }
+                parentFields:
+                  _dirUrl: directory_url
                 keepParent: true
         vars:
-          canon: { paths: [ canonical_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-          metaVer: { paths: [ metadata_version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-          metaVerCode: { template: "`{metaVer}`", safeMarkdownTpl: true, whenVars: [ metaVer ], markdownFormatted: true }
-          role: { paths: [ role ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          luRaw: { paths: [ last_updated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          luIsoPre: { coalesceVars: [ luRaw ], steps: [ { op: regex, mode: capture, pattern: '^(.{4}-.{2}-.{2})', group: 1 } ] }
-          luIsoIn: { coalesceVars: [ luRaw ], steps: [ { op: regex, mode: capture, pattern: '(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ] }
-          lastUpd: { coalesceVars: [ luIsoPre, luIsoIn, luRaw ] }
-          hasPubObj: { lenOf: publisher, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          pubName: { paths: [ publisher.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPubObj, op: exists } }, { op: plainField, maxChars: 120 } ] }
-          pubNs: { paths: [ publisher.namespace ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPubObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-          contact: { paths: [ publisher.contact_details ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPubObj, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          distCnt: { lenOf: dists, pathTypes: [ array ] }
-          hasDistRecs: { coalesceVars: [ distCnt ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          hasAnyData: { coalesceVars: [ canon, pubName, hasDistRecs ] }
+          canon:
+            paths:
+              - canonical_url
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)(\?|#|$)
+                to: $1/$2
+            requireHttps: true
+          metaVer:
+            paths:
+              - metadata_version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
+          metaVerCode:
+            template: "`{metaVer}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - metaVer
+            markdownFormatted: true
+          role:
+            paths:
+              - role
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          luRaw:
+            paths:
+              - last_updated
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          luIsoPre:
+            coalesceVars:
+              - luRaw
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^(.{4}-.{2}-.{2})
+                group: 1
+          luIsoIn:
+            coalesceVars:
+              - luRaw
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+                group: 1
+          lastUpd:
+            coalesceVars:
+              - luIsoPre
+              - luIsoIn
+              - luRaw
+          hasPubObj:
+            lenOf: publisher
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          pubName:
+            paths:
+              - publisher.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubObj
+                  op: exists
+              - op: plainField
+                maxChars: 120
+          pubNs:
+            paths:
+              - publisher.namespace
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubObj
+                  op: exists
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)(\?|#|$)
+                to: $1/$2
+            requireHttps: true
+          contact:
+            paths:
+              - publisher.contact_details
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubObj
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          distCnt:
+            lenOf: dists
+            pathTypes:
+              - array
+          hasDistRecs:
+            coalesceVars:
+              - distCnt
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          hasAnyData:
+            coalesceVars:
+              - canon
+              - pubName
+              - hasDistRecs
           distLinks:
-            paths: [ distFeedRows ]
-            join: "\n"
+            paths:
+              - distFeedRows
+            join: |+
+              
             eachVars:
-              dUrl: { paths: [ _dirUrl, directory_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-              fUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-              bothUrls: { template: "{dUrl}\n{fUrl}", whenVars: [ dUrl, fUrl ] }
+              dUrl:
+                paths:
+                  - _dirUrl
+                  - directory_url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)(\?|#|$)
+                    to: $1/$2
+                requireHttps: true
+              fUrl:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)(\?|#|$)
+                    to: $1/$2
+                requireHttps: true
+              bothUrls:
+                template: |-
+                  {dUrl}
+                  {fUrl}
+                whenVars:
+                  - dUrl
+                  - fUrl
             each:
-              coalesceVars: [ bothUrls, dUrl, fUrl ]
+              coalesceVars:
+                - bothUrls
+                - dUrl
+                - fUrl
         guard:
-          requireVars: [ hasAnyData ]
+          requireVars:
+            - hasAnyData
         emit:
-          titleTemplate: "CSAF Provider Metadata — {pubName}"
+          titleTemplate: CSAF Provider Metadata — {pubName}
           titleWhenVar: pubName
-          titleFallbackTemplate: "CSAF Provider Metadata"
+          titleFallbackTemplate: CSAF Provider Metadata
           publishedTimeVar: lastUpd
           bullets:
-            - { label: Metadata Version, template: "{metaVerCode}", whenVar: metaVerCode }
-            - { label: Role, template: "{role}", whenVar: role }
-            - { label: Last Updated, template: "{lastUpd}", whenVar: lastUpd }
-            - { label: Contact, template: "{contact}", whenVar: contact }
-            - { label: Canonical URL, template: "{canon}", whenVar: canon }
+            - label: Metadata Version
+              template: "{metaVerCode}"
+              whenVar: metaVerCode
+            - label: Role
+              template: "{role}"
+              whenVar: role
+            - label: Last Updated
+              template: "{lastUpd}"
+              whenVar: lastUpd
+            - label: Contact
+              template: "{contact}"
+              whenVar: contact
+            - label: Canonical URL
+              template: "{canon}"
+              whenVar: canon
           sections:
             - heading: Distributions
               arrayPath: dists
               limit: 25
               keepEmptyRecordFields: true
               itemVars:
-                dirUrl: { paths: [ directory_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-                hasRolie: { lenOf: rolie, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-                feedsCntRaw: { lenOf: rolie.feeds, pathTypes: [ array ], steps: [ { op: when, when: { var: hasRolie, op: exists } } ] }
-                zeroLit: { literal: "0" }
-                rolieFeeds: { coalesceVars: [ feedsCntRaw, zeroLit ] }
+                dirUrl:
+                  paths:
+                    - directory_url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                hasRolie:
+                  lenOf: rolie
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                feedsCntRaw:
+                  lenOf: rolie.feeds
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        var: hasRolie
+                        op: exists
+                zeroLit:
+                  literal: "0"
+                rolieFeeds:
+                  coalesceVars:
+                    - feedsCntRaw
+                    - zeroLit
               columns:
-                - { header: Directory URL, template: "{dirUrl}" }
-                - { header: ROLIE Feeds, template: "{rolieFeeds}" }
+                - header: Directory URL
+                  template: "{dirUrl}"
+                - header: ROLIE Feeds
+                  template: "{rolieFeeds}"
               recordFields:
                 directoryUrl: "{dirUrl}"
                 rolieFeeds: "{rolieFeeds}"
               recordTypes:
-                rolieFeeds: { type: int }
-          linksVars: [ canon, pubNs, distLinks ]
+                rolieFeeds:
+                  type: int
+          linksVars:
+            - canon
+            - pubNs
+            - distLinks
           pagination:
             totalVar: distCnt
             returnedVar: distCnt
             omitTruncated: true
-
-    # Case B: CSAF 2.0 Security Advisory Document (`document` object)
     - when:
-        condition: { field: document, fieldTypes: [ object ], op: lenGte, num: 1 }
+        condition:
+          field: document
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 1
       extract:
         collections:
-          vulns: { arrayPath: vulnerabilities }
-          vulns25: { arrayPath: vulnerabilities, limit: 25 }
+          vulns:
+            arrayPath: vulnerabilities
+          vulns25:
+            arrayPath: vulnerabilities
+            limit: 25
           notesValid:
             arrayPath: document.notes
             filter:
               all:
-                - { field: text, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - field: text
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
             limit: 1
-          refsObjs: { arrayPath: document.references }
+          refsObjs:
+            arrayPath: document.references
         vars:
-          csafVer: { paths: [ document.csaf_version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-          csafVerCode: { template: "`{csafVer}`", safeMarkdownTpl: true, whenVars: [ csafVer ], markdownFormatted: true }
-          hasTrackObj: { lenOf: document.tracking, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          trackId: { paths: [ document.tracking.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTrackObj, op: exists } }, { op: plainField, maxChars: 80 } ] }
-          trackIdCode: { template: "`{trackId}`", safeMarkdownTpl: true, whenVars: [ trackId ], markdownFormatted: true }
-          docTitle: { paths: [ document.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-          hasCoreKey: { coalesceVars: [ csafVer, trackId, docTitle ] }
-          category: { paths: [ document.category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          catCode: { template: "`{category}`", safeMarkdownTpl: true, whenVars: [ category ], markdownFormatted: true }
-          status: { paths: [ document.tracking.status ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTrackObj, op: exists } }, { op: plainField, maxChars: 32 } ] }
-          statusCode: { template: "`{status}`", safeMarkdownTpl: true, whenVars: [ status ], markdownFormatted: true }
-          rdRaw: { paths: [ document.tracking.current_release_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTrackObj, op: exists } }, { op: plainField, maxChars: 48 } ] }
-          rdIsoPre: { coalesceVars: [ rdRaw ], steps: [ { op: regex, mode: capture, pattern: '^(.{4}-.{2}-.{2})', group: 1 } ] }
-          rdIsoIn: { coalesceVars: [ rdRaw ], steps: [ { op: regex, mode: capture, pattern: '(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ] }
-          relDate: { coalesceVars: [ rdIsoPre, rdIsoIn, rdRaw ] }
-          hasPubObj: { lenOf: document.publisher, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          pubName: { paths: [ document.publisher.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPubObj, op: exists } }, { op: plainField, maxChars: 120 } ] }
-          hasAggObj: { lenOf: document.aggregate_severity, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          aggSev: { paths: [ document.aggregate_severity.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasAggObj, op: exists } }, { op: plainField, maxChars: 48 } ] }
-          hasNotesArr: { lenOf: document.notes, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          summaryText: { paths: [ notesValid.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNotesArr, op: exists } }, { op: plainField, maxChars: 1400 } ] }
-          descShort: { coalesceVars: [ summaryText ], steps: [ { op: plainField, maxChars: 300 } ] }
-          hasRefsArr: { lenOf: document.references, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          csafVer:
+            paths:
+              - document.csaf_version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
+          csafVerCode:
+            template: "`{csafVer}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - csafVer
+            markdownFormatted: true
+          hasTrackObj:
+            lenOf: document.tracking
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          trackId:
+            paths:
+              - document.tracking.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasTrackObj
+                  op: exists
+              - op: plainField
+                maxChars: 80
+          trackIdCode:
+            template: "`{trackId}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - trackId
+            markdownFormatted: true
+          docTitle:
+            paths:
+              - document.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 220
+          hasCoreKey:
+            coalesceVars:
+              - csafVer
+              - trackId
+              - docTitle
+          category:
+            paths:
+              - document.category
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          catCode:
+            template: "`{category}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - category
+            markdownFormatted: true
+          status:
+            paths:
+              - document.tracking.status
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasTrackObj
+                  op: exists
+              - op: plainField
+                maxChars: 32
+          statusCode:
+            template: "`{status}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - status
+            markdownFormatted: true
+          rdRaw:
+            paths:
+              - document.tracking.current_release_date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasTrackObj
+                  op: exists
+              - op: plainField
+                maxChars: 48
+          rdIsoPre:
+            coalesceVars:
+              - rdRaw
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^(.{4}-.{2}-.{2})
+                group: 1
+          rdIsoIn:
+            coalesceVars:
+              - rdRaw
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+                group: 1
+          relDate:
+            coalesceVars:
+              - rdIsoPre
+              - rdIsoIn
+              - rdRaw
+          hasPubObj:
+            lenOf: document.publisher
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          pubName:
+            paths:
+              - document.publisher.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPubObj
+                  op: exists
+              - op: plainField
+                maxChars: 120
+          hasAggObj:
+            lenOf: document.aggregate_severity
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          aggSev:
+            paths:
+              - document.aggregate_severity.text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasAggObj
+                  op: exists
+              - op: plainField
+                maxChars: 48
+          hasNotesArr:
+            lenOf: document.notes
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          summaryText:
+            paths:
+              - notesValid.0.text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasNotesArr
+                  op: exists
+              - op: plainField
+                maxChars: 1400
+          descShort:
+            coalesceVars:
+              - summaryText
+            steps:
+              - op: plainField
+                maxChars: 300
+          hasRefsArr:
+            lenOf: document.references
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
           refLinks:
-            paths: [ refsObjs ]
+            paths:
+              - refsObjs
             dedupe: {}
             limit: 20
-            join: "\n"
+            join: |+
+              
             each:
-              paths: [ url ]
-              pathTypes: [ string, number, bool ]
+              paths:
+                - url
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: when, when: { var: hasRefsArr, op: exists } }
-                - { op: resolveUrl }
-                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' }
+                - op: when
+                  when:
+                    var: hasRefsArr
+                    op: exists
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
               requireHttps: true
           titleLacksTrack:
-            coalesceVars: [ docTitle ]
+            coalesceVars:
+              - docTitle
             steps:
-              - { op: when, when: { var: trackId, op: exists } }
-              - { op: when, when: { not: true, op: contains, valueVar: trackId }, then: "1", else: "" }
-          combinedTitle: { template: "{trackId} — {docTitle}", whenVars: [ trackId, docTitle, titleLacksTrack ] }
-          advDef: { literal: "CSAF 2.0 Security Advisory" }
-          finalTitle: { coalesceVars: [ combinedTitle, docTitle, trackId, advDef ] }
-          hasVulnsArr: { lenOf: vulnerabilities, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          rawVulnsLen: { lenOf: vulnerabilities, pathTypes: [ array ] }
-          vulnRecCnt: { lenOf: vulns25, pathTypes: [ array ], steps: [ { op: when, when: { var: hasVulnsArr, op: exists } } ] }
-          zeroLit: { literal: "0" }
-          vCnt: { coalesceVars: [ vulnRecCnt, zeroLit ] }
-          noVulnRecs: { coalesceVars: [ vCnt ], steps: [ { op: when, when: { op: equals, value: "0" }, then: "1", else: "" } ] }
-          fbRecCnt: { template: "1", whenVars: [ noVulnRecs, trackId ] }
+              - op: when
+                when:
+                  var: trackId
+                  op: exists
+              - op: when
+                when:
+                  not: true
+                  op: contains
+                  valueVar: trackId
+                then: "1"
+                else: ""
+          combinedTitle:
+            template: "{trackId} — {docTitle}"
+            whenVars:
+              - trackId
+              - docTitle
+              - titleLacksTrack
+          advDef:
+            literal: CSAF 2.0 Security Advisory
+          finalTitle:
+            coalesceVars:
+              - combinedTitle
+              - docTitle
+              - trackId
+              - advDef
+          hasVulnsArr:
+            lenOf: vulnerabilities
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          rawVulnsLen:
+            lenOf: vulnerabilities
+            pathTypes:
+              - array
+          vulnRecCnt:
+            lenOf: vulns25
+            pathTypes:
+              - array
+            steps:
+              - op: when
+                when:
+                  var: hasVulnsArr
+                  op: exists
+          zeroLit:
+            literal: "0"
+          vCnt:
+            coalesceVars:
+              - vulnRecCnt
+              - zeroLit
+          noVulnRecs:
+            coalesceVars:
+              - vCnt
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "0"
+                then: "1"
+                else: ""
+          fbRecCnt:
+            template: "1"
+            whenVars:
+              - noVulnRecs
+              - trackId
           retCnt:
-            coalesceVars: [ vulnRecCnt, fbRecCnt, zeroLit ]
-            steps: [ { op: when, when: { op: matches, value: '^[1-9]' } } ]
-          retFinal: { coalesceVars: [ retCnt, zeroLit ] }
-          rawVulnsNonZero: { coalesceVars: [ rawVulnsLen ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-          totalFinal: { coalesceVars: [ rawVulnsNonZero, retFinal ] }
+            coalesceVars:
+              - vulnRecCnt
+              - fbRecCnt
+              - zeroLit
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: ^[1-9]
+          retFinal:
+            coalesceVars:
+              - retCnt
+              - zeroLit
+          rawVulnsNonZero:
+            coalesceVars:
+              - rawVulnsLen
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+          totalFinal:
+            coalesceVars:
+              - rawVulnsNonZero
+              - retFinal
         guard:
-          requireVars: [ hasCoreKey ]
+          requireVars:
+            - hasCoreKey
         emit:
           titleTemplate: "{finalTitle}"
           descriptionVar: descShort
           publishedTimeVar: relDate
           bullets:
-            - { label: Publisher, template: "{pubName}", whenVar: pubName }
-            - { label: Tracking ID, template: "{trackIdCode}", whenVar: trackIdCode }
-            - { label: CSAF Version, template: "{csafVerCode}", whenVar: csafVerCode }
-            - { label: Category, template: "{catCode}", whenVar: catCode }
-            - { label: Status, template: "{statusCode}", whenVar: statusCode }
-            - { label: Aggregate Severity, template: "{aggSev}", whenVar: aggSev }
-            - { label: Release Date, template: "{relDate}", whenVar: relDate }
+            - label: Publisher
+              template: "{pubName}"
+              whenVar: pubName
+            - label: Tracking ID
+              template: "{trackIdCode}"
+              whenVar: trackIdCode
+            - label: CSAF Version
+              template: "{csafVerCode}"
+              whenVar: csafVerCode
+            - label: Category
+              template: "{catCode}"
+              whenVar: catCode
+            - label: Status
+              template: "{statusCode}"
+              whenVar: statusCode
+            - label: Aggregate Severity
+              template: "{aggSev}"
+              whenVar: aggSev
+            - label: Release Date
+              template: "{relDate}"
+              whenVar: relDate
           sections:
-            - { heading: Summary, textVar: summaryText, whenVar: summaryText }
+            - heading: Summary
+              textVar: summaryText
+              whenVar: summaryText
             - heading: Vulnerabilities
               whenVar: hasVulnsArr
               arrayPath: vulns
               limit: 25
               keepEmptyRecordFields: true
               itemVars:
-                cve: { paths: [ cve ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 }, { op: case, case: upper } ] }
-                vTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                hasCweObj: { lenOf: cwe, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-                cweId: { paths: [ cwe.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCweObj, op: exists } }, { op: plainField, maxChars: 32 } ] }
-                hasScoresArr: { lenOf: scores, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                cve:
+                  paths:
+                    - cve
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                    - op: case
+                      case: upper
+                vTitle:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                hasCweObj:
+                  lenOf: cwe
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                cweId:
+                  paths:
+                    - cwe.id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasCweObj
+                        op: exists
+                    - op: plainField
+                      maxChars: 32
+                hasScoresArr:
+                  lenOf: scores
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 cvssScore:
-                  paths: [ scores ]
+                  paths:
+                    - scores
                   limit: 1
                   join: ""
                   eachVars:
-                    hasV3: { lenOf: cvss_v3, pathTypes: [ object ], steps: [ { op: when, when: { var: hasScoresArr, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                    s3: { paths: [ cvss_v3.baseScore ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasV3, op: exists } }, { op: plainField, maxChars: 16 } ] }
-                    hasV2: { lenOf: cvss_v2, pathTypes: [ object ], steps: [ { op: when, when: { var: hasScoresArr, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                    s2: { paths: [ cvss_v2.baseScore ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasV2, op: exists } }, { op: plainField, maxChars: 16 } ] }
+                    hasV3:
+                      lenOf: cvss_v3
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasScoresArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gt
+                            num: 0
+                    s3:
+                      paths:
+                        - cvss_v3.baseScore
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: hasV3
+                            op: exists
+                        - op: plainField
+                          maxChars: 16
+                    hasV2:
+                      lenOf: cvss_v2
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasScoresArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gt
+                            num: 0
+                    s2:
+                      paths:
+                        - cvss_v2.baseScore
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: hasV2
+                            op: exists
+                        - op: plainField
+                          maxChars: 16
                   each:
-                    coalesceVars: [ s3, s2 ]
+                    coalesceVars:
+                      - s3
+                      - s2
               columns:
-                - { header: CVE, template: "{cve}" }
-                - { header: CVSS, template: "{cvssScore}" }
-                - { header: CWE, template: "{cweId}" }
-                - { header: Title, template: "{vTitle}" }
+                - header: CVE
+                  template: "{cve}"
+                - header: CVSS
+                  template: "{cvssScore}"
+                - header: CWE
+                  template: "{cweId}"
+                - header: Title
+                  template: "{vTitle}"
               recordFields:
                 cve: "{cve}"
                 title: "{vTitle}"
@@ -276,16 +925,17 @@ dslV2:
               arrayPath: __no_rows__
               keepEmptyRecordFields: true
               columns:
-                - { header: ID, template: "{trackId}" }
+                - header: ID
+                  template: "{trackId}"
               emptyRecordFields:
                 trackingId: "{trackId}"
                 title: "{docTitle}"
                 publisher: "{pubName}"
-          linksVars: [ refLinks ]
+          linksVars:
+            - refLinks
           pagination:
             totalVar: totalFinal
             returnedVar: retFinal
-
 routes:
   - match:
       anyOf:
@@ -298,7 +948,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-
   - match:
       anyOf:
         - pathContainsSegment: csaf

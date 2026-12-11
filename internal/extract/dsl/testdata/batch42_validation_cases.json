@@ -1,0 +1,380 @@
+[
+  {
+    "name": "valid recordTypes type object from array first element",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": "fitments",
+            "fields": {
+              "year": { "path": "year" },
+              "make": { "path": "make" },
+              "model": { "path": "model" }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "valid recordTypes type object at root dot with template sub-fields",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": {
+        "yr": { "literal": "2022" },
+        "mk": { "literal": "Ford" }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": ".",
+            "defaultEmpty": true,
+            "fields": {
+              "year": { "type": "int", "template": "{yr}" },
+              "make": { "template": "{mk}" }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "valid nested recordTypes type object inside objects",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "items": {
+            "type": "objects",
+            "path": "items",
+            "fields": {
+              "dims": {
+                "type": "object",
+                "path": "dimensions",
+                "fields": {
+                  "w": { "type": "number", "path": "width" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object missing path",
+    "valid": false,
+    "error": "type object needs a path",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "fields": { "year": { "path": "year" } }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object missing fields",
+    "valid": false,
+    "error": "type object needs 1..32 fields",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": "fitment"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object with maxItems",
+    "valid": false,
+    "error": "maxItems is only allowed with type objects or map",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": "fitment",
+            "maxItems": 2,
+            "fields": { "year": { "path": "year" } }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object with sep",
+    "valid": false,
+    "error": "sep is not allowed with type object",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": "fitment",
+            "sep": ",",
+            "fields": { "year": { "path": "year" } }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object with template",
+    "valid": false,
+    "error": "template is not allowed with type objects or map",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": "fitment",
+            "template": "{x}",
+            "fields": { "year": { "path": "year" } }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object with steps",
+    "valid": false,
+    "error": "steps is only allowed on scalar record fields",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "fitment": {
+            "type": "object",
+            "path": "fitment",
+            "steps": [{ "op": "trim" }],
+            "fields": { "year": { "path": "year" } }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes type object depth > 2",
+    "valid": false,
+    "error": "nests at most 2 levels",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "l1": {
+            "type": "object",
+            "path": "a",
+            "fields": {
+              "l2": {
+                "type": "object",
+                "path": "b",
+                "fields": {
+                  "l3": {
+                    "type": "object",
+                    "path": "c",
+                    "fields": { "v": { "path": "d" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "valid html jsObjects allowArray",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "jsObjects": {
+            "fields": {
+              "allowArray": true,
+              "locate": [{ "anchor": "JotForm.paymentExtrasOnTheFly(" }]
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "Form" }
+    }
+  },
+  {
+    "name": "valid treeWalk walkArrays with walkObjectFields",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "nodes": {
+          "treeWalk": {
+            "walkObjectFields": true,
+            "walkArrays": true,
+            "maxDepth": 8
+          }
+        }
+      },
+      "emit": { "titleTemplate": "Tree" }
+    }
+  },
+  {
+    "name": "invalid treeWalk walkArrays without walkObjectFields",
+    "valid": false,
+    "error": "collections.nodes.treeWalk.walkArrays requires walkObjectFields",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "nodes": {
+          "treeWalk": {
+            "childrenKey": "items",
+            "walkArrays": true
+          }
+        }
+      },
+      "emit": { "titleTemplate": "Tree" }
+    }
+  },
+  {
+    "name": "invalid treeWalk only walkArrays set",
+    "valid": false,
+    "error": "collections.nodes.treeWalk requires childrenKey or walkObjectFields",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "nodes": {
+          "treeWalk": {
+            "walkArrays": true
+          }
+        }
+      },
+      "emit": { "titleTemplate": "Tree" }
+    }
+  },
+  {
+    "name": "valid scalarRows with splitSep",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "lines": {
+          "arrayPath": "transcript",
+          "scalarRows": true,
+          "splitSep": "\n"
+        }
+      },
+      "emit": { "titleTemplate": "Slides" }
+    }
+  },
+  {
+    "name": "invalid splitSep without scalarRows",
+    "valid": false,
+    "error": "collections.lines.splitSep requires scalarRows",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "lines": {
+          "arrayPath": "transcript",
+          "splitSep": "\n"
+        }
+      },
+      "emit": { "titleTemplate": "Slides" }
+    }
+  },
+  {
+    "name": "invalid splitSep longer than 16 bytes",
+    "valid": false,
+    "error": "collections.lines.splitSep must be <= 16 bytes",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "lines": {
+          "arrayPath": "transcript",
+          "scalarRows": true,
+          "splitSep": "12345678901234567"
+        }
+      },
+      "emit": { "titleTemplate": "Slides" }
+    }
+  },
+  {
+    "name": "valid ConditionSpec fields multi-field OR shorthand",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "guard": {
+        "rejectWhen": [
+          {
+            "fields": ["error", "errors", "fault"],
+            "op": "truthy",
+            "fieldTypes": ["number"],
+            "caseInsensitive": true
+          }
+        ]
+      },
+      "emit": { "titleTemplate": "OK" }
+    }
+  },
+  {
+    "name": "invalid ConditionSpec fields combined with field",
+    "valid": false,
+    "error": "fields cannot be combined with field or var",
+    "spec": {
+      "source": { "kind": "json" },
+      "guard": {
+        "rejectWhen": [
+          {
+            "field": "error",
+            "fields": ["errors"],
+            "op": "truthy"
+          }
+        ]
+      },
+      "emit": { "titleTemplate": "OK" }
+    }
+  },
+  {
+    "name": "invalid ConditionSpec empty fields array",
+    "valid": false,
+    "error": "fields must contain 1..16 non-empty field paths",
+    "spec": {
+      "source": { "kind": "json" },
+      "guard": {
+        "rejectWhen": [
+          {
+            "fields": [],
+            "op": "truthy"
+          }
+        ]
+      },
+      "emit": { "titleTemplate": "OK" }
+    }
+  }
+]

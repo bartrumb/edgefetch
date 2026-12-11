@@ -3,7 +3,7 @@
 id: agenda-portal-pack
 name: Municipal Agenda Portal Pack (eScribe, NovusAgenda, CivicWeb)
 category: public-records
-description: "Extracts public meeting lists, agenda links, and documents from eScribe, NovusAgenda, and CivicWeb/iCompass portals."
+description: Extracts public meeting lists, agenda links, and documents from eScribe, NovusAgenda, and CivicWeb/iCompass portals.
 domains:
   - "*.escribemeetings.com"
   - "*.novusagenda.com"
@@ -11,144 +11,489 @@ domains:
 auth_mode: html
 strict_robots: true
 exampleUrls:
-  - "https://pub-london.escribemeetings.com/"
-  - "https://houston.novusagenda.com/agendapublic/"
-  - "https://millcreekwa.civicweb.net/Portal/"
-
-
+  - https://pub-london.escribemeetings.com/
+  - https://houston.novusagenda.com/agendapublic/
+  - https://millcreekwa.civicweb.net/Portal/
 htmlRoutes:
   - id: agenda-portal-pack
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/agenda_portal_html: portal page, h1 > og:title > <title> (a generic or negative title rejects), the
-    # platform from page markers (escribe, novusagenda, else civicweb), and a "Meetings & Agendas" table. Rows are the
-    # first 60 distinct anchors with text whose URL names Meeting.aspx / MeetingInformation.aspx / AgendaPublic/Meetings
-    # / Document.aspx / FileOpen.aspx or ends in .pdf (25 shown, every one a link); a page without such links falls back
-    # to table rows whose first cell has 4+ characters and that carry a date, linked to the page itself.
     dslV2:
       defaults:
         guard:
           rejectNegativeShell: true
-          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
+          rejectAnyProbe:
+            - error from cloudfront
+            - the request could not be satisfied
+            - <title>not acceptable</title>
+            - window.kpsdk
+            - kp_uidz
+            - incapsula incident
+            - x-amzn-waf-action
+          rejectWafProbe: true
         source:
           kind: html
           html:
             selectAll:
               anchors:
-                css: "a[href]"
+                css: a[href]
                 maxItems: 180
                 fields:
-                  href: { cssAttr: { selector: ":scope", attr: href } }
-                  text: { cssText: [ ":scope" ] }
+                  href:
+                    cssAttr:
+                      selector: :scope
+                      attr: href
+                  text:
+                    cssText:
+                      - :scope
             tables:
-              rows: { css: "body", hasHeader: false, maxRows: 40, maxCols: 8 }
+              rows:
+                css: body
+                hasHeader: false
+                maxRows: 40
+                maxCols: 8
         collections:
-          # The first 60 distinct linked anchors with text, then the meeting documents among them.
           firstLinks:
             arrayPath: anchors
             filter:
               all:
-                - { field: text, op: truthy }
-                - { field: href, op: matches, value: '^\s*(?:#|(?i:mailto|javascript|tel|data|vbscript|ftp):)', not: true }
-            dedupeBy: { keyPaths: [ href ] }
+                - field: text
+                  op: truthy
+                - field: href
+                  op: matches
+                  value: ^\s*(?:#|(?i:mailto|javascript|tel|data|vbscript|ftp):)
+                  not: true
+            dedupeBy:
+              keyPaths:
+                - href
             limit: 60
           kept:
             arrayPath: firstLinks
             filter:
               all:
-                - { field: href, op: matches, value: '(?i)meeting\.aspx|meetinginformation\.aspx|agendapublic/meetings|document\.aspx|fileopen\.aspx|\.pdf\s*$' }
-          # Table fallback: rows with 2+ cells, a first cell of 4+ characters and a date in any cell.
+                - field: href
+                  op: matches
+                  value: (?i)meeting\.aspx|meetinginformation\.aspx|agendapublic/meetings|document\.aspx|fileopen\.aspx|\.pdf\s*$
           meetingRows:
             arrayPath: rows
             filter:
               all:
-                - { field: col1, op: exists }
-                - { field: col0, op: lenGte, num: 4 }
+                - field: col1
+                  op: exists
+                - field: col0
+                  op: lenGte
+                  num: 4
               any:
-                - { field: col0, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col1, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col2, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col3, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col4, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col5, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col6, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
-                - { field: col7, op: matches, value: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' }
+                - fields:
+                    - col0
+                    - col1
+                    - col2
+                    - col3
+                    - col4
+                    - col5
+                    - col6
+                    - col7
+                  op: matches
+                  value: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
         vars:
-          h1: { cssText: [ "h1" ] }
-          ogTitle: { metaKeys: [ "og:title" ] }
-          docTitle: { cssText: [ "title" ] }
+          h1:
+            cssText:
+              - h1
+          ogTitle:
+            metaKeys:
+              - og:title
+          docTitle:
+            cssText:
+              - title
           title:
-            coalesceVars: [ h1, ogTitle, docTitle ]
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
             steps:
-              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', to: "" }
-              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$', to: "" }
+              - op: regex
+                mode: replace
+                pattern: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: (?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$
+                to: ""
           keptCount:
-            paths: [ kept ]
-            steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            paths:
+              - kept
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
           rowCount:
-            paths: [ meetingRows ]
-            steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            paths:
+              - meetingRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
           keptLinks:
-            paths: [ "kept[*]" ]
+            paths:
+              - kept[*]
             each:
               template: "{href}"
-              steps: [ { op: resolveUrl } ]
+              steps:
+                - op: resolveUrl
             dedupe: {}
-            join: "\n"
+            join: |+
+              
         emit:
           titleTemplate: "{title}"
           bullets:
-            - { label: Agenda Platform, template: "{platform}" }
-          linksVars: [ keptLinks ]
+            - label: Agenda Platform
+              template: "{platform}"
+          linksVars:
+            - keptLinks
           pagination:
             totalFromCollection: true
             omitFalseTruncated: true
         section:
-          heading: "Meetings & Agendas"
+          heading: Meetings & Agendas
           limit: 25
           tableSeparator: compact
           columns:
-            - { header: "Meeting / Document", template: "{rowTitle}" }
-            - { header: URL, template: "{rowUrl}" }
+            - header: Meeting / Document
+              template: "{rowTitle}"
+            - header: URL
+              template: "{rowUrl}"
           itemVars:
-            rowTitle: { paths: [ text ] }
-            rowUrl: { paths: [ href ], steps: [ { op: resolveUrl } ] }
-            rowDate: { paths: [ text ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }
+            rowTitle:
+              paths:
+                - text
+            rowUrl:
+              paths:
+                - href
+              steps:
+                - op: resolveUrl
+            rowDate:
+              paths:
+                - text
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
           recordFields:
-            source: "agenda-portal-pack"
+            source: agenda-portal-pack
             platform: "{platform}"
             title: "{rowTitle}"
             url: "{rowUrl}"
             date: "{rowDate}"
       variants:
-        - when: { probeContains: [ "escribemeetings", "meetingtypelistbox" ], cssExists: 'a[href*="meeting.aspx" i], a[href*="meetinginformation.aspx" i], a[href*="agendapublic/meetings" i], a[href*="document.aspx" i], a[href*="fileopen.aspx" i], a[href*=".pdf" i]' }
+        - when:
+            probeContains:
+              - escribemeetings
+              - meetingtypelistbox
+            cssExists: a[href*="meeting.aspx" i], a[href*="meetinginformation.aspx" i], a[href*="agendapublic/meetings" i], a[href*="document.aspx" i], a[href*="fileopen.aspx" i], a[href*=".pdf" i]
           extract:
-            guard: { requireVars: [ title, keptCount ] }
-            vars: { platform: { literal: escribe } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { probeContains: [ "novusagenda", "agendasearch-" ], cssExists: 'a[href*="meeting.aspx" i], a[href*="meetinginformation.aspx" i], a[href*="agendapublic/meetings" i], a[href*="document.aspx" i], a[href*="fileopen.aspx" i], a[href*=".pdf" i]' }
+            guard:
+              requireVars:
+                - title
+                - keptCount
+            vars:
+              platform:
+                literal: escribe
+            emit:
+              sections:
+                - arrayPath: kept
+        - when:
+            probeContains:
+              - novusagenda
+              - agendasearch-
+            cssExists: a[href*="meeting.aspx" i], a[href*="meetinginformation.aspx" i], a[href*="agendapublic/meetings" i], a[href*="document.aspx" i], a[href*="fileopen.aspx" i], a[href*=".pdf" i]
           extract:
-            guard: { requireVars: [ title, keptCount ] }
-            vars: { platform: { literal: novusagenda } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { probeContains: [ "<" ], cssExists: 'a[href*="meeting.aspx" i], a[href*="meetinginformation.aspx" i], a[href*="agendapublic/meetings" i], a[href*="document.aspx" i], a[href*="fileopen.aspx" i], a[href*=".pdf" i]' }
+            guard:
+              requireVars:
+                - title
+                - keptCount
+            vars:
+              platform:
+                literal: novusagenda
+            emit:
+              sections:
+                - arrayPath: kept
+        - when:
+            probeContains:
+              - <
+            cssExists: a[href*="meeting.aspx" i], a[href*="meetinginformation.aspx" i], a[href*="agendapublic/meetings" i], a[href*="document.aspx" i], a[href*="fileopen.aspx" i], a[href*=".pdf" i]
           extract:
-            guard: { requireVars: [ title, keptCount ] }
-            vars: { platform: { literal: civicweb } }
-            emit: { sections: [ { arrayPath: kept } ] }
-        - when: { probeContains: [ "escribemeetings", "meetingtypelistbox" ] }
+            guard:
+              requireVars:
+                - title
+                - keptCount
+            vars:
+              platform:
+                literal: civicweb
+            emit:
+              sections:
+                - arrayPath: kept
+        - when:
+            probeContains:
+              - escribemeetings
+              - meetingtypelistbox
           extract:
-            guard: { requireVars: [ title, rowCount ] }
-            vars: { platform: { literal: escribe } }
-            emit: { sections: [ { arrayPath: meetingRows, itemVars: { rowTitle: { paths: [ col0 ] }, rowUrl: { template: "{requestUrl}" }, rowDate: { coalesceVars: [ d0, d1, d2, d3, d4, d5, d6, d7 ] }, d0: { paths: [ col0 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d1: { paths: [ col1 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d2: { paths: [ col2 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d3: { paths: [ col3 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d4: { paths: [ col4 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d5: { paths: [ col5 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d6: { paths: [ col6 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d7: { paths: [ col7 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] } } } ] }
-        - when: { probeContains: [ "novusagenda", "agendasearch-" ] }
+            guard:
+              requireVars:
+                - title
+                - rowCount
+            vars:
+              platform:
+                literal: escribe
+            emit:
+              sections:
+                - arrayPath: meetingRows
+                  itemVars:
+                    rowTitle:
+                      paths:
+                        - col0
+                    rowUrl:
+                      template: "{requestUrl}"
+                    rowDate:
+                      coalesceVars:
+                        - d0
+                        - d1
+                        - d2
+                        - d3
+                        - d4
+                        - d5
+                        - d6
+                        - d7
+                    d0:
+                      paths:
+                        - col0
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d1:
+                      paths:
+                        - col1
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d2:
+                      paths:
+                        - col2
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d3:
+                      paths:
+                        - col3
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d4:
+                      paths:
+                        - col4
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d5:
+                      paths:
+                        - col5
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d6:
+                      paths:
+                        - col6
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d7:
+                      paths:
+                        - col7
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+        - when:
+            probeContains:
+              - novusagenda
+              - agendasearch-
           extract:
-            guard: { requireVars: [ title, rowCount ] }
-            vars: { platform: { literal: novusagenda } }
-            emit: { sections: [ { arrayPath: meetingRows, itemVars: { rowTitle: { paths: [ col0 ] }, rowUrl: { template: "{requestUrl}" }, rowDate: { coalesceVars: [ d0, d1, d2, d3, d4, d5, d6, d7 ] }, d0: { paths: [ col0 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d1: { paths: [ col1 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d2: { paths: [ col2 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d3: { paths: [ col3 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d4: { paths: [ col4 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d5: { paths: [ col5 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d6: { paths: [ col6 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d7: { paths: [ col7 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] } } } ] }
-        - when: { probeContains: [ "<" ] }
+            guard:
+              requireVars:
+                - title
+                - rowCount
+            vars:
+              platform:
+                literal: novusagenda
+            emit:
+              sections:
+                - arrayPath: meetingRows
+                  itemVars:
+                    rowTitle:
+                      paths:
+                        - col0
+                    rowUrl:
+                      template: "{requestUrl}"
+                    rowDate:
+                      coalesceVars:
+                        - d0
+                        - d1
+                        - d2
+                        - d3
+                        - d4
+                        - d5
+                        - d6
+                        - d7
+                    d0:
+                      paths:
+                        - col0
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d1:
+                      paths:
+                        - col1
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d2:
+                      paths:
+                        - col2
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d3:
+                      paths:
+                        - col3
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d4:
+                      paths:
+                        - col4
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d5:
+                      paths:
+                        - col5
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d6:
+                      paths:
+                        - col6
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d7:
+                      paths:
+                        - col7
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+        - when:
+            probeContains:
+              - <
           extract:
-            guard: { requireVars: [ title, rowCount ] }
-            vars: { platform: { literal: civicweb } }
-            emit: { sections: [ { arrayPath: meetingRows, itemVars: { rowTitle: { paths: [ col0 ] }, rowUrl: { template: "{requestUrl}" }, rowDate: { coalesceVars: [ d0, d1, d2, d3, d4, d5, d6, d7 ] }, d0: { paths: [ col0 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d1: { paths: [ col1 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d2: { paths: [ col2 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d3: { paths: [ col3 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d4: { paths: [ col4 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d5: { paths: [ col5 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d6: { paths: [ col6 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] }, d7: { paths: [ col7 ], steps: [ { op: regex, mode: capture, pattern: '\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b' } ] } } } ] }
+            guard:
+              requireVars:
+                - title
+                - rowCount
+            vars:
+              platform:
+                literal: civicweb
+            emit:
+              sections:
+                - arrayPath: meetingRows
+                  itemVars:
+                    rowTitle:
+                      paths:
+                        - col0
+                    rowUrl:
+                      template: "{requestUrl}"
+                    rowDate:
+                      coalesceVars:
+                        - d0
+                        - d1
+                        - d2
+                        - d3
+                        - d4
+                        - d5
+                        - d6
+                        - d7
+                    d0:
+                      paths:
+                        - col0
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d1:
+                      paths:
+                        - col1
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d2:
+                      paths:
+                        - col2
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d3:
+                      paths:
+                        - col3
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d4:
+                      paths:
+                        - col4
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d5:
+                      paths:
+                        - col5
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d6:
+                      paths:
+                        - col6
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b
+                    d7:
+                      paths:
+                        - col7
+                      steps:
+                        - op: regex
+                          mode: capture
+                          pattern: \b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b

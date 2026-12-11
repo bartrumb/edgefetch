@@ -96,6 +96,51 @@
     "ok": false
   },
   {
+    "fixture": "chocolatey-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "jq 1.7.1",
+      "description": "jq is a lightweight and flexible command-line JSON processor.",
+      "markdown": "# jq 1.7.1\n\n- **Ecosystem**: Chocolatey\n- **Version**: `1.7.1`\n- **URL**: https://community.chocolatey.org/packages/jq\n\njq is a lightweight and flexible command-line JSON processor.",
+      "links": [
+        "https://community.chocolatey.org/packages/jq/1.7.1"
+      ],
+      "records": [
+        {
+          "ecosystem": "chocolatey",
+          "source": "os-package-pack",
+          "title": "jq 1.7.1",
+          "url": "https://community.chocolatey.org/packages/jq",
+          "version": "1.7.1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "chocolatey-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "chocolatey-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "chocolatey-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "chocolatey-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "chocolatey-odata-feed.json",
     "case": "positive",
     "ok": true,
@@ -347,6 +392,56 @@
   {
     "fixture": "snapcraft-api-channels.json",
     "case": "negative:missing-name",
+    "ok": false
+  },
+  {
+    "fixture": "snapcraft-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ripgrep (Snap Store)",
+      "description": "ripgrep recursively searches directories for a regex pattern while respecting your gitignore.",
+      "author": "BurntSushi",
+      "publishedTime": "2024-09-10",
+      "markdown": "# ripgrep (Snap Store)\n\n- **Ecosystem**: Snapcraft\n- **Install**: `sudo snap install ripgrep`\n- **Publisher**: BurntSushi\n- **Category**: Development\n- **Version**: `14.1.1`\n- **Updated**: 2024-09-10\n- **Platform**: Linux\n\nripgrep recursively searches directories for a regex pattern while respecting your gitignore.",
+      "links": [
+        "https://snapcraft.io/publisher/burntsushi",
+        "https://github.com/BurntSushi/ripgrep"
+      ],
+      "records": [
+        {
+          "ecosystem": "snapcraft",
+          "name": "ripgrep",
+          "publishedAt": "2024-09-10",
+          "publisher": "BurntSushi",
+          "source": "os-package-pack",
+          "url": "https://snapcraft.io/ripgrep",
+          "version": "14.1.1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "snapcraft-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "snapcraft-html.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "snapcraft-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "snapcraft-html.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   },
   {

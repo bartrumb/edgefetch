@@ -46,9 +46,9 @@ dslV2:
               keyField: _rowKey
             filter:
               any:
-                - field: TITLE.0
-                  op: exists
-                - field: NAME
+                - fields:
+                    - TITLE.0
+                    - NAME
                   op: exists
             limit: 25
         emit:

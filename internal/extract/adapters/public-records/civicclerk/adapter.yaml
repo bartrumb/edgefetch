@@ -3,15 +3,14 @@
 id: civicclerk
 name: CivicPlus CivicClerk Agenda Portals
 category: public-records
-description: "Extracts municipal meeting events and agendas via CivicClerk OData v1 API with portal-to-API same-eTLD+1 twin upgrades."
+description: Extracts municipal meeting events and agendas via CivicClerk OData v1 API with portal-to-API same-eTLD+1 twin upgrades.
 domains:
   - "*.civicclerk.com"
 auth_mode: pub
 exampleUrls:
-  - "https://mauicounty.api.civicclerk.com/v1/Events?$top=3"
-  - "https://mauicounty.api.civicclerk.com/v1/Events/1023"
-  - "https://mauicounty.portal.civicclerk.com/"
-
+  - https://mauicounty.api.civicclerk.com/v1/Events?$top=3
+  - https://mauicounty.api.civicclerk.com/v1/Events/1023
+  - https://mauicounty.portal.civicclerk.com/
 routes:
   - match:
       hostSubdomain:
@@ -29,36 +28,73 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/civicclerk_json: an OData `value[]` list or one event object. Unpublished (isPublished: false) and
-    # unnamed events are skipped; a lone kept event titles the document; the total counts raw `value` entries.
     dslV2:
       defaults:
         guard:
           rejectJsonError: true
-          # wave3 gov JSON error envelopes (waveCommonIsJSONError): a truthy `error`, or a failing status / code word.
-          rejectIfAnyFieldTruthy: [ error ]
+          rejectIfAnyFieldTruthy:
+            - error
           rejectWhen:
-            - { field: status, op: in, ignoreCase: true, values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ] }
-            - { field: code, op: in, ignoreCase: true, values: [ not_found, unauthorized ] }
-        source: { kind: json }
+            - field: status
+              op: in
+              ignoreCase: true
+              values:
+                - error
+                - err
+                - fail
+                - failed
+                - not_found
+                - permission_denied
+                - unauthenticated
+                - notauthenticated
+                - unauthorized
+                - not_authorized
+                - invalid_argument
+                - forbidden
+            - field: code
+              op: in
+              ignoreCase: true
+              values:
+                - not_found
+                - unauthorized
+        source:
+          kind: json
       variants:
-        - when: { isArray: value }
+        - when:
+            isArray: value
           extract:
             collections:
               kept:
                 arrayPath: value
                 filter:
                   all:
-                    - { field: isPublished, op: notEquals, value: "false" }
-                    - { field: eventName, op: truthy }
+                    - field: isPublished
+                      op: notEquals
+                      value: "false"
+                    - field: eventName
+                      op: truthy
             vars:
-              oneTitle: { paths: [ kept.0.eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-              docTitle:
-                paths: [ kept ]
+              oneTitle:
+                paths:
+                  - kept.0.eventName
                 steps:
-                  - { op: count }
-                  - { op: when, when: { op: equals, value: "1" }, then: "{oneTitle}", else: "" }
-                  - { op: coalesce, values: [ "CivicClerk Events ({host})" ] }
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 220
+              docTitle:
+                paths:
+                  - kept
+                steps:
+                  - op: count
+                  - op: when
+                    when:
+                      op: equals
+                      value: "1"
+                    then: "{oneTitle}"
+                    else: ""
+                  - op: coalesce
+                    values:
+                      - CivicClerk Events ({host})
             emit:
               titleTemplate: "{docTitle}"
               sections:
@@ -68,25 +104,80 @@ routes:
                   failIfEmptyRows: true
                   tableSeparator: compact
                   itemVars:
-                    name: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-                    event:
-                      paths: [ isPublished ]
+                    name:
+                      paths:
+                        - eventName
                       steps:
-                        - { op: when, when: { op: notEquals, value: "false" }, then: "{name}", else: "" }
-                    start: { paths: [ startDateTime, eventDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-                    category: { paths: [ categoryName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    agenda: { paths: [ agendaName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                    description: { paths: [ eventDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-                    eventId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    mediaUrl: { paths: [ mediaSourcePath ], steps: [ { op: resolveUrl } ] }
-                  collectLinkVars: [ mediaUrl ]
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 220
+                    event:
+                      paths:
+                        - isPublished
+                      steps:
+                        - op: when
+                          when:
+                            op: notEquals
+                            value: "false"
+                          then: "{name}"
+                          else: ""
+                    start:
+                      paths:
+                        - startDateTime
+                        - eventDate
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 40
+                    category:
+                      paths:
+                        - categoryName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    agenda:
+                      paths:
+                        - agendaName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 160
+                    description:
+                      paths:
+                        - eventDescription
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 300
+                    eventId:
+                      paths:
+                        - id
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 32
+                    mediaUrl:
+                      paths:
+                        - mediaSourcePath
+                      steps:
+                        - op: resolveUrl
+                  collectLinkVars:
+                    - mediaUrl
                   columns:
-                    - { header: Event, template: "{event}" }
-                    - { header: Date / Time, template: "{start}", emptyValue: "-" }
-                    - { header: Category, template: "{category}", emptyValue: "-" }
-                    - { header: Agenda, template: "{agenda}", emptyValue: "-" }
+                    - header: Event
+                      template: "{event}"
+                    - header: Date / Time
+                      template: "{start}"
+                      emptyValue: "-"
+                    - header: Category
+                      template: "{category}"
+                      emptyValue: "-"
+                    - header: Agenda
+                      template: "{agenda}"
+                      emptyValue: "-"
                   recordFields:
-                    source: "civicclerk"
+                    source: civicclerk
                     title: "{event}"
                     id: "{eventId}"
                     startDateTime: "{start}"
@@ -97,37 +188,101 @@ routes:
               pagination:
                 totalFromCollection: true
                 omitFalseTruncated: true
-        - when: { hasAnyPath: [ eventName, id ] }
+        - when:
+            hasAnyPath:
+              - eventName
+              - id
           extract:
             vars:
-              eventTitle: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              eventTitle:
+                paths:
+                  - eventName
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 220
             emit:
               titleTemplate: "{eventTitle}"
               sections:
-                - singleObjectPath: "."
+                - singleObjectPath: .
                   requireItemVar: event
                   failIfEmptyRows: true
                   tableSeparator: compact
                   itemVars:
-                    name: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-                    event:
-                      paths: [ isPublished ]
+                    name:
+                      paths:
+                        - eventName
                       steps:
-                        - { op: when, when: { op: notEquals, value: "false" }, then: "{name}", else: "" }
-                    start: { paths: [ startDateTime, eventDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-                    category: { paths: [ categoryName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    agenda: { paths: [ agendaName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                    description: { paths: [ eventDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-                    eventId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    mediaUrl: { paths: [ mediaSourcePath ], steps: [ { op: resolveUrl } ] }
-                  collectLinkVars: [ mediaUrl ]
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 220
+                    event:
+                      paths:
+                        - isPublished
+                      steps:
+                        - op: when
+                          when:
+                            op: notEquals
+                            value: "false"
+                          then: "{name}"
+                          else: ""
+                    start:
+                      paths:
+                        - startDateTime
+                        - eventDate
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 40
+                    category:
+                      paths:
+                        - categoryName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    agenda:
+                      paths:
+                        - agendaName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 160
+                    description:
+                      paths:
+                        - eventDescription
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 300
+                    eventId:
+                      paths:
+                        - id
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 32
+                    mediaUrl:
+                      paths:
+                        - mediaSourcePath
+                      steps:
+                        - op: resolveUrl
+                  collectLinkVars:
+                    - mediaUrl
                   columns:
-                    - { header: Event, template: "{event}" }
-                    - { header: Date / Time, template: "{start}", emptyValue: "-" }
-                    - { header: Category, template: "{category}", emptyValue: "-" }
-                    - { header: Agenda, template: "{agenda}", emptyValue: "-" }
+                    - header: Event
+                      template: "{event}"
+                    - header: Date / Time
+                      template: "{start}"
+                      emptyValue: "-"
+                    - header: Category
+                      template: "{category}"
+                      emptyValue: "-"
+                    - header: Agenda
+                      template: "{agenda}"
+                      emptyValue: "-"
                   recordFields:
-                    source: "civicclerk"
+                    source: civicclerk
                     title: "{event}"
                     id: "{eventId}"
                     startDateTime: "{start}"
@@ -138,7 +293,6 @@ routes:
               pagination:
                 defaultTotal: 1
                 omitFalseTruncated: true
-
   - match:
       hostSubdomain:
         suffix: .portal.civicclerk.com
@@ -157,45 +311,105 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://{tenant}.api.civicclerk.com/v1/Events/{eventId}"
+      fetchUrl: https://{tenant}.api.civicclerk.com/v1/Events/{eventId}
       kind: json
       accept: application/json
       maxBytes: 2097152
     dslV2:
       guard:
         rejectJsonError: true
-      source: { kind: json }
+      source:
+        kind: json
       vars:
-        eventTitle: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+        eventTitle:
+          paths:
+            - eventName
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 220
       emit:
         titleTemplate: "{eventTitle}"
         sections:
-          # /v1/Events/{eventId} returns one event object ("." is the payload root): a one-row table.
-          - singleObjectPath: "."
+          - singleObjectPath: .
             requireItemVar: event
             failIfEmptyRows: true
             tableSeparator: compact
             itemVars:
-              name: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-              # Unpublished events (isPublished: false) are rejected.
-              event:
-                paths: [ isPublished ]
+              name:
+                paths:
+                  - eventName
                 steps:
-                  - { op: when, when: { op: notEquals, value: "false" }, then: "{name}", else: "" }
-              start: { paths: [ startDateTime, eventDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-              category: { paths: [ categoryName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              agenda: { paths: [ agendaName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-              description: { paths: [ eventDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              eventId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              mediaUrl: { paths: [ mediaSourcePath ], steps: [ { op: resolveUrl } ] }
-            collectLinkVars: [ mediaUrl ]
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 220
+              event:
+                paths:
+                  - isPublished
+                steps:
+                  - op: when
+                    when:
+                      op: notEquals
+                      value: "false"
+                    then: "{name}"
+                    else: ""
+              start:
+                paths:
+                  - startDateTime
+                  - eventDate
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 40
+              category:
+                paths:
+                  - categoryName
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 120
+              agenda:
+                paths:
+                  - agendaName
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 160
+              description:
+                paths:
+                  - eventDescription
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 300
+              eventId:
+                paths:
+                  - id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 32
+              mediaUrl:
+                paths:
+                  - mediaSourcePath
+                steps:
+                  - op: resolveUrl
+            collectLinkVars:
+              - mediaUrl
             columns:
-              - { header: Event, template: "{event}" }
-              - { header: Date / Time, template: "{start}", emptyValue: "-" }
-              - { header: Category, template: "{category}", emptyValue: "-" }
-              - { header: Agenda, template: "{agenda}", emptyValue: "-" }
+              - header: Event
+                template: "{event}"
+              - header: Date / Time
+                template: "{start}"
+                emptyValue: "-"
+              - header: Category
+                template: "{category}"
+                emptyValue: "-"
+              - header: Agenda
+                template: "{agenda}"
+                emptyValue: "-"
             recordFields:
-              source: "civicclerk"
+              source: civicclerk
               title: "{event}"
               id: "{eventId}"
               startDateTime: "{start}"
@@ -206,7 +420,6 @@ routes:
         pagination:
           defaultTotal: 1
           omitFalseTruncated: true
-
   - match:
       hostSubdomain:
         suffix: .portal.civicclerk.com
@@ -221,31 +434,47 @@ routes:
         - /
         - /events
     twin:
-      fetchUrl: "https://{tenant}.api.civicclerk.com/v1/Events?$top=25"
+      fetchUrl: https://{tenant}.api.civicclerk.com/v1/Events?$top=25
       kind: json
       accept: application/json
       maxBytes: 4194304
     dslV2:
       guard:
         rejectJsonError: true
-      source: { kind: json }
+      source:
+        kind: json
       collections:
-        # Published, named events (isPublished: false is hidden; a missing flag counts as published).
         kept:
           arrayPath: value
           filter:
             all:
-              - { field: isPublished, op: notEquals, value: "false" }
-              - { field: eventName, op: truthy }
+              - field: isPublished
+                op: notEquals
+                value: "false"
+              - field: eventName
+                op: truthy
       vars:
-        oneTitle: { paths: [ kept.0.eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-        # A single published event titles the document after itself.
-        docTitle:
-          paths: [ kept ]
+        oneTitle:
+          paths:
+            - kept.0.eventName
           steps:
-            - { op: count }
-            - { op: when, when: { op: equals, value: "1" }, then: "{oneTitle}", else: "" }
-            - { op: coalesce, values: [ "CivicClerk Events ({host})" ] }
+            - op: stripTags
+            - op: trim
+          sliceMax: 220
+        docTitle:
+          paths:
+            - kept
+          steps:
+            - op: count
+            - op: when
+              when:
+                op: equals
+                value: "1"
+              then: "{oneTitle}"
+              else: ""
+            - op: coalesce
+              values:
+                - CivicClerk Events ({host})
       emit:
         titleTemplate: "{docTitle}"
         sections:
@@ -255,25 +484,80 @@ routes:
             failIfEmptyRows: true
             tableSeparator: compact
             itemVars:
-              name: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
-              event:
-                paths: [ isPublished ]
+              name:
+                paths:
+                  - eventName
                 steps:
-                  - { op: when, when: { op: notEquals, value: "false" }, then: "{name}", else: "" }
-              start: { paths: [ startDateTime, eventDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
-              category: { paths: [ categoryName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              agenda: { paths: [ agendaName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-              description: { paths: [ eventDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              eventId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              mediaUrl: { paths: [ mediaSourcePath ], steps: [ { op: resolveUrl } ] }
-            collectLinkVars: [ mediaUrl ]
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 220
+              event:
+                paths:
+                  - isPublished
+                steps:
+                  - op: when
+                    when:
+                      op: notEquals
+                      value: "false"
+                    then: "{name}"
+                    else: ""
+              start:
+                paths:
+                  - startDateTime
+                  - eventDate
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 40
+              category:
+                paths:
+                  - categoryName
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 120
+              agenda:
+                paths:
+                  - agendaName
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 160
+              description:
+                paths:
+                  - eventDescription
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 300
+              eventId:
+                paths:
+                  - id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 32
+              mediaUrl:
+                paths:
+                  - mediaSourcePath
+                steps:
+                  - op: resolveUrl
+            collectLinkVars:
+              - mediaUrl
             columns:
-              - { header: Event, template: "{event}" }
-              - { header: Date / Time, template: "{start}", emptyValue: "-" }
-              - { header: Category, template: "{category}", emptyValue: "-" }
-              - { header: Agenda, template: "{agenda}", emptyValue: "-" }
+              - header: Event
+                template: "{event}"
+              - header: Date / Time
+                template: "{start}"
+                emptyValue: "-"
+              - header: Category
+                template: "{category}"
+                emptyValue: "-"
+              - header: Agenda
+                template: "{agenda}"
+                emptyValue: "-"
             recordFields:
-              source: "civicclerk"
+              source: civicclerk
               title: "{event}"
               id: "{eventId}"
               startDateTime: "{start}"
@@ -284,33 +568,56 @@ routes:
         pagination:
           totalFromCollection: true
           omitFalseTruncated: true
-
 htmlRoutes:
   - id: civicclerk
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/civicclerk_html: a portal page with an <article>, a <table> or JSON-LD; the H1 is the title (a generic
-    # or negative H1 rejects) and the whole page is the Markdown body, which needs at least 15 words.
     dslV2:
       guard:
         rejectNegativeShell: true
-        requireAnyProbe: [ "<article", "<table", "ld+json", "ld&#x2b;json", "ld&#43;json" ]
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
-        requireVars: [ title, longBody ]
-      source: { kind: html }
+        requireAnyProbe:
+          - <article
+          - <table
+          - ld+json
+          - ld&#x2b;json
+          - ld&#43;json
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+        requireVars:
+          - title
+          - longBody
+        rejectWafProbe: true
+      source:
+        kind: html
       vars:
         title:
-          cssText: [ "h1" ]
+          cssText:
+            - h1
           steps:
-            - { op: regex, mode: replace, pattern: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', to: "" }
-            - { op: regex, mode: replace, pattern: '(?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$', to: "" }
-        body: { cssHtmlToMd: [ "body" ] }
+            - op: regex
+              mode: replace
+              pattern: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$
+              to: ""
+        body:
+          cssHtmlToMd:
+            - body
         longBody:
           template: "{body}"
-          steps: [ { op: regex, pattern: '\S+(?:\s+\S+){14}' } ]
+          steps:
+            - op: regex
+              pattern: \S+(?:\s+\S+){14}
       emit:
         titleTemplate: "{title}"
-        # `dom` keeps the H1 even when the page Markdown starts with the same heading (legacy wrote both).
         blockOrder: dom
         bodyVar: body

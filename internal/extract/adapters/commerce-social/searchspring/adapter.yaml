@@ -285,11 +285,10 @@ routes:
                 arrayPath: results
                 filter:
                   any:
-                    - field: name
-                      op: truthy
-                    - field: title
-                      op: truthy
-                    - field: sku
+                    - fields:
+                        - name
+                        - title
+                        - sku
                       op: truthy
             vars:
               rawLen:
@@ -305,11 +304,10 @@ routes:
                 arrayPath: hits
                 filter:
                   any:
-                    - field: name
-                      op: truthy
-                    - field: title
-                      op: truthy
-                    - field: sku
+                    - fields:
+                        - name
+                        - title
+                        - sku
                       op: truthy
             vars:
               rawLen:

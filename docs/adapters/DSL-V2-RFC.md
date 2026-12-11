@@ -548,6 +548,14 @@ vars:
 
 - **`source.html.tables.<name>.allTables` & `slidingPairs` (also on `source.json.htmlFragments[].tables.<name>`):** `allTables: true` scans up to `100` matching `<table>` elements in document order (bounded by `maxRows <= 500` total rows) instead of stopping after `doc.first(css)`, handling government and county-assessor pages that split key-value summaries across multiple layout/datalet tables; `slidingPairs: true` (valid only when `mode: "kv"`) inspects every adjacent `(col[i], col[i+1])` cell pair in each row instead of fixed even pairs `(col[0], col[1])`, `(col[2], col[3])`, tolerating leading or middle layout spacer cells (`<td>&nbsp;</td>`).
 
+#### 3.3.11 Singular typed record sub-objects, bracket-balanced JS arrays, array-descending `treeWalk` & scalar `splitSep` (batch 42)
+
+- **`recordTypes[*]` `type: object`:** coerces a JSON object (or the first kept object element of an array, or `.` on the active row/root scope) into a single sanitized `map[string]any` sub-object typed by `fields` (`1..32` sub-fields, nesting up to `MaxRecordObjectDepth = 2`, sharing `unwrapField`, `whenVar`, `itemVars`, `defaultEmpty`, `keepEmpty`, `unlessField`, `firstOnly`, and the `MaxRecordObjectCells` per-record budget with `type: objects`; `maxItems` and `sep` are rejected).
+- **`source.html.jsObjects.<name>.allowArray: true` (P26):** extends the linear quote/escape-aware balanced JS literal reader to accept either `{...}` (`map[string]any`) or `[...]` (`[]any`), selecting whichever delimiter opens first (or immediately after `=` / `:` when `assign: true`) and decoding under the same `maxBytes` (`<= 512 KiB`) and `maxDepth` (`<= 64`) bounds.
+- **`collections.*.treeWalk.walkArrays: true`:** when `walkObjectFields: true`, also descends into array-valued fields (and nested arrays or array-valued `rootPaths`) up to `maxDepth` and `maxNodes`, visiting object elements at `path[i]` (for Next.js / React Query / tRPC dehydrated query arrays).
+- **`collections.*.splitSep` (`1..16` bytes, requires `scalarRows: true`):** splits a string scalar at `arrayPath` / `arrayPaths` on `splitSep` into non-blank `{"_value": part}` rows (`<= MaxCollectionItems`) while leaving array values on the standard `scalarRows` path.
+- **`ConditionSpec.fields` (`1..16` non-empty dot-paths of `<= 256` bytes, mutually exclusive with `field` and `var`):** multi-field OR shorthand on condition leaves (`guard.rejectWhen`, `requireWhen`, `filter`, `preferWhere`, `stopWhere`, `variants[].when.condition`, `steps[].when`); holds when any listed field satisfies `op` / `fieldTypes` / `caseInsensitive` (before `not` negation).
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

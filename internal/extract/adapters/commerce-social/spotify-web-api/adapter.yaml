@@ -3,18 +3,17 @@
 id: spotify-web-api
 name: Spotify Web API & Open oEmbed
 category: commerce-social
-description: "Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public open.spotify.com oEmbed JSON and JSON-LD / OpenGraph / music:* HTML extraction."
+description: Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public open.spotify.com oEmbed JSON and JSON-LD / OpenGraph / music:* HTML extraction.
 domains:
   - api.spotify.com
   - open.spotify.com
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"
-  - "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
-  - "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk"
+  - https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk
+  - https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT
+  - https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk
 dsl: 2
-
 routes:
   - match:
       hosts:
@@ -27,62 +26,108 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    # DSL v2 batch 17: pure data, byte-identical to the retired legacy/spotify_api_json formatter (goldens in
-    # testdata/dslv2_migrations/spotify-web-api.golden.json). The guard mirrors the wave3 media JSON error check.
     dslV2:
       dsl: 2
-      source: { kind: json }
+      source:
+        kind: json
       guard:
-        requireVars: [ name, idStr, notMsgErrA, notMsgErrB ]
+        requireVars:
+          - name
+          - idStr
+          - notMsgErrA
+          - notMsgErrB
         rejectWhen:
-          - any:
-              - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - any:
-              - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - any:
-              - { field: error_code, op: gte, num: 400 }
-              - { field: statusCode, op: gte, num: 400 }
-              - { field: status_code, op: gte, num: 400 }
-              - { field: HTTP_status_code, op: gte, num: 400 }
-              - { field: status-code, op: gte, num: 400 }
-              - { field: status, op: gte, num: 400 }
-              - { field: code, op: gte, num: 400 }
-          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+          - fields:
+              - error
+              - errors
+              - error_message
+              - errorMessage
+              - error_description
+            fieldTypes:
+              - number
+            op: truthy
+          - field: fault
+            op: truthy
+            fieldTypes:
+              - number
           - all:
-              - { field: success, op: gte, num: 0 }
-              - { field: success, op: lte, num: 0 }
-          - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-          - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+              - field: success
+                op: gte
+                num: 0
+              - field: success
+                op: lte
+                num: 0
+          - field: status
+            op: equals
+            value: "false"
+            fieldTypes:
+              - bool
+          - field: status
+            op: matches
+            value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$
+            fieldTypes:
+              - string
           - any:
-              - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
-              - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+              - all:
+                  - field: status_code
+                    op: gte
+                    num: 6
+                  - field: status_code
+                    op: lt
+                    num: 8
+              - all:
+                  - field: status_code
+                    op: gte
+                    num: 34
+                  - field: status_code
+                    op: lt
+                    num: 35
+        rejectStrictJsonError: true
       vars:
-        # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
-        gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+        gMsg:
+          paths:
+            - message
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        gStatusMsg:
+          paths:
+            - status_message
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        gDetail:
+          paths:
+            - detail
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
+        gDesc:
+          paths:
+            - description
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 240
         notMsgErrA:
           literal: "-"
           steps:
@@ -90,22 +135,66 @@ routes:
               when:
                 not: true
                 all:
-                  - { field: ".", op: lenLte, num: 5 }
+                  - field: .
+                    op: lenLte
+                    num: 5
                   - any:
-                      - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                      - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                      - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                      - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                      - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                      - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                      - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                      - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
+                      - var: gMsg
+                        op: contains
+                        value: not found
+                        ignoreCase: true
+                      - var: gMsg
+                        op: contains
+                        value: unauthorized
+                        ignoreCase: true
+                      - var: gMsg
+                        op: contains
+                        value: invalid api key
+                        ignoreCase: true
+                      - var: gMsg
+                        op: contains
+                        value: authorization header
+                        ignoreCase: true
+                      - var: gMsg
+                        op: contains
+                        value: must authenticate
+                        ignoreCase: true
+                      - var: gMsg
+                        op: contains
+                        value: forbidden
+                        ignoreCase: true
+                      - var: gMsg
+                        op: contains
+                        value: does not exist
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: not found
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: unauthorized
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: invalid api key
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: authorization header
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: must authenticate
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: forbidden
+                        ignoreCase: true
+                      - var: gStatusMsg
+                        op: contains
+                        value: does not exist
+                        ignoreCase: true
               then: "1"
               else: ""
         notMsgErrB:
@@ -115,91 +204,362 @@ routes:
               when:
                 not: true
                 all:
-                  - { field: ".", op: lenLte, num: 5 }
+                  - field: .
+                    op: lenLte
+                    num: 5
                   - any:
-                      - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                      - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                      - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                      - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                      - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                      - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                      - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                      - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
+                      - var: gDetail
+                        op: contains
+                        value: not found
+                        ignoreCase: true
+                      - var: gDetail
+                        op: contains
+                        value: unauthorized
+                        ignoreCase: true
+                      - var: gDetail
+                        op: contains
+                        value: invalid api key
+                        ignoreCase: true
+                      - var: gDetail
+                        op: contains
+                        value: authorization header
+                        ignoreCase: true
+                      - var: gDetail
+                        op: contains
+                        value: must authenticate
+                        ignoreCase: true
+                      - var: gDetail
+                        op: contains
+                        value: forbidden
+                        ignoreCase: true
+                      - var: gDetail
+                        op: contains
+                        value: does not exist
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: not found
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: unauthorized
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: invalid api key
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: authorization header
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: must authenticate
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: forbidden
+                        ignoreCase: true
+                      - var: gDesc
+                        op: contains
+                        value: does not exist
+                        ignoreCase: true
               then: "1"
               else: ""
-        name: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-        idStr: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
-        spType: { paths: [ type ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
-        publisher: { paths: [ publisher ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 160 } ] }
-        relDate: { paths: [ release_date ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
-        totEps: { paths: [ total_episodes ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
-        totTracks: { paths: [ total_tracks ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
-        desc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 1800 } ] }
-        descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
-        albumName: { paths: [ album.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
-        showName: { paths: [ show.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
-        # Artists: string elements or objects' `name`, deduped, at most 8 kept.
-        artistsNL:
-          paths: [ artists ]
-          pathTypes: [ array ]
-          each: { coalesceVars: [ aStr, aObj ] }
-          eachVars:
-            aStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }
-            aObj: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
-          dedupe: {}
-          limit: 8
-          join: "\n"
-        artists: { coalesceVars: [ artistsNL ], steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
-        author: { coalesceVars: [ artists, publisher ] }
-        # Duration: duration_ms (number or "$1,234"-style string) > 0, whole seconds truncated, as M:SS.
-        durQ:
-          paths: [ duration_ms ]
-          pathTypes: [ string, number ]
+        name:
+          paths:
+            - name
+          pathTypes:
+            - string
+            - number
+            - bool
           format: raw_scalar
           steps:
-            - { op: trim }
-            - { op: regex, mode: replace, pattern: '^\$', to: "" }
-            - { op: trim }
-            - { op: regex, mode: replace, pattern: ',', to: "" }
-            - { op: math, fn: div, args: [ ".", "1000" ] }
-            - { op: when, when: { op: matches, value: '^[0-9]*[1-9][0-9]*(\.[0-9]*)?$|^[0-9]*\.[0-9]*[1-9]' }, else: "" }
-        # Whole seconds; values past 15 digits (beyond exact float64 integers) are omitted rather than wrapped.
-        durSec: { coalesceVars: [ durQ ], steps: [ { op: regex, mode: replace, pattern: '\..*$', to: "" }, { op: when, when: { op: matches, value: '^[0-9]{1,15}$' }, else: "" } ] }
-        durMin: { literal: "-", steps: [ { op: math, fn: div, args: [ "{durSec}", "60" ] }, { op: regex, mode: replace, pattern: '\..*$', to: "" } ] }
-        durMin60: { literal: "-", steps: [ { op: math, fn: mul, args: [ "{durMin}", "60" ] } ] }
-        durRem: { literal: "-", steps: [ { op: math, fn: sub, args: [ "{durSec}", "{durMin60}" ] }, { op: regex, mode: replace, pattern: '^([0-9])$', to: '0${1}' } ] }
-        duration: { template: "{durMin}:{durRem}", whenVars: [ durSec ] }
-        extUrl:
-          paths: [ external_urls.spotify ]
-          pathTypes: [ string, number, bool ]
+            - op: plainField
+              maxChars: 240
+        idStr:
+          paths:
+            - id
+          pathTypes:
+            - string
+            - number
+            - bool
           format: raw_scalar
-          steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+          steps:
+            - op: plainField
+              maxChars: 64
+        spType:
+          paths:
+            - type
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 32
+        publisher:
+          paths:
+            - publisher
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 160
+        relDate:
+          paths:
+            - release_date
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 32
+        totEps:
+          paths:
+            - total_episodes
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 16
+        totTracks:
+          paths:
+            - total_tracks
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 16
+        desc:
+          paths:
+            - description
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 1800
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 260
+        albumName:
+          paths:
+            - album.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 200
+        showName:
+          paths:
+            - show.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: plainField
+              maxChars: 200
+        artistsNL:
+          paths:
+            - artists
+          pathTypes:
+            - array
+          each:
+            coalesceVars:
+              - aStr
+              - aObj
+          eachVars:
+            aStr:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 100
+            aObj:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 100
+          dedupe: {}
+          limit: 8
+          join: |+
+            
+        artists:
+          coalesceVars:
+            - artistsNL
+          steps:
+            - op: regex
+              mode: replace
+              pattern: \n
+              to: ", "
+        author:
+          coalesceVars:
+            - artists
+            - publisher
+        durQ:
+          paths:
+            - duration_ms
+          pathTypes:
+            - string
+            - number
+          format: raw_scalar
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^\$
+              to: ""
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ","
+              to: ""
+            - op: math
+              fn: div
+              args:
+                - .
+                - "1000"
+            - op: when
+              when:
+                op: matches
+                value: ^[0-9]*[1-9][0-9]*(\.[0-9]*)?$|^[0-9]*\.[0-9]*[1-9]
+              else: ""
+        durSec:
+          coalesceVars:
+            - durQ
+          steps:
+            - op: regex
+              mode: replace
+              pattern: \..*$
+              to: ""
+            - op: when
+              when:
+                op: matches
+                value: ^[0-9]{1,15}$
+              else: ""
+        durMin:
+          literal: "-"
+          steps:
+            - op: math
+              fn: div
+              args:
+                - "{durSec}"
+                - "60"
+            - op: regex
+              mode: replace
+              pattern: \..*$
+              to: ""
+        durMin60:
+          literal: "-"
+          steps:
+            - op: math
+              fn: mul
+              args:
+                - "{durMin}"
+                - "60"
+        durRem:
+          literal: "-"
+          steps:
+            - op: math
+              fn: sub
+              args:
+                - "{durSec}"
+                - "{durMin60}"
+            - op: regex
+              mode: replace
+              pattern: ^([0-9])$
+              to: 0${1}
+        duration:
+          template: "{durMin}:{durRem}"
+          whenVars:
+            - durSec
+        extUrl:
+          paths:
+            - external_urls.spotify
+          pathTypes:
+            - string
+            - number
+            - bool
+          format: raw_scalar
+          steps:
+            - op: resolveUrl
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
       emit:
         titleTemplate: "{name}"
         descriptionVar: descMeta
         authorVar: author
         publishedTimeVar: relDate
         bullets:
-          - { label: Spotify ID, template: "{idStr}" }
-          - { label: Type, template: "{spType}", whenVar: spType }
-          - { label: Artists, template: "{artists}", whenVar: artists }
-          - { label: Publisher, template: "{publisher}", whenVar: publisher }
-          - { label: Album, template: "{albumName}", whenVar: albumName }
-          - { label: Show, template: "{showName}", whenVar: showName }
-          - { label: Release Date, template: "{relDate}", whenVar: relDate }
-          - { label: Duration, template: "{duration}", whenVar: duration }
-          - { label: Total Episodes, template: "{totEps}", whenVar: totEps }
-          - { label: Total Tracks, template: "{totTracks}", whenVar: totTracks }
-          - { label: Spotify URL, template: "{extUrl}", whenVar: extUrl }
+          - label: Spotify ID
+            template: "{idStr}"
+          - label: Type
+            template: "{spType}"
+            whenVar: spType
+          - label: Artists
+            template: "{artists}"
+            whenVar: artists
+          - label: Publisher
+            template: "{publisher}"
+            whenVar: publisher
+          - label: Album
+            template: "{albumName}"
+            whenVar: albumName
+          - label: Show
+            template: "{showName}"
+            whenVar: showName
+          - label: Release Date
+            template: "{relDate}"
+            whenVar: relDate
+          - label: Duration
+            template: "{duration}"
+            whenVar: duration
+          - label: Total Episodes
+            template: "{totEps}"
+            whenVar: totEps
+          - label: Total Tracks
+            template: "{totTracks}"
+            whenVar: totTracks
+          - label: Spotify URL
+            template: "{extUrl}"
+            whenVar: extUrl
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ extUrl ]
+          - heading: Description
+            textVar: desc
+            whenVar: desc
+        linksVars:
+          - extUrl
         recordFields:
           id: "{idStr}"
           title: "{name}"
@@ -208,8 +568,10 @@ routes:
           publisher: "{publisher}"
           url: "{extUrl}"
         recordTypes:
-          artists: { type: array, sep: "\n" }
-
+          artists:
+            type: array
+            sep: |+
+              
   - match:
       hosts:
         - open.spotify.com
@@ -222,23 +584,60 @@ routes:
       auth_mode: pub
       maxBytes: 524288
     dslV2:
-      guard: { rejectJsonError: true, requireVars: [ title ] }
-      source: { kind: json }
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - title
+      source:
+        kind: json
       vars:
-        title: { paths: [ title ], sliceMax: 240, trim: true }
-        provider: { paths: [ provider_name ], sliceMax: 64, trim: true, default: Spotify }
-        oType: { paths: [ type ], sliceMax: 32, trim: true }
-        iframeUrl: { paths: [ iframe_url ], steps: [ { op: resolveUrl } ] }
-        thumbUrl: { paths: [ thumbnail_url ], steps: [ { op: resolveUrl } ] }
+        title:
+          paths:
+            - title
+          sliceMax: 240
+          trim: true
+        provider:
+          paths:
+            - provider_name
+          sliceMax: 64
+          trim: true
+          default: Spotify
+        oType:
+          paths:
+            - type
+          sliceMax: 32
+          trim: true
+        iframeUrl:
+          paths:
+            - iframe_url
+          steps:
+            - op: resolveUrl
+        thumbUrl:
+          paths:
+            - thumbnail_url
+          steps:
+            - op: resolveUrl
       emit:
         titleTemplate: "{title}"
         bullets:
-          - { label: Provider, template: "{provider}" }
-          - { label: Type, template: "{oType}", whenVar: oType }
-          - { label: Embed URL, template: "{iframeUrl}", whenVar: iframeUrl }
-          - { label: Thumbnail, template: "{thumbUrl}", whenVar: thumbUrl }
-        linksVars: [ iframeUrl, thumbUrl ]
-        recordFields: { title: "{title}", provider: "{provider}", embedUrl: "{iframeUrl}" }
+          - label: Provider
+            template: "{provider}"
+          - label: Type
+            template: "{oType}"
+            whenVar: oType
+          - label: Embed URL
+            template: "{iframeUrl}"
+            whenVar: iframeUrl
+          - label: Thumbnail
+            template: "{thumbUrl}"
+            whenVar: thumbUrl
+        linksVars:
+          - iframeUrl
+          - thumbUrl
+        recordFields:
+          title: "{title}"
+          provider: "{provider}"
+          embedUrl: "{iframeUrl}"
 htmlRoutes:
   - id: spotify-web-api
     match:
@@ -246,4 +645,4 @@ htmlRoutes:
         - open.spotify.com
       exactSegments: false
     uses: legacy/spotify_html
-    justification: "Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration."
+    justification: Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration.

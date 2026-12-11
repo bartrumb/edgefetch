@@ -3,7 +3,7 @@
 id: vanilla-forums
 name: Vanilla Forums
 category: commerce-social
-description: "Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/discussions/{discussionID} JSON twins with HTML fallback."
+description: Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/discussions/{discussionID} JSON twins with HTML fallback.
 domains:
   - forum.onshape.com
   - forum.polkaudio.com
@@ -11,29 +11,40 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://forum.onshape.com/discussion/32195/new-feature-codes"
-  - "https://forum.onshape.com/api/v2/discussions/32195"
-  - "https://forum.polkaudio.com/api/v2/discussions/163343"
-
-# Was legacy/vanilla_forums across all three twin routes (DSL v2 batch 28).
+  - https://forum.onshape.com/discussion/32195/new-feature-codes
+  - https://forum.onshape.com/api/v2/discussions/32195
+  - https://forum.polkaudio.com/api/v2/discussions/163343
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-        - { field: meta.responseCode, op: gte, num: 400 }
+        - field: meta.responseCode
+          op: gte
+          num: 400
     vars:
-      slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+      slugTitle:
+        template: "{requestUrl}"
+        steps:
+          - op: urlSlugTitle
   variants:
-    # 1. Discussion list (`discussions[]`, `data[]`, or root JSON array `[...]`)
     - when:
         condition:
           any:
-            - { field: ".", fieldTypes: [ array ], op: lenGte, num: 1 }
-            - { field: discussions, fieldTypes: [ array ], op: truthy }
-            - { field: data, fieldTypes: [ array ], op: truthy }
+            - field: .
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
+            - fields:
+                - discussions
+                - data
+              fieldTypes:
+                - array
+              op: truthy
       extract:
         source:
           kind: json
@@ -41,27 +52,60 @@ dslV2:
             wrapRootArrayAs: _rootItems
         collections:
           rows:
-            arrayPaths: [ discussions, data, _rootItems ]
+            arrayPaths:
+              - discussions
+              - data
+              - _rootItems
             filter:
               all:
                 - not: true
                   any:
-                    - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-                    - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                    - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-                    - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                    - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                    - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                    - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                    - { field: status, op: gte, num: 400 }
-                    - { field: statusCode, op: gte, num: 400 }
-                    - { field: status_code, op: gte, num: 400 }
-                    - { field: code, op: gte, num: 400 }
-                    - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+                    - fields:
+                        - error
+                        - errors
+                        - errorMessage
+                        - error_message
+                      fieldTypes:
+                        - string
+                        - bool
+                      op: truthy
+                    - fields:
+                        - error
+                        - errors
+                      fieldTypes:
+                        - array
+                        - object
+                      num: 1
+                      op: lenGte
+                    - field: errorCode
+                      op: truthy
+                      fieldTypes:
+                        - string
+                        - bool
+                        - number
+                    - fields:
+                        - status
+                        - statusCode
+                        - status_code
+                        - code
+                      num: 400
+                      op: gte
+                    - field: success
+                      op: equals
+                      value: "false"
+                      fieldTypes:
+                        - bool
         vars:
-          listTitleSlug: { template: "{slugTitle} — Discussions", whenVars: [ slugTitle ] }
-          listTitleDef: { literal: "Vanilla Forums Discussions" }
-          listTitle: { coalesceVars: [ listTitleSlug, listTitleDef ] }
+          listTitleSlug:
+            template: "{slugTitle} — Discussions"
+            whenVars:
+              - slugTitle
+          listTitleDef:
+            literal: Vanilla Forums Discussions
+          listTitle:
+            coalesceVars:
+              - listTitleSlug
+              - listTitleDef
         emit:
           titleTemplate: "{listTitle}"
           sections:
@@ -71,96 +115,174 @@ dslV2:
               requireItemVar: rowOk
               failIfEmptyRows: true
               itemVars:
-                dId: { paths: [ discussionID ], steps: [ { op: plainField, maxChars: 40 } ] }
-                dName: { paths: [ name ], steps: [ { op: plainField, maxChars: 240 } ] }
-                rowOk: { template: "1", whenVars: [ dId, dName ] }
+                dId:
+                  paths:
+                    - discussionID
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                dName:
+                  paths:
+                    - name
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - dId
+                    - dName
                 dAuthor:
-                  paths: [ insertUser.name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 100 } ]
+                  paths:
+                    - insertUser.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 100
                 dDate1:
-                  paths: [ dateInserted ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim } ]
+                  paths:
+                    - dateInserted
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
                 dDate2:
-                  paths: [ dateUpdated ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim } ]
+                  paths:
+                    - dateUpdated
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
                 dDateRaw:
-                  coalesceVars: [ dDate1, dDate2 ]
-                  steps: [ { op: plainField, maxChars: 96 } ]
+                  coalesceVars:
+                    - dDate1
+                    - dDate2
+                  steps:
+                    - op: plainField
+                      maxChars: 96
                 dDateIso:
-                  coalesceVars: [ dDateRaw ]
+                  coalesceVars:
+                    - dDateRaw
                   steps:
-                    - { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } }
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                        onInvalid: empty
                 dDateHc:
-                  coalesceVars: [ dDateRaw ]
+                  coalesceVars:
+                    - dDateRaw
                   steps:
-                    - { op: regex, mode: replace, pattern: '(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*', to: '' }
-                    - { op: regex, mode: replace, pattern: '(?i)\s+at\s+', to: ' ' }
-                    - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-                    - { op: trim }
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*
+                      to: ""
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)\s+at\s+
+                      to: " "
+                    - op: regex
+                      mode: replace
+                      pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+                      to: ""
+                    - op: trim
                     - op: formatDate
                       date:
                         inputLayouts:
-                          - "Mon, 2 Jan, 2006 3:04 PM"
-                          - "Mon, 2 Jan, 2006 3:04 pm"
-                          - "Mon, 2 Jan 2006 3:04 PM"
-                          - "2 Jan, 2006 3:04 PM"
-                          - "01/02/2006 3:04 pm"
-                          - "1/2/2006 3:04 pm"
-                          - "01/02/2006 3:04 PM"
-                          - "1/2/2006 3:04 PM"
+                          - Mon, 2 Jan, 2006 3:04 PM
+                          - Mon, 2 Jan, 2006 3:04 pm
+                          - Mon, 2 Jan 2006 3:04 PM
+                          - 2 Jan, 2006 3:04 PM
+                          - 01/02/2006 3:04 pm
+                          - 1/2/2006 3:04 pm
+                          - 01/02/2006 3:04 PM
+                          - 1/2/2006 3:04 PM
                         output: rfc3339
                         onInvalid: empty
                 dDateHcDay:
-                  coalesceVars: [ dDateRaw ]
+                  coalesceVars:
+                    - dDateRaw
                   steps:
-                    - { op: regex, mode: replace, pattern: '(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*', to: '' }
-                    - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-                    - { op: trim }
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*
+                      to: ""
+                    - op: regex
+                      mode: replace
+                      pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+                      to: ""
+                    - op: trim
                     - op: formatDate
                       date:
                         inputLayouts:
-                          - "Jan 2, 2006"
-                          - "January 2, 2006"
-                          - "01/02/2006"
-                          - "1/2/2006"
-                        output: "2006-01-02"
+                          - Jan 2, 2006
+                          - January 2, 2006
+                          - 01/02/2006
+                          - 1/2/2006
+                        output: 2006-01-02
                         onInvalid: empty
                 dDateOrd:
-                  coalesceVars: [ dDateRaw ]
+                  coalesceVars:
+                    - dDateRaw
                   steps:
-                    - { op: regex, mode: replace, pattern: '(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+', to: '${1} ' }
-                    - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-                    - { op: trim }
+                    - op: regex
+                      mode: replace
+                      pattern: (?i)\b(\d{1,2})(?:st|nd|rd|th)\s+
+                      to: "${1} "
+                    - op: regex
+                      mode: replace
+                      pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+                      to: ""
+                    - op: trim
                     - op: formatDate
                       date:
                         inputLayouts:
-                          - "2 January 2006, 15:04"
-                          - "2 January 2006, 3:04 PM"
-                          - "2 Jan 2006, 15:04"
-                          - "01-02-2006, 03:04 PM"
-                          - "1-2-2006, 3:04 PM"
-                          - "Mon Jan 2, 2006 3:04 pm"
-                          - "Mon Jan 02, 2006 3:04 pm"
-                          - "Mon Jan 2, 2006 3:04 PM"
-                          - "Jan 2, 2006 3:04 pm"
-                          - "Jan 2, 2006 3:04 PM"
+                          - 2 January 2006, 15:04
+                          - 2 January 2006, 3:04 PM
+                          - 2 Jan 2006, 15:04
+                          - 01-02-2006, 03:04 PM
+                          - 1-2-2006, 3:04 PM
+                          - Mon Jan 2, 2006 3:04 pm
+                          - Mon Jan 02, 2006 3:04 pm
+                          - Mon Jan 2, 2006 3:04 PM
+                          - Jan 2, 2006 3:04 pm
+                          - Jan 2, 2006 3:04 PM
                         output: rfc3339
                         onInvalid: empty
-                dPub: { coalesceVars: [ dDateIso, dDateHc, dDateHcDay, dDateOrd ] }
+                dPub:
+                  coalesceVars:
+                    - dDateIso
+                    - dDateHc
+                    - dDateHcDay
+                    - dDateOrd
                 dCnt:
-                  paths: [ countComments ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - countComments
+                  pathTypes:
+                    - number
+                    - string
                   steps:
-                    - { op: when, when: { op: gte, num: 0 } }
-                    - { op: toInt, mode: truncate }
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                    - op: toInt
+                      mode: truncate
               columns:
-                - { header: Discussion, template: "{dName}" }
-                - { header: Author, template: "{dAuthor}" }
-                - { header: Replies, template: "{dCnt}" }
-                - { header: Published, template: "{dPub}" }
+                - header: Discussion
+                  template: "{dName}"
+                - header: Author
+                  template: "{dAuthor}"
+                - header: Replies
+                  template: "{dCnt}"
+                - header: Published
+                  template: "{dPub}"
               recordFields:
                 id: "{dId}"
                 title: "{dName}"
@@ -168,223 +290,484 @@ dslV2:
                 publishedAt: "{dPub}"
                 commentsCount: "{dCnt}"
               recordTypes:
-                commentsCount: { type: int }
+                commentsCount:
+                  type: int
           pagination:
             totalFromCollection: true
             cursorMode: offset
-
-  # 2. Single discussion object (inherits defaults.guard.rejectWhen; discussionID <= 0 is rejected via idStr).
   fallback:
     guard:
-      requireVars: [ idStr, docTitle, hasTitleOrRawBody ]
+      requireVars:
+        - idStr
+        - docTitle
+        - hasTitleOrRawBody
     vars:
       idStr:
-        paths: [ discussionID ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - discussionID
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { not: true, op: lte, num: 0 } }
-          - { op: plainField, maxChars: 40 }
-      rawTitle: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
-      rawBodyTrim: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      hasTitleOrRawBody: { coalesceVars: [ rawTitle, rawBodyTrim ] }
-      docTitleCand: { coalesceVars: [ rawTitle, slugTitle ] }
+          - op: when
+            when:
+              not: true
+              op: lte
+              num: 0
+          - op: plainField
+            maxChars: 40
+      rawTitle:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 280
+      rawBodyTrim:
+        paths:
+          - body
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      hasTitleOrRawBody:
+        coalesceVars:
+          - rawTitle
+          - rawBodyTrim
+      docTitleCand:
+        coalesceVars:
+          - rawTitle
+          - slugTitle
       docTitle:
-        coalesceVars: [ docTitleCand ]
+        coalesceVars:
+          - docTitleCand
         steps:
           - op: when
             when:
               not: true
               any:
-                - { op: matches, value: '(?i)^(?:forum \| information|information|vbulletin message)$' }
-                - { op: matches, value: '(?i)(?:sorry, we could not find that|error - | \| information$|oops! page not found|attention required|just a moment|doesn''t exist \(404\)|doesnt exist \(404\)|4o\.?4!|welcome back!)' }
-                - { op: matches, value: '(?i)(?:scheduled maintenance|under maintenance|temporarily unavailable|down for maintenance)' }
-      iuName0: { paths: [ insertUser.name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      iuLabel0: { paths: [ insertUser.label ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      iuPrimary: { coalesceVars: [ iuName0, iuLabel0 ], steps: [ { op: plainField, maxChars: 120 } ] }
-      iuFallback: { paths: [ insertUserName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-      author: { coalesceVars: [ iuPrimary, iuFallback ] }
-      pubRaw1: { paths: [ dateInserted ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      pubRaw2: { paths: [ dateUpdated ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      pubRaw: { coalesceVars: [ pubRaw1, pubRaw2 ], steps: [ { op: plainField, maxChars: 96 } ] }
-      pubIso: { coalesceVars: [ pubRaw ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
-      pubHc:
-        coalesceVars: [ pubRaw ]
+                - op: matches
+                  value: (?i)^(?:forum \| information|information|vbulletin message)$
+                - op: matches
+                  value: (?i)(?:sorry, we could not find that|error - | \| information$|oops! page not found|attention required|just a moment|doesn't exist \(404\)|doesnt exist \(404\)|4o\.?4!|welcome back!)
+                - op: matches
+                  value: (?i)(?:scheduled maintenance|under maintenance|temporarily unavailable|down for maintenance)
+      iuName0:
+        paths:
+          - insertUser.name
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: regex, mode: replace, pattern: '(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*', to: '' }
-          - { op: regex, mode: replace, pattern: '(?i)\s+at\s+', to: ' ' }
-          - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-          - { op: trim }
+          - op: trim
+      iuLabel0:
+        paths:
+          - insertUser.label
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      iuPrimary:
+        coalesceVars:
+          - iuName0
+          - iuLabel0
+        steps:
+          - op: plainField
+            maxChars: 120
+      iuFallback:
+        paths:
+          - insertUserName
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 120
+      author:
+        coalesceVars:
+          - iuPrimary
+          - iuFallback
+      pubRaw1:
+        paths:
+          - dateInserted
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      pubRaw2:
+        paths:
+          - dateUpdated
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      pubRaw:
+        coalesceVars:
+          - pubRaw1
+          - pubRaw2
+        steps:
+          - op: plainField
+            maxChars: 96
+      pubIso:
+        coalesceVars:
+          - pubRaw
+        steps:
+          - op: formatDate
+            date:
+              output: isoPassThrough
+              onInvalid: empty
+      pubHc:
+        coalesceVars:
+          - pubRaw
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: (?i)\s+at\s+
+            to: " "
+          - op: regex
+            mode: replace
+            pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+            to: ""
+          - op: trim
           - op: formatDate
             date:
               inputLayouts:
-                - "Mon, 2 Jan, 2006 3:04 PM"
-                - "Mon, 2 Jan, 2006 3:04 pm"
-                - "Mon, 2 Jan 2006 3:04 PM"
-                - "2 Jan, 2006 3:04 PM"
-                - "01/02/2006 3:04 pm"
-                - "1/2/2006 3:04 pm"
-                - "01/02/2006 3:04 PM"
-                - "1/2/2006 3:04 PM"
+                - Mon, 2 Jan, 2006 3:04 PM
+                - Mon, 2 Jan, 2006 3:04 pm
+                - Mon, 2 Jan 2006 3:04 PM
+                - 2 Jan, 2006 3:04 PM
+                - 01/02/2006 3:04 pm
+                - 1/2/2006 3:04 pm
+                - 01/02/2006 3:04 PM
+                - 1/2/2006 3:04 PM
               output: rfc3339
               onInvalid: empty
       pubHcDay:
-        coalesceVars: [ pubRaw ]
+        coalesceVars:
+          - pubRaw
         steps:
-          - { op: regex, mode: replace, pattern: '(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*', to: '' }
-          - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-          - { op: trim }
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+            to: ""
+          - op: trim
           - op: formatDate
             date:
               inputLayouts:
-                - "Jan 2, 2006"
-                - "January 2, 2006"
-                - "01/02/2006"
-                - "1/2/2006"
-              output: "2006-01-02"
+                - Jan 2, 2006
+                - January 2, 2006
+                - 01/02/2006
+                - 1/2/2006
+              output: 2006-01-02
               onInvalid: empty
       pubOrd:
-        coalesceVars: [ pubRaw ]
+        coalesceVars:
+          - pubRaw
         steps:
-          - { op: regex, mode: replace, pattern: '(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+', to: '${1} ' }
-          - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-          - { op: trim }
+          - op: regex
+            mode: replace
+            pattern: (?i)\b(\d{1,2})(?:st|nd|rd|th)\s+
+            to: "${1} "
+          - op: regex
+            mode: replace
+            pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+            to: ""
+          - op: trim
           - op: formatDate
             date:
               inputLayouts:
-                - "2 January 2006, 15:04"
-                - "2 January 2006, 3:04 PM"
-                - "2 Jan 2006, 15:04"
-                - "01-02-2006, 03:04 PM"
-                - "1-2-2006, 3:04 PM"
-                - "Mon Jan 2, 2006 3:04 pm"
-                - "Mon Jan 02, 2006 3:04 pm"
-                - "Mon Jan 2, 2006 3:04 PM"
-                - "Jan 2, 2006 3:04 pm"
-                - "Jan 2, 2006 3:04 PM"
+                - 2 January 2006, 15:04
+                - 2 January 2006, 3:04 PM
+                - 2 Jan 2006, 15:04
+                - 01-02-2006, 03:04 PM
+                - 1-2-2006, 3:04 PM
+                - Mon Jan 2, 2006 3:04 pm
+                - Mon Jan 02, 2006 3:04 pm
+                - Mon Jan 2, 2006 3:04 PM
+                - Jan 2, 2006 3:04 pm
+                - Jan 2, 2006 3:04 PM
               output: rfc3339
               onInvalid: empty
-      published: { coalesceVars: [ pubIso, pubHc, pubHcDay, pubOrd ] }
-      updRaw: { paths: [ dateUpdated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
-      updIso: { coalesceVars: [ updRaw ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
-      updHc:
-        coalesceVars: [ updRaw ]
+      published:
+        coalesceVars:
+          - pubIso
+          - pubHc
+          - pubHcDay
+          - pubOrd
+      updRaw:
+        paths:
+          - dateUpdated
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: regex, mode: replace, pattern: '(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*', to: '' }
-          - { op: regex, mode: replace, pattern: '(?i)\s+at\s+', to: ' ' }
-          - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-          - { op: trim }
+          - op: plainField
+            maxChars: 96
+      updIso:
+        coalesceVars:
+          - updRaw
+        steps:
+          - op: formatDate
+            date:
+              output: isoPassThrough
+              onInvalid: empty
+      updHc:
+        coalesceVars:
+          - updRaw
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: (?i)\s+at\s+
+            to: " "
+          - op: regex
+            mode: replace
+            pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+            to: ""
+          - op: trim
           - op: formatDate
             date:
               inputLayouts:
-                - "Mon, 2 Jan, 2006 3:04 PM"
-                - "Mon, 2 Jan, 2006 3:04 pm"
-                - "Mon, 2 Jan 2006 3:04 PM"
-                - "2 Jan, 2006 3:04 PM"
-                - "01/02/2006 3:04 pm"
-                - "1/2/2006 3:04 pm"
-                - "01/02/2006 3:04 PM"
-                - "1/2/2006 3:04 PM"
+                - Mon, 2 Jan, 2006 3:04 PM
+                - Mon, 2 Jan, 2006 3:04 pm
+                - Mon, 2 Jan 2006 3:04 PM
+                - 2 Jan, 2006 3:04 PM
+                - 01/02/2006 3:04 pm
+                - 1/2/2006 3:04 pm
+                - 01/02/2006 3:04 PM
+                - 1/2/2006 3:04 PM
               output: rfc3339
               onInvalid: empty
       updHcDay:
-        coalesceVars: [ updRaw ]
+        coalesceVars:
+          - updRaw
         steps:
-          - { op: regex, mode: replace, pattern: '(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*', to: '' }
-          - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-          - { op: trim }
+          - op: regex
+            mode: replace
+            pattern: (?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+            to: ""
+          - op: trim
           - op: formatDate
             date:
               inputLayouts:
-                - "Jan 2, 2006"
-                - "January 2, 2006"
-                - "01/02/2006"
-                - "1/2/2006"
-              output: "2006-01-02"
+                - Jan 2, 2006
+                - January 2, 2006
+                - 01/02/2006
+                - 1/2/2006
+              output: 2006-01-02
               onInvalid: empty
       updOrd:
-        coalesceVars: [ updRaw ]
+        coalesceVars:
+          - updRaw
         steps:
-          - { op: regex, mode: replace, pattern: '(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+', to: '${1} ' }
-          - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
-          - { op: trim }
+          - op: regex
+            mode: replace
+            pattern: (?i)\b(\d{1,2})(?:st|nd|rd|th)\s+
+            to: "${1} "
+          - op: regex
+            mode: replace
+            pattern: \s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$
+            to: ""
+          - op: trim
           - op: formatDate
             date:
               inputLayouts:
-                - "2 January 2006, 15:04"
-                - "2 January 2006, 3:04 PM"
-                - "2 Jan 2006, 15:04"
-                - "01-02-2006, 03:04 PM"
-                - "1-2-2006, 3:04 PM"
-                - "Mon Jan 2, 2006 3:04 pm"
-                - "Mon Jan 02, 2006 3:04 pm"
-                - "Mon Jan 2, 2006 3:04 PM"
-                - "Jan 2, 2006 3:04 pm"
-                - "Jan 2, 2006 3:04 PM"
+                - 2 January 2006, 15:04
+                - 2 January 2006, 3:04 PM
+                - 2 Jan 2006, 15:04
+                - 01-02-2006, 03:04 PM
+                - 1-2-2006, 3:04 PM
+                - Mon Jan 2, 2006 3:04 pm
+                - Mon Jan 02, 2006 3:04 pm
+                - Mon Jan 2, 2006 3:04 PM
+                - Jan 2, 2006 3:04 pm
+                - Jan 2, 2006 3:04 PM
               output: rfc3339
               onInvalid: empty
-      updatedAll: { coalesceVars: [ updIso, updHc, updHcDay, updOrd ] }
+      updatedAll:
+        coalesceVars:
+          - updIso
+          - updHc
+          - updHcDay
+          - updOrd
       updatedDiff:
-        coalesceVars: [ updatedAll ]
+        coalesceVars:
+          - updatedAll
         steps:
-          - { op: when, when: { op: notEquals, valueVar: published } }
-      catName: { paths: [ category.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-      discType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          - op: when
+            when:
+              op: notEquals
+              valueVar: published
+      catName:
+        paths:
+          - category.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 120
+      discType:
+        paths:
+          - type
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
       commentsCnt:
-        paths: [ countComments ]
-        pathTypes: [ number, string ]
+        paths:
+          - countComments
+        pathTypes:
+          - number
+          - string
         steps:
-          - { op: when, when: { op: gte, num: 0 } }
-          - { op: toInt, mode: truncate }
+          - op: when
+            when:
+              op: gte
+              num: 0
+          - op: toInt
+            mode: truncate
       viewsCnt:
-        paths: [ countViews ]
-        pathTypes: [ number, string ]
+        paths:
+          - countViews
+        pathTypes:
+          - number
+          - string
         steps:
-          - { op: when, when: { op: gte, num: 0 } }
-          - { op: toInt, mode: truncate }
+          - op: when
+            when:
+              op: gte
+              num: 0
+          - op: toInt
+            mode: truncate
       fmtLower:
-        paths: [ format ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - format
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: trim }
-          - { op: case, case: lower }
+          - op: trim
+          - op: case
+            case: lower
       isPlainFmt:
-        coalesceVars: [ fmtLower ]
+        coalesceVars:
+          - fmtLower
         steps:
-          - { op: when, when: { op: in, values: [ markdown, text ] }, then: "1", else: "" }
+          - op: when
+            when:
+              op: in
+              values:
+                - markdown
+                - text
+            then: "1"
+            else: ""
       bodyPlain:
-        paths: [ body ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - body
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { var: isPlainFmt, op: exists } }
-          - { op: plainField, maxChars: 12000 }
+          - op: when
+            when:
+              var: isPlainFmt
+              op: exists
+          - op: plainField
+            maxChars: 12000
         markdownFormatted: true
       bodyHtml:
-        paths: [ body ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - body
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { var: isPlainFmt, not: true, op: exists } }
-          - { op: htmlToMd }
+          - op: when
+            when:
+              var: isPlainFmt
+              not: true
+              op: exists
+          - op: htmlToMd
         collectLinks: true
         markdownFormatted: true
       bodyMd:
-        coalesceVars: [ bodyPlain, bodyHtml ]
+        coalesceVars:
+          - bodyPlain
+          - bodyHtml
         markdownFormatted: true
       excerpt:
-        coalesceVars: [ bodyMd ]
-        steps: [ { op: plainField, maxChars: 300 } ]
+        coalesceVars:
+          - bodyMd
+        steps:
+          - op: plainField
+            maxChars: 300
     emit:
       titleTemplate: "{docTitle}"
       authorVar: author
       publishedTimeVar: published
       bullets:
-        - { label: Discussion ID, template: "{idStr}", whenVar: idStr }
-        - { label: Author, template: "{author}", whenVar: author }
-        - { label: Published, template: "{published}", whenVar: published }
-        - { label: Updated, template: "{updatedDiff}", whenVar: updatedDiff }
-        - { label: Category, template: "{catName}", whenVar: catName }
-        - { label: Type, template: "{discType}", whenVar: discType }
-        - { label: Comments, template: "{commentsCnt}", whenVar: commentsCnt }
-        - { label: Views, template: "{viewsCnt}", whenVar: viewsCnt }
+        - label: Discussion ID
+          template: "{idStr}"
+          whenVar: idStr
+        - label: Author
+          template: "{author}"
+          whenVar: author
+        - label: Published
+          template: "{published}"
+          whenVar: published
+        - label: Updated
+          template: "{updatedDiff}"
+          whenVar: updatedDiff
+        - label: Category
+          template: "{catName}"
+          whenVar: catName
+        - label: Type
+          template: "{discType}"
+          whenVar: discType
+        - label: Comments
+          template: "{commentsCnt}"
+          whenVar: commentsCnt
+        - label: Views
+          template: "{viewsCnt}"
+          whenVar: viewsCnt
       bodyVar: bodyMd
       recordFields:
         id: "{idStr}"
@@ -394,8 +777,8 @@ dslV2:
         commentsCount: "{commentsCnt}"
         excerpt: "{excerpt}"
       recordTypes:
-        commentsCount: { type: int }
-
+        commentsCount:
+          type: int
 routes:
   - match:
       exactSegments: false
@@ -410,10 +793,9 @@ routes:
           optional: true
           greedy: true
     twin:
-      fetchUrl: "https://{host}/api/v2/discussions/{discussionID}"
+      fetchUrl: https://{host}/api/v2/discussions/{discussionID}
       kind: json
       accept: application/json
-
   - match:
       exactSegments: true
       pathSegments:
@@ -424,7 +806,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
   - match:
       exactSegments: true
       pathSegments:
@@ -439,10 +820,9 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: vanilla-forums
     match:
       exactSegments: false
     uses: legacy/vanilla_forums_html
-    justification: "Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing."
+    justification: Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing.

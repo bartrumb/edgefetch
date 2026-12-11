@@ -36,24 +36,17 @@ routes:
         guard:
           rejectJsonError: true
           rejectWhen:
-            - field: quandl_error
-              op: lenGte
-              num: 0
+            - fields:
+                - quandl_error
+                - Error Message
               fieldTypes:
                 - string
                 - number
                 - bool
                 - array
                 - object
-            - field: Error Message
-              op: lenGte
               num: 0
-              fieldTypes:
-                - string
-                - number
-                - bool
-                - array
-                - object
+              op: lenGte
             - field: error
               op: matches
               value: \S
@@ -108,21 +101,10 @@ routes:
                   op: lenLte
                   num: 4
                 - any:
-                    - field: message
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: (?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)
-                    - field: Message
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: (?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)
-                    - field: detail
+                    - fields:
+                        - message
+                        - Message
+                        - detail
                       fieldTypes:
                         - string
                         - number
@@ -137,16 +119,13 @@ routes:
         - when:
             condition:
               any:
-                - field: dataset
-                  op: lenGte
-                  num: 0
+                - fields:
+                    - dataset
+                    - dataset_data
                   fieldTypes:
                     - object
-                - field: dataset_data
-                  op: lenGte
                   num: 0
-                  fieldTypes:
-                    - object
+                  op: lenGte
           extract:
             source:
               kind: json

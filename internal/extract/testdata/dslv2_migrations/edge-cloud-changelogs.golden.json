@@ -84,6 +84,48 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "D1 Global Read Replication GA",
+      "description": "Cloudflare D1 global read replication is now generally available across all regions.",
+      "publishedTime": "2026-02-15",
+      "markdown": "# D1 Global Read Replication GA\n\n- **Published**: 2026-02-15\n- **URL**: https://developers.cloudflare.com/changelog/2026-02-15-d1-read-replication/\n\nD1 Global Read Replication GA February 15, 2026 Cloudflare D1 global read replication is now generally available across all Workers plans with sub-10ms read latency using Sessions API consistency tokens.",
+      "records": [
+        {
+          "publishedAt": "2026-02-15",
+          "source": "edge-cloud-changelogs",
+          "title": "D1 Global Read Replication GA",
+          "url": "https://developers.cloudflare.com/changelog/2026-02-15-d1-read-replication/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "netlify-changelog-upgrade.json",
     "case": "positive",
     "ok": true,

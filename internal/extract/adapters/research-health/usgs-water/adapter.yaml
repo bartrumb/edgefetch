@@ -11,82 +11,159 @@ auth_mode: pub
 exampleUrls:
   - https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json
   - https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json
-
-# P35 shared NWIS WaterML JSON spec inherited by the waterservices.usgs.gov/nwis/ and waterdata.usgs.gov
-# monitoring-location routes. The OGC API route defines its own 3-shape spec below; RDB stays on legacy/usgs_water_rdb.
 dsl: 2
 dslV2:
-  source: { kind: json }
-  guard: { rejectJsonError: true, rejectIfFieldTruthy: WebServiceError }
+  source:
+    kind: json
+  guard:
+    rejectJsonError: true
+    rejectIfFieldTruthy: WebServiceError
   collections:
     rows:
       arrayPath: value.timeSeries
       filter:
         any:
-          - { field: "sourceInfo.siteCode[0].value", op: truthy }
-          - { field: "variable.variableCode[0].value", op: truthy }
-          - { field: "values[0].value[-1].value", op: gt, num: -999990 }
+          - fields:
+              - sourceInfo.siteCode[0].value
+              - variable.variableCode[0].value
+            op: truthy
+          - field: values[0].value[-1].value
+            op: gt
+            num: -999990
     named:
       arrayPath: value.timeSeries
-      filter: { any: [ { field: sourceInfo.siteName, op: truthy } ] }
+      filter:
+        any:
+          - field: sourceInfo.siteName
+            op: truthy
   vars:
-    seriesTotal: { lenOf: value.timeSeries }
-    rowCount: { steps: [ { op: count, path: rows } ] }
-    shown: { steps: [ { op: math, fn: min, args: [ "{rowCount}", "25" ] } ] }
-    siteName: { paths: [ "named[0].sourceInfo.siteName" ], steps: [ { op: stripTags } ], sliceMax: 200 }
-    siteCode: { paths: [ "named[0].sourceInfo.siteCode[0].value" ], sliceMax: 32 }
+    seriesTotal:
+      lenOf: value.timeSeries
+    rowCount:
+      steps:
+        - op: count
+          path: rows
+    shown:
+      steps:
+        - op: math
+          fn: min
+          args:
+            - "{rowCount}"
+            - "25"
+    siteName:
+      paths:
+        - named[0].sourceInfo.siteName
+      steps:
+        - op: stripTags
+      sliceMax: 200
+    siteCode:
+      paths:
+        - named[0].sourceInfo.siteCode[0].value
+      sliceMax: 32
   emit:
     titleTemplate: "{siteName} (USGS {siteCode})"
     titleWhenVar: siteCode
     titleFallbackTemplate: "{siteName}"
     bullets:
-      - { label: Time Series, template: "{shown} of {seriesTotal}" }
+      - label: Time Series
+        template: "{shown} of {seriesTotal}"
     sections:
       - heading: Latest Readings
         arrayPath: rows
         limit: 25
         failIfEmptyRows: true
         itemVars:
-          siteName: { paths: [ sourceInfo.siteName ], steps: [ { op: stripTags } ], sliceMax: 200 }
-          siteCode: { paths: [ "sourceInfo.siteCode[0].value" ], sliceMax: 32 }
-          varCode: { paths: [ "variable.variableCode[0].value" ], sliceMax: 32 }
-          varName: { paths: [ variable.variableName ], steps: [ { op: stripTags } ], sliceMax: 160 }
-          param: { coalesceVars: [ varCode, varName ] }
-          unit: { paths: [ variable.unit.unitCode ], steps: [ { op: stripTags } ], sliceMax: 32 }
-          # P5: `[-1]` is the most recent reading in the series; USGS marks missing values with -999999.
-          value:
-            paths: [ "values[0].value[-1].value" ]
-            steps: [ { op: when, when: { op: gt, num: -999990 }, else: "" } ]
+          siteName:
+            paths:
+              - sourceInfo.siteName
+            steps:
+              - op: stripTags
+            sliceMax: 200
+          siteCode:
+            paths:
+              - sourceInfo.siteCode[0].value
             sliceMax: 32
-          observed: { paths: [ "values[0].value[-1].dateTime" ], sliceMax: 64 }
+          varCode:
+            paths:
+              - variable.variableCode[0].value
+            sliceMax: 32
+          varName:
+            paths:
+              - variable.variableName
+            steps:
+              - op: stripTags
+            sliceMax: 160
+          param:
+            coalesceVars:
+              - varCode
+              - varName
+          unit:
+            paths:
+              - variable.unit.unitCode
+            steps:
+              - op: stripTags
+            sliceMax: 32
+          value:
+            paths:
+              - values[0].value[-1].value
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: -999990
+                else: ""
+            sliceMax: 32
+          observed:
+            paths:
+              - values[0].value[-1].dateTime
+            sliceMax: 64
           lat:
-            paths: [ sourceInfo.geoLocation.geogLocation.latitude ]
+            paths:
+              - sourceInfo.geoLocation.geogLocation.latitude
             steps:
               - op: when
                 when:
                   all:
-                    - { op: gte, num: -90 }
-                    - { op: lte, num: 90 }
-                    - { field: sourceInfo.geoLocation.geogLocation.longitude, op: gte, num: -180 }
-                    - { field: sourceInfo.geoLocation.geogLocation.longitude, op: lte, num: 180 }
+                    - op: gte
+                      num: -90
+                    - op: lte
+                      num: 90
+                    - field: sourceInfo.geoLocation.geogLocation.longitude
+                      op: gte
+                      num: -180
+                    - field: sourceInfo.geoLocation.geogLocation.longitude
+                      op: lte
+                      num: 180
                 else: ""
           lon:
-            paths: [ sourceInfo.geoLocation.geogLocation.longitude ]
+            paths:
+              - sourceInfo.geoLocation.geogLocation.longitude
             steps:
               - op: when
                 when:
                   all:
-                    - { op: gte, num: -180 }
-                    - { op: lte, num: 180 }
-                    - { field: sourceInfo.geoLocation.geogLocation.latitude, op: gte, num: -90 }
-                    - { field: sourceInfo.geoLocation.geogLocation.latitude, op: lte, num: 90 }
+                    - op: gte
+                      num: -180
+                    - op: lte
+                      num: 180
+                    - field: sourceInfo.geoLocation.geogLocation.latitude
+                      op: gte
+                      num: -90
+                    - field: sourceInfo.geoLocation.geogLocation.latitude
+                      op: lte
+                      num: 90
                 else: ""
         columns:
-          - { header: Site, template: "{siteCode}" }
-          - { header: Parameter, template: "{param}" }
-          - { header: Value, template: "{value}" }
-          - { header: Unit, template: "{unit}" }
-          - { header: Observed, template: "{observed}" }
+          - header: Site
+            template: "{siteCode}"
+          - header: Parameter
+            template: "{param}"
+          - header: Value
+            template: "{value}"
+          - header: Unit
+            template: "{unit}"
+          - header: Observed
+            template: "{observed}"
         recordFields:
           source: usgs-water
           kind: timeseries
@@ -100,11 +177,15 @@ dslV2:
           lat: "{lat}"
           lon: "{lon}"
         recordTypes:
-          value: { type: number }
-          lat: { type: number }
-          lon: { type: number }
-    pagination: { totalPath: value.timeSeries, cursorMode: offset }
-
+          value:
+            type: number
+          lat:
+            type: number
+          lon:
+            type: number
+    pagination:
+      totalPath: value.timeSeries
+      cursorMode: offset
 routes:
   - match:
       hosts:
@@ -121,15 +202,22 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 2097152
-    # Was legacy/usgs_water_rdb (DSL v2 batch 35): tab-delimited RDB with `#` comments and 5s/15s format descriptor row.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "the request could not be satisfied", "<!doctype", "<html" ]
+        rejectAnyProbe:
+          - the request could not be satisfied
+          - <!doctype
+          - <html
         rejectWhen:
-          - { field: "headers.0", op: matches, value: '^(?:<|\{|\[)' }
-          - { field: rowCount, op: lte, num: 0 }
-        requireVars: [ validSpec ]
+          - field: headers.0
+            op: matches
+            value: ^(?:<|\{|\[)
+          - field: rowCount
+            op: lte
+            num: 0
+        requireVars:
+          - validSpec
       source:
         kind: delimited
         delimited:
@@ -141,30 +229,59 @@ routes:
           maxRows: 25
       vars:
         validSpec:
-          paths: [ "skippedRows.0" ]
+          paths:
+            - skippedRows.0
           steps:
-            - { op: trim }
-            - { op: when, when: { op: matches, value: '^[0-9]+[sdnf](?:\s+[0-9]+[sdnf])*$' } }
+            - op: trim
+            - op: when
+              when:
+                op: matches
+                value: ^[0-9]+[sdnf](?:\s+[0-9]+[sdnf])*$
         isSingleRow:
-          paths: [ rowCount ]
-          steps: [ { op: when, when: { op: equals, value: "1" } } ]
+          paths:
+            - rowCount
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: "1"
         stationNm:
-          paths: [ "rows.0.station_nm" ]
+          paths:
+            - rows.0.station_nm
           steps:
-            - { op: when, when: { var: isSingleRow, op: exists } }
-            - { op: plainField, maxChars: 160 }
+            - op: when
+              when:
+                var: isSingleRow
+                op: exists
+            - op: plainField
+              maxChars: 160
         siteNo:
-          paths: [ "rows.0.site_no" ]
+          paths:
+            - rows.0.site_no
           steps:
-            - { op: when, when: { var: stationNm, op: exists } }
-            - { op: plainField, maxChars: 160 }
-        titleWithSite: { template: "{stationNm} (USGS {siteNo})", whenVars: [ stationNm, siteNo ] }
-        defaultTitle: { literal: "USGS Water RDB Table" }
-        docTitle: { coalesceVars: [ titleWithSite, stationNm, defaultTitle ] }
+            - op: when
+              when:
+                var: stationNm
+                op: exists
+            - op: plainField
+              maxChars: 160
+        titleWithSite:
+          template: "{stationNm} (USGS {siteNo})"
+          whenVars:
+            - stationNm
+            - siteNo
+        defaultTitle:
+          literal: USGS Water RDB Table
+        docTitle:
+          coalesceVars:
+            - titleWithSite
+            - stationNm
+            - defaultTitle
       emit:
         titleTemplate: "{docTitle}"
         bullets:
-          - { label: Rows, template: "{_returned} of {_total}" }
+          - label: Rows
+            template: "{_returned} of {_total}"
         sections:
           - heading: RDB Records
             arrayPath: rows
@@ -204,58 +321,76 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # DSL v2 batch 25: was legacy/usgs_water_json on the OGC API route (GeoJSON features, collections list, single collection).
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           rejectWhen:
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
             - any:
-                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
+                - field: WebServiceError
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: WebServiceError
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+          rejectStrictJsonError: true
       variants:
-        - when: { condition: { field: features, op: lenGte, num: 1, fieldTypes: [ array ] } }
+        - when:
+            condition:
+              field: features
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
           extract:
             collections:
               featRows:
                 arrayPath: features
                 filter:
                   all:
-                    - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+                    - field: properties
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - object
             vars:
-              featLen: { lenOf: features }
+              featLen:
+                lenOf: features
               numMatched:
-                paths: [ numberMatched ]
-                pathTypes: [ string, number ]
+                paths:
+                  - numberMatched
+                pathTypes:
+                  - string
+                  - number
                 format: raw_scalar
                 steps:
-                  - { op: trim }
-                  - { op: regex, mode: replace, pattern: ',', to: "" }
-                  - { op: toInt, mode: truncate }
+                  - op: trim
+                  - op: regex
+                    mode: replace
+                    pattern: ","
+                    to: ""
+                  - op: toInt
+                    mode: truncate
               totalCount:
                 steps:
-                  - { op: math, fn: max, args: [ "{featLen}", "{numMatched}" ] }
-                  - { op: toInt, mode: truncate }
+                  - op: math
+                    fn: max
+                    args:
+                      - "{featLen}"
+                      - "{numMatched}"
+                  - op: toInt
+                    mode: truncate
             emit:
-              titleTemplate: "USGS Water Monitoring Locations"
+              titleTemplate: USGS Water Monitoring Locations
               bullets:
-                - { label: Returned, template: "{_returned} of {totalCount} monitoring locations" }
+                - label: Returned
+                  template: "{_returned} of {totalCount} monitoring locations"
               sections:
                 - heading: Monitoring Locations
                   arrayPath: featRows
@@ -264,41 +399,180 @@ routes:
                   requireItemVar: hasIdOrName
                   failIfEmptyRows: true
                   itemVars:
-                    idP: { paths: [ properties.id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
-                    idF: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
-                    locID: { coalesceVars: [ idP, idF ], markdownFormatted: true }
-                    nmM: { paths: [ properties.monitoring_location_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
-                    nmN: { paths: [ properties.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
-                    locName: { coalesceVars: [ nmM, nmN ], markdownFormatted: true }
-                    hasIdOrName: { coalesceVars: [ locID, locName ] }
-                    agency: { paths: [ properties.agency_code ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
-                    state: { paths: [ properties.state_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ], markdownFormatted: true }
-                    county: { paths: [ properties.county_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
-                    siteType: { paths: [ properties.site_type ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ], markdownFormatted: true }
-                    huc: { paths: [ properties.hydrologic_unit_code ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+                    idP:
+                      paths:
+                        - properties.id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    idF:
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    locID:
+                      coalesceVars:
+                        - idP
+                        - idF
+                      markdownFormatted: true
+                    nmM:
+                      paths:
+                        - properties.monitoring_location_name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    nmN:
+                      paths:
+                        - properties.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    locName:
+                      coalesceVars:
+                        - nmM
+                        - nmN
+                      markdownFormatted: true
+                    hasIdOrName:
+                      coalesceVars:
+                        - locID
+                        - locName
+                    agency:
+                      paths:
+                        - properties.agency_code
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 32
+                    state:
+                      paths:
+                        - properties.state_name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                      markdownFormatted: true
+                    county:
+                      paths:
+                        - properties.county_name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    siteType:
+                      paths:
+                        - properties.site_type
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                      markdownFormatted: true
+                    huc:
+                      paths:
+                        - properties.hydrologic_unit_code
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 32
                     rawLon:
-                      paths: [ "geometry.coordinates[0]" ]
-                      pathTypes: [ string, number ]
+                      paths:
+                        - geometry.coordinates[0]
+                      pathTypes:
+                        - string
+                        - number
                       format: raw_scalar
                       steps:
-                        - { op: trim }
-                        - { op: regex, mode: replace, pattern: ',', to: "" }
-                        - { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+                        - op: trim
+                        - op: regex
+                          mode: replace
+                          pattern: ","
+                          to: ""
+                        - op: when
+                          when:
+                            all:
+                              - op: gte
+                                num: -180
+                              - op: lte
+                                num: 180
                     rawLat:
-                      paths: [ "geometry.coordinates[1]" ]
-                      pathTypes: [ string, number ]
+                      paths:
+                        - geometry.coordinates[1]
+                      pathTypes:
+                        - string
+                        - number
                       format: raw_scalar
                       steps:
-                        - { op: trim }
-                        - { op: regex, mode: replace, pattern: ',', to: "" }
-                        - { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
-                    lat: { template: "{rawLat}", whenVars: [ rawLat, rawLon ] }
-                    lon: { template: "{rawLon}", whenVars: [ rawLat, rawLon ] }
+                        - op: trim
+                        - op: regex
+                          mode: replace
+                          pattern: ","
+                          to: ""
+                        - op: when
+                          when:
+                            all:
+                              - op: gte
+                                num: -90
+                              - op: lte
+                                num: 90
+                    lat:
+                      template: "{rawLat}"
+                      whenVars:
+                        - rawLat
+                        - rawLon
+                    lon:
+                      template: "{rawLon}"
+                      whenVars:
+                        - rawLat
+                        - rawLon
                   columns:
-                    - { header: ID, template: "{locID}" }
-                    - { header: Location Name, template: "{locName}" }
-                    - { header: State, template: "{state}" }
-                    - { header: Type, template: "{siteType}" }
+                    - header: ID
+                      template: "{locID}"
+                    - header: Location Name
+                      template: "{locName}"
+                    - header: State
+                      template: "{state}"
+                    - header: Type
+                      template: "{siteType}"
                   recordFields:
                     source: usgs-water
                     kind: monitoring-location
@@ -312,17 +586,29 @@ routes:
                     lat: "{lat}"
                     lon: "{lon}"
                   recordTypes:
-                    lat: { type: number }
-                    lon: { type: number }
-              pagination: { totalVar: totalCount, cursorMode: offset }
-        - when: { condition: { field: collections, op: lenGte, num: 1, fieldTypes: [ array ] } }
+                    lat:
+                      type: number
+                    lon:
+                      type: number
+              pagination:
+                totalVar: totalCount
+                cursorMode: offset
+        - when:
+            condition:
+              field: collections
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
           extract:
             vars:
-              colsTotal: { lenOf: collections }
+              colsTotal:
+                lenOf: collections
             emit:
-              titleTemplate: "USGS Water OGC API Collections"
+              titleTemplate: USGS Water OGC API Collections
               bullets:
-                - { label: Returned, template: "{_returned} of {colsTotal} collections" }
+                - label: Returned
+                  template: "{_returned} of {colsTotal} collections"
               sections:
                 - heading: Collections
                   arrayPath: collections
@@ -331,29 +617,99 @@ routes:
                   requireItemVar: hasIdOrTitle
                   failIfEmptyRows: true
                   itemVars:
-                    cid: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ], markdownFormatted: true }
-                    ctitle: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-                    hasIdOrTitle: { coalesceVars: [ cid, ctitle ] }
-                    cdesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 300 } ], markdownFormatted: true }
-                    itype: { paths: [ itemType ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 48 } ], markdownFormatted: true }
-                    allHrefs:
-                      paths: [ links ]
-                      pathTypes: [ array ]
-                      each: { coalesceVars: [ h ] }
-                      eachVars:
-                        h: { paths: [ href ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl } ] }
-                      dedupe: {}
-                      join: "\n"
-                    firstUrl:
-                      coalesceVars: [ allHrefs ]
+                    cid:
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
                       steps:
-                        - { op: regex, mode: replace, pattern: '\n[\s\S]*$', to: "" }
+                        - op: plainField
+                          maxChars: 80
+                      markdownFormatted: true
+                    ctitle:
+                      paths:
+                        - title
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                      markdownFormatted: true
+                    hasIdOrTitle:
+                      coalesceVars:
+                        - cid
+                        - ctitle
+                    cdesc:
+                      paths:
+                        - description
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 300
+                      markdownFormatted: true
+                    itype:
+                      paths:
+                        - itemType
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: plainField
+                          maxChars: 48
+                      markdownFormatted: true
+                    allHrefs:
+                      paths:
+                        - links
+                      pathTypes:
+                        - array
+                      each:
+                        coalesceVars:
+                          - h
+                      eachVars:
+                        h:
+                          paths:
+                            - href
+                          pathTypes:
+                            - string
+                            - number
+                            - bool
+                          format: raw_scalar
+                          steps:
+                            - op: resolveUrl
+                      dedupe: {}
+                      join: |+
+                        
+                    firstUrl:
+                      coalesceVars:
+                        - allHrefs
+                      steps:
+                        - op: regex
+                          mode: replace
+                          pattern: \n[\s\S]*$
+                          to: ""
                   columns:
-                    - { header: ID, template: "{cid}" }
-                    - { header: Title, template: "{ctitle}" }
-                    - { header: Item Type, template: "{itype}" }
-                    - { header: Description, template: "{cdesc}" }
-                  collectLinkVars: [ allHrefs ]
+                    - header: ID
+                      template: "{cid}"
+                    - header: Title
+                      template: "{ctitle}"
+                    - header: Item Type
+                      template: "{itype}"
+                    - header: Description
+                      template: "{cdesc}"
+                  collectLinkVars:
+                    - allHrefs
                   recordFields:
                     source: usgs-water
                     kind: ogc-collection
@@ -362,61 +718,211 @@ routes:
                     description: "{cdesc}"
                     itemType: "{itype}"
                     url: "{firstUrl}"
-              pagination: { totalPath: collections, cursorMode: offset }
+              pagination:
+                totalPath: collections
+                cursorMode: offset
         - when:
             condition:
               any:
-                - { field: links, op: lenGte, num: 0, fieldTypes: [ array, object, string ] }
-                - { field: links, op: exists, fieldTypes: [ number, bool ] }
+                - field: links
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - array
+                    - object
+                    - string
+                - field: links
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
           extract:
-            guard: { requireVars: [ colID, hasContent ] }
+            guard:
+              requireVars:
+                - colID
+                - hasContent
             vars:
-              colID: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
-              rawTitle: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
-              colTitle: { coalesceVars: [ rawTitle, colID ] }
-              colDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 1200 } ] }
-              itemType: { paths: [ itemType ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 48 } ], markdownFormatted: true }
+              colID:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              rawTitle:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              colTitle:
+                coalesceVars:
+                  - rawTitle
+                  - colID
+              colDesc:
+                paths:
+                  - description
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 1200
+              itemType:
+                paths:
+                  - itemType
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: plainField
+                    maxChars: 48
+                markdownFormatted: true
               kw:
-                paths: [ keywords ]
-                pathTypes: [ array ]
-                each: { coalesceVars: [ k ] }
+                paths:
+                  - keywords
+                pathTypes:
+                  - array
+                each:
+                  coalesceVars:
+                    - k
                 eachVars:
-                  k: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
+                  k:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 64
                 join: ", "
               allLinks:
-                paths: [ links ]
-                pathTypes: [ array ]
-                each: { coalesceVars: [ h ] }
+                paths:
+                  - links
+                pathTypes:
+                  - array
+                each:
+                  coalesceVars:
+                    - h
                 eachVars:
-                  h: { paths: [ href ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl } ] }
+                  h:
+                    paths:
+                      - href
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: resolveUrl
                 dedupe: {}
-                join: "\n"
+                join: |+
+                  
               linkLines:
-                paths: [ links ]
-                pathTypes: [ array ]
-                each: { template: "- **{lbl}**: {href}", whenVars: [ href ] }
+                paths:
+                  - links
+                pathTypes:
+                  - array
+                each:
+                  template: "- **{lbl}**: {href}"
+                  whenVars:
+                    - href
                 eachVars:
-                  href: { paths: [ href ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl } ] }
-                  t1: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 }, { op: regex, mode: replace, pattern: '([\[\]])', to: '\$1' } ] }
-                  t2: { paths: [ rel ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 48 }, { op: regex, mode: replace, pattern: '([\[\]])', to: '\$1' } ] }
-                  lbl: { coalesceVars: [ t1, t2 ], default: Link }
+                  href:
+                    paths:
+                      - href
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: resolveUrl
+                  t1:
+                    paths:
+                      - title
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 120
+                      - op: regex
+                        mode: replace
+                        pattern: ([\[\]])
+                        to: \$1
+                  t2:
+                    paths:
+                      - rel
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 48
+                      - op: regex
+                        mode: replace
+                        pattern: ([\[\]])
+                        to: \$1
+                  lbl:
+                    coalesceVars:
+                      - t1
+                      - t2
+                    default: Link
                 limit: 12
-                join: "\n"
+                join: |+
+                  
                 markdownFormatted: true
-              hasContent: { coalesceVars: [ colDesc, allLinks ] }
-              bColID: { template: "`{colID}`", markdownFormatted: true }
-              one: { literal: "1" }
+              hasContent:
+                coalesceVars:
+                  - colDesc
+                  - allLinks
+              bColID:
+                template: "`{colID}`"
+                markdownFormatted: true
+              one:
+                literal: "1"
             emit:
               titleTemplate: "USGS Water Collection: {colTitle}"
               descriptionVar: colDesc
               bullets:
-                - { label: Collection ID, template: "{bColID}" }
-                - { label: Item Type, template: "{itemType}", whenVar: itemType }
-                - { label: Keywords, template: "{kw}", whenVar: kw }
-              linksVars: [ allLinks ]
+                - label: Collection ID
+                  template: "{bColID}"
+                - label: Item Type
+                  template: "{itemType}"
+                  whenVar: itemType
+                - label: Keywords
+                  template: "{kw}"
+                  whenVar: kw
+              linksVars:
+                - allLinks
               sections:
-                - { heading: Description, textVar: colDesc, whenVar: colDesc }
-                - { heading: Links, textVar: linkLines, whenVar: linkLines }
+                - heading: Description
+                  textVar: colDesc
+                  whenVar: colDesc
+                - heading: Links
+                  textVar: linkLines
+                  whenVar: linkLines
               recordFields:
                 source: usgs-water
                 kind: ogc-collection
@@ -425,7 +931,9 @@ routes:
                 itemType: "{itemType}"
                 description: "{colDesc}"
                 keywords: "{kw}"
-              pagination: { totalVar: one, returnedVar: one }
+              pagination:
+                totalVar: one
+                returnedVar: one
   - match:
       hosts:
         - waterdata.usgs.gov

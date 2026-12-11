@@ -37,27 +37,16 @@ dslV2:
             op: lenLte
             num: 4
           - any:
-              - field: message
-                op: matches
-                value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+              - fields:
+                  - message
+                  - detail
+                  - Message
                 fieldTypes:
                   - string
                   - number
                   - bool
-              - field: detail
                 op: matches
                 value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
-              - field: Message
-                op: matches
-                value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
       - all:
           - field: code
             op: truthy
@@ -92,36 +81,22 @@ dslV2:
             fieldTypes:
               - number
               - bool
-          - field: ean
-            op: truthy
+          - fields:
+              - ean
+              - upc
+              - gtin
             fieldTypes:
               - string
               - number
-          - field: ean
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - array
-          - field: upc
             op: truthy
-            fieldTypes:
-              - string
-              - number
-          - field: upc
-            op: lenGte
-            num: 1
+          - fields:
+              - ean
+              - upc
+              - gtin
             fieldTypes:
               - array
-          - field: gtin
-            op: truthy
-            fieldTypes:
-              - string
-              - number
-          - field: gtin
-            op: lenGte
             num: 1
-            fieldTypes:
-              - array
+            op: lenGte
       limit: 25
     offerObjs:
       arrayPath: validItems25
@@ -1350,27 +1325,16 @@ routes:
                 op: lenLte
                 num: 4
               - any:
-                  - field: message
-                    op: matches
-                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
+                  - fields:
+                      - message
+                      - detail
+                      - Message
                     fieldTypes:
                       - string
                       - number
                       - bool
-                  - field: detail
                     op: matches
                     value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
-                    fieldTypes:
-                      - string
-                      - number
-                      - bool
-                  - field: Message
-                    op: matches
-                    value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied)
-                    fieldTypes:
-                      - string
-                      - number
-                      - bool
       collections:
         prodObjs:
           arrayPath: products
@@ -1380,26 +1344,20 @@ routes:
             any:
               - var: reqBarcode
                 op: exists
-              - field: title
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - title
+                  - product_name
                 fieldTypes:
                   - string
-              - field: title
-                op: exists
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+              - fields:
+                  - title
+                  - product_name
                 fieldTypes:
                   - number
                   - bool
-              - field: product_name
-                op: matches
-                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
-                fieldTypes:
-                  - string
-              - field: product_name
                 op: exists
-                fieldTypes:
-                  - number
-                  - bool
               - field: barcode_number
                 op: truthy
                 fieldTypes:

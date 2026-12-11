@@ -122,108 +122,34 @@ routes:
         guard:
           rejectJsonError: true
           rejectWhen:
-            - field: quandl_error
+            - fields:
+                - quandl_error
+                - Error Message
+                - _rootArr
               op: exists
-            - field: Error Message
-              op: exists
-            - field: error
-              op: matches
-              value: \S
+            - fields:
+                - error
+                - errors
+                - errorMessages
+                - error_message
+                - errorMessage
+                - errorCode
+                - fault
+                - exception
               fieldTypes:
                 - string
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
+              op: matches
+              value: \S
             - field: error
               op: equals
               value: "true"
               fieldTypes:
                 - bool
-            - field: errors
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessages
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: errorMessages
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
             - field: errorCode
               op: notEquals
               value: "0"
               fieldTypes:
                 - number
-            - field: fault
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: fault
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: exception
-              op: matches
-              value: \S
-              fieldTypes:
-                - string
-            - field: exception
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
             - field: status
               op: matches
               value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
@@ -239,22 +165,16 @@ routes:
                   op: lenLte
                   num: 4
                 - any:
-                    - field: message
-                      op: matches
-                      value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|supply a token|not provided|subscription)
+                    - fields:
+                        - message
+                        - detail
                       fieldTypes:
                         - string
                         - number
                         - bool
-                    - field: detail
                       op: matches
                       value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|supply a token|not provided|subscription)
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-            - field: _rootArr
-              op: exists
+          rejectStrictJsonError: true
         collections:
           entries:
             objectEntries:

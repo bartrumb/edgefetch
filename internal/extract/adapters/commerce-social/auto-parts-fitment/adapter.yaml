@@ -3,7 +3,7 @@
 id: auto-parts-fitment
 name: Auto Parts Fitment & SKU Extractor
 category: commerce-social
-description: "Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitment (year, make, model, engine) for AutoZone, O'Reilly, NAPA, and Advance Auto Parts."
+description: Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitment (year, make, model, engine) for AutoZone, O'Reilly, NAPA, and Advance Auto Parts.
 domains:
   - autozone.com
   - www.autozone.com
@@ -17,12 +17,656 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0"
-  - "https://www.napaonline.com/en/p/NAPA1410"
-
+  - https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0
+  - https://www.napaonline.com/en/p/NAPA1410
 htmlRoutes:
   - id: auto-parts-fitment
     match:
       exactSegments: false
-    uses: legacy/auto_parts_fitment_html
-    justification: "Parses RockAuto/OEM part number tables, interchange matrices, and vehicle fitment compatibility."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+                - IndividualProduct
+          tables:
+            fitTbl:
+              css: "section.fitment-table table, table.fitment, #fitment table, table"
+              hasHeader: true
+              normalizeKeys: true
+              maxRows: 30
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe:
+          - challenge-platform
+          - errors.edgesuite.net
+          - just a moment...
+        requireVars:
+          - shellOk
+          - name
+      collections:
+        validProds:
+          arrayPath: prods
+          filter:
+            all:
+              - field: name
+                op: truthy
+          limit: 1
+        offs:
+          arrayPath: validProds.0.offers
+          asArray: true
+        rel1:
+          arrayPath: validProds.0.isRelatedTo
+          asArray: true
+        rel2:
+          arrayPath: validProds.0.isAccessoryOrSparePartFor
+          asArray: true
+        tblFits:
+          arrayPath: fitTbl
+          filter:
+            any:
+              - fields:
+                  - year
+                  - make
+                  - model
+                  - engine
+                op: truthy
+        rawFits:
+          concat:
+            - rel1
+            - rel2
+            - tblFits
+          dedupeBy:
+            keyPaths:
+              - vehicleModelDate
+              - year
+              - model
+              - make
+          limit: 24
+      vars:
+        shellOk:
+          literal: "1"
+        ldName:
+          paths:
+            - validProds.0.name
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        ldDesc:
+          paths:
+            - validProds.0.description
+          steps:
+            - op: plainField
+              maxChars: 1200
+        ldBrand:
+          paths:
+            - validProds.0.brand.name
+            - validProds.0.brand
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldSku:
+          paths:
+            - validProds.0.sku
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMpn:
+          paths:
+            - validProds.0.mpn
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPartNum:
+          paths:
+            - validProds.0.partNumber
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldPid:
+          paths:
+            - validProds.0.productID
+          steps:
+            - op: plainField
+              maxChars: 64
+        ldMaterial:
+          paths:
+            - validProds.0.material
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldColor:
+          paths:
+            - validProds.0.color
+          steps:
+            - op: plainField
+              maxChars: 80
+        g13:
+          paths:
+            - validProds.0.gtin13
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g12:
+          paths:
+            - validProds.0.gtin12
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g14:
+          paths:
+            - validProds.0.gtin14
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g8:
+          paths:
+            - validProds.0.gtin8
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        g0:
+          paths:
+            - validProds.0.gtin
+          steps:
+            - op: checkDigit
+              scheme: gtin
+        ldGtin:
+          coalesceVars:
+            - g13
+            - g12
+            - g14
+            - g8
+            - g0
+        ldDims:
+          literal: ""
+        offCurRaw:
+          paths:
+            - offs.0.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: match
+              pattern: ^[A-Z]{3}$
+        offCur:
+          coalesceVars:
+            - offCurRaw
+          default: USD
+        offPriceRaw:
+          paths:
+            - offs.0.price
+            - offs.0.lowPrice
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                not: true
+                value: "-"
+              else: ""
+            - op: regex
+              mode: capture
+              pattern: (\d+(?:,\d{3})*(?:\.\d+)?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                all:
+                  - op: gt
+                    num: 0
+                  - op: lte
+                    num: 1000000
+              else: ""
+            - op: formatNumber
+              number:
+                decimals: 2
+        ldPrice:
+          coalesceVars:
+            - offPriceRaw
+        ldCurrency:
+          coalesceVars:
+            - offCur
+          whenVars:
+            - ldPrice
+        ldAvail:
+          paths:
+            - offs.0.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: ^https?://schema\.org/
+              to: ""
+            - op: trimPrefix
+              prefix: /
+            - op: lookup
+              ignoreCase: true
+              map:
+                instock: InStock
+                in_stock: InStock
+                outofstock: OutOfStock
+                out_of_stock: OutOfStock
+                preorder: PreOrder
+                pre_order: PreOrder
+                backorder: BackOrder
+                limitedavailability: LimitedAvailability
+                discontinued: Discontinued
+                onlineonly: OnlineOnly
+                instoreonly: InStoreOnly
+        nFits:
+          lenOf: rawFits
+        hasFits:
+          coalesceVars:
+            - nFits
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        domName:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          whenVars:
+            - hasFits
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - product details
+                - item details
+                - store
+                - missing key
+                - invalid key
+                - invalid api key
+                - autozone
+                - home depot
+                - lowe's
+                - wayfair
+                - micro center
+                - harbor freight
+        domDesc:
+          metaKeys:
+            - description
+          whenVars:
+            - domName
+          steps:
+            - op: plainField
+              maxChars: 800
+        name:
+          coalesceVars:
+            - ldName
+            - domName
+        desc:
+          coalesceVars:
+            - ldDesc
+            - domDesc
+        brand:
+          coalesceVars:
+            - ldBrand
+        sku:
+          coalesceVars:
+            - ldSku
+            - ldPartNum
+            - ldMpn
+        mpn:
+          coalesceVars:
+            - ldMpn
+        partNum:
+          coalesceVars:
+            - ldPartNum
+        productID:
+          coalesceVars:
+            - ldPid
+        gtin:
+          coalesceVars:
+            - ldGtin
+        price:
+          coalesceVars:
+            - ldPrice
+        currency:
+          coalesceVars:
+            - ldCurrency
+        avail:
+          coalesceVars:
+            - ldAvail
+        material:
+          coalesceVars:
+            - ldMaterial
+        color:
+          coalesceVars:
+            - ldColor
+        dims:
+          coalesceVars:
+            - ldDims
+        skuCode:
+          template: "`{sku}`"
+          whenVars:
+            - sku
+          markdownFormatted: true
+        mpnDiff:
+          coalesceVars:
+            - mpn
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{mpn}"
+              else: ""
+        mpnCode:
+          template: "`{mpnDiff}`"
+          whenVars:
+            - mpnDiff
+          markdownFormatted: true
+        pidDiff:
+          coalesceVars:
+            - productID
+          steps:
+            - op: when
+              when:
+                op: notEquals
+                valueVar: sku
+              then: "{productID}"
+              else: ""
+        pidCode:
+          template: "`{pidDiff}`"
+          whenVars:
+            - pidDiff
+          markdownFormatted: true
+        gtinCode:
+          template: "`{gtin}`"
+          whenVars:
+            - gtin
+          markdownFormatted: true
+        priceBullet:
+          template: "{price} {currency}"
+          whenVars:
+            - price
+            - currency
+        cappedFits:
+          coalesceVars:
+            - nFits
+          default: "0"
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "24"
+        recCount:
+          coalesceVars:
+            - cappedFits
+          steps:
+            - op: math
+              fn: add
+              args:
+                - .
+                - "1"
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: SKU
+            template: "{skuCode}"
+            whenVar: sku
+          - label: MPN
+            template: "{mpnCode}"
+            whenVar: mpnDiff
+          - label: Product ID
+            template: "{pidCode}"
+            whenVar: pidDiff
+          - label: GTIN
+            template: "{gtinCode}"
+            whenVar: gtin
+          - label: Price
+            template: "{priceBullet}"
+            whenVar: priceBullet
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: Material
+            template: "{material}"
+            whenVar: material
+          - label: Color
+            template: "{color}"
+            whenVar: color
+          - label: Dimensions
+            template: "{dims}"
+            whenVar: dims
+        bodyVar: desc
+        sections:
+          - singleObjectPath: .
+            recordFields:
+              source: auto-parts-fitment
+              type: product
+              name: "{name}"
+              url: "{requestUrl}"
+              brand: "{brand}"
+              sku: "{sku}"
+              mpn: "{mpn}"
+              partNumber: "{partNum}"
+              productID: "{productID}"
+              gtin: "{gtin}"
+              price: "{price}"
+              currency: "{currency}"
+              availability: "{avail}"
+              material: "{material}"
+              color: "{color}"
+              dimensions: "{dims}"
+            recordTypes:
+              fitment:
+                type: object
+                path: rawFits
+                whenVar: fOk
+                itemVars:
+                  yr:
+                    paths:
+                      - vehicleModelDate
+                      - year
+                    steps:
+                      - op: plainField
+                        maxChars: 16
+                      - op: regex
+                        mode: match
+                        pattern: ^(19\d{2}|20\d{2}|2100)$
+                  mk:
+                    paths:
+                      - manufacturer.name
+                      - manufacturer
+                      - brand.name
+                      - brand
+                      - make
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 80
+                  md:
+                    paths:
+                      - model.name
+                      - model
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 80
+                  eng:
+                    paths:
+                      - vehicleEngine.name
+                      - vehicleEngine
+                      - engine
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 120
+                  sub:
+                    paths:
+                      - vehicleConfiguration
+                      - submodel
+                    steps:
+                      - op: plainField
+                        maxChars: 80
+                  fOk:
+                    coalesceVars:
+                      - yr
+                      - mk
+                      - md
+                      - eng
+                fields:
+                  year:
+                    template: "{yr}"
+                  make:
+                    template: "{mk}"
+                  model:
+                    template: "{md}"
+                  engine:
+                    template: "{eng}"
+                  submodel:
+                    template: "{sub}"
+          - heading: Vehicle Fitment
+            arrayPath: rawFits
+            limit: 24
+            recordLimit: 24
+            requireItemVar: fOk
+            itemVars:
+              yr:
+                paths:
+                  - vehicleModelDate
+                  - year
+                steps:
+                  - op: plainField
+                    maxChars: 16
+                  - op: regex
+                    mode: match
+                    pattern: ^(19\d{2}|20\d{2}|2100)$
+              mk:
+                paths:
+                  - manufacturer.name
+                  - manufacturer
+                  - brand.name
+                  - brand
+                  - make
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              md:
+                paths:
+                  - model.name
+                  - model
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              eng:
+                paths:
+                  - vehicleEngine.name
+                  - vehicleEngine
+                  - engine
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              sub:
+                paths:
+                  - vehicleConfiguration
+                  - submodel
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              fOk:
+                coalesceVars:
+                  - yr
+                  - mk
+                  - md
+                  - eng
+            columns:
+              - header: Year
+                template: "{yr}"
+              - header: Make
+                template: "{mk}"
+              - header: Model
+                template: "{md}"
+              - header: Engine
+                template: "{eng}"
+            recordFields:
+              type: fitment
+              year: "{yr}"
+              make: "{mk}"
+              model: "{md}"
+              engine: "{eng}"
+              submodel: "{sub}"
+              sku: "{sku}"
+        linksVars:
+          - requestUrl
+        pagination:
+          totalVar: recCount
+          returnedVar: recCount
+dsl: 2

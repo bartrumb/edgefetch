@@ -11,6 +11,12 @@ import (
 // output as the adapter's own route. Host matching already happened on the caller's route, so the spec runs
 // without re-matching the built-in route's hosts.
 func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+	return dispatchLegacyHTMLModeToDSLV2Route(adapterID, -1, rawHTML, baseURL, getCurrentMD, extractorID)
+}
+
+// dispatchLegacyHTMLModeToDSLV2Route runs a specific `htmlRoutes[routeIdx]` (or every `mode: dsl_v2` htmlRoute in
+// order when routeIdx < 0) on the built-in adapter, without re-matching the built-in route's hosts.
+func dispatchLegacyHTMLModeToDSLV2Route(adapterID string, routeIdx int, rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	m := LookupBuiltInManifest(adapterID)
 	if m == nil {
 		return nil
@@ -29,7 +35,10 @@ func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurren
 			parts[i] = rp
 		}
 	}
-	for _, hr := range m.HTMLRoutes {
+	for idx, hr := range m.HTMLRoutes {
+		if routeIdx >= 0 && idx != routeIdx {
+			continue
+		}
 		if hr.Mode != "dsl_v2" || hr.DSLV2 == nil {
 			continue
 		}

@@ -480,8 +480,8 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 		rootObj[name] = readJSONLdNamed(input.Body, hs.JSONLd[name])
 	}
 	for _, name := range sortedMapKeys(hs.JSObjects) {
-		if obj := readJSObject(input.Body, hs.JSObjects[name]); obj != nil {
-			rootObj[name] = obj
+		if val := readJSValue(input.Body, hs.JSObjects[name]); val != nil {
+			rootObj[name] = val
 		}
 	}
 

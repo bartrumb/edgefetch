@@ -68,7 +68,7 @@ func TestDSLV2RecordTypesSchemaAndCompilerAgree(t *testing.T) {
 	sort.Strings(js)
 	want := append([]string(nil), dsl.RecordTypes...)
 	sort.Strings(want)
-	if strings.Join(want, ",") != "array,bool,int,map,number,objects,string" {
+	if strings.Join(want, ",") != "array,bool,int,map,number,object,objects,string" {
 		t.Fatalf("dsl.RecordTypes = %v; update this pin with the RFC P1 type table", dsl.RecordTypes)
 	}
 	if strings.Join(js, ",") != strings.Join(want, ",") {
@@ -79,7 +79,7 @@ func TestDSLV2RecordTypesSchemaAndCompilerAgree(t *testing.T) {
 			t.Errorf("Go compiler rejects JS-schema record type %q", ty)
 		}
 	}
-	if dsl.ValidRecordType("object") {
+	if dsl.ValidRecordType("unknown_type") {
 		t.Error("Go compiler accepts a type the schema does not")
 	}
 }

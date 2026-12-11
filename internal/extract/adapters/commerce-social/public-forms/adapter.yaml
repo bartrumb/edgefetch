@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Public Forms (Typeform & Jotform) (#199)
 id: public-forms
-name: "Public Forms (Typeform & Jotform)"
+name: Public Forms (Typeform & Jotform)
 category: commerce-social
-description: "Extracts public Typeform field definitions via api.typeform.com/forms/{formId} or window.rendererData HTML and Jotform forms via HTML field labels/configs, rejecting typeform-incorrectURL soft-404 redirects."
+description: Extracts public Typeform field definitions via api.typeform.com/forms/{formId} or window.rendererData HTML and Jotform forms via HTML field labels/configs, rejecting typeform-incorrectURL soft-404 redirects.
 domains:
   - typeform.com
   - www.typeform.com
@@ -16,58 +16,40 @@ universalEngine: true
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://tfsales.typeform.com/to/PxcVKQGb"
-  - "https://api.typeform.com/forms/PxcVKQGb"
-  - "https://form.jotform.com/240912145384959"
-
+  - https://tfsales.typeform.com/to/PxcVKQGb
+  - https://api.typeform.com/forms/PxcVKQGb
+  - https://form.jotform.com/240912145384959
 dsl: 2
 dslV2:
   dsl: 2
-  source: { kind: json }
+  source:
+    kind: json
   guard:
-    requireVars: [ title, titleOk ]
+    requireVars:
+      - title
+      - titleOk
     rejectWhen:
-      # The shared wave error envelope (wave2dSportsJSONErrorOpts): non-blank error strings, true flags and
-      # non-empty arrays / objects; non-zero numeric error codes; 4xx/5xx status fields; success false;
-      # `messageNumber` of any type; `rest_` codes.
-      - any:
-          - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-      - any:
-          - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-      - any:
-          - { field: error_code, op: gte, num: 400 }
-          - { field: statusCode, op: gte, num: 400 }
-          - { field: status_code, op: gte, num: 400 }
-          - { field: HTTP_status_code, op: gte, num: 400 }
-          - { field: status-code, op: gte, num: 400 }
-          - { field: status, op: gte, num: 400 }
-          - { field: code, op: gte, num: 400 }
-      - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-      - { field: messageNumber, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-      - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+      - field: messageNumber
+        op: lenGte
+        num: 0
+        fieldTypes:
+          - string
+          - number
+          - bool
+          - array
+          - object
+    rejectStrictJsonError: true
   vars:
-    title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-    # Legacy rejected generic titles (waveCommonIsGenericTitle with the wave2d sports / forms list).
+    title:
+      paths:
+        - title
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 240
     titleOk:
       literal: "-"
       steps:
@@ -75,39 +57,122 @@ dslV2:
           when:
             not: true
             any:
-              - { var: title, op: matches, ignoreCase: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }
+              - var: title
+                op: matches
+                ignoreCase: true
+                value: ^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
               - var: title
                 op: in
                 ignoreCase: true
-                values: [ "sign in", "log in", "sign up", "register", "register for free", "explore typeform", "typeform", "jotform", "calendly", "acuity scheduling", "strava", "slideshare", "speakerdeck", "speaker deck", "google docs", "google sheets", "dropbox", "box", "onedrive" ]
+                values:
+                  - sign in
+                  - log in
+                  - sign up
+                  - register
+                  - register for free
+                  - explore typeform
+                  - typeform
+                  - jotform
+                  - calendly
+                  - acuity scheduling
+                  - strava
+                  - slideshare
+                  - speakerdeck
+                  - speaker deck
+                  - google docs
+                  - google sheets
+                  - dropbox
+                  - box
+                  - onedrive
           then: "1"
           else: ""
-    formId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-    formType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-    lang: { paths: [ settings.language ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-    # Legacy bullets wrote the plain field as-is (no Markdown bracket escaping).
-    formIdMd: { coalesceVars: [ formId ], markdownFormatted: true }
-    formTypeMd: { coalesceVars: [ formType ], markdownFormatted: true }
-    langMd: { coalesceVars: [ lang ], markdownFormatted: true }
-    # "1" when at least one field is an object with a usable title (legacy rendered the table, else one form record).
+    formId:
+      paths:
+        - id
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 48
+    formType:
+      paths:
+        - type
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 32
+    lang:
+      paths:
+        - settings.language
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 16
+    formIdMd:
+      coalesceVars:
+        - formId
+      markdownFormatted: true
+    formTypeMd:
+      coalesceVars:
+        - formType
+      markdownFormatted: true
+    langMd:
+      coalesceVars:
+        - lang
+      markdownFormatted: true
     hasRows:
-      paths: [ fields ]
-      pathTypes: [ array ]
-      each: { template: "1", whenVars: [ hrT ] }
+      paths:
+        - fields
+      pathTypes:
+        - array
+      each:
+        template: "1"
+        whenVars:
+          - hrT
       eachVars:
-        hrT: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+        hrT:
+          paths:
+            - title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 200
       limit: 1
       join: ""
-    nFields: { lenOf: fields }
-    # Legacy's total is every `fields` element (titleless and non-object ones included) when the table renders,
-    # else 1 for the form record.
-    total: { coalesceVars: [ nFields ], steps: [ { op: when, when: { var: hasRows, op: truthy }, else: "1" } ] }
+    nFields:
+      lenOf: fields
+    total:
+      coalesceVars:
+        - nFields
+      steps:
+        - op: when
+          when:
+            var: hasRows
+            op: truthy
+          else: "1"
   emit:
     titleTemplate: "{title}"
     bullets:
-      - { label: Form ID, template: "{formIdMd}", whenVar: formId }
-      - { label: Type, template: "{formTypeMd}", whenVar: formType }
-      - { label: Language, template: "{langMd}", whenVar: lang }
+      - label: Form ID
+        template: "{formIdMd}"
+        whenVar: formId
+      - label: Type
+        template: "{formTypeMd}"
+        whenVar: formType
+      - label: Language
+        template: "{langMd}"
+        whenVar: lang
     sections:
       - heading: Fields
         arrayPath: fields
@@ -115,40 +180,133 @@ dslV2:
         limitAfterRequire: true
         requireItemVar: ft
         itemVars:
-          ft: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          fid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          ftype: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          reqRaw: { paths: [ validations.required ], pathTypes: [ bool ] }
-          reqB: { coalesceVars: [ reqRaw ], default: "false" }
-          req: { coalesceVars: [ reqB ], steps: [ { op: when, when: { op: equals, value: "true" }, then: "yes", else: "no" } ] }
+          ft:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          fid:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ftype:
+            paths:
+              - type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          reqRaw:
+            paths:
+              - validations.required
+            pathTypes:
+              - bool
+          reqB:
+            coalesceVars:
+              - reqRaw
+            default: "false"
+          req:
+            coalesceVars:
+              - reqB
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+                then: yes
+                else: no
           chList:
-            paths: [ properties.choices ]
-            pathTypes: [ array ]
-            each: { template: "{cl}", whenVars: [ cl ] }
+            paths:
+              - properties.choices
+            pathTypes:
+              - array
+            each:
+              template: "{cl}"
+              whenVars:
+                - cl
             eachVars:
-              cl: { paths: [ label ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-            join: "\n"
-          # Legacy table cells kept Markdown brackets as-is (the plain field already neutralized unsafe links).
-          ftC: { coalesceVars: [ ft ], markdownFormatted: true }
-          ftypeC: { coalesceVars: [ ftype ], markdownFormatted: true }
-          chCell: { coalesceVars: [ chList ], markdownFormatted: true, steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
+              cl:
+                paths:
+                  - label
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+            join: |+
+              
+          ftC:
+            coalesceVars:
+              - ft
+            markdownFormatted: true
+          ftypeC:
+            coalesceVars:
+              - ftype
+            markdownFormatted: true
+          chCell:
+            coalesceVars:
+              - chList
+            markdownFormatted: true
+            steps:
+              - op: regex
+                mode: replace
+                pattern: \n
+                to: ", "
         columns:
-          - { header: Question, template: "{ftC}" }
-          - { header: Type, template: "{ftypeC}" }
-          - { header: Required, template: "{req}" }
-          - { header: Choices, template: "{chCell}" }
+          - header: Question
+            template: "{ftC}"
+          - header: Type
+            template: "{ftypeC}"
+          - header: Required
+            template: "{req}"
+          - header: Choices
+            template: "{chCell}"
         keepEmptyRecordFields: true
-        recordFields: { source: public-forms, platform: typeform, title: "{ft}", type: "{ftype}", required: "{reqB}", id: "{fid}", choices: "{chList}" }
+        recordFields:
+          source: public-forms
+          platform: typeform
+          title: "{ft}"
+          type: "{ftype}"
+          required: "{reqB}"
+          id: "{fid}"
+          choices: "{chList}"
         recordTypes:
           required: bool
-          id: { type: string, omitEmpty: true }
-          choices: { type: array, sep: "\n", omitEmpty: true }
-    linksVars: [ requestUrl ]
-    # Doc-level records apply only when the Fields section emitted none: one form record, `id` kept when blank.
+          id:
+            type: string
+            omitEmpty: true
+          choices:
+            type: array
+            sep: |+
+              
+            omitEmpty: true
+    linksVars:
+      - requestUrl
     keepEmptyRecordFields: true
-    recordFields: { source: public-forms, platform: typeform, id: "{formId}", title: "{title}" }
-    pagination: { totalVar: total, cursorMode: offset }
-
+    recordFields:
+      source: public-forms
+      platform: typeform
+      id: "{formId}"
+      title: "{title}"
+    pagination:
+      totalVar: total
+      cursorMode: offset
 routes:
   - match:
       hostSubdomain:
@@ -170,11 +328,10 @@ routes:
           minLen: 4
           maxLen: 32
     twin:
-      fetchUrl: "https://api.typeform.com/forms/{formId}"
+      fetchUrl: https://api.typeform.com/forms/{formId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - typeform.com
@@ -187,11 +344,10 @@ routes:
           minLen: 4
           maxLen: 32
     twin:
-      fetchUrl: "https://api.typeform.com/forms/{formId}"
+      fetchUrl: https://api.typeform.com/forms/{formId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.typeform.com
@@ -207,11 +363,8 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: public-forms
-    uses: legacy/typeform_html
-    justification: "Extracts Typeform window.rendererData question schemas and field types; twin-first without HTML fixture."
     match:
       anyOf:
         - hostSubdomain:
@@ -228,10 +381,429 @@ htmlRoutes:
             - www.typeform.com
             - form.typeform.com
           exactSegments: false
-
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsObjects:
+            rd:
+              locate:
+                - anchor: rendererData
+                  assign: true
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - typeform-incorrecturl
+          - that typeform doesn't exist
+          - that typeform doesn&#x27;t exist
+          - this typeform isn't accepting
+          - sign in - google accounts
+          - you need permission
+          - sorry, this file is unavailable
+          - deck not found - speaker deck
+          - sign up | strava
+          - log in | strava
+          - profile_no_active
+        requireVars:
+          - shellOk
+          - title
+          - hasContent
+      vars:
+        shellOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (?:/register/free|typeform-incorrecturl|typeform\.com/explore|onedrive\.live\.com[^#]*authkey=|acuityscheduling\.com[^#]*action=appt)
+              then: "1"
+              else: ""
+        rdErr:
+          paths:
+            - rd.form.code
+            - rd.form.error
+            - rd.form.messageNumber
+          pathTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
+          steps:
+            - op: plainField
+              maxChars: 64
+        rdTitleRaw:
+          paths:
+            - rd.form.title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        rdTitle:
+          coalesceVars:
+            - rdTitleRaw
+          steps:
+            - op: when
+              when:
+                var: rdErr
+                op: truthy
+                not: true
+              then: "{rdTitleRaw}"
+              else: ""
+        metaTitle:
+          metaKeys:
+            - og:title
+            - twitter:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        docT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        domTitle:
+          coalesceVars:
+            - metaTitle
+            - docT
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        title:
+          coalesceVars:
+            - rdTitle
+            - domTitle
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+            - twitter:description
+          steps:
+            - op: plainField
+              maxChars: 400
+        outDesc:
+          coalesceVars:
+            - metaDesc
+          steps:
+            - op: when
+              when:
+                var: rdTitle
+                op: truthy
+                not: true
+              then: "{metaDesc}"
+              else: ""
+        hasContent:
+          coalesceVars:
+            - rdTitle
+            - outDesc
+        formId:
+          paths:
+            - rd.form.id
+          pathTypes:
+            - string
+            - number
+            - bool
+          whenVars:
+            - rdTitle
+          steps:
+            - op: plainField
+              maxChars: 48
+        formType:
+          paths:
+            - rd.form.type
+          pathTypes:
+            - string
+            - number
+            - bool
+          whenVars:
+            - rdTitle
+          steps:
+            - op: plainField
+              maxChars: 32
+        lang:
+          paths:
+            - rd.form.settings.language
+          pathTypes:
+            - string
+            - number
+            - bool
+          whenVars:
+            - rdTitle
+          steps:
+            - op: plainField
+              maxChars: 16
+        formIdMd:
+          coalesceVars:
+            - formId
+          markdownFormatted: true
+        formTypeMd:
+          coalesceVars:
+            - formType
+          markdownFormatted: true
+        langMd:
+          coalesceVars:
+            - lang
+          markdownFormatted: true
+        hasRows:
+          paths:
+            - rd.form.fields
+          pathTypes:
+            - array
+          whenVars:
+            - rdTitle
+          each:
+            template: "1"
+            whenVars:
+              - hrT
+          eachVars:
+            hrT:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+          limit: 1
+          join: ""
+        nFields:
+          lenOf: rd.form.fields
+        total:
+          coalesceVars:
+            - nFields
+          default: "1"
+          steps:
+            - op: when
+              when:
+                var: hasRows
+                op: truthy
+              else: "1"
+        safeUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: outDesc
+        bullets:
+          - label: Form ID
+            template: "{formIdMd}"
+            whenVar: formId
+          - label: Type
+            template: "{formTypeMd}"
+            whenVar: formType
+          - label: Language
+            template: "{langMd}"
+            whenVar: lang
+        bodyVar: outDesc
+        sections:
+          - heading: Fields
+            whenVar: rdTitle
+            arrayPath: rd.form.fields
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: ft
+            itemVars:
+              ft:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              fid:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              ftype:
+                paths:
+                  - type
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              reqRaw:
+                paths:
+                  - validations.required
+                pathTypes:
+                  - bool
+              reqB:
+                coalesceVars:
+                  - reqRaw
+                default: "false"
+              req:
+                coalesceVars:
+                  - reqB
+                steps:
+                  - op: when
+                    when:
+                      op: equals
+                      value: "true"
+                    then: yes
+                    else: no
+              chList:
+                paths:
+                  - properties.choices
+                pathTypes:
+                  - array
+                each:
+                  template: "{cl}"
+                  whenVars:
+                    - cl
+                eachVars:
+                  cl:
+                    paths:
+                      - label
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 80
+                join: |+
+                  
+              ftC:
+                coalesceVars:
+                  - ft
+                markdownFormatted: true
+              ftypeC:
+                coalesceVars:
+                  - ftype
+                markdownFormatted: true
+              chCell:
+                coalesceVars:
+                  - chList
+                markdownFormatted: true
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \n
+                    to: ", "
+            columns:
+              - header: Question
+                template: "{ftC}"
+              - header: Type
+                template: "{ftypeC}"
+              - header: Required
+                template: "{req}"
+              - header: Choices
+                template: "{chCell}"
+            keepEmptyRecordFields: true
+            recordFields:
+              source: public-forms
+              platform: typeform
+              title: "{ft}"
+              type: "{ftype}"
+              required: "{reqB}"
+              id: "{fid}"
+              choices: "{chList}"
+            recordTypes:
+              required: bool
+              id:
+                type: string
+                omitEmpty: true
+              choices:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+        linksVars:
+          - safeUrl
+        keepEmptyRecordFields: true
+        recordFields:
+          source: public-forms
+          platform: typeform
+          id: "{formId}"
+          title: "{title}"
+        recordTypes:
+          id:
+            type: string
+            omitEmpty: true
+        pagination:
+          totalVar: total
+          cursorMode: offset
   - id: public-forms
-    uses: legacy/jotform_html
-    justification: "Extracts JotForm form fields and labels from inline JS/DOM; twin-first without HTML fixture."
     match:
       anyOf:
         - hosts:
@@ -249,3 +821,262 @@ htmlRoutes:
               - login
               - auth
           exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsObjects:
+            jf:
+              allowArray: true
+              locate:
+                - anchor: JotForm.paymentExtrasOnTheFly
+          selectAll:
+            domLabels:
+              css: label.form-label
+              maxItems: 60
+              fields:
+                rawLbl:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - typeform-incorrecturl
+          - that typeform doesn't exist
+          - that typeform doesn&#x27;t exist
+          - this typeform isn't accepting
+          - sign in - google accounts
+          - you need permission
+          - sorry, this file is unavailable
+          - deck not found - speaker deck
+          - sign up | strava
+          - log in | strava
+          - profile_no_active
+        requireVars:
+          - shellOk
+          - title
+      collections:
+        jsFields:
+          arrayPath: jf
+          dedupeBy:
+            keyPaths:
+              - text
+              - name
+          limit: 25
+        domFields:
+          arrayPath: domLabels
+          limit: 25
+      vars:
+        shellOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: (?:/register/free|typeform-incorrecturl|typeform\.com/explore|onedrive\.live\.com[^#]*authkey=|acuityscheduling\.com[^#]*action=appt)
+              then: "1"
+              else: ""
+        h1:
+          cssText:
+            - h1.form-header
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+        metaTitle:
+          metaKeys:
+            - og:title
+            - twitter:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        docT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        title:
+          coalesceVars:
+            - h1
+            - metaTitle
+            - docT
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - sign up
+                - register
+                - register for free
+                - explore typeform
+                - typeform
+                - jotform
+                - calendly
+                - acuity scheduling
+                - strava
+                - slideshare
+                - speakerdeck
+                - speaker deck
+                - google docs
+                - google sheets
+                - dropbox
+                - box
+                - onedrive
+                - deck not found
+                - form not found
+                - file not found
+                - form over quota
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+            - twitter:description
+          steps:
+            - op: plainField
+              maxChars: 400
+        hasJsFields:
+          paths:
+            - jsFields
+          pathTypes:
+            - array
+          each:
+            paths:
+              - text
+              - name
+            steps:
+              - op: plainField
+                maxChars: 180
+          limit: 1
+          join: ""
+        safeUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: prefix
+                ignoreCase: true
+                value: https://
+              else: ""
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: metaDesc
+        bodyVar: metaDesc
+        sections:
+          - heading: Fields
+            whenVar: hasJsFields
+            arrayPath: jsFields
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: lbl
+            failIfEmptyRows: true
+            itemVars:
+              t1:
+                paths:
+                  - text
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              t2:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              lbl:
+                coalesceVars:
+                  - t1
+                  - t2
+              ftype:
+                paths:
+                  - type
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              reqRaw:
+                paths:
+                  - required
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              reqB:
+                coalesceVars:
+                  - reqRaw
+                default: "false"
+                steps:
+                  - op: when
+                    when:
+                      op: equals
+                      ignoreCase: true
+                      value: Yes
+                    then: "true"
+                    else: "false"
+              reqCell:
+                coalesceVars:
+                  - reqB
+                steps:
+                  - op: when
+                    when:
+                      op: equals
+                      value: "true"
+                    then: yes
+                    else: no
+            columns:
+              - header: Field
+                template: "{lbl}"
+              - header: Type
+                template: "{ftype}"
+              - header: Required
+                template: "{reqCell}"
+            keepEmptyRecordFields: true
+            recordFields:
+              source: public-forms
+              platform: jotform
+              label: >-
+                {lbl}
+              type: "{ftype}"
+              required: "{reqB}"
+            recordTypes:
+              required: bool
+          - heading: Fields
+            unlessVar: hasJsFields
+            arrayPath: domLabels
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: lbl
+            failIfEmptyRows: true
+            itemVars:
+              lbl:
+                paths:
+                  - rawLbl
+                steps:
+                  - op: plainField
+                    maxChars: 180
+                  - op: trimSuffix
+                    suffix: "*"
+                  - op: trim
+            columns:
+              - header: Field
+                template: "{lbl}"
+              - header: Type
+                template: field
+              - header: Required
+                template: "-"
+            recordFields:
+              source: public-forms
+              platform: jotform
+              label: >-
+                {lbl}
+        linksVars:
+          - safeUrl
+        pagination:
+          totalFromCollection: true

@@ -4,7 +4,7 @@ id: nostr-relays
 name: Nostr Relays (NIP-11 / NIP-01) & njump Gateway
 category: commerce-social
 dsl: 2
-description: "Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 event envelopes on relay roots, plus njump.me public gateway HTML notes/profiles."
+description: Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 event envelopes on relay roots, plus njump.me public gateway HTML notes/profiles.
 domains:
   - relay.damus.io
   - nos.lol
@@ -14,11 +14,10 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://nos.lol/"
-  - "https://purplepag.es/"
-  - "https://relay.damus.io/"
-  - "https://njump.me/nevent1qqsyt343xphyh8txwnqyh7jgynl345f35uh5mqnmuedm7uaszclkh7svenvty"
-
+  - https://nos.lol/
+  - https://purplepag.es/
+  - https://relay.damus.io/
+  - https://njump.me/nevent1qqsyt343xphyh8txwnqyh7jgynl345f35uh5mqnmuedm7uaszclkh7svenvty
 routes:
   - match:
       hosts:
@@ -32,230 +31,471 @@ routes:
       kind: json
       accept: application/nostr+json
       maxBytes: 1048576
-    # Was legacy/nostr_relay_json (DSL v2 batch 37): formats plain NIP-11 relay metadata and NIP-01 WebSocket event envelopes.
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           rejectJsonError: true
           rejectWhen:
-            - { field: ".", op: lenLte, num: 0 }
+            - field: .
+              op: lenLte
+              num: 0
             - all:
-                - { field: error, op: exists }
-                - { field: items, op: exists, not: true }
-                - { field: data, op: exists, not: true }
+                - field: error
+                  op: exists
+                - field: items
+                  op: exists
+                  not: true
+                - field: data
+                  op: exists
+                  not: true
             - all:
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array ] }
-                - { field: data, op: exists, not: true }
-            - { field: meta.status, op: gte, num: 400 }
-            - { field: errCode, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-            - { field: status, op: gte, num: 400 }
+                - field: errors
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                - field: data
+                  op: exists
+                  not: true
+            - fields:
+                - meta.status
+                - status
+              num: 400
+              op: gte
+            - field: errCode
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
             - all:
-                - { field: code, op: gte, num: 400 }
-                - { field: data, op: exists, not: true }
+                - field: code
+                  op: gte
+                  num: 400
+                - field: data
+                  op: exists
+                  not: true
             - all:
-                - { field: ".", op: lenLte, num: 3 }
-                - { field: message, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-                - { field: name, op: exists, not: true }
-                - { field: data, op: exists, not: true }
+                - field: .
+                  op: lenLte
+                  num: 3
+                - field: message
+                  op: matches
+                  value: \S
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: name
+                  op: exists
+                  not: true
+                - field: data
+                  op: exists
+                  not: true
         vars:
           relayRaw:
-            paths: [ relay ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
-          relayName:
-            paths: [ nip11.name, name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ]
-          relayDesc:
-            paths: [ nip11.description, description ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - relay
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: sanitizeUntrusted }
-              - { op: trim }
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          relayName:
+            paths:
+              - nip11.name
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
+          relayDesc:
+            paths:
+              - nip11.description
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: sanitizeUntrusted
+              - op: trim
             sliceMax: 800
           descShort:
-            coalesceVars: [ relayDesc ]
+            coalesceVars:
+              - relayDesc
             sliceMax: 260
           relayPubkey:
-            paths: [ nip11.pubkey, pubkey ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ]
+            paths:
+              - nip11.pubkey
+              - pubkey
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 80
           relayContact:
-            paths: [ nip11.contact, contact ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ]
+            paths:
+              - nip11.contact
+              - contact
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
           relaySoftware:
-            paths: [ nip11.software, software ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ]
+            paths:
+              - nip11.software
+              - software
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
           relayVersion:
-            paths: [ nip11.version, version ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ]
+            paths:
+              - nip11.version
+              - version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
           swWithVer:
             template: "{relaySoftware} ({relayVersion})"
-            whenVars: [ relaySoftware, relayVersion ]
+            whenVars:
+              - relaySoftware
+              - relayVersion
           softwareDisplay:
-            coalesceVars: [ swWithVer, relaySoftware ]
+            coalesceVars:
+              - swWithVer
+              - relaySoftware
           softwareLink:
-            coalesceVars: [ relaySoftware ]
+            coalesceVars:
+              - relaySoftware
             requireHttps: true
             steps:
-              - { op: regex, pattern: '^https://' }
-              - { op: resolveUrl }
+              - op: regex
+                pattern: ^https://
+              - op: resolveUrl
           nipsJoin:
-            paths: [ nip11.supported_nips, supported_nips ]
-            pathTypes: [ array ]
+            paths:
+              - nip11.supported_nips
+              - supported_nips
+            pathTypes:
+              - array
             limit: 40
             join: ", "
             each:
-              paths: [ _value ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ]
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 16
           nipsLines:
-            paths: [ nip11.supported_nips, supported_nips ]
-            pathTypes: [ array ]
+            paths:
+              - nip11.supported_nips
+              - supported_nips
+            pathTypes:
+              - array
             limit: 40
-            join: "\n"
+            join: |+
+              
             each:
-              paths: [ _value ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ]
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 16
           mmlRaw:
-            paths: [ nip11.limitation.max_message_length, limitation.max_message_length ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ]
+            paths:
+              - nip11.limitation.max_message_length
+              - limitation.max_message_length
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
           mmlPart:
-            template: "max_message_length={mmlRaw}"
-            whenVars: [ mmlRaw ]
+            template: max_message_length={mmlRaw}
+            whenVars:
+              - mmlRaw
           msRaw:
-            paths: [ nip11.limitation.max_subscriptions, limitation.max_subscriptions ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ]
+            paths:
+              - nip11.limitation.max_subscriptions
+              - limitation.max_subscriptions
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
           msPart:
-            template: "max_subscriptions={msRaw}"
-            whenVars: [ msRaw ]
+            template: max_subscriptions={msRaw}
+            whenVars:
+              - msRaw
           arRaw:
-            paths: [ nip11.limitation.auth_required, limitation.auth_required ]
-            pathTypes: [ bool ]
+            paths:
+              - nip11.limitation.auth_required
+              - limitation.auth_required
+            pathTypes:
+              - bool
           arPart:
-            template: "auth_required={arRaw}"
-            whenVars: [ arRaw ]
+            template: auth_required={arRaw}
+            whenVars:
+              - arRaw
           prRaw:
-            paths: [ nip11.limitation.payment_required, limitation.payment_required ]
-            pathTypes: [ bool ]
+            paths:
+              - nip11.limitation.payment_required
+              - limitation.payment_required
+            pathTypes:
+              - bool
           prPart:
-            template: "payment_required={prRaw}"
-            whenVars: [ prRaw ]
+            template: payment_required={prRaw}
+            whenVars:
+              - prRaw
           limSummary:
-            literal: "_"
+            literal: _
             steps:
               - op: joinNonEmpty
                 sep: ", "
-                values: [ "{mmlPart}", "{msPart}", "{arPart}", "{prPart}" ]
-          hostLabel: { template: "{host}" }
+                values:
+                  - "{mmlPart}"
+                  - "{msPart}"
+                  - "{arPart}"
+                  - "{prPart}"
+          hostLabel:
+            template: "{host}"
           docTitle:
-            coalesceVars: [ relayName, relayRaw, hostLabel ]
-            fallbackTemplate: "Nostr Relay"
+            coalesceVars:
+              - relayName
+              - relayRaw
+              - hostLabel
+            fallbackTemplate: Nostr Relay
         emit:
           titleTemplate: "{docTitle}"
           descriptionVar: descShort
           authorVar: relayPubkey
           bullets:
-            - { label: Relay, template: "{relayRaw}", whenVar: relayRaw }
-            - { label: Software, template: "{softwareDisplay}", whenVar: relaySoftware }
-            - { label: Supported NIPs, template: "{nipsJoin}", whenVar: nipsJoin }
-            - { label: Pubkey, template: "{relayPubkey}", whenVar: relayPubkey }
-            - { label: Contact, template: "{relayContact}", whenVar: relayContact }
-            - { label: Limitations, template: "{limSummary}", whenVar: limSummary }
-          linksVars: [ softwareLink ]
+            - label: Relay
+              template: "{relayRaw}"
+              whenVar: relayRaw
+            - label: Software
+              template: "{softwareDisplay}"
+              whenVar: relaySoftware
+            - label: Supported NIPs
+              template: "{nipsJoin}"
+              whenVar: nipsJoin
+            - label: Pubkey
+              template: "{relayPubkey}"
+              whenVar: relayPubkey
+            - label: Contact
+              template: "{relayContact}"
+              whenVar: relayContact
+            - label: Limitations
+              template: "{limSummary}"
+              whenVar: limSummary
+          linksVars:
+            - softwareLink
           pagination: {}
       guard:
-        fallbackUnlessVars: [ hasValidEvents ]
+        fallbackUnlessVars:
+          - hasValidEvents
       collections:
         eventObjs:
           arrayPath: events
           filter:
             any:
-              - { field: id, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-              - { field: pubkey, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-              - { field: content, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+              - fields:
+                  - id
+                  - pubkey
+                  - content
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: matches
+                value: \S
       vars:
         hasValidEvents:
           lenOf: eventObjs
-          steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
       emit:
         sections:
-          - { textVar: relayDesc, whenVar: relayDesc }
+          - textVar: relayDesc
+            whenVar: relayDesc
           - heading: Recent Nostr Events
             arrayPath: eventObjs
             limit: 20
             limitAfterRequire: true
             requireItemVar: hasEv
             failIfEmptyRows: true
-            collectLinkVars: [ softwareLink, tagLinks ]
+            collectLinkVars:
+              - softwareLink
+              - tagLinks
             itemVars:
               evId:
-                paths: [ id ]
-                pathTypes: [ string, number, bool ]
-                steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ]
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 64
               evPub:
-                paths: [ pubkey ]
-                pathTypes: [ string, number, bool ]
-                steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ]
+                paths:
+                  - pubkey
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 64
               shortPub:
-                coalesceVars: [ evPub ]
+                coalesceVars:
+                  - evPub
                 steps:
-                  - { op: regex, mode: replace, pattern: '^(.{12}).+$', to: '$1...' }
+                  - op: regex
+                    mode: replace
+                    pattern: ^(.{12}).+$
+                    to: $1...
               evKind:
-                paths: [ kind ]
-                pathTypes: [ string, number, bool ]
-                steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ]
+                paths:
+                  - kind
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 16
               createdAt:
-                paths: [ created_at ]
-                pathTypes: [ number, string ]
+                paths:
+                  - created_at
+                pathTypes:
+                  - number
+                  - string
                 steps:
-                  - { op: toInt, mode: truncate }
-                  - { op: formatDate, date: { output: isoDateTime, epochUnit: s } }
+                  - op: toInt
+                    mode: truncate
+                  - op: formatDate
+                    date:
+                      output: isoDateTime
+                      epochUnit: s
               content:
-                paths: [ content ]
-                pathTypes: [ string, number, bool ]
+                paths:
+                  - content
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: sanitizeUntrusted }
-                  - { op: trim }
+                  - op: sanitizeUntrusted
+                  - op: trim
                 sliceMax: 600
               contentCell:
-                coalesceVars: [ content ]
+                coalesceVars:
+                  - content
                 sliceMax: 160
                 steps:
-                  - { op: replaceLiteral, from: "|", to: "\\|" }
+                  - op: replaceLiteral
+                    from: "|"
+                    to: \|
               hasEv:
-                coalesceVars: [ evId, evPub, content ]
+                coalesceVars:
+                  - evId
+                  - evPub
+                  - content
               tagLinks:
-                paths: [ tags ]
-                join: "\n"
+                paths:
+                  - tags
+                join: |+
+                  
                 eachVars:
                   tk:
-                    paths: [ "_value[0]" ]
-                    pathTypes: [ string ]
+                    paths:
+                      - _value[0]
+                    pathTypes:
+                      - string
                     steps:
-                      - { op: plainField, maxChars: 16 }
-                      - { op: regex, pattern: '^(?:r|url)$' }
+                      - op: plainField
+                        maxChars: 16
+                      - op: regex
+                        pattern: ^(?:r|url)$
                   tu:
-                    paths: [ "_value[1]" ]
-                    pathTypes: [ string, number, bool ]
+                    paths:
+                      - _value[1]
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
                     steps:
-                      - { op: resolveUrl }
-                      - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+                      - op: resolveUrl
+                      - op: regex
+                        mode: replace
+                        pattern: ^(https://[^/?#]+)$
+                        to: $1/
                 each:
                   template: "{tu}"
-                  whenVars: [ tk, tu ]
+                  whenVars:
+                    - tk
+                    - tu
             columns:
-              - { header: Kind, template: "{evKind}" }
-              - { header: Pubkey, template: "{shortPub}" }
-              - { header: Created At, template: "{createdAt}" }
-              - { header: Content, template: "{contentCell}" }
+              - header: Kind
+                template: "{evKind}"
+              - header: Pubkey
+                template: "{shortPub}"
+              - header: Created At
+                template: "{createdAt}"
+              - header: Content
+                template: "{contentCell}"
             recordFields:
               id: "{evId}"
               pubkey: "{evPub}"
@@ -263,22 +503,31 @@ routes:
               createdAt: "{createdAt}"
               content: "{content}"
             recordTypes:
-              content: { type: string, preserveNewlines: true }
+              content:
+                type: string
+                preserveNewlines: true
       fallback:
         guard:
           requireWhen:
             - any:
-                - { field: nip11, op: lenGte, num: 0, fieldTypes: [ object ] }
-                - { field: name, op: exists }
-                - { field: description, op: exists }
-                - { field: pubkey, op: exists }
-                - { field: supported_nips, op: exists }
-                - { field: software, op: exists }
-                - { field: version, op: exists }
-                - { field: limitation, op: exists }
+                - field: nip11
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+                - fields:
+                    - name
+                    - description
+                    - pubkey
+                    - supported_nips
+                    - software
+                    - version
+                    - limitation
+                  op: exists
         emit:
           sections:
-            - { textVar: relayDesc, whenVar: relayDesc }
+            - textVar: relayDesc
+              whenVar: relayDesc
           recordFields:
             name: "{docTitle}"
             software: "{relaySoftware}"
@@ -286,44 +535,96 @@ routes:
             pubkey: "{relayPubkey}"
             supportedNips: "{nipsLines}"
           recordTypes:
-            supportedNips: { type: array, sep: "\n" }
-
+            supportedNips:
+              type: array
+              sep: |+
+                
 htmlRoutes:
   - id: nostr-relays
     match:
-      hosts: [njump.me]
+      hosts:
+        - njump.me
       exactSegments: false
     mode: dsl_v2
     dslV2:
       guard:
         rejectNegativeShell: true
-        genericTitles: [njump, nostr, loading...]
-        requireVars: [title, body]
+        genericTitles:
+          - njump
+          - nostr
+          - loading...
+        requireVars:
+          - title
+          - body
       source:
         kind: html
       vars:
-        ogTitle: { allMetaKey: "og:title", sliceMax: 240 }
-        tagTitle: { metaKeys: [title], sliceMax: 240 }
-        title: { coalesceVars: [ogTitle, tagTitle] }
-        domBody: { cssText: ["article[itemprop='articleBody']", "[itemprop='articleBody']", article, main], sliceMax: 2400 }
-        ogDesc: { allMetaKey: "og:description", sliceMax: 1600 }
-        body: { coalesceVars: [domBody, ogDesc] }
-        descShort: { coalesceVars: [body], sliceMax: 260 }
-        contentShort: { coalesceVars: [body], sliceMax: 600 }
-        author: { cssText: ["[rel='author']", "[itemprop='author']", ".author"], sliceMax: 120 }
-        pubTime: { cssAttr: { selector: "time[datetime]", attr: datetime }, sliceMax: 48 }
-        ogUrl: { allMetaKey: "og:url", steps: [{ op: resolveUrl }], requireHttps: true }
+        ogTitle:
+          allMetaKey: og:title
+          sliceMax: 240
+        tagTitle:
+          metaKeys:
+            - title
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - ogTitle
+            - tagTitle
+        domBody:
+          cssText:
+            - article[itemprop='articleBody']
+            - "[itemprop='articleBody']"
+            - article
+            - main
+          sliceMax: 2400
+        ogDesc:
+          allMetaKey: og:description
+          sliceMax: 1600
+        body:
+          coalesceVars:
+            - domBody
+            - ogDesc
+        descShort:
+          coalesceVars:
+            - body
+          sliceMax: 260
+        contentShort:
+          coalesceVars:
+            - body
+          sliceMax: 600
+        author:
+          cssText:
+            - "[rel='author']"
+            - "[itemprop='author']"
+            - .author
+          sliceMax: 120
+        pubTime:
+          cssAttr:
+            selector: time[datetime]
+            attr: datetime
+          sliceMax: 48
+        ogUrl:
+          allMetaKey: og:url
+          steps:
+            - op: resolveUrl
+          requireHttps: true
       emit:
         titleTemplate: "{title}"
         descriptionVar: descShort
         authorVar: author
         publishedTimeVar: pubTime
         bullets:
-          - { label: Author, template: "{author}", whenVar: author }
-          - { label: Published, template: "{pubTime}", whenVar: pubTime }
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Published
+            template: "{pubTime}"
+            whenVar: pubTime
         sections:
-          - { textVar: body, whenVar: body }
-        linksVars: [ogUrl]
+          - textVar: body
+            whenVar: body
+        linksVars:
+          - ogUrl
         recordFields:
           title: "{title}"
           content: "{contentShort}"

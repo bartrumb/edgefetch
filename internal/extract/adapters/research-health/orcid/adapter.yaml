@@ -34,27 +34,16 @@ dslV2:
             op: lenLte
             num: 4
           - any:
-              - field: message
-                op: matches
-                value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+              - fields:
+                  - message
+                  - detail
+                  - Message
                 fieldTypes:
                   - string
                   - number
                   - bool
-              - field: detail
                 op: matches
                 value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
-              - field: Message
-                op: matches
-                value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
-                fieldTypes:
-                  - string
-                  - number
-                  - bool
   collections:
     empRows:
       arrayPath: activities-summary.employments.affiliation-group

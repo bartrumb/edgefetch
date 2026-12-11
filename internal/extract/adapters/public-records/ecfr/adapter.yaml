@@ -43,120 +43,38 @@ dslV2:
     guard:
       rejectJsonError: true
       rejectWhen:
-        - field: error
-          op: matches
-          value: \S
+        - fields:
+            - error
+            - errors
+            - errorMessages
+            - error_message
+            - errorMessage
+            - errorCode
+            - fault
+            - exception
+            - alert
           fieldTypes:
             - string
-        - field: error
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: error
-          op: equals
-          value: "true"
+          op: matches
+          value: \S
+        - fields:
+            - error
+            - alert
           fieldTypes:
             - bool
-        - field: errors
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: errors
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: errorMessages
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: errorMessages
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: error_message
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: error_message
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: errorMessage
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: errorMessage
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: errorCode
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: errorCode
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
+          op: equals
+          value: "true"
         - field: errorCode
           op: notEquals
           value: "0"
           fieldTypes:
             - number
-        - field: fault
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: fault
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: exception
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
-        - field: exception
-          op: lenGte
-          num: 1
-          fieldTypes:
-            - array
-            - object
-        - field: alert
-          op: matches
-          value: \S
-          fieldTypes:
-            - string
         - field: alert
           op: lenGte
           num: 1
           fieldTypes:
             - array
             - object
-        - field: alert
-          op: equals
-          value: "true"
-          fieldTypes:
-            - bool
         - field: status
           op: matches
           value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
@@ -176,6 +94,7 @@ dslV2:
               value: \S
               fieldTypes:
                 - string
+      rejectStrictJsonError: true
     emit:
       titleTemplate: eCFR Titles Index
       pagination:
@@ -656,7 +575,8 @@ dslV2:
                 source: ecfr
                 type: "{typ}"
                 identifier: "{ident}"
-                "label": "{lbl}"
+                label: >-
+                  {lbl}
                 description: "{desc}"
               recordTypes:
                 description:
@@ -943,24 +863,17 @@ dslV2:
             - array
             - object
         - any:
-            - field: children
-              op: lenGte
-              num: 0
+            - fields:
+                - children
+                - label
               fieldTypes:
                 - string
                 - number
                 - bool
                 - array
                 - object
-            - field: label
-              op: lenGte
               num: 0
-              fieldTypes:
-                - string
-                - number
-                - bool
-                - array
-                - object
+              op: lenGte
       requireVars:
         - topLabel
     collections:
@@ -1075,7 +988,8 @@ dslV2:
             source: ecfr
             identifier: "{topIdent}"
             type: "{topType}"
-            "label": "{topLabel}"
+            label: >-
+              {topLabel}
           itemVars:
             ident:
               paths:
@@ -1147,7 +1061,8 @@ dslV2:
             source: ecfr
             identifier: "{ident}"
             type: "{cType}"
-            "label": "{lbl}"
+            label: >-
+              {lbl}
             description: "{cDesc}"
           recordTypes:
             description:

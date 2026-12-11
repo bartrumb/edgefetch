@@ -3,7 +3,7 @@
 id: edge-cloud-changelogs
 name: Edge & Cloud Changelogs (Cloudflare, Vercel, Netlify)
 category: developer
-description: "Extracts RSS 2.0 and Atom 1.0 release changelogs from Cloudflare Developers, Vercel, and Netlify with same-origin HTML-to-feed upgrades."
+description: Extracts RSS 2.0 and Atom 1.0 release changelogs from Cloudflare Developers, Vercel, and Netlify with same-origin HTML-to-feed upgrades.
 domains:
   - developers.cloudflare.com
   - vercel.com
@@ -12,30 +12,35 @@ domains:
   - www.netlify.com
 auth_mode: pub
 exampleUrls:
-  - "https://developers.cloudflare.com/changelog/rss/d1.xml"
-  - "https://vercel.com/atom"
-  - "https://www.netlify.com/changelog/feed.xml"
-
-# Was legacy/edge_cloud_changelog_xml (DSL v2 batch 27). Shared across all six twin routes (P35).
+  - https://developers.cloudflare.com/changelog/rss/d1.xml
+  - https://vercel.com/atom
+  - https://www.netlify.com/changelog/feed.xml
 dsl: 2
 dslV2:
   source:
     kind: xml
     xml:
-      requireAnyTags: [ rss, feed, channel ]
+      requireAnyTags:
+        - rss
+        - feed
+        - channel
       mode: tree
       tree:
         maxBytes: 4194304
         maxNodes: 50000
         foldCase: true
-        alwaysArray: [ link ]
+        alwaysArray:
+          - link
         select:
           entries:
-            tags: [ item, entry ]
+            tags:
+              - item
+              - entry
             maxItems: 1000
   guard:
     rejectWhen:
-      - { field: html, op: truthy }
+      - field: html
+        op: truthy
   vars:
     chanTitleMd:
       paths:
@@ -51,11 +56,18 @@ dslV2:
         - channel.title
         - channel.title[*].#text
         - channel.title[*]
-      pathTypes: [ string ]
+      pathTypes:
+        - string
       steps:
-        - { op: when, when: { op: contains, value: "<" } }
-        - { op: htmlToMd, noImages: true }
-        - { op: truncate, maxChars: 200, ellipsis: "" }
+        - op: when
+          when:
+            op: contains
+            value: <
+        - op: htmlToMd
+          noImages: true
+        - op: truncate
+          maxChars: 200
+          ellipsis: ""
     chanTitlePlain:
       paths:
         - rss.channel.title.#text
@@ -70,16 +82,22 @@ dslV2:
         - channel.title
         - channel.title[*].#text
         - channel.title[*]
-      pathTypes: [ string ]
+      pathTypes:
+        - string
       steps:
-        - { op: stripTags }
-        - { op: plainField, maxChars: 200 }
+        - op: stripTags
+        - op: plainField
+          maxChars: 200
     slugTitle:
       template: "{requestUrl}"
-      steps: [ { op: urlSlugTitle } ]
+      steps:
+        - op: urlSlugTitle
     chanTitle:
-      coalesceVars: [ chanTitleMd, chanTitlePlain, slugTitle ]
-      default: "Edge & Cloud Changelog"
+      coalesceVars:
+        - chanTitleMd
+        - chanTitlePlain
+        - slugTitle
+      default: Edge & Cloud Changelog
     chanDescMd:
       paths:
         - rss.channel.description.#text
@@ -106,11 +124,18 @@ dslV2:
         - channel.subtitle
         - channel.subtitle[*].#text
         - channel.subtitle[*]
-      pathTypes: [ string ]
+      pathTypes:
+        - string
       steps:
-        - { op: when, when: { op: contains, value: "<" } }
-        - { op: htmlToMd, noImages: true }
-        - { op: truncate, maxChars: 400, ellipsis: "" }
+        - op: when
+          when:
+            op: contains
+            value: <
+        - op: htmlToMd
+          noImages: true
+        - op: truncate
+          maxChars: 400
+          ellipsis: ""
       markdownFormatted: true
     chanDescPlain:
       paths:
@@ -138,87 +163,215 @@ dslV2:
         - channel.subtitle
         - channel.subtitle[*].#text
         - channel.subtitle[*]
-      pathTypes: [ string ]
+      pathTypes:
+        - string
       steps:
-        - { op: stripTags }
-        - { op: plainField, maxChars: 400 }
+        - op: stripTags
+        - op: plainField
+          maxChars: 400
       markdownFormatted: true
     chanDesc:
-      coalesceVars: [ chanDescMd, chanDescPlain ]
+      coalesceVars:
+        - chanDescMd
+        - chanDescPlain
     chanDescIntro:
-      coalesceVars: [ chanDesc ]
-      steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+      coalesceVars:
+        - chanDesc
+      steps:
+        - op: replaceLiteral
+          from: "&gt;"
+          to: ">"
       markdownFormatted: true
     chanLinkRss:
-      paths: [ rss.channel.link ]
-      pathTypes: [ array ]
+      paths:
+        - rss.channel.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
         steps:
-          - { op: trim }
-          - { op: when, when: { op: prefix, value: "https://" } }
-          - { op: resolveUrl }
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
     chanLinkFeed:
-      paths: [ feed.link ]
-      pathTypes: [ array ]
+      paths:
+        - feed.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
         steps:
-          - { op: trim }
-          - { op: when, when: { op: prefix, value: "https://" } }
-          - { op: resolveUrl }
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
     chanLinkBare:
-      paths: [ channel.link ]
-      pathTypes: [ array ]
+      paths:
+        - channel.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
         steps:
-          - { op: trim }
-          - { op: when, when: { op: prefix, value: "https://" } }
-          - { op: resolveUrl }
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
     chanLink:
-      coalesceVars: [ chanLinkRss, chanLinkFeed, chanLinkBare ]
+      coalesceVars:
+        - chanLinkRss
+        - chanLinkFeed
+        - chanLinkBare
     chanLinkNorm:
-      coalesceVars: [ chanLink ]
-      steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+      coalesceVars:
+        - chanLink
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)$
+          to: ${1}/
     itemLinksRaw:
-      paths: [ entries ]
-      pathTypes: [ array ]
-      join: "\n"
+      paths:
+        - entries
+      pathTypes:
+        - array
+      join: |+
+        
       limit: 25
       each:
         template: "{eLinkVal}"
-        whenVars: [ eKeep ]
+        whenVars:
+          - eKeep
       eachVars:
         eTitleMd:
-          paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
-          pathTypes: [ string ]
-          steps: [ { op: when, when: { op: contains, value: "<" } }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 260, ellipsis: "" } ]
+          paths:
+            - title.#text
+            - title
+            - title[*].#text
+            - title[*]
+          pathTypes:
+            - string
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: <
+            - op: htmlToMd
+              noImages: true
+            - op: truncate
+              maxChars: 260
+              ellipsis: ""
         eTitlePlain:
-          paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
-          pathTypes: [ string ]
-          steps: [ { op: stripTags }, { op: plainField, maxChars: 260 } ]
-        eTitle: { coalesceVars: [ eTitleMd, eTitlePlain ] }
-        eL0: { paths: [ "link.0.@href", "link.0.#text", "link.0" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
-        eL1: { paths: [ "link.1.@href", "link.1.#text", "link.1" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
-        eL2: { paths: [ "link.2.@href", "link.2.#text", "link.2" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
-        eLink: { coalesceVars: [ eL0, eL1, eL2 ] }
-        eKeep: { coalesceVars: [ eTitle, eLink ] }
+          paths:
+            - title.#text
+            - title
+            - title[*].#text
+            - title[*]
+          pathTypes:
+            - string
+          steps:
+            - op: stripTags
+            - op: plainField
+              maxChars: 260
+        eTitle:
+          coalesceVars:
+            - eTitleMd
+            - eTitlePlain
+        eL0:
+          paths:
+            - link.0.@href
+            - link.0.#text
+            - link.0
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: https://
+            - op: resolveUrl
+        eL1:
+          paths:
+            - link.1.@href
+            - link.1.#text
+            - link.1
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: https://
+            - op: resolveUrl
+        eL2:
+          paths:
+            - link.2.@href
+            - link.2.#text
+            - link.2
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: https://
+            - op: resolveUrl
+        eLink:
+          coalesceVars:
+            - eL0
+            - eL1
+            - eL2
+        eKeep:
+          coalesceVars:
+            - eTitle
+            - eLink
         eLinkNorm:
-          coalesceVars: [ eLink ]
-          steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
-        eLinkVal: { coalesceVars: [ eLinkNorm ], default: "-" }
+          coalesceVars:
+            - eLink
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
+        eLinkVal:
+          coalesceVars:
+            - eLinkNorm
+          default: "-"
   emit:
     titleTemplate: "{chanTitle}"
     descriptionVar: chanDesc
     introVar: chanDescIntro
-    linksVars: [ chanLinkNorm, itemLinksRaw ]
+    linksVars:
+      - chanLinkNorm
+      - itemLinksRaw
     sections:
       - arrayPath: entries
         limit: 25
@@ -227,42 +380,143 @@ dslV2:
         failIfEmptyRows: true
         itemVars:
           itTitleMd:
-            paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
-            pathTypes: [ string ]
+            paths:
+              - title.#text
+              - title
+              - title[*].#text
+              - title[*]
+            pathTypes:
+              - string
             steps:
-              - { op: when, when: { op: contains, value: "<" } }
-              - { op: htmlToMd, noImages: true }
-              - { op: truncate, maxChars: 260, ellipsis: "" }
+              - op: when
+                when:
+                  op: contains
+                  value: <
+              - op: htmlToMd
+                noImages: true
+              - op: truncate
+                maxChars: 260
+                ellipsis: ""
           itTitlePlain:
-            paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
-            pathTypes: [ string ]
+            paths:
+              - title.#text
+              - title
+              - title[*].#text
+              - title[*]
+            pathTypes:
+              - string
             steps:
-              - { op: stripTags }
-              - { op: plainField, maxChars: 260 }
-          itTitle: { coalesceVars: [ itTitleMd, itTitlePlain ] }
+              - op: stripTags
+              - op: plainField
+                maxChars: 260
+          itTitle:
+            coalesceVars:
+              - itTitleMd
+              - itTitlePlain
           itLink:
-            paths: [ link ]
-            pathTypes: [ array ]
+            paths:
+              - link
+            pathTypes:
+              - array
             each:
-              paths: [ "@href", "#text", "_value" ]
-              pathTypes: [ string ]
+              paths:
+                - "@href"
+                - "#text"
+                - _value
+              pathTypes:
+                - string
               steps:
-                - { op: trim }
-                - { op: when, when: { op: prefix, value: "https://" } }
-                - { op: resolveUrl }
+                - op: trim
+                - op: when
+                  when:
+                    op: prefix
+                    value: https://
+                - op: resolveUrl
             limit: 1
-          itTitleOrLink: { coalesceVars: [ itTitle, itLink ] }
+          itTitleOrLink:
+            coalesceVars:
+              - itTitle
+              - itLink
           itEntryCell:
-            coalesceVars: [ itTitleOrLink ]
-            steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+            coalesceVars:
+              - itTitleOrLink
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
             markdownFormatted: true
-          pd1: { paths: [ "pubdate.#text", "pubdate", "pubdate[*].#text", "pubdate[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pd2: { paths: [ "published.#text", "published", "published[*].#text", "published[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pd3: { paths: [ "updated.#text", "updated", "updated[*].#text", "updated[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pd4: { paths: [ "date.#text", "date", "date[*].#text", "date[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          itPub: { coalesceVars: [ pd1, pd2, pd3, pd4 ] }
-          itPubCell: { coalesceVars: [ itPub ], default: "-", markdownFormatted: true }
-          itUrlCell: { coalesceVars: [ itLink ], default: "-", markdownFormatted: true }
+          pd1:
+            paths:
+              - pubdate.#text
+              - pubdate
+              - pubdate[*].#text
+              - pubdate[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pd2:
+            paths:
+              - published.#text
+              - published
+              - published[*].#text
+              - published[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pd3:
+            paths:
+              - updated.#text
+              - updated
+              - updated[*].#text
+              - updated[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pd4:
+            paths:
+              - date.#text
+              - date
+              - date[*].#text
+              - date[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          itPub:
+            coalesceVars:
+              - pd1
+              - pd2
+              - pd3
+              - pd4
+          itPubCell:
+            coalesceVars:
+              - itPub
+            default: "-"
+            markdownFormatted: true
+          itUrlCell:
+            coalesceVars:
+              - itLink
+            default: "-"
+            markdownFormatted: true
           sumRaw:
             paths:
               - description.#text
@@ -281,23 +535,39 @@ dslV2:
               - encoded
               - encoded[*].#text
               - encoded[*]
-            pathTypes: [ string ]
+            pathTypes:
+              - string
           itSumMd:
-            coalesceVars: [ sumRaw ]
+            coalesceVars:
+              - sumRaw
             steps:
-              - { op: when, when: { op: contains, value: "<" } }
-              - { op: htmlToMd, noImages: true }
-              - { op: truncate, maxChars: 320, ellipsis: "" }
+              - op: when
+                when:
+                  op: contains
+                  value: <
+              - op: htmlToMd
+                noImages: true
+              - op: truncate
+                maxChars: 320
+                ellipsis: ""
           itSumPlain:
-            coalesceVars: [ sumRaw ]
+            coalesceVars:
+              - sumRaw
             steps:
-              - { op: stripTags }
-              - { op: plainField, maxChars: 320 }
-          itSummary: { coalesceVars: [ itSumMd, itSumPlain ] }
+              - op: stripTags
+              - op: plainField
+                maxChars: 320
+          itSummary:
+            coalesceVars:
+              - itSumMd
+              - itSumPlain
         columns:
-          - { header: Entry, template: "{itEntryCell}" }
-          - { header: Published, template: "{itPubCell}" }
-          - { header: URL, template: "{itUrlCell}" }
+          - header: Entry
+            template: "{itEntryCell}"
+          - header: Published
+            template: "{itPubCell}"
+          - header: URL
+            template: "{itUrlCell}"
         recordFields:
           source: edge-cloud-changelogs
           title: "{itTitleOrLink}"
@@ -307,7 +577,6 @@ dslV2:
     pagination:
       totalFromCollection: true
       cursorMode: offset
-
 routes:
   - match:
       hosts:
@@ -323,7 +592,6 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 2097152
-
   - match:
       hosts:
         - developers.cloudflare.com
@@ -331,11 +599,10 @@ routes:
         - /changelog
         - /changelog/
     twin:
-      fetchUrl: "https://developers.cloudflare.com/changelog/rss/index.xml"
+      fetchUrl: https://developers.cloudflare.com/changelog/rss/index.xml
       kind: text
       accept: application/xml
       maxBytes: 2097152
-
   - match:
       hosts:
         - vercel.com
@@ -348,7 +615,6 @@ routes:
       kind: text
       accept: application/atom+xml
       maxBytes: 2097152
-
   - match:
       hosts:
         - vercel.com
@@ -357,11 +623,10 @@ routes:
         - /changelog
         - /changelog/
     twin:
-      fetchUrl: "https://vercel.com/atom"
+      fetchUrl: https://vercel.com/atom
       kind: text
       accept: application/atom+xml
       maxBytes: 2097152
-
   - match:
       hosts:
         - netlify.com
@@ -374,7 +639,6 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 2097152
-
   - match:
       hosts:
         - netlify.com
@@ -383,11 +647,10 @@ routes:
         - /changelog
         - /changelog/
     twin:
-      fetchUrl: "https://www.netlify.com/changelog/feed.xml"
+      fetchUrl: https://www.netlify.com/changelog/feed.xml
       kind: text
       accept: application/xml
       maxBytes: 2097152
-
 htmlRoutes:
   - id: edge-cloud-changelogs
     match:
@@ -399,5 +662,138 @@ htmlRoutes:
         - www.netlify.com
       pathPrefix: /changelog
       exactSegments: false
-    uses: legacy/edge_cloud_changelog_html
-    justification: "Preserves trailing-slash canonical URLs across multi-host changelog articles in Markdown and records."
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - title
+          - bodyOut
+      vars:
+        shellOk:
+          literal: "1"
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        metaPub:
+          metaKeys:
+            - article:published_time
+        timePub:
+          cssAttr:
+            selector: time
+            attr: datetime
+        pubRaw:
+          coalesceVars:
+            - metaPub
+            - timePub
+          steps:
+            - op: plainField
+              maxChars: 64
+        pubDateIsoPfx:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(\d{4}-\d{2}-\d{2})(?:$|[^0-9])
+              group: 1
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+        pubDateIsoKeep:
+          coalesceVars:
+            - pubRaw
+          whenVars:
+            - pubDateIsoPfx
+        pubDateRfc:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - rfc3339
+                  - rfc1123
+                  - rfc822
+                output: isoDateTime
+        pubDate:
+          coalesceVars:
+            - pubDateIsoKeep
+            - pubDateRfc
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        descMeta:
+          coalesceVars:
+            - desc
+          sliceMax: 300
+        bodyTxt:
+          cssText:
+            - article
+            - main
+          steps:
+            - op: plainField
+              maxChars: 8000
+        bodyOut:
+          coalesceVars:
+            - bodyTxt
+            - desc
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: URL
+            template: "{requestUrl}"
+        bodyVar: bodyOut
+        recordFields:
+          source: edge-cloud-changelogs
+          title: "{title}"
+          url: "{requestUrl}"
+          publishedAt: "{pubDate}"
+        pagination:
+          defaultTotal: 1

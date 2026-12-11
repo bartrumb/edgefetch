@@ -49,7 +49,7 @@ const (
 
 // ValidateConditionCaseInsensitive reports the P19 rule for one condition leaf.
 func ValidateConditionCaseInsensitive(c ConditionSpec) string {
-	if c.CaseInsensitive && c.Field == "" {
+	if c.CaseInsensitive && c.Field == "" && len(c.Fields) == 0 {
 		return "caseInsensitive " + ConditionCaseInsensitiveErr
 	}
 	return ""

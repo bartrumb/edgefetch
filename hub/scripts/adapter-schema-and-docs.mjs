@@ -221,8 +221,8 @@ export const DSL_V2_STEP_OPS = new Set([
   'checkDigit', 'sanitizeUntrusted', 'plainField', 'toInt', 'treeText',
 ]);
 
-export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array', 'objects', 'map']);
-// PRIMITIVES-RFC P1 `type: objects` & `type: map` bounds; mirrored by dsl.ValidateRecordTypeSpec (MaxRecordObjectFields,
+export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array', 'objects', 'object', 'map']);
+// PRIMITIVES-RFC P1 `type: objects`, `type: object` & `type: map` bounds; mirrored by dsl.ValidateRecordTypeSpec (MaxRecordObjectFields,
 // MaxRecordObjectDepth, MaxRecordArrayItems, MaxRecordObjectKeyBytes, MaxRecordObjectCells, MaxRecordMapKeys,
 // MaxRecordMapExcludeKeys), pinned by hub/test/adapter-dsl-record-objects.test.ts & adapter-dsl-batch37.test.ts.
 export const DSL_V2_RECORD_OBJECT_LIMITS = {
@@ -230,7 +230,7 @@ export const DSL_V2_RECORD_OBJECT_LIMITS = {
   maxDepth: 2,
   maxItems: 256,
   maxKeyBytes: 64,
-  maxCells: 4096,
+  maxCells: 8192,
   maxPaths: 8,
   maxSteps: 8,
   maxMapKeys: 64,
@@ -295,7 +295,8 @@ export const DSL_V2_ROW_NUMBER_VAR_MAX_LEN = 64;
 
 /** P19 condition-leaf `caseInsensitive` rule shared with Go `dsl.ValidateConditionCaseInsensitive`. */
 export function validateConditionCaseInsensitiveV2(c) {
-  if (c?.caseInsensitive === true && (c.field === undefined || c.field === '')) {
+  const hasFields = Array.isArray(c?.fields) && c.fields.length > 0;
+  if (c?.caseInsensitive === true && (c.field === undefined || c.field === '') && !hasFields) {
     return `caseInsensitive ${DSL_V2_LISTING_PRIMITIVE_ERRORS.conditionCaseInsensitive}`;
   }
   return '';
@@ -697,6 +698,11 @@ export function validateCollectionsV2(cols) {
     }
     if (cp.asArray === true && !hasPath) return `collections.${name}.asArray requires arrayPath or arrayPaths`;
     if (cp.scalarRows === true && !hasPath) return `collections.${name}.scalarRows requires arrayPath or arrayPaths`;
+    if (cp.splitSep !== undefined && cp.splitSep !== '') {
+      if (typeof cp.splitSep !== 'string') return `collections.${name}.splitSep must be a string`;
+      if (cp.scalarRows !== true) return `collections.${name}.splitSep requires scalarRows`;
+      if (Buffer.byteLength(cp.splitSep, 'utf8') > 16) return `collections.${name}.splitSep must be <= 16 bytes`;
+    }
     if (cp.tupleRows !== undefined && cp.tupleRows !== null) {
       const tupleErr = validateTupleRowsV2(name, cp, hasPath);
       if (tupleErr) return tupleErr;
@@ -1089,8 +1095,10 @@ export function validateTreeWalkV2(name, cp) {
   if (!dslV2IntIn(tw.maxNodes ?? 0, 0, L.maxNodes)) return `${base}.maxNodes (${tw.maxNodes}) out of range 0..${L.maxNodes}`;
   if (tw.includeRoot !== undefined && typeof tw.includeRoot !== 'boolean') return `${base}.includeRoot must be a boolean`;
   if (tw.walkObjectFields !== undefined && typeof tw.walkObjectFields !== 'boolean') return `${base}.walkObjectFields must be a boolean`;
+  if (tw.walkArrays !== undefined && typeof tw.walkArrays !== 'boolean') return `${base}.walkArrays must be a boolean`;
   const ck = tw.childrenKey ?? '';
   if (ck === '' && tw.walkObjectFields !== true) return `${base} requires childrenKey or walkObjectFields`;
+  if (tw.walkArrays === true && tw.walkObjectFields !== true) return `${base}.walkArrays requires walkObjectFields`;
   if (typeof ck !== 'string' || Buffer.byteLength(ck, 'utf8') > 64 || (ck !== '' && ck.trim() === '')) {
     return `${base}.childrenKey must be 1..64 chars when set`;
   }
@@ -1688,7 +1696,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
-  htmlJsObject: new Set(['locate', 'maxDepth']),
+  htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss']),
   htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
@@ -1731,12 +1739,12 @@ export const DSL_V2_SCHEMA_KEYS = {
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField', 'valueField']),
   collection: new Set([
-    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'tupleRows', 'caseInsensitive', 'findArray', 'treeWalk', 'unnest', 'concat', 'join',
+    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'splitSep', 'tupleRows', 'caseInsensitive', 'findArray', 'treeWalk', 'unnest', 'concat', 'join',
     'objectEntries', 'parallelArrays', 'stopWhere', 'filter', 'dedupeBy', 'sort', 'reverse', 'pinFirst', 'limit', 'keepLast',
   ]),
   treeWalk: new Set([
     'rootPaths', 'maxDepth', 'maxNodes', 'includeRoot', 'childrenKey', 'orderKey',
-    'walkObjectFields', 'skipKeys', 'skipKeyPrefixes', 'requireKey',
+    'walkObjectFields', 'walkArrays', 'skipKeys', 'skipKeyPrefixes', 'requireKey',
   ]),
   collectionJoin: new Set(['fromCollection', 'keyField', 'foreignField', 'keyPattern', 'ignoreCase', 'intoField']),
   tupleRows: new Set([
@@ -1749,7 +1757,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'caseInsensitive', 'fieldTypes', 'not', 'all', 'any']),
+  condition: new Set(['field', 'fields', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'caseInsensitive', 'fieldTypes', 'not', 'all', 'any']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -2854,7 +2862,7 @@ export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}
   }
   const isGroup = (Array.isArray(cond.all) && cond.all.length > 0) || (Array.isArray(cond.any) && cond.any.length > 0);
   if (isGroup) {
-    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num', 'caseInsensitive', 'fieldTypes']) {
+    for (const k of ['op', 'field', 'fields', 'var', 'value', 'valueVar', 'values', 'num', 'caseInsensitive', 'fieldTypes']) {
       if (cond[k] !== undefined) throw new Error(`${ctxPath}.${k}: an all/any group cannot also set ${k}`);
     }
     for (const key of ['all', 'any']) {
@@ -2867,6 +2875,19 @@ export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}
   state.leaves += 1;
   if (state.leaves > DSL_V2_CONDITION_MAX_LEAVES) {
     throw new Error(`${ctxPath}: condition has more than ${DSL_V2_CONDITION_MAX_LEAVES} leaves`);
+  }
+  if (cond.fields !== undefined) {
+    if ((typeof cond.field === 'string' && cond.field !== '') || (typeof cond.var === 'string' && cond.var !== '')) {
+      throw new Error(`${ctxPath}: fields cannot be combined with field or var`);
+    }
+    if (!Array.isArray(cond.fields) || cond.fields.length === 0 || cond.fields.length > 16) {
+      throw new Error(`${ctxPath}: fields must contain 1..16 non-empty field paths`);
+    }
+    for (const f of cond.fields) {
+      if (typeof f !== 'string' || f.trim() === '' || Buffer.byteLength(f, 'utf8') > 256) {
+        throw new Error(`${ctxPath}: fields entries must be non-empty strings of <= 256 bytes`);
+      }
+    }
   }
   if (typeof cond.op !== 'string' || !DSL_V2_CONDITION_OPS.has(cond.op)) {
     const hint = formatDidYouMean(cond.op, DSL_V2_CONDITION_OPS);
@@ -3263,7 +3284,9 @@ export function validatePathTypesV2(v) {
 export function validateConditionFieldTypesV2(c) {
   const ft = c?.fieldTypes;
   if (ft === undefined || ft === null || (Array.isArray(ft) && ft.length === 0)) return '';
-  if (typeof c.field !== 'string' || c.field === '' || c.var !== undefined) return 'fieldTypes requires field (and no var)';
+  const hasField = typeof c.field === 'string' && c.field !== '';
+  const hasFields = Array.isArray(c.fields) && c.fields.length > 0;
+  if ((!hasField && !hasFields) || c.var !== undefined) return 'fieldTypes requires field (and no var)';
   return validateJSONTypeListV2('fieldTypes', ft);
 }
 
@@ -3359,6 +3382,7 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (!isIntIn(loc.maxBytes, 0, L.jsObjectBytes)) return `${la}.maxBytes must be 0..${L.jsObjectBytes}`;
     }
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;
+    if (jo.allowArray !== undefined && typeof jo.allowArray !== 'boolean') return `${at}.allowArray must be a boolean`;
   }
   for (const name of Object.keys(hs.selectAll ?? {}).sort()) {
     if (Object.prototype.hasOwnProperty.call(jsonLd, name)) return `${scope}.jsonLd.${name}: name is also a selectAll entry`;
@@ -3582,15 +3606,15 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
     throw new Error(`${p}.template: must be a string <= 256 chars`);
   }
   const hasTemplate = typeof spec.template === 'string' && spec.template !== '';
-  if (hasTemplate && (spec.type === 'objects' || spec.type === 'map')) {
-    throw new Error(`${p}: template is not allowed with type objects or map`);
+  if (hasTemplate && (spec.type === 'objects' || spec.type === 'object' || spec.type === 'map')) {
+    throw new Error(`${p}: template is not allowed with type objects or map (or object)`);
   }
   if (spec.steps !== undefined) {
     if (!Array.isArray(spec.steps)) throw new Error(`${p}.steps: must be an array`);
     if (spec.steps.length > lim.maxSteps) {
       throw new Error(`${p}: steps has ${spec.steps.length} entries (max ${lim.maxSteps})`);
     }
-    if (spec.steps.length > 0 && (spec.type === 'array' || spec.type === 'objects')) {
+    if (spec.steps.length > 0 && (spec.type === 'array' || spec.type === 'objects' || spec.type === 'object')) {
       throw new Error(`${p}: steps is only allowed on scalar record fields`);
     }
     validateDslV2StepsList(spec.steps, p, lim.maxSteps, assertKeysFn, meta);
@@ -3614,8 +3638,8 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
     if (spec.keepEmpty === true || spec.omitEmpty === true) {
       throw new Error(`${p}: defaultEmpty cannot be combined with keepEmpty or omitEmpty`);
     }
-    if (spec.type !== undefined && spec.type !== '' && !['string', 'array', 'objects', 'map'].includes(spec.type)) {
-      throw new Error(`${p}: defaultEmpty is only allowed on string, array, objects or map record fields`);
+    if (spec.type !== undefined && spec.type !== '' && !['string', 'array', 'objects', 'object', 'map'].includes(spec.type)) {
+      throw new Error(`${p}: defaultEmpty is only allowed on string, array, objects or map record fields (or object)`);
     }
   }
   if (spec.preserveNewlines !== undefined && typeof spec.preserveNewlines !== 'boolean') {
@@ -3651,8 +3675,8 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
   }
   const hasItemVars = spec.itemVars !== undefined && spec.itemVars !== null
     && (typeof spec.itemVars !== 'object' || Array.isArray(spec.itemVars) || Object.keys(spec.itemVars).length > 0);
-  if (spec.type !== 'objects' && ((spec.whenVar !== undefined && spec.whenVar !== '') || hasItemVars)) {
-    throw new Error(`${p}: whenVar and itemVars are only allowed with type objects`);
+  if (spec.type !== 'objects' && spec.type !== 'object' && ((spec.whenVar !== undefined && spec.whenVar !== '') || hasItemVars)) {
+    throw new Error(`${p}: whenVar and itemVars are only allowed with type objects or object`);
   }
   const hasFields = spec.fields !== undefined && spec.fields !== null
     && (typeof spec.fields !== 'object' || Array.isArray(spec.fields) || Object.keys(spec.fields).length > 0);
@@ -3675,8 +3699,8 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
     }
     if (!hasAnyPath) throw new Error(`${p}: type map needs a path`);
     if (spec.sep) throw new Error(`${p}: sep is not allowed with type map`);
-    if (hasFields) throw new Error(`${p}: fields is only allowed with type objects`);
-    if (spec.unwrapField !== undefined && spec.unwrapField !== '') throw new Error(`${p}: unwrapField is only allowed with type objects`);
+    if (hasFields) throw new Error(`${p}: fields is only allowed with type objects or object`);
+    if (spec.unwrapField !== undefined && spec.unwrapField !== '') throw new Error(`${p}: unwrapField is only allowed with type objects or object`);
     if (spec.maxItems !== undefined && (!Number.isInteger(spec.maxItems) || spec.maxItems < 0 || spec.maxItems > lim.maxMapKeys)) {
       throw new Error(`${p}: maxItems must be 0..${lim.maxMapKeys}`);
     }
@@ -3715,15 +3739,18 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
     }
     return;
   }
-  if (spec.type !== 'objects') {
-    if (hasFields) throw new Error(`${p}: fields is only allowed with type objects`);
+  if (spec.type !== 'objects' && spec.type !== 'object') {
+    if (hasFields) throw new Error(`${p}: fields is only allowed with type objects or object`);
     if (spec.maxItems !== undefined && spec.maxItems !== 0) throw new Error(`${p}: maxItems is only allowed with type objects or map`);
-    if (spec.unwrapField !== undefined && spec.unwrapField !== '') throw new Error(`${p}: unwrapField is only allowed with type objects`);
+    if (spec.unwrapField !== undefined && spec.unwrapField !== '') throw new Error(`${p}: unwrapField is only allowed with type objects or object`);
     return;
   }
-  if (depth >= lim.maxDepth) throw new Error(`${p}: type objects nests at most ${lim.maxDepth} levels`);
-  if (!hasAnyPath) throw new Error(`${p}: type objects needs a path`);
-  if (spec.sep) throw new Error(`${p}: sep is not allowed with type objects`);
+  if (spec.type === 'object' && spec.maxItems !== undefined && spec.maxItems !== 0) {
+    throw new Error(`${p}: maxItems is only allowed with type objects or map`);
+  }
+  if (depth >= lim.maxDepth) throw new Error(`${p}: type ${spec.type} nests at most ${lim.maxDepth} levels`);
+  if (!hasAnyPath) throw new Error(`${p}: type ${spec.type} needs a path`);
+  if (spec.sep) throw new Error(`${p}: sep is not allowed with type ${spec.type}`);
   if (spec.unwrapField !== undefined && spec.unwrapField !== '') {
     if (typeof spec.unwrapField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(spec.unwrapField) || spec.unwrapField.length > 64) {
       throw new Error(`${p}: unwrapField must be an identifier of at most 64 chars`);
@@ -3764,7 +3791,7 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
   const fields = spec.fields;
   if (fields === null || typeof fields !== 'object' || Array.isArray(fields)
     || Object.keys(fields).length === 0 || Object.keys(fields).length > lim.maxFields) {
-    throw new Error(`${p}: type objects needs 1..${lim.maxFields} fields`);
+    throw new Error(`${p}: type ${spec.type} needs 1..${lim.maxFields} fields`);
   }
   if (spec.maxItems !== undefined && (!Number.isInteger(spec.maxItems) || spec.maxItems < 0 || spec.maxItems > lim.maxItems)) {
     throw new Error(`${p}: maxItems must be 0..${lim.maxItems}`);
@@ -5269,6 +5296,7 @@ export function generateAdapterSchemaObject({
                 },
                 asArray: { type: 'boolean' },
                 scalarRows: { type: 'boolean' },
+                splitSep: { type: 'string', maxLength: 16 },
                 tupleRows: {
                   type: 'object',
                   additionalProperties: false,
@@ -5307,6 +5335,7 @@ export function generateAdapterSchemaObject({
                     childrenKey: { type: 'string', maxLength: 64 },
                     orderKey: { type: 'string', maxLength: 64 },
                     walkObjectFields: { type: 'boolean' },
+                    walkArrays: { type: 'boolean' },
                     skipKeys: { type: 'array', maxItems: DSL_V2_TREE_WALK_LIMITS.maxSkipKeys, items: { type: 'string', minLength: 1, maxLength: 64 } },
                     skipKeyPrefixes: { type: 'array', maxItems: DSL_V2_TREE_WALK_LIMITS.maxSkipPrefixes, items: { type: 'string', minLength: 1, maxLength: 32 } },
                     requireKey: { type: 'string', maxLength: 64 },
@@ -5520,7 +5549,7 @@ export function generateAdapterSchemaObject({
       })(),
       DslV2RecordType: {
         oneOf: [
-          { type: 'string', enum: [...DSL_V2_RECORD_TYPES].filter((t) => t !== 'objects' && t !== 'map') },
+          { type: 'string', enum: [...DSL_V2_RECORD_TYPES].filter((t) => t !== 'objects' && t !== 'object' && t !== 'map') },
           {
             type: 'object',
             additionalProperties: false,
@@ -5602,6 +5631,7 @@ export function generateAdapterSchemaObject({
         additionalProperties: false,
         anyOf: [{ required: ['op'] }, { required: ['all'] }, { required: ['any'] }],
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.condition, {
+          fields: { type: 'array', minItems: 1, maxItems: 16, items: { type: 'string', minLength: 1, maxLength: 256 } },
           op: { type: 'string', enum: [...DSL_V2_CONDITION_OPS].sort((a, b) => a.localeCompare(b)) },
           valueVar: { type: 'string' },
           caseInsensitive: { type: 'boolean' },

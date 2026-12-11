@@ -3,7 +3,7 @@
 id: atlassian-statuspage
 name: Atlassian Statuspage
 category: developer
-description: "Extracts Atlassian Statuspage /api/v2/summary.json and incidents.json endpoints (when robots.txt permits) plus Statuspage HTML pages."
+description: Extracts Atlassian Statuspage /api/v2/summary.json and incidents.json endpoints (when robots.txt permits) plus Statuspage HTML pages.
 domains:
   - statuspage.io
   - www.statuspage.io
@@ -11,110 +11,234 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://www.githubstatus.com/"
-  - "https://discord.statuspage.io/"
-
-# Was legacy/statuspage_v2 (DSL v2 batch 28). Prioritizes active incidents ahead of resolved/postmortem/completed
-# while sharing a 25-row record budget across Components (min 10 slots) and Incidents (up to 15 reserved slots,
-# expanding up to 25 - shownComps when fewer components exist) via SectionSpec.limitVar.
+  - https://www.githubstatus.com/
+  - https://discord.statuspage.io/
 dsl: 2
 dslV2:
-  source: { kind: json }
+  source:
+    kind: json
   guard:
     requireWhen:
       - any:
-          - { field: page, fieldTypes: [ object ], op: truthy }
-          - { field: status, fieldTypes: [ object ], op: truthy }
-          - { field: components, fieldTypes: [ array ], op: truthy }
-          - { field: incidents, fieldTypes: [ array ], op: truthy }
-    requireVars: [ docTitle ]
+          - fields:
+              - page
+              - status
+            fieldTypes:
+              - object
+            op: truthy
+          - fields:
+              - components
+              - incidents
+            fieldTypes:
+              - array
+            op: truthy
+    requireVars:
+      - docTitle
   collections:
     validComps:
       arrayPath: components
       filter:
         all:
           - any:
-              - { field: name, fieldTypes: [ number, bool ], op: exists }
-              - { field: name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-          - { field: name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+              - field: name
+                fieldTypes:
+                  - number
+                  - bool
+                op: exists
+              - field: name
+                fieldTypes:
+                  - string
+                op: matches
+                value: "[^\\s\\x00-\\x1f\\x7f]"
+          - field: name
+            not: true
+            op: matches
+            value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
     orderedIncs:
       arrayPath: incidents
       filter:
         all:
           - any:
-              - { field: name, fieldTypes: [ number, bool ], op: exists }
-              - { field: name, fieldTypes: [ string ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
-          - { field: name, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$' }
+              - field: name
+                fieldTypes:
+                  - number
+                  - bool
+                op: exists
+              - field: name
+                fieldTypes:
+                  - string
+                op: matches
+                value: "[^\\s\\x00-\\x1f\\x7f]"
+          - field: name
+            not: true
+            op: matches
+            value: ^[\s\x00-\x1f\x7f]*(?:&#(?:820[3-7]|65279|x200[b-f]|xfeff);[\s\x00-\x1f\x7f]*)+$
       sort:
         - when:
             field: status
-            fieldTypes: [ string ]
+            fieldTypes:
+              - string
             op: matches
-            value: '(?i)^[\s\x00-\x1f\x7f]*(?:resolved|postmortem|completed)[\s\x00-\x1f\x7f]*$'
+            value: (?i)^[\s\x00-\x1f\x7f]*(?:resolved|postmortem|completed)[\s\x00-\x1f\x7f]*$
           dir: asc
   vars:
-    pageName: { paths: [ page.name ], steps: [ { op: plainField, maxChars: 240 } ] }
-    slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-    docTitle: { coalesceVars: [ pageName, slugTitle ] }
-    indicator: { paths: [ status.indicator ], steps: [ { op: plainField, maxChars: 64 } ] }
-    statusDesc: { paths: [ status.description ], steps: [ { op: plainField, maxChars: 240 } ] }
-    statusBoth: { template: "{statusDesc} ({indicator})", whenVars: [ statusDesc, indicator ] }
-    statusLine: { coalesceVars: [ statusBoth, statusDesc, indicator ] }
+    pageName:
+      paths:
+        - page.name
+      steps:
+        - op: plainField
+          maxChars: 240
+    slugTitle:
+      template: "{requestUrl}"
+      steps:
+        - op: urlSlugTitle
+    docTitle:
+      coalesceVars:
+        - pageName
+        - slugTitle
+    indicator:
+      paths:
+        - status.indicator
+      steps:
+        - op: plainField
+          maxChars: 64
+    statusDesc:
+      paths:
+        - status.description
+      steps:
+        - op: plainField
+          maxChars: 240
+    statusBoth:
+      template: "{statusDesc} ({indicator})"
+      whenVars:
+        - statusDesc
+        - indicator
+    statusLine:
+      coalesceVars:
+        - statusBoth
+        - statusDesc
+        - indicator
     updatedAt:
-      paths: [ page.updated_at ]
+      paths:
+        - page.updated_at
       steps:
-        - { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } }
-    zeroLit: { literal: "0" }
-    rawCompsLen0: { lenOf: components }
-    rawCompsLen: { coalesceVars: [ rawCompsLen0, zeroLit ] }
-    rawIncsLen0: { lenOf: incidents }
-    rawIncsLen: { coalesceVars: [ rawIncsLen0, zeroLit ] }
+        - op: formatDate
+          date:
+            output: isoPassThrough
+            onInvalid: empty
+    zeroLit:
+      literal: "0"
+    rawCompsLen0:
+      lenOf: components
+    rawCompsLen:
+      coalesceVars:
+        - rawCompsLen0
+        - zeroLit
+    rawIncsLen0:
+      lenOf: incidents
+    rawIncsLen:
+      coalesceVars:
+        - rawIncsLen0
+        - zeroLit
     totalItems:
-      coalesceVars: [ rawCompsLen ]
+      coalesceVars:
+        - rawCompsLen
       steps:
-        - { op: math, fn: add, args: [ ".", "{rawIncsLen}" ] }
-        - { op: toInt, mode: truncate }
-    ordIncsLen0: { lenOf: orderedIncs }
-    ordIncsLen: { coalesceVars: [ ordIncsLen0, zeroLit ] }
+        - op: math
+          fn: add
+          args:
+            - .
+            - "{rawIncsLen}"
+        - op: toInt
+          mode: truncate
+    ordIncsLen0:
+      lenOf: orderedIncs
+    ordIncsLen:
+      coalesceVars:
+        - ordIncsLen0
+        - zeroLit
     incCap:
-      coalesceVars: [ ordIncsLen ]
+      coalesceVars:
+        - ordIncsLen
       steps:
-        - { op: math, fn: min, args: [ ".", "15" ] }
-        - { op: toInt, mode: truncate }
+        - op: math
+          fn: min
+          args:
+            - .
+            - "15"
+        - op: toInt
+          mode: truncate
     compCap:
       literal: "25"
       steps:
-        - { op: math, fn: sub, args: [ ".", "{incCap}" ] }
-        - { op: math, fn: max, args: [ ".", "10" ] }
-        - { op: toInt, mode: truncate }
-    validCompsLen0: { lenOf: validComps }
-    validCompsLen: { coalesceVars: [ validCompsLen0, zeroLit ] }
+        - op: math
+          fn: sub
+          args:
+            - .
+            - "{incCap}"
+        - op: math
+          fn: max
+          args:
+            - .
+            - "10"
+        - op: toInt
+          mode: truncate
+    validCompsLen0:
+      lenOf: validComps
+    validCompsLen:
+      coalesceVars:
+        - validCompsLen0
+        - zeroLit
     shownComps:
-      coalesceVars: [ validCompsLen ]
+      coalesceVars:
+        - validCompsLen
       steps:
-        - { op: math, fn: min, args: [ ".", "{compCap}" ] }
-        - { op: toInt, mode: truncate }
+        - op: math
+          fn: min
+          args:
+            - .
+            - "{compCap}"
+        - op: toInt
+          mode: truncate
     incBudget:
       literal: "25"
       steps:
-        - { op: math, fn: sub, args: [ ".", "{shownComps}" ] }
-        - { op: toInt, mode: truncate }
+        - op: math
+          fn: sub
+          args:
+            - .
+            - "{shownComps}"
+        - op: toInt
+          mode: truncate
     shownIncs:
-      coalesceVars: [ ordIncsLen ]
+      coalesceVars:
+        - ordIncsLen
       steps:
-        - { op: math, fn: min, args: [ ".", "{incBudget}" ] }
-        - { op: when, when: { op: gte, num: 1 } }
+        - op: math
+          fn: min
+          args:
+            - .
+            - "{incBudget}"
+        - op: when
+          when:
+            op: gte
+            num: 1
     incHeading:
       template: "## Incidents"
-      whenVars: [ shownIncs ]
+      whenVars:
+        - shownIncs
       markdownFormatted: true
   emit:
     titleTemplate: "{docTitle}"
     descriptionVar: statusDesc
     publishedTimeVar: updatedAt
     bullets:
-      - { label: Status, template: "{statusLine}", whenVar: statusLine }
-      - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+      - label: Status
+        template: "{statusLine}"
+        whenVar: statusLine
+      - label: Updated
+        template: "{updatedAt}"
+        whenVar: updatedAt
     sections:
       - heading: Components
         arrayPath: components
@@ -122,12 +246,29 @@ dslV2:
         limitAfterRequire: true
         requireItemVar: cName
         itemVars:
-          cName: { paths: [ name ], steps: [ { op: plainField, maxChars: 200 } ] }
-          cStat: { paths: [ status ], steps: [ { op: plainField, maxChars: 64 } ] }
-          cId: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
+          cName:
+            paths:
+              - name
+            steps:
+              - op: plainField
+                maxChars: 200
+          cStat:
+            paths:
+              - status
+            steps:
+              - op: plainField
+                maxChars: 64
+          cId:
+            paths:
+              - id
+            steps:
+              - op: plainField
+                maxChars: 64
         columns:
-          - { header: Component, template: "{cName}" }
-          - { header: Status, template: "{cStat}" }
+          - header: Component
+            template: "{cName}"
+          - header: Status
+            template: "{cStat}"
         recordFields:
           type: component
           name: "{cName}"
@@ -139,20 +280,45 @@ dslV2:
         limitVar: incBudget
         requireItemVar: iName
         itemVars:
-          iName: { paths: [ name ], steps: [ { op: plainField, maxChars: 240 } ] }
-          iStat: { paths: [ status ], steps: [ { op: plainField, maxChars: 64 } ] }
-          iImp: { paths: [ impact ], steps: [ { op: plainField, maxChars: 64 } ] }
-          iId: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
+          iName:
+            paths:
+              - name
+            steps:
+              - op: plainField
+                maxChars: 240
+          iStat:
+            paths:
+              - status
+            steps:
+              - op: plainField
+                maxChars: 64
+          iImp:
+            paths:
+              - impact
+            steps:
+              - op: plainField
+                maxChars: 64
+          iId:
+            paths:
+              - id
+            steps:
+              - op: plainField
+                maxChars: 64
           sfxBoth:
             template: " (`{iStat}`, impact: `{iImp}`)"
-            whenVars: [ iStat, iImp ]
+            whenVars:
+              - iStat
+              - iImp
             markdownFormatted: true
           sfxStat:
             template: " (`{iStat}`)"
-            whenVars: [ iStat ]
+            whenVars:
+              - iStat
             markdownFormatted: true
           iSfx:
-            coalesceVars: [ sfxBoth, sfxStat ]
+            coalesceVars:
+              - sfxBoth
+              - sfxStat
             markdownFormatted: true
         itemTemplate: "**{iName}**{iSfx}"
         recordFields:
@@ -164,7 +330,6 @@ dslV2:
     pagination:
       totalVar: totalItems
       omitFalseTruncated: true
-
 routes:
   - match:
       pathEquals:
@@ -176,10 +341,9 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: atlassian-statuspage
     match:
       exactSegments: false
     uses: legacy/statuspage_html
-    justification: "Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards."
+    justification: Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards.

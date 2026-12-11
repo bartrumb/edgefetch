@@ -4,15 +4,14 @@ id: bitbucket-cloud
 name: Bitbucket Cloud
 category: developer
 dsl: 2
-description: "Extracts repository, pull request, and issue metadata from Bitbucket Cloud REST 2.0 JSON endpoints and bitbucket.org repository URLs with CSR SPA shell guards."
+description: Extracts repository, pull request, and issue metadata from Bitbucket Cloud REST 2.0 JSON endpoints and bitbucket.org repository URLs with CSR SPA shell guards.
 domains:
   - api.bitbucket.org
   - bitbucket.org
 auth_mode: pub
 exampleUrls:
-  - "https://api.bitbucket.org/2.0/repositories/atlassian/aui"
-  - "https://bitbucket.org/atlassian/aui"
-
+  - https://api.bitbucket.org/2.0/repositories/atlassian/aui
+  - https://bitbucket.org/atlassian/aui
 routes:
   - match:
       hosts:
@@ -25,42 +24,65 @@ routes:
       maxBytes: 2097152
     dslV2:
       variants:
-        - when: { isArray: values }
+        - when:
+            isArray: values
           extract:
-            guard: { rejectJsonError: true }
-            source: { kind: json }
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
             emit:
-              titleTemplate: "Bitbucket Cloud Results"
+              titleTemplate: Bitbucket Cloud Results
               sections:
                 - arrayPath: values
                   limit: 25
                   failIfEmptyRows: true
                   itemVars:
                     name:
-                      paths: [ full_name, title, name ]
+                      paths:
+                        - full_name
+                        - title
+                        - name
                       trim: true
                     kind:
-                      paths: [ type ]
+                      paths:
+                        - type
                       trim: true
                     detail:
-                      paths: [ language, state ]
+                      paths:
+                        - language
+                        - state
                       trim: true
                     updated:
-                      paths: [ updated_on ]
-                      steps: [ { op: formatDate, date: { output: isoDate } } ]
+                      paths:
+                        - updated_on
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
                     desc:
-                      paths: [ description ]
-                      steps: [ { op: trim }, { op: truncate, maxChars: 180 } ]
+                      paths:
+                        - description
+                      steps:
+                        - op: trim
+                        - op: truncate
+                          maxChars: 180
                     url:
-                      paths: [ "links.html.href" ]
+                      paths:
+                        - links.html.href
                       requireHttps: true
                   requireItemVar: name
                   columns:
-                    - { header: Name, template: "{name}" }
-                    - { header: "Lang / State", template: "{detail}" }
-                    - { header: Updated, template: "{updated}" }
-                    - { header: Description, template: "{desc}" }
-                  collectLinkVars: [ url ]
+                    - header: Name
+                      template: "{name}"
+                    - header: Lang / State
+                      template: "{detail}"
+                    - header: Updated
+                      template: "{updated}"
+                    - header: Description
+                      template: "{desc}"
+                  collectLinkVars:
+                    - url
                   recordFields:
                     name: "{name}"
                     kind: "{kind}"
@@ -69,74 +91,129 @@ routes:
                     url: "{url}"
               pagination:
                 totalPath: size
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ fullName, identityCheck ] }
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - fullName
+          - identityCheck
       vars:
         kind:
-          paths: [ type ]
+          paths:
+            - type
           trim: true
         uuidOrSlug:
-          paths: [ uuid, slug ]
+          paths:
+            - uuid
+            - slug
           trim: true
         identityCheck:
-          coalesceVars: [ kind, uuidOrSlug ]
+          coalesceVars:
+            - kind
+            - uuidOrSlug
         fullName:
-          paths: [ full_name, name, title ]
+          paths:
+            - full_name
+            - name
+            - title
           trim: true
         desc:
-          paths: [ description ]
-          steps: [ { op: trim }, { op: truncate, maxChars: 1200 } ]
+          paths:
+            - description
+          steps:
+            - op: trim
+            - op: truncate
+              maxChars: 1200
         descMeta:
           template: "{desc}"
-          steps: [ { op: truncate, maxChars: 260 } ]
+          steps:
+            - op: truncate
+              maxChars: 260
         lang:
-          paths: [ language ]
+          paths:
+            - language
           trim: true
         scm:
-          paths: [ scm ]
+          paths:
+            - scm
           trim: true
         owner:
-          paths: [ "owner.display_name", "owner.username", "workspace.name", "workspace.slug" ]
+          paths:
+            - owner.display_name
+            - owner.username
+            - workspace.name
+            - workspace.slug
           trim: true
         mainBranch:
-          paths: [ "mainbranch.name" ]
+          paths:
+            - mainbranch.name
           trim: true
         projName:
-          paths: [ "project.name" ]
+          paths:
+            - project.name
           trim: true
         isPrivateRaw:
-          paths: [ is_private ]
+          paths:
+            - is_private
           trim: true
         visibility:
           template: "{isPrivateRaw}"
-          whenVars: [ isPrivateRaw ]
-          steps: [ { op: lookup, map: { "true": Private, "false": Public } } ]
+          whenVars:
+            - isPrivateRaw
+          steps:
+            - op: lookup
+              map:
+                "true": Private
+                "false": Public
         sizeRaw:
-          paths: [ size ]
-          steps: [ { op: when, when: { op: gt, num: 0 } } ]
-        sizeHuman:
-          template: "{sizeRaw}"
-          whenVars: [ sizeRaw ]
-          steps: [ { op: formatBytes, bytes: { decimals: 2 } } ]
-        sizeDisplay:
-          template: "{sizeHuman}"
-          whenVars: [ sizeHuman ]
+          paths:
+            - size
           steps:
             - op: when
-              when: { op: notSuffix, value: " B" }
+              when:
+                op: gt
+                num: 0
+        sizeHuman:
+          template: "{sizeRaw}"
+          whenVars:
+            - sizeRaw
+          steps:
+            - op: formatBytes
+              bytes:
+                decimals: 2
+        sizeDisplay:
+          template: "{sizeHuman}"
+          whenVars:
+            - sizeHuman
+          steps:
+            - op: when
+              when:
+                op: notSuffix
+                value: " B"
               then: "{sizeHuman} ({sizeRaw} B)"
               else: "{sizeHuman}"
         created:
-          paths: [ created_on ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
+          paths:
+            - created_on
+          steps:
+            - op: formatDate
+              date:
+                output: isoDate
         updated:
-          paths: [ updated_on ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
+          paths:
+            - updated_on
+          steps:
+            - op: formatDate
+              date:
+                output: isoDate
         htmlUrl:
-          paths: [ "links.html.href" ]
+          paths:
+            - links.html.href
           requireHttps: true
         website:
-          paths: [ website ]
+          paths:
+            - website
           requireHttps: true
       emit:
         titleTemplate: "{fullName}"
@@ -144,27 +221,52 @@ routes:
         authorVar: owner
         publishedTimeVar: updated
         bullets:
-          - { label: Type, template: "{kind}", whenVar: kind }
-          - { label: "Owner / Workspace", template: "{owner}", whenVar: owner }
-          - { label: Project, template: "{projName}", whenVar: projName }
-          - { label: SCM, template: "`{scm}`", whenVar: scm }
-          - { label: Language, template: "{lang}", whenVar: lang }
-          - { label: Main Branch, template: "`{mainBranch}`", whenVar: mainBranch }
-          - { label: Visibility, template: "{visibility}", whenVar: visibility }
-          - { label: Repository Size, template: "{sizeDisplay}", whenVar: sizeDisplay }
-          - { label: Created, template: "{created}", whenVar: created }
-          - { label: Updated, template: "{updated}", whenVar: updated }
-          - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
+          - label: Type
+            template: "{kind}"
+            whenVar: kind
+          - label: Owner / Workspace
+            template: "{owner}"
+            whenVar: owner
+          - label: Project
+            template: "{projName}"
+            whenVar: projName
+          - label: SCM
+            template: "`{scm}`"
+            whenVar: scm
+          - label: Language
+            template: "{lang}"
+            whenVar: lang
+          - label: Main Branch
+            template: "`{mainBranch}`"
+            whenVar: mainBranch
+          - label: Visibility
+            template: "{visibility}"
+            whenVar: visibility
+          - label: Repository Size
+            template: "{sizeDisplay}"
+            whenVar: sizeDisplay
+          - label: Created
+            template: "{created}"
+            whenVar: created
+          - label: Updated
+            template: "{updated}"
+            whenVar: updated
+          - label: URL
+            template: "{htmlUrl}"
+            whenVar: htmlUrl
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ htmlUrl, website ]
+          - heading: Description
+            textVar: desc
+            whenVar: desc
+        linksVars:
+          - htmlUrl
+          - website
         recordFields:
           fullName: "{fullName}"
           type: "{kind}"
           language: "{lang}"
           mainBranch: "{mainBranch}"
           updated: "{updated}"
-
   - match:
       hosts:
         - bitbucket.org
@@ -186,79 +288,134 @@ routes:
         - param: repo
           charset: pkg
     twin:
-      fetchUrl: "https://api.bitbucket.org/2.0/repositories/{ws}/{repo}"
+      fetchUrl: https://api.bitbucket.org/2.0/repositories/{ws}/{repo}
       kind: json
       accept: application/json
       maxBytes: 1048576
     dslV2:
-      guard: { rejectJsonError: true, requireVars: [ fullName, identityCheck ] }
-      source: { kind: json }
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - fullName
+          - identityCheck
+      source:
+        kind: json
       vars:
         kind:
-          paths: [ type ]
+          paths:
+            - type
           trim: true
         uuidOrSlug:
-          paths: [ uuid, slug ]
+          paths:
+            - uuid
+            - slug
           trim: true
         identityCheck:
-          coalesceVars: [ kind, uuidOrSlug ]
+          coalesceVars:
+            - kind
+            - uuidOrSlug
         fullName:
-          paths: [ full_name, name, title ]
+          paths:
+            - full_name
+            - name
+            - title
           trim: true
         desc:
-          paths: [ description ]
-          steps: [ { op: trim }, { op: truncate, maxChars: 1200 } ]
+          paths:
+            - description
+          steps:
+            - op: trim
+            - op: truncate
+              maxChars: 1200
         descMeta:
           template: "{desc}"
-          steps: [ { op: truncate, maxChars: 260 } ]
+          steps:
+            - op: truncate
+              maxChars: 260
         lang:
-          paths: [ language ]
+          paths:
+            - language
           trim: true
         scm:
-          paths: [ scm ]
+          paths:
+            - scm
           trim: true
         owner:
-          paths: [ "owner.display_name", "owner.username", "workspace.name", "workspace.slug" ]
+          paths:
+            - owner.display_name
+            - owner.username
+            - workspace.name
+            - workspace.slug
           trim: true
         mainBranch:
-          paths: [ "mainbranch.name" ]
+          paths:
+            - mainbranch.name
           trim: true
         projName:
-          paths: [ "project.name" ]
+          paths:
+            - project.name
           trim: true
         isPrivateRaw:
-          paths: [ is_private ]
+          paths:
+            - is_private
           trim: true
         visibility:
           template: "{isPrivateRaw}"
-          whenVars: [ isPrivateRaw ]
-          steps: [ { op: lookup, map: { "true": Private, "false": Public } } ]
+          whenVars:
+            - isPrivateRaw
+          steps:
+            - op: lookup
+              map:
+                "true": Private
+                "false": Public
         sizeRaw:
-          paths: [ size ]
-          steps: [ { op: when, when: { op: gt, num: 0 } } ]
-        sizeHuman:
-          template: "{sizeRaw}"
-          whenVars: [ sizeRaw ]
-          steps: [ { op: formatBytes, bytes: { decimals: 2 } } ]
-        sizeDisplay:
-          template: "{sizeHuman}"
-          whenVars: [ sizeHuman ]
+          paths:
+            - size
           steps:
             - op: when
-              when: { op: notSuffix, value: " B" }
+              when:
+                op: gt
+                num: 0
+        sizeHuman:
+          template: "{sizeRaw}"
+          whenVars:
+            - sizeRaw
+          steps:
+            - op: formatBytes
+              bytes:
+                decimals: 2
+        sizeDisplay:
+          template: "{sizeHuman}"
+          whenVars:
+            - sizeHuman
+          steps:
+            - op: when
+              when:
+                op: notSuffix
+                value: " B"
               then: "{sizeHuman} ({sizeRaw} B)"
               else: "{sizeHuman}"
         created:
-          paths: [ created_on ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
+          paths:
+            - created_on
+          steps:
+            - op: formatDate
+              date:
+                output: isoDate
         updated:
-          paths: [ updated_on ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
+          paths:
+            - updated_on
+          steps:
+            - op: formatDate
+              date:
+                output: isoDate
         htmlUrl:
-          paths: [ "links.html.href" ]
+          paths:
+            - links.html.href
           requireHttps: true
         website:
-          paths: [ website ]
+          paths:
+            - website
           requireHttps: true
       emit:
         titleTemplate: "{fullName}"
@@ -266,27 +423,52 @@ routes:
         authorVar: owner
         publishedTimeVar: updated
         bullets:
-          - { label: Type, template: "{kind}", whenVar: kind }
-          - { label: "Owner / Workspace", template: "{owner}", whenVar: owner }
-          - { label: Project, template: "{projName}", whenVar: projName }
-          - { label: SCM, template: "`{scm}`", whenVar: scm }
-          - { label: Language, template: "{lang}", whenVar: lang }
-          - { label: Main Branch, template: "`{mainBranch}`", whenVar: mainBranch }
-          - { label: Visibility, template: "{visibility}", whenVar: visibility }
-          - { label: Repository Size, template: "{sizeDisplay}", whenVar: sizeDisplay }
-          - { label: Created, template: "{created}", whenVar: created }
-          - { label: Updated, template: "{updated}", whenVar: updated }
-          - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
+          - label: Type
+            template: "{kind}"
+            whenVar: kind
+          - label: Owner / Workspace
+            template: "{owner}"
+            whenVar: owner
+          - label: Project
+            template: "{projName}"
+            whenVar: projName
+          - label: SCM
+            template: "`{scm}`"
+            whenVar: scm
+          - label: Language
+            template: "{lang}"
+            whenVar: lang
+          - label: Main Branch
+            template: "`{mainBranch}`"
+            whenVar: mainBranch
+          - label: Visibility
+            template: "{visibility}"
+            whenVar: visibility
+          - label: Repository Size
+            template: "{sizeDisplay}"
+            whenVar: sizeDisplay
+          - label: Created
+            template: "{created}"
+            whenVar: created
+          - label: Updated
+            template: "{updated}"
+            whenVar: updated
+          - label: URL
+            template: "{htmlUrl}"
+            whenVar: htmlUrl
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ htmlUrl, website ]
+          - heading: Description
+            textVar: desc
+            whenVar: desc
+        linksVars:
+          - htmlUrl
+          - website
         recordFields:
           fullName: "{fullName}"
           type: "{kind}"
           language: "{lang}"
           mainBranch: "{mainBranch}"
           updated: "{updated}"
-
 htmlRoutes:
   - id: bitbucket-cloud
     match:
@@ -294,23 +476,73 @@ htmlRoutes:
         - bitbucket.org
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/bitbucket_html: repository page, h1 > og:title > <title>, meta description and/or the main /
-    # article / repository-directory Markdown (at least one of them).
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "the requested url was rejected", "your support id is", "captcha-delivery.com", "vercel security checkpoint", "failed to verify your browser", "scheduled maintenance", "down for maintenance", "temporarily unavailable", "packagenotfounderror", "whoops, we couldn't find that page", "no project found", "you are not authorized to access bug", "invalid bug id", "issue does not exist", "you can't view this issue", 'id="login-form"', "log in to jira", "the extension could not be found", "this item is no longer available", "item not available", "plugin not found", "module not found" ]
-        genericTitles: [ "search", "bitbucket" ]
-        requireVars: [ title, content ]
-      source: { kind: html }
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - packagenotfounderror
+          - whoops, we couldn't find that page
+          - no project found
+          - you are not authorized to access bug
+          - invalid bug id
+          - issue does not exist
+          - you can't view this issue
+          - id="login-form"
+          - log in to jira
+          - the extension could not be found
+          - this item is no longer available
+          - item not available
+          - plugin not found
+          - module not found
+        genericTitles:
+          - search
+          - bitbucket
+        requireVars:
+          - title
+          - content
+        rejectWafProbe: true
+      source:
+        kind: html
       vars:
-        h1: { cssText: [ "h1" ], sliceMax: 240 }
-        ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
-        docTitle: { cssText: [ "title" ], sliceMax: 240 }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        desc: { metaKeys: [ "og:description", "description" ], sliceMax: 600 }
-        main: { cssHtmlToMd: [ "main", "article", "[data-qa='repository-directory']" ] }
-        content: { coalesceVars: [ desc, main ] }
+        h1:
+          cssText:
+            - h1
+          sliceMax: 240
+        ogTitle:
+          metaKeys:
+            - og:title
+          sliceMax: 240
+        docTitle:
+          cssText:
+            - title
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          sliceMax: 600
+        main:
+          cssHtmlToMd:
+            - main
+            - article
+            - "[data-qa='repository-directory']"
+        content:
+          coalesceVars:
+            - desc
+            - main
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc

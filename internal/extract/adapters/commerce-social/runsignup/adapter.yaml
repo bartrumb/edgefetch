@@ -1,126 +1,357 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: RunSignup (#245)
 id: runsignup
-name: "RunSignup Races & Events"
+name: RunSignup Races & Events
 category: commerce-social
-description: "Extracts RunSignup race listings and single race event details from public /Rest/races and /Rest/race/{raceId} JSON APIs plus /Race/ SportsEvent HTML fallback."
+description: Extracts RunSignup race listings and single race event details from public /Rest/races and /Rest/race/{raceId} JSON APIs plus /Race/ SportsEvent HTML fallback.
 domains:
   - runsignup.com
   - www.runsignup.com
 universalEngine: false
 auth_mode: pub
 exampleUrls:
-  - "https://runsignup.com/Rest/races?format=json&events=T&page=1&results_per_page=2"
-  - "https://runsignup.com/Rest/race/68640?format=json"
-  - "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
-
-# DSL v2 batch 36: shared top-level dslV2 for RunSignup /Rest/races and /Rest/race/{raceId} JSON twins
-# (adapter is 100% pure-data).
+  - https://runsignup.com/Rest/races?format=json&events=T&page=1&results_per_page=2
+  - https://runsignup.com/Rest/race/68640?format=json
+  - https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile
 dsl: 2
 dslV2:
-  source: { kind: json }
+  source:
+    kind: json
   guard:
     rejectWhen:
-      - { field: error, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-    requireVars: [ raceCountNonZero ]
+      - field: error
+        op: lenGte
+        num: 0
+        fieldTypes:
+          - string
+          - number
+          - bool
+          - array
+          - object
+    requireVars:
+      - raceCountNonZero
   collections:
     preRaces:
-      arrayPaths: [ races, race ]
+      arrayPaths:
+        - races
+        - race
       asArray: true
       filter:
         any:
-          - { field: race, op: lenGte, num: 0, fieldTypes: [ object ] }
-          - { field: race_id, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-          - { field: name, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+          - field: race
+            op: lenGte
+            num: 0
+            fieldTypes:
+              - object
+          - fields:
+              - race_id
+              - name
+            fieldTypes:
+              - string
+              - number
+              - bool
+              - array
+              - object
+            num: 0
+            op: lenGte
     rawRaces:
       arrayPath: preRaces
       unnest:
-        - { childPath: race, keepParent: true }
+        - childPath: race
+          keepParent: true
   vars:
-    raceCount: { lenOf: rawRaces, pathTypes: [ array ] }
-    raceCountNonZero: { coalesceVars: [ raceCount ], steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+    raceCount:
+      lenOf: rawRaces
+      pathTypes:
+        - array
+    raceCountNonZero:
+      coalesceVars:
+        - raceCount
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^0$
+          to: ""
     isMultiRace:
-      coalesceVars: [ raceCount ]
-      steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ]
-    firstTitle: { paths: [ "rawRaces.0.name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-    multiTitle: { template: "RunSignup Races ({raceCount})", whenVars: [ isMultiRace ] }
-    title: { coalesceVars: [ multiTitle, firstTitle ] }
-    srcUrl: { template: "{requestUrl}" }
+      coalesceVars:
+        - raceCount
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 1
+          then: "1"
+          else: ""
+    firstTitle:
+      paths:
+        - rawRaces.0.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 220
+    multiTitle:
+      template: RunSignup Races ({raceCount})
+      whenVars:
+        - isMultiRace
+    title:
+      coalesceVars:
+        - multiTitle
+        - firstTitle
+    srcUrl:
+      template: "{requestUrl}"
   emit:
     titleTemplate: "{title}"
     bullets:
-      - { label: Platform, template: RunSignup }
-      - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+      - label: Platform
+        template: RunSignup
+      - label: Source
+        template: "{srcUrl}"
+        whenVar: srcUrl
     sections:
       - arrayPath: rawRaces
         limit: 30
         limitAfterRequire: true
         failIfEmptyRows: true
         requireItemVar: name
-        collectLinkVars: [ raceUrl ]
+        collectLinkVars:
+          - raceUrl
         itemVars:
-          name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-          raceId: { paths: [ race_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          raceUrl: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+          name:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 220
+          raceId:
+            paths:
+              - race_id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          raceUrl:
+            paths:
+              - url
+            pathTypes:
+              - string
+            steps:
+              - op: resolveUrl
+            requireHttps: true
           nextDate:
-            paths: [ next_date ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - next_date
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: formatDate, date: { output: communityPassThrough } }
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: communityPassThrough
           lastDate:
-            paths: [ last_date ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - last_date
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: formatDate, date: { output: communityPassThrough } }
-          regOpen: { paths: [ is_registration_open ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-          city: { paths: [ address.city ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-          state: { paths: [ address.state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-          zip: { paths: [ address.zipcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
-          locStr: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{state}", "{zip}" ], sep: ", " } ] }
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: communityPassThrough
+          regOpen:
+            paths:
+              - is_registration_open
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          city:
+            paths:
+              - address.city
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          state:
+            paths:
+              - address.state
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          zip:
+            paths:
+              - address.zipcode
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 20
+          locStr:
+            steps:
+              - op: joinNonEmpty
+                values:
+                  - "{city}"
+                  - "{state}"
+                  - "{zip}"
+                sep: ", "
           descMd:
-            paths: [ description ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: htmlToMd }
-              - { op: trim }
+              - op: htmlToMd
+              - op: trim
             sliceMax: 1500
             markdownFormatted: true
-          headLine: { template: "### {name}", whenVars: [ isMultiRace ], markdownFormatted: true }
-          bId: { template: "- **Race ID**: `{raceId}`", whenVars: [ raceId ], markdownFormatted: true }
-          bNext: { template: "- **Next Date**: {nextDate}", whenVars: [ nextDate ], markdownFormatted: true }
-          bLast: { template: "- **Last Date**: {lastDate}", whenVars: [ lastDate ], markdownFormatted: true }
-          bLoc: { template: "- **Location**: {locStr}", whenVars: [ locStr ] }
-          bReg: { template: "- **Registration Open**: {regOpen}", whenVars: [ regOpen ], markdownFormatted: true }
-          bUrl: { template: "- **Race URL**: {raceUrl}", whenVars: [ raceUrl ], markdownFormatted: true }
+          headLine:
+            template: "### {name}"
+            whenVars:
+              - isMultiRace
+            markdownFormatted: true
+          bId:
+            template: "- **Race ID**: `{raceId}`"
+            whenVars:
+              - raceId
+            markdownFormatted: true
+          bNext:
+            template: "- **Next Date**: {nextDate}"
+            whenVars:
+              - nextDate
+            markdownFormatted: true
+          bLast:
+            template: "- **Last Date**: {lastDate}"
+            whenVars:
+              - lastDate
+            markdownFormatted: true
+          bLoc:
+            template: "- **Location**: {locStr}"
+            whenVars:
+              - locStr
+          bReg:
+            template: "- **Registration Open**: {regOpen}"
+            whenVars:
+              - regOpen
+            markdownFormatted: true
+          bUrl:
+            template: "- **Race URL**: {raceUrl}"
+            whenVars:
+              - raceUrl
+            markdownFormatted: true
           bulletBlock:
             markdownFormatted: true
             steps:
               - op: joinNonEmpty
-                values: [ "{bId}", "{bNext}", "{bLast}", "{bLoc}", "{bReg}", "{bUrl}" ]
-                sep: "\n"
+                values:
+                  - "{bId}"
+                  - "{bNext}"
+                  - "{bLast}"
+                  - "{bLoc}"
+                  - "{bReg}"
+                  - "{bUrl}"
+                sep: |+
+                  
           evRows:
-            paths: [ events ]
-            pathTypes: [ array ]
+            paths:
+              - events
+            pathTypes:
+              - array
             limit: 15
-            join: "\n"
+            join: |+
+              
             markdownFormatted: true
-            each: { template: "| {evNameEsc} | {evDist} | {evStart} |", whenVars: [ evName ] }
+            each:
+              template: "| {evNameEsc} | {evDist} | {evStart} |"
+              whenVars:
+                - evName
             eachVars:
-              evName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
-              evNameEsc:
-                coalesceVars: [ evName ]
+              evName:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: replaceLiteral, from: "[", to: "\\[" }
-                  - { op: replaceLiteral, from: "]", to: "\\]" }
-              evDist: { paths: [ distance ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ], default: "-" }
-              evStart: { paths: [ start_time ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ], default: "-" }
+                  - op: plainField
+                    maxChars: 140
+              evNameEsc:
+                coalesceVars:
+                  - evName
+                steps:
+                  - op: replaceLiteral
+                    from: "["
+                    to: \[
+                  - op: replaceLiteral
+                    from: "]"
+                    to: \]
+              evDist:
+                paths:
+                  - distance
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 60
+                default: "-"
+              evStart:
+                paths:
+                  - start_time
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+                default: "-"
           evTable:
-            template: "| Event | Distance | Start Time |\n|---|---|---|\n{evRows}"
-            whenVars: [ evRows ]
+            template: |-
+              | Event | Distance | Start Time |
+              |---|---|---|
+              {evRows}
+            whenVars:
+              - evRows
             markdownFormatted: true
-        itemBlockTemplate: "{headLine}\n\n{bulletBlock}\n\n{evTable}\n\n{descMd}"
+        itemBlockTemplate: |-
+          {headLine}
+
+          {bulletBlock}
+
+          {evTable}
+
+          {descMd}
         recordFields:
           name: "{name}"
           raceId: "{raceId}"
@@ -128,7 +359,6 @@ dslV2:
           lastDate: "{lastDate}"
           location: "{locStr}"
           url: "{raceUrl}"
-
 routes:
   - match:
       hosts:
@@ -164,11 +394,12 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: runsignup
     match:
-      hosts: [runsignup.com, www.runsignup.com]
+      hosts:
+        - runsignup.com
+        - www.runsignup.com
       pathPrefix: /Race/
       exactSegments: false
     mode: dsl_v2
@@ -179,51 +410,122 @@ htmlRoutes:
           extract:
             guard:
               rejectNegativeShell: true
-              genericTitles: [runsignup, loading...]
-              requireVars: [name]
+              genericTitles:
+                - runsignup
+                - loading...
+              requireVars:
+                - name
             source:
               kind: html
               html:
-                jsonLdTypes: [SportsEvent, Event]
+                jsonLdTypes:
+                  - SportsEvent
+                  - Event
             vars:
-              name: { jsonLdPaths: [name], sliceMax: 220 }
-              startDate: { jsonLdPaths: [startDate], steps: [{ op: formatDate, date: { output: isoDate } }] }
-              endDate: { jsonLdPaths: [endDate], steps: [{ op: formatDate, date: { output: isoDate } }] }
+              name:
+                jsonLdPaths:
+                  - name
+                sliceMax: 220
+              startDate:
+                jsonLdPaths:
+                  - startDate
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
+              endDate:
+                jsonLdPaths:
+                  - endDate
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
               desc:
-                jsonLdPaths: [description]
+                jsonLdPaths:
+                  - description
                 sliceMax: 1200
                 steps:
-                  - { op: replaceLiteral, from: "\u00a0", to: " " }
-                  - { op: replaceLiteral, from: "  ", to: " " }
-              evUrl: { jsonLdPaths: [url], steps: [{ op: resolveUrl }], requireHttps: true }
-              locPlace: { jsonLdPaths: [location.name], sliceMax: 120 }
-              street: { jsonLdPaths: [location.address.streetAddress], sliceMax: 80 }
-              city: { jsonLdPaths: [location.address.addressLocality], sliceMax: 80 }
-              region: { jsonLdPaths: [location.address.addressRegion], sliceMax: 80 }
-              postal: { jsonLdPaths: [location.address.postalCode], sliceMax: 80 }
+                  - op: replaceLiteral
+                    from:  
+                    to: " "
+                  - op: replaceLiteral
+                    from: "  "
+                    to: " "
+              evUrl:
+                jsonLdPaths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              locPlace:
+                jsonLdPaths:
+                  - location.name
+                sliceMax: 120
+              street:
+                jsonLdPaths:
+                  - location.address.streetAddress
+                sliceMax: 80
+              city:
+                jsonLdPaths:
+                  - location.address.addressLocality
+                sliceMax: 80
+              region:
+                jsonLdPaths:
+                  - location.address.addressRegion
+                sliceMax: 80
+              postal:
+                jsonLdPaths:
+                  - location.address.postalCode
+                sliceMax: 80
               addrJoined:
                 template: "{street}, {city}, {region}, {postal}"
                 steps:
-                  - { op: replaceLiteral, from: ", , , ", to: ", " }
-                  - { op: replaceLiteral, from: ", , ", to: ", " }
-                  - { op: trimPrefix, prefix: ", " }
-                  - { op: trimSuffix, suffix: ", " }
-                  - { op: trim }
-              locBoth: { template: "{locPlace} ({addrJoined})", whenVars: [locPlace, addrJoined] }
-              location: { coalesceVars: [locBoth, locPlace, addrJoined] }
-              srcUrl: { template: "{requestUrl}" }
+                  - op: replaceLiteral
+                    from: ", , , "
+                    to: ", "
+                  - op: replaceLiteral
+                    from: ", , "
+                    to: ", "
+                  - op: trimPrefix
+                    prefix: ", "
+                  - op: trimSuffix
+                    suffix: ", "
+                  - op: trim
+              locBoth:
+                template: "{locPlace} ({addrJoined})"
+                whenVars:
+                  - locPlace
+                  - addrJoined
+              location:
+                coalesceVars:
+                  - locBoth
+                  - locPlace
+                  - addrJoined
+              srcUrl:
+                template: "{requestUrl}"
             emit:
               titleTemplate: "{name}"
               descriptionVar: desc
               bullets:
-                - { label: Platform, template: RunSignup }
-                - { label: Start Date, template: "{startDate}", whenVar: startDate }
-                - { label: End Date, template: "{endDate}", whenVar: endDate }
-                - { label: Location, template: "{location}", whenVar: location }
-                - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+                - label: Platform
+                  template: RunSignup
+                - label: Start Date
+                  template: "{startDate}"
+                  whenVar: startDate
+                - label: End Date
+                  template: "{endDate}"
+                  whenVar: endDate
+                - label: Location
+                  template: "{location}"
+                  whenVar: location
+                - label: Source
+                  template: "{srcUrl}"
+                  whenVar: srcUrl
               sections:
-                - { textVar: desc, whenVar: desc }
-              linksVars: [evUrl]
+                - textVar: desc
+                  whenVar: desc
+              linksVars:
+                - evUrl
               recordFields:
                 name: "{name}"
                 startDate: "{startDate}"
@@ -231,27 +533,61 @@ htmlRoutes:
                 url: "{evUrl}"
       fallback:
         guard:
-          requireAnyProbe: [runsignup, race]
+          requireAnyProbe:
+            - runsignup
+            - race
           rejectNegativeShell: true
-          genericTitles: [runsignup, loading...]
-          requireVars: [title]
-          requireBulletsOrVars: [desc, paras]
+          genericTitles:
+            - runsignup
+            - loading...
+          requireVars:
+            - title
+          requireBulletsOrVars:
+            - desc
+            - paras
         source:
           kind: html
         vars:
-          h1Title: { cssText: [h1], sliceMax: 220 }
-          ogTitle: { allMetaKey: "og:title", sliceMax: 220 }
-          tagTitle: { metaKeys: [title], sliceMax: 220 }
-          title: { coalesceVars: [h1Title, ogTitle, tagTitle] }
-          desc: { metaKeys: [description] }
-          paras: { cssAllText: { selector: p, join: "\n\n", limit: 10 } }
-          srcUrl: { template: "{requestUrl}" }
+          h1Title:
+            cssText:
+              - h1
+            sliceMax: 220
+          ogTitle:
+            allMetaKey: og:title
+            sliceMax: 220
+          tagTitle:
+            metaKeys:
+              - title
+            sliceMax: 220
+          title:
+            coalesceVars:
+              - h1Title
+              - ogTitle
+              - tagTitle
+          desc:
+            metaKeys:
+              - description
+          paras:
+            cssAllText:
+              selector: p
+              join: |+
+                
+
+              limit: 10
+          srcUrl:
+            template: "{requestUrl}"
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           bullets:
-            - { label: Platform, template: RunSignup }
-            - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+            - label: Platform
+              template: RunSignup
+            - label: Source
+              template: "{srcUrl}"
+              whenVar: srcUrl
           sections:
-            - { textVar: desc, whenVar: desc }
-            - { heading: Race Info, textVar: paras, whenVar: paras }
+            - textVar: desc
+              whenVar: desc
+            - heading: Race Info
+              textVar: paras
+              whenVar: paras

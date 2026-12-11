@@ -3,17 +3,16 @@
 id: eia
 name: U.S. Energy Information Administration (EIA)
 category: public-records
-description: "U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.gov HTML table/prose fallback."
+description: U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.gov HTML table/prose fallback.
 domains:
   - eia.gov
   - www.eia.gov
   - api.eia.gov
 auth_mode: key
 exampleUrls:
-  - "https://api.eia.gov/v2/petroleum/pri/gnd/data/?frequency=weekly&data[0]=value&length=10"
-  - "https://www.eia.gov/opendata/"
-  - "https://www.eia.gov/petroleum/gasdiesel/"
-
+  - https://api.eia.gov/v2/petroleum/pri/gnd/data/?frequency=weekly&data[0]=value&length=10
+  - https://www.eia.gov/opendata/
+  - https://www.eia.gov/petroleum/gasdiesel/
 routes:
   - match:
       hosts:
@@ -26,61 +25,122 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    # Was legacy/eia_json (DSL v2 batch 32 — adapter is now 100% pure-data).
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           requireWhen:
-            - { field: response, fieldTypes: [ object ], op: lenGte, num: 1 }
+            - field: response
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 1
           rejectWhen:
-            - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - field: err
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+              op: lenGte
+              num: 0
             - any:
-                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
+                - field: WebServiceError
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: WebServiceError
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+          rejectStrictJsonError: true
       variants:
-        # 1. /v2/.../data -> response.data[] observations table.
-        - when: { nonEmptyArray: response.data }
+        - when:
+            nonEmptyArray: response.data
           extract:
             vars:
-              arrLen: { lenOf: response.data, pathTypes: [ array ] }
+              arrLen:
+                lenOf: response.data
+                pathTypes:
+                  - array
               totRaw:
-                paths: [ response.total ]
-                pathTypes: [ number, string ]
-                steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
-              totBase: { coalesceVars: [ totRaw, arrLen ] }
-              totalCount: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{arrLen}" ] }, { op: toInt, mode: truncate } ] }
-              freq: { paths: [ response.frequency ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-              dateFmt: { paths: [ response.dateFormat ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                paths:
+                  - response.total
+                pathTypes:
+                  - number
+                  - string
+                steps:
+                  - op: trim
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+                  - op: toInt
+                    mode: truncate
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              totBase:
+                coalesceVars:
+                  - totRaw
+                  - arrLen
+              totalCount:
+                coalesceVars:
+                  - totBase
+                steps:
+                  - op: math
+                    fn: max
+                    args:
+                      - .
+                      - "{arrLen}"
+                  - op: toInt
+                    mode: truncate
+              freq:
+                paths:
+                  - response.frequency
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              dateFmt:
+                paths:
+                  - response.dateFormat
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
               slugRaw:
                 template: "{requestUrl}"
                 steps:
-                  - { op: urlSlugTitle }
-                  - { op: when, when: { op: notEquals, value: "data" } }
+                  - op: urlSlugTitle
+                  - op: when
+                    when:
+                      op: notEquals
+                      value: data
             emit:
               titleTemplate: "EIA: {slugRaw}"
               titleWhenVar: slugRaw
-              titleFallbackTemplate: "EIA Energy Data"
+              titleFallbackTemplate: EIA Energy Data
               bullets:
-                - { label: Frequency, template: "{freq}", whenVar: freq }
-                - { label: Date Format, template: "{dateFmt}", whenVar: dateFmt }
-                - { label: Records, template: "{_returned} returned of {_total}" }
+                - label: Frequency
+                  template: "{freq}"
+                  whenVar: freq
+                - label: Date Format
+                  template: "{dateFmt}"
+                  whenVar: dateFmt
+                - label: Records
+                  template: "{_returned} returned of {_total}"
               sections:
                 - heading: Observations
                   arrayPath: response.data
@@ -88,24 +148,58 @@ routes:
                   failIfEmptyRows: true
                   autoColumns:
                     from: firstRowKeys
-                    pinFirst: [ period, series-description, product-name, area-name, process-name, duoarea, value, units ]
+                    pinFirst:
+                      - period
+                      - series-description
+                      - product-name
+                      - area-name
+                      - process-name
+                      - duoarea
+                      - value
+                      - units
                     maxCols: 6
                     cellMaxChars: 160
                     skipEmptyRows: true
-                    records: { keys: columns, maxChars: 160 }
-                  recordFields: { source: eia }
+                    records:
+                      keys: columns
+                      maxChars: 160
+                  recordFields:
+                    source: eia
               pagination:
                 totalVar: totalCount
                 cursorMode: offset
-
-        # 2. Metadata route listing -> response.routes[].
-        - when: { nonEmptyArray: response.routes }
+        - when:
+            nonEmptyArray: response.routes
           extract:
             vars:
-              routesLen: { lenOf: response.routes, pathTypes: [ array ] }
-              rName: { paths: [ response.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-              rTitle: { coalesceVars: [ rName ], default: "EIA API v2 Routes" }
-              rDesc: { paths: [ response.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+              routesLen:
+                lenOf: response.routes
+                pathTypes:
+                  - array
+              rName:
+                paths:
+                  - response.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              rTitle:
+                coalesceVars:
+                  - rName
+                default: EIA API v2 Routes
+              rDesc:
+                paths:
+                  - response.description
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 600
             emit:
               titleTemplate: "{rTitle}"
               descriptionVar: rDesc
@@ -119,14 +213,47 @@ routes:
                   failIfEmptyRows: true
                   keepEmptyRecordFields: true
                   itemVars:
-                    id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                    name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                    desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                    rowOk: { coalesceVars: [ id, name ] }
+                    id:
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 64
+                    name:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 160
+                    desc:
+                      paths:
+                        - description
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 200
+                    rowOk:
+                      coalesceVars:
+                        - id
+                        - name
                   columns:
-                    - { header: ID, template: "{id}" }
-                    - { header: Name, template: "{name}" }
-                    - { header: Description, template: "{desc}" }
+                    - header: ID
+                      template: "{id}"
+                    - header: Name
+                      template: "{name}"
+                    - header: Description
+                      template: "{desc}"
                   recordFields:
                     source: eia
                     id: "{id}"
@@ -135,7 +262,6 @@ routes:
               pagination:
                 totalVar: routesLen
                 cursorMode: offset
-
 htmlRoutes:
   - id: eia
     match:
@@ -144,82 +270,311 @@ htmlRoutes:
         - www.eia.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/eia_html (the shared wave2c econ gov fallback, wave2cEconExtractGenericGovHTML): the first non-generic
-    # title of h1 > og:title > <title> > h2 > site/slug (a "Home | Site" title drops its generic segments; a negative,
-    # error-separator or missing-key title rejects), og:description > description, the first table (header row + up
-    # to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters (<main>/<article> first);
-    # one record and link for the page.
     dslV2:
       defaults:
         source:
           kind: html
           html:
             selectAll:
-              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
-            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+              parasMain:
+                css: main p, article p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              parasAll:
+                css: p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              h2s:
+                css: main h2, article h2, h2
+                maxItems: 6
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+            tables:
+              grid:
+                css: table
+                hasHeader: false
+                maxRows: 500
+                maxCols: 32
         collections:
-          h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
-          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page.
-          paraRows: { arrayPaths: [ paraMain, paraAll ] }
+          h2Rows:
+            arrayPath: h2s
+            filter:
+              all:
+                - field: text
+                  op: matches
+                  value: (?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$
+                  not: true
+            limit: 1
+          paraMain:
+            arrayPath: parasMain
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
+          paraAll:
+            arrayPath: parasAll
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
+          paraRows:
+            arrayPaths:
+              - paraMain
+              - paraAll
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 256 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-          docTitle: { cssText: [ "title" ], sliceMax: 256 }
-          # The first of the page's first six h2s that is not blank or a bare generic word.
-          h2: { paths: [ "h2Rows.0.text" ], sliceMax: 256 }
-          siteName: { metaKeys: [ "og:site_name" ], sliceMax: 256 }
-          # The URL slug title: the last path segment that is not a generic word (api, search, v1, ...) and has 3+
-          # characters with a letter, its .html/.htm/.json/.xml extension dropped and "-" / "_" read as spaces.
-          hostName: { template: "{host}" }
-          slug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-          h1C: { template: "{h1}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          ogTitleC: { template: "{ogTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          docTitleC: { template: "{docTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          h2C: { template: "{h2}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          siteNameC: { template: "{siteName}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          slugC: { template: "{slug}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          h1:
+            cssText:
+              - h1
+            sliceMax: 256
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 256
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 256
+          h2:
+            paths:
+              - h2Rows.0.text
+            sliceMax: 256
+          siteName:
+            metaKeys:
+              - og:site_name
+            sliceMax: 256
+          hostName:
+            template: "{host}"
+          slug:
+            template: "{requestUrl}"
+            steps:
+              - op: urlSlugTitle
+          h1C:
+            template: "{h1}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          ogTitleC:
+            template: "{ogTitle}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          docTitleC:
+            template: "{docTitle}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          h2C:
+            template: "{h2}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          siteNameC:
+            template: "{siteName}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          slugC:
+            template: "{slug}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
           siteSlug:
             template: "{siteNameC} — {slugC}"
-            whenVars: [ siteNameC, slugC ]
+            whenVars:
+              - siteNameC
+              - slugC
             sliceMax: 256
-            steps: [ { op: when, when: { var: siteNameC, op: equals, valueVar: slugC, ignoreCase: true, not: true }, else: "" } ]
-          # h1 > og:title > <title> > first h2 > "site — slug" > slug > og:site_name > host, each cleaned.
-          title: { coalesceVars: [ h1C, ogTitleC, docTitleC, h2C, siteSlug, slugC, siteNameC, hostName ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block, maintenance
-          # or missing-key page; a matching line blanks the check and guard.requireVars rejects.
-          titleChk:
-            template: "{title}\n{docTitle}"
             steps:
-              - { op: rejectNegativeTitle }
-              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-          content: { coalesceVars: [ desc, paraCount, gridRows ] }
-          one: { literal: "1" }
-          # Legacy negative URL check: soft-404, maintenance, error and missing-key URLs never emit.
-          urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)', not: true }, else: "" } ] }
+              - op: when
+                when:
+                  var: siteNameC
+                  op: equals
+                  valueVar: slugC
+                  ignoreCase: true
+                  not: true
+                else: ""
+          title:
+            coalesceVars:
+              - h1C
+              - ogTitleC
+              - docTitleC
+              - h2C
+              - siteSlug
+              - slugC
+              - siteNameC
+              - hostName
+          titleChk:
+            template: |-
+              {title}
+              {docTitle}
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 1000
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          gridRows:
+            lenOf: grid
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^[01]$
+                to: ""
+          content:
+            coalesceVars:
+              - desc
+              - paraCount
+              - gridRows
+          one:
+            literal: "1"
+          urlChk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                  not: true
+                else: ""
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           introVar: desc
           sections:
-            - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: eia, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: grid
+              limit: 25
+              autoColumns:
+                from: headerRow
+                maxCols: 6
+                headerMaxChars: 80
+                cellMaxChars: 140
+                headerFallback: Col {n}
+                skipEmptyRows: true
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 900
+              itemBlockTemplate: "{para}"
+          recordFields:
+            source: eia
+            title: "{title}"
+            url: "{requestUrl}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
       variants:
-        # Legacy empty SPA / CSR shell check: an empty root mount without real body markers never emits.
-        - when: { probeContains: [ "<h1", "<article", "<table", "application/ld+json", "__next_data__", "__nuxt" ] }
+        - when:
+            probeContains:
+              - <h1
+              - <article
+              - <table
+              - application/ld+json
+              - __next_data__
+              - __nuxt
           extract:
-            guard: { rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
-        - { when: { probeContains: [ "<div id=\"root\"></div>", "<div id='root'></div>", "<div id=\"app\"></div>", "<div id='app'></div>", "<div id=\"__next\"></div>", "<div id=\"__nuxt\"></div>", "<app-root></app-root>" ] }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk
+        - when:
+            probeContains:
+              - <div id="root"></div>
+              - <div id='root'></div>
+              - <div id="app"></div>
+              - <div id='app'></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
           extract:
-            guard: { rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
+            guard:
+              never: true
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk

@@ -1,0 +1,48 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attorney",
+      "author": "State of Florida",
+      "publishedTime": "2026-11-19",
+      "markdown": "# Attorney\n\n- **Employer**: State of Florida\n- **Location**: Tallahassee, FL, US, 32301\n- **Posted**: 2026-11-19\n- **URL**: https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/\n\n## Description\n\nRepresent state agencies in administrative hearings and appellate litigation.",
+      "links": [
+        "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/"
+      ],
+      "records": [
+        {
+          "company": "State of Florida",
+          "datePosted": "2026-11-19",
+          "location": "Tallahassee, FL, US, 32301",
+          "title": "Attorney",
+          "url": "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:generic-heading-only-empty-shell",
+    "ok": false
+  }
+]

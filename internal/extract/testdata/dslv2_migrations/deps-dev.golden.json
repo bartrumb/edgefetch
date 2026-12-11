@@ -95,6 +95,46 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "express 4.21.2",
+      "description": "Fast, unopinionated, minimalist web framework for Node.js with dependency insights and OpenSSF Scorecard metrics.",
+      "markdown": "# express 4.21.2\n\nexpress 4.21.2 Fast, unopinionated, minimalist web framework for Node.js. Open Source Insights provides full transitive dependency graphs, security advisories, license compliance checks, and OpenSSF Scorecard security health metrics for npm package express version 4.21.2.",
+      "records": [
+        {
+          "source": "deps-dev",
+          "title": "express 4.21.2",
+          "url": "https://deps.dev/npm/express/4.21.2"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "npm-scoped-fallback-stable.json",
     "case": "positive",
     "ok": true,

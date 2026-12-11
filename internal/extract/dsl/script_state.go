@@ -65,6 +65,13 @@ func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 
 // readJSObject evaluates one P26 entry: the object from the first locator that yields one, else nil.
 func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
+	obj, _ := readJSValue(body, HTMLJSObjectSpec{Locate: spec.Locate, MaxDepth: spec.MaxDepth}).(map[string]any)
+	return obj
+}
+
+// readJSValue evaluates one P26 entry: a map[string]any (or []any when spec.AllowArray is true) from the first
+// locator that yields one, else nil.
+func readJSValue(body string, spec HTMLJSObjectSpec) any {
 	depth := spec.MaxDepth
 	if depth <= 0 {
 		depth = DefaultJSObjectDepth
@@ -80,18 +87,18 @@ func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
 		if i >= MaxJSObjectLocators {
 			break
 		}
-		if obj := locateJSObject(src, loc, depth); obj != nil {
-			return obj
+		if val := locateJSValue(src, loc, depth, spec.AllowArray); val != nil {
+			return val
 		}
 	}
 	return nil
 }
 
-// locateJSObject finds the anchor's first occurrence and decodes the brace-balanced object after it. The brace
-// count is one forward pass that tracks double-quoted strings and backslash escapes, so `}` or `</script>` inside
-// a string never closes the object; it stops at maxBytes, so an unclosed object costs at most that scan. Depth is
-// enforced by decodeBoundedJSON, so 100k nested braces cost one linear pass and then a bounded decode failure.
-func locateJSObject(src string, loc JSObjectLocator, maxDepth int) map[string]any {
+// locateJSValue finds the anchor's first occurrence and decodes the brace-balanced object (or bracket-balanced
+// array when allowArray is true) after it. The delimiter count is one forward pass that tracks double-quoted strings
+// and backslash escapes, so closing delimiters or `</script>` inside a string never close early; it stops at maxBytes.
+// Depth is enforced by decodeBoundedJSON.
+func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray bool) any {
 	if loc.Anchor == "" || len(loc.Anchor) > MaxJSObjectAnchorChars {
 		return nil
 	}
@@ -100,21 +107,38 @@ func locateJSObject(src string, loc JSObjectLocator, maxDepth int) map[string]an
 		return nil
 	}
 	pos := idx + len(loc.Anchor)
+	var openCh, closeCh byte = '{', '}'
 	if loc.Assign {
 		pos = skipJSObjectSpace(src, pos)
 		if pos >= len(src) || (src[pos] != '=' && src[pos] != ':') {
 			return nil
 		}
 		pos = skipJSObjectSpace(src, pos+1)
-		if pos >= len(src) || src[pos] != '{' {
+		if pos >= len(src) {
+			return nil
+		}
+		if src[pos] == '{' {
+			openCh, closeCh = '{', '}'
+		} else if allowArray && src[pos] == '[' {
+			openCh, closeCh = '[', ']'
+		} else {
 			return nil
 		}
 	} else {
-		rel := strings.IndexByte(src[pos:], '{')
-		if rel < 0 {
+		relObj := strings.IndexByte(src[pos:], '{')
+		relArr := -1
+		if allowArray {
+			relArr = strings.IndexByte(src[pos:], '[')
+		}
+		if relArr >= 0 && (relObj < 0 || relArr < relObj) {
+			pos += relArr
+			openCh, closeCh = '[', ']'
+		} else if relObj >= 0 {
+			pos += relObj
+			openCh, closeCh = '{', '}'
+		} else {
 			return nil
 		}
-		pos += rel
 	}
 	maxBytes := loc.MaxBytes
 	if maxBytes <= 0 {
@@ -123,7 +147,7 @@ func locateJSObject(src string, loc JSObjectLocator, maxDepth int) map[string]an
 	if maxBytes > MaxJSObjectBytes {
 		maxBytes = MaxJSObjectBytes
 	}
-	end := balancedObjectEnd(src, pos, maxBytes)
+	end := balancedDelimEnd(src, pos, openCh, closeCh, maxBytes)
 	if end < 0 {
 		return nil
 	}
@@ -131,7 +155,17 @@ func locateJSObject(src string, loc JSObjectLocator, maxDepth int) map[string]an
 	if !ok {
 		return nil
 	}
+	if openCh == '[' {
+		arr, _ := parsed.([]any)
+		if arr == nil {
+			return nil
+		}
+		return arr
+	}
 	obj, _ := parsed.(map[string]any)
+	if obj == nil {
+		return nil
+	}
 	return obj
 }
 
@@ -142,9 +176,7 @@ func skipJSObjectSpace(src string, pos int) int {
 	return pos
 }
 
-// balancedObjectEnd returns the index just past the `}` that closes the `{` at open, scanning at most maxBytes
-// bytes, or -1. Only `{` / `}` outside double-quoted strings count, matching the legacy Go scanners.
-func balancedObjectEnd(src string, open, maxBytes int) int {
+func balancedDelimEnd(src string, open int, openCh, closeCh byte, maxBytes int) int {
 	endCap := open + maxBytes
 	if endCap > len(src) {
 		endCap = len(src)
@@ -167,9 +199,9 @@ func balancedObjectEnd(src string, open, maxBytes int) int {
 		switch ch {
 		case '"':
 			inStr = true
-		case '{':
+		case openCh:
 			depth++
-		case '}':
+		case closeCh:
 			depth--
 			if depth == 0 {
 				return i + 1

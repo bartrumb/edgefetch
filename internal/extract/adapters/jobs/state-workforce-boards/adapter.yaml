@@ -3,7 +3,7 @@
 id: state-workforce-boards
 name: State Workforce & Public Job Boards
 category: jobs
-description: "Extracts structured public job postings from state workforce portals (jobs.myflorida.com, statejobs.ny.gov, calcareers.ca.gov, usnlx.com) with Rule 5 honest fallbacks."
+description: Extracts structured public job postings from state workforce portals (jobs.myflorida.com, statejobs.ny.gov, calcareers.ca.gov, usnlx.com) with Rule 5 honest fallbacks.
 domains:
   - statejobs.ny.gov
   - calcareers.ca.gov
@@ -12,13 +12,10 @@ universalEngine: true
 auth_mode: html
 strict_robots: true
 exampleUrls:
-  - "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/"
-  - "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697"
-
+  - https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/
+  - https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697
 htmlRoutes:
   - id: state-workforce-boards
-    uses: legacy/state_workforce_boards_html
-    justification: "Merges StateJobsNY table, dl, and p.row (.leftCol/.rightCol) key-value pairs with dynamic Duties/Qualifications sections, Rule 5 title-suffix stripping, and microdata/JSON-LD."
     match:
       excludeHosts:
         - governmentjobs.com
@@ -42,3 +39,1108 @@ htmlRoutes:
               - api
               - login
           exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+        html:
+          jsonLd:
+            jps:
+              types:
+                - JobPosting
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - geo.captcha-delivery.com
+          - enable javascript and cookies to continue
+          - checking your browser before accessing
+          - job board is currently disabled
+          - invalid vacancy id
+        requireVars:
+          - shellOk
+        fallbackUnlessVars:
+          - jpTitle
+      collections:
+        locs:
+          arrayPath: jps.0.jobLocation
+          caseInsensitive: true
+          asArray: true
+      vars:
+        shellOk:
+          literal: "1"
+        nJps:
+          lenOf: jps
+        isSingle:
+          coalesceVars:
+            - nJps
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: "1"
+              then: "1"
+              else: "1"
+        jpTitle:
+          paths:
+            - jps.0.title
+            - jps.0.name
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 180
+            - op: regex
+              mode: replace
+              ignoreCase: true
+              pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+              to: ""
+            - op: trim
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                ignoreCase: true
+                not: true
+                value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+              else: ""
+        jpCompany:
+          paths:
+            - jps.0.hiringOrganization.name
+            - jps.0.hiringOrganization
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        headingWithCo:
+          template: "{jpTitle} — {jpCompany}"
+          whenVars:
+            - jpCompany
+        heading:
+          coalesceVars:
+            - headingWithCo
+            - jpTitle
+        locList:
+          paths:
+            - locs
+          each:
+            template: "{locLine}"
+            whenVars:
+              - locLine
+          eachVars:
+            c1:
+              paths:
+                - address.addressLocality
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 80
+            c2:
+              paths:
+                - address.addressRegion
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 80
+            c3:
+              paths:
+                - address.addressCountry.name
+                - address.addressCountry
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 60
+            nm:
+              paths:
+                - name
+              caseInsensitive: true
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            addrJoin:
+              template: "{c1}"
+              steps:
+                - op: joinNonEmpty
+                  sep: ", "
+                  values:
+                    - "{c1}"
+                    - "{c2}"
+                    - "{c3}"
+            locLine:
+              coalesceVars:
+                - addrJoin
+                - nm
+          dedupe: {}
+          limit: 8
+          join: "; "
+        isRemote:
+          paths:
+            - jps.0.jobLocationType
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 60
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                value: telecommute
+              then: "1"
+              else: ""
+        locHasRemoteWord:
+          coalesceVars:
+            - locList
+          steps:
+            - op: when
+              when:
+                op: contains
+                ignoreCase: true
+                value: remote
+              then: "1"
+              else: ""
+        locBulletWithRemote:
+          template: "{locList} (Remote)"
+          whenVars:
+            - locList
+            - isRemote
+          steps:
+            - op: when
+              when:
+                var: locHasRemoteWord
+                op: truthy
+                not: true
+              then: "{locList} (Remote)"
+              else: ""
+        remoteOnly:
+          literal: Remote
+          whenVars:
+            - isRemote
+        locBullet:
+          coalesceVars:
+            - locBulletWithRemote
+            - locList
+            - remoteOnly
+        recLoc:
+          coalesceVars:
+            - locList
+            - remoteOnly
+        empScalar:
+          paths:
+            - jps.0.employmentType
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 80
+        empArr:
+          paths:
+            - jps.0.employmentType
+          caseInsensitive: true
+          pathTypes:
+            - array
+          each:
+            paths:
+              - _value
+            steps:
+              - op: plainField
+                maxChars: 40
+          join: ", "
+        empType:
+          coalesceVars:
+            - empScalar
+            - empArr
+        salCur:
+          paths:
+            - jps.0.baseSalary.currency
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 8
+        salMin:
+          paths:
+            - jps.0.baseSalary.value.minValue
+            - jps.0.baseSalary.minValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salMax:
+          paths:
+            - jps.0.baseSalary.value.maxValue
+            - jps.0.baseSalary.maxValue
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salVal:
+          paths:
+            - jps.0.baseSalary.value.value
+            - jps.0.baseSalary.value
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 24
+        salUnit:
+          paths:
+            - jps.0.baseSalary.value.unitText
+            - jps.0.baseSalary.unitText
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 20
+            - op: case
+              case: lower
+        salRange:
+          template: "{salMin} - {salMax}"
+          whenVars:
+            - salMin
+            - salMax
+        salAmt:
+          coalesceVars:
+            - salRange
+            - salVal
+            - salMin
+            - salMax
+        salWithCur:
+          template: "{salCur}"
+          whenVars:
+            - salAmt
+          steps:
+            - op: joinNonEmpty
+              sep: " "
+              values:
+                - "{salCur}"
+                - "{salAmt}"
+        salUnitSfx:
+          template: / {salUnit}
+          whenVars:
+            - salUnit
+        salary:
+          template: "{salWithCur}"
+          whenVars:
+            - salWithCur
+          steps:
+            - op: joinNonEmpty
+              sep: " "
+              values:
+                - "{salWithCur}"
+                - "{salUnitSfx}"
+        datePosted:
+          paths:
+            - jps.0.datePosted
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: formatDate
+              date:
+                output: isoDate
+        validThrough:
+          paths:
+            - jps.0.validThrough
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+            - op: formatDate
+              date:
+                output: isoDate
+        jpUrl:
+          paths:
+            - jps.0.url
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 500
+            - op: resolveUrl
+        reqSafe:
+          template: "{requestUrl}"
+          steps:
+            - op: resolveUrl
+        applyUrl:
+          coalesceVars:
+            - jpUrl
+            - reqSafe
+        jpDesc:
+          paths:
+            - jps.0.description
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: htmlToMd
+              noImages: true
+            - op: trim
+          sliceMax: 16000
+      emit:
+        titleTemplate: "{heading}"
+        authorVar: jpCompany
+        publishedTimeVar: datePosted
+        bullets:
+          - label: Company
+            template: "{jpCompany}"
+            whenVar: jpCompany
+          - label: Location
+            template: "{locBullet}"
+            whenVar: locBullet
+          - label: Employment Type
+            template: "{empType}"
+            whenVar: empType
+          - label: Compensation
+            template: "{salary}"
+            whenVar: salary
+          - label: Posted
+            template: "{datePosted}"
+            whenVar: datePosted
+          - label: Closes
+            template: "{validThrough}"
+            whenVar: validThrough
+          - label: URL
+            template: "{applyUrl}"
+            whenVar: applyUrl
+        sections:
+          - heading: Description
+            textVar: jpDesc
+            whenVar: jpDesc
+        linksVars:
+          - applyUrl
+        recordFields:
+          title: "{jpTitle}"
+          company: "{jpCompany}"
+          location: "{recLoc}"
+          salary: "{salary}"
+          employmentType: "{empType}"
+          datePosted: "{datePosted}"
+          url: "{applyUrl}"
+        pagination:
+          defaultTotal: 1
+      fallback:
+        dsl: 2
+        source:
+          kind: html
+          html:
+            selectAll:
+              pRows:
+                css: p.row
+                maxItems: 80
+                fields:
+                  k:
+                    cssText:
+                      - .leftCol
+                  v:
+                    cssText:
+                      - .rightCol
+            tables:
+              tKv:
+                css: table
+                mode: kv
+                allTables: true
+                normalizeKeys: true
+                maxRows: 80
+            dlKv:
+              dKv:
+                css: dl
+                normalizeKeys: true
+        guard:
+          fallbackUnlessVars:
+            - isNy
+        collections:
+          pEntries:
+            arrayPath: pRows
+          tEntries:
+            objectEntries:
+              paths:
+                - tKv
+              keyField: k
+              valueField: v
+          dEntries:
+            objectEntries:
+              paths:
+                - dKv
+              keyField: k
+              valueField: v
+          allKv:
+            concat:
+              - dEntries
+              - tEntries
+              - pEntries
+          detailSecs:
+            arrayPath: allKv
+            filter:
+              all:
+                - field: v
+                  op: truthy
+                - field: k
+                  op: matches
+                  ignoreCase: true
+                  value: (?:duties|qualification|description)
+            sort:
+              - field: k
+                dir: asc
+                plainMaxChars: 80
+        vars:
+          shellOk:
+            literal: "1"
+          isNy:
+            template: "{host}"
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  ignoreCase: true
+                  value: statejobs.ny.gov
+                then: "1"
+                else: ""
+          kvTitle:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*(?:title|job title|position title)\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 180
+              - op: regex
+                mode: replace
+                ignoreCase: true
+                pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                to: ""
+              - op: trim
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                else: ""
+          hTitle:
+            cssText:
+              - h1
+              - h2
+            steps:
+              - op: plainField
+                maxChars: 180
+              - op: regex
+                mode: replace
+                ignoreCase: true
+                pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                to: ""
+              - op: trim
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                else: ""
+          title:
+            coalesceVars:
+              - kvTitle
+              - hTitle
+          vacId:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*vacancy id\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 80
+          vacCode:
+            template: "`{vacId}`"
+            whenVars:
+              - vacId
+            markdownFormatted: true
+          agency:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*(?:agency|department)\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 160
+              - op: regex
+                mode: replace
+                ignoreCase: true
+                pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                to: ""
+              - op: trim
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  ignoreCase: true
+                  not: true
+                  value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                else: ""
+          loc:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*(?:location|county|street address)\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 160
+          grade:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*salary grade\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 64
+          salary:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*salary range\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 120
+          posted:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*date posted\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 48
+              - op: formatDate
+                date:
+                  output: isoDate
+          closes:
+            paths:
+              - allKv
+            preferWhere:
+              when:
+                field: k
+                op: matches
+                ignoreCase: true
+                value: ^\s*applications due\s*:?\s*$
+            subField: v
+            steps:
+              - op: plainField
+                maxChars: 48
+              - op: formatDate
+                date:
+                  output: isoDate
+          reqSafe:
+            template: "{requestUrl}"
+            steps:
+              - op: resolveUrl
+        emit:
+          titleTemplate: "{title}"
+          authorVar: agency
+          publishedTimeVar: posted
+          bullets:
+            - label: Vacancy ID
+              template: "{vacCode}"
+              whenVar: vacId
+            - label: Agency
+              template: "{agency}"
+              whenVar: agency
+            - label: Location
+              template: "{loc}"
+              whenVar: loc
+            - label: Salary Grade
+              template: "{grade}"
+              whenVar: grade
+            - label: Salary Range
+              template: "{salary}"
+              whenVar: salary
+            - label: Posted
+              template: "{posted}"
+              whenVar: posted
+            - label: Closes
+              template: "{closes}"
+              whenVar: closes
+          sections:
+            - arrayPath: detailSecs
+              dedupeBy:
+                keyPaths:
+                  - k
+              limit: 8
+              itemBlockTemplate: |-
+                ## {secHead}
+
+                {secBody}
+              itemVars:
+                secHead:
+                  paths:
+                    - k
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                    - op: trimSuffix
+                      suffix: ":"
+                    - op: trim
+                    - op: case
+                      case: title
+                secBody:
+                  paths:
+                    - v
+                  steps:
+                    - op: plainField
+                      maxChars: 4000
+          linksVars:
+            - reqSafe
+          recordFields:
+            title: "{title}"
+            id: "{vacId}"
+            company: "{agency}"
+            location: "{loc}"
+            datePosted: "{posted}"
+            url: "{reqSafe}"
+          pagination:
+            defaultTotal: 1
+        fallback:
+          dsl: 2
+          source:
+            kind: html
+          guard:
+            fallbackUnlessVars:
+              - title
+              - bodyOk
+          vars:
+            hTitle:
+              cssText:
+                - '[itemprop="title"]'
+                - h1.jobTitle
+                - h1#job-title
+                - h1
+              steps:
+                - op: plainField
+                  maxChars: 180
+                - op: regex
+                  mode: replace
+                  ignoreCase: true
+                  pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: trim
+                - op: rejectNegativeTitle
+                - op: when
+                  when:
+                    op: matches
+                    ignoreCase: true
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                  else: ""
+            docT:
+              cssText:
+                - title
+              steps:
+                - op: plainField
+                  maxChars: 180
+                - op: regex
+                  mode: replace
+                  ignoreCase: true
+                  pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: cleanCompositeTitle
+                  values:
+                    - builtin
+                    - built in
+                    - wellfound
+                    - dice
+                    - calcareers
+                    - statejobsny
+                    - public information
+                    - review vacancy
+                - op: rejectNegativeTitle
+                - op: when
+                  when:
+                    op: matches
+                    ignoreCase: true
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                  else: ""
+            title:
+              coalesceVars:
+                - hTitle
+                - docT
+            loc:
+              cssText:
+                - '[itemprop="jobLocation"]'
+              steps:
+                - op: plainField
+                  maxChars: 140
+            orgProp:
+              cssText:
+                - '[itemprop="hiringOrganization"]'
+              steps:
+                - op: plainField
+                  maxChars: 120
+                - op: regex
+                  mode: replace
+                  ignoreCase: true
+                  pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: trim
+                - op: rejectNegativeTitle
+                - op: when
+                  when:
+                    op: matches
+                    ignoreCase: true
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                  else: ""
+            orgSite:
+              metaKeys:
+                - og:site_name
+              steps:
+                - op: plainField
+                  maxChars: 120
+                - op: regex
+                  mode: replace
+                  ignoreCase: true
+                  pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                  to: ""
+                - op: trim
+                - op: rejectNegativeTitle
+                - op: when
+                  when:
+                    op: matches
+                    ignoreCase: true
+                    not: true
+                    value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                  else: ""
+            org:
+              coalesceVars:
+                - orgProp
+                - orgSite
+            posted:
+              cssText:
+                - '[itemprop="datePosted"]'
+              steps:
+                - op: plainField
+                  maxChars: 40
+                - op: formatDate
+                  date:
+                    output: isoDate
+            bodyMd:
+              cssHtmlToMd:
+                - '[itemprop="description"]'
+                - .jobdescription
+                - .jobDisplayShell
+                - "#cphMainContent"
+                - .jobPosting
+                - main
+                - article
+              cssHtmlToMdNoImages: true
+              sliceMax: 16000
+            bodyOk:
+              coalesceVars:
+                - bodyMd
+              steps:
+                - op: when
+                  when:
+                    op: lenGte
+                    num: 40
+                  then: "1"
+                  else: ""
+            reqSafe:
+              template: "{requestUrl}"
+              steps:
+                - op: resolveUrl
+          emit:
+            titleTemplate: "{title}"
+            authorVar: org
+            publishedTimeVar: posted
+            bullets:
+              - label: Employer
+                template: "{org}"
+                whenVar: org
+              - label: Location
+                template: "{loc}"
+                whenVar: loc
+              - label: Posted
+                template: "{posted}"
+                whenVar: posted
+              - label: URL
+                template: "{reqSafe}"
+                whenVar: reqSafe
+            sections:
+              - heading: Description
+                textVar: bodyMd
+                whenVar: bodyOk
+            linksVars:
+              - reqSafe
+            recordFields:
+              title: "{title}"
+              company: "{org}"
+              location: "{loc}"
+              datePosted: "{posted}"
+              url: "{reqSafe}"
+            pagination:
+              defaultTotal: 1
+          fallback:
+            dsl: 2
+            source:
+              kind: html
+              html:
+                selectAll:
+                  anchors:
+                    css: a[href]
+                    maxItems: 120
+                    fields:
+                      href:
+                        cssAttr:
+                          selector: :scope
+                          attr: href
+                      txt:
+                        cssText:
+                          - :scope
+            guard:
+              requireVars:
+                - hasCards
+            collections:
+              cards:
+                arrayPath: anchors
+                filter:
+                  all:
+                    - field: txt
+                      op: truthy
+                    - field: href
+                      op: matches
+                      ignoreCase: true
+                      value: (?:jobposting|vacancydetails|/job/|jcid=)
+            vars:
+              shellOk:
+                literal: "1"
+              nCards:
+                lenOf: cards
+              hasCards:
+                coalesceVars:
+                  - nCards
+                steps:
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+                    then: "1"
+                    else: ""
+              hTitle:
+                cssText:
+                  - '[itemprop="title"]'
+                  - h1.jobTitle
+                  - h1#job-title
+                  - h1
+                steps:
+                  - op: plainField
+                    maxChars: 180
+                  - op: regex
+                    mode: replace
+                    ignoreCase: true
+                    pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                    to: ""
+                  - op: trim
+                  - op: rejectNegativeTitle
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      not: true
+                      value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                    else: ""
+              docT:
+                cssText:
+                  - title
+                steps:
+                  - op: plainField
+                    maxChars: 180
+                  - op: regex
+                    mode: replace
+                    ignoreCase: true
+                    pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                    to: ""
+                  - op: cleanCompositeTitle
+                    values:
+                      - builtin
+                      - built in
+                      - wellfound
+                      - dice
+                      - calcareers
+                      - statejobsny
+                      - public information
+                      - review vacancy
+                  - op: rejectNegativeTitle
+                  - op: when
+                    when:
+                      op: matches
+                      ignoreCase: true
+                      not: true
+                      value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                    else: ""
+              pageTitle:
+                coalesceVars:
+                  - hTitle
+                  - docT
+                default: Open Positions
+              introLine:
+                literal: Showing {_returned} of {_total} open roles.
+            emit:
+              titleTemplate: "{pageTitle}"
+              bodyVar: introLine
+              sections:
+                - arrayPath: cards
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: t
+                  failIfEmptyRows: true
+                  collectLinkVars:
+                    - u
+                  itemVars:
+                    t:
+                      paths:
+                        - txt
+                      steps:
+                        - op: plainField
+                          maxChars: 140
+                        - op: regex
+                          mode: replace
+                          ignoreCase: true
+                          pattern: \s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$
+                          to: ""
+                        - op: trim
+                        - op: rejectNegativeTitle
+                        - op: when
+                          when:
+                            op: matches
+                            ignoreCase: true
+                            not: true
+                            value: "^(?:job (?:details?|description|info(?:rmation)?|posting|search(?: results)?|listings?|openings|opportunities)|careers?(?: (?:home|portal|site|page|center|opportunities))?|review vacancy|vacancy details|search(?: jobs| results)?|jobs?|current openings|open positions|positions?|roles?|apply(?: now)?|join our team|calcareers|statejobsny)[.:!]*$"
+                          else: ""
+                    u:
+                      paths:
+                        - href
+                      steps:
+                        - op: plainField
+                          maxChars: 500
+                        - op: resolveUrl
+                    tLink:
+                      template: "[{t}]({u})"
+                      whenVars:
+                        - u
+                      markdownFormatted: true
+                    tCell:
+                      coalesceVars:
+                        - tLink
+                        - t
+                  columns:
+                    - header: Title
+                      template: "{tCell}"
+                    - header: Organization
+                      template: "-"
+                    - header: Location
+                      template: "-"
+                    - header: Posted
+                      template: "-"
+                  recordFields:
+                    title: "{t}"
+                    url: "{u}"
+              pagination:
+                totalFromCollection: true
+                pageSize: 25
+                cursorMode: offset
+dsl: 2

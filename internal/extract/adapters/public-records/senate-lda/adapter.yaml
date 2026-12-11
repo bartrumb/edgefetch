@@ -242,11 +242,10 @@ dslV2:
             arrayPath: lobbying_activities
             filter:
               any:
-                - field: general_issue_code_display
-                  op: truthy
-                - field: general_issue_code
-                  op: truthy
-                - field: description
+                - fields:
+                    - general_issue_code_display
+                    - general_issue_code
+                    - description
                   op: truthy
             limit: 15
         vars:

@@ -1009,22 +1009,14 @@ htmlRoutes:
           requireAnyProbe:
             - ">"
           rejectAnyProbe:
-            - cf-browser-verification
             - _cf_chl_opt
-            - cf_chl_opt
-            - attention required! | cloudflare
-            - errors.edgesuite.net
-            - <title>access denied</title>
-            - <title>403 forbidden</title>
-            - you don't have permission to access
-            - challenge-platform
-            - cf-turnstile
             - <title>error 403 forbidden</title>
             - the requested url was rejected
             - smithsonian request verification
             - x-amzn-waf-action
             - challenge.js
             - invalid api key
+          rejectWafProbe: true
         emit:
           titleTemplate: "{title}"
           linkTemplates:

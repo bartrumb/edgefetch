@@ -382,6 +382,20 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/brightcove",
 	"commerce-social/jwplayer",
 	"public-records/county-assessor",
+	// Batch 42: recordTypes type:object, jsObjects.allowArray, treeWalk.walkArrays, plus all 28 remaining Wave 2D
+	// htmlMode routes retiring wave2d_dev, wave2d_sports_misc, wave2d_retail, and wave2d_jobs (12 of the 23 adapters
+	// are already listed above).
+	"developer/api-docs-portals",
+	"genai/model-hub-pack",
+	"commerce-social/slide-decks",
+	"commerce-social/home-depot-lowes",
+	"commerce-social/home-goods-jsonld",
+	"commerce-social/electronics-retail-specs",
+	"commerce-social/auto-parts-fitment",
+	"commerce-social/hardware-farm-specs",
+	"jobs/tech-job-boards-jsonld",
+	"jobs/hourly-smb-ats",
+	"jobs/state-workforce-boards",
 }
 
 type dslV2MigrationGoldenCase struct {

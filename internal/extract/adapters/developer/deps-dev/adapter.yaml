@@ -663,5 +663,83 @@ htmlRoutes:
       hosts:
         - deps.dev
       exactSegments: false
-    uses: legacy/deps_dev_html
-    justification: Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate.
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source:
+        kind: html
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+        requireVars:
+          - shellOk
+          - bodyOk
+          - title
+      vars:
+        shellOk:
+          literal: "1"
+        bodyOk:
+          cssText:
+            - body
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 180
+              then: "1"
+              else: ""
+        bodyMd:
+          cssText:
+            - body
+          sliceMax: 4000
+        h1:
+          cssText:
+            - h1
+        ogT:
+          metaKeys:
+            - og:title
+        docT:
+          cssText:
+            - title
+        title:
+          coalesceVars:
+            - h1
+            - ogT
+            - docT
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - sign in
+                - log in
+                - login
+                - deps.dev
+                - civitai
+                - replicate
+                - kaggle
+                - repology
+                - docs.rs
+                - forbidden
+        desc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bodyVar: bodyMd
+        recordFields:
+          source: deps-dev
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          defaultTotal: 1

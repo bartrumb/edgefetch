@@ -1,0 +1,19 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "html",
+  "inputUrl": "https://www.pulsemcp.com/servers",
+  "mockPayload": "<!doctype html><html><head><title>MCP Server Directory | PulseMCP</title><meta name=\"description\" content=\"Discover community Model Context Protocol servers on PulseMCP.\"></head><body><main><h1>PulseMCP Server Directory</h1><ul><li><a href=\"/servers/github-mcp\">GitHub MCP Server</a></li><li><a href=\"/servers/brave-search\">Brave Search MCP</a></li></ul></main></body></html>",
+  "expectTitleIncludes": "PulseMCP Server Directory",
+  "expectMarkdownIncludes": [
+    "pulsemcp",
+    "community (untrusted)",
+    "GitHub MCP Server"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page not found</h1></body></html>"
+    }
+  ]
+}

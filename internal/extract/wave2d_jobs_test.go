@@ -170,7 +170,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("adp twin must be pure-data dslV2: ok=%v", ok)
 	}
-	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173/career-page"); !ok || mode != "midmarket_career_html" {
+	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173/career-page"); !ok || mode != "dsl_v2" {
 		t.Fatalf("paycom portal HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 	if _, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://www.paycomonline.net/v4/ats/web.php/jobs"); ok {
@@ -197,7 +197,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://acme.applicantpro.com/jobs/",
 		"https://jobs.workstream.us/acme",
 	} {
-		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, smb, u); !ok || mode != "hourly_smb_ats_html" {
+		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, smb, u); !ok || mode != "dsl_v2" {
 			t.Fatalf("hourly-smb-ats failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
@@ -246,7 +246,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://calcareers.ca.gov/CalHrPublic/Search/JobSearchResults.aspx",
 		"https://florida.usnlx.com/",
 	} {
-		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, sw, u); !ok || mode != "state_workforce_boards_html" {
+		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, sw, u); !ok || mode != "dsl_v2" {
 			t.Fatalf("state-workforce-boards failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}
@@ -470,11 +470,20 @@ func TestWave2dJobsFixtures(t *testing.T) {
 			if !okMode {
 				t.Fatalf("%s failed HTML route match for %s", slug, fx.InputURL)
 			}
-			outRaw, okHTML := RunWave2dJobsHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-			if !okHTML {
-				t.Fatalf("%s RunWave2dJobsHTMLMode failed", slug)
+			var res *DeclarativePostFetchResult
+			if htmlMode == "dsl_v2" {
+				gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+				if !okD || gotRes == nil {
+					t.Fatalf("%s dsl_v2 HTML extractor failed", slug)
+				}
+				res = gotRes
+			} else {
+				outRaw, okHTML := RunWave2dJobsHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+				if !okHTML {
+					t.Fatalf("%s RunWave2dJobsHTMLMode failed", slug)
+				}
+				res = wave2dJobsDecodeHTMLResult(t, outRaw)
 			}
-			res := wave2dJobsDecodeHTMLResult(t, outRaw)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
 			}
@@ -488,7 +497,14 @@ func TestWave2dJobsFixtures(t *testing.T) {
 				if nc.FinalURL != "" {
 					targetURL = nc.FinalURL
 				}
-				if _, okNeg := RunWave2dJobsHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
+				var okNeg bool
+				if htmlMode == "dsl_v2" {
+					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
+					okNeg = okD && negRes != nil
+				} else {
+					_, okNeg = RunWave2dJobsHTMLMode(htmlMode, nc.Payload, targetURL)
+				}
+				if okNeg {
 					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 				}
 			}

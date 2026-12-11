@@ -776,11 +776,10 @@ routes:
           arrayPath: data
           filter:
             any:
-              - field: commodity_desc
-                op: truthy
-              - field: short_desc
-                op: truthy
-              - field: Value
+              - fields:
+                  - commodity_desc
+                  - short_desc
+                  - Value
                 op: truthy
           limit: 25
       vars:

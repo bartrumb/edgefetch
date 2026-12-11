@@ -448,6 +448,35 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"ticketmaster_html", "commerce-social/ticketmaster-discovery", []string{"html-fallback.json"}},
 		{"county_assessor_html", "public-records/county-assessor", []string{"default.json", "iasworld-html.json", "qpublic-html.json"}},
 		{"hud_fhfa_html", "public-records/hud-fhfa", []string{"html-fallback.json"}},
+		// DSL v2 batch 42 (final 28 Wave 2D HTML modes: wave2d_dev, wave2d_sports_misc, wave2d_retail, wave2d_jobs)
+		{"deps_dev_html", "developer/deps-dev", []string{"html-fallback.json"}},
+		{"cran_html", "developer/lang-registry-pack", []string{"cran-html.json"}},
+		{"cocoapods_html", "developer/lang-registry-pack", []string{"cocoapods-html.json"}},
+		{"snapcraft_html", "developer/os-package-pack", []string{"snapcraft-html.json"}},
+		{"chocolatey_html", "developer/os-package-pack", []string{"chocolatey-html.json"}},
+		{"repology_html", "developer/repology", []string{"html-fallback.json"}},
+		{"mcp_directory_html", "developer/mcp-directories", []string{"html-fallback.json"}},
+		{"api_docs_portal_html", "developer/api-docs-portals", []string{"html-fallback.json"}},
+		{"kaggle_html", "developer/kaggle", []string{"html-fallback.json"}},
+		{"replicate_html", "genai/model-hub-pack", []string{"default.json"}},
+		{"civitai_html", "genai/model-hub-pack", []string{"civitai-html.json"}},
+		{"edge_cloud_changelog_html", "developer/edge-cloud-changelogs", []string{"html-fallback.json"}},
+		{"mlb_statsapi_html", "commerce-social/mlb-statsapi", []string{"html-fallback.json"}},
+		{"nhl_api_html", "commerce-social/nhl-api", []string{"html-fallback.json"}},
+		{"slideshare_html", "commerce-social/slide-decks", []string{"slideshare-html.json"}},
+		{"speakerdeck_html", "commerce-social/slide-decks", []string{"speakerdeck-html.json"}},
+		{"public_share_html", "commerce-social/public-share-links", []string{"html-fallback.json"}},
+		{"typeform_html", "commerce-social/public-forms", []string{"html-meta-fallback.json", "html-renderer-data.json", "html-renderer-no-fields.json"}},
+		{"jotform_html", "commerce-social/public-forms", []string{"jotform-html.json"}},
+		{"home_depot_lowes_html", "commerce-social/home-depot-lowes", []string{"default.json"}},
+		{"electronics_retail_specs_html", "commerce-social/electronics-retail-specs", []string{"default.json"}},
+		{"home_goods_jsonld_html", "commerce-social/home-goods-jsonld", []string{"default.json"}},
+		{"auto_parts_fitment_html", "commerce-social/auto-parts-fitment", []string{"default.json"}},
+		{"hardware_farm_specs_html", "commerce-social/hardware-farm-specs", []string{"default.json"}},
+		{"tech_job_boards_jsonld_html", "jobs/tech-job-boards-jsonld", []string{"default.json"}},
+		{"midmarket_career_html", "jobs/midmarket-career-portals", []string{"html-fallback.json"}},
+		{"hourly_smb_ats_html", "jobs/hourly-smb-ats", []string{"default.json"}},
+		{"state_workforce_boards_html", "jobs/state-workforce-boards", []string{"default.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -517,6 +546,29 @@ func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getC
 	case wave2dLocalDSLV2HTMLModes[mode] != "":
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			out, ok := RunWave2dLocalHTMLMode(mode, rawHTML, baseURL)
+			if !ok {
+				return nil
+			}
+			var res DeclarativePostFetchResult
+			if err := json.Unmarshal([]byte(out), &res); err != nil {
+				return nil
+			}
+			if extractorID != "" {
+				res.ExtractorID = extractorID
+			}
+			return &res
+		}
+	case IsWave2dDevHTMLMode(mode):
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return Wave2dDevRunHTML(mode, rawHTML, baseURL, extractorID)
+		}
+	case IsWave2dSportsMiscHTMLMode(mode):
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return Wave2dSportsMiscRunHTML(mode, rawHTML, baseURL, extractorID)
+		}
+	case wave2dRetailDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			out, ok := RunWave2dRetailHTMLMode(mode, rawHTML, baseURL)
 			if !ok {
 				return nil
 			}

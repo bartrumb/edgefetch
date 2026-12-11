@@ -10,84 +10,173 @@ exampleUrls:
   - https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lipitor
   - https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json
   - https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen
-
-# Was legacy/rxnorm_json (DSL v2 batch 30 — adapter is now 100% pure-data).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-        - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
-        - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
-
+            - field: Errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: Errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - field: status
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+        - field: code
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:not_found|unauthorized)\s*$
+      rejectStrictJsonError: true
   variants:
-    # 1. `/REST/rxcui/{id}/properties.json` (`properties` non-empty object -> blocks fallthrough!)
     - when:
-        condition: { field: properties, fieldTypes: [ object ], op: lenGte, num: 1 }
+        condition:
+          field: properties
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 1
       extract:
         guard:
-          requireVars: [ rxcui, name ]
+          requireVars:
+            - rxcui
+            - name
         vars:
-          oneLit: { literal: "1" }
-          rxcui: { paths: [ properties.rxcui ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          rxcuiCode: { template: "`{rxcui}`", safeMarkdownTpl: true, whenVars: [ rxcui ], markdownFormatted: true }
-          rxcuiEnc: { coalesceVars: [ rxcui ], steps: [ { op: urlEncode, mode: path } ] }
-          propUrl: { template: "https://rxnav.nlm.nih.gov/REST/rxcui/{rxcuiEnc}/properties.json", whenVars: [ rxcuiEnc ] }
-          name: { paths: [ properties.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          tty: { paths: [ properties.tty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          ttyCode: { template: "`{tty}`", safeMarkdownTpl: true, whenVars: [ tty ], markdownFormatted: true }
-          syn: { paths: [ properties.synonym ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          lang: { paths: [ properties.language ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-          sup: { paths: [ properties.suppress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-          umls: { paths: [ properties.umlscui ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          umlsCode: { template: "`{umls}`", safeMarkdownTpl: true, whenVars: [ umls ], markdownFormatted: true }
+          oneLit:
+            literal: "1"
+          rxcui:
+            paths:
+              - properties.rxcui
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          rxcuiCode:
+            template: "`{rxcui}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - rxcui
+            markdownFormatted: true
+          rxcuiEnc:
+            coalesceVars:
+              - rxcui
+            steps:
+              - op: urlEncode
+                mode: path
+          propUrl:
+            template: https://rxnav.nlm.nih.gov/REST/rxcui/{rxcuiEnc}/properties.json
+            whenVars:
+              - rxcuiEnc
+          name:
+            paths:
+              - properties.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          tty:
+            paths:
+              - properties.tty
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          ttyCode:
+            template: "`{tty}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - tty
+            markdownFormatted: true
+          syn:
+            paths:
+              - properties.synonym
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          lang:
+            paths:
+              - properties.language
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          sup:
+            paths:
+              - properties.suppress
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          umls:
+            paths:
+              - properties.umlscui
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          umlsCode:
+            template: "`{umls}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - umls
+            markdownFormatted: true
         emit:
           titleTemplate: "{name} (RxCUI {rxcui})"
           bullets:
-            - { label: RxCUI, template: "{rxcuiCode}", whenVar: rxcuiCode }
-            - { label: "Term Type (TTY)", template: "{ttyCode}", whenVar: ttyCode }
-            - { label: Synonym, template: "{syn}", whenVar: syn }
-            - { label: Language, template: "{lang}", whenVar: lang }
-            - { label: Suppress, template: "{sup}", whenVar: sup }
-            - { label: UMLS CUI, template: "{umlsCode}", whenVar: umlsCode }
-          linksVars: [ propUrl ]
+            - label: RxCUI
+              template: "{rxcuiCode}"
+              whenVar: rxcuiCode
+            - label: Term Type (TTY)
+              template: "{ttyCode}"
+              whenVar: ttyCode
+            - label: Synonym
+              template: "{syn}"
+              whenVar: syn
+            - label: Language
+              template: "{lang}"
+              whenVar: lang
+            - label: Suppress
+              template: "{sup}"
+              whenVar: sup
+            - label: UMLS CUI
+              template: "{umlsCode}"
+              whenVar: umlsCode
+          linksVars:
+            - propUrl
           recordFields:
             source: rxnorm-rxnav
             rxcui: "{rxcui}"
@@ -97,42 +186,90 @@ dslV2:
           pagination:
             totalVar: oneLit
             returnedVar: oneLit
-
-    # 2. `/REST/rxcui.json?name=...` (`idGroup` object -> blocks fallthrough; NOTE: no NextCursor set in Go!)
     - when:
-        condition: { field: idGroup, fieldTypes: [ object ], op: lenGte, num: 0 }
+        condition:
+          field: idGroup
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 0
       extract:
         collections:
           idRows:
             arrayPath: idGroup.rxnormId
             scalarRows: true
         vars:
-          rawLen: { lenOf: idGroup.rxnormId, pathTypes: [ array ] }
-          igName: { paths: [ idGroup.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          qpName: { queryParams: [ name ], steps: [ { op: plainField, maxChars: 160 } ] }
-          qName: { coalesceVars: [ igName, qpName ] }
+          rawLen:
+            lenOf: idGroup.rxnormId
+            pathTypes:
+              - array
+          igName:
+            paths:
+              - idGroup.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          qpName:
+            queryParams:
+              - name
+            steps:
+              - op: plainField
+                maxChars: 160
+          qName:
+            coalesceVars:
+              - igName
+              - qpName
         guard:
           requireWhen:
-            - { field: idGroup.rxnormId, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - field: idGroup.rxnormId
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
         emit:
           titleTemplate: "RxNorm Lookup: {qName}"
           titleWhenVar: qName
-          titleFallbackTemplate: "RxNorm Concept Lookup"
+          titleFallbackTemplate: RxNorm Concept Lookup
           sections:
             - arrayPath: idRows
               limit: 25
               limitAfterRequire: true
               requireItemVar: idStr
               failIfEmptyRows: true
-              collectLinkVars: [ propUrl ]
+              collectLinkVars:
+                - propUrl
               itemVars:
-                idStr: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                idEnc: { coalesceVars: [ idStr ], steps: [ { op: urlEncode, mode: path } ] }
-                propUrl: { template: "https://rxnav.nlm.nih.gov/REST/rxcui/{idEnc}/properties.json", whenVars: [ idEnc ] }
+                idStr:
+                  paths:
+                    - _value
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                idEnc:
+                  coalesceVars:
+                    - idStr
+                  steps:
+                    - op: urlEncode
+                      mode: path
+                propUrl:
+                  template: https://rxnav.nlm.nih.gov/REST/rxcui/{idEnc}/properties.json
+                  whenVars:
+                    - idEnc
               columns:
-                - { header: RxCUI, template: "{idStr}" }
-                - { header: Name, template: "{qName}" }
-                - { header: Properties URL, template: "{propUrl}" }
+                - header: RxCUI
+                  template: "{idStr}"
+                - header: Name
+                  template: "{qName}"
+                - header: Properties URL
+                  template: "{propUrl}"
               recordFields:
                 source: rxnorm-rxnav
                 rxcui: "{idStr}"
@@ -140,10 +277,13 @@ dslV2:
                 queryName: "{qName}"
           pagination:
             totalVar: rawLen
-
-    # 3. `/REST/drugs.json?name=...` (`drugGroup` object -> blocks fallthrough; sets NextCursor when truncated!)
     - when:
-        condition: { field: drugGroup, fieldTypes: [ object ], op: lenGte, num: 0 }
+        condition:
+          field: drugGroup
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 0
       extract:
         collections:
           cgObjs:
@@ -152,33 +292,66 @@ dslV2:
             arrayPath: drugGroup.conceptGroup
             unnest:
               - childPath: conceptProperties
-                parentFields: { _groupTty: tty }
+                parentFields:
+                  _groupTty: tty
         vars:
-          dgName1: { paths: [ drugGroup.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          dgName2: { queryParams: [ name ], steps: [ { op: plainField, maxChars: 160 } ] }
-          dgName: { coalesceVars: [ dgName1, dgName2 ] }
+          dgName1:
+            paths:
+              - drugGroup.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          dgName2:
+            queryParams:
+              - name
+            steps:
+              - op: plainField
+                maxChars: 160
+          dgName:
+            coalesceVars:
+              - dgName1
+              - dgName2
           totalProps:
-            paths: [ cgObjs ]
-            pathTypes: [ array ]
+            paths:
+              - cgObjs
+            pathTypes:
+              - array
             eachVars:
-              pLen: { lenOf: conceptProperties, pathTypes: [ array ] }
-              z: { literal: "0" }
+              pLen:
+                lenOf: conceptProperties
+                pathTypes:
+                  - array
+              z:
+                literal: "0"
             each:
-              coalesceVars: [ pLen, z ]
+              coalesceVars:
+                - pLen
+                - z
             join: ","
             steps:
-              - { op: split, sep: "," }
-              - { op: sum }
-              - { op: toInt, mode: truncate }
+              - op: split
+                sep: ","
+              - op: sum
+              - op: toInt
+                mode: truncate
         guard:
           requireWhen:
-            - { field: drugGroup.conceptGroup, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - field: drugGroup.conceptGroup
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
         emit:
           titleTemplate: "RxNorm Drugs: {dgName}"
           titleWhenVar: dgName
-          titleFallbackTemplate: "RxNorm Drugs"
+          titleFallbackTemplate: RxNorm Drugs
           bullets:
-            - { label: Concepts, template: "{_returned} returned of {_total}" }
+            - label: Concepts
+              template: "{_returned} returned of {_total}"
           sections:
             - arrayPath: propRows
               limit: 25
@@ -186,22 +359,88 @@ dslV2:
               requireItemVar: rowOk
               failIfEmptyRows: true
               keepEmptyRecordFields: true
-              collectLinkVars: [ propUrl ]
+              collectLinkVars:
+                - propUrl
               itemVars:
-                rxcui: { paths: [ rxcui ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-                nameCell: { coalesceVars: [ name ], markdownFormatted: true }
-                rowOk: { coalesceVars: [ rxcui, name ] }
-                ttyOwn: { paths: [ tty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                ttyGrp: { paths: [ _groupTty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                pTTY: { coalesceVars: [ ttyOwn, ttyGrp ] }
-                syn: { paths: [ synonym ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                rxcuiEnc: { coalesceVars: [ rxcui ], steps: [ { op: urlEncode, mode: path } ] }
-                propUrl: { template: "https://rxnav.nlm.nih.gov/REST/rxcui/{rxcuiEnc}/properties.json", whenVars: [ rxcuiEnc ] }
+                rxcui:
+                  paths:
+                    - rxcui
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                name:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                nameCell:
+                  coalesceVars:
+                    - name
+                  markdownFormatted: true
+                rowOk:
+                  coalesceVars:
+                    - rxcui
+                    - name
+                ttyOwn:
+                  paths:
+                    - tty
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                ttyGrp:
+                  paths:
+                    - _groupTty
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                pTTY:
+                  coalesceVars:
+                    - ttyOwn
+                    - ttyGrp
+                syn:
+                  paths:
+                    - synonym
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                rxcuiEnc:
+                  coalesceVars:
+                    - rxcui
+                  steps:
+                    - op: urlEncode
+                      mode: path
+                propUrl:
+                  template: https://rxnav.nlm.nih.gov/REST/rxcui/{rxcuiEnc}/properties.json
+                  whenVars:
+                    - rxcuiEnc
               columns:
-                - { header: RxCUI, template: "{rxcui}" }
-                - { header: TTY, template: "{pTTY}" }
-                - { header: Name, template: "{nameCell}" }
+                - header: RxCUI
+                  template: "{rxcui}"
+                - header: TTY
+                  template: "{pTTY}"
+                - header: Name
+                  template: "{nameCell}"
               recordFields:
                 source: rxnorm-rxnav
                 rxcui: "{rxcui}"
@@ -210,26 +449,43 @@ dslV2:
                 synonym: "{syn}"
                 url: "{propUrl}"
               recordTypes:
-                tty: { type: string, omitEmpty: true }
-                synonym: { type: string, omitEmpty: true }
-                url: { type: string, omitEmpty: true }
+                tty:
+                  type: string
+                  omitEmpty: true
+                synonym:
+                  type: string
+                  omitEmpty: true
+                url:
+                  type: string
+                  omitEmpty: true
           pagination:
             totalVar: totalProps
             cursorMode: offset
-
-    # 4. `/REST/approximateTerm.json` (`approximateGroup` object; NOTE: no NextCursor set in Go!)
     - when:
-        condition: { field: approximateGroup, fieldTypes: [ object ], op: lenGte, num: 0 }
+        condition:
+          field: approximateGroup
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 0
       extract:
         collections:
-          cands: { arrayPath: approximateGroup.candidate }
+          cands:
+            arrayPath: approximateGroup.candidate
         vars:
-          rawLen: { lenOf: approximateGroup.candidate, pathTypes: [ array ] }
+          rawLen:
+            lenOf: approximateGroup.candidate
+            pathTypes:
+              - array
         guard:
           requireWhen:
-            - { field: approximateGroup.candidate, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - field: approximateGroup.candidate
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
         emit:
-          titleTemplate: "RxNorm Approximate Matches"
+          titleTemplate: RxNorm Approximate Matches
           sections:
             - arrayPath: cands
               limit: 25
@@ -238,14 +494,47 @@ dslV2:
               failIfEmptyRows: true
               keepEmptyRecordFields: true
               itemVars:
-                rxcui: { paths: [ rxcui ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                nameCell: { coalesceVars: [ name ], markdownFormatted: true }
-                score: { paths: [ score ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+                rxcui:
+                  paths:
+                    - rxcui
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                name:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                nameCell:
+                  coalesceVars:
+                    - name
+                  markdownFormatted: true
+                score:
+                  paths:
+                    - score
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 24
               columns:
-                - { header: RxCUI, template: "{rxcui}" }
-                - { header: Name, template: "{nameCell}" }
-                - { header: Score, template: "{score}" }
+                - header: RxCUI
+                  template: "{rxcui}"
+                - header: Name
+                  template: "{nameCell}"
+                - header: Score
+                  template: "{score}"
               recordFields:
                 source: rxnorm-rxnav
                 rxcui: "{rxcui}"
@@ -253,7 +542,6 @@ dslV2:
                 score: "{score}"
           pagination:
             totalVar: rawLen
-
 routes:
   - match:
       pathPrefix: /REST/

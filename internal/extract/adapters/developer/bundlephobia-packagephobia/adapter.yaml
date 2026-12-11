@@ -19,9 +19,9 @@ dslV2:
       - name
     requireWhen:
       - any:
-          - field: size
-            op: exists
-          - field: gzip
+          - fields:
+              - size
+              - gzip
             op: exists
   source:
     kind: json
@@ -306,9 +306,9 @@ routes:
           - name
         requireWhen:
           - any:
-              - field: install
-                op: exists
-              - field: publish
+              - fields:
+                  - install
+                  - publish
                 op: exists
       source:
         kind: json
@@ -525,21 +525,14 @@ htmlRoutes:
         guard:
           rejectNegativeShell: true
           rejectAnyProbe:
-            - challenge-platform
-            - cf-turnstile
-            - you don't have permission to access
-            - cf-browser-verification
-            - cf_chl_opt
-            - attention required! | cloudflare
-            - just a moment...
             - captcha-delivery.com
             - vercel security checkpoint
-            - scheduled maintenance
             - down for maintenance
             - packagenotfounderror
           requireVars:
             - title
             - desc
+          rejectWafProbe: true
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
@@ -553,9 +546,9 @@ htmlRoutes:
                 - name
               requireWhen:
                 - any:
-                    - field: size
-                      op: exists
-                    - field: gzip
+                    - fields:
+                        - size
+                        - gzip
                       op: exists
             source:
               kind: json

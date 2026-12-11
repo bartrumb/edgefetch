@@ -108,6 +108,22 @@ func collectionSourceRowsWith(rootObj map[string]any, cp CollectionPipelineSpec,
 			}
 		default:
 			if cp.ScalarRows && scalarRowValue(v) {
+				if s, isStr := v.(string); isStr && cp.SplitSep != "" {
+					parts := strings.Split(s, cp.SplitSep)
+					rows := make([]map[string]any, 0, minInt(len(parts), MaxCollectionItems))
+					for _, part := range parts {
+						if len(rows) >= MaxCollectionItems {
+							break
+						}
+						if strings.TrimSpace(part) != "" {
+							rows = append(rows, map[string]any{EachScalarKey: part})
+						}
+					}
+					if len(rows) > 0 {
+						return rows, nil
+					}
+					continue
+				}
 				return []map[string]any{{EachScalarKey: v}}, nil
 			}
 		}
@@ -580,6 +596,14 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	}
 	if cp.ScalarRows && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
 		return fmt.Sprintf("collections.%s.scalarRows requires arrayPath or arrayPaths", name)
+	}
+	if cp.SplitSep != "" {
+		if !cp.ScalarRows {
+			return fmt.Sprintf("collections.%s.splitSep requires scalarRows", name)
+		}
+		if len(cp.SplitSep) > 16 {
+			return fmt.Sprintf("collections.%s.splitSep must be <= 16 bytes", name)
+		}
 	}
 	if cp.TupleRows != nil {
 		if msg := validateTupleRows(name, cp); msg != "" {

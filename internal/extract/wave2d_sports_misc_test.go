@@ -135,7 +135,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("mlb-statsapi twin mismatch: ok=%v", ok)
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["mlb-statsapi"], "https://www.mlb.com/dodgers"); !ok || mode != "mlb_statsapi_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["mlb-statsapi"], "https://www.mlb.com/dodgers"); !ok || mode != "dsl_v2" {
 		t.Fatalf("mlb-statsapi html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -143,7 +143,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("nhl-api twin mismatch: ok=%v", ok)
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["nhl-api"], "https://www.nhl.com/standings"); !ok || mode != "nhl_api_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["nhl-api"], "https://www.nhl.com/standings"); !ok || mode != "dsl_v2" {
 		t.Fatalf("nhl-api html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -185,7 +185,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, sd, "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633"); ok || m != nil {
 		t.Fatalf("slideshare must NOT have /api/ twin (robots.txt Disallow: /api/)")
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, sd, "https://www.slideshare.net/slideshow/deck/123"); !ok || mode != "slideshare_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, sd, "https://www.slideshare.net/slideshow/deck/123"); !ok || mode != "dsl_v2" {
 		t.Fatalf("slideshare html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -209,7 +209,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, pf, "https://tfsales.typeform.com/to/PxcVKQGb"); !ok || m.FetchURL != "https://api.typeform.com/forms/PxcVKQGb" {
 		t.Fatalf("typeform subdomain twin mismatch: ok=%v m=%+v", ok, m)
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, pf, "https://form.jotform.com/240912145384959"); !ok || mode != "jotform_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, pf, "https://form.jotform.com/240912145384959"); !ok || mode != "dsl_v2" {
 		t.Fatalf("jotform html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -568,20 +568,20 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 		// Secondary HTML fixtures embedded in slide-decks & public-forms
 		if fx.SlideshareUrl != "" && fx.MockSlideshareHtml != "" {
 			mode, ok := wave2dSportsTestMatchHTMLRoute(t, manifest, fx.SlideshareUrl)
-			if !ok || mode != "slideshare_html" {
+			if !ok || mode != "dsl_v2" {
 				t.Fatalf("slideshare route mismatch: ok=%v mode=%q", ok, mode)
 			}
-			if out, okSS := RunWave2dSportsMiscHTMLMode(mode, fx.MockSlideshareHtml, fx.SlideshareUrl); !okSS || !strings.Contains(out, "SlideShare Rebrand") {
-				t.Fatalf("slideshare fixture failed: ok=%v out=%s", okSS, out)
+			if resSS, okSS := ExtractHTMLOnManifest(manifest, fx.MockSlideshareHtml, fx.SlideshareUrl, "", nil); !okSS || resSS == nil || !strings.Contains(resSS.Markdown, "SlideShare Rebrand") {
+				t.Fatalf("slideshare fixture failed: ok=%v res=%+v", okSS, resSS)
 			}
 		}
 		if fx.JotformUrl != "" && fx.MockJotformHtml != "" {
 			mode, ok := wave2dSportsTestMatchHTMLRoute(t, manifest, fx.JotformUrl)
-			if !ok || mode != "jotform_html" {
+			if !ok || mode != "dsl_v2" {
 				t.Fatalf("jotform route mismatch: ok=%v mode=%q", ok, mode)
 			}
-			if out, okJF := RunWave2dSportsMiscHTMLMode(mode, fx.MockJotformHtml, fx.JotformUrl); !okJF || !strings.Contains(out, "Contact Us Form") {
-				t.Fatalf("jotform fixture failed: ok=%v out=%s", okJF, out)
+			if resJF, okJF := ExtractHTMLOnManifest(manifest, fx.MockJotformHtml, fx.JotformUrl, "", nil); !okJF || resJF == nil || !strings.Contains(resJF.Markdown, "Contact Us Form") {
+				t.Fatalf("jotform fixture failed: ok=%v res=%+v", okJF, resJF)
 			}
 		}
 	}

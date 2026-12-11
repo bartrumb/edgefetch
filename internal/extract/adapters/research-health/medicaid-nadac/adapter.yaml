@@ -55,27 +55,16 @@ dslV2:
               op: lenLte
               num: 3
             - any:
-                - field: message
-                  op: matches
-                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
+                - fields:
+                    - message
+                    - detail
+                    - Message
                   fieldTypes:
                     - string
                     - number
                     - bool
-                - field: detail
                   op: matches
                   value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
-                - field: Message
-                  op: matches
-                  value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token)|(?:rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing))
-                  fieldTypes:
-                    - string
-                    - number
-                    - bool
   variants:
     - when:
         checkRootArray: true
@@ -156,9 +145,9 @@ dslV2:
               fieldTypes:
                 - object
           any:
-            - field: results.0.ndc_description
-              op: exists
-            - field: results.0.nadac_per_unit
+            - fields:
+                - results.0.ndc_description
+                - results.0.nadac_per_unit
               op: exists
       extract:
         source:
@@ -552,29 +541,18 @@ htmlRoutes:
       guard:
         rejectNegativeShell: true
         rejectAnyProbe:
-          - challenge-platform
-          - cf-turnstile
-          - you don't have permission to access
-          - cf-browser-verification
-          - cf_chl_opt
-          - attention required! | cloudflare
-          - errors.edgesuite.net
-          - <title>access denied</title>
-          - <title>403 forbidden</title>
           - var dd=
           - var dd =
           - dd={'rt'
           - captcha-delivery.com
           - please enable js and disable any ad blocker
           - cf-mitigated
-          - just a moment...
           - error from cloudfront
           - the request could not be satisfied
           - <title>error 403</title>
           - <title>not acceptable</title>
           - window.kpsdk
           - kp_uidz
-          - _incapsula_resource
           - incapsula incident
           - x-amzn-waf-action
           - the requested url was rejected
@@ -586,6 +564,7 @@ htmlRoutes:
         requireVars:
           - title
           - body
+        rejectWafProbe: true
       source:
         kind: html
       vars:

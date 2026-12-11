@@ -3,7 +3,7 @@
 id: chronicling-america
 name: Chronicling America (Historic American Newspapers)
 category: public-records
-description: "Library of Congress Chronicling America historic newspapers adapter rewriting legacy chroniclingamerica.loc.gov and collection URLs directly to www.loc.gov ?fo=json."
+description: Library of Congress Chronicling America historic newspapers adapter rewriting legacy chroniclingamerica.loc.gov and collection URLs directly to www.loc.gov ?fo=json.
 domains:
   - chroniclingamerica.loc.gov
 universalEngine: true
@@ -11,191 +11,467 @@ auth_mode: pub
 min_interval_ms: 5000
 strict_robots: true
 exampleUrls:
-  - "https://www.loc.gov/collections/chronicling-america/?fo=json"
-  - "https://chroniclingamerica.loc.gov/lccn/sn83030214.json"
-  - "https://www.loc.gov/collections/chronicling-america/"
-
-# Was legacy/chronicling_america_json (DSL v2 batch 37): shared P35 spec covering LoC ?fo=json items/collections and legacy LCCN/newspapers JSON.
+  - https://www.loc.gov/collections/chronicling-america/?fo=json
+  - https://chroniclingamerica.loc.gov/lccn/sn83030214.json
+  - https://www.loc.gov/collections/chronicling-america/
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectJsonError: true
       rejectWhen:
-        - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-        - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorCode, op: notEquals, value: "0", fieldTypes: [ number ] }
-        - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: code, op: matches, value: '^\s*rest_', fieldTypes: [ string ] }
-        - { field: message, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
-        - { field: detail, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+        - fields:
+            - error
+            - errors
+            - errorMessages
+            - error_message
+            - errorMessage
+            - errorCode
+            - fault
+            - exception
+          fieldTypes:
+            - string
+          op: matches
+          value: \S
+        - field: error
+          op: equals
+          value: "true"
+          fieldTypes:
+            - bool
+        - field: errorCode
+          op: notEquals
+          value: "0"
+          fieldTypes:
+            - number
+        - field: message
+          op: matches
+          value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+          fieldTypes:
+            - string
+            - number
+            - bool
+        - field: detail
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+            - number
+            - bool
+      rejectStrictJsonError: true
   variants:
-    # 1. Single item / resource (?fo=json)
-    - when: { nonEmptyObjectPaths: [ item ] }
+    - when:
+        nonEmptyObjectPaths:
+          - item
       extract:
         guard:
-          requireVars: [ title ]
+          requireVars:
+            - title
         vars:
           itemTitle:
-            paths: [ item.title ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 260 } ]
+            paths:
+              - item.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 260
           rootTitle:
-            paths: [ title ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 260 } ]
-          title: { coalesceVars: [ itemTitle, rootTitle ] }
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 260
+          title:
+            coalesceVars:
+              - itemTitle
+              - rootTitle
           rawDate1:
-            paths: [ item.date ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
+            paths:
+              - item.date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
           rawDate2:
-            paths: [ item.created_published ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
+            paths:
+              - item.created_published
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
           rawDate:
-            coalesceVars: [ rawDate1, rawDate2 ]
-            steps: [ { op: plainField, maxChars: 64 } ]
+            coalesceVars:
+              - rawDate1
+              - rawDate2
+            steps:
+              - op: plainField
+                maxChars: 64
           dateFull:
-            coalesceVars: [ rawDate ]
+            coalesceVars:
+              - rawDate
             steps:
               - op: formatDate
                 date:
-                  layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ]
-                  min: "1600-01-01"
-                  max: "2100-12-31"
+                  layouts:
+                    - isoDate
+                    - rfc3339
+                    - isoDateTimeLocal
+                    - mdy
+                    - yyyymmdd
+                    - humanDate
+                  min: 1600-01-01
+                  max: 2100-12-31
           dateYM:
-            coalesceVars: [ rawDate ]
-            steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$' } ]
+            coalesceVars:
+              - rawDate
+            steps:
+              - op: regex
+                pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$
           dateY:
-            coalesceVars: [ rawDate ]
-            steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)$' } ]
-          dateNorm: { coalesceVars: [ dateFull, dateYM, dateY ] }
-          date: { coalesceVars: [ dateNorm, rawDate ] }
+            coalesceVars:
+              - rawDate
+            steps:
+              - op: regex
+                pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+          dateNorm:
+            coalesceVars:
+              - dateFull
+              - dateYM
+              - dateY
+          date:
+            coalesceVars:
+              - dateNorm
+              - rawDate
           descStr:
-            paths: [ item.description ]
-            pathTypes: [ string ]
-            steps: [ { op: plainField, maxChars: 800 } ]
+            paths:
+              - item.description
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 800
           descArr:
-            paths: [ item.description ]
-            pathTypes: [ array ]
+            paths:
+              - item.description
+            pathTypes:
+              - array
             limit: 4
             dedupe: {}
             join: ", "
             eachVars:
-              es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
-              eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
-            each: { coalesceVars: [ es, eo ] }
+              es:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+              eo:
+                paths:
+                  - name
+                  - title
+                  - content
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+            each:
+              coalesceVars:
+                - es
+                - eo
           descObj:
-            paths: [ item.description.name, item.description.displayDate, item.description.content, item.description.title ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 400 } ]
-          desc: { coalesceVars: [ descStr, descArr, descObj ] }
+            paths:
+              - item.description.name
+              - item.description.displayDate
+              - item.description.content
+              - item.description.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+          desc:
+            coalesceVars:
+              - descStr
+              - descArr
+              - descObj
           callNum:
-            paths: [ item.call_number ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 120 } ]
+            paths:
+              - item.call_number
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
           fmtStr:
-            paths: [ item.format_headings, item.genre ]
-            pathTypes: [ string ]
-            steps: [ { op: plainField, maxChars: 128 } ]
+            paths:
+              - item.format_headings
+              - item.genre
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 128
           fmtArr:
-            paths: [ item.format_headings, item.genre ]
-            pathTypes: [ array ]
+            paths:
+              - item.format_headings
+              - item.genre
+            pathTypes:
+              - array
             limit: 5
             dedupe: {}
             join: ", "
             eachVars:
-              es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            each: { coalesceVars: [ es, eo ] }
-          formats: { coalesceVars: [ fmtStr, fmtArr ] }
+              es:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              eo:
+                paths:
+                  - name
+                  - title
+                  - content
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+            each:
+              coalesceVars:
+                - es
+                - eo
+          formats:
+            coalesceVars:
+              - fmtStr
+              - fmtArr
           subjStr:
-            paths: [ item.subject ]
-            pathTypes: [ string ]
-            steps: [ { op: plainField, maxChars: 160 } ]
+            paths:
+              - item.subject
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 160
           subjArr:
-            paths: [ item.subject ]
-            pathTypes: [ array ]
+            paths:
+              - item.subject
+            pathTypes:
+              - array
             limit: 8
             dedupe: {}
             join: ", "
             eachVars:
-              es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-              eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-            each: { coalesceVars: [ es, eo ] }
-          subjects: { coalesceVars: [ subjStr, subjArr ] }
+              es:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              eo:
+                paths:
+                  - name
+                  - title
+                  - content
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+            each:
+              coalesceVars:
+                - es
+                - eo
+          subjects:
+            coalesceVars:
+              - subjStr
+              - subjArr
           locStr:
-            paths: [ item.location ]
-            pathTypes: [ string ]
-            steps: [ { op: plainField, maxChars: 160 } ]
+            paths:
+              - item.location
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 160
           locArr:
-            paths: [ item.location ]
-            pathTypes: [ array ]
+            paths:
+              - item.location
+            pathTypes:
+              - array
             limit: 5
             dedupe: {}
             join: ", "
             eachVars:
-              es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-              eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-            each: { coalesceVars: [ es, eo ] }
-          locations: { coalesceVars: [ locStr, locArr ] }
+              es:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              eo:
+                paths:
+                  - name
+                  - title
+                  - content
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+            each:
+              coalesceVars:
+                - es
+                - eo
+          locations:
+            coalesceVars:
+              - locStr
+              - locArr
           conStr:
-            paths: [ item.contributor_names ]
-            pathTypes: [ string ]
-            steps: [ { op: plainField, maxChars: 200 } ]
+            paths:
+              - item.contributor_names
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 200
           conArr:
-            paths: [ item.contributor_names ]
-            pathTypes: [ array ]
+            paths:
+              - item.contributor_names
+            pathTypes:
+              - array
             limit: 5
             dedupe: {}
             join: ", "
             eachVars:
-              es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-              eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-            each: { coalesceVars: [ es, eo ] }
-          contribs: { coalesceVars: [ conStr, conArr ] }
+              es:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              eo:
+                paths:
+                  - name
+                  - title
+                  - content
+                  - value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 100
+            each:
+              coalesceVars:
+                - es
+                - eo
+          contribs:
+            coalesceVars:
+              - conStr
+              - conArr
           idRaw:
-            paths: [ item.id ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
-          reqRaw: { template: "{requestUrl}" }
+            paths:
+              - item.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          reqRaw:
+            template: "{requestUrl}"
           itemURL:
-            coalesceVars: [ idRaw, reqRaw ]
-            steps: [ { op: resolveUrl } ]
+            coalesceVars:
+              - idRaw
+              - reqRaw
+            steps:
+              - op: resolveUrl
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           authorVar: contribs
           publishedTimeVar: dateNorm
           bullets:
-            - { label: URL, template: "{itemURL}", whenVar: itemURL }
-            - { label: Date, template: "{date}", whenVar: date }
-            - { label: Contributors, template: "{contribs}", whenVar: contribs }
-            - { label: Call Number, template: "`{callNum}`", whenVar: callNum }
-            - { label: Format, template: "{formats}", whenVar: formats }
-            - { label: Subjects, template: "{subjects}", whenVar: subjects }
-            - { label: Locations, template: "{locations}", whenVar: locations }
+            - label: URL
+              template: "{itemURL}"
+              whenVar: itemURL
+            - label: Date
+              template: "{date}"
+              whenVar: date
+            - label: Contributors
+              template: "{contribs}"
+              whenVar: contribs
+            - label: Call Number
+              template: "`{callNum}`"
+              whenVar: callNum
+            - label: Format
+              template: "{formats}"
+              whenVar: formats
+            - label: Subjects
+              template: "{subjects}"
+              whenVar: subjects
+            - label: Locations
+              template: "{locations}"
+              whenVar: locations
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
-          linksVars: [ itemURL ]
+            - heading: Description
+              textVar: desc
+              whenVar: desc
+          linksVars:
+            - itemURL
           recordFields:
-            source: "chronicling-america"
+            source: chronicling-america
             title: "{title}"
             url: "{itemURL}"
             date: "{date}"
@@ -206,51 +482,89 @@ dslV2:
             locations: "{locations}"
           pagination:
             defaultTotal: 1
-
-    # 2. Collection / Search results (results[] or content.results[])
-    - when: { hasAnyPath: [ results, content.results ] }
+    - when:
+        hasAnyPath:
+          - results
+          - content.results
       extract:
         collections:
           resObjs:
-            arrayPaths: [ results, content.results ]
+            arrayPaths:
+              - results
+              - content.results
         vars:
           colTitleRaw:
-            paths: [ title ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 200 } ]
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
           colTitle:
-            coalesceVars: [ colTitleRaw ]
-            fallbackTemplate: "Chronicling America Historic Newspapers"
+            coalesceVars:
+              - colTitleRaw
+            fallbackTemplate: Chronicling America Historic Newspapers
           resLen1:
             lenOf: results
-            pathTypes: [ array ]
+            pathTypes:
+              - array
           resLen2:
             lenOf: content.results
-            pathTypes: [ array ]
-          resLen: { coalesceVars: [ resLen1, resLen2 ] }
+            pathTypes:
+              - array
+          resLen:
+            coalesceVars:
+              - resLen1
+              - resLen2
           pgTot:
-            paths: [ pagination.total ]
-            pathTypes: [ string, number ]
-            steps: [ { op: toInt, mode: truncate } ]
+            paths:
+              - pagination.total
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: toInt
+                mode: truncate
           rootTot:
-            paths: [ total ]
-            pathTypes: [ string, number ]
-            steps: [ { op: toInt, mode: truncate } ]
+            paths:
+              - total
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: toInt
+                mode: truncate
           hasPgObj:
             lenOf: pagination
-            pathTypes: [ object ]
+            pathTypes:
+              - object
           pgZero:
             literal: "0"
-            whenVars: [ hasPgObj ]
-          candTot: { coalesceVars: [ pgTot, pgZero, rootTot, resLen ] }
+            whenVars:
+              - hasPgObj
+          candTot:
+            coalesceVars:
+              - pgTot
+              - pgZero
+              - rootTot
+              - resLen
           effTotal:
-            literal: "_"
+            literal: _
             steps:
-              - { op: math, fn: max, args: [ "{resLen}", "{candTot}" ], decimals: 0 }
+              - op: math
+                fn: max
+                args:
+                  - "{resLen}"
+                  - "{candTot}"
+                decimals: 0
         emit:
           titleTemplate: "{colTitle}"
           bullets:
-            - { label: Returned, template: "{_returned} of {_total} items" }
+            - label: Returned
+              template: "{_returned} of {_total} items"
           sections:
             - heading: Items
               arrayPath: resObjs
@@ -258,74 +572,174 @@ dslV2:
               limitAfterRequire: true
               requireItemVar: hasRow
               failIfEmptyRows: true
-              collectLinkVars: [ itemURL ]
+              collectLinkVars:
+                - itemURL
               itemVars:
                 rTitle:
-                  paths: [ title ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
                   markdownFormatted: true
                 uRaw:
-                  paths: [ url ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim } ]
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
                 idRaw:
-                  paths: [ id ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim } ]
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
                 itemURL:
-                  coalesceVars: [ uRaw, idRaw ]
-                  steps: [ { op: resolveUrl } ]
-                hasRow: { coalesceVars: [ rTitle, itemURL ] }
+                  coalesceVars:
+                    - uRaw
+                    - idRaw
+                  steps:
+                    - op: resolveUrl
+                hasRow:
+                  coalesceVars:
+                    - rTitle
+                    - itemURL
                 dRaw:
-                  paths: [ date ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
+                  paths:
+                    - date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 dShort:
-                  paths: [ date ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 48 } ]
+                  paths:
+                    - date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
                 dFull:
-                  coalesceVars: [ dRaw ]
+                  coalesceVars:
+                    - dRaw
                   steps:
                     - op: formatDate
                       date:
-                        layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ]
-                        min: "1600-01-01"
-                        max: "2100-12-31"
+                        layouts:
+                          - isoDate
+                          - rfc3339
+                          - isoDateTimeLocal
+                          - mdy
+                          - yyyymmdd
+                          - humanDate
+                        min: 1600-01-01
+                        max: 2100-12-31
                 dYM:
-                  coalesceVars: [ dRaw ]
-                  steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$' } ]
+                  coalesceVars:
+                    - dRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$
                 dY:
-                  coalesceVars: [ dRaw ]
-                  steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)$' } ]
-                rDate: { coalesceVars: [ dFull, dYM, dY, dShort ] }
+                  coalesceVars:
+                    - dRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+                rDate:
+                  coalesceVars:
+                    - dFull
+                    - dYM
+                    - dY
+                    - dShort
                 cStr:
-                  paths: [ contributor ]
-                  pathTypes: [ string ]
-                  steps: [ { op: plainField, maxChars: 200 } ]
+                  paths:
+                    - contributor
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: plainField
+                      maxChars: 200
                 cArr:
-                  paths: [ contributor ]
-                  pathTypes: [ array ]
+                  paths:
+                    - contributor
+                  pathTypes:
+                    - array
                   limit: 3
                   dedupe: {}
                   join: ", "
                   eachVars:
-                    es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-                    eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-                  each: { coalesceVars: [ es, eo ] }
+                    es:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 100
+                    eo:
+                      paths:
+                        - name
+                        - title
+                        - content
+                        - value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 100
+                  each:
+                    coalesceVars:
+                      - es
+                      - eo
                 cObj:
-                  paths: [ contributor.name, contributor.displayDate, contributor.content, contributor.title ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 100 } ]
-                contrib: { coalesceVars: [ cStr, cArr, cObj ] }
+                  paths:
+                    - contributor.name
+                    - contributor.displayDate
+                    - contributor.content
+                    - contributor.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 100
+                contrib:
+                  coalesceVars:
+                    - cStr
+                    - cArr
+                    - cObj
               columns:
-                - { header: Title, template: "{rTitle}" }
-                - { header: Date, template: "{rDate}" }
-                - { header: Contributors, template: "{contrib}" }
-                - { header: URL, template: "{itemURL}" }
+                - header: Title
+                  template: "{rTitle}"
+                - header: Date
+                  template: "{rDate}"
+                - header: Contributors
+                  template: "{contrib}"
+                - header: URL
+                  template: "{itemURL}"
               recordFields:
-                source: "chronicling-america"
+                source: chronicling-america
                 title: "{rTitle}"
                 date: "{rDate}"
                 contributors: "{contrib}"
@@ -333,106 +747,235 @@ dslV2:
           pagination:
             totalVar: effTotal
             cursorMode: offset
-
-    # 3. Legacy chroniclingamerica.loc.gov title JSON (lccn, name, issues[])
-    - when: { hasAnyPath: [ lccn, name, issues ] }
+    - when:
+        hasAnyPath:
+          - lccn
+          - name
+          - issues
       extract:
         guard:
-          requireVars: [ hasIdent ]
+          requireVars:
+            - hasIdent
         collections:
           issueObjs:
             arrayPath: issues
         vars:
           lccn:
-            paths: [ lccn ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - lccn
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 32 }
-              - { op: case, case: lower }
-              - { op: replaceLiteral, from: " ", to: "" }
-              - { op: regex, pattern: '^[a-z]{0,3}\d{6,12}(?:-\d+)?$' }
+              - op: plainField
+                maxChars: 32
+              - op: case
+                case: lower
+              - op: replaceLiteral
+                from: " "
+                to: ""
+              - op: regex
+                pattern: ^[a-z]{0,3}\d{6,12}(?:-\d+)?$
           nameRaw:
-            paths: [ name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
           titleRaw:
-            paths: [ title ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
           name:
-            coalesceVars: [ nameRaw, titleRaw ]
-            steps: [ { op: plainField, maxChars: 240 } ]
-          hasIdent: { coalesceVars: [ name, lccn ] }
+            coalesceVars:
+              - nameRaw
+              - titleRaw
+            steps:
+              - op: plainField
+                maxChars: 240
+          hasIdent:
+            coalesceVars:
+              - name
+              - lccn
           lccnTitle:
-            template: "Chronicling America LCCN {lccn}"
-            whenVars: [ lccn ]
-          docTitle: { coalesceVars: [ name, lccnTitle ] }
+            template: Chronicling America LCCN {lccn}
+            whenVars:
+              - lccn
+          docTitle:
+            coalesceVars:
+              - name
+              - lccnTitle
           place:
-            paths: [ place_of_publication ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 140 } ]
+            paths:
+              - place_of_publication
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 140
           publisher:
-            paths: [ publisher ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 140 } ]
+            paths:
+              - publisher
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 140
           syRaw:
-            paths: [ start_year ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 64 } ]
+            paths:
+              - start_year
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
           syFull:
-            coalesceVars: [ syRaw ]
-            steps: [ { op: formatDate, date: { layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ], min: "1600-01-01", max: "2100-12-31" } } ]
+            coalesceVars:
+              - syRaw
+            steps:
+              - op: formatDate
+                date:
+                  layouts:
+                    - isoDate
+                    - rfc3339
+                    - isoDateTimeLocal
+                    - mdy
+                    - yyyymmdd
+                    - humanDate
+                  min: 1600-01-01
+                  max: 2100-12-31
           syYM:
-            coalesceVars: [ syRaw ]
-            steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$' } ]
+            coalesceVars:
+              - syRaw
+            steps:
+              - op: regex
+                pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$
           syY:
-            coalesceVars: [ syRaw ]
-            steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)$' } ]
-          startYr: { coalesceVars: [ syFull, syYM, syY ] }
+            coalesceVars:
+              - syRaw
+            steps:
+              - op: regex
+                pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+          startYr:
+            coalesceVars:
+              - syFull
+              - syYM
+              - syY
           eyRaw:
-            paths: [ end_year ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 64 } ]
+            paths:
+              - end_year
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
           eyFull:
-            coalesceVars: [ eyRaw ]
-            steps: [ { op: formatDate, date: { layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ], min: "1600-01-01", max: "2100-12-31" } } ]
+            coalesceVars:
+              - eyRaw
+            steps:
+              - op: formatDate
+                date:
+                  layouts:
+                    - isoDate
+                    - rfc3339
+                    - isoDateTimeLocal
+                    - mdy
+                    - yyyymmdd
+                    - humanDate
+                  min: 1600-01-01
+                  max: 2100-12-31
           eyYM:
-            coalesceVars: [ eyRaw ]
-            steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$' } ]
+            coalesceVars:
+              - eyRaw
+            steps:
+              - op: regex
+                pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$
           eyY:
-            coalesceVars: [ eyRaw ]
-            steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)$' } ]
-          endYr: { coalesceVars: [ eyFull, eyYM, eyY ] }
-          hasYr: { coalesceVars: [ startYr, endYr ] }
-          sDisp: { coalesceVars: [ startYr ], fallbackTemplate: "?" }
-          eDisp: { coalesceVars: [ endYr ], fallbackTemplate: "?" }
+            coalesceVars:
+              - eyRaw
+            steps:
+              - op: regex
+                pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+          endYr:
+            coalesceVars:
+              - eyFull
+              - eyYM
+              - eyY
+          hasYr:
+            coalesceVars:
+              - startYr
+              - endYr
+          sDisp:
+            coalesceVars:
+              - startYr
+            fallbackTemplate: "?"
+          eDisp:
+            coalesceVars:
+              - endYr
+            fallbackTemplate: "?"
           yearsDisp:
             template: "{sDisp}–{eDisp}"
-            whenVars: [ hasYr ]
+            whenVars:
+              - hasYr
           issLen:
             lenOf: issues
-            pathTypes: [ array ]
-            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
-          one: { literal: "1" }
-          effTotal: { coalesceVars: [ issLen, one ] }
+            pathTypes:
+              - array
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          one:
+            literal: "1"
+          effTotal:
+            coalesceVars:
+              - issLen
+              - one
         emit:
           titleTemplate: "{docTitle}"
           authorVar: publisher
           publishedTimeVar: startYr
           bullets:
-            - { label: LCCN, template: "`{lccn}`", whenVar: lccn }
-            - { label: Place of Publication, template: "{place}", whenVar: place }
-            - { label: Publisher, template: "{publisher}", whenVar: publisher }
-            - { label: Years, template: "{yearsDisp}", whenVar: yearsDisp }
+            - label: LCCN
+              template: "`{lccn}`"
+              whenVar: lccn
+            - label: Place of Publication
+              template: "{place}"
+              whenVar: place
+            - label: Publisher
+              template: "{publisher}"
+              whenVar: publisher
+            - label: Years
+              template: "{yearsDisp}"
+              whenVar: yearsDisp
           sections:
             - heading: Issues
               arrayPath: issueObjs
               limit: 25
               limitAfterRequire: true
               requireItemVar: hasIssue
-              collectLinkVars: [ iURL ]
+              collectLinkVars:
+                - iURL
               emptyRecordFields:
-                source: "chronicling-america"
+                source: chronicling-america
                 lccn: "{lccn}"
                 title: "{name}"
                 placeOfPublication: "{place}"
@@ -441,108 +984,228 @@ dslV2:
                 endYear: "{endYr}"
               itemVars:
                 diRaw:
-                  paths: [ date_issued ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
+                  paths:
+                    - date_issued
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 diFull:
-                  coalesceVars: [ diRaw ]
-                  steps: [ { op: formatDate, date: { layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ], min: "1600-01-01", max: "2100-12-31" } } ]
+                  coalesceVars:
+                    - diRaw
+                  steps:
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - isoDate
+                          - rfc3339
+                          - isoDateTimeLocal
+                          - mdy
+                          - yyyymmdd
+                          - humanDate
+                        min: 1600-01-01
+                        max: 2100-12-31
                 diYM:
-                  coalesceVars: [ diRaw ]
-                  steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$' } ]
+                  coalesceVars:
+                    - diRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$
                 diY:
-                  coalesceVars: [ diRaw ]
-                  steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)$' } ]
-                dt: { coalesceVars: [ diFull, diYM, diY ] }
+                  coalesceVars:
+                    - diRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+                dt:
+                  coalesceVars:
+                    - diFull
+                    - diYM
+                    - diY
                 iURL:
-                  paths: [ url ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: resolveUrl } ]
-                hasIssue: { coalesceVars: [ dt, iURL ] }
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                hasIssue:
+                  coalesceVars:
+                    - dt
+                    - iURL
               columns:
-                - { header: Date Issued, template: "{dt}" }
-                - { header: URL, template: "{iURL}" }
+                - header: Date Issued
+                  template: "{dt}"
+                - header: URL
+                  template: "{iURL}"
               recordFields:
-                source: "chronicling-america"
+                source: chronicling-america
                 lccn: "{lccn}"
                 dateIssued: "{dt}"
                 url: "{iURL}"
           pagination:
             totalVar: effTotal
             cursorMode: offset
-
-    # 4. Legacy newspapers[] or items[] search results
-    - when: { hasAnyPath: [ items, newspapers ] }
+    - when:
+        hasAnyPath:
+          - items
+          - newspapers
       extract:
         collections:
           newsObjs:
-            arrayPaths: [ items, newspapers ]
+            arrayPaths:
+              - items
+              - newspapers
         vars:
           itLen:
             lenOf: items
-            pathTypes: [ array ]
-            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            pathTypes:
+              - array
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
           npLen:
             lenOf: newspapers
-            pathTypes: [ array ]
-          rawLen: { coalesceVars: [ itLen, npLen ] }
+            pathTypes:
+              - array
+          rawLen:
+            coalesceVars:
+              - itLen
+              - npLen
           totItems:
-            paths: [ totalItems ]
-            pathTypes: [ string, number ]
-            steps: [ { op: toInt, mode: truncate } ]
-          candTot: { coalesceVars: [ totItems, rawLen ] }
+            paths:
+              - totalItems
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: toInt
+                mode: truncate
+          candTot:
+            coalesceVars:
+              - totItems
+              - rawLen
           effTotal:
-            literal: "_"
-            steps: [ { op: math, fn: max, args: [ "{rawLen}", "{candTot}" ], decimals: 0 } ]
+            literal: _
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - "{rawLen}"
+                  - "{candTot}"
+                decimals: 0
         emit:
-          titleTemplate: "Chronicling America Newspapers"
+          titleTemplate: Chronicling America Newspapers
           sections:
             - arrayPath: newsObjs
               limit: 25
               limitAfterRequire: true
               requireItemVar: hasRow
               failIfEmptyRows: true
-              collectLinkVars: [ nURL ]
+              collectLinkVars:
+                - nURL
               itemVars:
                 nTitle:
-                  paths: [ title ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
                   markdownFormatted: true
                 nLccn:
-                  paths: [ lccn ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - lccn
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 32 }
-                    - { op: case, case: lower }
-                    - { op: replaceLiteral, from: " ", to: "" }
-                    - { op: regex, pattern: '^[a-z]{0,3}\d{6,12}(?:-\d+)?$' }
-                hasRow: { coalesceVars: [ nTitle, nLccn ] }
+                    - op: plainField
+                      maxChars: 32
+                    - op: case
+                      case: lower
+                    - op: replaceLiteral
+                      from: " "
+                      to: ""
+                    - op: regex
+                      pattern: ^[a-z]{0,3}\d{6,12}(?:-\d+)?$
+                hasRow:
+                  coalesceVars:
+                    - nTitle
+                    - nLccn
                 dRaw:
-                  paths: [ date ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
+                  paths:
+                    - date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 dFull:
-                  coalesceVars: [ dRaw ]
-                  steps: [ { op: formatDate, date: { layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ], min: "1600-01-01", max: "2100-12-31" } } ]
+                  coalesceVars:
+                    - dRaw
+                  steps:
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - isoDate
+                          - rfc3339
+                          - isoDateTimeLocal
+                          - mdy
+                          - yyyymmdd
+                          - humanDate
+                        min: 1600-01-01
+                        max: 2100-12-31
                 dYM:
-                  coalesceVars: [ dRaw ]
-                  steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$' } ]
+                  coalesceVars:
+                    - dRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$
                 dY:
-                  coalesceVars: [ dRaw ]
-                  steps: [ { op: regex, pattern: '^(?:1[6-9]\d{2}|20\d{2}|2100)$' } ]
-                nDate: { coalesceVars: [ dFull, dYM, dY ] }
+                  coalesceVars:
+                    - dRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+                nDate:
+                  coalesceVars:
+                    - dFull
+                    - dYM
+                    - dY
                 nURL:
-                  paths: [ url ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: resolveUrl } ]
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
               columns:
-                - { header: Title, template: "{nTitle}" }
-                - { header: LCCN, template: "{nLccn}" }
-                - { header: Date, template: "{nDate}" }
-                - { header: URL, template: "{nURL}" }
+                - header: Title
+                  template: "{nTitle}"
+                - header: LCCN
+                  template: "{nLccn}"
+                - header: Date
+                  template: "{nDate}"
+                - header: URL
+                  template: "{nURL}"
               recordFields:
-                source: "chronicling-america"
+                source: chronicling-america
                 title: "{nTitle}"
                 lccn: "{nLccn}"
                 date: "{nDate}"
@@ -550,7 +1213,6 @@ dslV2:
           pagination:
             totalVar: effTotal
             cursorMode: offset
-
 routes:
   - match:
       hosts:
@@ -560,16 +1222,15 @@ routes:
         - lccn
         - param: lccn
           charset: url_seg
-          stripSuffix: ".json"
+          stripSuffix: .json
           minLen: 4
           maxLen: 32
     twin:
-      fetchUrl: "https://www.loc.gov/item/{lccn}/?fo=json"
+      fetchUrl: https://www.loc.gov/item/{lccn}/?fo=json
       kind: json
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-
   - match:
       hosts:
         - chroniclingamerica.loc.gov
@@ -579,12 +1240,11 @@ routes:
             - /newspapers.json
         - pathPrefix: /search/
     twin:
-      fetchUrl: "https://www.loc.gov/collections/chronicling-america/?fo=json"
+      fetchUrl: https://www.loc.gov/collections/chronicling-america/?fo=json
       kind: json
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-
   - match:
       hosts:
         - www.loc.gov
@@ -595,16 +1255,15 @@ routes:
         - lccn
         - param: lccn
           charset: url_seg
-          stripSuffix: ".json"
+          stripSuffix: .json
           minLen: 4
           maxLen: 32
     twin:
-      fetchUrl: "https://www.loc.gov/item/{lccn}/?fo=json"
+      fetchUrl: https://www.loc.gov/item/{lccn}/?fo=json
       kind: json
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-
   - match:
       hosts:
         - www.loc.gov
@@ -613,12 +1272,11 @@ routes:
         - pathPrefix: /collections/chronicling-america
         - pathPrefix: /chroniclingamerica
     twin:
-      fetchUrl: "https://www.loc.gov/collections/chronicling-america/?fo=json"
+      fetchUrl: https://www.loc.gov/collections/chronicling-america/?fo=json
       kind: json
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-
 htmlRoutes:
   - id: chronicling-america
     match:
@@ -639,84 +1297,429 @@ htmlRoutes:
       source:
         kind: html
         html:
-          jsonLd: { ld: { types: [ "*" ], maxNodes: 12 } }
-          dlKv: { dl: { css: dl } }
-          tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
-          selectAll: { paras: { css: "main p, article p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
+          jsonLd:
+            ld:
+              types:
+                - "*"
+              maxNodes: 12
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
+          selectAll:
+            paras:
+              css: main p, article p, p
+              maxItems: 20
+              fields:
+                text:
+                  cssText:
+                    - :scope
       guard:
-        requireAnyProbe: [ ">" ]
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "<title>error 403 forbidden</title>", "the requested url was rejected", "smithsonian request verification", "x-amzn-waf-action", "challenge.js", "invalid api key" ]
-        requireVars: [ title, titleChk, docTitleChk, content, urlChk, spaOk ]
+        requireAnyProbe:
+          - ">"
+        rejectAnyProbe:
+          - _cf_chl_opt
+          - <title>error 403 forbidden</title>
+          - the requested url was rejected
+          - smithsonian request verification
+          - x-amzn-waf-action
+          - challenge.js
+          - invalid api key
+        requireVars:
+          - title
+          - titleChk
+          - docTitleChk
+          - content
+          - urlChk
+          - spaOk
+        rejectWafProbe: true
       collections:
-        facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 12 }
-        paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-        ldAuthNode: { arrayPath: ld, filter: { any: [ { field: author, op: matches, value: "\\S", fieldTypes: [ string ] }, { field: author, op: lenGte, num: 1, fieldTypes: [ array, object ] } ] }, limit: 1 }
+        facts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+          limit: 12
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
+          limit: 10
+        ldAuthNode:
+          arrayPath: ld
+          filter:
+            any:
+              - field: author
+                op: matches
+                value: \S
+                fieldTypes:
+                  - string
+              - field: author
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+          limit: 1
       vars:
-        hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-        hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<app-root[ >]|<div class=\"layout\">)" } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 32768 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        pageTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
-        ldTitle:
-          paths: [ ld ]
-          limit: 1
-          join: ""
-          eachVars:
-            n: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            h: { paths: [ headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          each: { coalesceVars: [ n, h ] }
-        ldDesc:
-          paths: [ ld ]
-          limit: 1
-          join: ""
-          each: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
-          markdownFormatted: true
-        ldAuthStr: { paths: [ "ldAuthNode.0.author" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
-        ldAuthArr: { paths: [ "ldAuthNode.0.author" ], pathTypes: [ array ], limit: 3, dedupe: {}, join: ", ", eachVars: { es: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }, eo: { paths: [ name, title, content, value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] } }, each: { coalesceVars: [ es, eo ] } }
-        ldAuthObj: { paths: [ "ldAuthNode.0.author.name", "ldAuthNode.0.author.displayDate", "ldAuthNode.0.author.content", "ldAuthNode.0.author.title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-        ldAuthor: { coalesceVars: [ ldAuthStr, ldAuthArr, ldAuthObj ] }
-        ldDate:
-          paths: [ ld ]
-          limit: 1
-          join: ""
-          eachVars:
-            raw: { paths: [ datePublished, dateCreated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            dFull: { coalesceVars: [ raw ], steps: [ { op: when, when: { op: matches, value: "^(?:0001-01-01|9999-12-31)", not: true }, else: "" }, { op: formatDate, date: { layouts: [ isoDate, rfc3339, isoDateTimeLocal, mdy, yyyymmdd, humanDate ], min: "1600-01-01", max: "2100-12-31" } } ] }
-            dYm: { coalesceVars: [ raw ], steps: [ { op: regex, pattern: "^\\d{4}-(?:0[1-9]|1[0-2])$" } ] }
-            dY: { coalesceVars: [ raw ], steps: [ { op: regex, pattern: "^(?:1[6-9]\\d{2}|20\\d{2}|2100)$" } ] }
-          each: { coalesceVars: [ dFull, dYm, dY ] }
-        title: { coalesceVars: [ ldTitle, h1, ogTitle, pageTitle ] }
-        docTitleChk:
-          template: "ok\n{pageTitle}"
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<app-root[ >]|<div class="layout">)
+        noSpa:
+          literal: "1"
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: "(?i)\\b(?:missing\\s+key|invalid\\s+key|invalid\\s+api\\s+key|smithsonian\\s+request\\s+verification)\\b", not: true }, else: "" }
+            - op: when
+              when:
+                var: hasSpa
+                op: equals
+                value: ""
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 32768
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        h1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 256
+        ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 256
+        pageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 256
+        ldTitle:
+          paths:
+            - ld
+          limit: 1
+          join: ""
+          eachVars:
+            n:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            h:
+              paths:
+                - headline
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+          each:
+            coalesceVars:
+              - n
+              - h
+        ldDesc:
+          paths:
+            - ld
+          limit: 1
+          join: ""
+          each:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          markdownFormatted: true
+        ldAuthStr:
+          paths:
+            - ldAuthNode.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 200
+        ldAuthArr:
+          paths:
+            - ldAuthNode.0.author
+          pathTypes:
+            - array
+          limit: 3
+          dedupe: {}
+          join: ", "
+          eachVars:
+            es:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+            eo:
+              paths:
+                - name
+                - title
+                - content
+                - value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 100
+          each:
+            coalesceVars:
+              - es
+              - eo
+        ldAuthObj:
+          paths:
+            - ldAuthNode.0.author.name
+            - ldAuthNode.0.author.displayDate
+            - ldAuthNode.0.author.content
+            - ldAuthNode.0.author.title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 100
+        ldAuthor:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthArr
+            - ldAuthObj
+        ldDate:
+          paths:
+            - ld
+          limit: 1
+          join: ""
+          eachVars:
+            raw:
+              paths:
+                - datePublished
+                - dateCreated
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            dFull:
+              coalesceVars:
+                - raw
+              steps:
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(?:0001-01-01|9999-12-31)
+                    not: true
+                  else: ""
+                - op: formatDate
+                  date:
+                    layouts:
+                      - isoDate
+                      - rfc3339
+                      - isoDateTimeLocal
+                      - mdy
+                      - yyyymmdd
+                      - humanDate
+                    min: 1600-01-01
+                    max: 2100-12-31
+            dYm:
+              coalesceVars:
+                - raw
+              steps:
+                - op: regex
+                  pattern: ^\d{4}-(?:0[1-9]|1[0-2])$
+            dY:
+              coalesceVars:
+                - raw
+              steps:
+                - op: regex
+                  pattern: ^(?:1[6-9]\d{2}|20\d{2}|2100)$
+          each:
+            coalesceVars:
+              - dFull
+              - dYm
+              - dY
+        title:
+          coalesceVars:
+            - ldTitle
+            - h1
+            - ogTitle
+            - pageTitle
+        docTitleChk:
+          template: |-
+            ok
+            {pageTitle}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key|smithsonian\s+request\s+verification)\b
+                not: true
+              else: ""
         titleChk:
           template: "{title}"
           steps:
-            - { op: rejectNegativeTitle, values: [ "search", "copyright public records system", "national archives nextgen catalog", "uspto", "patent public search", "dpla" ] }
-            - { op: when, when: { op: matches, value: "(?i)\\b(?:missing\\s+key|invalid\\s+key|invalid\\s+api\\s+key|smithsonian\\s+request\\s+verification)\\b", not: true }, else: "" }
-        metaDesc: { metaKeys: [ "og:description", "description" ], steps: [ { op: plainField, maxChars: 1000 } ], markdownFormatted: true }
-        desc: { coalesceVars: [ ldDesc, metaDesc ], markdownFormatted: true }
-        factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: "^[01]$", to: "" } ] }
-        content: { coalesceVars: [ desc, factCount, paraCount, gridRows ] }
-        one: { literal: "1" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - copyright public records system
+                - national archives nextgen catalog
+                - uspto
+                - patent public search
+                - dpla
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key|smithsonian\s+request\s+verification)\b
+                not: true
+              else: ""
+        metaDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 1000
+          markdownFormatted: true
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+          markdownFormatted: true
+        factCount:
+          paths:
+            - facts
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        content:
+          coalesceVars:
+            - desc
+            - factCount
+            - paraCount
+            - gridRows
+        one:
+          literal: "1"
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         authorVar: ldAuthor
         publishedTimeVar: ldDate
         sections:
-          - { arrayPath: facts, itemVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 200 } ] } }, requireItemVar: v, itemTemplate: "**{key}**: {v}" }
-          - { textVar: desc }
-          - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 } ], markdownFormatted: true } }, itemBlockTemplate: "{para}" }
-        recordFields: { source: chronicling-america, title: "{title}", url: "{requestUrl}", publishedTime: "{ldDate}" }
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+          - arrayPath: facts
+            itemVars:
+              v:
+                paths:
+                  - value
+                steps:
+                  - op: plainField
+                    maxChars: 200
+            requireItemVar: v
+            itemTemplate: "**{key}**: {v}"
+          - textVar: desc
+          - arrayPath: grid
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                steps:
+                  - op: plainField
+                    maxChars: 900
+                markdownFormatted: true
+            itemBlockTemplate: "{para}"
+        recordFields:
+          source: chronicling-america
+          title: "{title}"
+          url: "{requestUrl}"
+          publishedTime: "{ldDate}"
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

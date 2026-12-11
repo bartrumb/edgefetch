@@ -3,16 +3,15 @@
 id: apis-guru
 name: APIs.guru OpenAPI Directory
 category: developer
-description: "Extracts OpenAPI directory metrics, per-provider API specs, and Range-bounded streaming partial-JSON directory entries from api.apis.guru."
+description: Extracts OpenAPI directory metrics, per-provider API specs, and Range-bounded streaming partial-JSON directory entries from api.apis.guru.
 domains:
   - api.apis.guru
   - apis.guru
 auth_mode: pub
 exampleUrls:
-  - "https://api.apis.guru/v2/metrics.json"
-  - "https://api.apis.guru/v2/github.com.json"
-  - "https://api.apis.guru/v2/list.json"
-
+  - https://api.apis.guru/v2/metrics.json
+  - https://api.apis.guru/v2/github.com.json
+  - https://api.apis.guru/v2/list.json
 routes:
   - match:
       hosts:
@@ -26,10 +25,9 @@ routes:
       accept: application/json
       maxBytes: 2097152
       headers:
-        Range: "bytes=0-2097151"
+        Range: bytes=0-2097151
     uses: legacy/apis_guru_list_bounded
-    justification: "Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds."
-
+    justification: Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds.
   - match:
       hosts:
         - api.apis.guru
@@ -43,71 +41,137 @@ routes:
     dslV2:
       dsl: 2
       variants:
-        # metrics.json: directory-wide counters, no pagination.
-        - when: { condition: { any: [ { field: numSpecs, op: exists }, { field: numAPIs, op: exists } ] } }
+        - when:
+            condition:
+              any:
+                - fields:
+                    - numSpecs
+                    - numAPIs
+                  op: exists
           extract:
-            source: { kind: json }
+            source:
+              kind: json
             guard:
               rejectJsonError: true
               requireWhen:
                 - any:
-                    - { field: numSpecs, op: exists }
-                    - { field: numAPIs, op: exists }
-                    - { field: numEndpoints, op: exists }
-                    - { field: stars, op: exists }
+                    - fields:
+                        - numSpecs
+                        - numAPIs
+                        - numEndpoints
+                        - stars
+                      op: exists
             vars:
-              numSpecs: { paths: [ numSpecs ], sliceMax: 24 }
-              numAPIs: { paths: [ numAPIs ], sliceMax: 24 }
-              numEndpoints: { paths: [ numEndpoints ], sliceMax: 24 }
-              stars: { paths: [ stars ], sliceMax: 24 }
+              numSpecs:
+                paths:
+                  - numSpecs
+                sliceMax: 24
+              numAPIs:
+                paths:
+                  - numAPIs
+                sliceMax: 24
+              numEndpoints:
+                paths:
+                  - numEndpoints
+                sliceMax: 24
+              stars:
+                paths:
+                  - stars
+                sliceMax: 24
             emit:
-              titleTemplate: "APIs.guru Directory Metrics"
+              titleTemplate: APIs.guru Directory Metrics
               bullets:
-                - { label: OpenAPI Specs, template: "{numSpecs}", whenVar: numSpecs }
-                - { label: Unique APIs, template: "{numAPIs}", whenVar: numAPIs }
-                - { label: Endpoints, template: "{numEndpoints}", whenVar: numEndpoints }
-                - { label: GitHub Stars, template: "{stars}", whenVar: stars }
+                - label: OpenAPI Specs
+                  template: "{numSpecs}"
+                  whenVar: numSpecs
+                - label: Unique APIs
+                  template: "{numAPIs}"
+                  whenVar: numAPIs
+                - label: Endpoints
+                  template: "{numEndpoints}"
+                  whenVar: numEndpoints
+                - label: GitHub Stars
+                  template: "{stars}"
+                  whenVar: stars
               keepEmptyRecordFields: true
               recordFields:
                 numSpecs: "{numSpecs}"
                 numAPIs: "{numAPIs}"
                 numEndpoints: "{numEndpoints}"
-      # <provider>.json: one row per API object under `apis` (sorted keys, first 25); the page reports the
-      # key count of `apis` as its total and no returned count (`pagination.totalOnly`, PRIMITIVES-RFC P9).
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ firstKey ] }
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - firstKey
       collections:
-        apiRows: { objectEntries: { paths: [ apis ], keyField: _apiKey } }
+        apiRows:
+          objectEntries:
+            paths:
+              - apis
+            keyField: _apiKey
       vars:
-        apiCount: { lenOf: apis }
-        firstKey: { paths: [ apiRows.0._apiKey ] }
-        firstProvider: { paths: [ apiRows.0.info.x-providerName ], sliceMax: 80 }
-        firstApiTitle: { paths: [ apiRows.0.info.title ], sliceMax: 140 }
-        firstTitle: { coalesceVars: [ firstProvider, firstApiTitle, firstKey ] }
+        apiCount:
+          lenOf: apis
+        firstKey:
+          paths:
+            - apiRows.0._apiKey
+        firstProvider:
+          paths:
+            - apiRows.0.info.x-providerName
+          sliceMax: 80
+        firstApiTitle:
+          paths:
+            - apiRows.0.info.title
+          sliceMax: 140
+        firstTitle:
+          coalesceVars:
+            - firstProvider
+            - firstApiTitle
+            - firstKey
       emit:
         titleTemplate: "APIs.guru: {firstTitle}"
         sections:
           - arrayPath: apiRows
             limit: 25
             itemVars:
-              apiKey: { paths: [ _apiKey ] }
-              apiTitle: { paths: [ info.title, _apiKey ], sliceMax: 140 }
-              ver: { paths: [ info.version ], sliceMax: 48 }
+              apiKey:
+                paths:
+                  - _apiKey
+              apiTitle:
+                paths:
+                  - info.title
+                  - _apiKey
+                sliceMax: 140
+              ver:
+                paths:
+                  - info.version
+                sliceMax: 48
               added:
-                paths: [ added ]
+                paths:
+                  - added
                 sliceMax: 48
                 steps:
                   - op: regex
                     mode: capture
                     group: 1
-                    pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-              swagger: { paths: [ swaggerUrl ], steps: [ { op: resolveUrl } ] }
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              swagger:
+                paths:
+                  - swaggerUrl
+                steps:
+                  - op: resolveUrl
             columns:
-              - { header: API Key, template: "{apiKey}" }
-              - { header: Title, template: "{apiTitle}" }
-              - { header: Version, template: "{ver}" }
-              - { header: Added, template: "{added}" }
-            collectLinkVars: [ swagger ]
+              - header: API Key
+                template: "{apiKey}"
+              - header: Title
+                template: "{apiTitle}"
+              - header: Version
+                template: "{ver}"
+              - header: Added
+                template: "{added}"
+            collectLinkVars:
+              - swagger
             keepEmptyRecordFields: true
             recordFields:
               apiKey: "{apiKey}"
@@ -115,9 +179,11 @@ routes:
               version: "{ver}"
               swaggerUrl: "{swagger}"
             recordTypes:
-              swaggerUrl: { omitEmpty: true }
-        pagination: { totalVar: apiCount, totalOnly: true }
-
+              swaggerUrl:
+                omitEmpty: true
+        pagination:
+          totalVar: apiCount
+          totalOnly: true
 htmlRoutes:
   - id: apis-guru
     match:
@@ -126,21 +192,67 @@ htmlRoutes:
         - api.apis.guru
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/apis_guru_html: doc prose page, h1 > og:title > <title>, meta description (required), main/article Markdown.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "the requested url was rejected", "your support id is", "captcha-delivery.com", "vercel security checkpoint", "failed to verify your browser", "scheduled maintenance", "down for maintenance", "temporarily unavailable", "packagenotfounderror", "whoops, we couldn't find that page", "no project found", "you are not authorized to access bug", "invalid bug id", "issue does not exist", "you can't view this issue", 'id="login-form"', "log in to jira", "the extension could not be found", "this item is no longer available", "item not available", "plugin not found", "module not found" ]
-        genericTitles: [ "search" ]
-        requireVars: [ title, desc ]
-      source: { kind: html }
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - packagenotfounderror
+          - whoops, we couldn't find that page
+          - no project found
+          - you are not authorized to access bug
+          - invalid bug id
+          - issue does not exist
+          - you can't view this issue
+          - id="login-form"
+          - log in to jira
+          - the extension could not be found
+          - this item is no longer available
+          - item not available
+          - plugin not found
+          - module not found
+        genericTitles:
+          - search
+        requireVars:
+          - title
+          - desc
+        rejectWafProbe: true
+      source:
+        kind: html
       vars:
-        h1: { cssText: [ "h1" ], sliceMax: 240 }
-        ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
-        docTitle: { cssText: [ "title" ], sliceMax: 240 }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        desc: { metaKeys: [ "og:description", "description" ], sliceMax: 600 }
-        main: { cssHtmlToMd: [ "main", "article" ] }
+        h1:
+          cssText:
+            - h1
+          sliceMax: 240
+        ogTitle:
+          metaKeys:
+            - og:title
+          sliceMax: 240
+        docTitle:
+          cssText:
+            - title
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          sliceMax: 600
+        main:
+          cssHtmlToMd:
+            - main
+            - article
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc

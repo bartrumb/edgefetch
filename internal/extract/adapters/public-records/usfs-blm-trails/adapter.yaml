@@ -95,67 +95,7 @@ dslV2:
             maxChars: 16
     guard:
       rejectWhen:
-        - field: success
-          op: equals
-          value: "false"
-          fieldTypes:
-            - bool
         - any:
-            - field: error
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errors
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errors
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: error_message
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: error_message
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorMessage
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorMessage
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
-            - field: errorCode
-              op: truthy
-              fieldTypes:
-                - string
-                - bool
-            - field: errorCode
-              op: lenGte
-              num: 1
-              fieldTypes:
-                - array
-                - object
             - field: WebServiceError
               op: truthy
               fieldTypes:
@@ -167,19 +107,7 @@ dslV2:
               fieldTypes:
                 - array
                 - object
-        - any:
-            - field: error_code
-              op: gte
-              num: 400
-            - field: statusCode
-              op: gte
-              num: 400
-            - field: code
-              op: gte
-              num: 400
-            - field: status
-              op: gte
-              num: 400
+      rejectStrictJsonError: true
     emit:
       titleTemplate: "{docTitle}"
       bullets:
@@ -218,77 +146,18 @@ dslV2:
                   op: lenGte
                   num: 1
                 - any:
-                    - field: attributes.trail_name
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.TRAIL_NAME
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.RecAreaName
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.ROUTE_NAME
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.NAME
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.name
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.trail_no
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.TRAIL_NO
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.RecAreaID
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.ROUTE_ID
-                      fieldTypes:
-                        - string
-                        - number
-                        - bool
-                      op: matches
-                      value: \S
-                    - field: attributes.OBJECTID
+                    - fields:
+                        - attributes.trail_name
+                        - attributes.TRAIL_NAME
+                        - attributes.RecAreaName
+                        - attributes.ROUTE_NAME
+                        - attributes.NAME
+                        - attributes.name
+                        - attributes.trail_no
+                        - attributes.TRAIL_NO
+                        - attributes.RecAreaID
+                        - attributes.ROUTE_ID
+                        - attributes.OBJECTID
                       fieldTypes:
                         - string
                         - number

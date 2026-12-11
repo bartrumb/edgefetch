@@ -4,7 +4,7 @@ id: jira-public
 name: Jira Public Issue Tracker
 category: developer
 dsl: 2
-description: "Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ JSON endpoints and robots-compliant /browse/ SSR HTML extraction."
+description: Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ JSON endpoints and robots-compliant /browse/ SSR HTML extraction.
 domains:
   - jira.mariadb.org
   - jira.atlassian.com
@@ -12,10 +12,9 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
-  - "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"
-  - "https://jira.mariadb.org/browse/MDEV-30000"
-  - "https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500"
-
+  - https://jira.mariadb.org/rest/api/2/issue/MDEV-30000
+  - https://jira.mariadb.org/browse/MDEV-30000
+  - https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500
 routes:
   - match:
       anyOf:
@@ -28,152 +27,303 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # Was legacy/jira_public_json (DSL v2 batch 37): flattens Jira v2 plain-text and v3 ADF rich-text trees via op: treeText.
     dslV2:
-      source: { kind: json }
+      source:
+        kind: json
       guard:
         rejectJsonError: true
         rejectWhen:
-          - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-          - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorCode, op: notEquals, value: "0", fieldTypes: [ number ] }
-          - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: type, op: equals, value: error, ignoreCase: true }
-          - { field: status, op: matches, value: '^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$', fieldTypes: [ string ] }
-          - { field: code, op: matches, value: '^(?i)\s*(?:not_found|unauthorized|rest_)', fieldTypes: [ string ] }
+          - fields:
+              - error
+              - errors
+              - errorMessages
+              - error_message
+              - errorMessage
+              - errorCode
+              - fault
+              - exception
+            fieldTypes:
+              - string
+            op: matches
+            value: \S
+          - field: error
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: errorCode
+            op: notEquals
+            value: "0"
+            fieldTypes:
+              - number
+          - field: type
+            op: equals
+            value: error
+            ignoreCase: true
+          - field: status
+            op: matches
+            value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+            fieldTypes:
+              - string
+          - field: code
+            op: matches
+            value: ^(?i)\s*(?:not_found|unauthorized|rest_)
+            fieldTypes:
+              - string
           - all:
-              - { field: ".", op: lenLte, num: 4 }
+              - field: .
+                op: lenLte
+                num: 4
               - any:
-                  - { field: message, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
-                  - { field: detail, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
+                  - fields:
+                      - message
+                      - detail
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                    op: matches
+                    value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
         requireWhen:
-          - { field: fields, op: lenGte, num: 1, fieldTypes: [ object ] }
-        requireVars: [ key, summary ]
+          - field: fields
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - object
+        requireVars:
+          - key
+          - summary
+        rejectStrictJsonError: true
       collections:
         rawComments:
           arrayPath: fields.comment.comments
           limit: 10
       vars:
         key:
-          paths: [ key ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 64 } ]
-        summary:
-          paths: [ fields.summary ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 240 } ]
-        issueType:
-          paths: [ fields.issuetype.name ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 64 } ]
-        status:
-          paths: [ fields.status.name ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 64 } ]
-        priority:
-          paths: [ fields.priority.name ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 64 } ]
-        resolution:
-          paths: [ fields.resolution.name ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 64 } ]
-        projName:
-          paths: [ fields.project.name ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 120 } ]
-        projKey:
-          paths: [ fields.project.key ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 48 } ]
-        project:
-          coalesceVars: [ projName, projKey ]
-        reporter:
-          paths: [ fields.reporter.displayName ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 120 } ]
-        assignee:
-          paths: [ fields.assignee.displayName ]
-          pathTypes: [ string, number, bool ]
-          steps: [ { op: plainField, maxChars: 120 } ]
-        created:
-          paths: [ fields.created ]
-          pathTypes: [ string ]
-          steps: [ { op: regex, mode: capture, pattern: '^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ]
-        updated:
-          paths: [ fields.updated ]
-          pathTypes: [ string ]
-          steps: [ { op: regex, mode: capture, pattern: '^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ]
-        desc:
-          paths: [ fields.description ]
+          paths:
+            - key
+          pathTypes:
+            - string
+            - number
+            - bool
           steps:
-            - { op: treeText }
-            - { op: plainField, maxChars: 2500 }
+            - op: plainField
+              maxChars: 64
+        summary:
+          paths:
+            - fields.summary
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 240
+        issueType:
+          paths:
+            - fields.issuetype.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        status:
+          paths:
+            - fields.status.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        priority:
+          paths:
+            - fields.priority.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        resolution:
+          paths:
+            - fields.resolution.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        projName:
+          paths:
+            - fields.project.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        projKey:
+          paths:
+            - fields.project.key
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        project:
+          coalesceVars:
+            - projName
+            - projKey
+        reporter:
+          paths:
+            - fields.reporter.displayName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        assignee:
+          paths:
+            - fields.assignee.displayName
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        created:
+          paths:
+            - fields.created
+          pathTypes:
+            - string
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+              group: 1
+        updated:
+          paths:
+            - fields.updated
+          pathTypes:
+            - string
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+              group: 1
+        desc:
+          paths:
+            - fields.description
+          steps:
+            - op: treeText
+            - op: plainField
+              maxChars: 2500
         descShort:
-          coalesceVars: [ desc ]
+          coalesceVars:
+            - desc
           sliceMax: 260
         statusWithRes:
           template: "{status} ({resolution})"
-          whenVars: [ status, resolution ]
+          whenVars:
+            - status
+            - resolution
         statusDisplay:
-          coalesceVars: [ statusWithRes, status ]
+          coalesceVars:
+            - statusWithRes
+            - status
         selfLink:
           template: "{requestUrl}"
-          steps: [ { op: resolveUrl } ]
+          steps:
+            - op: resolveUrl
       emit:
         titleTemplate: "[{key}] {summary}"
         descriptionVar: descShort
         authorVar: reporter
         publishedTimeVar: updated
         bullets:
-          - { label: Issue Key, template: "`{key}`" }
-          - { label: Project, template: "{project}", whenVar: project }
-          - { label: Type, template: "{issueType}", whenVar: issueType }
-          - { label: Status, template: "{statusDisplay}", whenVar: status }
-          - { label: Priority, template: "{priority}", whenVar: priority }
-          - { label: Reporter, template: "{reporter}", whenVar: reporter }
-          - { label: Assignee, template: "{assignee}", whenVar: assignee }
-          - { label: Created, template: "{created}", whenVar: created }
-          - { label: Updated, template: "{updated}", whenVar: updated }
+          - label: Issue Key
+            template: "`{key}`"
+          - label: Project
+            template: "{project}"
+            whenVar: project
+          - label: Type
+            template: "{issueType}"
+            whenVar: issueType
+          - label: Status
+            template: "{statusDisplay}"
+            whenVar: status
+          - label: Priority
+            template: "{priority}"
+            whenVar: priority
+          - label: Reporter
+            template: "{reporter}"
+            whenVar: reporter
+          - label: Assignee
+            template: "{assignee}"
+            whenVar: assignee
+          - label: Created
+            template: "{created}"
+            whenVar: created
+          - label: Updated
+            template: "{updated}"
+            whenVar: updated
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Description
+            textVar: desc
+            whenVar: desc
           - heading: Comments
             arrayPath: rawComments
             limit: 10
             requireItemVar: cBody
             itemVars:
               cDate:
-                paths: [ created ]
-                pathTypes: [ string ]
-                steps: [ { op: regex, mode: capture, pattern: '^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ]
-              cAuth:
-                paths: [ author.displayName ]
-                pathTypes: [ string, number, bool ]
-                steps: [ { op: plainField, maxChars: 80 } ]
-              cBody:
-                paths: [ body ]
+                paths:
+                  - created
+                pathTypes:
+                  - string
                 steps:
-                  - { op: treeText }
-                  - { op: plainField, maxChars: 220 }
+                  - op: regex
+                    mode: capture
+                    pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+                    group: 1
+              cAuth:
+                paths:
+                  - author.displayName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              cBody:
+                paths:
+                  - body
+                steps:
+                  - op: treeText
+                  - op: plainField
+                    maxChars: 220
             columns:
-              - { header: Date, template: "{cDate}" }
-              - { header: Author, template: "{cAuth}" }
-              - { header: Comment, template: "{cBody}" }
-        linksVars: [ selfLink ]
+              - header: Date
+                template: "{cDate}"
+              - header: Author
+                template: "{cAuth}"
+              - header: Comment
+                template: "{cBody}"
+        linksVars:
+          - selfLink
         keepEmptyRecordFields: true
         recordFields:
           key: "{key}"
@@ -181,7 +331,6 @@ routes:
           type: "{issueType}"
           status: "{status}"
           project: "{project}"
-
 htmlRoutes:
   - id: jira-public
     match:
@@ -192,58 +341,106 @@ htmlRoutes:
     dslV2:
       guard:
         rejectNegativeShell: true
-        extraNotFoundSubstrings: [ "issue does not exist", "you can't view this issue", "id=\"login-form\"", "log in to jira" ]
-        requireVars: [ rawTitle, hasContent ]
-      source: { kind: html }
+        extraNotFoundSubstrings:
+          - issue does not exist
+          - you can't view this issue
+          - id="login-form"
+          - log in to jira
+        requireVars:
+          - rawTitle
+          - hasContent
+      source:
+        kind: html
       vars:
         summary:
-          cssText: [ "#summary-val", "h1" ]
+          cssText:
+            - "#summary-val"
+            - h1
           trim: true
         docTitle:
-          cssText: [ "title" ]
-          metaKeys: [ "og:title" ]
+          cssText:
+            - title
+          metaKeys:
+            - og:title
           trim: true
         rawTitle:
-          coalesceVars: [ summary, docTitle ]
+          coalesceVars:
+            - summary
+            - docTitle
         issueKey:
-          cssText: [ "#key-val" ]
+          cssText:
+            - "#key-val"
           trim: true
         titleWithKey:
           template: "[{issueKey}] {summary}"
-          whenVars: [ issueKey, summary ]
-        title: { coalesceVars: [ titleWithKey, rawTitle ] }
+          whenVars:
+            - issueKey
+            - summary
+        title:
+          coalesceVars:
+            - titleWithKey
+            - rawTitle
         typeVal:
-          cssText: [ "#type-val" ]
+          cssText:
+            - "#type-val"
           trim: true
         statusVal:
-          cssText: [ "#status-val" ]
+          cssText:
+            - "#status-val"
           trim: true
         priorityVal:
-          cssText: [ "#priority-val" ]
+          cssText:
+            - "#priority-val"
           trim: true
         resVal:
-          cssText: [ "#resolution-val" ]
+          cssText:
+            - "#resolution-val"
           trim: true
         descDom:
-          cssHtmlToMd: [ "#description-val, .user-content-block" ]
+          cssHtmlToMd:
+            - "#description-val, .user-content-block"
         descMetaFallback:
-          metaKeys: [ "description", "og:description" ]
+          metaKeys:
+            - description
+            - og:description
           trim: true
         descMd:
-          coalesceVars: [ descDom, descMetaFallback ]
+          coalesceVars:
+            - descDom
+            - descMetaFallback
         descMeta:
           template: "{descMd}"
-          steps: [ { op: truncate, maxChars: 260 } ]
+          steps:
+            - op: truncate
+              maxChars: 260
         hasContent:
-          coalesceVars: [ issueKey, typeVal, statusVal, priorityVal, resVal, descMd ]
+          coalesceVars:
+            - issueKey
+            - typeVal
+            - statusVal
+            - priorityVal
+            - resVal
+            - descMd
       emit:
         titleTemplate: "{title}"
         descriptionVar: descMeta
         bullets:
-          - { label: Issue Key, template: "`{issueKey}`", whenVar: issueKey }
-          - { label: Type, template: "{typeVal}", whenVar: typeVal }
-          - { label: Status, template: "{statusVal}", whenVar: statusVal }
-          - { label: Priority, template: "{priorityVal}", whenVar: priorityVal }
-          - { label: Resolution, template: "{resVal}", whenVar: resVal }
+          - label: Issue Key
+            template: "`{issueKey}`"
+            whenVar: issueKey
+          - label: Type
+            template: "{typeVal}"
+            whenVar: typeVal
+          - label: Status
+            template: "{statusVal}"
+            whenVar: statusVal
+          - label: Priority
+            template: "{priorityVal}"
+            whenVar: priorityVal
+          - label: Resolution
+            template: "{resVal}"
+            whenVar: resVal
         sections:
-          - { heading: Description, textVar: descMd, whenVar: descMd }
+          - heading: Description
+            textVar: descMd
+            whenVar: descMd

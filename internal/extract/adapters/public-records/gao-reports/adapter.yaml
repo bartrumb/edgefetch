@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: U.S. GAO Reports & Testimonies (#289)
 id: gao-reports
-name: "U.S. GAO Reports & Testimonies"
+name: U.S. GAO Reports & Testimonies
 category: public-records
-description: "Extracts U.S. Government Accountability Office RSS report feeds and product detail pages while honoring strict_robots and rejecting Akamai Access Denied shells."
+description: Extracts U.S. Government Accountability Office RSS report feeds and product detail pages while honoring strict_robots and rejecting Akamai Access Denied shells.
 domains:
   - www.gao.gov
   - gao.gov
@@ -11,9 +11,8 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.gao.gov/products/gao-27-108423"
-  - "https://www.gao.gov/rss/reports.xml"
-
+  - https://www.gao.gov/products/gao-27-108423
+  - https://www.gao.gov/rss/reports.xml
 routes:
   - match:
       pathPrefix: /rss/
@@ -24,120 +23,303 @@ routes:
       accept: application/rss+xml
       maxBytes: 1048576
     dslV2:
-      # Legacy wave3K2FormatRSSXML probe: challenge / WAF markers (waveDefaultHardWAFMarkers + K2 hard body markers).
       guard:
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        rejectWafProbe: true
       source:
         kind: xml
         xml:
-          requireAnyTags: [ rss, feed, channel ]
-          itemTags: [ item, entry ]
+          requireAnyTags:
+            - rss
+            - feed
+            - channel
+          itemTags:
+            - item
+            - entry
           maxItems: 200
           fields:
-            title: { tags: [ title ] }
-            link: { tags: [ link, link@href, guid ] }
-            date: { tags: [ pubDate, published, updated, dc:date ] }
-            desc: { tags: [ description, summary ] }
+            title:
+              tags:
+                - title
+            link:
+              tags:
+                - link
+                - link@href
+                - guid
+            date:
+              tags:
+                - pubDate
+                - published
+                - updated
+                - dc:date
+            desc:
+              tags:
+                - description
+                - summary
       vars:
-        chTitle: { paths: [ channelTitle ], steps: [ { op: coalesce, values: [ "GAO Reports & Testimonies" ] } ] }
-        cnt: { paths: [ itemCount ] }
+        chTitle:
+          paths:
+            - channelTitle
+          steps:
+            - op: coalesce
+              values:
+                - GAO Reports & Testimonies
+        cnt:
+          paths:
+            - itemCount
       emit:
         titleTemplate: "{chTitle}"
         bullets:
-          - { label: Feed Items, template: "{cnt}" }
+          - label: Feed Items
+            template: "{cnt}"
         sections:
           - arrayPath: items
-            filter: { any: [ { field: title, op: truthy }, { field: link, op: truthy } ] }
+            filter:
+              any:
+                - fields:
+                    - title
+                    - link
+                  op: truthy
             limit: 25
             failIfEmptyRows: true
             itemVars:
-              title: { paths: [ title ] }
-              url: { paths: [ link ], steps: [ { op: resolveUrl } ], requireHttps: true }
-              pub: { paths: [ date ] }
-              sum: { paths: [ desc ], steps: [ { op: truncate, maxChars: 240 } ] }
-              cell: { paths: [ desc ], steps: [ { op: truncate, maxChars: 140 } ] }
-              rid: { template: "{title} {url}", steps: [ { op: regex, pattern: '(?i)\b(GAO-\d{2}-\d{4,7}[A-Z]?)\b', mode: capture, group: 1 }, { op: case, case: upper } ] }
-              pidRaw: { paths: [ link ], steps: [ { op: regex, pattern: '(?i)/publication/(\d+)', mode: capture, group: 1 } ] }
-              pid: { template: "{rid}|{pidRaw}", steps: [ { op: regex, pattern: '^\|(\d+)$', mode: capture, group: 1 } ] }
+              title:
+                paths:
+                  - title
+              url:
+                paths:
+                  - link
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              pub:
+                paths:
+                  - date
+              sum:
+                paths:
+                  - desc
+                steps:
+                  - op: truncate
+                    maxChars: 240
+              cell:
+                paths:
+                  - desc
+                steps:
+                  - op: truncate
+                    maxChars: 140
+              rid:
+                template: "{title} {url}"
+                steps:
+                  - op: regex
+                    pattern: (?i)\b(GAO-\d{2}-\d{4,7}[A-Z]?)\b
+                    mode: capture
+                    group: 1
+                  - op: case
+                    case: upper
+              pidRaw:
+                paths:
+                  - link
+                steps:
+                  - op: regex
+                    pattern: (?i)/publication/(\d+)
+                    mode: capture
+                    group: 1
+              pid:
+                template: "{rid}|{pidRaw}"
+                steps:
+                  - op: regex
+                    pattern: ^\|(\d+)$
+                    mode: capture
+                    group: 1
             columns:
-              - { header: Title, template: "[{title}]({url})", strictHttpsLink: true }
-              - { header: Published, template: "{pub}" }
-              - { header: Summary, template: "{cell}" }
-            collectLinkVars: [ url ]
+              - header: Title
+                template: "[{title}]({url})"
+                strictHttpsLink: true
+              - header: Published
+                template: "{pub}"
+              - header: Summary
+                template: "{cell}"
+            collectLinkVars:
+              - url
             keepEmptyRecordFields: true
-            recordFields: { title: "{title}", published: "{pub}", url: "{url}", summary: "{sum}", reportId: "{rid}", publicationId: "{pid}" }
+            recordFields:
+              title: "{title}"
+              published: "{pub}"
+              url: "{url}"
+              summary: "{sum}"
+              reportId: "{rid}"
+              publicationId: "{pid}"
             recordTypes:
-              published: { omitEmpty: true }
-              url: { omitEmpty: true }
-              summary: { omitEmpty: true }
-              reportId: { omitEmpty: true }
-              publicationId: { omitEmpty: true }
-        pagination: { totalVar: cnt }
-
+              published:
+                omitEmpty: true
+              url:
+                omitEmpty: true
+              summary:
+                omitEmpty: true
+              reportId:
+                omitEmpty: true
+              publicationId:
+                omitEmpty: true
+        pagination:
+          totalVar: cnt
 htmlRoutes:
   - id: gao-reports
     match:
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/gao_reports_html: report page, h1 > og:title > <title> minus the site suffix, GAO-YY-NNNN number from the
-    # URL + title (else the page), published date from meta (else the first ISO date in the page), main Markdown (else
-    # the meta description), and links to PDFs and other products.
     dslV2:
       guard:
         rejectNegativeShell: true
-        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
-        genericTitles: [ "search" ]
-        requireVars: [ title, content ]
+        rejectAnyProbe:
+          - var dd=
+          - var dd =
+          - dd={'rt'
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - error from cloudfront
+          - the request could not be satisfied
+          - <title>error 403</title>
+          - <title>not acceptable</title>
+          - window.kpsdk
+          - kp_uidz
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        genericTitles:
+          - search
+        requireVars:
+          - title
+          - content
+        rejectWafProbe: true
       source:
         kind: html
         html:
           selectAll:
             anchors:
-              css: "a[href]"
+              css: a[href]
               maxItems: 60
               fields:
-                href: { cssAttr: { selector: ":scope", attr: href } }
-                text: { cssText: [ ":scope" ] }
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+                text:
+                  cssText:
+                    - :scope
       vars:
-        h1: { cssText: [ "h1" ] }
-        ogTitle: { metaKeys: [ "og:title" ] }
-        docTitle: { cssText: [ "title" ] }
+        h1:
+          cssText:
+            - h1
+        ogTitle:
+          metaKeys:
+            - og:title
+        docTitle:
+          cssText:
+            - title
         title:
-          coalesceVars: [ h1, ogTitle, docTitle ]
-          steps: [ { op: trimSuffix, suffix: "| U.S. GAO" }, { op: trim }, { op: trimSuffix, suffix: "- U.S. GAO" }, { op: trim } ]
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+          steps:
+            - op: trimSuffix
+              suffix: "| U.S. GAO"
+            - op: trim
+            - op: trimSuffix
+              suffix: "- U.S. GAO"
+            - op: trim
         idFromUrlTitle:
           template: "{requestUrl} {title}"
-          steps: [ { op: regex, mode: capture, pattern: '(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b' } ]
-        idFromPage: { regexExtract: { pattern: '(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b' } }
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b
+        idFromPage:
+          regexExtract:
+            pattern: (?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b
         reportId:
-          coalesceVars: [ idFromUrlTitle, idFromPage ]
-          steps: [ { op: case, case: upper } ]
-        metaDate: { metaKeys: [ "article:published_time", "dc.date" ] }
-        textDate: { regexExtract: { pattern: '(?:^|[^0-9A-Za-z_])(\d{4}-\d{2}-\d{2})', group: 1 } }
-        published: { coalesceVars: [ metaDate, textDate ] }
-        desc: { metaKeys: [ "description" ] }
-        # The product page puts a site-wide "Jump To" menu and a share bar inside <main>; leave them out of the body.
-        body: { cssHtmlToMd: [ "main", "article", "body" ], cssHtmlToMdExclude: [ ".jumptocontainer", ".social-share" ] }
-        content: { coalesceVars: [ body, desc ] }
+          coalesceVars:
+            - idFromUrlTitle
+            - idFromPage
+          steps:
+            - op: case
+              case: upper
+        metaDate:
+          metaKeys:
+            - article:published_time
+            - dc.date
+        textDate:
+          regexExtract:
+            pattern: (?:^|[^0-9A-Za-z_])(\d{4}-\d{2}-\d{2})
+            group: 1
+        published:
+          coalesceVars:
+            - metaDate
+            - textDate
+        desc:
+          metaKeys:
+            - description
+        body:
+          cssHtmlToMd:
+            - main
+            - article
+            - body
+          cssHtmlToMdExclude:
+            - .jumptocontainer
+            - .social-share
+        content:
+          coalesceVars:
+            - body
+            - desc
         docLinks:
-          paths: [ "anchors[*]" ]
+          paths:
+            - anchors[*]
           each:
             template: "{href}"
-            whenVars: [ text ]
-            steps: [ { op: resolveUrl }, { op: regex, pattern: '(?i)\.pdf|/products/' } ]
+            whenVars:
+              - text
+            steps:
+              - op: resolveUrl
+              - op: regex
+                pattern: (?i)\.pdf|/products/
           dedupe: {}
           limit: 20
-          join: "\n"
+          join: |+
+            
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         publishedTimeVar: published
         bullets:
-          - { label: Source, template: "U.S. Government Accountability Office (GAO)" }
-          - { label: Report Number, template: "`{reportId}`", whenVar: reportId }
-          - { label: Published, template: "{published}", whenVar: published }
+          - label: Source
+            template: U.S. Government Accountability Office (GAO)
+          - label: Report Number
+            template: "`{reportId}`"
+            whenVar: reportId
+          - label: Published
+            template: "{published}"
+            whenVar: published
         bodyVar: content
-        linksVars: [ docLinks ]
+        linksVars:
+          - docLinks
         recordFields:
           title: "{title}"
           reportId: "{reportId}"

@@ -39,7 +39,7 @@ const (
 //
 // YAML shorthand: `recordTypes: { price: number }` is `{ price: { type: number } }`.
 type RecordTypeSpec struct {
-	// Type is one of "string" (default), "int", "number", "bool", "array".
+	// Type is one of "string" (default), "int", "number", "bool", "array", "objects", "object", "map".
 	Type string `json:"type,omitempty"`
 	// Path reads the raw value at a dot-path on the row / active object instead of the template.
 	Path string `json:"path,omitempty"`
@@ -128,7 +128,7 @@ func wrapDefaultEmptyRecordValue(v any, vok bool, typ string) (any, bool) {
 			}
 		}
 		return defaultEmptyArray{}, true
-	case "map":
+	case "map", "object":
 		if vok {
 			if m, ok := v.(map[string]any); ok {
 				return defaultEmptyMap(m), true
@@ -148,7 +148,7 @@ func wrapDefaultEmptyRecordValue(v any, vok bool, typ string) (any, bool) {
 // RecordTypes lists the supported `recordTypes[*].type` values in documentation order. Each is one case in
 // coerceRecordValue (scalars and `array`) or coerceRecordObjects (`objects`); a new type is a new entry here plus
 // one case there, and is then usable inside `objects` sub-fields too.
-var RecordTypes = []string{"string", "int", "number", "bool", "array", "objects", "map"}
+var RecordTypes = []string{"string", "int", "number", "bool", "array", "objects", "object", "map"}
 
 // ValidRecordType reports whether t is a supported `recordTypes[*].type`.
 func ValidRecordType(t string) bool {
@@ -188,13 +188,13 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	if len(ts.Template) > 256 {
 		return "template must be <= 256 chars"
 	}
-	if ts.Template != "" && (ts.Type == "objects" || ts.Type == "map") {
-		return "template is not allowed with type objects or map"
+	if ts.Template != "" && (ts.Type == "objects" || ts.Type == "object" || ts.Type == "map") {
+		return "template is not allowed with type objects or map (or object)"
 	}
 	if len(ts.Steps) > MaxRecordTypeSteps {
 		return fmt.Sprintf("steps has %d entries (max %d)", len(ts.Steps), MaxRecordTypeSteps)
 	}
-	if len(ts.Steps) > 0 && (ts.Type == "array" || ts.Type == "objects") {
+	if len(ts.Steps) > 0 && (ts.Type == "array" || ts.Type == "objects" || ts.Type == "object") {
 		return "steps is only allowed on scalar record fields"
 	}
 	if len(ts.Sep) > 16 {
@@ -208,9 +208,9 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 			return "defaultEmpty cannot be combined with keepEmpty or omitEmpty"
 		}
 		switch ts.Type {
-		case "", "string", "array", "objects", "map":
+		case "", "string", "array", "objects", "object", "map":
 		default:
-			return "defaultEmpty is only allowed on string, array, objects or map record fields"
+			return "defaultEmpty is only allowed on string, array, objects or map record fields (or object)"
 		}
 	}
 	if ts.PreserveNewlines && ts.Type != "" && ts.Type != "string" {
@@ -236,8 +236,8 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 			return "omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)"
 		}
 	}
-	if ts.Type != "objects" && (ts.WhenVar != "" || len(ts.ItemVars) > 0) {
-		return "whenVar and itemVars are only allowed with type objects"
+	if ts.Type != "objects" && ts.Type != "object" && (ts.WhenVar != "" || len(ts.ItemVars) > 0) {
+		return "whenVar and itemVars are only allowed with type objects or object"
 	}
 	if ts.Type != "map" {
 		if ts.KeyField != "" || len(ts.ValuePaths) > 0 || len(ts.ExcludeKeys) > 0 || ts.MergePaths || ts.Inline {
@@ -258,10 +258,10 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 			return "sep is not allowed with type map"
 		}
 		if len(ts.Fields) > 0 {
-			return "fields is only allowed with type objects"
+			return "fields is only allowed with type objects or object"
 		}
 		if ts.UnwrapField != "" {
-			return "unwrapField is only allowed with type objects"
+			return "unwrapField is only allowed with type objects or object"
 		}
 		if ts.MaxItems < 0 || ts.MaxItems > MaxRecordMapKeys {
 			return fmt.Sprintf("maxItems must be 0..%d", MaxRecordMapKeys)
@@ -290,26 +290,29 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		}
 		return ""
 	}
-	if ts.Type != "objects" {
+	if ts.Type != "objects" && ts.Type != "object" {
 		if len(ts.Fields) > 0 {
-			return "fields is only allowed with type objects"
+			return "fields is only allowed with type objects or object"
 		}
 		if ts.MaxItems != 0 {
 			return "maxItems is only allowed with type objects or map"
 		}
 		if ts.UnwrapField != "" {
-			return "unwrapField is only allowed with type objects"
+			return "unwrapField is only allowed with type objects or object"
 		}
 		return ""
 	}
+	if ts.Type == "object" && ts.MaxItems != 0 {
+		return "maxItems is only allowed with type objects or map"
+	}
 	if depth >= MaxRecordObjectDepth {
-		return fmt.Sprintf("type objects nests at most %d levels", MaxRecordObjectDepth)
+		return fmt.Sprintf("type %s nests at most %d levels", ts.Type, MaxRecordObjectDepth)
 	}
 	if !hasAnyPath {
-		return "type objects needs a path"
+		return fmt.Sprintf("type %s needs a path", ts.Type)
 	}
 	if ts.Sep != "" {
-		return "sep is not allowed with type objects"
+		return fmt.Sprintf("sep is not allowed with type %s", ts.Type)
 	}
 	if ts.UnwrapField != "" && !validHTMLFragmentName(ts.UnwrapField) {
 		return fmt.Sprintf("unwrapField must be an identifier of at most %d chars", MaxHTMLFragmentNameLen)
@@ -336,7 +339,7 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		}
 	}
 	if len(ts.Fields) == 0 || len(ts.Fields) > MaxRecordObjectFields {
-		return fmt.Sprintf("type objects needs 1..%d fields", MaxRecordObjectFields)
+		return fmt.Sprintf("type %s needs 1..%d fields", ts.Type, MaxRecordObjectFields)
 	}
 	if ts.MaxItems < 0 || ts.MaxItems > MaxRecordArrayItems {
 		return fmt.Sprintf("maxItems must be 0..%d", MaxRecordArrayItems)
@@ -467,7 +470,17 @@ func evalRecordTypeEntry(obj any, ts RecordTypeSpec, tmpl string, hasTmpl bool, 
 	}
 	if len(cands) > 0 {
 		for _, p := range cands {
-			src := applySteps(readSingleRecordPath(obj, p, ts.Type))
+			rawPathVal := readSingleRecordPath(obj, p, ts.Type)
+			if ts.Type == "object" && p == "." && rawPathVal == nil {
+				rawPathVal = map[string]any{}
+			}
+			src := applySteps(rawPathVal)
+			if ts.Type == "object" {
+				if v, ok := coerceRecordSingleObjectWithOpts(src, p == ".", ts, lookup, depth, cells, origURL, opts); ok {
+					return v, true
+				}
+				continue
+			}
 			if v, ok := coerceTypedRecordValueWithOpts(src, ts, lookup, depth, cells, origURL, opts); ok {
 				return v, true
 			}
@@ -476,7 +489,7 @@ func evalRecordTypeEntry(obj any, ts RecordTypeSpec, tmpl string, hasTmpl bool, 
 			return nil, false
 		}
 	}
-	if ts.Type == "objects" {
+	if ts.Type == "objects" || ts.Type == "object" {
 		return nil, false
 	}
 	effTmpl := ts.Template
@@ -609,7 +622,35 @@ func coerceTypedRecordValueWithOpts(v any, ts RecordTypeSpec, lookup func(string
 	if ts.Type == "objects" {
 		return coerceRecordObjectsWithOpts(v, ts, lookup, depth, cells, origURL, opts)
 	}
+	if ts.Type == "object" {
+		return coerceRecordSingleObjectWithOpts(v, false, ts, lookup, depth, cells, origURL, opts)
+	}
 	return coerceRecordValue(v, ts)
+}
+
+func coerceRecordSingleObjectWithOpts(v any, allowEmptyMap bool, ts RecordTypeSpec, lookup func(string) string, depth int, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
+	src := v
+	if allowEmptyMap {
+		if m, ok := src.(map[string]any); ok && len(m) == 0 {
+			src = []any{m}
+		}
+	}
+	asObjs := ts
+	asObjs.Type = "objects"
+	asObjs.MaxItems = 1
+	res, ok := coerceRecordObjectsWithOpts(src, asObjs, lookup, depth, cells, origURL, opts)
+	if !ok {
+		return nil, false
+	}
+	arr, okA := res.([]any)
+	if !okA || len(arr) == 0 {
+		return nil, false
+	}
+	m, okM := arr[0].(map[string]any)
+	if !okM || len(m) == 0 {
+		return nil, false
+	}
+	return m, true
 }
 
 func recordObjectsUsesEachScalarKey(ts RecordTypeSpec) bool {

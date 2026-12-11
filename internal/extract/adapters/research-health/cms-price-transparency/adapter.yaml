@@ -29,35 +29,26 @@ routes:
     dslV2:
       guard:
         rejectAnyProbe:
-          - challenge-platform
-          - cf-turnstile
-          - you don't have permission to access
-          - cf-browser-verification
           - _cf_chl_opt
-          - attention required! | cloudflare
-          - errors.edgesuite.net
-          - <title>access denied</title>
-          - <title>403 forbidden</title>
           - var dd=
           - var dd =
           - dd={'rt'
           - captcha-delivery.com
           - please enable js and disable any ad blocker
           - cf-mitigated
-          - just a moment...
           - error from cloudfront
           - the request could not be satisfied
           - <title>error 403</title>
           - <title>not acceptable</title>
           - window.kpsdk
           - kp_uidz
-          - _incapsula_resource
           - incapsula incident
           - x-amzn-waf-action
           - the requested url was rejected
           - your support id is
         requireVars:
           - firstStanza
+        rejectWafProbe: true
       source:
         kind: text
         text:
@@ -83,13 +74,11 @@ routes:
           arrayPath: blocks
           filter:
             any:
-              - field: location-name
-                op: truthy
-              - field: mrf-url
-                op: truthy
-              - field: source-page-url
-                op: truthy
-              - field: hospital-name
+              - fields:
+                  - location-name
+                  - mrf-url
+                  - source-page-url
+                  - hospital-name
                 op: truthy
       vars:
         firstStanza:
@@ -280,29 +269,18 @@ htmlRoutes:
         guard:
           rejectNegativeShell: true
           rejectAnyProbe:
-            - challenge-platform
-            - cf-turnstile
-            - you don't have permission to access
-            - cf-browser-verification
-            - cf_chl_opt
-            - attention required! | cloudflare
-            - errors.edgesuite.net
-            - <title>access denied</title>
-            - <title>403 forbidden</title>
             - var dd=
             - var dd =
             - dd={'rt'
             - captcha-delivery.com
             - please enable js and disable any ad blocker
             - cf-mitigated
-            - just a moment...
             - error from cloudfront
             - the request could not be satisfied
             - <title>error 403</title>
             - <title>not acceptable</title>
             - window.kpsdk
             - kp_uidz
-            - _incapsula_resource
             - incapsula incident
             - x-amzn-waf-action
             - the requested url was rejected
@@ -312,6 +290,7 @@ htmlRoutes:
           requireVars:
             - title
             - body
+          rejectWafProbe: true
         source:
           html:
             selectAll:

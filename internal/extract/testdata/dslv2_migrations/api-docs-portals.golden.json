@@ -1,0 +1,99 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Swagger Petstore - OpenAPI 3.0",
+      "description": "Sample Pet Store Server based on the OpenAPI 3.0 specification.",
+      "markdown": "# Swagger Petstore - OpenAPI 3.0 (v1.0.27 — OpenAPI 3.0.4)\n\nSample Pet Store Server based on the OpenAPI 3.0 specification.\n\n## Servers\n\n- `https://petstore3.swagger.io/api/v3`\n\n## Endpoints (2)\n\n| Method | Path | Summary | Operation ID |\n| --- | --- | --- | --- |\n| `POST` | `/pet` | Add a new pet to the store | `addPet` |\n| `PUT` | `/pet` | Update an existing pet | `updatePet` |\n\n## Operations\n\n### `POST /pet` — Add a new pet to the store\n\n### `PUT /pet` — Update an existing pet",
+      "links": [
+        "https://petstore3.swagger.io/api/v3"
+      ],
+      "records": [
+        {
+          "format": "openapi",
+          "method": "POST",
+          "path": "/pet",
+          "source": "api-docs-portals",
+          "summary": "Add a new pet to the store"
+        },
+        {
+          "format": "openapi",
+          "method": "PUT",
+          "path": "/pet",
+          "source": "api-docs-portals",
+          "summary": "Update an existing pet"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-openapi-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Payments REST API Reference",
+      "description": "Complete OpenAPI v3 reference documentation for Acme Payments webhooks and charges.",
+      "markdown": "# Acme Payments REST API Reference\n\n- **Portal URL**: https://redocly.com/docs/acme-payments\n- **OpenAPI Spec URL**: https://api.example.com/openapi/v3.json\n\nComplete OpenAPI v3 reference documentation for Acme Payments webhooks and charges.\n\nAcme Payments REST API Reference Authenticate with OAuth 2.0 client credentials and manage charges, refunds, and webhook subscriptions. Webhooks Guide",
+      "links": [
+        "https://api.example.com/openapi/v3.json",
+        "https://redocly.com/docs/acme-payments/webhooks"
+      ],
+      "records": [
+        {
+          "source": "api-docs-portals",
+          "specUrl": "https://api.example.com/openapi/v3.json",
+          "title": "Acme Payments REST API Reference",
+          "url": "https://redocly.com/docs/acme-payments"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

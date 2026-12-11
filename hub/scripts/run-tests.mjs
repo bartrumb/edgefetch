@@ -63,6 +63,9 @@ function buildNodeTestBundle(entryPoint, outfile) {
 }
 
 const suiteSpecs = [
+  // Schedule the heaviest compiler/pack suites first so 4-vCPU CI runners never idle 3 cores at the tail of `core suites`.
+  ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
+  ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/hub.test.ts', 'hub.test.mjs'],
   ['test/adapters.test.ts', 'adapters.test.mjs'],
   ['test/adapter-dsl-collect-links.test.ts', 'adapter-dsl-collect-links.test.mjs'],
@@ -147,9 +150,7 @@ const suiteSpecs = [
   ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
   ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],
-  ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
   ['test/part-c-compiler-schema-tooling.test.ts', 'part-c-compiler-schema-tooling.test.mjs'],
-  ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/part-e-fleet-wasm-parity.test.ts', 'part-e-fleet-wasm-parity.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
   ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
@@ -250,7 +251,7 @@ try {
   const testConcurrency = Math.min(6, availableParallelism());
   // Each file runs in its own `node --test` process under a hard wall-clock limit (see run-test-files.mjs), so a hung
   // file is killed and named instead of running until GitHub loses the runner.
-  const fileTimeoutMs = Number(process.env.EDGEFETCH_TEST_FILE_TIMEOUT_MS) || 8 * 60_000;
+  const fileTimeoutMs = Number(process.env.EDGEFETCH_TEST_FILE_TIMEOUT_MS) || (coverageEnabled ? 12 : 8) * 60_000;
   const fmtLimit = `${fileTimeoutMs / 1000}s`;
   const timings = [];
   const runPass = async (label, files, concurrency, env = childEnv) => {

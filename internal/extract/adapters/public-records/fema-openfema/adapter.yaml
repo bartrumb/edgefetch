@@ -3,7 +3,7 @@
 id: fema-openfema
 name: FEMA OpenFEMA API v2
 category: public-records
-description: "FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public datasets) honoring strict robots.txt 15s crawl-delay."
+description: FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public datasets) honoring strict robots.txt 15s crawl-delay.
 domains:
   - www.fema.gov
   - fema.gov
@@ -11,103 +11,205 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 15000
 exampleUrls:
-  - "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?%24top=2"
-
-# Was legacy/fema_openfema_json (DSL v2 batch 31 — adapter is now 100% pure-data).
+  - https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?%24top=2
 dsl: 2
 dslV2:
-  source: { kind: json }
+  source:
+    kind: json
   guard:
     rejectWhen:
-      - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-      - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+      - field: err
+        fieldTypes:
+          - string
+          - number
+          - bool
+          - array
+          - object
+        op: lenGte
+        num: 0
       - any:
-          - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-      - any:
-          - { field: error_code, op: gte, num: 400 }
-          - { field: statusCode, op: gte, num: 400 }
-          - { field: code, op: gte, num: 400 }
-          - { field: status, op: gte, num: 400 }
-    requireVars: [ chosenKey ]
-
+          - field: WebServiceError
+            op: truthy
+            fieldTypes:
+              - string
+              - bool
+          - field: WebServiceError
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+    requireVars:
+      - chosenKey
+    rejectStrictJsonError: true
   collections:
-    a_root: { arrayPath: ".", asArray: true }
+    a_root:
+      arrayPath: .
+      asArray: true
     b_all:
       arrayPath: a_root
       unnest:
-        - { childPath: ".", keyField: _femaKey }
+        - childPath: .
+          keyField: _femaKey
       filter:
         all:
-          - { field: _femaKey, not: true, op: equals, value: metadata }
+          - field: _femaKey
+            not: true
+            op: equals
+            value: metadata
     c_meta:
       arrayPath: b_all
       filter:
         all:
-          - { var: entityMeta, op: exists }
-          - { field: _femaKey, op: equals, valueVar: entityMeta }
+          - var: entityMeta
+            op: exists
+          - field: _femaKey
+            op: equals
+            valueVar: entityMeta
     d_chosen:
       arrayPath: b_all
       filter:
         all:
-          - { field: _femaKey, op: equals, valueVar: chosenKey }
+          - field: _femaKey
+            op: equals
+            valueVar: chosenKey
     e_disProbe:
       arrayPath: d_chosen
       limit: 25
       filter:
         any:
-          - { var: isEntityDis, op: exists }
-          - { field: disasterNumber, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-          - { field: declarationTitle, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
-
+          - var: isEntityDis
+            op: exists
+          - fields:
+              - disasterNumber
+              - declarationTitle
+            fieldTypes:
+              - string
+              - number
+              - bool
+              - array
+              - object
+            num: 0
+            op: lenGte
   vars:
-    hasMetaObj: { lenOf: metadata, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-    emRaw: { paths: [ metadata.entityname ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasMetaObj, op: exists } }, { op: plainField, maxChars: 80 } ] }
-    entityMeta: { coalesceVars: [ emRaw ] }
-    metaKey0: { paths: [ c_meta.0._femaKey ] }
-    anyKey0: { paths: [ b_all.0._femaKey ] }
-    chosenKey: { coalesceVars: [ metaKey0, anyKey0 ] }
-    entityName: { coalesceVars: [ entityMeta, chosenKey ] }
-    isEntityDis:
-      coalesceVars: [ entityName ]
-      steps: [ { op: when, when: { op: equals, value: DisasterDeclarationsSummaries, ignoreCase: true }, then: "1", else: "" } ]
-    disProbeCnt: { lenOf: e_disProbe, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-    useDisasters: { coalesceVars: [ isEntityDis, disProbeCnt ] }
-    rowsLen: { lenOf: d_chosen, pathTypes: [ array ] }
-    mcRaw:
-      paths: [ metadata.count ]
-      pathTypes: [ number, string ]
+    hasMetaObj:
+      lenOf: metadata
+      pathTypes:
+        - object
       steps:
-        - { op: when, when: { var: hasMetaObj, op: exists } }
-        - { op: trim }
-        - { op: replaceLiteral, from: ",", to: "" }
-        - { op: toInt, mode: truncate }
-        - { op: when, when: { op: gt, num: 0 } }
-    totBase: { coalesceVars: [ mcRaw, rowsLen ] }
+        - op: when
+          when:
+            op: gt
+            num: 0
+    emRaw:
+      paths:
+        - metadata.entityname
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasMetaObj
+            op: exists
+        - op: plainField
+          maxChars: 80
+    entityMeta:
+      coalesceVars:
+        - emRaw
+    metaKey0:
+      paths:
+        - c_meta.0._femaKey
+    anyKey0:
+      paths:
+        - b_all.0._femaKey
+    chosenKey:
+      coalesceVars:
+        - metaKey0
+        - anyKey0
+    entityName:
+      coalesceVars:
+        - entityMeta
+        - chosenKey
+    isEntityDis:
+      coalesceVars:
+        - entityName
+      steps:
+        - op: when
+          when:
+            op: equals
+            value: DisasterDeclarationsSummaries
+            ignoreCase: true
+          then: "1"
+          else: ""
+    disProbeCnt:
+      lenOf: e_disProbe
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
+    useDisasters:
+      coalesceVars:
+        - isEntityDis
+        - disProbeCnt
+    rowsLen:
+      lenOf: d_chosen
+      pathTypes:
+        - array
+    mcRaw:
+      paths:
+        - metadata.count
+      pathTypes:
+        - number
+        - string
+      steps:
+        - op: when
+          when:
+            var: hasMetaObj
+            op: exists
+        - op: trim
+        - op: replaceLiteral
+          from: ","
+          to: ""
+        - op: toInt
+          mode: truncate
+        - op: when
+          when:
+            op: gt
+            num: 0
+    totBase:
+      coalesceVars:
+        - mcRaw
+        - rowsLen
     totalCount:
-      coalesceVars: [ totBase ]
-      steps: [ { op: math, fn: max, args: [ ".", "{rowsLen}" ] }, { op: toInt, mode: truncate } ]
-    disDef: { literal: "DisasterDeclarationsSummaries" }
-    disEntity: { coalesceVars: [ entityName, disDef ] }
-
+      coalesceVars:
+        - totBase
+      steps:
+        - op: math
+          fn: max
+          args:
+            - .
+            - "{rowsLen}"
+        - op: toInt
+          mode: truncate
+    disDef:
+      literal: DisasterDeclarationsSummaries
+    disEntity:
+      coalesceVars:
+        - entityName
+        - disDef
   emit:
-    titleTemplate: "OpenFEMA — {entityName}"
+    titleTemplate: OpenFEMA — {entityName}
     titleWhenVar: entityName
-    titleFallbackTemplate: "OpenFEMA Dataset"
+    titleFallbackTemplate: OpenFEMA Dataset
     bullets:
-      - { label: Returned, template: "{_returned} of {_total} records" }
+      - label: Returned
+        template: "{_returned} of {_total} records"
     sections:
-      # DisasterDeclarationsSummaries table (5 columns)
       - heading: Records
         whenVar: useDisasters
         arrayPath: d_chosen
@@ -116,32 +218,153 @@ dslV2:
         requireItemVar: rowOk
         failIfEmptyRows: true
         itemVars:
-          d1: { paths: [ femaDeclarationString ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          d2: { paths: [ disasterNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          declId: { coalesceVars: [ d1, d2 ] }
-          declTitle: { paths: [ declarationTitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-          rowOk: { coalesceVars: [ declId, declTitle ] }
-          state: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-          incType: { paths: [ incidentType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-          area: { paths: [ designatedArea ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          dtRaw: { paths: [ declarationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          d1:
+            paths:
+              - femaDeclarationString
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          d2:
+            paths:
+              - disasterNumber
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          declId:
+            coalesceVars:
+              - d1
+              - d2
+          declTitle:
+            paths:
+              - declarationTitle
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          rowOk:
+            coalesceVars:
+              - declId
+              - declTitle
+          state:
+            paths:
+              - state
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          incType:
+            paths:
+              - incidentType
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          area:
+            paths:
+              - designatedArea
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          dtRaw:
+            paths:
+              - declarationDate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
           dtHasIso:
-            coalesceVars: [ dtRaw ]
-            steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+            coalesceVars:
+              - dtRaw
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                then: "1"
+                else: ""
           dtCalOk:
-            coalesceVars: [ dtRaw ]
-            steps: [ { op: when, when: { var: dtHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-          dtIso: { template: "{dtRaw}", whenVars: [ dtHasIso, dtCalOk ] }
+            coalesceVars:
+              - dtRaw
+            steps:
+              - op: when
+                when:
+                  var: dtHasIso
+                  op: exists
+              - op: regex
+                mode: capture
+                pattern: ^(\d{4}-\d{2}-\d{2})
+                group: 1
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                  output: 2006-01-02
+                  onInvalid: empty
+          dtIso:
+            template: "{dtRaw}"
+            whenVars:
+              - dtHasIso
+              - dtCalOk
           dtUs:
-            coalesceVars: [ dtRaw ]
-            steps: [ { op: when, when: { var: dtHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-          declDate: { coalesceVars: [ dtIso, dtUs ] }
+            coalesceVars:
+              - dtRaw
+            steps:
+              - op: when
+                when:
+                  var: dtHasIso
+                  not: true
+                  op: exists
+              - op: when
+                when:
+                  op: matches
+                  value: ^\d{1,2}/\d{1,2}/\d{4}$
+              - op: formatDate
+                date:
+                  layouts:
+                    - mdy
+                  min: 1700-01-01
+                  max: 2100-12-31
+                  output: isoDate
+                  onInvalid: empty
+          declDate:
+            coalesceVars:
+              - dtIso
+              - dtUs
         columns:
-          - { header: Declaration, template: "{declId}" }
-          - { header: State, template: "{state}" }
-          - { header: Incident, template: "{incType}" }
-          - { header: Title, template: "{declTitle}" }
-          - { header: Date, template: "{declDate}" }
+          - header: Declaration
+            template: "{declId}"
+          - header: State
+            template: "{state}"
+          - header: Incident
+            template: "{incType}"
+          - header: Title
+            template: "{declTitle}"
+          - header: Date
+            template: "{declDate}"
         recordFields:
           source: fema-openfema
           entity: "{disEntity}"
@@ -151,8 +374,6 @@ dslV2:
           incidentType: "{incType}"
           designatedArea: "{area}"
           declarationDate: "{declDate}"
-
-      # Generic OpenFEMA v2 dataset table (4 columns)
       - heading: Records
         unlessVar: useDisasters
         arrayPath: d_chosen
@@ -161,37 +382,197 @@ dslV2:
         requireItemVar: rowOk
         failIfEmptyRows: true
         itemVars:
-          i1: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          i2: { paths: [ disasterNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          id: { coalesceVars: [ i1, i2 ] }
-          l1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-          l2: { paths: [ projectTitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-          l3: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-          l4: { paths: [ incidentType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-          label: { coalesceVars: [ l1, l2, l3, l4 ] }
-          s1: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          s2: { paths: [ stateCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-          state: { coalesceVars: [ s1, s2 ] }
-          rowOk: { coalesceVars: [ id, label, state ] }
-          dr1: { paths: [ declarationDate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          dr2: { paths: [ lastRefresh ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-          dtRaw: { coalesceVars: [ dr1, dr2 ], steps: [ { op: plainField, maxChars: 64 } ] }
+          i1:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          i2:
+            paths:
+              - disasterNumber
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          id:
+            coalesceVars:
+              - i1
+              - i2
+          l1:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          l2:
+            paths:
+              - projectTitle
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          l3:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 180
+          l4:
+            paths:
+              - incidentType
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          label:
+            coalesceVars:
+              - l1
+              - l2
+              - l3
+              - l4
+          s1:
+            paths:
+              - state
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          s2:
+            paths:
+              - stateCode
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          state:
+            coalesceVars:
+              - s1
+              - s2
+          rowOk:
+            coalesceVars:
+              - id
+              - label
+              - state
+          dr1:
+            paths:
+              - declarationDate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          dr2:
+            paths:
+              - lastRefresh
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+          dtRaw:
+            coalesceVars:
+              - dr1
+              - dr2
+            steps:
+              - op: plainField
+                maxChars: 64
           dtHasIso:
-            coalesceVars: [ dtRaw ]
-            steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+            coalesceVars:
+              - dtRaw
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                then: "1"
+                else: ""
           dtCalOk:
-            coalesceVars: [ dtRaw ]
-            steps: [ { op: when, when: { var: dtHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-          dtIso: { template: "{dtRaw}", whenVars: [ dtHasIso, dtCalOk ] }
+            coalesceVars:
+              - dtRaw
+            steps:
+              - op: when
+                when:
+                  var: dtHasIso
+                  op: exists
+              - op: regex
+                mode: capture
+                pattern: ^(\d{4}-\d{2}-\d{2})
+                group: 1
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                  output: 2006-01-02
+                  onInvalid: empty
+          dtIso:
+            template: "{dtRaw}"
+            whenVars:
+              - dtHasIso
+              - dtCalOk
           dtUs:
-            coalesceVars: [ dtRaw ]
-            steps: [ { op: when, when: { var: dtHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-          dt: { coalesceVars: [ dtIso, dtUs ] }
+            coalesceVars:
+              - dtRaw
+            steps:
+              - op: when
+                when:
+                  var: dtHasIso
+                  not: true
+                  op: exists
+              - op: when
+                when:
+                  op: matches
+                  value: ^\d{1,2}/\d{1,2}/\d{4}$
+              - op: formatDate
+                date:
+                  layouts:
+                    - mdy
+                  min: 1700-01-01
+                  max: 2100-12-31
+                  output: isoDate
+                  onInvalid: empty
+          dt:
+            coalesceVars:
+              - dtIso
+              - dtUs
         columns:
-          - { header: ID, template: "{id}" }
-          - { header: Title, template: "{label}" }
-          - { header: State, template: "{state}" }
-          - { header: Date, template: "{dt}" }
+          - header: ID
+            template: "{id}"
+          - header: Title
+            template: "{label}"
+          - header: State
+            template: "{state}"
+          - header: Date
+            template: "{dt}"
         recordFields:
           source: fema-openfema
           entity: "{entityName}"
@@ -202,7 +583,6 @@ dslV2:
     pagination:
       totalVar: totalCount
       cursorMode: offset
-
 routes:
   - match:
       hosts:

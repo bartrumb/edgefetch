@@ -3,288 +3,1008 @@
 id: libraries-io
 name: Libraries.io Package Metadata API
 category: developer
-description: "Extracts cross-ecosystem package metadata, latest stable release, dependents, and repository signals via the official Libraries.io API (LIBRARIES_IO_API_KEY)."
+description: Extracts cross-ecosystem package metadata, latest stable release, dependents, and repository signals via the official Libraries.io API (LIBRARIES_IO_API_KEY).
 domains:
   - libraries.io
 auth_mode: key
 exampleUrls:
-  - "https://libraries.io/api/npm/express"
-
-# Was legacy/libraries_io_json (DSL v2 batch 23). One spec shared by the three twin routes (P35). A root array is the
-# search table (at most 25 named, non-error objects); a root object is one package page. The guard and the per-row
-# `keep` check mirror waveCommonIsJSONError with the wave2d options (gRPC codes with a message, `data.status`).
-#
-# "Latest Stable" is the legacy pick: a version-shaped `latest_stable_release_number` that is not a pre-release;
-# else the newest stable among `versions[].number` and `latest_release_number`; else the newest of any kind, the
-# stable value included. Candidates are plain-sanitized (64) and must match the wave2d version shape; "newest" is the
-# P9 `max` aggregation with `type: semverCore` (the wave2d order) and "stable" is its pre-release pattern.
+  - https://libraries.io/api/npm/express
 dsl: 2
 dslV2:
   defaults:
-    source: {kind: json}
+    source:
+      kind: json
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - any:
-        - {field: data.status, op: gte, num: 400}
-      # gRPC NOT_FOUND / INVALID_ARGUMENT / PERMISSION_DENIED / UNAUTHENTICATED codes (the integer part) with a message.
-      - all:
         - any:
-          - all: [{field: code, op: gte, num: 3}, {field: code, op: lt, num: 4}]
-          - all: [{field: code, op: gte, num: 5}, {field: code, op: lt, num: 6}]
-          - all: [{field: code, op: gte, num: 7}, {field: code, op: lt, num: 8}]
-          - all: [{field: code, op: gte, num: 16}, {field: code, op: lt, num: 17}]
-        - any:
-          - {field: message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-          - {field: message, op: exists, fieldTypes: [number, bool]}
+            - field: data.status
+              op: gte
+              num: 400
+        - all:
+            - any:
+                - all:
+                    - field: code
+                      op: gte
+                      num: 3
+                    - field: code
+                      op: lt
+                      num: 4
+                - all:
+                    - field: code
+                      op: gte
+                      num: 5
+                    - field: code
+                      op: lt
+                      num: 6
+                - all:
+                    - field: code
+                      op: gte
+                      num: 7
+                    - field: code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: code
+                      op: gte
+                      num: 16
+                    - field: code
+                      op: lt
+                      num: 17
+            - any:
+                - field: message
+                  op: matches
+                  value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                  fieldTypes:
+                    - string
+                - field: message
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
   variants:
-  # /api/search (and any other list endpoint): a root array of packages.
-  - when:
-      condition: {field: '.', op: lenGte, num: 1, fieldTypes: [array]}
-    extract:
-      source: {kind: json, json: {wrapRootArrayAs: items}}
-      emit:
-        titleTemplate: Libraries.io Search Results
-        sections:
-        - arrayPath: items
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: keep
-          failIfEmptyRows: true
-          itemVars:
-            name: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-            platform: {paths: [platform], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-            # A named object that is not a wave2d JSON error (the guard's rules, read per row).
-            keep:
-              coalesceVars: [name]
+    - when:
+        condition:
+          field: .
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        source:
+          kind: json
+          json:
+            wrapRootArrayAs: items
+        emit:
+          titleTemplate: Libraries.io Search Results
+          sections:
+            - arrayPath: items
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: keep
+              failIfEmptyRows: true
+              itemVars:
+                name:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                platform:
+                  paths:
+                    - platform
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                keep:
+                  coalesceVars:
+                    - name
+                  steps:
+                    - when:
+                        not: true
+                        any:
+                          - fields:
+                              - error
+                              - errors
+                              - errorMessages
+                              - error_message
+                              - errorMessage
+                            fieldTypes:
+                              - string
+                            op: matches
+                            value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                          - fields:
+                              - error
+                              - errors
+                              - errorMessages
+                              - error_message
+                              - errorMessage
+                            fieldTypes:
+                              - bool
+                            op: equals
+                            value: "true"
+                          - fields:
+                              - error
+                              - errors
+                              - errorMessages
+                              - error_message
+                              - errorMessage
+                            fieldTypes:
+                              - array
+                              - object
+                            num: 1
+                            op: lenGte
+                      op: when
+                    - when:
+                        not: true
+                        any:
+                          - fields:
+                              - errorCode
+                              - error-code
+                              - error_description
+                            fieldTypes:
+                              - string
+                            op: matches
+                            value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                          - fields:
+                              - errorCode
+                              - error-code
+                              - error_description
+                            fieldTypes:
+                              - bool
+                            op: equals
+                            value: "true"
+                          - fields:
+                              - errorCode
+                              - error-code
+                              - error_description
+                            fieldTypes:
+                              - array
+                              - object
+                            num: 1
+                            op: lenGte
+                          - fields:
+                              - errorCode
+                              - error-code
+                            fieldTypes:
+                              - number
+                            num: 0
+                            op: gt
+                          - fields:
+                              - errorCode
+                              - error-code
+                            fieldTypes:
+                              - number
+                            num: 0
+                            op: lt
+                      op: when
+                    - when:
+                        not: true
+                        any:
+                          - fields:
+                              - developer-message
+                              - fault
+                              - exception
+                            fieldTypes:
+                              - string
+                            op: matches
+                            value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                          - fields:
+                              - developer-message
+                              - fault
+                              - exception
+                            fieldTypes:
+                              - bool
+                            op: equals
+                            value: "true"
+                          - fields:
+                              - developer-message
+                              - fault
+                              - exception
+                            fieldTypes:
+                              - array
+                              - object
+                            num: 1
+                            op: lenGte
+                          - field: success
+                            op: equals
+                            value: "false"
+                            fieldTypes:
+                              - bool
+                          - field: code
+                            op: matches
+                            value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+                            fieldTypes:
+                              - string
+                          - field: data.status
+                            op: gte
+                            num: 400
+                      op: when
+                    - when:
+                        not: true
+                        any:
+                          - fields:
+                              - error_code
+                              - statusCode
+                              - status_code
+                              - HTTP_status_code
+                              - status-code
+                              - status
+                              - code
+                            num: 400
+                            op: gte
+                      op: when
+                    - when:
+                        not: true
+                        all:
+                          - any:
+                              - all:
+                                  - field: code
+                                    op: gte
+                                    num: 3
+                                  - field: code
+                                    op: lt
+                                    num: 4
+                              - all:
+                                  - field: code
+                                    op: gte
+                                    num: 5
+                                  - field: code
+                                    op: lt
+                                    num: 6
+                              - all:
+                                  - field: code
+                                    op: gte
+                                    num: 7
+                                  - field: code
+                                    op: lt
+                                    num: 8
+                              - all:
+                                  - field: code
+                                    op: gte
+                                    num: 16
+                                  - field: code
+                                    op: lt
+                                    num: 17
+                          - any:
+                              - field: message
+                                op: matches
+                                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                                fieldTypes:
+                                  - string
+                              - field: message
+                                op: exists
+                                fieldTypes:
+                                  - number
+                                  - bool
+                      op: when
+                vS:
+                  paths:
+                    - latest_stable_release_number
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: regex
+                      pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+                vL:
+                  paths:
+                    - latest_release_number
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: regex
+                      pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+                vSD:
+                  coalesceVars:
+                    - vS
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                        not: true
+                vLS:
+                  coalesceVars:
+                    - vL
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                        not: true
+                vAll:
+                  paths:
+                    - versions
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - number
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 64
+                      - op: regex
+                        pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+                  steps:
+                    - op: max
+                      type: semverCore
+                vStab:
+                  paths:
+                    - versions
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - number
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 64
+                      - op: regex
+                        pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+                      - op: when
+                        when:
+                          op: matches
+                          value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                          not: true
+                  steps:
+                    - op: max
+                      type: semverCore
+                vBestStable:
+                  template: |-
+                    {vStab}
+                    {vLS}
+                  steps:
+                    - op: split
+                      sep: |+
+                        
+                    - op: max
+                      type: semverCore
+                vBestAny:
+                  template: |-
+                    {vS}
+                    {vAll}
+                    {vL}
+                  steps:
+                    - op: split
+                      sep: |+
+                        
+                    - op: max
+                      type: semverCore
+                ver:
+                  coalesceVars:
+                    - vSD
+                    - vBestStable
+                    - vBestAny
+                pS:
+                  paths:
+                    - latest_stable_release_published_at
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                pL:
+                  paths:
+                    - latest_release_published_at
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                pRaw:
+                  coalesceVars:
+                    - pS
+                    - pL
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                pIso:
+                  coalesceVars:
+                    - pRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                pDay:
+                  coalesceVars:
+                    - pIso
+                  steps:
+                    - op: regex
+                      mode: capture
+                      group: 1
+                      pattern: ^(.{10})
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                pIsoOK:
+                  template: "{pIso}"
+                  whenVars:
+                    - pIso
+                    - pDay
+                pRfc:
+                  coalesceVars:
+                    - pRaw
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                        not: true
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                pub:
+                  coalesceVars:
+                    - pIsoOK
+                    - pRfc
+                uM:
+                  paths:
+                    - package_manager_url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 400
+                uR:
+                  paths:
+                    - repository_url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 400
+                uH:
+                  paths:
+                    - homepage
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 400
+                url:
+                  coalesceVars:
+                    - uM
+                    - uR
+                    - uH
+                  steps:
+                    - op: when
+                      when:
+                        op: prefix
+                        value: https://
+                    - op: resolveUrl
+                urlLink:
+                  coalesceVars:
+                    - url
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: ${1}/
+                cName:
+                  coalesceVars:
+                    - name
+                  markdownFormatted: true
+                cPlat:
+                  coalesceVars:
+                    - platform
+                  default: "-"
+                  markdownFormatted: true
+                cVer:
+                  coalesceVars:
+                    - ver
+                  default: "-"
+                  markdownFormatted: true
+                cPub:
+                  coalesceVars:
+                    - pub
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: Package
+                  template: "{cName}"
+                - header: Platform
+                  template: "{cPlat}"
+                - header: Latest Stable
+                  template: "{cVer}"
+                - header: Published
+                  template: "{cPub}"
+              collectLinkVars:
+                - urlLink
+              keepEmptyRecordFields: true
+              recordFields:
+                source: libraries-io
+                name: "{name}"
+                platform: "{platform}"
+                version: "{ver}"
+                publishedAt: "{pub}"
+                url: "{url}"
+              recordTypes:
+                version:
+                  omitEmpty: true
+                publishedAt:
+                  omitEmpty: true
+                url:
+                  omitEmpty: true
+          pagination:
+            totalPath: items
+            cursorMode: offset
+    - when:
+        condition:
+          field: .
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
+      extract:
+        guard:
+          requireVars:
+            - name
+        vars:
+          name:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          platform:
+            paths:
+              - platform
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          vS:
+            paths:
+              - latest_stable_release_number
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: regex
+                pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+          vL:
+            paths:
+              - latest_release_number
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: regex
+                pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+          vSD:
+            coalesceVars:
+              - vS
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                  not: true
+          vLS:
+            coalesceVars:
+              - vL
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                  not: true
+          vAll:
+            paths:
+              - versions
+            pathTypes:
+              - array
+            each:
+              paths:
+                - number
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-              - when:
+                - op: plainField
+                  maxChars: 64
+                - op: regex
+                  pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+            steps:
+              - op: max
+                type: semverCore
+          vStab:
+            paths:
+              - versions
+            pathTypes:
+              - array
+            each:
+              paths:
+                - number
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+                - op: regex
+                  pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+                - op: when
+                  when:
+                    op: matches
+                    value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                    not: true
+            steps:
+              - op: max
+                type: semverCore
+          vBestStable:
+            template: |-
+              {vStab}
+              {vLS}
+            steps:
+              - op: split
+                sep: |+
+                  
+              - op: max
+                type: semverCore
+          vBestAny:
+            template: |-
+              {vS}
+              {vAll}
+              {vL}
+            steps:
+              - op: split
+                sep: |+
+                  
+              - op: max
+                type: semverCore
+          ver:
+            coalesceVars:
+              - vSD
+              - vBestStable
+              - vBestAny
+          desc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 800
+          descShort:
+            coalesceVars:
+              - desc
+            steps:
+              - op: truncate
+                maxChars: 300
+          licS:
+            paths:
+              - normalized_licenses
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          licA:
+            paths:
+              - normalized_licenses
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            limit: 6
+            join: ", "
+          licL:
+            paths:
+              - licenses
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          lic:
+            coalesceVars:
+              - licS
+              - licA
+              - licL
+          stars:
+            paths:
+              - stars
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+              - op: toInt
+                mode: truncate
+          depRepos:
+            paths:
+              - dependent_repos_count
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+              - op: toInt
+                mode: truncate
+          deps:
+            paths:
+              - dependents_count
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+              - op: toInt
+                mode: truncate
+          homepage:
+            paths:
+              - homepage
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+              - op: when
+                when:
+                  op: prefix
+                  value: https://
+              - op: resolveUrl
+          repoUrl:
+            paths:
+              - repository_url
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+              - op: when
+                when:
+                  op: prefix
+                  value: https://
+              - op: resolveUrl
+          homeLink:
+            coalesceVars:
+              - homepage
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          repoLink:
+            coalesceVars:
+              - repoUrl
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          pS:
+            paths:
+              - latest_stable_release_published_at
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          pL:
+            paths:
+              - latest_release_published_at
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          pRaw:
+            coalesceVars:
+              - pS
+              - pL
+            steps:
+              - op: plainField
+                maxChars: 64
+          pIso:
+            coalesceVars:
+              - pRaw
+            steps:
+              - op: regex
+                pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+          pDay:
+            coalesceVars:
+              - pIso
+            steps:
+              - op: regex
+                mode: capture
+                group: 1
+                pattern: ^(.{10})
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pIsoOK:
+            template: "{pIso}"
+            whenVars:
+              - pIso
+              - pDay
+          pRfc:
+            coalesceVars:
+              - pRaw
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
                   not: true
-                  any:
-                  - {field: error, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: error, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: errors, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: errors, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: errorMessages, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: errorMessages, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: error_message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: error_message, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: errorMessage, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: errorMessage, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
-                op: when
-              - when:
-                  not: true
-                  any:
-                  - {field: errorCode, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: errorCode, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: errorCode, op: gt, num: 0, fieldTypes: [number]}
-                  - {field: errorCode, op: lt, num: 0, fieldTypes: [number]}
-                  - {field: error-code, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: error-code, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: error-code, op: gt, num: 0, fieldTypes: [number]}
-                  - {field: error-code, op: lt, num: 0, fieldTypes: [number]}
-                  - {field: error_description, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: error_description, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
-                op: when
-              - when:
-                  not: true
-                  any:
-                  - {field: developer-message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: developer-message, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: fault, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: fault, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: exception, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                  - {field: exception, op: equals, value: 'true', fieldTypes: [bool]}
-                  - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
-                  - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
-                  - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [string]}
-                  - {field: data.status, op: gte, num: 400}
-                op: when
-              - when:
-                  not: true
-                  any:
-                  - {field: error_code, op: gte, num: 400}
-                  - {field: statusCode, op: gte, num: 400}
-                  - {field: status_code, op: gte, num: 400}
-                  - {field: HTTP_status_code, op: gte, num: 400}
-                  - {field: status-code, op: gte, num: 400}
-                  - {field: status, op: gte, num: 400}
-                  - {field: code, op: gte, num: 400}
-                op: when
-              - when:
-                  not: true
-                  all:
-                  - any:
-                    - all: [{field: code, op: gte, num: 3}, {field: code, op: lt, num: 4}]
-                    - all: [{field: code, op: gte, num: 5}, {field: code, op: lt, num: 6}]
-                    - all: [{field: code, op: gte, num: 7}, {field: code, op: lt, num: 8}]
-                    - all: [{field: code, op: gte, num: 16}, {field: code, op: lt, num: 17}]
-                  - any:
-                    - {field: message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [string]}
-                    - {field: message, op: exists, fieldTypes: [number, bool]}
-                op: when
-            # Version candidates: plain-sanitized, version-shaped values.
-            vS: {paths: [latest_stable_release_number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}]}
-            vL: {paths: [latest_release_number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}]}
-            vSD: {coalesceVars: [vS], steps: [{op: when, when: {op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true}}]}
-            vLS: {coalesceVars: [vL], steps: [{op: when, when: {op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true}}]}
-            vAll:
-              paths: [versions]
-              pathTypes: [array]
-              each: {paths: [number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}]}
-              steps: [{op: max, type: semverCore}]
-            vStab:
-              paths: [versions]
-              pathTypes: [array]
-              each: {paths: [number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}, {op: when, when: {op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true}}]}
-              steps: [{op: max, type: semverCore}]
-            vBestStable: {template: "{vStab}\n{vLS}", steps: [{op: split, sep: "\n"}, {op: max, type: semverCore}]}
-            vBestAny: {template: "{vS}\n{vAll}\n{vL}", steps: [{op: split, sep: "\n"}, {op: max, type: semverCore}]}
-            ver: {coalesceVars: [vSD, vBestStable, vBestAny]}
-            # Published: the first non-empty of the two dates; an ISO value is kept when its calendar day is real,
-            # anything else is RFC 3339 / 1123 / 822 rendered as UTC RFC 3339.
-            pS: {paths: [latest_stable_release_published_at], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-            pL: {paths: [latest_release_published_at], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-            pRaw: {coalesceVars: [pS, pL], steps: [{op: plainField, maxChars: 64}]}
-            pIso: {coalesceVars: [pRaw], steps: [{op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'}]}
-            pDay: {coalesceVars: [pIso], steps: [{op: regex, mode: capture, group: 1, pattern: '^(.{10})'}, {op: formatDate, date: {output: isoPassThrough}}]}
-            pIsoOK: {template: '{pIso}', whenVars: [pIso, pDay]}
-            pRfc: {coalesceVars: [pRaw], steps: [{op: when, when: {op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true}}, {op: formatDate, date: {output: isoPassThrough}}]}
-            pub: {coalesceVars: [pIsoOK, pRfc]}
-            # Link: the first non-empty of the three URLs, kept only when it is a safe public https URL.
-            uM: {paths: [package_manager_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}]}
-            uR: {paths: [repository_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}]}
-            uH: {paths: [homepage], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}]}
-            url: {coalesceVars: [uM, uR, uH], steps: [{op: when, when: {op: prefix, value: 'https://'}}, {op: resolveUrl}]}
-            # doc.Links carry the normalized URL (a bare origin gains its root "/"); the record keeps it as given.
-            urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/'}]}
-            cName: {coalesceVars: [name], markdownFormatted: true}
-            cPlat: {coalesceVars: [platform], default: '-', markdownFormatted: true}
-            cVer: {coalesceVars: [ver], default: '-', markdownFormatted: true}
-            cPub: {coalesceVars: [pub], default: '-', markdownFormatted: true}
-          columns:
-          - {header: Package, template: '{cName}'}
-          - {header: Platform, template: '{cPlat}'}
-          - {header: Latest Stable, template: '{cVer}'}
-          - {header: Published, template: '{cPub}'}
-          collectLinkVars: [urlLink]
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pub:
+            coalesceVars:
+              - pIsoOK
+              - pRfc
+          tVer:
+            template: " {ver}"
+            whenVars:
+              - ver
+          tPlat:
+            template: " ({platform})"
+            whenVars:
+              - platform
+          title:
+            template: "{name}{tVer}{tPlat}"
+          platMd:
+            template: "`{platform}`"
+            whenVars:
+              - platform
+            markdownFormatted: true
+          verMd:
+            template: "`{ver}`"
+            whenVars:
+              - ver
+            markdownFormatted: true
+          pubMd:
+            coalesceVars:
+              - pub
+            markdownFormatted: true
+          homeMd:
+            coalesceVars:
+              - homepage
+            markdownFormatted: true
+          repoMd:
+            coalesceVars:
+              - repoUrl
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descShort
+          publishedTimeVar: pub
+          bullets:
+            - label: Platform
+              template: "{platMd}"
+              whenVar: platMd
+            - label: Latest Stable
+              template: "{verMd}"
+              whenVar: verMd
+            - label: Published
+              template: "{pubMd}"
+              whenVar: pubMd
+            - label: License
+              template: "{lic}"
+              whenVar: lic
+            - label: Stars
+              template: "{stars}"
+              whenVar: stars
+            - label: Dependent Repos
+              template: "{depRepos}"
+              whenVar: depRepos
+            - label: Dependents
+              template: "{deps}"
+              whenVar: deps
+            - label: Homepage
+              template: "{homeMd}"
+              whenVar: homeMd
+            - label: Repository
+              template: "{repoMd}"
+              whenVar: repoMd
+          bodyVar: desc
+          linksVars:
+            - homeLink
+            - repoLink
           keepEmptyRecordFields: true
           recordFields:
             source: libraries-io
-            name: '{name}'
-            platform: '{platform}'
-            version: '{ver}'
-            publishedAt: '{pub}'
-            url: '{url}'
+            name: "{name}"
+            platform: "{platform}"
+            version: "{ver}"
+            publishedAt: "{pub}"
+            license: "{lic}"
+            homepage: "{homepage}"
+            repositoryUrl: "{repoUrl}"
           recordTypes:
-            version: {omitEmpty: true}
-            publishedAt: {omitEmpty: true}
-            url: {omitEmpty: true}
-        pagination: {totalPath: items, cursorMode: offset}
-  # /api/{platform}/{name}: one package object.
-  - when:
-      condition: {field: '.', op: lenGte, num: 0, fieldTypes: [object]}
-    extract:
-      guard: {requireVars: [name]}
-      vars:
-        name: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-        platform: {paths: [platform], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-        vS: {paths: [latest_stable_release_number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}]}
-        vL: {paths: [latest_release_number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}]}
-        vSD: {coalesceVars: [vS], steps: [{op: when, when: {op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true}}]}
-        vLS: {coalesceVars: [vL], steps: [{op: when, when: {op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true}}]}
-        vAll:
-          paths: [versions]
-          pathTypes: [array]
-          each: {paths: [number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}]}
-          steps: [{op: max, type: semverCore}]
-        vStab:
-          paths: [versions]
-          pathTypes: [array]
-          each: {paths: [number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'}, {op: when, when: {op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true}}]}
-          steps: [{op: max, type: semverCore}]
-        vBestStable: {template: "{vStab}\n{vLS}", steps: [{op: split, sep: "\n"}, {op: max, type: semverCore}]}
-        vBestAny: {template: "{vS}\n{vAll}\n{vL}", steps: [{op: split, sep: "\n"}, {op: max, type: semverCore}]}
-        ver: {coalesceVars: [vSD, vBestStable, vBestAny]}
-        desc: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 800}]}
-        descShort: {coalesceVars: [desc], steps: [{op: truncate, maxChars: 300}]}
-        # License: a scalar normalized_licenses, else its first six non-empty entries, else `licenses`.
-        licS: {paths: [normalized_licenses], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-        licA:
-          paths: [normalized_licenses]
-          pathTypes: [array]
-          each: {paths: [_value], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-          limit: 6
-          join: ', '
-        licL: {paths: [licenses], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
-        lic: {coalesceVars: [licS, licA, licL]}
-        stars: {paths: [stars], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}}, {op: toInt, mode: truncate}]}
-        depRepos: {paths: [dependent_repos_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}}, {op: toInt, mode: truncate}]}
-        deps: {paths: [dependents_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}}, {op: toInt, mode: truncate}]}
-        homepage: {paths: [homepage], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: when, when: {op: prefix, value: 'https://'}}, {op: resolveUrl}]}
-        repoUrl: {paths: [repository_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: when, when: {op: prefix, value: 'https://'}}, {op: resolveUrl}]}
-        homeLink: {coalesceVars: [homepage], steps: [{op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/'}]}
-        repoLink: {coalesceVars: [repoUrl], steps: [{op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/'}]}
-        pS: {paths: [latest_stable_release_published_at], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-        pL: {paths: [latest_release_published_at], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-        pRaw: {coalesceVars: [pS, pL], steps: [{op: plainField, maxChars: 64}]}
-        pIso: {coalesceVars: [pRaw], steps: [{op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'}]}
-        pDay: {coalesceVars: [pIso], steps: [{op: regex, mode: capture, group: 1, pattern: '^(.{10})'}, {op: formatDate, date: {output: isoPassThrough}}]}
-        pIsoOK: {template: '{pIso}', whenVars: [pIso, pDay]}
-        pRfc: {coalesceVars: [pRaw], steps: [{op: when, when: {op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true}}, {op: formatDate, date: {output: isoPassThrough}}]}
-        pub: {coalesceVars: [pIsoOK, pRfc]}
-        tVer: {template: ' {ver}', whenVars: [ver]}
-        tPlat: {template: ' ({platform})', whenVars: [platform]}
-        title: {template: '{name}{tVer}{tPlat}'}
-        platMd: {template: '`{platform}`', whenVars: [platform], markdownFormatted: true}
-        verMd: {template: '`{ver}`', whenVars: [ver], markdownFormatted: true}
-        pubMd: {coalesceVars: [pub], markdownFormatted: true}
-        homeMd: {coalesceVars: [homepage], markdownFormatted: true}
-        repoMd: {coalesceVars: [repoUrl], markdownFormatted: true}
-      emit:
-        titleTemplate: '{title}'
-        descriptionVar: descShort
-        publishedTimeVar: pub
-        bullets:
-        - {label: Platform, template: '{platMd}', whenVar: platMd}
-        - {label: Latest Stable, template: '{verMd}', whenVar: verMd}
-        - {label: Published, template: '{pubMd}', whenVar: pubMd}
-        - {label: License, template: '{lic}', whenVar: lic}
-        - {label: Stars, template: '{stars}', whenVar: stars}
-        - {label: Dependent Repos, template: '{depRepos}', whenVar: depRepos}
-        - {label: Dependents, template: '{deps}', whenVar: deps}
-        - {label: Homepage, template: '{homeMd}', whenVar: homeMd}
-        - {label: Repository, template: '{repoMd}', whenVar: repoMd}
-        bodyVar: desc
-        linksVars: [homeLink, repoLink]
-        keepEmptyRecordFields: true
-        recordFields:
-          source: libraries-io
-          name: '{name}'
-          platform: '{platform}'
-          version: '{ver}'
-          publishedAt: '{pub}'
-          license: '{lic}'
-          homepage: '{homepage}'
-          repositoryUrl: '{repoUrl}'
-        recordTypes:
-          version: {omitEmpty: true}
-          publishedAt: {omitEmpty: true}
-          license: {omitEmpty: true}
-          homepage: {omitEmpty: true}
-          repositoryUrl: {omitEmpty: true}
-        pagination: {defaultTotal: 1}
-
+            version:
+              omitEmpty: true
+            publishedAt:
+              omitEmpty: true
+            license:
+              omitEmpty: true
+            homepage:
+              omitEmpty: true
+            repositoryUrl:
+              omitEmpty: true
+          pagination:
+            defaultTotal: 1
 routes:
   - match:
       hosts:
@@ -296,7 +1016,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - libraries.io
@@ -312,12 +1031,11 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://libraries.io/api/npm/{scope}%2F{pkg}"
+      fetchUrl: https://libraries.io/api/npm/{scope}%2F{pkg}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - libraries.io
@@ -343,7 +1061,7 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://libraries.io/api/{platform}/{pkg}"
+      fetchUrl: https://libraries.io/api/{platform}/{pkg}
       kind: json
       accept: application/json
       auth_mode: key

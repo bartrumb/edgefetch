@@ -14,118 +14,295 @@ strict_robots: true
 exampleUrls:
   - https://forecast.weather.gov/MapClick.php?lat=39.7456&lon=-97.0892
   - https://forecast.weather.gov/MapClick.php?lat=40.7128&lon=-74.0060
-
-# Was legacy/weather_gov_json across NWS GeoJSON alerts, gridpoint forecasts, points, and observations (DSL v2 batch 35).
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-        - { field: type, op: contains, value: "/problems/", caseInsensitive: true, fieldTypes: [ string, number, bool ] }
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - field: type
+          op: contains
+          value: /problems/
+          caseInsensitive: true
+          fieldTypes:
+            - string
+            - number
+            - bool
         - all:
-            - { field: correlationId, op: exists }
-            - { field: properties, op: exists, not: true }
+            - field: correlationId
+              op: exists
+            - field: properties
+              op: exists
+              not: true
+      rejectStrictJsonError: true
   variants:
-    # 1. GeoJSON FeatureCollection (/alerts/active, /alerts)
-    - when: { isArray: features }
+    - when:
+        isArray: features
       extract:
         collections:
           alertObjs:
             arrayPath: features
             filter:
               all:
-                - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
-                - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+                - field: .
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+                - field: properties
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
         vars:
-          featTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-          docTitle: { coalesceVars: [ featTitle ], default: "NWS Active Weather Alerts" }
-          updated:
-            paths: [ updated ]
-            pathTypes: [ string, number, bool ]
+          featTitle:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
-              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+              - op: plainField
+                maxChars: 200
+          docTitle:
+            coalesceVars:
+              - featTitle
+            default: NWS Active Weather Alerts
+          updated:
+            paths:
+              - updated
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 01/02/2006
+                    - 1/2/2006
+                  output: isoDateKeepTime
           hasKeptAlerts:
-            paths: [ alertObjs ]
+            paths:
+              - alertObjs
             limit: 1
             eachVars:
-              ev: { paths: [ properties.event ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-              hl: { paths: [ properties.headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            each: { coalesceVars: [ ev, hl ] }
-          hasAlertsOrTitle: { coalesceVars: [ hasKeptAlerts, featTitle ] }
-          emptyMsg: { literal: "No active weather alerts reported for this query." }
+              ev:
+                paths:
+                  - properties.event
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              hl:
+                paths:
+                  - properties.headline
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 240
+            each:
+              coalesceVars:
+                - ev
+                - hl
+          hasAlertsOrTitle:
+            coalesceVars:
+              - hasKeptAlerts
+              - featTitle
+          emptyMsg:
+            literal: No active weather alerts reported for this query.
         guard:
-          requireVars: [ hasAlertsOrTitle ]
+          requireVars:
+            - hasAlertsOrTitle
         emit:
           titleTemplate: "{docTitle}"
           publishedTimeVar: updated
           bullets:
-            - { label: Updated, template: "{updated}", whenVar: updated }
-            - { label: Alerts Returned, template: "{_returned} of {_total}" }
+            - label: Updated
+              template: "{updated}"
+              whenVar: updated
+            - label: Alerts Returned
+              template: "{_returned} of {_total}"
           sections:
             - heading: Active Alerts
               arrayPath: alertObjs
               limit: 25
               limitAfterRequire: true
               requireItemVar: hasAlert
-              collectLinkVars: [ idUrl ]
+              collectLinkVars:
+                - idUrl
               itemVars:
-                event: { paths: [ properties.event ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                severity: { paths: [ properties.severity ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                urgency: { paths: [ properties.urgency ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                certainty: { paths: [ properties.certainty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                areaDesc: { paths: [ properties.areaDesc ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                headline: { paths: [ properties.headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                event:
+                  paths:
+                    - properties.event
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                severity:
+                  paths:
+                    - properties.severity
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                urgency:
+                  paths:
+                    - properties.urgency
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                certainty:
+                  paths:
+                    - properties.certainty
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                areaDesc:
+                  paths:
+                    - properties.areaDesc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                headline:
+                  paths:
+                    - properties.headline
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
                 effective:
-                  paths: [ properties.effective ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - properties.effective
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 64 }
-                    - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
-                    - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+                    - op: plainField
+                      maxChars: 64
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                          - 01/02/2006
+                          - 1/2/2006
+                        output: isoDateKeepTime
                 expires:
-                  paths: [ properties.expires ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - properties.expires
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 64 }
-                    - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
-                    - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
-                alertId: { paths: [ properties.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                hasAlert: { coalesceVars: [ event, headline ] }
-                expiresCell: { coalesceVars: [ expires, effective ] }
+                    - op: plainField
+                      maxChars: 64
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                          - 01/02/2006
+                          - 1/2/2006
+                        output: isoDateKeepTime
+                alertId:
+                  paths:
+                    - properties.id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                hasAlert:
+                  coalesceVars:
+                    - event
+                    - headline
+                expiresCell:
+                  coalesceVars:
+                    - expires
+                    - effective
                 idUrl:
-                  paths: [ id ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 300 }
-                    - { op: resolveUrl }
-                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+                    - op: plainField
+                      maxChars: 300
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: $1/
               columns:
-                - { header: Event, template: "{event}" }
-                - { header: Severity, template: "{severity}" }
-                - { header: Area, template: "{areaDesc}" }
-                - { header: Expires, template: "{expiresCell}" }
+                - header: Event
+                  template: "{event}"
+                - header: Severity
+                  template: "{severity}"
+                - header: Area
+                  template: "{areaDesc}"
+                - header: Expires
+                  template: "{expiresCell}"
               recordFields:
                 source: weather-gov
                 kind: alert
@@ -138,43 +315,89 @@ dslV2:
                 headline: "{headline}"
                 effective: "{effective}"
                 expires: "{expires}"
-            - { textVar: emptyMsg, unlessVar: hasKeptAlerts }
+            - textVar: emptyMsg
+              unlessVar: hasKeptAlerts
           pagination:
             totalPath: features
             cursorMode: offset
-
-    # 2. Forecast (/gridpoints/{cwa}/{x},{y}/forecast)
     - when:
         condition:
           all:
-            - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
-            - { field: properties.periods, op: lenGte, num: 1, fieldTypes: [ array ] }
+            - field: properties
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+            - field: properties.periods
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
       extract:
         collections:
           validPeriods:
             arrayPath: properties.periods
             filter:
               all:
-                - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+                - field: .
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
                 - any:
-                    - { field: name, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
-                    - { field: shortForecast, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+                    - fields:
+                        - name
+                        - shortForecast
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
         vars:
           updated:
-            paths: [ properties.updated ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - properties.updated
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
-              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
-          units: { paths: [ properties.units ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+              - op: plainField
+                maxChars: 64
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 01/02/2006
+                    - 1/2/2006
+                  output: isoDateKeepTime
+          units:
+            paths:
+              - properties.units
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
         emit:
-          titleTemplate: "NWS Gridpoint Forecast"
+          titleTemplate: NWS Gridpoint Forecast
           publishedTimeVar: updated
           bullets:
-            - { label: Updated, template: "{updated}", whenVar: updated }
-            - { label: Units, template: "`{units}`", whenVar: units }
-            - { label: Periods, template: "{_returned} of {_total}" }
+            - label: Updated
+              template: "{updated}"
+              whenVar: updated
+            - label: Units
+              template: "`{units}`"
+              whenVar: units
+            - label: Periods
+              template: "{_returned} of {_total}"
           sections:
             - heading: Forecast Periods
               arrayPath: validPeriods
@@ -184,44 +407,147 @@ dslV2:
               rowNumberVar: keptOrd
               failIfEmptyRows: true
               itemVars:
-                pName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                shortFc: { paths: [ shortForecast ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
-                hasPeriod: { coalesceVars: [ pName, shortFc ] }
-                detailRaw: { paths: [ detailedForecast ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
-                detailFc:
-                  coalesceVars: [ detailRaw ]
-                  steps: [ { op: when, when: { var: index1, op: lte, num: 6 } } ]
-                startT:
-                  paths: [ startTime ]
-                  pathTypes: [ string, number, bool ]
+                pName:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: plainField, maxChars: 64 }
-                    - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
-                    - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
-                windSpd: { paths: [ windSpeed ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                windDir: { paths: [ windDirection ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                    - op: plainField
+                      maxChars: 64
+                shortFc:
+                  paths:
+                    - shortForecast
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 180
+                hasPeriod:
+                  coalesceVars:
+                    - pName
+                    - shortFc
+                detailRaw:
+                  paths:
+                    - detailedForecast
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 320
+                detailFc:
+                  coalesceVars:
+                    - detailRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: index1
+                        op: lte
+                        num: 6
+                startT:
+                  paths:
+                    - startTime
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                          - 01/02/2006
+                          - 1/2/2006
+                        output: isoDateKeepTime
+                windSpd:
+                  paths:
+                    - windSpeed
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                windDir:
+                  paths:
+                    - windDirection
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
                 windCell:
                   template: "{windDir} {windSpd}"
-                  whenAnyVars: [ windDir, windSpd ]
-                  steps: [ { op: trim } ]
-                tempUnit: { paths: [ temperatureUnit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
-                tempUnitDisp: { coalesceVars: [ tempUnit ], default: "F" }
-                tempRaw:
-                  paths: [ temperature ]
-                  pathTypes: [ string, number ]
+                  whenAnyVars:
+                    - windDir
+                    - windSpd
                   steps:
-                    - { op: trim }
-                    - { op: replaceLiteral, from: ",", to: "" }
-                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                    - op: trim
+                tempUnit:
+                  paths:
+                    - temperatureUnit
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 8
+                tempUnitDisp:
+                  coalesceVars:
+                    - tempUnit
+                  default: F
+                tempRaw:
+                  paths:
+                    - temperature
+                  pathTypes:
+                    - string
+                    - number
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$
                 tempRounded:
-                  coalesceVars: [ tempRaw ]
-                  steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: "" } } ]
-                tempStr: { template: "{tempRounded} {tempUnitDisp}", whenVars: [ tempRounded ] }
+                  coalesceVars:
+                    - tempRaw
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ""
+                tempStr:
+                  template: "{tempRounded} {tempUnitDisp}"
+                  whenVars:
+                    - tempRounded
               columns:
-                - { header: Period, template: "{pName}" }
-                - { header: Temp, template: "{tempStr}" }
-                - { header: Wind, template: "{windCell}" }
-                - { header: Forecast, template: "{shortFc}" }
+                - header: Period
+                  template: "{pName}"
+                - header: Temp
+                  template: "{tempStr}"
+                - header: Wind
+                  template: "{windCell}"
+                - header: Forecast
+                  template: "{shortFc}"
               recordFields:
                 source: weather-gov
                 kind: forecast
@@ -234,65 +560,204 @@ dslV2:
                 shortForecast: "{shortFc}"
                 detailedForecast: "{detailFc}"
               recordTypes:
-                temperature: { type: number }
+                temperature:
+                  type: number
           pagination:
             totalPath: properties.periods
             cursorMode: offset
-
-    # 3. Point metadata (/points/{lat},{lon})
     - when:
         condition:
           all:
-            - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
-            - { field: properties.gridId, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+            - field: properties
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+            - field: properties.gridId
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
       extract:
         guard:
-          requireVars: [ gridId ]
+          requireVars:
+            - gridId
         vars:
-          gridId: { paths: [ properties.gridId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          cwa: { paths: [ properties.cwa ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          gx: { paths: [ properties.gridX ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-          gy: { paths: [ properties.gridY ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          gridId:
+            paths:
+              - properties.gridId
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          cwa:
+            paths:
+              - properties.cwa
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          gx:
+            paths:
+              - properties.gridX
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
+          gy:
+            paths:
+              - properties.gridY
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 16
           fcUrl:
-            paths: [ properties.forecast ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+            paths:
+              - properties.forecast
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: $1/
           fcHourly:
-            paths: [ properties.forecastHourly ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+            paths:
+              - properties.forecastHourly
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: $1/
           fcZone:
-            paths: [ properties.forecastZone ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
-          tz: { paths: [ properties.timeZone ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          relObj: { lenOf: properties.relativeLocation.properties, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+            paths:
+              - properties.forecastZone
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: $1/
+          tz:
+            paths:
+              - properties.timeZone
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          relObj:
+            lenOf: properties.relativeLocation.properties
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
           city:
-            paths: [ properties.relativeLocation.properties.city ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: relObj, op: exists } }, { op: plainField, maxChars: 80 } ]
+            paths:
+              - properties.relativeLocation.properties.city
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: relObj
+                  op: exists
+              - op: plainField
+                maxChars: 80
           state:
-            paths: [ properties.relativeLocation.properties.state ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: when, when: { var: relObj, op: exists } }, { op: plainField, maxChars: 32 } ]
+            paths:
+              - properties.relativeLocation.properties.state
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: relObj
+                  op: exists
+              - op: plainField
+                maxChars: 32
           locLabel:
             template: "{city}, {state}"
-            whenAnyVars: [ city, state ]
-            steps: [ { op: trimPrefix, prefix: ", " }, { op: trimSuffix, suffix: ", " }, { op: trim } ]
-          titleWithLoc: { template: "NWS Point Metadata — {locLabel} ({gridId} {gx},{gy})", whenVars: [ locLabel ] }
-          titleNoLoc: { template: "NWS Point Forecast Metadata ({gridId} {gx},{gy})" }
-          docTitle: { coalesceVars: [ titleWithLoc, titleNoLoc ] }
-          one: { literal: "1" }
+            whenAnyVars:
+              - city
+              - state
+            steps:
+              - op: trimPrefix
+                prefix: ", "
+              - op: trimSuffix
+                suffix: ", "
+              - op: trim
+          titleWithLoc:
+            template: NWS Point Metadata — {locLabel} ({gridId} {gx},{gy})
+            whenVars:
+              - locLabel
+          titleNoLoc:
+            template: NWS Point Forecast Metadata ({gridId} {gx},{gy})
+          docTitle:
+            coalesceVars:
+              - titleWithLoc
+              - titleNoLoc
+          one:
+            literal: "1"
         emit:
           titleTemplate: "{docTitle}"
           bullets:
-            - { label: Grid, template: "`{gridId}` (`{gx},{gy}`)" }
-            - { label: "Forecast Office (CWA)", template: "`{cwa}`", whenVar: cwa }
-            - { label: Nearest Location, template: "{locLabel}", whenVar: locLabel }
-            - { label: Time Zone, template: "`{tz}`", whenVar: tz }
-            - { label: Forecast Endpoint, template: "{fcUrl}", whenVar: fcUrl }
-            - { label: Hourly Endpoint, template: "{fcHourly}", whenVar: fcHourly }
-          linksVars: [ fcUrl, fcHourly, fcZone ]
+            - label: Grid
+              template: "`{gridId}` (`{gx},{gy}`)"
+            - label: Forecast Office (CWA)
+              template: "`{cwa}`"
+              whenVar: cwa
+            - label: Nearest Location
+              template: "{locLabel}"
+              whenVar: locLabel
+            - label: Time Zone
+              template: "`{tz}`"
+              whenVar: tz
+            - label: Forecast Endpoint
+              template: "{fcUrl}"
+              whenVar: fcUrl
+            - label: Hourly Endpoint
+              template: "{fcHourly}"
+              whenVar: fcHourly
+          linksVars:
+            - fcUrl
+            - fcHourly
+            - fcZone
           keepEmptyRecordFields: true
           recordFields:
             source: weather-gov
@@ -304,62 +769,159 @@ dslV2:
             location: "{locLabel}"
             forecastUrl: "{fcUrl}"
           recordTypes:
-            cwa: { type: string, omitEmpty: true }
-            location: { type: string, omitEmpty: true }
-            forecastUrl: { type: string, omitEmpty: true }
+            cwa:
+              type: string
+              omitEmpty: true
+            location:
+              type: string
+              omitEmpty: true
+            forecastUrl:
+              type: string
+              omitEmpty: true
           pagination:
             totalVar: one
             returnedVar: one
             defaultTotal: 1
-
-    # 4. Station observation (/stations/{id}/observations/latest)
     - when:
-        condition: { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: properties
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
         collections:
-          propsArr: { arrayPath: properties, asArray: true }
+          propsArr:
+            arrayPath: properties
+            asArray: true
           tsPresent:
             arrayPath: propsArr
             filter:
               all:
-                - { field: timestamp, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+                - field: timestamp
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - array
+                    - object
         guard:
-          requireVars: [ hasEntryGate, hasObs ]
+          requireVars:
+            - hasEntryGate
+            - hasObs
         vars:
-          textDesc: { paths: [ properties.textDescription ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          textDesc:
+            paths:
+              - properties.textDescription
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
           hasNonNullTs:
             lenOf: tsPresent
-            steps: [ { op: when, when: { op: gte, num: 1 } } ]
-          hasEntryGate: { coalesceVars: [ textDesc, hasNonNullTs ] }
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+          hasEntryGate:
+            coalesceVars:
+              - textDesc
+              - hasNonNullTs
           ts:
-            paths: [ properties.timestamp ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - properties.timestamp
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
-              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
-          station: { paths: [ properties.station ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          tmObj: { lenOf: properties.temperature, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              - op: plainField
+                maxChars: 64
+              - op: when
+                when:
+                  op: matches
+                  value: ^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 01/02/2006
+                    - 1/2/2006
+                  output: isoDateKeepTime
+          station:
+            paths:
+              - properties.station
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          tmObj:
+            lenOf: properties.temperature
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
           tempVal:
-            paths: [ properties.temperature.value ]
-            pathTypes: [ string, number ]
+            paths:
+              - properties.temperature.value
+            pathTypes:
+              - string
+              - number
             steps:
-              - { op: when, when: { var: tmObj, op: exists } }
-              - { op: trim }
-              - { op: replaceLiteral, from: ",", to: "" }
-              - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
-              - { op: formatNumber, number: { decimals: 1, thousandsSep: "" } }
-          tempC: { template: "{tempVal} C", whenVars: [ tempVal ] }
-          hasObs: { coalesceVars: [ textDesc, tempC ] }
-          one: { literal: "1" }
+              - op: when
+                when:
+                  var: tmObj
+                  op: exists
+              - op: trim
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$
+              - op: formatNumber
+                number:
+                  decimals: 1
+                  thousandsSep: ""
+          tempC:
+            template: "{tempVal} C"
+            whenVars:
+              - tempVal
+          hasObs:
+            coalesceVars:
+              - textDesc
+              - tempC
+          one:
+            literal: "1"
         emit:
-          titleTemplate: "NWS Station Observation"
+          titleTemplate: NWS Station Observation
           publishedTimeVar: ts
           bullets:
-            - { label: Station, template: "{station}", whenVar: station }
-            - { label: Observed, template: "{ts}", whenVar: ts }
-            - { label: Conditions, template: "{textDesc}", whenVar: textDesc }
-            - { label: Temperature, template: "{tempC}", whenVar: tempC }
+            - label: Station
+              template: "{station}"
+              whenVar: station
+            - label: Observed
+              template: "{ts}"
+              whenVar: ts
+            - label: Conditions
+              template: "{textDesc}"
+              whenVar: textDesc
+            - label: Temperature
+              template: "{tempC}"
+              whenVar: tempC
           recordFields:
             source: weather-gov
             kind: observation
@@ -370,7 +932,6 @@ dslV2:
             totalVar: one
             returnedVar: one
             defaultTotal: 1
-
 routes:
   - match:
       hosts:
@@ -395,12 +956,20 @@ htmlRoutes:
         - forecast.weather.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/weather_gov_html (DSL v2 batch 41 — adapter is now 100% pure-data).
     dslV2:
       guard:
         rejectWafProbe: true
-        rejectAnyProbe: [ "the request could not be satisfied", "all query workers are busy", "invalid api key" ]
-        requireVars: [ hasAngle, urlOk, spaOk, title, titleChk, hasContent ]
+        rejectAnyProbe:
+          - the request could not be satisfied
+          - all query workers are busy
+          - invalid api key
+        requireVars:
+          - hasAngle
+          - urlOk
+          - spaOk
+          - title
+          - titleChk
+          - hasContent
       source:
         kind: html
         html:
@@ -409,90 +978,286 @@ htmlRoutes:
               css: "#seven-day-forecast-list .tombstone-container"
               maxItems: 14
               fields:
-                period: { cssText: [ ".period-name" ] }
-                shortDesc: { cssText: [ ".short-desc" ] }
-                temp: { cssText: [ ".temp" ] }
+                period:
+                  cssText:
+                    - .period-name
+                shortDesc:
+                  cssText:
+                    - .short-desc
+                temp:
+                  cssText:
+                    - .temp
             paras:
-              css: "main p, article p, p"
+              css: main p, article p, p
               maxItems: 12
               fields:
-                text: { cssText: [ ":scope" ] }
+                text:
+                  cssText:
+                    - :scope
           tables:
-            grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 }
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
       collections:
         forecastRows:
           arrayPath: tombs
           filter:
             any:
-              - { field: period, op: truthy }
-              - { field: shortDesc, op: truthy }
+              - fields:
+                  - period
+                  - shortDesc
+                op: truthy
           limit: 14
         paraRows:
           arrayPath: paras
           filter:
             all:
-              - { field: text, op: lenGte, num: 20 }
+              - field: text
+                op: lenGte
+                num: 20
           limit: 12
       vars:
-        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
-        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/error(?:/[^?#]*|\.html?)?(?:$|[?#]))', not: true }, else: "" } ] }
-        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
-        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 8192 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        tPanel: { cssText: [ "#current-conditions .panel-title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-        tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 200 } ] }
-        tOg: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-        tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 200 } ] }
-        title: { coalesceVars: [ tPanel, tH1, tOg, tDoc ] }
-        titleChk:
-          template: "{title}\n{tDoc}"
+        hasAngle:
+          regexExtract:
+            source: raw
+            pattern: (>)
+        urlOk:
+          template: "{requestUrl}"
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: '(?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)', not: true }, else: "" }
-        curCond: { cssText: [ ".myforecast-current" ], steps: [ { op: plainField, maxChars: 120 } ], markdownFormatted: true }
-        curTempF: { cssText: [ ".myforecast-current-lrg" ], steps: [ { op: plainField, maxChars: 48 } ] }
-        curTempC: { cssText: [ ".myforecast-current-sm" ], steps: [ { op: plainField, maxChars: 48 } ] }
-        tempBoth: { template: "{curTempF} ({curTempC})", whenVars: [ curTempF, curTempC ], markdownFormatted: true }
-        tempFOnly: { coalesceVars: [ curTempF ], markdownFormatted: true }
-        tempLine: { coalesceVars: [ tempBoth, tempFOnly ], markdownFormatted: true }
-        hasBulletsOrFc: { coalesceVars: [ curCond, tempLine, fcCount ] }
-        fcCount: { lenOf: forecastRows, steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-        desc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 800 } ], markdownFormatted: true }
-        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-        paraBlock:
-          paths: [ paraRows ]
-          pathTypes: [ array ]
-          join: "\n\n"
-          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 800 } ] }
-          steps: [ { op: when, when: { var: hasBulletsOrFc, op: truthy, not: true } } ]
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/error(?:/[^?#]*|\.html?)?(?:$|[?#]))
+                not: true
+              else: ""
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id="root"></div>|<div id='root'></div>|<div id="app"></div>|<div id='app'></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: truthy
+                not: true
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 8192
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        tPanel:
+          cssText:
+            - "#current-conditions .panel-title"
+          steps:
+            - op: plainField
+              maxChars: 200
+        tH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 200
+        tOg:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 200
+        tDoc:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 200
+        title:
+          coalesceVars:
+            - tPanel
+            - tH1
+            - tOg
+            - tDoc
+        titleChk:
+          template: |-
+            {title}
+            {tDoc}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)
+                not: true
+              else: ""
+        curCond:
+          cssText:
+            - .myforecast-current
+          steps:
+            - op: plainField
+              maxChars: 120
           markdownFormatted: true
-        hasContent: { coalesceVars: [ hasBulletsOrFc, desc, paraBlock, gridRows ] }
-        one: { literal: "1" }
+        curTempF:
+          cssText:
+            - .myforecast-current-lrg
+          steps:
+            - op: plainField
+              maxChars: 48
+        curTempC:
+          cssText:
+            - .myforecast-current-sm
+          steps:
+            - op: plainField
+              maxChars: 48
+        tempBoth:
+          template: "{curTempF} ({curTempC})"
+          whenVars:
+            - curTempF
+            - curTempC
+          markdownFormatted: true
+        tempFOnly:
+          coalesceVars:
+            - curTempF
+          markdownFormatted: true
+        tempLine:
+          coalesceVars:
+            - tempBoth
+            - tempFOnly
+          markdownFormatted: true
+        hasBulletsOrFc:
+          coalesceVars:
+            - curCond
+            - tempLine
+            - fcCount
+        fcCount:
+          lenOf: forecastRows
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        desc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 800
+          markdownFormatted: true
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        paraBlock:
+          paths:
+            - paraRows
+          pathTypes:
+            - array
+          join: |+
+            
+
+          each:
+            paths:
+              - text
+            steps:
+              - op: plainField
+                maxChars: 800
+          steps:
+            - op: when
+              when:
+                var: hasBulletsOrFc
+                op: truthy
+                not: true
+          markdownFormatted: true
+        hasContent:
+          coalesceVars:
+            - hasBulletsOrFc
+            - desc
+            - paraBlock
+            - gridRows
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         bullets:
-          - { label: Current Conditions, template: "{curCond}", whenVar: curCond }
-          - { label: Temperature, template: "{tempLine}", whenVar: tempLine }
+          - label: Current Conditions
+            template: "{curCond}"
+            whenVar: curCond
+          - label: Temperature
+            template: "{tempLine}"
+            whenVar: tempLine
         sections:
           - heading: 7-Day Forecast
             whenVar: fcCount
             arrayPath: forecastRows
             limit: 14
             itemVars:
-              pName: { paths: [ period ], steps: [ { op: plainField, maxChars: 64 } ], default: "-", markdownFormatted: true }
-              tTxt: { paths: [ temp ], steps: [ { op: plainField, maxChars: 48 } ], default: "-", markdownFormatted: true }
-              sDesc: { paths: [ shortDesc ], steps: [ { op: plainField, maxChars: 160 } ], default: "-", markdownFormatted: true }
+              pName:
+                paths:
+                  - period
+                steps:
+                  - op: plainField
+                    maxChars: 64
+                default: "-"
+                markdownFormatted: true
+              tTxt:
+                paths:
+                  - temp
+                steps:
+                  - op: plainField
+                    maxChars: 48
+                default: "-"
+                markdownFormatted: true
+              sDesc:
+                paths:
+                  - shortDesc
+                steps:
+                  - op: plainField
+                    maxChars: 160
+                default: "-"
+                markdownFormatted: true
             columns:
-              - { header: Period, template: "{pName}" }
-              - { header: Temp, template: "{tTxt}" }
-              - { header: Forecast, template: "{sDesc}" }
-          - { textVar: desc, whenVar: desc }
-          - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-          - { textVar: paraBlock, whenVar: paraBlock }
-        linkTemplates: [ "{requestUrl}" ]
+              - header: Period
+                template: "{pName}"
+              - header: Temp
+                template: "{tTxt}"
+              - header: Forecast
+                template: "{sDesc}"
+          - textVar: desc
+            whenVar: desc
+          - arrayPath: grid
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - textVar: paraBlock
+            whenVar: paraBlock
+        linkTemplates:
+          - "{requestUrl}"
         recordFields:
           source: weather-gov
           title: "{title}"

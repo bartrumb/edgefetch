@@ -285,5 +285,51 @@
     "fixture": "default.json",
     "case": "negative:html-403-block",
     "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Versions for jq",
+      "markdown": "# Versions for jq\n\n| Repository | Package | Version |\n| --- | --- | --- |\n| Alpine Linux 3.21 | jq | 1.7.1 |\n| Debian 13 | jq | 1.7.1 |",
+      "records": [
+        {
+          "name": "jq",
+          "repo": "Alpine Linux 3.21",
+          "source": "repology",
+          "version": "1.7.1"
+        },
+        {
+          "name": "jq",
+          "repo": "Debian 13",
+          "source": "repology",
+          "version": "1.7.1"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

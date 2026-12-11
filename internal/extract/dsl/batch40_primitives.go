@@ -39,11 +39,16 @@ var standardWAFProbeNeedles = []string{
 }
 
 // CheckWAFProbe evaluates `guard.rejectWafProbe` against an already-lowercased 64 KiB body prefix.
+// Embedded `cf-turnstile` form widgets on >= 32 KiB content pages (e.g. report/feedback modals) are exempted
+// unless another challenge marker is present, matching Wave 2D's `GateTurnstileBodyMaxB = 32768`.
 func CheckWAFProbe(lowProbe64K string) bool {
 	if lowProbe64K == "" {
 		return false
 	}
 	for _, nd := range standardWAFProbeNeedles {
+		if nd == "cf-turnstile" && len(lowProbe64K) >= 32768 {
+			continue
+		}
 		if strings.Contains(lowProbe64K, nd) {
 			return true
 		}
@@ -107,7 +112,8 @@ func EvalRejectNegativeTitle(s string, st StepSpec) string {
 	if reNegTitleNotFound().MatchString(s) ||
 		reNegTitleChallenge().MatchString(s) ||
 		reNegTitleMaint().MatchString(s) ||
-		reNegTitleServerErr().MatchString(s) {
+		reNegTitleServerErr().MatchString(s) ||
+		reBareGenericShellTitle().MatchString(s) {
 		return ""
 	}
 	if len(st.Values) > 0 {

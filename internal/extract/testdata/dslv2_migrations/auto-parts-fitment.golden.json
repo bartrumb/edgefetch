@@ -1,0 +1,67 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Duralast Gold Ceramic Front Brake Pads DG1410",
+      "description": "Front ceramic disc brake pad set for 2022 Toyota Tacoma 3.5L V6.",
+      "markdown": "# Duralast Gold Ceramic Front Brake Pads DG1410\n\n- **Brand**: Duralast Gold\n- **SKU**: `DG1410`\n- **GTIN**: `012345678905`\n- **Price**: 64.99 USD\n- **Availability**: InStock\n\nFront ceramic disc brake pad set for 2022 Toyota Tacoma 3.5L V6.\n\n## Vehicle Fitment\n\n| Year | Make | Model | Engine |\n| --- | --- | --- | --- |\n| 2022 | Toyota | Tacoma | 3.5L V6 |",
+      "links": [
+        "https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "Duralast Gold",
+          "currency": "USD",
+          "fitment": {
+            "engine": "3.5L V6",
+            "make": "Toyota",
+            "model": "Tacoma",
+            "year": "2022"
+          },
+          "gtin": "012345678905",
+          "mpn": "DG1410",
+          "name": "Duralast Gold Ceramic Front Brake Pads DG1410",
+          "price": "64.99",
+          "sku": "DG1410",
+          "source": "auto-parts-fitment",
+          "type": "product",
+          "url": "https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0"
+        },
+        {
+          "engine": "3.5L V6",
+          "make": "Toyota",
+          "model": "Tacoma",
+          "sku": "DG1410",
+          "type": "fitment",
+          "year": "2022"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-blocked",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

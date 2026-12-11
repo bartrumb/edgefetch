@@ -103,6 +103,53 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Staff Systems Engineer — Acme Robotics",
+      "author": "Acme Robotics",
+      "publishedTime": "2026-02-10",
+      "markdown": "# Staff Systems Engineer — Acme Robotics\n\n- **Company**: Acme Robotics\n- **Location**: Austin, TX, US\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-02-10\n- **URL**: https://www.paycor.com/company/careers/staff-systems-engineer-4812\n\n## Description\n\nDesign deterministic low-latency control planes and telemetry pipelines in Go.",
+      "links": [
+        "https://www.paycor.com/company/careers/staff-systems-engineer-4812"
+      ],
+      "records": [
+        {
+          "company": "Acme Robotics",
+          "datePosted": "2026-02-10",
+          "employmentType": "FULL_TIME",
+          "location": "Austin, TX, US",
+          "title": "Staff Systems Engineer",
+          "url": "https://www.paycor.com/company/careers/staff-systems-engineer-4812"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "paycom-com-root-array.json",
     "case": "positive",
     "ok": true,

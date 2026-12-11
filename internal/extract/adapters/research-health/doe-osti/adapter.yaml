@@ -23,41 +23,8 @@ dslV2:
       wrapRootArrayAs: rootArr
   guard:
     requireVars: [ validCountPos ]
+    rejectStrictJsonError: true
     rejectWhen:
-      - any:
-          - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-      - any:
-          - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-      - any:
-          - { field: error_code, op: gte, num: 400 }
-          - { field: statusCode, op: gte, num: 400 }
-          - { field: status_code, op: gte, num: 400 }
-          - { field: HTTP_status_code, op: gte, num: 400 }
-          - { field: status-code, op: gte, num: 400 }
-          - { field: status, op: gte, num: 400 }
-          - { field: code, op: gte, num: 400 }
-      - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-      - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
       - any:
           - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
           - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }

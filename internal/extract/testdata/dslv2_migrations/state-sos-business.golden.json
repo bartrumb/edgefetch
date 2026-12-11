@@ -101,6 +101,33 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SUNSHINE MOBILITY CORP",
+      "markdown": "# SUNSHINE MOBILITY CORP\n\n- **Document Number**: P19000012345\n- **Status**: ACTIVE\n- **Date Filed**: 02/14/2019\n- **state**: FL\n\nAnnual reports filed timely for 2024, 2025, and 2026 in good standing.",
+      "links": [
+        "https://search.sunbiz.org/Inquiry/CorporationSearch/SearchResultDetail?inquirytype=EntityName\u0026entityId=P19000012345"
+      ],
+      "records": [
+        {
+          "source": "state-sos-business",
+          "title": "SUNSHINE MOBILITY CORP",
+          "url": "https://search.sunbiz.org/Inquiry/CorporationSearch/SearchResultDetail?inquirytype=EntityName\u0026entityId=P19000012345"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "multi-row.json",
     "case": "positive",
     "ok": true,

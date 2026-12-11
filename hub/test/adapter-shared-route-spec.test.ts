@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import {
+  htmlRouteInheritsSharedDslV2,
   manifestSharesRouteDslV2,
   parseAndValidateManifestYaml,
   routeInheritsSharedDslV2,
@@ -22,6 +23,7 @@ interface Case {
   valid: boolean;
   error?: string;
   inherited?: number[];
+  inheritedHtml?: number[];
   manifest: Record<string, any>;
 }
 
@@ -55,9 +57,13 @@ for (const tc of cases) {
     }
     const { obj } = run();
     const inherited = manifestSharesRouteDslV2(obj)
-      ? (obj.routes as unknown[]).flatMap((r, i) => (routeInheritsSharedDslV2(r) ? [i] : []))
+      ? ((obj.routes ?? []) as unknown[]).flatMap((r, i) => (routeInheritsSharedDslV2(r) ? [i] : []))
+      : [];
+    const inheritedHtml = manifestSharesRouteDslV2(obj)
+      ? ((obj.htmlRoutes ?? []) as unknown[]).flatMap((hr, i) => (htmlRouteInheritsSharedDslV2(hr) ? [i] : []))
       : [];
     assert.deepEqual(inherited, tc.inherited ?? []);
+    assert.deepEqual(inheritedHtml, tc.inheritedHtml ?? []);
   });
 }
 

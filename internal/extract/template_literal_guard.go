@@ -649,7 +649,7 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 			return err
 		}
 	}
-	if m.DSLV2 != nil && len(m.Routes) == 0 {
+	if m.DSLV2 != nil && len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 {
 		if spec, err := m.DSLV2.Get(); err != nil {
 			return err
 		} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, "dslV2", *spec, 0); err != nil {
@@ -700,6 +700,12 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 		}
 		if err := validateDSL1ExtractLiteralsGo(m.ID, hrScope+".extract", hr.Extract, 0); err != nil {
 			return err
+		}
+		if hr.DSLV2 != nil && hr.DSLV2 == m.DSLV2 {
+			if sharedChecked == hr.DSLV2 {
+				continue
+			}
+			sharedChecked = hr.DSLV2
 		}
 		if hr.DSLV2 != nil {
 			if spec, err := hr.DSLV2.Get(); err != nil {

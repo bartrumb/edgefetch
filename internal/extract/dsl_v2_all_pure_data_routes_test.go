@@ -106,6 +106,12 @@ func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 	return append(routes, resolved.Routes...)
 }
 
+func htmlRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeHTMLRouteSpec {
+	resolved := *m
+	resolveSharedRouteDSLV2(&resolved)
+	return resolved.HTMLRoutes
+}
+
 // isPureDataTwinRouteLikeInventory mirrors the `cmd/adapterinv` pure-data rule for twin routes (DSL v1 or v2).
 func isPureDataTwinRouteLikeInventory(r DeclarativeRouteSpec) bool {
 	return r.Uses == "" && isPureDataTwinExtract(r.Extract)
@@ -379,9 +385,10 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 			host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 			rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 			hIdx := -1
-			for i := range m.HTMLRoutes {
-				if _, matched := matchDeclarativeRoute(m.HTMLRoutes[i].Match, u, host, rawParts); matched {
-					if isPureDataDSLV2HTMLRoute(m.HTMLRoutes[i]) {
+			hrs := htmlRoutesLikeInventory(m)
+			for i := range hrs {
+				if _, matched := matchDeclarativeRoute(hrs[i].Match, u, host, rawParts); matched {
+					if isPureDataDSLV2HTMLRoute(hrs[i]) {
 						hIdx = i
 					}
 					break
@@ -460,7 +467,7 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 			}
 		}
 
-		for hIdx, hr := range m.HTMLRoutes {
+		for hIdx, hr := range htmlRoutesLikeInventory(m) {
 			label := fmt.Sprintf("html[%s#%d:%s]", m.ID, hIdx, hr.Mode)
 			switch {
 			case isPureDataHTMLRoute(hr):

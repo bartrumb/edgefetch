@@ -1944,6 +1944,12 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "urlSlugTitle":
 			cur = EvalURLSlugTitle(ScalarToString(cur), st, opts.Sanitizer)
 
+		case "rejectNegativeTitle":
+			cur = EvalRejectNegativeTitle(ScalarToString(cur), st)
+
+		case "cleanCompositeTitle":
+			cur = EvalCleanCompositeTitle(ScalarToString(cur), st, opts.Sanitizer)
+
 		case "trim":
 			cur = capScalarOutput(strings.TrimSpace(ScalarToString(cur)))
 
@@ -2751,7 +2757,13 @@ func evalStage2Var(
 			if val == "" && len(spec.CSSText) > 0 {
 				doc := hctx.getDoc()
 				for _, sel := range spec.CSSText {
-					if got := doc.text(sel); got != "" {
+					var got string
+					if sel == ":scope" {
+						got = doc.text()
+					} else {
+						got = doc.text(sel)
+					}
+					if got != "" {
 						val = got
 						break
 					}

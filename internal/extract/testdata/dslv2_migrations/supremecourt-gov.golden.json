@@ -1,0 +1,106 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Smith v. United States",
+      "markdown": "# Smith v. United States\n\n- **Docket Number**: `23-939`\n- **Term**: 2024\n- **Case Type**: Certiorari\n- **Docketed**: February 28, 2024\n- **Petitioner**: Smith\n- **Respondent**: United States\n- **Lower Ct**: United States Court of Appeals for the Ninth Circuit\n\n## Proceedings\n\n| Date | Proceeding |\n| --- | --- |\n| Feb 28 2024 | Petition for a writ of certiorari filed. Petition |",
+      "links": [
+        "https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf"
+      ],
+      "records": [
+        {
+          "caseNumber": "23-939",
+          "date": "Feb 28 2024",
+          "proceeding": "Petition for a writ of certiorari filed. Petition",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-docket-shell",
+    "ok": false
+  },
+  {
+    "fixture": "opinions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Opinions of the Court - 2024",
+      "markdown": "# Opinions of the Court - 2024\n\n- **Returned**: 1 of 1\n\n## Slip Opinions\n\n| Date | Docket | Name | Justice | Citation |\n| --- | --- | --- | --- | --- |\n| 12/10/24 | 23-939 | Smith v. United States | JR | 604/1 |",
+      "links": [
+        "https://www.supremecourt.gov/opinions/24pdf/23-939_abc1.pdf"
+      ],
+      "records": [
+        {
+          "citation": "604/1",
+          "date": "12/10/24",
+          "docket": "23-939",
+          "justice": "JR",
+          "name": "Smith v. United States",
+          "rNumber": "1",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/opinions/24pdf/23-939_abc1.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opinions.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "orders.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Orders of the Court - Term Year 2024",
+      "markdown": "# Orders of the Court - Term Year 2024\n\n- **Returned**: 1 of 1\n\n## Orders\n\n| Date | Order |\n| --- | --- |\n| 12/09/2024 | Order List (185 KB) |",
+      "links": [
+        "https://www.supremecourt.gov/orders/courtorders/120924zor_1a2b.pdf"
+      ],
+      "records": [
+        {
+          "date": "12/09/2024",
+          "source": "supremecourt-gov",
+          "title": "Order List (185 KB)",
+          "url": "https://www.supremecourt.gov/orders/courtorders/120924zor_1a2b.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "orders.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

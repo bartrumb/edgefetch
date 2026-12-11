@@ -19,10 +19,10 @@ const (
 	SharedRouteDSLV2ErrUnused    = "top-level dslV2 is not inherited by any route (a route inherits it when it sets none of extract, dslV2 or uses)"
 )
 
-// manifestSharesRouteDSLV2 reports whether m's top-level dslV2 is the shared spec of its routes rather than the
-// single-route shorthand's spec.
+// manifestSharesRouteDSLV2 reports whether m's top-level dslV2 is the shared spec of its routes / htmlRoutes rather
+// than the single-route shorthand's spec.
 func manifestSharesRouteDSLV2(m *DeclarativeAdapterManifest) bool {
-	return m.DSLV2 != nil && len(m.Routes) > 0 && m.Match == nil && m.Twin == nil && m.Extract == nil &&
+	return m.DSLV2 != nil && (len(m.Routes) > 0 || len(m.HTMLRoutes) > 0) && m.Match == nil && m.Twin == nil && m.Extract == nil &&
 		m.Uses == "" && len(m.Params) == 0 && m.Justification == ""
 }
 
@@ -31,8 +31,14 @@ func routeInheritsSharedDSLV2(r *DeclarativeRouteSpec) bool {
 	return r.DSLV2 == nil && r.Uses == "" && isZeroDeclarativeExtractSpec(r.Extract)
 }
 
-// resolveSharedRouteDSLV2 points every inheriting route of m at m's shared spec and returns how many routes use it.
-// It is idempotent. It never writes through to a caller's slice: m.Routes is copied before the first change.
+// htmlRouteInheritsSharedDSLV2 reports whether hr is a `mode: "dsl_v2"` HTML route with no inline `dslV2` or `uses`.
+func htmlRouteInheritsSharedDSLV2(hr *DeclarativeHTMLRouteSpec) bool {
+	return hr.Mode == "dsl_v2" && hr.DSLV2 == nil && hr.Uses == ""
+}
+
+// resolveSharedRouteDSLV2 points every inheriting route and htmlRoute of m at m's shared spec and returns how many
+// routes use it. It is idempotent. It never writes through to a caller's slice: m.Routes / m.HTMLRoutes are copied
+// before the first change.
 func resolveSharedRouteDSLV2(m *DeclarativeAdapterManifest) int {
 	if !manifestSharesRouteDSLV2(m) {
 		return 0
@@ -55,6 +61,24 @@ func resolveSharedRouteDSLV2(m *DeclarativeAdapterManifest) int {
 	}
 	if routes != nil {
 		m.Routes = routes
+	}
+	var htmlRoutes []DeclarativeHTMLRouteSpec
+	for i := range m.HTMLRoutes {
+		if m.HTMLRoutes[i].DSLV2 == m.DSLV2 {
+			used++
+			continue
+		}
+		if !htmlRouteInheritsSharedDSLV2(&m.HTMLRoutes[i]) {
+			continue
+		}
+		if htmlRoutes == nil {
+			htmlRoutes = append([]DeclarativeHTMLRouteSpec(nil), m.HTMLRoutes...)
+		}
+		htmlRoutes[i].DSLV2 = m.DSLV2
+		used++
+	}
+	if htmlRoutes != nil {
+		m.HTMLRoutes = htmlRoutes
 	}
 	return used
 }
@@ -90,6 +114,10 @@ func SharedRouteDSLV2AsAuthored(m *DeclarativeAdapterManifest) *DeclarativeAdapt
 	}
 	out.HTMLRoutes = append([]DeclarativeHTMLRouteSpec(nil), m.HTMLRoutes...)
 	for i := range out.HTMLRoutes {
+		if shares && out.HTMLRoutes[i].DSLV2 == m.DSLV2 {
+			out.HTMLRoutes[i].DSLV2 = nil
+			continue
+		}
 		out.HTMLRoutes[i].DSLV2 = out.HTMLRoutes[i].DSLV2.AsAuthored()
 	}
 	return &out

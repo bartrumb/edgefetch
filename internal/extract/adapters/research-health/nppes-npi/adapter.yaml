@@ -394,11 +394,7 @@ htmlRoutes:
           titleChk:
             template: "{title}\n{docTitle}"
             steps:
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
+              - { op: rejectNegativeTitle }
               - { op: when, when: { op: matches, value: '(?im)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', not: true }, else: "" }
               - { op: when, when: { op: matches, value: '(?im)^\s*(?:search|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$', not: true }, else: "" }
               - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])', not: true }, else: "" }

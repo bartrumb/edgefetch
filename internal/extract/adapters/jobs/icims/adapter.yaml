@@ -31,13 +31,13 @@ dslV2:
       ogTitleComp:
         metaKeys: [ "og:title" ]
         steps:
+          - { op: stripTags }
           - { op: trim }
           - { op: truncate, maxChars: 300, ellipsis: "" }
           - { op: regex, mode: replace, pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', to: "\n" }
           - { op: split, sep: "\n", limit: 8 }
           - { op: join, sep: "\n" }
           - { op: regex, mode: replace, pattern: '(?im)^(?:[^\n]*\s)?(?:at|@)\s+([^\n]+)$', to: "\t${1}" }
-          - { op: stripTags }
           - { op: regex, mode: replace, pattern: '(?im)^\t\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$', to: "" }
           - { op: regex, mode: capture, pattern: '(?m)^\t([^\n]+)$', group: 1 }
           - { op: trim }
@@ -45,13 +45,13 @@ dslV2:
       docTitleComp:
         cssText: [ "title" ]
         steps:
+          - { op: stripTags }
           - { op: trim }
           - { op: truncate, maxChars: 300, ellipsis: "" }
           - { op: regex, mode: replace, pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', to: "\n" }
           - { op: split, sep: "\n", limit: 8 }
           - { op: join, sep: "\n" }
           - { op: regex, mode: replace, pattern: '(?im)^(?:[^\n]*\s)?(?:at|@)\s+([^\n]+)$', to: "\t${1}" }
-          - { op: stripTags }
           - { op: regex, mode: replace, pattern: '(?im)^\t\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$', to: "" }
           - { op: regex, mode: capture, pattern: '(?m)^\t([^\n]+)$', group: 1 }
           - { op: trim }
@@ -293,7 +293,7 @@ dslV2:
         companyLabel:
           coalesceVars: [ portalHeading, ogSite, ogTitleComp, docTitleComp, hostSlug ]
         docTextHeader:
-          cssText: [ "body" ]
+          cssText: [ ":scope" ]
           steps: [ { op: truncate, maxChars: 80000, ellipsis: "" } ]
         curPageRaw:
           template: "{docTextHeader}"
@@ -603,7 +603,7 @@ dslV2:
             steps:
               - { op: when, when: { var: iframeHit, not: true, op: truthy }, then: "1", else: "" }
           matchedEmpty:
-            cssText: [ "body" ]
+            cssText: [ ":scope" ]
             steps:
               - { op: regex, mode: capture, pattern: '(?i)\b(no\s+results\s+found|sorry,\s+no\s+jobs|currently\s+no\s+open\s+positions|there\s+are\s+currently\s+no\s+open|no\s+jobs\s+match(?:\s+your\s+search\s+criteria)?|no\s+open\s+(?:jobs|positions|roles)|0\s+results\s+available)\b', group: 1 }
               - { op: trim }
@@ -716,8 +716,6 @@ routes:
 
 htmlRoutes:
   - id: icims
-    uses: legacy/icims_portal
-    justification: "Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings."
     match:
       hostSubdomain:
         suffix: .icims.com
@@ -733,3 +731,4 @@ htmlRoutes:
       exactSegments: false
       pathSegments:
         - jobs
+    mode: dsl_v2

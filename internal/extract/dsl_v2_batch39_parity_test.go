@@ -459,7 +459,7 @@ func batch39LegacyWebCompat(rawJSON, origURL string) (*DeclarativeFormattedDoc, 
 }
 
 func batch39LegacyIcims(rawHTML, origURL string) (*DeclarativeFormattedDoc, bool) {
-	res := parseIcimsPortalHTMLDeclHTML(rawHTML, origURL, func(frag, base string) (string, []string) {
+	res := frozenBatch40ParseIcimsPortalHTML(rawHTML, origURL, func(frag, base string) (string, []string) {
 		doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 			BaseURL:         base,
 			OnlyMainContent: false,

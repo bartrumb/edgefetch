@@ -1686,6 +1686,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			}
 		}
 	}
+	sharedSpecChecked := false
 	for i, hr := range m.HTMLRoutes {
 		if hr.ID != "" && !isValidAdapterIDGo(hr.ID) {
 			return fmt.Errorf("manifest %q htmlRoute %d has invalid id %q", m.ID, i, hr.ID)
@@ -1708,17 +1709,20 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 				if hr.DSLV2 == nil {
 					return fmt.Errorf("manifest %q htmlRoute %d mode \"dsl_v2\" requires dslV2", m.ID, i)
 				}
-				if spec, err := hr.DSLV2.Get(); err != nil {
-					return err
-				} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *spec, 0); err != nil {
-					return err
+				inherited := sharedRouteSpec && hr.DSLV2 == m.DSLV2
+				if !(inherited && sharedSpecChecked) {
+					sharedSpecChecked = sharedSpecChecked || inherited
+					if spec, err := hr.DSLV2.Get(); err != nil {
+						return err
+					} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *spec, 0); err != nil {
+						return err
+					}
 				}
 			} else if hr.DSLV2 != nil {
 				return fmt.Errorf("manifest %q htmlRoute %d sets dslV2 without mode: \"dsl_v2\"", m.ID, i)
 			}
 		}
 	}
-	sharedSpecChecked := false
 	for i, r := range m.Routes {
 		hasExtract := !isZeroDeclarativeExtractSpec(r.Extract)
 		hasDSLV2 := r.DSLV2 != nil

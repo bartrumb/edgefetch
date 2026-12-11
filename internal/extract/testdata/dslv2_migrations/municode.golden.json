@@ -126,6 +126,32 @@
     }
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Chapter 20 - Traffic and Vehicles",
+      "description": "Tallahassee municipal traffic and micromobility ordinances.",
+      "markdown": "# Chapter 20 - Traffic and Vehicles\n\n## Sec. 20-45. Bicycle lane right-of-way.\n\nDrivers shall yield the right-of-way to cyclists operating within a marked bicycle lane.\n\n## Code Sections\n\n| Section | Excerpt |\n| --- | --- |\n| Sec. 20-45. Bicycle lane right-of-way. | Sec. 20-45. Bicycle lane right-of-way. Drivers shall yield the right-of-way to cyclists operating within a marked bicycle lane. |",
+      "records": [
+        {
+          "excerpt": "Sec. 20-45. Bicycle lane right-of-way. Drivers shall yield the right-of-way to cyclists operating within a marked bicycle lane.",
+          "heading": "Sec. 20-45. Bicycle lane right-of-way.",
+          "source": "municode",
+          "url": "https://library.municode.com/fl/tallahassee/codes/code_of_ordinances?nodeId=PTIICOOR_CH20TRVE"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "node-children.json",
     "case": "positive",
     "ok": true,

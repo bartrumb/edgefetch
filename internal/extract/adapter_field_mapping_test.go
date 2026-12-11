@@ -241,12 +241,12 @@ func TestFederalRegisterURLDateMismatchWarning(t *testing.T) {
 
 func TestIcimsGenericHeadingAndCompanyFallback(t *testing.T) {
 	for _, generic := range []string{"Job Details", "Careers", "Search Jobs", " careers home ", "Job Search Results", "Jobs:"} {
-		if !isIcimsGenericHeadingDeclHTML(generic) {
+		if !frozenB40IsIcimsGenericHeading(generic) {
 			t.Errorf("expected %q to be treated as a generic iCIMS heading", generic)
 		}
 	}
 	for _, specific := range []string{"Senior FPGA Engineer", "Acme Corp", "Careers at Acme", "Job Details Analyst"} {
-		if isIcimsGenericHeadingDeclHTML(specific) {
+		if frozenB40IsIcimsGenericHeading(specific) {
 			t.Errorf("expected %q NOT to be treated as a generic iCIMS heading", specific)
 		}
 	}

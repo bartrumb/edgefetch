@@ -287,7 +287,14 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 	if capItems <= 0 || capItems > MaxSelectAllItems {
 		capItems = MaxSelectAllItems
 	}
-	nodes := doc.selectNodes(spec.CSS, capItems)
+	scopeNode := &doc.htmlNode
+	if spec.WithinCSS != nil && *spec.WithinCSS != "" {
+		scopeNode = doc.first(*spec.WithinCSS)
+		if scopeNode == nil {
+			return []any{}
+		}
+	}
+	nodes := scopeNode.selectNodesExcluding(spec.CSS, spec.ExcludeCSS, capItems)
 	if len(nodes) == 0 {
 		return []any{}
 	}
@@ -3108,6 +3115,10 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 }
 
 func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
+	return n.selectNodesExcluding(selector, nil, limit)
+}
+
+func (n *htmlNode) selectNodesExcluding(selector string, exclude []string, limit int) []*htmlNode {
 	if n == nil || n.node == nil || limit <= 0 || n.budget == nil || n.budget.remaining <= 0 {
 		return nil
 	}
@@ -3118,6 +3129,17 @@ func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
 	chains, ok := parseSelectorDOM(selector)
 	if !ok {
 		return nil
+	}
+	var skip map[*domNodeDOM]bool
+	if len(exclude) > 0 {
+		skip = make(map[*domNodeDOM]bool)
+		for _, ex := range exclude {
+			for _, hit := range n.selectNodes(ex, maxSelectLimitDOM) {
+				if hit.node != n.node {
+					skip[hit.node] = true
+				}
+			}
+		}
 	}
 	memosByChain := make([]chainMemoDOM, len(chains))
 	for g, c := range chains {
@@ -3131,6 +3153,9 @@ func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
 	}
 	results := make([]*htmlNode, 0, 8)
 	walkSubtreeElementsDOM(n.node, n.budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if skip[el] {
+			return walkSkipDOM
+		}
 		for g, steps := range chains {
 			if matchesChainAtStepDOM(el, steps, len(steps)-1, n.node, &memosByChain[g]) {
 				results = append(results, &htmlNode{tag: el.name, node: el, budget: n.budget})

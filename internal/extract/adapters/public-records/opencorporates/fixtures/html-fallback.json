@@ -1,0 +1,20 @@
+{
+  "adapterId": "opencorporates",
+  "mode": "html",
+  "inputUrl": "https://opencorporates.com/companies/us_de/4745219",
+  "mockPayload": "<!doctype html><html><head><title>ACME INFRASTRUCTURE INC. :: Delaware (US) :: OpenCorporates</title></head><body><h1>ACME INFRASTRUCTURE INC.</h1><dl class=\"attributes\"><dt>Company Number</dt><dd>4745219</dd><dt>Status</dt><dd>Active</dd><dt>Incorporation Date</dt><dd>2019-10-22</dd><dt>Company Type</dt><dd>Corporation</dd><dt>Jurisdiction</dt><dd>Delaware (US)</dd><dt>Registered Address</dt><dd>1209 Orange Street, Wilmington, DE 19801</dd><dt>Agent Name</dt><dd>Please log in to see this data</dd></dl></body></html>",
+  "expectTitleIncludes": "ACME INFRASTRUCTURE INC.",
+  "expectMarkdownIncludes": [
+    "4745219",
+    "Active",
+    "2019-10-22",
+    "Delaware (US)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

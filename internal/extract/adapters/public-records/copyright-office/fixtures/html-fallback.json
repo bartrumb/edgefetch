@@ -1,0 +1,26 @@
+{
+  "adapterId": "copyright-office",
+  "mode": "html",
+  "inputUrl": "https://publicrecords.copyright.gov/detailed-record/voyager_31245678",
+  "mockPayload": "<!doctype html><html><head><title>TX0009123456 - Distributed Ledger Handbook</title><meta property=\"og:description\" content=\"Official U.S. Copyright Public Records catalog entry.\"></head><body><main><h1>TX0009123456 - Distributed Ledger Handbook</h1><dl><dt>Registration Number:</dt><dd>TX0009123456</dd><dt>Type of Work:</dt><dd>Text</dd></dl><p>Registered literary work covering consensus protocols and fault-tolerant replication.</p></main></body></html>",
+  "expectTitleIncludes": "TX0009123456",
+  "expectMarkdownIncludes": [
+    "TX0009123456",
+    "Text",
+    "Registered literary work"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-cprs-shell",
+      "status": 200,
+      "payload": "<html><head><title>Copyright Public Records System</title></head><body><p>Loading application shell...</p></body></html>"
+    }
+  ]
+}

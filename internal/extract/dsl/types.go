@@ -324,6 +324,10 @@ type HTMLSelectAllSpec struct {
 	// strings) instead of dropping it, so `lenOf` counts every match and an element's existence can be tested
 	// apart from its content.
 	KeepEmpty bool `json:"keepEmpty,omitempty"`
+	// ExcludeCSS skips matched elements and their subtrees before scanning or counting MaxItems.
+	ExcludeCSS []string `json:"excludeCss,omitempty"`
+	// WithinCSS scopes selection to the first element matching WithinCSS (`doc.first(*WithinCSS)`).
+	WithinCSS *string `json:"withinCss,omitempty"`
 }
 
 // HTMLFieldReadSpec reads a child field from a matched DOM node (or document root).
@@ -481,6 +485,8 @@ type GuardSpec struct {
 	// PRIMITIVES-RFC P11: the same 64 KiB ASCII-lowercase probe, rejecting when any needle appears (e.g. an HTML
 	// shell or WAF page served where a plain-text file is expected).
 	RejectAnyProbe []string `json:"rejectAnyProbe,omitempty"`
+	// RejectWAFProbe rejects common Cloudflare / Akamai / Incapsula bot-challenge and site-maintenance 64 KiB probes.
+	RejectWAFProbe bool `json:"rejectWafProbe,omitempty"`
 
 	// Negative HTML shell guard (`#3`: 404/403/410/429/5xx/WAF/maintenance/login/empty-CSR + adapter-scoped genericTitles).
 	RejectNegativeShell     bool     `json:"rejectNegativeShell,omitempty"`

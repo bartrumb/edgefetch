@@ -1,0 +1,18 @@
+{
+  "adapterId": "uspto-patentsview",
+  "mode": "html",
+  "inputUrl": "https://patentsview.org/apis/purpose",
+  "mockPayload": "<!doctype html><html><head><title>PatentsView Data Overview</title><meta name=\"description\" content=\"Open patent innovation dataset and longitudinal inventor disambiguation.\"><script type=\"application/ld+json\">{\"@type\":\"Dataset\",\"name\":\"PatentsView Longitudinal Patent Dataset\",\"author\":[\"USPTO Office of the Chief Economist\"],\"datePublished\":\"2026-06-15\"}</script></head><body><main><h1>PatentsView Data Overview</h1><dl><dt>Coverage:</dt><dd>1976 to Present</dd><dt>Update Frequency:</dt><dd>Quarterly</dd></dl><p>PatentsView links granted U.S. patents, pre-grant publications, inventors, assignees, and locations.</p></main></body></html>",
+  "expectTitleIncludes": "PatentsView Longitudinal Patent Dataset",
+  "expectMarkdownIncludes": [
+    "1976 to Present",
+    "PatentsView links granted U.S. patents"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

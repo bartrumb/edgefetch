@@ -54,7 +54,7 @@ var DateLayoutTable = []DateLayout{
 	{Name: "mdy", GoLayouts: []string{"1/2/2006"}},
 	{Name: "mdyTime", GoLayouts: []string{"1/2/2006 15:04", "1/2/2006 15:04:05"}},
 	{Name: "yyyymmdd", GoLayouts: []string{"20060102"}},
-	{Name: "humanDate", GoLayouts: []string{"Jan 2, 2006", "January 2, 2006"}},
+	{Name: "humanDate", GoLayouts: []string{"Jan 2, 2006", "Jan. 2, 2006", "January 2, 2006"}},
 	{Name: "dayMonthYear", GoLayouts: []string{"2 Jan 2006", "2 January 2006"}},
 }
 

@@ -11,7 +11,6 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - https://healthdata.gov/api/views/j8mb-icvb.json
   - https://data.cdc.gov/api/views/9bhg-hcku.json
   - https://wonder.cdc.gov/ucd-icd10.html
 dsl: 2

@@ -17,7 +17,6 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk
   - https://sfbay.craigslist.org/search/bik
   - https://offerup.com/c/bikes-and-cycling
   - https://www.facebook.com/marketplace/sanfrancisco/bicycles

@@ -2215,6 +2215,12 @@ Batch 40 transitions the migration into the `htmlRoutes` cohort (`22` `htmlMode`
 - **`guard.rejectWafProbe: true`, `op: "rejectNegativeTitle"` & `op: "cleanCompositeTitle"` (`internal/extract/dsl/batch40_primitives.go`):** `rejectWafProbe` checks the 18-needle Cloudflare/Akamai/Incapsula/maintenance 64 KiB lowercased probe in O(n); `rejectNegativeTitle` blanks titles matching standard HTTP error, challenge, maintenance, error-separator, or optional `values` (`<= 32` entries of `<= 128` B) generic titles; `cleanCompositeTitle` splits composite page titles (` : `, ` | `, ` - `/` – `/` — `), drops bare generic shell words + optional `values`, and rejoins surviving segments with `" — "` (`maxChars` default `256`).
 - **`source.html.selectAll.<name>.excludeCss` & `withinCss`, `source.html.jsonLd.<name>.types: ["*"]` & dotted `humanDate`:** `withinCss` (`1..256` B CSS selector) scopes `selectAll` to the first matching container element; `excludeCss` (`1..16` CSS selectors of `1..256` B) prunes site-chrome subtrees during `selectAll` before `maxItems` counting; `types: ["*"]` matches every visited JSON-LD object node; and `DateLayoutTable.humanDate` accepts `"Jan. 2, 2006"`.
 
+### Batch 41: `source.html.tables.<name>.allTables` & `slidingPairs` for multi-table and spacer-cell KV HTML pages
+
+Batch 41 migrates `23` `htmlMode` entry points retiring `4` entire Wave 2C / Wave 2D Go extractor files (`wave2c_health_transport.go`, `wave2c_science.go`, `wave2d_media_video.go`, `wave2d_local.go`):
+
+- **`source.html.tables.<name>.allTables` & `slidingPairs` (`internal/extract/dsl/batch41_primitives.go`, `readers_html.go`):** `allTables: true` walks up to `100` matching `<table>` elements in document order up to `maxRows` total rows instead of stopping at `doc.first(css)`; `slidingPairs: true` (restricted to `mode: "kv"`) advances `c++` across row cells instead of `c += 2`, matching key-value pairs separated or preceded by empty spacer cells (`fmcsa-safer`, `county-assessor`, and multi-table government portals). Also supported identically on `source.json.htmlFragments[].tables.<name>`.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

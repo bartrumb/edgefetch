@@ -1,0 +1,30 @@
+{
+  "adapterId": "auto-dealer-inventory",
+  "mode": "html",
+  "inputUrl": "https://www.johneaglehonda.com/used-inventory/page-2.htm",
+  "mockPayload": "<!doctype html><html><head><title>Certified Pre-Owned Inventory | John Eagle Honda</title><script>window.DDC = { siteId: 'jeh' };</script></head><body><h1>Certified Pre-Owned Vehicles</h1><div class=\"vehicle-card\" data-vin=\"1HGCV1F34NA011223\" data-year=\"2022\" data-make=\"Honda\" data-model=\"Accord\" data-price=\"25490\"><h2 class=\"vehicle-card-title\">2022 Honda Accord Sport</h2><span class=\"vehicle-price\">$25,490</span><a href=\"/used/Honda/2022-Honda-Accord-11223.htm\">View Details</a></div><div class=\"vehicle-card\" data-vin=\"5J6RW2H80NA099887\" data-year=\"2023\" data-make=\"Honda\" data-model=\"CR-V\" data-price=\"29850\"><h2 class=\"vehicle-card-title\">2023 Honda CR-V EX-L</h2><span class=\"vehicle-price\">$29,850</span><a href=\"/used/Honda/2023-Honda-CRV-99887.htm\">View Details</a></div></body></html>",
+  "expectTitleIncludes": "Certified Pre-Owned Inventory",
+  "expectMarkdownIncludes": [
+    "Dealer.com Inventory",
+    "1HGCV1F34NA011223",
+    "$25490",
+    "5J6RW2H80NA099887"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

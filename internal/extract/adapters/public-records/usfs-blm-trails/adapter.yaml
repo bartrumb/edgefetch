@@ -3,88 +3,424 @@
 id: usfs-blm-trails
 name: USFS & BLM Trails ArcGIS Services
 category: public-records
-description: "US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/FeatureServer layer metadata and /query feature adapter, scoped off *.arcgis.com."
+description: US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/FeatureServer layer metadata and /query feature adapter, scoped off *.arcgis.com.
 domains:
   - apps.fs.usda.gov
   - gis.blm.gov
 auth_mode: pub
 exampleUrls:
-  - "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=1&f=json"
-  - "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json"
-  - "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer?f=json"
-
-# Was legacy/usfs_blm_trails_json across both twin routes (DSL v2 batch 31 — adapter is now 100% pure-data).
+  - https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=1&f=json
+  - https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json
+  - https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer?f=json
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      ln1:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      ln2:
+        paths:
+          - mapName
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      ln3:
+        paths:
+          - serviceDescription
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      layerName:
+        coalesceVars:
+          - ln1
+          - ln2
+          - ln3
+      svcDef:
+        literal: USFS / BLM ArcGIS Service
+      docTitle:
+        coalesceVars:
+          - layerName
+          - svcDef
+      geomType:
+        paths:
+          - geometryType
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      geomCode:
+        template: "`{geomType}`"
+        safeMarkdownTpl: true
+        whenVars:
+          - geomType
+        markdownFormatted: true
+      copyTxt:
+        paths:
+          - copyrightText
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      maxRec:
+        paths:
+          - maxRecordCount
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 16
     guard:
       rejectWhen:
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: WebServiceError
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: WebServiceError
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+    emit:
+      titleTemplate: "{docTitle}"
+      bullets:
+        - label: Geometry Type
+          template: "{geomCode}"
+          whenVar: geomCode
+        - label: Attribution
+          template: "{copyTxt}"
+          whenVar: copyTxt
+        - label: Max Record Count
+          template: "{maxRec}"
+          whenVar: maxRec
+      pagination:
+        totalVar: rawLen
+        returnedVar: retCount
+        cursorMode: offset
   variants:
-    # 1. ArcGIS `/query` feature results (`features` array — blocks fallthrough even when empty!)
     - when:
-        condition: { field: features, fieldTypes: [ array ], op: lenGte, num: 0 }
+        condition:
+          field: features
+          fieldTypes:
+            - array
+          op: lenGte
+          num: 0
       extract:
         collections:
-          objs: { arrayPath: features }
+          objs:
+            arrayPath: features
           validFeats:
             arrayPath: features
             filter:
               all:
-                - { field: attributes, fieldTypes: [ object ], op: lenGte, num: 1 }
+                - field: attributes
+                  fieldTypes:
+                    - object
+                  op: lenGte
+                  num: 1
                 - any:
-                    - { field: attributes.trail_name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.TRAIL_NAME, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.RecAreaName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.ROUTE_NAME, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.NAME, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.trail_no, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.TRAIL_NO, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.RecAreaID, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.ROUTE_ID, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                    - { field: attributes.OBJECTID, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                    - field: attributes.trail_name
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.TRAIL_NAME
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.RecAreaName
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.ROUTE_NAME
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.NAME
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.name
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.trail_no
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.TRAIL_NO
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.RecAreaID
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.ROUTE_ID
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
+                    - field: attributes.OBJECTID
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: \S
             limit: 2
         vars:
-          rawLen: { lenOf: features, pathTypes: [ array ] }
-          validCnt: { lenOf: validFeats, pathTypes: [ array ] }
-          isOne: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
-          sn1: { paths: [ validFeats.0.attributes.trail_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isOne, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn2: { paths: [ validFeats.0.attributes.TRAIL_NAME ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isOne, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn3: { paths: [ validFeats.0.attributes.RecAreaName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isOne, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn4: { paths: [ validFeats.0.attributes.ROUTE_NAME ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isOne, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn5: { paths: [ validFeats.0.attributes.NAME ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isOne, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          sn6: { paths: [ validFeats.0.attributes.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isOne, op: exists } }, { op: plainField, maxChars: 200 } ] }
-          singleName: { coalesceVars: [ sn1, sn2, sn3, sn4, sn5, sn6 ] }
+          rawLen:
+            lenOf: features
+            pathTypes:
+              - array
+          validCnt:
+            lenOf: validFeats
+            pathTypes:
+              - array
+          isOne:
+            template: "1"
+            whenVars:
+              - validCnt
+            steps:
+              - op: when
+                when:
+                  var: validCnt
+                  op: equals
+                  value: "1"
+          sn1:
+            paths:
+              - validFeats.0.attributes.trail_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isOne
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn2:
+            paths:
+              - validFeats.0.attributes.TRAIL_NAME
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isOne
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn3:
+            paths:
+              - validFeats.0.attributes.RecAreaName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isOne
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn4:
+            paths:
+              - validFeats.0.attributes.ROUTE_NAME
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isOne
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn5:
+            paths:
+              - validFeats.0.attributes.NAME
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isOne
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          sn6:
+            paths:
+              - validFeats.0.attributes.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isOne
+                  op: exists
+              - op: plainField
+                maxChars: 200
+          singleName:
+            coalesceVars:
+              - sn1
+              - sn2
+              - sn3
+              - sn4
+              - sn5
+              - sn6
         guard:
           requireWhen:
-            - { field: features, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - field: features
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
         emit:
           titleTemplate: "{singleName}"
           titleWhenVar: singleName
-          titleFallbackTemplate: "USFS / BLM Trails & Recreation Features"
+          titleFallbackTemplate: USFS / BLM Trails & Recreation Features
           bullets:
-            - { label: Returned, template: "{_returned} of {_total} features" }
+            - label: Returned
+              template: "{_returned} of {_total} features"
           sections:
             - heading: Features
               arrayPath: objs
@@ -93,49 +429,351 @@ dslV2:
               requireItemVar: rowOk
               failIfEmptyRows: true
               itemVars:
-                hasAttrs: { lenOf: attributes, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-                n1: { paths: [ attributes.trail_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n2: { paths: [ attributes.TRAIL_NAME ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n3: { paths: [ attributes.RecAreaName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n4: { paths: [ attributes.ROUTE_NAME ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n5: { paths: [ attributes.NAME ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                n6: { paths: [ attributes.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                name: { coalesceVars: [ n1, n2, n3, n4, n5, n6 ] }
-                c1: { paths: [ attributes.trail_no ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                c2: { paths: [ attributes.TRAIL_NO ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                c3: { paths: [ attributes.RecAreaID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                c4: { paths: [ attributes.ROUTE_ID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                c5: { paths: [ attributes.OBJECTID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                code: { coalesceVars: [ c1, c2, c3, c4, c5 ] }
-                hasKey: { coalesceVars: [ name, code ] }
-                rowOk: { template: "1", whenVars: [ hasAttrs, hasKey ] }
-                k1: { paths: [ attributes.trail_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                k2: { paths: [ attributes.PLAN_ROUTE_DSGNTN ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                k3: { paths: [ attributes.ActivityNames ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                k4: { paths: [ attributes.trail_class ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                kind: { coalesceVars: [ k1, k2, k3, k4 ] }
-                a1: { paths: [ attributes.admin_org ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                a2: { paths: [ attributes.managing_org ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                a3: { paths: [ attributes.State ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                a4: { paths: [ attributes.ADMIN_ST ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                admin: { coalesceVars: [ a1, a2, a3, a4 ] }
-                s1: { paths: [ attributes.trail_surface ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                s2: { paths: [ attributes.StayLimit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                surface: { coalesceVars: [ s1, s2 ] }
-                lenPlain: { paths: [ attributes.segment_length ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                lenNum: { coalesceVars: [ lenPlain ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gte, num: 0 } } ] }
-                surfOrLen: { coalesceVars: [ surface, lenPlain ] }
-                gLat: { paths: [ geometry.y ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
-                gLon: { paths: [ geometry.x ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
-                hasGeom: { template: "1", whenVars: [ gLat, gLon ] }
-                latRec: { template: "{gLat}", whenVars: [ hasGeom ] }
-                lonRec: { template: "{gLon}", whenVars: [ hasGeom ] }
+                hasAttrs:
+                  lenOf: attributes
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                n1:
+                  paths:
+                    - attributes.trail_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n2:
+                  paths:
+                    - attributes.TRAIL_NAME
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n3:
+                  paths:
+                    - attributes.RecAreaName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n4:
+                  paths:
+                    - attributes.ROUTE_NAME
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n5:
+                  paths:
+                    - attributes.NAME
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                n6:
+                  paths:
+                    - attributes.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                name:
+                  coalesceVars:
+                    - n1
+                    - n2
+                    - n3
+                    - n4
+                    - n5
+                    - n6
+                c1:
+                  paths:
+                    - attributes.trail_no
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                c2:
+                  paths:
+                    - attributes.TRAIL_NO
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                c3:
+                  paths:
+                    - attributes.RecAreaID
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                c4:
+                  paths:
+                    - attributes.ROUTE_ID
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                c5:
+                  paths:
+                    - attributes.OBJECTID
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                code:
+                  coalesceVars:
+                    - c1
+                    - c2
+                    - c3
+                    - c4
+                    - c5
+                hasKey:
+                  coalesceVars:
+                    - name
+                    - code
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - hasAttrs
+                    - hasKey
+                k1:
+                  paths:
+                    - attributes.trail_type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                k2:
+                  paths:
+                    - attributes.PLAN_ROUTE_DSGNTN
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                k3:
+                  paths:
+                    - attributes.ActivityNames
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                k4:
+                  paths:
+                    - attributes.trail_class
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                kind:
+                  coalesceVars:
+                    - k1
+                    - k2
+                    - k3
+                    - k4
+                a1:
+                  paths:
+                    - attributes.admin_org
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                a2:
+                  paths:
+                    - attributes.managing_org
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                a3:
+                  paths:
+                    - attributes.State
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                a4:
+                  paths:
+                    - attributes.ADMIN_ST
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                admin:
+                  coalesceVars:
+                    - a1
+                    - a2
+                    - a3
+                    - a4
+                s1:
+                  paths:
+                    - attributes.trail_surface
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                s2:
+                  paths:
+                    - attributes.StayLimit
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                surface:
+                  coalesceVars:
+                    - s1
+                    - s2
+                lenPlain:
+                  paths:
+                    - attributes.segment_length
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                lenNum:
+                  coalesceVars:
+                    - lenPlain
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                surfOrLen:
+                  coalesceVars:
+                    - surface
+                    - lenPlain
+                gLat:
+                  paths:
+                    - geometry.y
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -90
+                          - op: lte
+                            num: 90
+                gLon:
+                  paths:
+                    - geometry.x
+                  pathTypes:
+                    - number
+                    - string
+                  steps:
+                    - op: trim
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        all:
+                          - op: gte
+                            num: -180
+                          - op: lte
+                            num: 180
+                hasGeom:
+                  template: "1"
+                  whenVars:
+                    - gLat
+                    - gLon
+                latRec:
+                  template: "{gLat}"
+                  whenVars:
+                    - hasGeom
+                lonRec:
+                  template: "{gLon}"
+                  whenVars:
+                    - hasGeom
               columns:
-                - { header: ID, template: "{code}" }
-                - { header: Name, template: "{name}" }
-                - { header: "Type / Activities", template: "{kind}" }
-                - { header: "Admin / State", template: "{admin}" }
-                - { header: "Surface / Length", template: "{surfOrLen}" }
+                - header: ID
+                  template: "{code}"
+                - header: Name
+                  template: "{name}"
+                - header: Type / Activities
+                  template: "{kind}"
+                - header: Admin / State
+                  template: "{admin}"
+                - header: Surface / Length
+                  template: "{surfOrLen}"
               recordFields:
                 source: usfs-blm-trails
                 kind: feature
@@ -148,58 +786,94 @@ dslV2:
                 lat: "{latRec}"
                 lon: "{lonRec}"
               recordTypes:
-                lengthMiles: { type: number, omitEmpty: true }
-                lat: { type: number, omitEmpty: true }
-                lon: { type: number, omitEmpty: true }
+                lengthMiles:
+                  type: number
+                  omitEmpty: true
+                lat:
+                  type: number
+                  omitEmpty: true
+                lon:
+                  type: number
+                  omitEmpty: true
           pagination:
             totalVar: rawLen
             cursorMode: offset
-
-    # 2. ArcGIS Layer / MapServer / FeatureServer metadata
+        source:
+          kind: json
     - when:
-        condition: { field: features, fieldTypes: [ array ], not: true, op: lenGte, num: 0 }
+        condition:
+          field: features
+          fieldTypes:
+            - array
+          not: true
+          op: lenGte
+          num: 0
       extract:
         defaults:
-          vars:
-            ln1: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            ln2: { paths: [ mapName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            ln3: { paths: [ serviceDescription ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            layerName: { coalesceVars: [ ln1, ln2, ln3 ] }
-            svcDef: { literal: "USFS / BLM ArcGIS Service" }
-            docTitle: { coalesceVars: [ layerName, svcDef ] }
-            geomType: { paths: [ geometryType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            geomCode: { template: "`{geomType}`", safeMarkdownTpl: true, whenVars: [ geomType ], markdownFormatted: true }
-            copyTxt: { paths: [ copyrightText ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            maxRec: { paths: [ maxRecordCount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
           emit:
-            titleTemplate: "{docTitle}"
-            bullets:
-              - { label: Geometry Type, template: "{geomCode}", whenVar: geomCode }
-              - { label: Attribution, template: "{copyTxt}", whenVar: copyTxt }
-              - { label: Max Record Count, template: "{maxRec}", whenVar: maxRec }
+            recordFields:
+              source: usfs-blm-trails
+              kind: service
+              name: "{docTitle}"
         variants:
-          # 2a. `fields` array non-empty
           - when:
-              condition: { field: fields, fieldTypes: [ array ], op: lenGte, num: 1 }
+              condition:
+                field: fields
+                fieldTypes:
+                  - array
+                op: lenGte
+                num: 1
             extract:
               collections:
-                objs: { arrayPath: fields }
+                objs:
+                  arrayPath: fields
               vars:
-                rawLen: { lenOf: fields, pathTypes: [ array ] }
+                rawLen:
+                  lenOf: fields
+                  pathTypes:
+                    - array
                 onesCsv:
-                  paths: [ fields ]
+                  paths:
+                    - fields
                   limit: 25
                   join: ","
                   eachVars:
-                    fn: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                    fn:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 80
                   each:
                     template: "1"
-                    whenVars: [ fn ]
-                onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
-                validLen: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
+                    whenVars:
+                      - fn
+                onesJson:
+                  template: "[{onesCsv}]"
+                  whenVars:
+                    - onesCsv
+                validLen:
+                  coalesceVars:
+                    - onesJson
+                  steps:
+                    - op: parseJson
+                    - op: count
+                  default: "0"
                 retCount:
-                  coalesceVars: [ validLen ]
-                  steps: [ { op: math, fn: max, args: [ ".", "1" ] }, { op: toInt, mode: truncate } ]
+                  coalesceVars:
+                    - validLen
+                  steps:
+                    - op: math
+                      fn: max
+                      args:
+                        - .
+                        - "1"
+                    - op: toInt
+                      mode: truncate
               emit:
                 sections:
                   - heading: Layer Fields
@@ -209,54 +883,124 @@ dslV2:
                     requireItemVar: fn
                     keepEmptyRecordFields: true
                     itemVars:
-                      fn: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-                      fnCode: { template: "`{fn}`", safeMarkdownTpl: true, whenVars: [ fn ], markdownFormatted: true }
-                      fa: { paths: [ alias ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                      ft: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: trimPrefix, prefix: esriFieldType } ] }
+                      fn:
+                        paths:
+                          - name
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 80
+                      fnCode:
+                        template: "`{fn}`"
+                        safeMarkdownTpl: true
+                        whenVars:
+                          - fn
+                        markdownFormatted: true
+                      fa:
+                        paths:
+                          - alias
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 120
+                      ft:
+                        paths:
+                          - type
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 64
+                          - op: trimPrefix
+                            prefix: esriFieldType
                     columns:
-                      - { header: Field, template: "{fnCode}" }
-                      - { header: Alias, template: "{fa}" }
-                      - { header: Type, template: "{ft}" }
+                      - header: Field
+                        template: "{fnCode}"
+                      - header: Alias
+                        template: "{fa}"
+                      - header: Type
+                        template: "{ft}"
                     recordFields:
                       source: usfs-blm-trails
                       kind: field
                       name: "{fn}"
                       alias: "{fa}"
                       type: "{ft}"
-                recordFields:
-                  source: usfs-blm-trails
-                  kind: service
-                  name: "{docTitle}"
-                pagination:
-                  totalVar: rawLen
-                  returnedVar: retCount
-                  cursorMode: offset
-
-          # 2b. `layers` array non-empty (and `fields` empty/missing)
+              source:
+                kind: json
           - when:
               condition:
                 all:
-                  - { field: fields, fieldTypes: [ array ], not: true, op: lenGte, num: 1 }
-                  - { field: layers, fieldTypes: [ array ], op: lenGte, num: 1 }
+                  - field: fields
+                    fieldTypes:
+                      - array
+                    not: true
+                    op: lenGte
+                    num: 1
+                  - field: layers
+                    fieldTypes:
+                      - array
+                    op: lenGte
+                    num: 1
             extract:
               collections:
-                objs: { arrayPath: layers }
+                objs:
+                  arrayPath: layers
               vars:
-                rawLen: { lenOf: layers, pathTypes: [ array ] }
+                rawLen:
+                  lenOf: layers
+                  pathTypes:
+                    - array
                 onesCsv:
-                  paths: [ layers ]
+                  paths:
+                    - layers
                   limit: 25
                   join: ","
                   eachVars:
-                    ln: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                    ln:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: plainField
+                          maxChars: 160
                   each:
                     template: "1"
-                    whenVars: [ ln ]
-                onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
-                validLen: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
+                    whenVars:
+                      - ln
+                onesJson:
+                  template: "[{onesCsv}]"
+                  whenVars:
+                    - onesCsv
+                validLen:
+                  coalesceVars:
+                    - onesJson
+                  steps:
+                    - op: parseJson
+                    - op: count
+                  default: "0"
                 retCount:
-                  coalesceVars: [ validLen ]
-                  steps: [ { op: math, fn: max, args: [ ".", "1" ] }, { op: toInt, mode: truncate } ]
+                  coalesceVars:
+                    - validLen
+                  steps:
+                    - op: math
+                      fn: max
+                      args:
+                        - .
+                        - "1"
+                    - op: toInt
+                      mode: truncate
               emit:
                 sections:
                   - heading: Sublayers
@@ -266,47 +1010,72 @@ dslV2:
                     requireItemVar: lname
                     keepEmptyRecordFields: true
                     itemVars:
-                      lid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
-                      zeroLit: { literal: "0" }
-                      lidCell: { coalesceVars: [ lid, zeroLit ] }
-                      lname: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                      lid:
+                        paths:
+                          - id
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 16
+                      zeroLit:
+                        literal: "0"
+                      lidCell:
+                        coalesceVars:
+                          - lid
+                          - zeroLit
+                      lname:
+                        paths:
+                          - name
+                        pathTypes:
+                          - string
+                          - number
+                          - bool
+                        steps:
+                          - op: plainField
+                            maxChars: 160
                     columns:
-                      - { header: ID, template: "{lidCell}" }
-                      - { header: Layer, template: "{lname}" }
+                      - header: ID
+                        template: "{lidCell}"
+                      - header: Layer
+                        template: "{lname}"
                     recordFields:
                       source: usfs-blm-trails
                       kind: layer
                       id: "{lid}"
                       name: "{lname}"
-                recordFields:
-                  source: usfs-blm-trails
-                  kind: service
-                  name: "{docTitle}"
-                pagination:
-                  totalVar: rawLen
-                  returnedVar: retCount
-                  cursorMode: offset
-
-          # 2c. Service metadata without fields[] or layers[]
+              source:
+                kind: json
           - when:
               condition:
                 all:
-                  - { field: fields, fieldTypes: [ array ], not: true, op: lenGte, num: 1 }
-                  - { field: layers, fieldTypes: [ array ], not: true, op: lenGte, num: 1 }
+                  - field: fields
+                    fieldTypes:
+                      - array
+                    not: true
+                    op: lenGte
+                    num: 1
+                  - field: layers
+                    fieldTypes:
+                      - array
+                    not: true
+                    op: lenGte
+                    num: 1
             extract:
               vars:
-                oneLit: { literal: "1" }
+                oneLit:
+                  literal: "1"
               guard:
-                requireVars: [ layerName ]
+                requireVars:
+                  - layerName
               emit:
-                recordFields:
-                  source: usfs-blm-trails
-                  kind: service
-                  name: "{docTitle}"
                 pagination:
                   totalVar: oneLit
                   returnedVar: oneLit
-
+              source:
+                kind: json
 routes:
   - match:
       anyOf:
@@ -323,14 +1092,13 @@ routes:
       setQueryParams:
         f: json
       defaultQueryParams:
-        where: "1=1"
+        where: 1=1
         outFields: "*"
         returnGeometry: "false"
         resultRecordCount: "25"
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       anyOf:
         - hosts:

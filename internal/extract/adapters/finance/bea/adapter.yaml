@@ -3,17 +3,16 @@
 id: bea
 name: Bureau of Economic Analysis (BEA)
 category: finance
-description: "U.S. Bureau of Economic Analysis apps.bea.gov JSON API adapter (NIPA/GDP/Regional/International) with bea.gov HTML fallback."
+description: U.S. Bureau of Economic Analysis apps.bea.gov JSON API adapter (NIPA/GDP/Regional/International) with bea.gov HTML fallback.
 domains:
   - bea.gov
   - www.bea.gov
   - apps.bea.gov
 auth_mode: key
 exampleUrls:
-  - "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON"
-  - "https://www.bea.gov/data/gdp/gross-domestic-product"
+  - https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON
+  - https://www.bea.gov/data/gdp/gross-domestic-product
 dsl: 2
-
 routes:
   - match:
       hosts:
@@ -33,33 +32,42 @@ routes:
       maxBytes: 4194304
       auth_mode: key
     dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy:
+            - BEAAPI.Error
+            - BEAAPI.Results.Error
+        emit:
+          pagination:
+            totalFromCollection: true
+            cursorMode: offset
       variants:
         - when:
             nonEmptyArray: BEAAPI.Results.Data
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - BEAAPI.Error
-                - BEAAPI.Results.Error
             source:
               kind: json
             vars:
               stat:
-                paths: [ BEAAPI.Results.Statistic ]
+                paths:
+                  - BEAAPI.Results.Statistic
                 sliceMax: 160
                 trim: true
               utcTime:
-                paths: [ BEAAPI.Results.UTCProductionTime ]
+                paths:
+                  - BEAAPI.Results.UTCProductionTime
                 sliceMax: 64
                 trim: true
               method:
-                queryParams: [ method, Method ]
+                queryParams:
+                  - method
+                  - Method
                 sliceMax: 160
             emit:
               titleTemplate: "BEA: {stat}"
               titleWhenVar: stat
-              titleFallbackTemplate: "BEA Economic Data"
+              titleFallbackTemplate: BEA Economic Data
               bullets:
                 - label: Method
                   template: "`{method}`"
@@ -77,27 +85,41 @@ routes:
                   requireItemVar: hasRow
                   itemVars:
                     series:
-                      paths: [ SeriesCode, TableName, GeoName ]
+                      paths:
+                        - SeriesCode
+                        - TableName
+                        - GeoName
                       sliceMax: 80
                       trim: true
                     lineDesc:
-                      paths: [ LineDescription, Description, GeoName ]
+                      paths:
+                        - LineDescription
+                        - Description
+                        - GeoName
                       sliceMax: 160
                       trim: true
                     period:
-                      paths: [ TimePeriod ]
+                      paths:
+                        - TimePeriod
                       sliceMax: 32
                       trim: true
                     val:
-                      paths: [ DataValue ]
+                      paths:
+                        - DataValue
                       sliceMax: 64
                       trim: true
                     unit:
-                      paths: [ CL_UNIT, UNIT_MULT, METRIC_NAME ]
+                      paths:
+                        - CL_UNIT
+                        - UNIT_MULT
+                        - METRIC_NAME
                       sliceMax: 48
                       trim: true
                     hasRow:
-                      coalesceVars: [ lineDesc, val, period ]
+                      coalesceVars:
+                        - lineDesc
+                        - val
+                        - period
                   columns:
                     - header: Series
                       template: "{series}"
@@ -116,22 +138,13 @@ routes:
                     timePeriod: "{period}"
                     dataValue: "{val}"
                     unit: "{unit}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: BEAAPI.Results.Dataset
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - BEAAPI.Error
-                - BEAAPI.Results.Error
             source:
               kind: json
             emit:
-              titleTemplate: "BEA Datasets"
+              titleTemplate: BEA Datasets
               sections:
                 - arrayPath: BEAAPI.Results.Dataset
                   limit: 25
@@ -140,15 +153,19 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     name:
-                      paths: [ DatasetName ]
+                      paths:
+                        - DatasetName
                       sliceMax: 80
                       trim: true
                     desc:
-                      paths: [ DatasetDescription ]
+                      paths:
+                        - DatasetDescription
                       sliceMax: 240
                       trim: true
                     hasRow:
-                      coalesceVars: [ name, desc ]
+                      coalesceVars:
+                        - name
+                        - desc
                   columns:
                     - header: Dataset
                       template: "{name}"
@@ -158,22 +175,13 @@ routes:
                     source: bea
                     datasetName: "{name}"
                     description: "{desc}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: BEAAPI.Results.Parameter
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - BEAAPI.Error
-                - BEAAPI.Results.Error
             source:
               kind: json
             emit:
-              titleTemplate: "BEA Parameters"
+              titleTemplate: BEA Parameters
               sections:
                 - arrayPath: BEAAPI.Results.Parameter
                   limit: 25
@@ -182,15 +190,19 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     k:
-                      paths: [ ParameterName ]
+                      paths:
+                        - ParameterName
                       sliceMax: 80
                       trim: true
                     d:
-                      paths: [ ParameterDescription ]
+                      paths:
+                        - ParameterDescription
                       sliceMax: 240
                       trim: true
                     hasRow:
-                      coalesceVars: [ k, d ]
+                      coalesceVars:
+                        - k
+                        - d
                   columns:
                     - header: Parameter
                       template: "{k}"
@@ -200,22 +212,13 @@ routes:
                     source: bea
                     key: "{k}"
                     description: "{d}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: BEAAPI.Results.ParamValue
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - BEAAPI.Error
-                - BEAAPI.Results.Error
             source:
               kind: json
             emit:
-              titleTemplate: "BEA Parameter Values"
+              titleTemplate: BEA Parameter Values
               sections:
                 - arrayPath: BEAAPI.Results.ParamValue
                   limit: 25
@@ -224,15 +227,19 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     k:
-                      paths: [ Key ]
+                      paths:
+                        - Key
                       sliceMax: 80
                       trim: true
                     d:
-                      paths: [ Desc ]
+                      paths:
+                        - Desc
                       sliceMax: 240
                       trim: true
                     hasRow:
-                      coalesceVars: [ k, d ]
+                      coalesceVars:
+                        - k
+                        - d
                   columns:
                     - header: Key
                       template: "{k}"
@@ -242,10 +249,6 @@ routes:
                     source: bea
                     key: "{k}"
                     description: "{d}"
-              pagination:
-                totalFromCollection: true
-                cursorMode: offset
-
 htmlRoutes:
   - id: bea
     match:
@@ -254,82 +257,314 @@ htmlRoutes:
         - www.bea.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/bea_html (the shared wave2c econ gov fallback, wave2cEconExtractGenericGovHTML): the first non-generic
-    # title of h1 > og:title > <title> > h2 > site/slug (a "Home | Site" title drops its generic segments; a negative,
-    # error-separator or missing-key title rejects), og:description > description, the first table (header row + up
-    # to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters (<main>/<article> first);
-    # one record and link for the page.
     dslV2:
       defaults:
-        source:
-          kind: html
-          html:
-            selectAll:
-              parasMain: { css: "main p, article p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              parasAll: { css: "p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } }
-              h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
-            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
         collections:
-          h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: '(?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$', not: true } ] }, limit: 1 }
-          paraMain: { arrayPath: parasMain, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          paraAll: { arrayPath: parasAll, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
-          # <main>/<article> paragraphs when any qualify, otherwise every <p> on the page.
-          paraRows: { arrayPaths: [ paraMain, paraAll ] }
+          h2Rows:
+            arrayPath: h2s
+            filter:
+              all:
+                - field: text
+                  op: matches
+                  value: (?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$
+                  not: true
+            limit: 1
+          paraMain:
+            arrayPath: parasMain
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
+          paraAll:
+            arrayPath: parasAll
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
+          paraRows:
+            arrayPaths:
+              - paraMain
+              - paraAll
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 256 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-          docTitle: { cssText: [ "title" ], sliceMax: 256 }
-          # The first of the page's first six h2s that is not blank or a bare generic word.
-          h2: { paths: [ "h2Rows.0.text" ], sliceMax: 256 }
-          siteName: { metaKeys: [ "og:site_name" ], sliceMax: 256 }
-          # The URL slug title: the last path segment that is not a generic word (api, search, v1, ...) and has 3+
-          # characters with a letter, its .html/.htm/.json/.xml extension dropped and "-" / "_" read as spaces.
-          hostName: { template: "{host}" }
-          slug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-          h1C: { template: "{h1}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          ogTitleC: { template: "{ogTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          docTitleC: { template: "{docTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          h2C: { template: "{h2}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          siteNameC: { template: "{siteName}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-          slugC: { template: "{slug}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+          h1:
+            cssText:
+              - h1
+            sliceMax: 256
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 256
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 256
+          h2:
+            paths:
+              - h2Rows.0.text
+            sliceMax: 256
+          siteName:
+            metaKeys:
+              - og:site_name
+            sliceMax: 256
+          hostName:
+            template: "{host}"
+          slug:
+            template: "{requestUrl}"
+            steps:
+              - op: urlSlugTitle
+          h1C:
+            template: "{h1}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          ogTitleC:
+            template: "{ogTitle}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          docTitleC:
+            template: "{docTitle}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          h2C:
+            template: "{h2}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          siteNameC:
+            template: "{siteName}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
+          slugC:
+            template: "{slug}"
+            steps:
+              - op: cleanCompositeTitle
+                values:
+                  - career
+                  - careers
+                  - job detail
+                  - job details
           siteSlug:
             template: "{siteNameC} — {slugC}"
-            whenVars: [ siteNameC, slugC ]
+            whenVars:
+              - siteNameC
+              - slugC
             sliceMax: 256
-            steps: [ { op: when, when: { var: siteNameC, op: equals, valueVar: slugC, ignoreCase: true, not: true }, else: "" } ]
-          # h1 > og:title > <title> > first h2 > "site — slug" > slug > og:site_name > host, each cleaned.
-          title: { coalesceVars: [ h1C, ogTitleC, docTitleC, h2C, siteSlug, slugC, siteNameC, hostName ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block, maintenance
-          # or missing-key page; a matching line blanks the check and guard.requireVars rejects.
-          titleChk:
-            template: "{title}\n{docTitle}"
             steps:
-              - { op: rejectNegativeTitle }
-              - { op: when, when: { op: matches, value: '(?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-          content: { coalesceVars: [ desc, paraCount, gridRows ] }
-          one: { literal: "1" }
-          # Legacy negative URL check: soft-404, maintenance, error and missing-key URLs never emit.
-          urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)', not: true }, else: "" } ] }
+              - op: when
+                when:
+                  var: siteNameC
+                  op: equals
+                  valueVar: slugC
+                  ignoreCase: true
+                  not: true
+                else: ""
+          title:
+            coalesceVars:
+              - h1C
+              - ogTitleC
+              - docTitleC
+              - h2C
+              - siteSlug
+              - slugC
+              - siteNameC
+              - hostName
+          titleChk:
+            template: |-
+              {title}
+              {docTitle}
+            steps:
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                  not: true
+                else: ""
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 1000
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          gridRows:
+            lenOf: grid
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^[01]$
+                to: ""
+          content:
+            coalesceVars:
+              - desc
+              - paraCount
+              - gridRows
+          one:
+            literal: "1"
+          urlChk:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                  not: true
+                else: ""
+        source:
+          html:
+            selectAll:
+              parasMain:
+                css: main p, article p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              parasAll:
+                css: p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+              h2s:
+                css: main h2, article h2, h2
+                maxItems: 6
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+            tables:
+              grid:
+                css: table
+                hasHeader: false
+                maxRows: 500
+                maxCols: 32
+          kind: html
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           introVar: desc
           sections:
-            - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: bea, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: grid
+              limit: 25
+              autoColumns:
+                from: headerRow
+                maxCols: 6
+                headerMaxChars: 80
+                cellMaxChars: 140
+                headerFallback: Col {n}
+                skipEmptyRows: true
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 900
+              itemBlockTemplate: "{para}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: bea
+            title: "{title}"
+            url: "{requestUrl}"
       variants:
-        # Legacy empty SPA / CSR shell check: an empty root mount without real body markers never emits.
-        - when: { probeContains: [ "<h1", "<article", "<table", "application/ld+json", "__next_data__", "__nuxt" ] }
+        - when:
+            probeContains:
+              - <h1
+              - <article
+              - <table
+              - application/ld+json
+              - __next_data__
+              - __nuxt
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
-        - { when: { probeContains: [ "<div id=\"root\"></div>", "<div id='root'></div>", "<div id=\"app\"></div>", "<div id='app'></div>", "<div id=\"__next\"></div>", "<div id=\"__nuxt\"></div>", "<app-root></app-root>" ] }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk
+            emit: {}
+        - when:
+            probeContains:
+              - <div id="root"></div>
+              - <div id='root'></div>
+              - <div id="app"></div>
+              - <div id='app'></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
+            guard:
+              never: true
+            emit: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - missing_key.html
+                - invalid api key
+              requireVars:
+                - title
+                - titleChk
+                - content
+                - urlChk
+            emit: {}

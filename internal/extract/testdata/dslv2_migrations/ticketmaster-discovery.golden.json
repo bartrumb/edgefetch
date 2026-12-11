@@ -107,6 +107,55 @@
     }
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Symphony Under the Stars",
+      "description": "Outdoor orchestral performance featuring Beethoven and Copland.",
+      "author": "LA Philharmonic Association",
+      "publishedTime": "2026-12-18T20:00:00Z",
+      "markdown": "# Symphony Under the Stars\n\n- **Type**: MusicEvent\n- **Start**: 2026-12-18T20:00:00Z\n- **End**: 2026-12-18T22:30:00Z\n- **Venue**: Hollywood Bowl\n- **Address**: 2301 N Highland Ave, Los Angeles, CA, US\n- **Organizer**: LA Philharmonic Association\n- **Price**: 45.00 USD\n- **Status**: EventScheduled\n\nOutdoor orchestral performance featuring Beethoven and Copland.",
+      "links": [
+        "https://www.ticketmaster.com/symphony-under-the-stars-tickets/artist/987654"
+      ],
+      "records": [
+        {
+          "address": "2301 N Highland Ave, Los Angeles, CA, US",
+          "currency": "USD",
+          "endDate": "2026-12-18T22:30:00Z",
+          "eventType": "MusicEvent",
+          "name": "Symphony Under the Stars",
+          "organizer": "LA Philharmonic Association",
+          "price": "45.00",
+          "source": "ticketmaster-discovery",
+          "startDate": "2026-12-18T20:00:00Z",
+          "status": "EventScheduled",
+          "url": "https://www.ticketmaster.com/symphony-under-the-stars-tickets/artist/987654",
+          "venue": "Hollywood Bowl"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "venues-list.json",
     "case": "positive",
     "ok": true,

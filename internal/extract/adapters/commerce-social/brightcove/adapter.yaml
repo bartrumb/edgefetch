@@ -3,17 +3,16 @@
 id: brightcove
 name: Brightcove Playback & Player
 category: commerce-social
-description: "Opt-in page-key adapter for Brightcove Playback API v1; defaults OFF and falls back cleanly to Brightcove player HTML extraction."
+description: Opt-in page-key adapter for Brightcove Playback API v1; defaults OFF and falls back cleanly to Brightcove player HTML extraction.
 domains:
   - edge.api.brightcove.com
   - players.brightcove.net
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
-  - "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001"
+  - https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001
+  - https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001
 dsl: 2
-
 routes:
   - match:
       hosts:
@@ -42,59 +41,131 @@ routes:
     dslV2:
       guard:
         rejectJsonError: true
-        requireVars: [ hasVideo ]
+        requireVars:
+          - hasVideo
       source:
         kind: json
       vars:
-        rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
-        vidId: { paths: [ id ], sliceMax: 48, trim: true }
-        hasVideo: { coalesceVars: [ rawTitle, vidId ] }
-        fallbackTitle: { template: "Brightcove Video {vidId}", whenVars: [ vidId ] }
-        title: { coalesceVars: [ rawTitle, fallbackTitle ] }
-        accId: { paths: [ account_id ], sliceMax: 32, trim: true }
-        desc: { paths: [ long_description, description ], sliceMax: 2000, trim: true }
-        descMeta: { paths: [ long_description, description ], sliceMax: 300, trim: true }
+        rawTitle:
+          paths:
+            - name
+          sliceMax: 280
+          trim: true
+        vidId:
+          paths:
+            - id
+          sliceMax: 48
+          trim: true
+        hasVideo:
+          coalesceVars:
+            - rawTitle
+            - vidId
+        fallbackTitle:
+          template: Brightcove Video {vidId}
+          whenVars:
+            - vidId
+        title:
+          coalesceVars:
+            - rawTitle
+            - fallbackTitle
+        accId:
+          paths:
+            - account_id
+          sliceMax: 32
+          trim: true
+        desc:
+          paths:
+            - long_description
+            - description
+          sliceMax: 2000
+          trim: true
+        descMeta:
+          paths:
+            - long_description
+            - description
+          sliceMax: 300
+          trim: true
         pubDate:
-          paths: [ published_at, created_at ]
+          paths:
+            - published_at
+            - created_at
           steps:
             - op: formatDate
-              date: { output: isoDateKeepTime }
+              date:
+                output: isoDateKeepTime
         durMs:
-          paths: [ duration ]
+          paths:
+            - duration
           steps:
             - op: when
-              when: { op: gt, num: 0 }
+              when:
+                op: gt
+                num: 0
               then: "{duration}"
               else: ""
             - op: formatDuration
-              duration: { inputUnit: ms, style: clock }
-            - { op: trimPrefix, prefix: "0" }
-        tags: { paths: [ tags ], join: ", ", limit: 12 }
-        posterUrl: { paths: [ poster ], requireHttps: true }
+              duration:
+                inputUnit: ms
+                style: clock
+            - op: trimPrefix
+              prefix: "0"
+        tags:
+          paths:
+            - tags
+          join: ", "
+          limit: 12
+        posterUrl:
+          paths:
+            - poster
+          requireHttps: true
       emit:
         titleTemplate: "{title}"
         descriptionVar: descMeta
         publishedTimeVar: pubDate
         bullets:
-          - { label: Video ID, template: "`{vidId}`", whenVar: vidId }
-          - { label: Account ID, template: "`{accId}`", whenVar: accId }
-          - { label: Duration, template: "{durMs}", whenVar: durMs }
-          - { label: Published, template: "{pubDate}", whenVar: pubDate }
-          - { label: Tags, template: "{tags}", whenVar: tags }
+          - label: Video ID
+            template: "`{vidId}`"
+            whenVar: vidId
+          - label: Account ID
+            template: "`{accId}`"
+            whenVar: accId
+          - label: Duration
+            template: "{durMs}"
+            whenVar: durMs
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Tags
+            template: "{tags}"
+            whenVar: tags
         bodyVar: desc
-        linksVars: [ posterUrl ]
+        linksVars:
+          - posterUrl
         sections:
           - heading: Streams
             arrayPath: sources
             limit: 25
             requireItemVar: srcUrl
-            collectLinkVars: [ posterUrl, srcUrl ]
+            collectLinkVars:
+              - posterUrl
+              - srcUrl
             itemVars:
-              srcUrl: { paths: [ src ], requireHttps: true }
-              ctype: { paths: [ type, container ], sliceMax: 80, trim: true, default: stream }
+              srcUrl:
+                paths:
+                  - src
+                requireHttps: true
+              ctype:
+                paths:
+                  - type
+                  - container
+                sliceMax: 80
+                trim: true
+                default: stream
             columns:
-              - { header: Type, template: "{ctype}" }
-              - { header: Source, template: "{srcUrl}" }
+              - header: Type
+                template: "{ctype}"
+              - header: Source
+                template: "{srcUrl}"
         recordFields:
           source: brightcove
           title: "{title}"
@@ -104,10 +175,697 @@ routes:
           publishedAt: "{pubDate}"
         pagination:
           defaultTotal: 1
-
 htmlRoutes:
   - id: brightcove
     match:
       exactSegments: false
-    uses: legacy/brightcove_html
-    justification: "Page-key Brightcove adapter lacking a recorded HTML fixture for standalone HTML migration."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          hasLt:
+            regexExtract:
+              source: raw
+              pattern: (<)
+          hasGt:
+            regexExtract:
+              source: raw
+              pattern: (>)
+          hasBrackets:
+            template: "1"
+            whenVars:
+              - hasLt
+              - hasGt
+          jsonStart:
+            regexExtract:
+              source: probe
+              pattern: ^[ \t\r\n]*([{\[])
+          notJsonStart:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: jsonStart
+                  op: truthy
+                  not: true
+                else: ""
+          shTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+          shH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 256
+          shTitleH1Ok:
+            template: |-
+              ok
+              {shTitle}
+              {shH1}
+            steps:
+              - op: rejectNegativeTitle
+          hasLdOrSsd:
+            regexExtract:
+              source: probe
+              pattern: (?i)(application/ld\+json|serialized-server-data)
+          bodyTxt:
+            cssText:
+              - body
+            steps:
+              - op: trim
+          body20:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 20
+                then: "1"
+                else: ""
+          body12:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 12
+                then: "1"
+                else: ""
+          body400:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 400
+                then: "1"
+                else: ""
+          hasSpaMark:
+            regexExtract:
+              source: probe
+              pattern: (?i)(id="root"|id="app"|id="__next"|enable javascript)
+          noSpaMark:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpaMark
+                  op: truthy
+                  not: true
+                else: ""
+          spaBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - noSpaMark
+              - body20
+          isGenDocTitle:
+            coalesceVars:
+              - shTitle
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$
+                then: "1"
+                else: ""
+          notGenDocTitle:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isGenDocTitle
+                  op: truthy
+                  not: true
+                else: ""
+          genBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - notGenDocTitle
+              - body12
+          isErrPath:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^https?://[^/?#]+(/[^?#]*)
+                group: 1
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^/(?:error|404|not-found)$
+                then: "1"
+                else: ""
+          notErrPath:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isErrPath
+                  op: truthy
+                  not: true
+                else: ""
+          errPathOk:
+            coalesceVars:
+              - notErrPath
+              - body400
+          mvShellOk:
+            template: "1"
+            whenVars:
+              - hasBrackets
+              - notJsonStart
+              - shTitleH1Ok
+              - spaBodyOk
+              - genBodyOk
+              - errPathOk
+          accountId:
+            cssAttr:
+              selector: video-js
+              attr: data-account
+            steps:
+              - op: plainField
+                maxChars: 32
+          vidAttr:
+            cssAttr:
+              selector: video-js
+              attr: data-video-id
+            steps:
+              - op: plainField
+                maxChars: 64
+          vidQp:
+            template: "{requestUrl}"
+            steps:
+              - op: urlQuery
+                mode: get
+                key: videoId
+              - op: plainField
+                maxChars: 64
+          videoId:
+            coalesceVars:
+              - vidAttr
+              - vidQp
+          one:
+            literal: "1"
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - just a moment...
+            - we're unable to allow access
+            - sign in to your wistia account
+            - geo.captcha-delivery.com
+            - datadome
+            - px-captcha
+            - <title>access restricted</title>
+            - <h1>access restricted</h1>
+        emit:
+          titleTemplate: "{title}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: brightcove
+            title: "{title}"
+            url: "{requestUrl}"
+            videoId: "{videoId}"
+            accountId: "{accountId}"
+      guard:
+        requireVars:
+          - mvShellOk
+        fallbackUnlessVars:
+          - videoOk
+      source:
+        kind: html
+        html:
+          jsonLd:
+            vids:
+              types:
+                - videoobject
+                - broadcastevent
+              maxNodes: 50
+      collections:
+        validVids:
+          arrayPath: vids
+          filter:
+            any:
+              - field: name
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+              - field: headline
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+      vars:
+        hasLd:
+          lenOf: validVids
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        ldN:
+          paths:
+            - validVids.0.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldH:
+          paths:
+            - validVids.0.headline
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldTitle:
+          coalesceVars:
+            - ldN
+            - ldH
+        dOgT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 280
+        dDocT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: plainField
+              maxChars: 280
+        title:
+          coalesceVars:
+            - ldTitle
+            - dOgT
+            - dH1
+            - dDocT
+            - dSlug
+        titleOk:
+          coalesceVars:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+        ldDesc:
+          paths:
+            - validVids.0.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 1200
+          markdownFormatted: true
+        ogDesc:
+          metaKeys:
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        mDesc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        desc:
+          coalesceVars:
+            - ldDesc
+            - ogDesc
+            - mDesc
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: ""
+        ldAuthStr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthObj:
+          paths:
+            - validVids.0.author.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthArr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - array
+          limit: 5
+          join: ", "
+          each:
+            coalesceVars:
+              - aN
+              - aS
+          eachVars:
+            aN:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            aS:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 160
+        author:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthObj
+            - ldAuthArr
+        up1:
+          paths:
+            - validVids.0.uploadDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        up2:
+          paths:
+            - validVids.0.datePublished
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubRaw:
+          coalesceVars:
+            - up1
+            - up2
+        pubDate:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - 2006-01-02
+                  - 2006-01-02T15:04:05Z07:00
+                  - Mon, 02 Jan 2006 15:04:05 MST
+                  - Mon, 02 Jan 2006 15:04:05 -0700
+                  - 02 Jan 06 15:04 MST
+                  - 02 Jan 06 15:04 -0700
+                output: isoDateKeepTime
+                onInvalid: empty
+        dur:
+          paths:
+            - validVids.0.duration
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        cu1:
+          paths:
+            - validVids.0.contentUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        cu2:
+          paths:
+            - validVids.0.embedUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        contentUrl:
+          coalesceVars:
+            - cu1
+            - cu2
+          markdownFormatted: true
+        bfArt:
+          cssText:
+            - article
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bfMain:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bodyFb:
+          coalesceVars:
+            - bfArt
+            - bfMain
+          markdownFormatted: true
+        bodyOut:
+          coalesceVars:
+            - desc
+            - bodyFb
+          markdownFormatted: true
+        ldOrBody:
+          coalesceVars:
+            - hasLd
+            - desc
+            - bodyFb
+        videoOk:
+          template: "1"
+          whenVars:
+            - titleOk
+            - ldOrBody
+        baseText:
+          template: "{title} {author} {dur} {pubDate} {contentUrl} {bodyOut}"
+        exVid:
+          template: "- **Video ID**: `{videoId}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - videoId
+          steps:
+            - op: when
+              when:
+                var: baseText
+                op: contains
+                valueVar: videoId
+                not: true
+          markdownFormatted: true
+        exAcc:
+          template: "- **Account ID**: `{accountId}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - accountId
+          steps:
+            - op: when
+              when:
+                var: baseText
+                op: contains
+                valueVar: accountId
+                not: true
+          markdownFormatted: true
+        extraBullets:
+          steps:
+            - op: joinNonEmpty
+              sep: |+
+                
+              values:
+                - "{exVid}"
+                - "{exAcc}"
+          markdownFormatted: true
+      emit:
+        descriptionVar: metaDesc
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Duration
+            template: "{dur}"
+            whenVar: dur
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Media URL
+            template: "{contentUrl}"
+            whenVar: contentUrl
+        sections:
+          - textVar: bodyOut
+            whenVar: bodyOut
+          - textVar: extraBullets
+            whenVar: extraBullets
+        linksVars:
+          - contentUrl
+      fallback:
+        guard:
+          requireVars:
+            - mvShellOk
+            - hasTitleOrVid
+        source:
+          kind: html
+        vars:
+          vidCode:
+            template: "`{videoId}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - videoId
+            markdownFormatted: true
+          accCode:
+            template: "`{accountId}`"
+            safeMarkdownTpl: true
+            whenVars:
+              - accountId
+            markdownFormatted: true
+          ogT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: plainField
+                maxChars: 240
+          h1T:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 240
+          docT:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 240
+          rawTitle:
+            coalesceVars:
+              - ogT
+              - h1T
+              - docT
+          hasTitleOrVid:
+            coalesceVars:
+              - rawTitle
+              - videoId
+          fbPlayerTitle:
+            template: Brightcove Player {videoId}
+            whenVars:
+              - videoId
+          title:
+            coalesceVars:
+              - rawTitle
+              - fbPlayerTitle
+          ogD:
+            metaKeys:
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          mD:
+            metaKeys:
+              - description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          desc:
+            coalesceVars:
+              - ogD
+              - mD
+            markdownFormatted: true
+        emit:
+          descriptionVar: desc
+          bullets:
+            - label: Video ID
+              template: "{vidCode}"
+              whenVar: vidCode
+            - label: Account ID
+              template: "{accCode}"
+              whenVar: accCode
+          sections:
+            - textVar: desc
+              whenVar: desc

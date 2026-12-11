@@ -3,7 +3,7 @@
 id: product-hunt
 name: Product Hunt API & Launches
 category: commerce-social
-description: "Extracts Product Hunt launches, makers, topics, and vote counts via official GraphQL v2 API (PRODUCTHUNT_API_TOKEN) with www.producthunt.com HTML fallback and strict Cloudflare challenge guard."
+description: Extracts Product Hunt launches, makers, topics, and vote counts via official GraphQL v2 API (PRODUCTHUNT_API_TOKEN) with www.producthunt.com HTML fallback and strict Cloudflare challenge guard.
 domains:
   - api.producthunt.com
   - www.producthunt.com
@@ -12,9 +12,8 @@ auth_mode: key
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://api.producthunt.com/v2/api/graphql"
-  - "https://www.producthunt.com/posts/claude-3-5-sonnet"
-
+  - https://api.producthunt.com/v2/api/graphql
+  - https://www.producthunt.com/posts/claude-3-5-sonnet
 routes:
   - match:
       hosts:
@@ -27,159 +26,795 @@ routes:
       accept: application/json
       method: POST
       contentType: application/json
-      requestBody: "{\"query\":\"{ posts(first: 10) { edges { node { id name tagline description votesCount commentsCount url website createdAt topics { edges { node { name } } } makers { name username } } } } }\"}"
+      requestBody: '{"query":"{ posts(first: 10) { edges { node { id name tagline description votesCount commentsCount url website createdAt topics { edges { node { name } } } makers { name username } } } } }"}'
       auth_mode: key
       maxBytes: 2097152
-    # Was legacy/product_hunt_json (DSL v2 batch 33).
     dslV2:
       defaults:
-        source: { kind: json }
-        guard:
-          requireWhen:
-            - { field: data, op: lenGte, num: 1, fieldTypes: [ object ] }
-          rejectWhen:
-            - { field: ".", op: lenLte, num: 0 }
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
-            - { field: errCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-            - { field: meta.status, op: gte, num: 400 }
-            - any:
-                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-            - all:
-                - { field: items, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-                - { field: items, fieldTypes: [ number, bool ], not: true, op: exists }
-                - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-                - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
-                - any:
-                    - { field: error, fieldTypes: [ string, array, object ], op: lenGte, num: 0 }
-                    - { field: error, fieldTypes: [ number, bool ], op: exists }
-                    - { field: errors, fieldTypes: [ array ], op: lenGte, num: 1 }
-            - all:
-                - { field: ".", op: lenLte, num: 3 }
-                - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: name, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-                - { field: name, fieldTypes: [ number, bool ], not: true, op: exists }
-                - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-                - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
+        collections:
+          validNodes:
+            arrayPath: nodes
+            filter:
+              all:
+                - field: name
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
         vars:
           validOnes:
-            paths: [ nodes ]
+            paths:
+              - nodes
             join: ","
             eachVars:
-              nm: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-            each: { template: "1", whenVars: [ nm ] }
-          validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+              nm:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 200
+            each:
+              template: "1"
+              whenVars:
+                - nm
+          validOnesJson:
+            template: "[{validOnes}]"
+            whenVars:
+              - validOnes
           validCount:
-            coalesceVars: [ validOnesJson ]
-            steps: [ { op: parseJson }, { op: count } ]
+            coalesceVars:
+              - validOnesJson
+            steps:
+              - op: parseJson
+              - op: count
             default: "0"
           isSingle:
-            coalesceVars: [ validCount ]
-            steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ]
+            coalesceVars:
+              - validCount
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "1"
+                then: "1"
+                else: ""
           isMulti:
-            coalesceVars: [ validCount ]
-            steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ]
-          sName: { paths: [ nodes.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-          sTagline: { paths: [ nodes.0.tagline ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 280 } ] }
-          sDesc: { paths: [ nodes.0.description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1800 } ] }
-          sVotes: { paths: [ nodes.0.votesCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-          sComments: { paths: [ nodes.0.commentsCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-          sCreated: { paths: [ nodes.0.createdAt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-          sDescMeta: { coalesceVars: [ sTagline, sDesc ], sliceMax: 260 }
+            coalesceVars:
+              - validCount
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 1
+                then: "1"
+                else: ""
+          sName:
+            paths:
+              - nodes.0.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          sTagline:
+            paths:
+              - nodes.0.tagline
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 280
+          sDesc:
+            paths:
+              - nodes.0.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 1800
+          sVotes:
+            paths:
+              - nodes.0.votesCount
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
+          sComments:
+            paths:
+              - nodes.0.commentsCount
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
+          sCreated:
+            paths:
+              - nodes.0.createdAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
+          sDescMeta:
+            coalesceVars:
+              - sTagline
+              - sDesc
+            sliceMax: 260
           sMakersComma:
-            paths: [ validNodes.0.makers ]
+            paths:
+              - validNodes.0.makers
             join: ", "
             eachVars:
-              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-              m1: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-              m2: { paths: [ username ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-            each: { coalesceVars: [ m1, m2 ] }
-          sHasTopObj: { lenOf: validNodes.0.topics, pathTypes: [ object ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      var: isSingle
+                      op: exists
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              m1:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 80
+              m2:
+                paths:
+                  - username
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 80
+            each:
+              coalesceVars:
+                - m1
+                - m2
+          sHasTopObj:
+            lenOf: validNodes.0.topics
+            pathTypes:
+              - object
+            steps:
+              - op: when
+                when:
+                  var: isSingle
+                  op: exists
+              - op: when
+                when:
+                  op: gt
+                  num: 0
           sTopicsComma:
-            paths: [ validNodes.0.topics.edges ]
+            paths:
+              - validNodes.0.topics.edges
             join: ", "
             eachVars:
-              hasNode: { lenOf: node, pathTypes: [ object ], steps: [ { op: when, when: { var: sHasTopObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-              tn: { paths: [ node.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNode, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 60 } ] }
-            each: { coalesceVars: [ tn ] }
-          multiTitle: { literal: "Product Hunt Launches", steps: [ { op: when, when: { var: isMulti, op: exists } } ] }
-          docTitle: { coalesceVars: [ multiTitle, sName ] }
+              hasNode:
+                lenOf: node
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      var: sHasTopObj
+                      op: exists
+                  - op: when
+                    when:
+                      op: gt
+                      num: 0
+              tn:
+                paths:
+                  - node.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: hasNode
+                      op: exists
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 60
+            each:
+              coalesceVars:
+                - tn
+          multiTitle:
+            literal: Product Hunt Launches
+            steps:
+              - op: when
+                when:
+                  var: isMulti
+                  op: exists
+          docTitle:
+            coalesceVars:
+              - multiTitle
+              - sName
+          validCountPos:
+            coalesceVars:
+              - validCount
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+        guard:
+          requireWhen:
+            - field: data
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
+          rejectWhen:
+            - field: .
+              op: lenLte
+              num: 0
+            - field: success
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: status
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: status
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+              fieldTypes:
+                - string
+            - field: code
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+              fieldTypes:
+                - string
+            - field: errCode
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: \S
+            - field: meta.status
+              op: gte
+              num: 400
+            - any:
+                - field: errorMessages
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errorMessages
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: error_message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessage
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errorMessage
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorCode
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errorCode
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error-code
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error-code
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_description
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: error_description
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: developer-message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: developer-message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: fault
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: fault
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+            - any:
+                - field: exception
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: exception
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_code
+                  op: gte
+                  num: 400
+                - field: statusCode
+                  op: gte
+                  num: 400
+                - field: status_code
+                  op: gte
+                  num: 400
+                - field: HTTP_status_code
+                  op: gte
+                  num: 400
+                - field: status-code
+                  op: gte
+                  num: 400
+                - field: status
+                  op: gte
+                  num: 400
+                - field: code
+                  op: gte
+                  num: 400
+            - all:
+                - field: items
+                  fieldTypes:
+                    - string
+                    - array
+                    - object
+                  not: true
+                  op: lenGte
+                  num: 0
+                - field: items
+                  fieldTypes:
+                    - number
+                    - bool
+                  not: true
+                  op: exists
+                - field: data
+                  fieldTypes:
+                    - string
+                    - array
+                    - object
+                  not: true
+                  op: lenGte
+                  num: 0
+                - field: data
+                  fieldTypes:
+                    - number
+                    - bool
+                  not: true
+                  op: exists
+                - any:
+                    - field: error
+                      fieldTypes:
+                        - string
+                        - array
+                        - object
+                      op: lenGte
+                      num: 0
+                    - field: error
+                      fieldTypes:
+                        - number
+                        - bool
+                      op: exists
+                    - field: errors
+                      fieldTypes:
+                        - array
+                      op: lenGte
+                      num: 1
+            - all:
+                - field: .
+                  op: lenLte
+                  num: 3
+                - field: message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+                - field: name
+                  fieldTypes:
+                    - string
+                    - array
+                    - object
+                  not: true
+                  op: lenGte
+                  num: 0
+                - field: name
+                  fieldTypes:
+                    - number
+                    - bool
+                  not: true
+                  op: exists
+                - field: data
+                  fieldTypes:
+                    - string
+                    - array
+                    - object
+                  not: true
+                  op: lenGte
+                  num: 0
+                - field: data
+                  fieldTypes:
+                    - number
+                    - bool
+                  not: true
+                  op: exists
+          requireVars:
+            - validCountPos
         emit:
           titleTemplate: "{docTitle}"
           descriptionVar: sDescMeta
           publishedTimeVar: sCreated
           bullets:
-            - { label: Tagline, template: "{sTagline}", whenVar: sTagline }
-            - { label: Votes, template: "{sVotes}", whenVar: sVotes }
-            - { label: Comments, template: "{sComments}", whenVar: sComments }
-            - { label: Launched, template: "{sCreated}", whenVar: sCreated }
-            - { label: Makers, template: "{sMakersComma}", whenVar: sMakersComma }
-            - { label: Topics, template: "{sTopicsComma}", whenVar: sTopicsComma }
+            - label: Tagline
+              template: "{sTagline}"
+              whenVar: sTagline
+            - label: Votes
+              template: "{sVotes}"
+              whenVar: sVotes
+            - label: Comments
+              template: "{sComments}"
+              whenVar: sComments
+            - label: Launched
+              template: "{sCreated}"
+              whenVar: sCreated
+            - label: Makers
+              template: "{sMakersComma}"
+              whenVar: sMakersComma
+            - label: Topics
+              template: "{sTopicsComma}"
+              whenVar: sTopicsComma
           sections:
-            # Single-post layout: silent record + links emitter followed by optional ## Description.
             - whenVar: isSingle
               arrayPath: nodes
               limit: 1
               limitAfterRequire: true
               requireItemVar: name
               itemBlockTemplate: "{_none}"
-              collectLinkVars: [ phUrl, siteUrl ]
+              collectLinkVars:
+                - phUrl
+                - siteUrl
               itemVars:
-                _none: { literal: "" }
-                idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-                tagline: { paths: [ tagline ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ] }
-                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 1800 } ] }
-                descRec: { coalesceVars: [ desc ], sliceMax: 400 }
-                votes: { paths: [ votesCount ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-                comments: { paths: [ commentsCount ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-                createdAt: { paths: [ createdAt ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-                phUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-                siteUrl: { paths: [ website ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-                hasTopObj: { lenOf: topics, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                _none:
+                  literal: ""
+                idStr:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 48
+                name:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                tagline:
+                  paths:
+                    - tagline
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 280
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 1800
+                descRec:
+                  coalesceVars:
+                    - desc
+                  sliceMax: 400
+                votes:
+                  paths:
+                    - votesCount
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+                comments:
+                  paths:
+                    - commentsCount
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+                createdAt:
+                  paths:
+                    - createdAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 48
+                phUrl:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                siteUrl:
+                  paths:
+                    - website
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                hasTopObj:
+                  lenOf: topics
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 topicsNl:
-                  paths: [ topics.edges ]
-                  join: "\n"
+                  paths:
+                    - topics.edges
+                  join: |+
+                    
                   eachVars:
-                    hasNode: { lenOf: node, pathTypes: [ object ], steps: [ { op: when, when: { var: hasTopObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                    tn: { paths: [ node.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNode, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 60 } ] }
-                  each: { coalesceVars: [ tn ] }
-                hasMakersArr: { lenOf: makers, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                    hasNode:
+                      lenOf: node
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasTopObj
+                            op: exists
+                        - op: when
+                          when:
+                            op: gt
+                            num: 0
+                    tn:
+                      paths:
+                        - node.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: hasNode
+                            op: exists
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 60
+                  each:
+                    coalesceVars:
+                      - tn
+                hasMakersArr:
+                  lenOf: makers
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 makersNl:
-                  paths: [ makers ]
-                  join: "\n"
+                  paths:
+                    - makers
+                  join: |+
+                    
                   eachVars:
-                    isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasMakersArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-                    m1: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-                    m2: { paths: [ username ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-                  each: { coalesceVars: [ m1, m2 ] }
+                    isObj:
+                      lenOf: .
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasMakersArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gte
+                            num: 0
+                    m1:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 80
+                    m2:
+                      paths:
+                        - username
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 80
+                  each:
+                    coalesceVars:
+                      - m1
+                      - m2
               recordFields:
                 name: "{name}"
                 id: "{idStr}"
@@ -193,53 +828,276 @@ routes:
                 topics: "{topicsNl}"
                 makers: "{makersNl}"
               recordTypes:
-                topics: { type: array, sep: "\n" }
-                makers: { type: array, sep: "\n" }
-            - { heading: Description, textVar: sDesc, whenVar: sDesc }
-            # Multi-post layout: GFM table + records + links.
+                topics:
+                  type: array
+                  sep: |+
+                    
+                makers:
+                  type: array
+                  sep: |+
+                    
+            - heading: Description
+              textVar: sDesc
+              whenVar: sDesc
             - whenVar: isMulti
               arrayPath: nodes
               limit: 25
               limitAfterRequire: true
               requireItemVar: name
               failIfEmptyRows: true
-              collectLinkVars: [ phUrl, siteUrl ]
+              collectLinkVars:
+                - phUrl
+                - siteUrl
               itemVars:
-                idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-                nameCell: { coalesceVars: [ name ], steps: [ { op: plainField, maxChars: 80 } ] }
-                tagline: { paths: [ tagline ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ] }
-                tagCell: { coalesceVars: [ tagline ], steps: [ { op: plainField, maxChars: 120 } ] }
-                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 1800 } ] }
-                descRec: { coalesceVars: [ desc ], sliceMax: 400 }
-                votes: { paths: [ votesCount ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-                comments: { paths: [ commentsCount ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-                createdAt: { paths: [ createdAt ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-                phUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-                siteUrl: { paths: [ website ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-                hasTopObj: { lenOf: topics, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                idStr:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 48
+                name:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                nameCell:
+                  coalesceVars:
+                    - name
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                tagline:
+                  paths:
+                    - tagline
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 280
+                tagCell:
+                  coalesceVars:
+                    - tagline
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 1800
+                descRec:
+                  coalesceVars:
+                    - desc
+                  sliceMax: 400
+                votes:
+                  paths:
+                    - votesCount
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+                comments:
+                  paths:
+                    - commentsCount
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+                createdAt:
+                  paths:
+                    - createdAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 48
+                phUrl:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                siteUrl:
+                  paths:
+                    - website
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
+                hasTopObj:
+                  lenOf: topics
+                  pathTypes:
+                    - object
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 topicsNl:
-                  paths: [ topics.edges ]
-                  join: "\n"
+                  paths:
+                    - topics.edges
+                  join: |+
+                    
                   eachVars:
-                    hasNode: { lenOf: node, pathTypes: [ object ], steps: [ { op: when, when: { var: hasTopObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-                    tn: { paths: [ node.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNode, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 60 } ] }
-                  each: { coalesceVars: [ tn ] }
-                topicsComma: { coalesceVars: [ topicsNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
-                hasMakersArr: { lenOf: makers, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                    hasNode:
+                      lenOf: node
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasTopObj
+                            op: exists
+                        - op: when
+                          when:
+                            op: gt
+                            num: 0
+                    tn:
+                      paths:
+                        - node.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: hasNode
+                            op: exists
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 60
+                  each:
+                    coalesceVars:
+                      - tn
+                topicsComma:
+                  coalesceVars:
+                    - topicsNl
+                  steps:
+                    - op: replaceLiteral
+                      from: |+
+                        
+                      to: ", "
+                hasMakersArr:
+                  lenOf: makers
+                  pathTypes:
+                    - array
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
                 makersNl:
-                  paths: [ makers ]
-                  join: "\n"
+                  paths:
+                    - makers
+                  join: |+
+                    
                   eachVars:
-                    isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasMakersArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-                    m1: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-                    m2: { paths: [ username ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-                  each: { coalesceVars: [ m1, m2 ] }
+                    isObj:
+                      lenOf: .
+                      pathTypes:
+                        - object
+                      steps:
+                        - op: when
+                          when:
+                            var: hasMakersArr
+                            op: exists
+                        - op: when
+                          when:
+                            op: gte
+                            num: 0
+                    m1:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 80
+                    m2:
+                      paths:
+                        - username
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: when
+                          when:
+                            var: isObj
+                            op: exists
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 80
+                  each:
+                    coalesceVars:
+                      - m1
+                      - m2
               columns:
-                - { header: Product, template: "{nameCell}" }
-                - { header: Tagline, template: "{tagCell}", emptyValue: "-" }
-                - { header: Votes, template: "{votes}", emptyValue: "-" }
-                - { header: Topics, template: "{topicsComma}", emptyValue: "-" }
+                - header: Product
+                  template: "{nameCell}"
+                - header: Tagline
+                  template: "{tagCell}"
+                  emptyValue: "-"
+                - header: Votes
+                  template: "{votes}"
+                  emptyValue: "-"
+                - header: Topics
+                  template: "{topicsComma}"
+                  emptyValue: "-"
               recordFields:
                 name: "{name}"
                 id: "{idStr}"
@@ -253,64 +1111,81 @@ routes:
                 topics: "{topicsNl}"
                 makers: "{makersNl}"
               recordTypes:
-                topics: { type: array, sep: "\n" }
-                makers: { type: array, sep: "\n" }
+                topics:
+                  type: array
+                  sep: |+
+                    
+                makers:
+                  type: array
+                  sep: |+
+                    
           pagination: {}
       variants:
         - when:
-            condition: { field: data.post, op: lenGte, num: 0, fieldTypes: [ object ] }
+            condition:
+              field: data.post
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
           extract:
             collections:
-              nodes: { arrayPath: data.post, asArray: true }
-              validNodes:
-                arrayPath: nodes
-                filter:
-                  all:
-                    - { field: name, op: truthy, fieldTypes: [ string, number, bool ] }
-            guard:
-              requireVars: [ validCountPos ]
-            vars:
-              validCountPos: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+              nodes:
+                arrayPath: data.post
+                asArray: true
+            source:
+              kind: json
+            emit: {}
         - when:
             condition:
               all:
-                - { field: data.posts, op: lenGte, num: 0, fieldTypes: [ object ] }
-                - { field: data.posts.edges, op: lenGte, num: 0, fieldTypes: [ array ] }
+                - field: data.posts
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+                - field: data.posts.edges
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - array
           extract:
             collections:
               edgesObjs:
                 arrayPath: data.posts.edges
                 filter:
                   all:
-                    - { field: node, op: lenGte, num: 0, fieldTypes: [ object ] }
+                    - field: node
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - object
               nodes:
                 arrayPath: edgesObjs
-                unnest: [ { childPath: node } ]
-              validNodes:
-                arrayPath: nodes
-                filter:
-                  all:
-                    - { field: name, op: truthy, fieldTypes: [ string, number, bool ] }
-            guard:
-              requireVars: [ validCountPos ]
-            vars:
-              validCountPos: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                unnest:
+                  - childPath: node
+            source:
+              kind: json
+            emit: {}
       fallback:
         guard:
           requireWhen:
-            - { field: data.posts, op: lenGte, num: 0, fieldTypes: [ object ] }
-            - { field: data.posts.nodes, op: lenGte, num: 1, fieldTypes: [ array ] }
-          requireVars: [ validCountPos ]
+            - field: data.posts
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+            - field: data.posts.nodes
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
         collections:
-          nodes: { arrayPath: data.posts.nodes }
-          validNodes:
-            arrayPath: nodes
-            filter:
-              all:
-                - { field: name, op: truthy, fieldTypes: [ string, number, bool ] }
-        vars:
-          validCountPos: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-
+          nodes:
+            arrayPath: data.posts.nodes
+        source:
+          kind: json
+        emit: {}
 htmlRoutes:
   - id: product-hunt
     match:
@@ -321,4 +1196,4 @@ htmlRoutes:
         - pathPrefix: /posts/
         - pathPrefix: /products/
     uses: legacy/product_hunt_html
-    justification: "Key-gated Product Hunt GraphQL adapter lacking a recorded HTML fixture for HTML migration."
+    justification: Key-gated Product Hunt GraphQL adapter lacking a recorded HTML fixture for HTML migration.

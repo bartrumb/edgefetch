@@ -232,5 +232,84 @@ htmlRoutes:
     match:
       pathPrefix: /dailymed/
       exactSegments: false
-    uses: legacy/dailymed_html
-    justification: "Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes."
+    mode: dsl_v2
+    # Was legacy/dailymed_html (DSL v2 batch 41 — adapter is now 100% pure-data).
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ]
+        requireVars: [ hasAngle, urlOk, spaOk, title, titleChk, hasContent ]
+      source:
+        kind: html
+        html:
+          dlKv: { dl: { css: dl } }
+          selectAll:
+            paras: { css: "#drug-label p, main p, .drug-label-sections p, p", maxItems: 14, fields: { text: { cssText: [ ":scope" ] } } }
+      collections:
+        facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 200 }
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - { field: text, op: lenGte, num: 20 }
+          limit: 14
+      vars:
+        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
+        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)^https?://[^/?#]*(?:[^?#]*(?:/sorrypages/|/controller/datarequest|/error/)[^?#]*|[^?#]*/(?:error|error\.html?|404|404\.html|homepage\.asp))(?:$|[?#])', not: true }, else: "" } ] }
+        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
+        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
+        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
+        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
+        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
+        rawDocTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ h1, rawDocTitle ] }
+        titleChk:
+          template: "{title}\n{rawDocTitle}"
+          steps:
+            - { op: rejectNegativeTitle, values: [ "search", "npi registry", "faa registry", "transtats", "medlineplus", "dailymed", "findtreatment.gov", "loading", "loading.", "loading..", "loading...", "please wait", "please wait...", "redirecting", "redirecting...", "just a moment", "just a moment...", "home", "welcome", "index", "untitled" ] }
+            - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b', not: true }, else: "" }
+        setId:
+          template: "{requestUrl}"
+          steps:
+            - { op: urlQuery, mode: get, key: setid }
+            - { op: plainField, maxChars: 160 }
+        setIdCode: { template: "`{setId}`", safeMarkdownTpl: true, whenVars: [ setId ], markdownFormatted: true }
+        factItems:
+          paths: [ facts ]
+          pathTypes: [ array ]
+          join: "\n"
+          each: { template: "- **{ek}**: {ev}", whenVars: [ ev ], markdownFormatted: true }
+          eachVars:
+            ek:
+              paths: [ key ]
+              steps:
+                - { op: replaceLiteral, from: "[", to: "\\[" }
+                - { op: replaceLiteral, from: "]", to: "\\]" }
+              markdownFormatted: true
+            ev: { paths: [ value ], steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
+        setIdBullet: { template: "- **Set ID**: `{setId}`", safeMarkdownTpl: true, whenVars: [ setId ], markdownFormatted: true }
+        bulletBlock: { steps: [ { op: joinNonEmpty, sep: "\n", values: [ "{setIdBullet}", "{factItems}" ] } ], markdownFormatted: true }
+        paraBlock:
+          paths: [ paraRows ]
+          pathTypes: [ array ]
+          join: "\n\n"
+          each: { template: "{pTxt}", whenVars: [ pTxt ], markdownFormatted: true }
+          eachVars:
+            pTxt: { paths: [ text ], steps: [ { op: plainField, maxChars: 900 } ], markdownFormatted: true }
+        hasContent: { coalesceVars: [ bulletBlock, paraBlock ] }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        sections:
+          - { textVar: bulletBlock, whenVar: bulletBlock }
+          - { textVar: paraBlock, whenVar: paraBlock }
+        linkTemplates: [ "{requestUrl}" ]
+        recordFields:
+          source: dailymed
+          title: "{title}"
+          url: "{requestUrl}"
+          setid: "{setId}"
+        pagination:
+          totalVar: one
+          returnedVar: one

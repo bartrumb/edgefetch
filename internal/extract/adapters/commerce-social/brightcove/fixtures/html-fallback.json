@@ -1,0 +1,29 @@
+{
+  "adapterId": "brightcove",
+  "mode": "html",
+  "inputUrl": "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001",
+  "mockPayload": "<!doctype html><html><head><title>Ocean Habitat Documentary Clip</title><meta property=\"og:title\" content=\"Ocean Habitat Documentary Clip\" /><meta property=\"og:description\" content=\"Kelp forest restoration dive off Monterey Bay.\" /></head><body><video-js data-account=\"1752604059001\" data-video-id=\"4093643993001\"></video-js></body></html>",
+  "expectTitleIncludes": "Ocean Habitat Documentary Clip",
+  "expectMarkdownIncludes": [
+    "4093643993001",
+    "1752604059001",
+    "Kelp forest restoration"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

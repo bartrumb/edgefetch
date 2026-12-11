@@ -3,7 +3,7 @@
 id: wistia
 name: Wistia Video Hosting
 category: commerce-social
-description: "Extracts Wistia /embed/medias/{mediaId}.json twins and Wistia video HTML while respecting robots.txt /oembed disallow and rejecting login walls."
+description: Extracts Wistia /embed/medias/{mediaId}.json twins and Wistia video HTML while respecting robots.txt /oembed disallow and rejecting login walls.
 domains:
   - fast.wistia.com
   - fast.wistia.net
@@ -12,54 +12,147 @@ domains:
   - www.wistia.com
 auth_mode: pub
 exampleUrls:
-  - "https://fast.wistia.com/embed/medias/29b0fbf547.json"
-  - "https://fast.wistia.com/embed/iframe/29b0fbf547"
-  - "https://wistia.com/blog/video-marketing-statistics"
+  - https://fast.wistia.com/embed/medias/29b0fbf547.json
+  - https://fast.wistia.com/embed/iframe/29b0fbf547
+  - https://wistia.com/blog/video-marketing-statistics
 dsl: 2
 dslV2:
-  guard: { rejectJsonError: true, requireVars: [ hasMedia ] }
-  source: { kind: json, json: { rootPath: media } }
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - hasMedia
+  source:
+    kind: json
+    json:
+      rootPath: media
   vars:
-    rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
-    hashedId: { paths: [ hashedId ], sliceMax: 48, trim: true }
-    hasMedia: { coalesceVars: [ rawTitle, hashedId ] }
-    title: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
-    mainTitle: { coalesceVars: [ rawTitle, title ] }
-    desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd } ], sliceMax: 2000, markdownFormatted: true }
-    descMeta: { paths: [ description, seoDescription ], format: strip_tags, sliceMax: 300, trim: true }
-    pubDate: { paths: [ createdAt ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-    dur: { paths: [ duration ], excludeEquals: "0", steps: [ { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+    rawTitle:
+      paths:
+        - name
+      sliceMax: 280
+      trim: true
+    hashedId:
+      paths:
+        - hashedId
+      sliceMax: 48
+      trim: true
+    hasMedia:
+      coalesceVars:
+        - rawTitle
+        - hashedId
+    title:
+      template: Wistia Media {hashedId}
+      whenVars:
+        - hashedId
+    mainTitle:
+      coalesceVars:
+        - rawTitle
+        - title
+    desc:
+      paths:
+        - description
+        - seoDescription
+      steps:
+        - op: htmlToMd
+      sliceMax: 2000
+      markdownFormatted: true
+    descMeta:
+      paths:
+        - description
+        - seoDescription
+      format: strip_tags
+      sliceMax: 300
+      trim: true
+    pubDate:
+      paths:
+        - createdAt
+      steps:
+        - op: formatDate
+          date:
+            output: isoDateTime
+    dur:
+      paths:
+        - duration
+      excludeEquals: "0"
+      steps:
+        - op: formatDuration
+          duration:
+            style: clock
+        - op: trimPrefix
+          prefix: "0"
   emit:
     titleTemplate: "{mainTitle}"
     descriptionVar: descMeta
     publishedTimeVar: pubDate
     bullets:
-      - { label: Media ID, template: "`{hashedId}`", whenVar: hashedId }
-      - { label: Duration, template: "{dur}", whenVar: dur }
-      - { label: Created, template: "{pubDate}", whenVar: pubDate }
+      - label: Media ID
+        template: "`{hashedId}`"
+        whenVar: hashedId
+      - label: Duration
+        template: "{dur}"
+        whenVar: dur
+      - label: Created
+        template: "{pubDate}"
+        whenVar: pubDate
     bodyVar: desc
     sections:
       - heading: Assets
         arrayPath: assets
         limit: 25
         requireItemVar: hasAsset
-        collectLinkVars: [ aurl ]
+        collectLinkVars:
+          - aurl
         itemVars:
-          atype: { paths: [ type ], sliceMax: 80, trim: true }
-          atypeCell: { coalesceVars: [ atype ], default: asset }
-          aurl: { paths: [ url ], requireHttps: true }
-          hasAsset: { coalesceVars: [ atype, aurl ] }
-          wPos: { paths: [ width ], excludeEquals: "0" }
-          hPos: { paths: [ height ], excludeEquals: "0" }
-          dim: { template: "{wPos}x{hPos}", whenVars: [ wPos, hPos ] }
+          atype:
+            paths:
+              - type
+            sliceMax: 80
+            trim: true
+          atypeCell:
+            coalesceVars:
+              - atype
+            default: asset
+          aurl:
+            paths:
+              - url
+            requireHttps: true
+          hasAsset:
+            coalesceVars:
+              - atype
+              - aurl
+          wPos:
+            paths:
+              - width
+            excludeEquals: "0"
+          hPos:
+            paths:
+              - height
+            excludeEquals: "0"
+          dim:
+            template: "{wPos}x{hPos}"
+            whenVars:
+              - wPos
+              - hPos
         columns:
-          - { header: Type, template: "{atypeCell}" }
-          - { header: Resolution, template: "{dim}" }
-          - { header: URL, template: "{aurl}" }
-        recordFields: { source: wistia, hashedId: "{hashedId}", type: "{atype}", resolution: "{dim}", url: "{aurl}" }
-    recordFields: { source: wistia, title: "{mainTitle}", hashedId: "{hashedId}" }
-    pagination: { totalFromCollection: true, defaultTotal: 1 }
-
+          - header: Type
+            template: "{atypeCell}"
+          - header: Resolution
+            template: "{dim}"
+          - header: URL
+            template: "{aurl}"
+        recordFields:
+          source: wistia
+          hashedId: "{hashedId}"
+          type: "{atype}"
+          resolution: "{dim}"
+          url: "{aurl}"
+    recordFields:
+      source: wistia
+      title: "{mainTitle}"
+      hashedId: "{hashedId}"
+    pagination:
+      totalFromCollection: true
+      defaultTotal: 1
 routes:
   - match:
       hosts:
@@ -79,7 +172,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-
   - match:
       hosts:
         - fast.wistia.com
@@ -93,13 +185,959 @@ routes:
           minLen: 6
           maxLen: 20
     twin:
-      fetchUrl: "https://{host}/embed/medias/{mediaId}.json"
+      fetchUrl: https://{host}/embed/medias/{mediaId}.json
       kind: json
       accept: application/json
-
 htmlRoutes:
   - id: wistia
     match:
       exactSegments: false
-    uses: legacy/wistia_html
-    justification: "Twin-first Wistia adapter sharing Go video JSON-LD/Readability helper without HTML fixture."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          hasLt:
+            regexExtract:
+              source: raw
+              pattern: (<)
+          hasGt:
+            regexExtract:
+              source: raw
+              pattern: (>)
+          hasBrackets:
+            template: "1"
+            whenVars:
+              - hasLt
+              - hasGt
+          jsonStart:
+            regexExtract:
+              source: probe
+              pattern: ^[ \t\r\n]*([{\[])
+          notJsonStart:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: jsonStart
+                  op: truthy
+                  not: true
+                else: ""
+          shTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+          shH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 256
+          shTitleH1Ok:
+            template: |-
+              ok
+              {shTitle}
+              {shH1}
+            steps:
+              - op: rejectNegativeTitle
+          hasLdOrSsd:
+            regexExtract:
+              source: probe
+              pattern: (?i)(application/ld\+json|serialized-server-data)
+          bodyTxt:
+            cssText:
+              - body
+            steps:
+              - op: trim
+          body20:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 20
+                then: "1"
+                else: ""
+          body12:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 12
+                then: "1"
+                else: ""
+          body400:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 400
+                then: "1"
+                else: ""
+          hasSpaMark:
+            regexExtract:
+              source: probe
+              pattern: (?i)(id="root"|id="app"|id="__next"|enable javascript)
+          noSpaMark:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpaMark
+                  op: truthy
+                  not: true
+                else: ""
+          spaBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - noSpaMark
+              - body20
+          isGenDocTitle:
+            coalesceVars:
+              - shTitle
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$
+                then: "1"
+                else: ""
+          notGenDocTitle:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isGenDocTitle
+                  op: truthy
+                  not: true
+                else: ""
+          genBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - notGenDocTitle
+              - body12
+          isErrPath:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^https?://[^/?#]+(/[^?#]*)
+                group: 1
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^/(?:error|404|not-found)$
+                then: "1"
+                else: ""
+          notErrPath:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isErrPath
+                  op: truthy
+                  not: true
+                else: ""
+          errPathOk:
+            coalesceVars:
+              - notErrPath
+              - body400
+          mvShellOk:
+            template: "1"
+            whenVars:
+              - hasBrackets
+              - notJsonStart
+              - shTitleH1Ok
+              - spaBodyOk
+              - genBodyOk
+              - errPathOk
+          titleOk:
+            coalesceVars:
+              - title
+            steps:
+              - op: rejectNegativeTitle
+          desc:
+            coalesceVars:
+              - ldDesc
+              - ogDesc
+              - mDesc
+            markdownFormatted: true
+          one:
+            literal: "1"
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - just a moment...
+            - we're unable to allow access
+            - sign in to your wistia account
+            - geo.captcha-delivery.com
+            - datadome
+            - px-captcha
+            - <title>access restricted</title>
+            - <h1>access restricted</h1>
+        emit:
+          titleTemplate: "{title}"
+          authorVar: author
+          publishedTimeVar: pubDate
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: wistia
+            title: "{title}"
+            url: "{requestUrl}"
+      guard:
+        requireVars:
+          - mvShellOk
+        fallbackUnlessVars:
+          - videoOk
+      source:
+        kind: html
+        html:
+          jsonLd:
+            vids:
+              types:
+                - videoobject
+                - broadcastevent
+              maxNodes: 50
+      collections:
+        validVids:
+          arrayPath: vids
+          filter:
+            any:
+              - field: name
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+              - field: headline
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: truthy
+      vars:
+        hasLd:
+          lenOf: validVids
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        ldN:
+          paths:
+            - validVids.0.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldH:
+          paths:
+            - validVids.0.headline
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 320
+        ldTitle:
+          coalesceVars:
+            - ldN
+            - ldH
+        dOgT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dH1:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 280
+        dDocT:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 280
+        dSlug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: plainField
+              maxChars: 280
+        title:
+          coalesceVars:
+            - ldTitle
+            - dOgT
+            - dH1
+            - dDocT
+            - dSlug
+        ldDesc:
+          paths:
+            - validVids.0.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 1200
+          markdownFormatted: true
+        ogDesc:
+          metaKeys:
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        mDesc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: ""
+        ldAuthStr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthObj:
+          paths:
+            - validVids.0.author.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        ldAuthArr:
+          paths:
+            - validVids.0.author
+          pathTypes:
+            - array
+          limit: 5
+          join: ", "
+          each:
+            coalesceVars:
+              - aN
+              - aS
+          eachVars:
+            aN:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 160
+            aS:
+              paths:
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 160
+        author:
+          coalesceVars:
+            - ldAuthStr
+            - ldAuthObj
+            - ldAuthArr
+        up1:
+          paths:
+            - validVids.0.uploadDate
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        up2:
+          paths:
+            - validVids.0.datePublished
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        pubRaw:
+          coalesceVars:
+            - up1
+            - up2
+        pubDate:
+          coalesceVars:
+            - pubRaw
+          steps:
+            - op: formatDate
+              date:
+                inputLayouts:
+                  - 2006-01-02
+                  - 2006-01-02T15:04:05Z07:00
+                  - Mon, 02 Jan 2006 15:04:05 MST
+                  - Mon, 02 Jan 2006 15:04:05 -0700
+                  - 02 Jan 06 15:04 MST
+                  - 02 Jan 06 15:04 -0700
+                output: isoDateKeepTime
+                onInvalid: empty
+        dur:
+          paths:
+            - validVids.0.duration
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 48
+        cu1:
+          paths:
+            - validVids.0.contentUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        cu2:
+          paths:
+            - validVids.0.embedUrl
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+            - op: when
+              when:
+                op: prefix
+                value: https://
+          requireHttps: true
+        contentUrl:
+          coalesceVars:
+            - cu1
+            - cu2
+          markdownFormatted: true
+        bfArt:
+          cssText:
+            - article
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bfMain:
+          cssText:
+            - main
+          steps:
+            - op: when
+              when:
+                var: hasLd
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: desc
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 4000
+          markdownFormatted: true
+        bodyFb:
+          coalesceVars:
+            - bfArt
+            - bfMain
+          markdownFormatted: true
+        bodyOut:
+          coalesceVars:
+            - desc
+            - bodyFb
+          markdownFormatted: true
+        ldOrBody:
+          coalesceVars:
+            - hasLd
+            - desc
+            - bodyFb
+        videoOk:
+          template: "1"
+          whenVars:
+            - titleOk
+            - ldOrBody
+      emit:
+        descriptionVar: metaDesc
+        bullets:
+          - label: Author
+            template: "{author}"
+            whenVar: author
+          - label: Duration
+            template: "{dur}"
+            whenVar: dur
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Media URL
+            template: "{contentUrl}"
+            whenVar: contentUrl
+        sections:
+          - textVar: bodyOut
+            whenVar: bodyOut
+        linksVars:
+          - contentUrl
+      fallback:
+        guard:
+          requireVars:
+            - mvShellOk
+            - title
+            - titleOk
+            - ldOrBody
+        source:
+          kind: html
+          html:
+            jsonLd:
+              arts:
+                types:
+                  - article
+                  - blogposting
+                  - reportage
+                maxNodes: 50
+            selectAll:
+              pNodes:
+                css: p
+                maxItems: 40
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+        collections:
+          validArts:
+            arrayPath: arts
+            filter:
+              any:
+                - field: headline
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
+                - field: name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
+        vars:
+          hasLd:
+            lenOf: validArts
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          ldH:
+            paths:
+              - validArts.0.headline
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          ldN:
+            paths:
+              - validArts.0.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          ldTitle:
+            coalesceVars:
+              - ldH
+              - ldN
+          dH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 320
+          dOgT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: plainField
+                maxChars: 320
+          dDocT:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 320
+          dSlug:
+            template: "{requestUrl}"
+            steps:
+              - op: urlSlugTitle
+          title:
+            coalesceVars:
+              - ldTitle
+              - dH1
+              - dOgT
+              - dDocT
+              - dSlug
+          ldAuthStr:
+            paths:
+              - validArts.0.author
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 160
+          ldAuthObj:
+            paths:
+              - validArts.0.author.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          ldAuthArr:
+            paths:
+              - validArts.0.author
+            pathTypes:
+              - array
+            limit: 5
+            join: ", "
+            each:
+              coalesceVars:
+                - aN
+                - aS
+            eachVars:
+              aN:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              aS:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 160
+          ldAuthor:
+            coalesceVars:
+              - ldAuthStr
+              - ldAuthObj
+              - ldAuthArr
+          metaAuthor:
+            metaKeys:
+              - author
+            steps:
+              - op: plainField
+                maxChars: 160
+          author:
+            coalesceVars:
+              - ldAuthor
+              - metaAuthor
+          ldPub1:
+            paths:
+              - validArts.0.datePublished
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ldPub2:
+            paths:
+              - validArts.0.dateModified
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ldPubRaw:
+            coalesceVars:
+              - ldPub1
+              - ldPub2
+          ldPub:
+            coalesceVars:
+              - ldPubRaw
+            steps:
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 2006-01-02T15:04:05Z07:00
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: isoDateKeepTime
+                  onInvalid: empty
+          metaPubRaw:
+            metaKeys:
+              - article:published_time
+            steps:
+              - op: plainField
+                maxChars: 64
+          metaPub:
+            coalesceVars:
+              - metaPubRaw
+            steps:
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 2006-01-02T15:04:05Z07:00
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: isoDateKeepTime
+                  onInvalid: empty
+          pubDate:
+            coalesceVars:
+              - ldPub
+              - metaPub
+          ldDesc:
+            paths:
+              - validArts.0.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 600
+            markdownFormatted: true
+          ogDesc:
+            metaKeys:
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          mDesc:
+            metaKeys:
+              - description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          ldBody:
+            paths:
+              - validArts.0.articleBody
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 12000
+            markdownFormatted: true
+          ldBody200:
+            coalesceVars:
+              - ldBody
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 200
+            markdownFormatted: true
+          ct0:
+            cssText:
+              - article
+            steps:
+              - op: when
+                when:
+                  var: ldBody200
+                  op: truthy
+                  not: true
+              - op: plainField
+                maxChars: 12000
+          ct1:
+            cssText:
+              - main
+            steps:
+              - op: when
+                when:
+                  var: ldBody200
+                  op: truthy
+                  not: true
+              - op: plainField
+                maxChars: 12000
+          ct0NotT:
+            coalesceVars:
+              - ct0
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          ct0Clean:
+            template: "{ct0}"
+            whenVars:
+              - ct0NotT
+          ct1NotT:
+            coalesceVars:
+              - ct1
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          ct1Clean:
+            template: "{ct1}"
+            whenVars:
+              - ct1NotT
+          selPick:
+            coalesceVars:
+              - ct0Clean
+              - ct1Clean
+              - ct0
+              - ct1
+          paraFallback:
+            paths:
+              - pNodes
+            pathTypes:
+              - array
+            join: |+
+              
+
+            each:
+              paths:
+                - t
+              steps:
+                - op: plainField
+                  maxChars: 1500
+            steps:
+              - op: when
+                when:
+                  var: selPick
+                  op: truthy
+                  not: true
+              - op: when
+                when:
+                  var: ldBody
+                  op: truthy
+                  not: true
+              - op: truncate
+                maxChars: 12000
+                ellipsis: ""
+          selText:
+            coalesceVars:
+              - selPick
+              - paraFallback
+            markdownFormatted: true
+          selNotTitle:
+            coalesceVars:
+              - selText
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          selClean:
+            template: "{selText}"
+            whenVars:
+              - selNotTitle
+            markdownFormatted: true
+          body:
+            coalesceVars:
+              - ldBody200
+              - selClean
+              - ldBody
+              - selText
+              - desc
+            markdownFormatted: true
+          ldOrBody:
+            coalesceVars:
+              - hasLd
+              - body
+        emit:
+          descriptionVar: desc
+          bullets:
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Published
+              template: "{pubDate}"
+              whenVar: pubDate
+          sections:
+            - textVar: body
+              whenVar: body

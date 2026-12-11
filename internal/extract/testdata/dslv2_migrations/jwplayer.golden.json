@@ -1,0 +1,141 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "JW Player Sample Video",
+      "description": "Adaptive bitrate streaming demo.",
+      "publishedTime": "2023-11-14T22:13:20Z",
+      "markdown": "# JW Player Sample Video\n\nAdaptive bitrate streaming demo.\n\n| Title | Media ID | Duration | Published |\n| --- | --- | --- | --- |\n| JW Player Sample Video | 1b02B03R | 0:45 | 2023-11-14T22:13:20Z |",
+      "links": [
+        "https://cdn.jwplayer.com/previews/1b02B03R"
+      ],
+      "records": [
+        {
+          "duration": "0:45",
+          "mediaId": "1b02B03R",
+          "publishedAt": "2023-11-14T22:13:20Z",
+          "source": "jwplayer",
+          "title": "JW Player Sample Video",
+          "url": "https://cdn.jwplayer.com/previews/1b02B03R"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-playlist-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Live Encoding Pipeline Overview",
+      "description": "Low-latency HLS segment packaging walkthrough.",
+      "author": "JW Engineering",
+      "publishedTime": "2026-07-11T15:30:00Z",
+      "markdown": "# Live Encoding Pipeline Overview\n\n- **Author**: JW Engineering\n- **Duration**: PT4M10S\n- **Published**: 2026-07-11T15:30:00Z\n- **Media URL**: https://cdn.jwplayer.com/videos/1b02B03R.mp4\n\nLow-latency HLS segment packaging walkthrough.",
+      "links": [
+        "https://cdn.jwplayer.com/videos/1b02B03R.mp4"
+      ],
+      "records": [
+        {
+          "source": "jwplayer",
+          "title": "Live Encoding Pipeline Overview",
+          "url": "https://content.jwplatform.com/players/1b02B03R-demo.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-0.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Whiskey Smoke",
+      "publishedTime": "2016-01-27T23:21:37Z",
+      "markdown": "# Whiskey Smoke\n\n| Title | Media ID | Duration | Published |\n| --- | --- | --- | --- |\n| Whiskey Smoke | 1b02B03R | 0:35 | 2016-01-27T23:21:37Z |",
+      "links": [
+        "https://cdn.jwplayer.com/previews/1b02B03R"
+      ],
+      "records": [
+        {
+          "duration": "0:35",
+          "mediaId": "1b02B03R",
+          "publishedAt": "2016-01-27T23:21:37Z",
+          "source": "jwplayer",
+          "title": "Whiskey Smoke",
+          "url": "https://cdn.jwplayer.com/previews/1b02B03R"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "route-2.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Whiskey Smoke",
+      "publishedTime": "2016-01-27T23:21:37Z",
+      "markdown": "# Whiskey Smoke\n\n| Title | Media ID | Duration | Published |\n| --- | --- | --- | --- |\n| Whiskey Smoke | 1b02B03R | 0:35 | 2016-01-27T23:21:37Z |",
+      "links": [
+        "https://content.jwplatform.com/previews/1b02B03R"
+      ],
+      "records": [
+        {
+          "duration": "0:35",
+          "mediaId": "1b02B03R",
+          "publishedAt": "2016-01-27T23:21:37Z",
+          "source": "jwplayer",
+          "title": "Whiskey Smoke",
+          "url": "https://content.jwplatform.com/previews/1b02B03R"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

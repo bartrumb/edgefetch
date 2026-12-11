@@ -218,8 +218,8 @@ htmlRoutes:
         # Legacy empty SPA / CSR shell check: an empty root mount without real body markers never emits.
         - when: { probeContains: [ "<h1", "<article", "<table", "application/ld+json", "__next_data__", "__nuxt" ] }
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
+            guard: { rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
         - { when: { probeContains: [ "<div id=\"root\"></div>", "<div id='root'></div>", "<div id=\"app\"></div>", "<div id='app'></div>", "<div id=\"__next\"></div>", "<div id=\"__nuxt\"></div>", "<app-root></app-root>" ] }, extract: { guard: { never: true } } }
         - when: { probeContains: [ "<" ] }
           extract:
-            guard: { rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }
+            guard: { rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "missing_key.html", "invalid api key" ], requireVars: [ title, titleChk, content, urlChk ] }

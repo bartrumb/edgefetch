@@ -3,7 +3,7 @@
 id: open-product-wikidata-gtin
 name: Open Product Data & Wikidata GTIN Lookup
 category: commerce-social
-description: "Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 SPARQL JSON bindings with strict 8/12/13/14-digit GTIN validation (without overlapping wikidata-openlibrary or opendatasoft domains)."
+description: Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 SPARQL JSON bindings with strict 8/12/13/14-digit GTIN validation (without overlapping wikidata-openlibrary or opendatasoft domains).
 domains:
   - opengtindb.org
   - www.opengtindb.org
@@ -11,8 +11,7 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20%3FitemLabel%20%3Fgtin%20WHERE%20%7B%20%3Fitem%20wdt%3AP3962%20%3Fgtin%20.%20SERVICE%20wikibase%3Alabel%20%7B%20bd%3AserviceParam%20wikibase%3Alanguage%20%22en%22.%20%7D%20%7D%20LIMIT%205"
-
+  - https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20%3FitemLabel%20%3Fgtin%20WHERE%20%7B%20%3Fitem%20wdt%3AP3962%20%3Fgtin%20.%20SERVICE%20wikibase%3Alabel%20%7B%20bd%3AserviceParam%20wikibase%3Alanguage%20%22en%22.%20%7D%20%7D%20LIMIT%205
 routes:
   - match:
       hosts:
@@ -38,31 +37,101 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 262144
-    # PRIMITIVES-RFC P11: `text.mode: keyValue` with `sep: "="` reads the OpenGTINdb answer; `error=0` is required and
-    # the GTIN must be 8 or 12..14 digits.
     dslV2:
-      guard: { requireVars: [ okAnswer, hasOutput ] }
+      guard:
+        requireVars:
+          - okAnswer
+          - hasOutput
       source:
         kind: text
         text:
           mode: keyValue
-          lines: { sep: "=", keyCase: lower }
+          lines:
+            sep: =
+            keyCase: lower
       vars:
-        okAnswer: { paths: [ "fields.error[0]" ], steps: [ { op: regex, pattern: '^0$' } ] }
-        gtinField: { paths: [ "fields.ean[0]", "fields.gtin[0]" ] }
-        gtinParam: { queryParams: [ ean, gtin ] }
-        gtin: { coalesceVars: [ gtinField, gtinParam ], steps: [ { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
-        name: { paths: [ "fields.detailname[0]", "fields.name[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
-        vendor: { paths: [ "fields.vendor[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
-        mainCat: { paths: [ "fields.maincat[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
-        subCat: { paths: [ "fields.subcat[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
-        origin: { paths: [ "fields.origin[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
-        descr: { paths: [ "fields.descr[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
-        metaDesc: { coalesceVars: [ descr ], sliceMax: 260 }
-        category: { steps: [ { op: joinNonEmpty, values: [ "{mainCat}", "{subCat}" ], sep: " / " } ] }
-        hasOutput: { coalesceVars: [ name, gtin ] }
-        nameWithGtin: { template: "{name} (GTIN {gtin})", whenVars: [ name, gtin ] }
-        titleText: { coalesceVars: [ nameWithGtin, name ] }
+        okAnswer:
+          paths:
+            - fields.error[0]
+          steps:
+            - op: regex
+              pattern: ^0$
+        gtinField:
+          paths:
+            - fields.ean[0]
+            - fields.gtin[0]
+        gtinParam:
+          queryParams:
+            - ean
+            - gtin
+        gtin:
+          coalesceVars:
+            - gtinField
+            - gtinParam
+          steps:
+            - op: regex
+              pattern: ^(?:[0-9]{8}|[0-9]{12,14})$
+        name:
+          paths:
+            - fields.detailname[0]
+            - fields.name[0]
+          steps:
+            - op: stripTags
+          sliceMax: 280
+        vendor:
+          paths:
+            - fields.vendor[0]
+          steps:
+            - op: stripTags
+          sliceMax: 280
+        mainCat:
+          paths:
+            - fields.maincat[0]
+          steps:
+            - op: stripTags
+          sliceMax: 280
+        subCat:
+          paths:
+            - fields.subcat[0]
+          steps:
+            - op: stripTags
+          sliceMax: 280
+        origin:
+          paths:
+            - fields.origin[0]
+          steps:
+            - op: stripTags
+          sliceMax: 280
+        descr:
+          paths:
+            - fields.descr[0]
+          steps:
+            - op: stripTags
+          sliceMax: 280
+        metaDesc:
+          coalesceVars:
+            - descr
+          sliceMax: 260
+        category:
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "{mainCat}"
+                - "{subCat}"
+              sep: " / "
+        hasOutput:
+          coalesceVars:
+            - name
+            - gtin
+        nameWithGtin:
+          template: "{name} (GTIN {gtin})"
+          whenVars:
+            - name
+            - gtin
+        titleText:
+          coalesceVars:
+            - nameWithGtin
+            - name
       emit:
         titleTemplate: "{titleText}"
         titleWhenVar: titleText
@@ -70,12 +139,18 @@ routes:
         descriptionVar: metaDesc
         authorVar: vendor
         bullets:
-          - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
-          - { label: Vendor / Brand, template: "{vendor}" }
-          - { label: Category, template: "{category}" }
-          - { label: Origin, template: "{origin}" }
+          - label: GTIN
+            template: "`{gtin}`"
+            whenVar: gtin
+          - label: Vendor / Brand
+            template: "{vendor}"
+          - label: Category
+            template: "{category}"
+          - label: Origin
+            template: "{origin}"
         sections:
-          - { heading: Description, textVar: descr }
+          - heading: Description
+            textVar: descr
         recordFields:
           gtin: "{gtin}"
           title: "{name}"
@@ -83,7 +158,6 @@ routes:
           category: "{category}"
           origin: "{origin}"
           description: "{descr}"
-
   - match:
       hosts:
         - query.wikidata.org
@@ -94,117 +168,362 @@ routes:
       kind: json
       accept: application/sparql-results+json
       maxBytes: 2097152
-    # Was legacy/wikidata_gtin_sparql_json (DSL v2 batch 34).
     dslV2:
-      source: { kind: json }
+      source:
+        kind: json
       guard:
         requireWhen:
-          - { field: results, op: lenGte, num: 1, fieldTypes: [ object ] }
-          - { field: results.bindings, op: lenGte, num: 1, fieldTypes: [ array ] }
+          - field: results
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - object
+          - field: results.bindings
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
         rejectStrictJsonError: true
         rejectWhen:
           - all:
-              - { field: ".", op: lenLte, num: 4 }
+              - field: .
+                op: lenLte
+                num: 4
               - any:
-                  - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT])', fieldTypes: [ string, number, bool ] }
-                  - { field: message, op: matches, value: '(?:[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [dD][eE][nN][iI\x{130}][eE][dD])', fieldTypes: [ string, number, bool ] }
-                  - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT])', fieldTypes: [ string, number, bool ] }
-                  - { field: detail, op: matches, value: '(?:[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [dD][eE][nN][iI\x{130}][eE][dD])', fieldTypes: [ string, number, bool ] }
-                  - { field: Message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT])', fieldTypes: [ string, number, bool ] }
-                  - { field: Message, op: matches, value: '(?:[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [dD][eE][nN][iI\x{130}][eE][dD])', fieldTypes: [ string, number, bool ] }
+                  - field: message
+                    op: matches
+                    value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit)|(?:does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied))
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                  - field: detail
+                    op: matches
+                    value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit)|(?:does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied))
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
+                  - field: Message
+                    op: matches
+                    value: (?i)(?:(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit)|(?:does not exist|no http resource|notauthenticated|login required|authentication|missing|access denied))
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
       collections:
-        bindObjs: { arrayPath: results.bindings }
+        bindObjs:
+          arrayPath: results.bindings
       vars:
         validOnes:
-          paths: [ bindObjs ]
+          paths:
+            - bindObjs
           join: ","
           eachVars:
-            i1: { paths: [ item.value, entity.value, product.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            l1: { paths: [ itemLabel.value, label.value, productLabel.value, name.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            gRaw: { paths: [ gtin.value, ean.value, upc.value, p3962.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            g1:
-              coalesceVars: [ gRaw ]
+            i1:
+              paths:
+                - item.value
+                - entity.value
+                - product.value
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: trim }
-                - { op: when, when: { op: lenLte, num: 32 } }
-                - { op: regex, mode: match, pattern: '^[0-9 -]+$' }
-                - { op: replaceLiteral, from: " ", to: "" }
-                - { op: replaceLiteral, from: "-", to: "" }
-                - { op: regex, mode: match, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' }
-            ok: { coalesceVars: [ l1, g1, i1 ] }
-          each: { template: "1", whenVars: [ ok ] }
-        validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+                - op: plainField
+                  maxChars: 240
+            l1:
+              paths:
+                - itemLabel.value
+                - label.value
+                - productLabel.value
+                - name.value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            gRaw:
+              paths:
+                - gtin.value
+                - ean.value
+                - upc.value
+                - p3962.value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            g1:
+              coalesceVars:
+                - gRaw
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: lenLte
+                    num: 32
+                - op: regex
+                  mode: match
+                  pattern: ^[0-9 -]+$
+                - op: replaceLiteral
+                  from: " "
+                  to: ""
+                - op: replaceLiteral
+                  from: "-"
+                  to: ""
+                - op: regex
+                  mode: match
+                  pattern: ^(?:[0-9]{8}|[0-9]{12,14})$
+            ok:
+              coalesceVars:
+                - l1
+                - g1
+                - i1
+          each:
+            template: "1"
+            whenVars:
+              - ok
+        validOnesJson:
+          template: "[{validOnes}]"
+          whenVars:
+            - validOnes
         validCount:
-          coalesceVars: [ validOnesJson ]
-          steps: [ { op: parseJson }, { op: count } ]
+          coalesceVars:
+            - validOnesJson
+          steps:
+            - op: parseJson
+            - op: count
           default: "0"
-        isSingle: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+        isSingle:
+          coalesceVars:
+            - validCount
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: "1"
+              then: "1"
+              else: ""
         firstLabel:
-          paths: [ bindObjs ]
+          paths:
+            - bindObjs
           eachVars:
-            i1: { paths: [ item.value, entity.value, product.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            l1: { paths: [ itemLabel.value, label.value, productLabel.value, name.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            gRaw: { paths: [ gtin.value, ean.value, upc.value, p3962.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-            g1:
-              coalesceVars: [ gRaw ]
+            i1:
+              paths:
+                - item.value
+                - entity.value
+                - product.value
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: trim }
-                - { op: when, when: { op: lenLte, num: 32 } }
-                - { op: regex, mode: match, pattern: '^[0-9 -]+$' }
-                - { op: replaceLiteral, from: " ", to: "" }
-                - { op: replaceLiteral, from: "-", to: "" }
-                - { op: regex, mode: match, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' }
-            ok: { coalesceVars: [ l1, g1, i1 ] }
-          each: { template: "{l1}", whenVars: [ l1, ok ] }
-        singleTitle: { template: "{firstLabel} — Wikidata GTIN", whenVars: [ isSingle, firstLabel ] }
+                - op: plainField
+                  maxChars: 240
+            l1:
+              paths:
+                - itemLabel.value
+                - label.value
+                - productLabel.value
+                - name.value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            gRaw:
+              paths:
+                - gtin.value
+                - ean.value
+                - upc.value
+                - p3962.value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 240
+            g1:
+              coalesceVars:
+                - gRaw
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: lenLte
+                    num: 32
+                - op: regex
+                  mode: match
+                  pattern: ^[0-9 -]+$
+                - op: replaceLiteral
+                  from: " "
+                  to: ""
+                - op: replaceLiteral
+                  from: "-"
+                  to: ""
+                - op: regex
+                  mode: match
+                  pattern: ^(?:[0-9]{8}|[0-9]{12,14})$
+            ok:
+              coalesceVars:
+                - l1
+                - g1
+                - i1
+          each:
+            template: "{l1}"
+            whenVars:
+              - l1
+              - ok
+        singleTitle:
+          template: "{firstLabel} — Wikidata GTIN"
+          whenVars:
+            - isSingle
+            - firstLabel
       emit:
         titleTemplate: "{singleTitle}"
         titleWhenVar: singleTitle
-        titleFallbackTemplate: "Wikidata GTIN Query Results"
+        titleFallbackTemplate: Wikidata GTIN Query Results
         sections:
           - arrayPath: bindObjs
             limit: 25
             limitAfterRequire: true
             requireItemVar: hasRow
             failIfEmptyRows: true
-            collectLinkVars: [ itemLink ]
+            collectLinkVars:
+              - itemLink
             itemVars:
-              itemUri: { paths: [ item.value, entity.value, product.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-              label: { paths: [ itemLabel.value, label.value, productLabel.value, name.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-              gtinRaw: { paths: [ gtin.value, ean.value, upc.value, p3962.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-              gtin:
-                coalesceVars: [ gtinRaw ]
+              itemUri:
+                paths:
+                  - item.value
+                  - entity.value
+                  - product.value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: trim }
-                  - { op: when, when: { op: lenLte, num: 32 } }
-                  - { op: regex, mode: match, pattern: '^[0-9 -]+$' }
-                  - { op: replaceLiteral, from: " ", to: "" }
-                  - { op: replaceLiteral, from: "-", to: "" }
-                  - { op: regex, mode: match, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' }
-              brand: { paths: [ brandLabel.value, manufacturerLabel.value, brand.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-              desc: { paths: [ itemDescription.value, description.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-              hasRow: { coalesceVars: [ label, gtin, itemUri ] }
-              itemCell: { coalesceVars: [ label, itemUri ], default: "-" }
+                  - op: plainField
+                    maxChars: 240
+              label:
+                paths:
+                  - itemLabel.value
+                  - label.value
+                  - productLabel.value
+                  - name.value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              gtinRaw:
+                paths:
+                  - gtin.value
+                  - ean.value
+                  - upc.value
+                  - p3962.value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              gtin:
+                coalesceVars:
+                  - gtinRaw
+                steps:
+                  - op: trim
+                  - op: when
+                    when:
+                      op: lenLte
+                      num: 32
+                  - op: regex
+                    mode: match
+                    pattern: ^[0-9 -]+$
+                  - op: replaceLiteral
+                    from: " "
+                    to: ""
+                  - op: replaceLiteral
+                    from: "-"
+                    to: ""
+                  - op: regex
+                    mode: match
+                    pattern: ^(?:[0-9]{8}|[0-9]{12,14})$
+              brand:
+                paths:
+                  - brandLabel.value
+                  - manufacturerLabel.value
+                  - brand.value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              desc:
+                paths:
+                  - itemDescription.value
+                  - description.value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              hasRow:
+                coalesceVars:
+                  - label
+                  - gtin
+                  - itemUri
+              itemCell:
+                coalesceVars:
+                  - label
+                  - itemUri
+                default: "-"
               itemLink:
-                coalesceVars: [ itemUri ]
+                coalesceVars:
+                  - itemUri
                 format: raw_scalar
                 steps:
-                  - { op: replaceLiteral, from: " ", to: "%20" }
-                  - { op: resolveUrl }
-                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' }
+                  - op: replaceLiteral
+                    from: " "
+                    to: "%20"
+                  - op: resolveUrl
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)(\?|#|$)
+                    to: $1/$2
                 requireHttps: true
             columns:
-              - { header: Item, template: "{itemCell}" }
-              - { header: GTIN, template: "{gtin}", emptyValue: "-" }
-              - { header: Brand, template: "{brand}", emptyValue: "-" }
-              - { header: Description, template: "{desc}", emptyValue: "-" }
+              - header: Item
+                template: "{itemCell}"
+              - header: GTIN
+                template: "{gtin}"
+                emptyValue: "-"
+              - header: Brand
+                template: "{brand}"
+                emptyValue: "-"
+              - header: Description
+                template: "{desc}"
+                emptyValue: "-"
             recordFields:
               title: "{label}"
               gtin: "{gtin}"
               brand: "{brand}"
               url: "{itemUri}"
               description: "{desc}"
-
 htmlRoutes:
   - id: open-product-wikidata-gtin
     match:
@@ -214,4 +533,4 @@ htmlRoutes:
         - query.wikidata.org
       exactSegments: false
     uses: legacy/open_product_wikidata_html
-    justification: "Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables."
+    justification: Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables.

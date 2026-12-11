@@ -3,18 +3,17 @@
 id: fred
 name: FRED Economic Data
 category: finance
-description: "Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter with stlouisfed.org HTML series fallback."
+description: Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter with stlouisfed.org HTML series fallback.
 domains:
   - fred.stlouisfed.org
   - api.stlouisfed.org
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://fred.stlouisfed.org/series/GDP"
-  - "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json"
-  - "https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json"
+  - https://fred.stlouisfed.org/series/GDP
+  - https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json
+  - https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json
 dsl: 2
-
 routes:
   - match:
       hosts:
@@ -30,58 +29,75 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy:
+            - error_code
+            - error_message
+        emit:
+          pagination:
+            totalPath: count
+            totalFromCollection: true
+            cursorMode: offset
       variants:
         - when:
             nonEmptyArray: observations
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - error_code
-                - error_message
             source:
               kind: json
             vars:
               sidFromQuery:
-                queryParams: [ series_id ]
+                queryParams:
+                  - series_id
                 sliceMax: 160
               sid:
-                coalesceVars: [ seriesId ]
+                coalesceVars:
+                  - seriesId
                 fallbackVar: sidFromQuery
               units:
-                paths: [ units ]
+                paths:
+                  - units
                 sliceMax: 64
                 trim: true
               obsStart:
-                paths: [ observation_start ]
+                paths:
+                  - observation_start
                 steps:
                   - op: formatDate
                     date:
                       output: isoDate
               obsEnd:
-                paths: [ observation_end ]
+                paths:
+                  - observation_end
                 steps:
                   - op: formatDate
                     date:
                       output: isoDate
               obsStartOrQ:
-                coalesceVars: [ obsStart ]
+                coalesceVars:
+                  - obsStart
                 default: "?"
               obsEndOrQ:
-                coalesceVars: [ obsEnd ]
+                coalesceVars:
+                  - obsEnd
                 default: "?"
               window:
                 template: "{obsStartOrQ} to {obsEndOrQ}"
-                whenAnyVars: [ obsStart, obsEnd ]
+                whenAnyVars:
+                  - obsStart
+                  - obsEnd
               seriesUrl:
-                template: "https://fred.stlouisfed.org/series/{sid}"
-                whenVars: [ sid ]
+                template: https://fred.stlouisfed.org/series/{sid}
+                whenVars:
+                  - sid
             emit:
-              titleTemplate: "FRED Series {sid} Observations"
+              titleTemplate: FRED Series {sid} Observations
               titleWhenVar: sid
-              titleFallbackTemplate: "FRED Economic Observations"
+              titleFallbackTemplate: FRED Economic Observations
               publishedTimeVar: obsEnd
-              linksVars: [ seriesUrl ]
+              linksVars:
+                - seriesUrl
               bullets:
                 - label: Series ID
                   template: "`{sid}`"
@@ -102,31 +118,40 @@ routes:
                   requireItemVar: hasObs
                   itemVars:
                     dtNorm:
-                      paths: [ date ]
+                      paths:
+                        - date
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     dtRaw:
-                      paths: [ date ]
+                      paths:
+                        - date
                       sliceMax: 32
                       trim: true
                     dateVal:
-                      coalesceVars: [ dtNorm, dtRaw ]
+                      coalesceVars:
+                        - dtNorm
+                        - dtRaw
                     val:
-                      paths: [ value ]
+                      paths:
+                        - value
                       sliceMax: 64
                       trim: true
                     hasObs:
-                      coalesceVars: [ dateVal, val ]
+                      coalesceVars:
+                        - dateVal
+                        - val
                     rtStart:
-                      paths: [ realtime_start ]
+                      paths:
+                        - realtime_start
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     rtEnd:
-                      paths: [ realtime_end ]
+                      paths:
+                        - realtime_end
                       steps:
                         - op: formatDate
                           date:
@@ -143,23 +168,13 @@ routes:
                     seriesId: "{sid}"
                     realtimeStart: "{rtStart}"
                     realtimeEnd: "{rtEnd}"
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             hasPath: seriess.1
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - error_code
-                - error_message
             source:
               kind: json
             emit:
-              titleTemplate: "FRED Economic Series"
+              titleTemplate: FRED Economic Series
               bullets:
                 - label: Returned
                   template: "{_returned} of {_total} series"
@@ -169,55 +184,72 @@ routes:
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: hasSer
-                  collectLinkVars: [ itemUrl ]
+                  collectLinkVars:
+                    - itemUrl
                   itemVars:
                     itemSid:
-                      paths: [ id ]
+                      paths:
+                        - id
                       sliceMax: 64
                       trim: true
                     itemTitle:
-                      paths: [ title ]
+                      paths:
+                        - title
                       sliceMax: 240
                       trim: true
                     hasSer:
-                      coalesceVars: [ itemSid, itemTitle ]
+                      coalesceVars:
+                        - itemSid
+                        - itemTitle
                     itemUrl:
-                      template: "https://fred.stlouisfed.org/series/{itemSid}"
-                      whenVars: [ itemSid ]
+                      template: https://fred.stlouisfed.org/series/{itemSid}
+                      whenVars:
+                        - itemSid
                     freqShort:
-                      paths: [ frequency_short ]
+                      paths:
+                        - frequency_short
                       sliceMax: 32
                       trim: true
                     freqLong:
-                      paths: [ frequency ]
+                      paths:
+                        - frequency
                       sliceMax: 48
                       trim: true
                     freq:
-                      coalesceVars: [ freqShort, freqLong ]
+                      coalesceVars:
+                        - freqShort
+                        - freqLong
                     unitsShort:
-                      paths: [ units_short ]
+                      paths:
+                        - units_short
                       sliceMax: 48
                       trim: true
                     unitsLong:
-                      paths: [ units ]
+                      paths:
+                        - units
                       sliceMax: 80
                       trim: true
                     itemUnits:
-                      coalesceVars: [ unitsShort, unitsLong ]
+                      coalesceVars:
+                        - unitsShort
+                        - unitsLong
                     obsStart:
-                      paths: [ observation_start ]
+                      paths:
+                        - observation_start
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     obsEnd:
-                      paths: [ observation_end ]
+                      paths:
+                        - observation_end
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     sa:
-                      paths: [ seasonal_adjustment_short ]
+                      paths:
+                        - seasonal_adjustment_short
                       sliceMax: 32
                       trim: true
                   columns:
@@ -241,42 +273,37 @@ routes:
                     observationStart: "{obsStart}"
                     observationEnd: "{obsEnd}"
                     seasonalAdjustment: "{sa}"
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: seriess
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy:
-                - error_code
-                - error_message
             source:
               kind: json
             vars:
               t0:
-                paths: [ seriess.0.title ]
+                paths:
+                  - seriess.0.title
                 sliceMax: 240
                 trim: true
               id0:
-                paths: [ seriess.0.id ]
+                paths:
+                  - seriess.0.id
                 sliceMax: 64
                 trim: true
               titleBoth:
                 template: "{t0} ({id0})"
-                whenVars: [ t0, id0 ]
+                whenVars:
+                  - t0
+                  - id0
                 fallbackVar: t0
               notesSection:
-                paths: [ seriess.0.notes ]
+                paths:
+                  - seriess.0.notes
                 sliceMax: 1500
                 trim: true
             emit:
               titleTemplate: "{titleBoth}"
               titleWhenVar: titleBoth
-              titleFallbackTemplate: "FRED Economic Series"
+              titleFallbackTemplate: FRED Economic Series
               bullets:
                 - label: Returned
                   template: "{_returned} of {_total} series"
@@ -286,59 +313,77 @@ routes:
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: hasSer
-                  collectLinkVars: [ itemUrl ]
+                  collectLinkVars:
+                    - itemUrl
                   itemVars:
                     itemSid:
-                      paths: [ id ]
+                      paths:
+                        - id
                       sliceMax: 64
                       trim: true
                     itemTitle:
-                      paths: [ title ]
+                      paths:
+                        - title
                       sliceMax: 240
                       trim: true
                     hasSer:
-                      coalesceVars: [ itemSid, itemTitle ]
+                      coalesceVars:
+                        - itemSid
+                        - itemTitle
                     itemUrl:
-                      template: "https://fred.stlouisfed.org/series/{itemSid}"
-                      whenVars: [ itemSid ]
+                      template: https://fred.stlouisfed.org/series/{itemSid}
+                      whenVars:
+                        - itemSid
                     freqShort:
-                      paths: [ frequency_short ]
+                      paths:
+                        - frequency_short
                       sliceMax: 32
                       trim: true
                     freqLong:
-                      paths: [ frequency ]
+                      paths:
+                        - frequency
                       sliceMax: 48
                       trim: true
                     freq:
-                      coalesceVars: [ freqShort, freqLong ]
+                      coalesceVars:
+                        - freqShort
+                        - freqLong
                     unitsShort:
-                      paths: [ units_short ]
+                      paths:
+                        - units_short
                       sliceMax: 48
                       trim: true
                     unitsLong:
-                      paths: [ units ]
+                      paths:
+                        - units
                       sliceMax: 80
                       trim: true
                     itemUnits:
-                      coalesceVars: [ unitsShort, unitsLong ]
+                      coalesceVars:
+                        - unitsShort
+                        - unitsLong
                     obsStart:
-                      paths: [ observation_start ]
+                      paths:
+                        - observation_start
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     obsEnd:
-                      paths: [ observation_end ]
+                      paths:
+                        - observation_end
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     sa:
-                      paths: [ seasonal_adjustment_short ]
+                      paths:
+                        - seasonal_adjustment_short
                       sliceMax: 32
                       trim: true
                     notesRec:
-                      paths: [ notes ]
+                      paths:
+                        - notes
                       sliceMax: 400
                       trim: true
                   columns:
@@ -366,21 +411,13 @@ routes:
                 - heading: Notes
                   textVar: notesSection
                   whenVar: notesSection
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: categories
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error_code, error_message ]
             source:
               kind: json
             emit:
-              titleTemplate: "FRED Categories"
+              titleTemplate: FRED Categories
               sections:
                 - arrayPath: categories
                   limit: 25
@@ -389,15 +426,19 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     id:
-                      paths: [ id ]
+                      paths:
+                        - id
                       sliceMax: 64
                       trim: true
                     name:
-                      paths: [ name ]
+                      paths:
+                        - name
                       sliceMax: 200
                       trim: true
                     hasItem:
-                      coalesceVars: [ id, name ]
+                      coalesceVars:
+                        - id
+                        - name
                   columns:
                     - header: ID
                       template: "{id}"
@@ -411,17 +452,13 @@ routes:
               pagination:
                 totalFromCollection: true
                 cursorMode: offset
-
         - when:
             nonEmptyArray: releases
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error_code, error_message ]
             source:
               kind: json
             emit:
-              titleTemplate: "FRED Releases"
+              titleTemplate: FRED Releases
               sections:
                 - arrayPath: releases
                   limit: 25
@@ -430,15 +467,19 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     id:
-                      paths: [ id ]
+                      paths:
+                        - id
                       sliceMax: 64
                       trim: true
                     name:
-                      paths: [ name ]
+                      paths:
+                        - name
                       sliceMax: 200
                       trim: true
                     hasItem:
-                      coalesceVars: [ id, name ]
+                      coalesceVars:
+                        - id
+                        - name
                   columns:
                     - header: ID
                       template: "{id}"
@@ -452,17 +493,13 @@ routes:
               pagination:
                 totalFromCollection: true
                 cursorMode: offset
-
         - when:
             nonEmptyArray: tags
           extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error_code, error_message ]
             source:
               kind: json
             emit:
-              titleTemplate: "FRED Tags"
+              titleTemplate: FRED Tags
               sections:
                 - arrayPath: tags
                   limit: 25
@@ -471,15 +508,19 @@ routes:
                   keepEmptyRecordFields: true
                   itemVars:
                     id:
-                      paths: [ id ]
+                      paths:
+                        - id
                       sliceMax: 64
                       trim: true
                     name:
-                      paths: [ name ]
+                      paths:
+                        - name
                       sliceMax: 200
                       trim: true
                     hasItem:
-                      coalesceVars: [ id, name ]
+                      coalesceVars:
+                        - id
+                        - name
                   columns:
                     - header: ID
                       template: "{id}"
@@ -493,7 +534,6 @@ routes:
               pagination:
                 totalFromCollection: true
                 cursorMode: offset
-
   - match:
       hosts:
         - fred.stlouisfed.org
@@ -505,7 +545,7 @@ routes:
           minLen: 1
           maxLen: 64
     twin:
-      fetchUrl: "https://api.stlouisfed.org/fred/series/observations?series_id={seriesId}&file_type=json&limit=25&sort_order=desc"
+      fetchUrl: https://api.stlouisfed.org/fred/series/observations?series_id={seriesId}&file_type=json&limit=25&sort_order=desc
       kind: json
       accept: application/json
       maxBytes: 2097152
@@ -524,45 +564,56 @@ routes:
               kind: json
             vars:
               sidFromQuery:
-                queryParams: [ series_id ]
+                queryParams:
+                  - series_id
                 sliceMax: 160
               sid:
-                coalesceVars: [ seriesId ]
+                coalesceVars:
+                  - seriesId
                 fallbackVar: sidFromQuery
               units:
-                paths: [ units ]
+                paths:
+                  - units
                 sliceMax: 64
                 trim: true
               obsStart:
-                paths: [ observation_start ]
+                paths:
+                  - observation_start
                 steps:
                   - op: formatDate
                     date:
                       output: isoDate
               obsEnd:
-                paths: [ observation_end ]
+                paths:
+                  - observation_end
                 steps:
                   - op: formatDate
                     date:
                       output: isoDate
               obsStartOrQ:
-                coalesceVars: [ obsStart ]
+                coalesceVars:
+                  - obsStart
                 default: "?"
               obsEndOrQ:
-                coalesceVars: [ obsEnd ]
+                coalesceVars:
+                  - obsEnd
                 default: "?"
               window:
                 template: "{obsStartOrQ} to {obsEndOrQ}"
-                whenAnyVars: [ obsStart, obsEnd ]
+                whenAnyVars:
+                  - obsStart
+                  - obsEnd
               seriesUrl:
-                template: "https://fred.stlouisfed.org/series/{sid}"
-                whenVars: [ sid ]
+                template: https://fred.stlouisfed.org/series/{sid}
+                whenVars:
+                  - sid
             emit:
-              titleTemplate: "FRED Series {sid} Observations"
+              titleTemplate: FRED Series {sid} Observations
               titleWhenVar: sid
-              titleFallbackTemplate: "FRED Economic Observations"
+              titleFallbackTemplate: FRED Economic Observations
               publishedTimeVar: obsEnd
-              linksVars: [ seriesUrl ]
+              linksVars:
+                - seriesUrl
               bullets:
                 - label: Series ID
                   template: "`{sid}`"
@@ -583,31 +634,40 @@ routes:
                   requireItemVar: hasObs
                   itemVars:
                     dtNorm:
-                      paths: [ date ]
+                      paths:
+                        - date
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     dtRaw:
-                      paths: [ date ]
+                      paths:
+                        - date
                       sliceMax: 32
                       trim: true
                     dateVal:
-                      coalesceVars: [ dtNorm, dtRaw ]
+                      coalesceVars:
+                        - dtNorm
+                        - dtRaw
                     val:
-                      paths: [ value ]
+                      paths:
+                        - value
                       sliceMax: 64
                       trim: true
                     hasObs:
-                      coalesceVars: [ dateVal, val ]
+                      coalesceVars:
+                        - dateVal
+                        - val
                     rtStart:
-                      paths: [ realtime_start ]
+                      paths:
+                        - realtime_start
                       steps:
                         - op: formatDate
                           date:
                             output: isoDate
                     rtEnd:
-                      paths: [ realtime_end ]
+                      paths:
+                        - realtime_end
                       steps:
                         - op: formatDate
                           date:
@@ -628,7 +688,6 @@ routes:
                 totalPath: count
                 totalFromCollection: true
                 cursorMode: offset
-
 htmlRoutes:
   - id: fred
     match:
@@ -646,114 +705,450 @@ htmlRoutes:
       source:
         kind: html
         html:
-          dlKv: { dl: { css: dl } }
+          dlKv:
+            dl:
+              css: dl
           tables:
-            obs: { css: "#recent-obs", hasHeader: false, maxRows: 40, maxCols: 6 }
-            grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 }
+            obs:
+              css: "#recent-obs"
+              hasHeader: false
+              maxRows: 40
+              maxCols: 6
+            grid:
+              css: table
+              hasHeader: false
+              maxRows: 500
+              maxCols: 32
           selectAll:
-            paras: { css: "main p, article p, p", maxItems: 12, keepEmpty: true, excludeCss: [ "#switch-prod-list", ".switch-products-list", ".copyright-note" ], fields: { text: { cssText: [ ":scope" ] } } }
-            h2s: { css: "main h2, article h2, h2", maxItems: 6, fields: { text: { cssText: [ ":scope" ] } } }
+            paras:
+              css: main p, article p, p
+              maxItems: 12
+              keepEmpty: true
+              excludeCss:
+                - "#switch-prod-list"
+                - .switch-products-list
+                - .copyright-note
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            h2s:
+              css: main h2, article h2, h2
+              maxItems: 6
+              fields:
+                text:
+                  cssText:
+                    - :scope
       guard:
-        requireAnyProbe: [ ">" ]
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "missing_key.html", "invalid api key" ]
-        requireVars: [ title, titleChk, content, urlChk, spaOk ]
+        requireAnyProbe:
+          - ">"
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - the requested url was rejected
+          - missing_key.html
+          - invalid api key
+        requireVars:
+          - title
+          - titleChk
+          - content
+          - urlChk
+          - spaOk
       collections:
-        h2Rows: { arrayPath: h2s, filter: { all: [ { field: text, op: matches, value: "(?is)^\\s*(?:loading(?:\\.{0,3})?|please\\s+wait\\.{0,3}|redirecting\\.{0,3}|just\\s+a\\s+moment\\.{0,3}|home|welcome|index|untitled)\\s*[:.!]?\\s*$|^\\s*(?:careers?|job\\s+details?)\\s*[:.!]*\\s*$|^\\s*$", not: true } ] }, limit: 1 }
-        facts: { objectEntries: { paths: [ dl ], valueField: value } }
-        obsRows: { arrayPath: obs, filter: { all: [ { field: col0, op: matches, value: "\\S" }, { field: col1, op: matches, value: "\\S" } ] } }
-        paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] } }
+        h2Rows:
+          arrayPath: h2s
+          filter:
+            all:
+              - field: text
+                op: matches
+                value: (?is)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$|^\s*(?:careers?|job\s+details?)\s*[:.!]*\s*$|^\s*$
+                not: true
+          limit: 1
+        facts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+        obsRows:
+          arrayPath: obs
+          filter:
+            all:
+              - field: col0
+                op: matches
+                value: \S
+              - field: col1
+                op: matches
+                value: \S
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 20
+          dedupeBy:
+            keyPaths:
+              - text
       vars:
-        hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-        hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>)" } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        h1: { cssText: [ "h1" ], sliceMax: 256 }
-        ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-        docTitle: { cssText: [ "title" ], sliceMax: 256 }
-        h2: { paths: [ "h2Rows.0.text" ], sliceMax: 256 }
-        siteName: { metaKeys: [ "og:site_name" ], sliceMax: 256 }
-        hostName: { template: "{host}" }
-        slug: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
-        h1C: { template: "{h1}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-        ogTitleC: { template: "{ogTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-        docTitleC: { template: "{docTitle}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-        h2C: { template: "{h2}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-        siteNameC: { template: "{siteName}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
-        slugC: { template: "{slug}", steps: [ { op: cleanCompositeTitle, values: [ "career", "careers", "job detail", "job details" ] } ] }
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: equals
+                value: ""
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        h1:
+          cssText:
+            - h1
+          sliceMax: 256
+        ogTitle:
+          metaKeys:
+            - og:title
+          sliceMax: 256
+        docTitle:
+          cssText:
+            - title
+          sliceMax: 256
+        h2:
+          paths:
+            - h2Rows.0.text
+          sliceMax: 256
+        siteName:
+          metaKeys:
+            - og:site_name
+          sliceMax: 256
+        hostName:
+          template: "{host}"
+        slug:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+        h1C:
+          template: "{h1}"
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - career
+                - careers
+                - job detail
+                - job details
+        ogTitleC:
+          template: "{ogTitle}"
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - career
+                - careers
+                - job detail
+                - job details
+        docTitleC:
+          template: "{docTitle}"
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - career
+                - careers
+                - job detail
+                - job details
+        h2C:
+          template: "{h2}"
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - career
+                - careers
+                - job detail
+                - job details
+        siteNameC:
+          template: "{siteName}"
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - career
+                - careers
+                - job detail
+                - job details
+        slugC:
+          template: "{slug}"
+          steps:
+            - op: cleanCompositeTitle
+              values:
+                - career
+                - careers
+                - job detail
+                - job details
         siteSlug:
           template: "{siteNameC} — {slugC}"
-          whenVars: [ siteNameC, slugC ]
+          whenVars:
+            - siteNameC
+            - slugC
           sliceMax: 256
-          steps: [ { op: when, when: { var: siteNameC, op: equals, valueVar: slugC, ignoreCase: true, not: true }, else: "" } ]
-        title: { coalesceVars: [ h1C, ogTitleC, docTitleC, h2C, siteSlug, slugC, siteNameC, hostName ] }
-        titleChk:
-          template: "{title}\n{docTitle}"
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: "(?im)(?:\\||\\x{2013}|\\x{2014}|:)\\s*error(?:\\s+-\\s+|-)st\\.\\s+louis\\s+fed\\s*$", not: true }, else: "" }
-            - { op: when, when: { op: matches, value: "(?i)\\b(?:missing\\s+key|invalid\\s+key|invalid\\s+api\\s+key)\\b", not: true }, else: "" }
-        desc: { metaKeys: [ "og:description", "description" ], steps: [ { op: plainField, maxChars: 1000 } ], markdownFormatted: true }
+            - op: when
+              when:
+                var: siteNameC
+                op: equals
+                valueVar: slugC
+                ignoreCase: true
+                not: true
+              else: ""
+        title:
+          coalesceVars:
+            - h1C
+            - ogTitleC
+            - docTitleC
+            - h2C
+            - siteSlug
+            - slugC
+            - siteNameC
+            - hostName
+        titleChk:
+          template: |-
+            {title}
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?im)(?:\||\x{2013}|\x{2014}|:)\s*error(?:\s+-\s+|-)st\.\s+louis\s+fed\s*$
+                not: true
+              else: ""
+            - op: when
+              when:
+                op: matches
+                value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                not: true
+              else: ""
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 1000
+          markdownFormatted: true
         seriesId:
           template: "{requestUrl}"
           steps:
-            - { op: regex, mode: replace, pattern: "^(?i)https?://[^/?#]+|[?#].*$", to: "" }
-            - { op: urlDecode, mode: path }
-            - { op: regex, mode: capture, pattern: "(?i)^/+series/+([^/]+)", group: 1 }
-            - { op: plainField, maxChars: 64 }
-        bSeries: { template: "**Series ID**: `{seriesId}`", whenVars: [ seriesId ], safeMarkdownTpl: true, markdownFormatted: true }
+            - op: regex
+              mode: replace
+              pattern: ^(?i)https?://[^/?#]+|[?#].*$
+              to: ""
+            - op: urlDecode
+              mode: path
+            - op: regex
+              mode: capture
+              pattern: (?i)^/+series/+([^/]+)
+              group: 1
+            - op: plainField
+              maxChars: 64
+        bSeries:
+          template: "**Series ID**: `{seriesId}`"
+          whenVars:
+            - seriesId
+          safeMarkdownTpl: true
+          markdownFormatted: true
         dlLines:
-          paths: [ facts ]
+          paths:
+            - facts
           eachVars:
-            v: { paths: [ value ], steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-          each: { template: "**{key}**: {v}", whenVars: [ v ], safeMarkdownTpl: true }
-          join: "\n"
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 200
+              markdownFormatted: true
+          each:
+            template: "**{key}**: {v}"
+            whenVars:
+              - v
+            safeMarkdownTpl: true
+          join: |+
+            
           markdownFormatted: true
         allBullets:
-          template: "{bSeries}\n{dlLines}"
+          template: |-
+            {bSeries}
+            {dlLines}
           markdownFormatted: true
           steps:
-            - { op: regex, mode: replace, pattern: "(?:^\\n+|\\n+$)", to: "" }
-            - { op: split, sep: "\n" }
-            - { op: join, sep: "\n- " }
+            - op: regex
+              mode: replace
+              pattern: (?:^\n+|\n+$)
+              to: ""
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: |-
+                
+                - 
         validObsCount:
-          paths: [ obsRows ]
+          paths:
+            - obsRows
           limit: 25
           eachVars:
-            p: { paths: [ col0 ], steps: [ { op: plainField, maxChars: 48 }, { op: regex, mode: replace, pattern: ":$", to: "" }, { op: trim } ] }
-            v: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 48 } ] }
-          each: { template: "1", whenVars: [ p, v ] }
+            p:
+              paths:
+                - col0
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: regex
+                  mode: replace
+                  pattern: :$
+                  to: ""
+                - op: trim
+            v:
+              paths:
+                - col1
+              steps:
+                - op: plainField
+                  maxChars: 48
+          each:
+            template: "1"
+            whenVars:
+              - p
+              - v
           join: ""
-        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: "^[01]$", to: "" } ] }
-        content: { coalesceVars: [ allBullets, desc, validObsCount, gridRows, paraCount ] }
-        one: { literal: "1" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|missing_key\\.html|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        gridRows:
+          lenOf: grid
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^[01]$
+              to: ""
+        content:
+          coalesceVars:
+            - allBullets
+            - desc
+            - validObsCount
+            - gridRows
+            - paraCount
+        one:
+          literal: "1"
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|missing_key\.html|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         bullets:
-          - { template: "{allBullets}", whenVar: allBullets }
+          - template: "{allBullets}"
+            whenVar: allBullets
         sections:
-          - { textVar: desc }
+          - textVar: desc
           - arrayPath: obsRows
             whenVar: validObsCount
             limit: 25
             limitAfterRequire: true
             requireItemVar: ok
             itemVars:
-              p: { paths: [ col0 ], steps: [ { op: plainField, maxChars: 48 }, { op: regex, mode: replace, pattern: ":$", to: "" }, { op: trim } ] }
-              v: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 48 } ] }
-              ok: { template: "1", whenVars: [ p, v ] }
+              p:
+                paths:
+                  - col0
+                steps:
+                  - op: plainField
+                    maxChars: 48
+                  - op: regex
+                    mode: replace
+                    pattern: :$
+                    to: ""
+                  - op: trim
+              v:
+                paths:
+                  - col1
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              ok:
+                template: "1"
+                whenVars:
+                  - p
+                  - v
             columns:
-              - { header: Period, template: "{p}" }
-              - { header: Value, template: "{v}" }
-          - { arrayPath: grid, unlessVar: validObsCount, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], steps: [ { op: plainField, maxChars: 800 } ], markdownFormatted: true } }, itemBlockTemplate: "{para}" }
+              - header: Period
+                template: "{p}"
+              - header: Value
+                template: "{v}"
+          - arrayPath: grid
+            unlessVar: validObsCount
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 6
+              headerMaxChars: 80
+              cellMaxChars: 140
+              headerFallback: Col {n}
+              skipEmptyRows: true
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                steps:
+                  - op: plainField
+                    maxChars: 800
+                markdownFormatted: true
+            itemBlockTemplate: "{para}"
         recordFields:
           source: fred
           title: "{title}"
           url: "{requestUrl}"
           seriesId: "{seriesId}"
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

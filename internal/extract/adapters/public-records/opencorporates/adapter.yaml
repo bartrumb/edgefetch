@@ -10,34 +10,111 @@ domains:
   - api.opencorporates.com
 auth_mode: key
 exampleUrls:
-  - "https://opencorporates.com/companies/us_de/3857729"
-  - "https://api.opencorporates.com/v0.4/companies/us_de/3857729"
+  - https://opencorporates.com/companies/us_de/3857729
+  - https://api.opencorporates.com/v0.4/companies/us_de/3857729
 dsl: 2
 dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+      rejectIfAnyFieldTruthy:
+        - error
+        - errors.0
+        - fault
+        - exception
+        - error_message
+        - errorMessage
+        - errorMessages.0
+        - errorCode
+        - error_description
+    emit:
+      pagination:
+        defaultTotal: 1
+      recordFields:
+        source: opencorporates
   variants:
-    # API v0.4 company envelope: `{ results: { company: { ... } } }`.
     - when:
         hasPath: results
       extract:
         guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-          requireVars: [ name, compNum ]
+          requireVars:
+            - name
+            - compNum
         source:
           kind: json
         vars:
-          name: { paths: [ results.company.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-          compNum: { paths: [ results.company.company_number ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-          jur: { paths: [ results.company.jurisdiction_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-          jurOrReg: { coalesceVars: [ jur ], default: reg }
-          # Legacy bullets print these plain values unescaped.
-          compType: { paths: [ results.company.company_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
-          status: { paths: [ results.company.current_status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80, markdownFormatted: true }
-          incDate: { paths: [ results.company.incorporation_date ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-          addr: { paths: [ results.company.registered_address_in_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-          ocURL: { paths: [ results.company.opencorporates_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-          regURL: { paths: [ results.company.registry_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
+          name:
+            paths:
+              - results.company.name
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 240
+          compNum:
+            paths:
+              - results.company.company_number
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 64
+          jur:
+            paths:
+              - results.company.jurisdiction_code
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 24
+          jurOrReg:
+            coalesceVars:
+              - jur
+            default: reg
+          compType:
+            paths:
+              - results.company.company_type
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+            markdownFormatted: true
+          status:
+            paths:
+              - results.company.current_status
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 80
+            markdownFormatted: true
+          incDate:
+            paths:
+              - results.company.incorporation_date
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
+            markdownFormatted: true
+          addr:
+            paths:
+              - results.company.registered_address_in_full
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 300
+            markdownFormatted: true
+          ocURL:
+            paths:
+              - results.company.opencorporates_url
+            steps:
+              - op: trim
+              - op: resolveUrl
+          regURL:
+            paths:
+              - results.company.registry_url
+            steps:
+              - op: trim
+              - op: resolveUrl
         emit:
           titleTemplate: "{name} ({jurOrReg}/{compNum}) — OpenCorporates"
           publishedTimeVar: incDate
@@ -65,9 +142,10 @@ dslV2:
             - label: Official Registry
               template: "[Registry Record]({regURL})"
               whenVar: regURL
-          linksVars: [ ocURL, regURL ]
+          linksVars:
+            - ocURL
+            - regURL
           recordFields:
-            source: opencorporates
             name: "{name}"
             companyNumber: "{compNum}"
             jurisdictionCode: "{jur}"
@@ -76,24 +154,50 @@ dslV2:
             incorporationDate: "{incDate}"
             registeredAddress: "{addr}"
             url: "{ocURL}"
-          pagination:
-            defaultTotal: 1
-    # Canonical `{ id, title, summary, updatedAt }` record summary.
     - when:
         hasPath: id
       extract:
         guard:
-          rejectJsonError: true
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-          requireVars: [ id, title ]
+          requireVars:
+            - id
+            - title
         source:
           kind: json
         vars:
-          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-          summaryDesc: { template: "{summary}", sliceMax: 280 }
-          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+          id:
+            paths:
+              - id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          title:
+            paths:
+              - title
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 256
+          summary:
+            paths:
+              - summary
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 1000
+          summaryDesc:
+            template: "{summary}"
+            sliceMax: 280
+          updatedAt:
+            paths:
+              - updatedAt
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
         emit:
           titleTemplate: "{title}"
           descriptionVar: summaryDesc
@@ -105,17 +209,14 @@ dslV2:
               template: "{updatedAt}"
               whenVar: updatedAt
           bodyVar: summary
-          linkTemplates: [ "{requestUrl}" ]
+          linkTemplates:
+            - "{requestUrl}"
           recordFields:
-            source: opencorporates
             id: "{id}"
             title: "{title}"
             summary: "{summary}"
             updatedAt: "{updatedAt}"
             url: "{requestUrl}"
-          pagination:
-            defaultTotal: 1
-
 routes:
   - match:
       hosts:
@@ -133,12 +234,11 @@ routes:
           minLen: 1
           maxLen: 64
     twin:
-      fetchUrl: "https://api.opencorporates.com/v0.4/companies/{jurisdiction}/{companyNumber}"
+      fetchUrl: https://api.opencorporates.com/v0.4/companies/{jurisdiction}/{companyNumber}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.opencorporates.com
@@ -149,7 +249,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: opencorporates
     match:
@@ -163,71 +262,326 @@ htmlRoutes:
       source:
         kind: html
         html:
-          dlKv: { dl: { css: "dl.attributes, dl" } }
+          dlKv:
+            dl:
+              css: dl.attributes, dl
       guard:
         rejectWafProbe: true
-        requireVars: [ urlChk, title, titleChk, bulletCount ]
+        requireVars:
+          - urlChk
+          - title
+          - titleChk
+          - bulletCount
       collections:
-        rawFacts: { objectEntries: { paths: [ dl ], valueField: value } }
-        facts: { arrayPath: rawFacts, filter: { all: [ { field: value, op: matches, value: "(?i)please\\s+log\\s+in\\s+to\\s+see\\s+this\\s+data|log\\s+in\\s+to\\s+view", not: true } ] } }
+        rawFacts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+        facts:
+          arrayPath: rawFacts
+          filter:
+            all:
+              - field: value
+                op: matches
+                value: (?i)please\s+log\s+in\s+to\s+see\s+this\s+data|log\s+in\s+to\s+view
+                not: true
       vars:
-        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        titleChk:
-          template: "{title}\n{docTitle}"
+        h1:
+          cssText:
+            - h1
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: "(?i)ezsearch\\s*-\\s*page\\s+not\\s+found", not: true }, else: "" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|/error\\.aspx|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
-        bulletCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
+            - op: plainField
+              maxChars: 240
+        ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        titleChk:
+          template: |-
+            {title}
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)ezsearch\s*-\s*page\s+not\s+found
+                not: true
+              else: ""
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|/error\.aspx|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
+        bulletCount:
+          paths:
+            - facts
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
         compNum:
-          paths: [ facts ]
-          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
-          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "company number", ignoreCase: true }, else: "" } ] }
-          join: "\n"
-          steps: [ { op: split, sep: "\n", index: -1 } ]
+          paths:
+            - facts
+          eachVars:
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 300
+          each:
+            coalesceVars:
+              - v
+            steps:
+              - op: when
+                when:
+                  field: key
+                  op: contains
+                  value: company number
+                  ignoreCase: true
+                else: ""
+          join: |+
+            
+          steps:
+            - op: split
+              sep: |+
+                
+              index: -1
         statusVal:
-          paths: [ facts ]
-          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
-          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "company number", ignoreCase: true, not: true }, else: "" }, { op: when, when: { field: key, op: contains, value: "status", ignoreCase: true }, else: "" } ] }
-          join: "\n"
-          steps: [ { op: split, sep: "\n", index: -1 } ]
+          paths:
+            - facts
+          eachVars:
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 300
+          each:
+            coalesceVars:
+              - v
+            steps:
+              - op: when
+                when:
+                  field: key
+                  op: contains
+                  value: company number
+                  ignoreCase: true
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  field: key
+                  op: contains
+                  value: status
+                  ignoreCase: true
+                else: ""
+          join: |+
+            
+          steps:
+            - op: split
+              sep: |+
+                
+              index: -1
         incDateRaw:
-          paths: [ facts ]
-          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
-          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "incorporation date", ignoreCase: true }, else: "" }, { op: plainField, maxChars: 64 } ] }
-          join: "\n"
-          steps: [ { op: split, sep: "\n", index: -1 } ]
-        incIsoKeep: { coalesceVars: [ incDateRaw ], steps: [ { op: regex, pattern: "^\\d{4}-\\d{2}-\\d{2}" }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        incIsoDay: { coalesceVars: [ incDateRaw ], steps: [ { op: regex, mode: capture, pattern: "^(\\d{4}-\\d{2}-\\d{2})", group: 1 }, { op: formatDate, date: { layouts: [ isoDate ] } } ] }
-        incYmdSlash: { coalesceVars: [ incDateRaw ], steps: [ { op: regex, mode: replace, pattern: "^(\\d{4})/(\\d{1,2})/(\\d{1,2})$", to: "${2}/${3}/${1}" }, { op: formatDate, date: { layouts: [ mdy ] } } ] }
-        incMdy: { coalesceVars: [ incDateRaw ], steps: [ { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31" } } ] }
-        incDate: { coalesceVars: [ incIsoKeep, incIsoDay, incYmdSlash, incMdy ] }
+          paths:
+            - facts
+          eachVars:
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 300
+          each:
+            coalesceVars:
+              - v
+            steps:
+              - op: when
+                when:
+                  field: key
+                  op: contains
+                  value: incorporation date
+                  ignoreCase: true
+                else: ""
+              - op: plainField
+                maxChars: 64
+          join: |+
+            
+          steps:
+            - op: split
+              sep: |+
+                
+              index: -1
+        incIsoKeep:
+          coalesceVars:
+            - incDateRaw
+          steps:
+            - op: regex
+              pattern: ^\d{4}-\d{2}-\d{2}
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        incIsoDay:
+          coalesceVars:
+            - incDateRaw
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(\d{4}-\d{2}-\d{2})
+              group: 1
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+        incYmdSlash:
+          coalesceVars:
+            - incDateRaw
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4})/(\d{1,2})/(\d{1,2})$
+              to: ${2}/${3}/${1}
+            - op: formatDate
+              date:
+                layouts:
+                  - mdy
+        incMdy:
+          coalesceVars:
+            - incDateRaw
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - mdy
+                min: 1900-01-01
+                max: 2100-12-31
+        incDate:
+          coalesceVars:
+            - incIsoKeep
+            - incIsoDay
+            - incYmdSlash
+            - incMdy
         compType:
-          paths: [ facts ]
-          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
-          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "company type", ignoreCase: true }, else: "" } ] }
-          join: "\n"
-          steps: [ { op: split, sep: "\n", index: -1 } ]
+          paths:
+            - facts
+          eachVars:
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 300
+          each:
+            coalesceVars:
+              - v
+            steps:
+              - op: when
+                when:
+                  field: key
+                  op: contains
+                  value: company type
+                  ignoreCase: true
+                else: ""
+          join: |+
+            
+          steps:
+            - op: split
+              sep: |+
+                
+              index: -1
         jurisdiction:
-          paths: [ facts ]
-          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
-          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: contains, value: "jurisdiction", ignoreCase: true }, else: "" } ] }
-          join: "\n"
-          steps: [ { op: split, sep: "\n", index: -1 } ]
+          paths:
+            - facts
+          eachVars:
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 300
+          each:
+            coalesceVars:
+              - v
+            steps:
+              - op: when
+                when:
+                  field: key
+                  op: contains
+                  value: jurisdiction
+                  ignoreCase: true
+                else: ""
+          join: |+
+            
+          steps:
+            - op: split
+              sep: |+
+                
+              index: -1
         regAddr:
-          paths: [ facts ]
-          eachVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ] } }
-          each: { coalesceVars: [ v ], steps: [ { op: when, when: { field: key, op: matches, value: "(?i)registered address|agent address" }, else: "" } ] }
-          join: "\n"
-          steps: [ { op: split, sep: "\n", index: -1 } ]
-        one: { literal: "1" }
+          paths:
+            - facts
+          eachVars:
+            v:
+              paths:
+                - value
+              steps:
+                - op: plainField
+                  maxChars: 300
+          each:
+            coalesceVars:
+              - v
+            steps:
+              - op: when
+                when:
+                  field: key
+                  op: matches
+                  value: (?i)registered address|agent address
+                else: ""
+          join: |+
+            
+          steps:
+            - op: split
+              sep: |+
+                
+              index: -1
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         sections:
-          - { arrayPath: facts, itemVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 300 } ], markdownFormatted: true } }, requireItemVar: v, itemTemplate: "**{key}**: {v}" }
+          - arrayPath: facts
+            itemVars:
+              v:
+                paths:
+                  - value
+                steps:
+                  - op: plainField
+                    maxChars: 300
+                markdownFormatted: true
+            requireItemVar: v
+            itemTemplate: "**{key}**: {v}"
         recordFields:
           source: opencorporates
           name: "{title}"
@@ -238,5 +592,8 @@ htmlRoutes:
           companyType: "{compType}"
           jurisdiction: "{jurisdiction}"
           registeredAddress: "{regAddr}"
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

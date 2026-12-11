@@ -3,148 +3,494 @@
 id: fmcsa-safer
 name: FMCSA SAFER Carrier Registry
 category: public-records
-description: "FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer.fmcsa.dot.gov Company Snapshot HTML fallback."
+description: FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer.fmcsa.dot.gov Company Snapshot HTML fallback.
 domains:
   - safer.fmcsa.dot.gov
   - mobile.fmcsa.dot.gov
 auth_mode: key
 exampleUrls:
-  - "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110"
-  - "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110"
-
-# DSL v2 batch 25 (P35): was legacy/fmcsa_safer_json on both QCMobile routes. `content` may be an array of carrier
-# envelopes (`[{"carrier": {...}}]` or flat carrier objects, unwrapped via `unnest.keepParent`) or a single object
-# (`{"carrier": {...}}` or a flat object carrying `dotNumber`); string `content` error responses ("Must provide Webkey")
-# match no variant and reject. One kept carrier renders the detail bullets; two or more render the Carriers table.
+  - https://mobile.fmcsa.dot.gov/qc/services/carriers/44110
+  - https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: Errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: Errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+            - field: success
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: code
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
         - any:
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-      requireVars: [ hasCarrier ]
+            - field: status
+              op: matches
+              value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+      requireVars:
+        - hasCarrier
     collections:
       carriers:
         arrayPath: rawCarriers
         limit: 25
         filter:
           any:
-            - { field: dotNumber, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*\d{1,12}[\t\n\v\f\r \x{85}\x{A0}]*$', fieldTypes: [ string, number ] }
+            - field: dotNumber
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}]*\d{1,12}[\t\n\v\f\r \x{85}\x{A0}]*$
+              fieldTypes:
+                - string
+                - number
             - any:
-                - { field: legalName, op: exists, fieldTypes: [ number, bool ] }
+                - field: legalName
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
                 - all:
-                    - { field: legalName, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }
-                    - { field: legalName, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true }
+                    - field: legalName
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: legalName
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
     vars:
-      n: { paths: [ carriers ], pathTypes: [ array ], steps: [ { op: count } ] }
-      hasCarrier: { template: "1", steps: [ { op: when, when: { var: n, op: gte, num: 1 } } ] }
-      isSingle: { template: "1", steps: [ { op: when, when: { var: n, op: equals, value: "1" } } ] }
+      n:
+        paths:
+          - carriers
+        pathTypes:
+          - array
+        steps:
+          - op: count
+      hasCarrier:
+        template: "1"
+        steps:
+          - op: when
+            when:
+              var: n
+              op: gte
+              num: 1
+      isSingle:
+        template: "1"
+        steps:
+          - op: when
+            when:
+              var: n
+              op: equals
+              value: "1"
       dot1:
-        paths: [ "carriers[0].dotNumber" ]
-        pathTypes: [ string, number ]
+        paths:
+          - carriers[0].dotNumber
+        pathTypes:
+          - string
+          - number
         format: raw_scalar
         steps:
-          - { op: trim }
-          - { op: when, when: { op: matches, value: '^\d{1,12}$' } }
-      legal1: { paths: [ "carriers[0].legalName" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
-      dba1: { paths: [ "carriers[0].dbaName" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 160 } ], markdownFormatted: true }
-      allow1: { paths: [ "carriers[0].allowedToOperate" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ], markdownFormatted: true }
-      stat1: { paths: [ "carriers[0].statusCode" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ], markdownFormatted: true }
-      safe1: { paths: [ "carriers[0].safetyRating" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 48 } ], markdownFormatted: true }
-      st1: { paths: [ "carriers[0].phyStreet" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
-      ct1: { paths: [ "carriers[0].phyCity" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
-      rg1: { paths: [ "carriers[0].phyState" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
-      zp1: { paths: [ "carriers[0].phyZipcode" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
+          - op: trim
+          - op: when
+            when:
+              op: matches
+              value: ^\d{1,12}$
+      legal1:
+        paths:
+          - carriers[0].legalName
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 200
+      dba1:
+        paths:
+          - carriers[0].dbaName
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 160
+        markdownFormatted: true
+      allow1:
+        paths:
+          - carriers[0].allowedToOperate
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 16
+        markdownFormatted: true
+      stat1:
+        paths:
+          - carriers[0].statusCode
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 16
+        markdownFormatted: true
+      safe1:
+        paths:
+          - carriers[0].safetyRating
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 48
+        markdownFormatted: true
+      st1:
+        paths:
+          - carriers[0].phyStreet
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 120
+      ct1:
+        paths:
+          - carriers[0].phyCity
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 80
+      rg1:
+        paths:
+          - carriers[0].phyState
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 16
+      zp1:
+        paths:
+          - carriers[0].phyZipcode
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 16
       loc1:
         template: "{st1}, {ct1}, {rg1}, {zp1}"
         steps:
-          - { op: regex, mode: replace, pattern: '^[, ]+|[, ]+$', to: "" }
+          - op: regex
+            mode: replace
+            pattern: ^[, ]+|[, ]+$
+            to: ""
         markdownFormatted: true
       pu1:
-        paths: [ "carriers[0].totalPowerUnits" ]
-        pathTypes: [ string, number ]
+        paths:
+          - carriers[0].totalPowerUnits
+        pathTypes:
+          - string
+          - number
         format: raw_scalar
         steps:
-          - { op: trim }
-          - { op: regex, mode: replace, pattern: ',', to: "" }
-          - { op: regex, mode: replace, pattern: '^\$', to: "" }
-          - { op: when, when: { op: gte, num: 0 } }
-          - { op: toInt, mode: truncate }
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ","
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: ^\$
+            to: ""
+          - op: when
+            when:
+              op: gte
+              num: 0
+          - op: toInt
+            mode: truncate
         markdownFormatted: true
       dr1:
-        paths: [ "carriers[0].totalDrivers" ]
-        pathTypes: [ string, number ]
+        paths:
+          - carriers[0].totalDrivers
+        pathTypes:
+          - string
+          - number
         format: raw_scalar
         steps:
-          - { op: trim }
-          - { op: regex, mode: replace, pattern: ',', to: "" }
-          - { op: regex, mode: replace, pattern: '^\$', to: "" }
-          - { op: when, when: { op: gte, num: 0 } }
-          - { op: toInt, mode: truncate }
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: ","
+            to: ""
+          - op: regex
+            mode: replace
+            pattern: ^\$
+            to: ""
+          - op: when
+            when:
+              op: gte
+              num: 0
+          - op: toInt
+            mode: truncate
         markdownFormatted: true
-      dotEsc1: { coalesceVars: [ dot1 ], steps: [ { op: urlEncode, mode: query } ] }
-      url1: { template: "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string={dotEsc1}", whenVars: [ dot1 ] }
-      tBoth: { template: "{legal1} (USDOT {dot1})", whenVars: [ isSingle, legal1, dot1 ] }
-      tLegal: { coalesceVars: [ legal1 ], whenVars: [ isSingle ] }
-      tDot: { template: "USDOT {dot1}", whenVars: [ isSingle, dot1 ] }
-      tSingle: { coalesceVars: [ tBoth, tLegal, tDot ] }
-      bDot: { template: "`{dot1}`", whenVars: [ isSingle, dot1 ], markdownFormatted: true }
-      bUrl: { coalesceVars: [ url1 ], whenVars: [ isSingle ] }
+      dotEsc1:
+        coalesceVars:
+          - dot1
+        steps:
+          - op: urlEncode
+            mode: query
+      url1:
+        template: https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string={dotEsc1}
+        whenVars:
+          - dot1
+      tBoth:
+        template: "{legal1} (USDOT {dot1})"
+        whenVars:
+          - isSingle
+          - legal1
+          - dot1
+      tLegal:
+        coalesceVars:
+          - legal1
+        whenVars:
+          - isSingle
+      tDot:
+        template: USDOT {dot1}
+        whenVars:
+          - isSingle
+          - dot1
+      tSingle:
+        coalesceVars:
+          - tBoth
+          - tLegal
+          - tDot
+      bDot:
+        template: "`{dot1}`"
+        whenVars:
+          - isSingle
+          - dot1
+        markdownFormatted: true
+      bUrl:
+        coalesceVars:
+          - url1
+        whenVars:
+          - isSingle
     emit:
       titleWhenVar: isSingle
       titleTemplate: "{tSingle}"
-      titleFallbackTemplate: "FMCSA Carrier Search ({n} carriers)"
+      titleFallbackTemplate: FMCSA Carrier Search ({n} carriers)
       bullets:
-        - { label: USDOT Number, template: "{bDot}", whenVar: bDot }
-        - { label: DBA Name, template: "{dba1}", whenVar: isSingle }
-        - { label: Allowed to Operate, template: "{allow1}", whenVar: isSingle }
-        - { label: Status Code, template: "{stat1}", whenVar: isSingle }
-        - { label: Safety Rating, template: "{safe1}", whenVar: isSingle }
-        - { label: Physical Address, template: "{loc1}", whenVar: isSingle }
-        - { label: Power Units, template: "{pu1}", whenVar: isSingle }
-        - { label: Drivers, template: "{dr1}", whenVar: isSingle }
-      linksVars: [ bUrl ]
+        - label: USDOT Number
+          template: "{bDot}"
+          whenVar: bDot
+        - label: DBA Name
+          template: "{dba1}"
+          whenVar: isSingle
+        - label: Allowed to Operate
+          template: "{allow1}"
+          whenVar: isSingle
+        - label: Status Code
+          template: "{stat1}"
+          whenVar: isSingle
+        - label: Safety Rating
+          template: "{safe1}"
+          whenVar: isSingle
+        - label: Physical Address
+          template: "{loc1}"
+          whenVar: isSingle
+        - label: Power Units
+          template: "{pu1}"
+          whenVar: isSingle
+        - label: Drivers
+          template: "{dr1}"
+          whenVar: isSingle
+      linksVars:
+        - bUrl
       sections:
         - heading: Carriers
           arrayPath: carriers
@@ -152,59 +498,207 @@ dslV2:
           limit: 25
           itemVars:
             dot:
-              paths: [ dotNumber ]
-              pathTypes: [ string, number ]
+              paths:
+                - dotNumber
+              pathTypes:
+                - string
+                - number
               format: raw_scalar
               steps:
-                - { op: trim }
-                - { op: when, when: { op: matches, value: '^\d{1,12}$' } }
-            legal: { paths: [ legalName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ], markdownFormatted: true }
-            dba: { paths: [ dbaName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 160 } ] }
-            allowed: { paths: [ allowedToOperate ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ], markdownFormatted: true }
-            statusCode: { paths: [ statusCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ], markdownFormatted: true }
-            safetyRating: { paths: [ safetyRating ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 48 } ] }
-            st: { paths: [ phyStreet ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
-            ct: { paths: [ phyCity ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
-            rg: { paths: [ phyState ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
-            zp: { paths: [ phyZipcode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^\d{1,12}$
+            legal:
+              paths:
+                - legalName
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 200
+              markdownFormatted: true
+            dba:
+              paths:
+                - dbaName
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 160
+            allowed:
+              paths:
+                - allowedToOperate
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 16
+              markdownFormatted: true
+            statusCode:
+              paths:
+                - statusCode
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 16
+              markdownFormatted: true
+            safetyRating:
+              paths:
+                - safetyRating
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 48
+            st:
+              paths:
+                - phyStreet
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 120
+            ct:
+              paths:
+                - phyCity
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 80
+            rg:
+              paths:
+                - phyState
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 16
+            zp:
+              paths:
+                - phyZipcode
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 16
             loc:
               template: "{st}, {ct}, {rg}, {zp}"
               steps:
-                - { op: regex, mode: replace, pattern: '^[, ]+|[, ]+$', to: "" }
+                - op: regex
+                  mode: replace
+                  pattern: ^[, ]+|[, ]+$
+                  to: ""
             cityState:
               template: "{ct}, {rg}"
               steps:
-                - { op: regex, mode: replace, pattern: '^[, ]+|[, ]+$', to: "" }
+                - op: regex
+                  mode: replace
+                  pattern: ^[, ]+|[, ]+$
+                  to: ""
               markdownFormatted: true
             pu:
-              paths: [ totalPowerUnits ]
-              pathTypes: [ string, number ]
+              paths:
+                - totalPowerUnits
+              pathTypes:
+                - string
+                - number
               format: raw_scalar
               steps:
-                - { op: trim }
-                - { op: regex, mode: replace, pattern: ',', to: "" }
-                - { op: regex, mode: replace, pattern: '^\$', to: "" }
-                - { op: when, when: { op: gte, num: 0 } }
-                - { op: toInt, mode: truncate }
+                - op: trim
+                - op: regex
+                  mode: replace
+                  pattern: ","
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: ^\$
+                  to: ""
+                - op: when
+                  when:
+                    op: gte
+                    num: 0
+                - op: toInt
+                  mode: truncate
             dr:
-              paths: [ totalDrivers ]
-              pathTypes: [ string, number ]
+              paths:
+                - totalDrivers
+              pathTypes:
+                - string
+                - number
               format: raw_scalar
               steps:
-                - { op: trim }
-                - { op: regex, mode: replace, pattern: ',', to: "" }
-                - { op: regex, mode: replace, pattern: '^\$', to: "" }
-                - { op: when, when: { op: gte, num: 0 } }
-                - { op: toInt, mode: truncate }
-            dotEsc: { coalesceVars: [ dot ], steps: [ { op: urlEncode, mode: query } ] }
-            url: { template: "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string={dotEsc}", whenVars: [ dot ] }
-            cOp: { coalesceVars: [ allowed, statusCode ], markdownFormatted: true }
+                - op: trim
+                - op: regex
+                  mode: replace
+                  pattern: ","
+                  to: ""
+                - op: regex
+                  mode: replace
+                  pattern: ^\$
+                  to: ""
+                - op: when
+                  when:
+                    op: gte
+                    num: 0
+                - op: toInt
+                  mode: truncate
+            dotEsc:
+              coalesceVars:
+                - dot
+              steps:
+                - op: urlEncode
+                  mode: query
+            url:
+              template: https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string={dotEsc}
+              whenVars:
+                - dot
+            cOp:
+              coalesceVars:
+                - allowed
+                - statusCode
+              markdownFormatted: true
           columns:
-            - { header: USDOT, template: "{dot}" }
-            - { header: Legal Name, template: "{legal}" }
-            - { header: Operate, template: "{cOp}" }
-            - { header: Location, template: "{cityState}" }
-          collectLinkVars: [ url ]
+            - header: USDOT
+              template: "{dot}"
+            - header: Legal Name
+              template: "{legal}"
+            - header: Operate
+              template: "{cOp}"
+            - header: Location
+              template: "{cityState}"
+          collectLinkVars:
+            - url
           recordFields:
             source: fmcsa-safer
             dotNumber: "{dot}"
@@ -235,34 +729,66 @@ dslV2:
       recordTypes:
         powerUnits: int
         drivers: int
-      pagination: { totalVar: n, returnedVar: n }
+      pagination:
+        totalVar: n
+        returnedVar: n
   variants:
-    - when: { condition: { field: content, op: lenGte, num: 1, fieldTypes: [ array ] } }
+    - when:
+        condition:
+          field: content
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
       extract:
         collections:
           rawCarriers:
             arrayPath: content
             unnest:
-              - { childPath: carrier, keepParent: true }
+              - childPath: carrier
+                keepParent: true
             limit: 25
     - when:
         condition:
           any:
-            - { field: content.carrier, op: lenGte, num: 1, fieldTypes: [ object ] }
+            - field: content.carrier
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
             - all:
-                - { field: content, op: lenGte, num: 1, fieldTypes: [ object ] }
-                - { field: content.carrier, op: lenGte, num: 1, fieldTypes: [ array ], not: true }
+                - field: content
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - object
+                - field: content.carrier
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                  not: true
                 - any:
-                    - { field: content.dotNumber, op: lenGte, num: 0, fieldTypes: [ string, array, object ] }
-                    - { field: content.dotNumber, op: exists, fieldTypes: [ number, bool ] }
+                    - field: content.dotNumber
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - string
+                        - array
+                        - object
+                    - field: content.dotNumber
+                      op: exists
+                      fieldTypes:
+                        - number
+                        - bool
       extract:
         collections:
           rawCarriers:
             arrayPath: content
             asArray: true
             unnest:
-              - { childPath: carrier, keepParent: true }
-
+              - childPath: carrier
+                keepParent: true
 routes:
   - match:
       hosts:
@@ -274,7 +800,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - safer.fmcsa.dot.gov
@@ -291,17 +816,360 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: "https://mobile.fmcsa.dot.gov/qc/services/carriers/{dotNumber}"
+      fetchUrl: https://mobile.fmcsa.dot.gov/qc/services/carriers/{dotNumber}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: fmcsa-safer
     match:
       hosts:
         - safer.fmcsa.dot.gov
       exactSegments: false
-    uses: legacy/fmcsa_safer_html
-    justification: Twin-primary adapter (default.json tests FMCSA QCMobile API twin); SAFER snapshot HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - the requested url was rejected
+          - transtats error page
+          - must provide webkey
+          - webkey not found
+          - no aircraft found
+          - no records matching
+          - record not found
+        requireVars:
+          - hasAngle
+          - urlOk
+          - spaOk
+          - docTitleOk
+          - hasIdentity
+      source:
+        kind: html
+        html:
+          tables:
+            kv:
+              css: table
+              mode: kv
+              allTables: true
+              slidingPairs: true
+              normalizeKeys: true
+              maxRows: 500
+              maxCols: 16
+      vars:
+        hasAngle:
+          regexExtract:
+            source: raw
+            pattern: (>)
+        urlOk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)^https?://[^/?#]*(?:[^?#]*(?:/sorrypages/|/controller/datarequest|/error/)[^?#]*|[^?#]*/(?:error|error\.html?|404|404\.html|homepage\.asp))(?:$|[?#])
+                not: true
+              else: ""
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id="root"></div>|<div id='root'></div>|<div id="app"></div>|<div id='app'></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: truthy
+                not: true
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        rawDocTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 256
+        docTitleChk:
+          template: |-
+            ok
+            {rawDocTitle}
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - npi registry
+                - faa registry
+                - transtats
+                - medlineplus
+                - dailymed
+                - findtreatment.gov
+                - loading
+                - loading.
+                - loading..
+                - loading...
+                - please wait
+                - please wait...
+                - redirecting
+                - redirecting...
+                - just a moment
+                - just a moment...
+                - home
+                - welcome
+                - index
+                - untitled
+            - op: when
+              when:
+                op: matches
+                value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])|\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                not: true
+              else: ""
+        docTitleOk:
+          coalesceVars:
+            - docTitleChk
+        entityType:
+          paths:
+            - kv.entity type
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        usdotStatus:
+          paths:
+            - kv.usdot status
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        dotTblRaw:
+          paths:
+            - kv.usdot number
+          steps:
+            - op: plainField
+              maxChars: 240
+        dotTblOk:
+          coalesceVars:
+            - dotTblRaw
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: ^\d{1,12}$
+        dotQP:
+          template: "{requestUrl}"
+          whenVars:
+            - dotTblRaw
+          steps:
+            - op: when
+              when:
+                var: dotTblOk
+                op: truthy
+                not: true
+            - op: urlQuery
+              mode: get
+              key: query_string
+            - op: plainField
+              maxChars: 160
+            - op: when
+              when:
+                op: matches
+                value: ^\d{1,12}$
+        dot:
+          coalesceVars:
+            - dotTblOk
+            - dotQP
+        dotCode:
+          template: "`{dot}`"
+          safeMarkdownTpl: true
+          whenVars:
+            - dot
+          markdownFormatted: true
+        opAuth:
+          paths:
+            - kv.operating authority status
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        mcmx:
+          paths:
+            - kv.mc/mx/ff number(s)
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        legal:
+          paths:
+            - kv.legal name
+          steps:
+            - op: plainField
+              maxChars: 240
+        dba:
+          paths:
+            - kv.dba name
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        addr:
+          paths:
+            - kv.physical address
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        phone:
+          paths:
+            - kv.phone
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        powerUnits:
+          paths:
+            - kv.power units
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        drivers:
+          paths:
+            - kv.drivers
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        oosRaw:
+          paths:
+            - kv.out of service date
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        oosNorm:
+          coalesceVars:
+            - oosRaw
+          steps:
+            - op: plainField
+              maxChars: 64
+            - op: regex
+              mode: replace
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}.*$| \d{2}:\d{2}.*$)
+              to: $1
+            - op: formatDate
+              date:
+                layouts:
+                  - isoDate
+                  - mdy
+                  - yyyymmdd
+                  - humanDate
+                  - rfc3339
+                min: 1700-01-01
+                max: 2100-12-31
+                output: isoDate
+                onInvalid: empty
+        mcs150:
+          paths:
+            - kv.mcs-150 form date
+          steps:
+            - op: plainField
+              maxChars: 240
+          markdownFormatted: true
+        hasIdentity:
+          coalesceVars:
+            - legal
+            - dot
+        tBoth:
+          template: "{legal} (USDOT {dot})"
+          whenVars:
+            - legal
+            - dot
+        tDot:
+          template: USDOT {dot}
+          whenVars:
+            - dot
+        title:
+          coalesceVars:
+            - tBoth
+            - legal
+            - tDot
+        one:
+          literal: "1"
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - label: USDOT Number
+            template: "{dotCode}"
+            whenVar: dotCode
+          - label: Entity Type
+            template: "{entityType}"
+            whenVar: entityType
+          - label: USDOT Status
+            template: "{usdotStatus}"
+            whenVar: usdotStatus
+          - label: Operating Authority Status
+            template: "{opAuth}"
+            whenVar: opAuth
+          - label: MC/MX/FF Number(s)
+            template: "{mcmx}"
+            whenVar: mcmx
+          - label: DBA Name
+            template: "{dba}"
+            whenVar: dba
+          - label: Physical Address
+            template: "{addr}"
+            whenVar: addr
+          - label: Phone
+            template: "{phone}"
+            whenVar: phone
+          - label: Power Units
+            template: "{powerUnits}"
+            whenVar: powerUnits
+          - label: Drivers
+            template: "{drivers}"
+            whenVar: drivers
+          - label: Out of Service Date
+            template: "{oosRaw}"
+            whenVar: oosRaw
+          - label: MCS-150 Form Date
+            template: "{mcs150}"
+            whenVar: mcs150
+        linkTemplates:
+          - "{requestUrl}"
+        recordFields:
+          source: fmcsa-safer
+          url: "{requestUrl}"
+          dotNumber: "{dot}"
+          legalName: "{legal}"
+          dbaName: "{dba}"
+          entityType: "{entityType}"
+          usdotStatus: "{usdotStatus}"
+          operatingAuthorityStatus: "{opAuth}"
+          physicalAddress: "{addr}"
+          phone: "{phone}"
+          powerUnits: "{powerUnits}"
+          drivers: "{drivers}"
+          outOfServiceDate: "{oosNorm}"
+        pagination:
+          totalVar: one
+          returnedVar: one

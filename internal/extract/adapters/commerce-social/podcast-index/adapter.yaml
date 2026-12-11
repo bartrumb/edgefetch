@@ -3,7 +3,7 @@
 id: podcast-index
 name: Podcast Index Directory
 category: commerce-social
-description: "Official keyed Podcast Index v1.0 API adapter (PODCASTINDEX_API_KEY + PODCASTINDEX_API_SECRET SHA-1 auth) for podcast feeds, episodes, and search, with podcastindex.org HTML fallback."
+description: Official keyed Podcast Index v1.0 API adapter (PODCASTINDEX_API_KEY + PODCASTINDEX_API_SECRET SHA-1 auth) for podcast feeds, episodes, and search, with podcastindex.org HTML fallback.
 domains:
   - api.podcastindex.org
   - podcastindex.org
@@ -11,181 +11,683 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666"
-  - "https://api.podcastindex.org/api/1.0/episodes/byfeedid?id=920666"
-
-# Was legacy/podcast_index_json across both twin routes (DSL v2 batch 34).
+  - https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666
+  - https://api.podcastindex.org/api/1.0/episodes/byfeedid?id=920666
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
         - all:
-            - { field: success, op: gte, num: 0 }
-            - { field: success, op: lte, num: 0 }
-        - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+            - field: success
+              op: gte
+              num: 0
+            - field: success
+              op: lte
+              num: 0
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
         - any:
-            - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 7 } ]
-            - all: [ { field: status_code, op: gte, num: 7 }, { field: status_code, op: lt, num: 8 } ]
-            - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 6
+                - field: status_code
+                  op: lt
+                  num: 7
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 7
+                - field: status_code
+                  op: lt
+                  num: 8
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 34
+                - field: status_code
+                  op: lt
+                  num: 35
         - all:
-            - { field: ".", op: lenLte, num: 5 }
+            - field: .
+              op: lenLte
+              num: 5
             - any:
-                - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
-                - { field: description, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
+                - field: message
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: status_message
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: description
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist)
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
   variants:
-    # 1. Single podcast feed (`feed` object)
-    - when: { condition: { field: feed, op: lenGte, num: 1, fieldTypes: [ object ] } }
+    - when:
+        condition:
+          field: feed
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - object
       extract:
         guard:
-          requireVars: [ title ]
+          requireVars:
+            - title
         collections:
           catRows:
             objectEntries:
-              paths: [ feed.categories ]
+              paths:
+                - feed.categories
               valueField: catName
         vars:
-          title: { paths: [ feed.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
-          idStr: { paths: [ feed.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          auth1: { paths: [ feed.author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          auth2: { paths: [ feed.ownerName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          author: { coalesceVars: [ auth1, auth2 ] }
-          feedUrl: { paths: [ feed.url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-          siteUrl: { paths: [ feed.link ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-          lang: { paths: [ feed.language ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          epCount: { paths: [ feed.episodeCount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
-          itunesId: { paths: [ feed.itunesId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          desc: { paths: [ feed.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1800 } ] }
-          descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
+          title:
+            paths:
+              - feed.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          idStr:
+            paths:
+              - feed.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          auth1:
+            paths:
+              - feed.author
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          auth2:
+            paths:
+              - feed.ownerName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          author:
+            coalesceVars:
+              - auth1
+              - auth2
+          feedUrl:
+            paths:
+              - feed.url
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)(\?|#|$)
+                to: $1/$2
+            requireHttps: true
+          siteUrl:
+            paths:
+              - feed.link
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)(\?|#|$)
+                to: $1/$2
+            requireHttps: true
+          lang:
+            paths:
+              - feed.language
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          epCount:
+            paths:
+              - feed.episodeCount
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24
+          itunesId:
+            paths:
+              - feed.itunesId
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          desc:
+            paths:
+              - feed.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1800
+          descMeta:
+            coalesceVars:
+              - desc
+            sliceMax: 260
           cats:
-            paths: [ catRows ]
+            paths:
+              - catRows
             join: ", "
             eachVars:
-              c: { paths: [ catName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            each: { coalesceVars: [ c ] }
+              c:
+                paths:
+                  - catName
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+            each:
+              coalesceVars:
+                - c
         emit:
           titleTemplate: "{title}"
           authorVar: author
           descriptionVar: descMeta
-          linksVars: [ feedUrl, siteUrl ]
+          linksVars:
+            - feedUrl
+            - siteUrl
           bullets:
-            - { label: "Podcast Index ID", template: "{idStr}", whenVar: idStr }
-            - { label: Author, template: "{author}", whenVar: author }
-            - { label: Language, template: "{lang}", whenVar: lang }
-            - { label: Episodes, template: "{epCount}", whenVar: epCount }
-            - { label: "iTunes ID", template: "{itunesId}", whenVar: itunesId }
-            - { label: Categories, template: "{cats}", whenVar: cats }
-            - { label: "RSS Feed", template: "{feedUrl}", whenVar: feedUrl }
+            - label: Podcast Index ID
+              template: "{idStr}"
+              whenVar: idStr
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Language
+              template: "{lang}"
+              whenVar: lang
+            - label: Episodes
+              template: "{epCount}"
+              whenVar: epCount
+            - label: iTunes ID
+              template: "{itunesId}"
+              whenVar: itunesId
+            - label: Categories
+              template: "{cats}"
+              whenVar: cats
+            - label: RSS Feed
+              template: "{feedUrl}"
+              whenVar: feedUrl
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
+            - heading: Description
+              textVar: desc
+              whenVar: desc
           recordFields:
             title: "{title}"
             id: "{idStr}"
             author: "{author}"
             feedUrl: "{feedUrl}"
-
-    # 2a. Feeds list (`feeds[]`)
-    - when: { condition: { field: feeds, op: lenGte, num: 1, fieldTypes: [ array ] } }
+    - when:
+        condition:
+          field: feeds
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
       extract:
         emit:
-          titleTemplate: "Podcast Index Feeds"
+          titleTemplate: Podcast Index Feeds
           sections:
             - arrayPath: feeds
               limit: 25
               limitAfterRequire: true
               requireItemVar: title
               failIfEmptyRows: true
-              collectLinkVars: [ u ]
+              collectLinkVars:
+                - u
               itemVars:
-                title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                a1: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                a2: { paths: [ datePublishedPretty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                auth: { coalesceVars: [ a1, a2 ] }
-                u1: { paths: [ link ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
-                u2: { paths: [ enclosureUrl ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
-                u3: { paths: [ url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
-                uRaw: { coalesceVars: [ u1, u2, u3 ] }
-                u: { coalesceVars: [ uRaw ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                idStr:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                a1:
+                  paths:
+                    - author
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                a2:
+                  paths:
+                    - datePublishedPretty
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                auth:
+                  coalesceVars:
+                    - a1
+                    - a2
+                u1:
+                  paths:
+                    - link
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                u2:
+                  paths:
+                    - enclosureUrl
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                u3:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                uRaw:
+                  coalesceVars:
+                    - u1
+                    - u2
+                    - u3
+                u:
+                  coalesceVars:
+                    - uRaw
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
               columns:
-                - { header: Title, template: "{title}" }
-                - { header: ID, template: "{idStr}", emptyValue: "-" }
-                - { header: "Author / Date", template: "{auth}", emptyValue: "-" }
+                - header: Title
+                  template: "{title}"
+                - header: ID
+                  template: "{idStr}"
+                  emptyValue: "-"
+                - header: Author / Date
+                  template: "{auth}"
+                  emptyValue: "-"
               recordFields:
                 title: "{title}"
                 id: "{idStr}"
                 url: "{u}"
-
-    # 2b. Items list (`items[]`)
-    - when: { condition: { field: items, op: lenGte, num: 1, fieldTypes: [ array ] } }
+    - when:
+        condition:
+          field: items
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
       extract:
         emit:
-          titleTemplate: "Podcast Index Items"
+          titleTemplate: Podcast Index Items
           sections:
             - arrayPath: items
               limit: 25
               limitAfterRequire: true
               requireItemVar: title
               failIfEmptyRows: true
-              collectLinkVars: [ u ]
+              collectLinkVars:
+                - u
               itemVars:
-                title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-                idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-                a1: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                a2: { paths: [ datePublishedPretty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
-                auth: { coalesceVars: [ a1, a2 ] }
-                u1: { paths: [ link ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
-                u2: { paths: [ enclosureUrl ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
-                u3: { paths: [ url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
-                uRaw: { coalesceVars: [ u1, u2, u3 ] }
-                u: { coalesceVars: [ uRaw ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                idStr:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                a1:
+                  paths:
+                    - author
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                a2:
+                  paths:
+                    - datePublishedPretty
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                auth:
+                  coalesceVars:
+                    - a1
+                    - a2
+                u1:
+                  paths:
+                    - link
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                u2:
+                  paths:
+                    - enclosureUrl
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                u3:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                uRaw:
+                  coalesceVars:
+                    - u1
+                    - u2
+                    - u3
+                u:
+                  coalesceVars:
+                    - uRaw
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)(\?|#|$)
+                      to: $1/$2
+                  requireHttps: true
               columns:
-                - { header: Title, template: "{title}" }
-                - { header: ID, template: "{idStr}", emptyValue: "-" }
-                - { header: "Author / Date", template: "{auth}", emptyValue: "-" }
+                - header: Title
+                  template: "{title}"
+                - header: ID
+                  template: "{idStr}"
+                  emptyValue: "-"
+                - header: Author / Date
+                  template: "{auth}"
+                  emptyValue: "-"
               recordFields:
                 title: "{title}"
                 id: "{idStr}"
                 url: "{u}"
-
 routes:
   - match:
       hosts:
@@ -198,7 +700,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - podcastindex.org
@@ -211,12 +712,11 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id={feedId}"
+      fetchUrl: https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id={feedId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: podcast-index
     match:
@@ -225,4 +725,4 @@ htmlRoutes:
         - www.podcastindex.org
       exactSegments: false
     uses: legacy/podcast_index_html
-    justification: "Key-gated Podcast Index adapter lacking a recorded HTML fixture for standalone HTML migration."
+    justification: Key-gated Podcast Index adapter lacking a recorded HTML fixture for standalone HTML migration.

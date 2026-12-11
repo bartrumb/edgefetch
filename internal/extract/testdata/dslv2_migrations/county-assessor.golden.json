@@ -1,0 +1,154 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RIDGEWOOD AVE",
+      "markdown": "# RIDGEWOOD AVE\n\n- **Platform**: `vision-vgsi`\n- **Parcel ID**: `4`\n- **Account Number**: `00000300`\n- **MBLU**: `6/ / 2/ /`\n- **Address**: RIDGEWOOD AVE\n- **Owner**: SACK SUSAN C\u0026CARROLL ALMA D TRUSTEES\n- **Assessed Value**: 200.00 USD\n- **Appraised Value**: 1326800.00 USD\n- **Zoning**: R-4\n- **Land Size**: 0.45 Acres",
+      "links": [
+        "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4"
+      ],
+      "records": [
+        {
+          "accountNumber": "00000300",
+          "address": "RIDGEWOOD AVE",
+          "appraisedValue": "1326800.00",
+          "assessedValue": "200.00",
+          "currency": "USD",
+          "landSize": "0.45 Acres",
+          "mblu": "6/ / 2/ /",
+          "owner": "SACK SUSAN C\u0026CARROLL ALMA D TRUSTEES",
+          "parcelId": "4",
+          "platform": "vision-vgsi",
+          "source": "county-assessor",
+          "url": "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4",
+          "zoning": "R-4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:fairfax-empty-usesearch-no",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:iasworld-search-form",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "iasworld-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "4100 CHAIN BRIDGE RD",
+      "markdown": "# 4100 CHAIN BRIDGE RD\n\n- **Platform**: `tyler-iasworld`\n- **Parcel ID**: `0493 01 0012`\n- **Address**: 4100 CHAIN BRIDGE RD\n- **Owner**: COMMONWEALTH HOLDINGS LLC\n- **Assessed Value**: 845200.00 USD\n- **Zoning**: C-6\n- **Land Size**: 1.25\n- **Sale Price**: 790000.00 USD\n- **Sale Date**: 2023-06-14",
+      "links": [
+        "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=profileall\u0026sIndex=0\u0026idx=1"
+      ],
+      "records": [
+        {
+          "address": "4100 CHAIN BRIDGE RD",
+          "assessedValue": "845200.00",
+          "currency": "USD",
+          "landSize": "1.25",
+          "owner": "COMMONWEALTH HOLDINGS LLC",
+          "parcelId": "0493 01 0012",
+          "platform": "tyler-iasworld",
+          "saleCurrency": "USD",
+          "saleDate": "2023-06-14",
+          "salePrice": "790000.00",
+          "source": "county-assessor",
+          "url": "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=profileall\u0026sIndex=0\u0026idx=1",
+          "zoning": "C-6"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "iasworld-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "iasworld-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "iasworld-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "qpublic-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "742 EVERGREEN TER",
+      "markdown": "# 742 EVERGREEN TER\n\n- **Platform**: `qpublic-beacon`\n- **Parcel ID**: `R123450010`\n- **Address**: 742 EVERGREEN TER\n- **Owner**: SIMPSON HOMER J\n- **Assessed Value**: 312500.00 USD\n- **Land Size**: 0.22 Acres",
+      "links": [
+        "https://qpublic.schneidercorp.com/Application.aspx?AppID=1051\u0026PageTypeID=4\u0026KeyValue=R123450010"
+      ],
+      "records": [
+        {
+          "address": "742 EVERGREEN TER",
+          "assessedValue": "312500.00",
+          "currency": "USD",
+          "landSize": "0.22 Acres",
+          "owner": "SIMPSON HOMER J",
+          "parcelId": "R123450010",
+          "platform": "qpublic-beacon",
+          "source": "county-assessor",
+          "url": "https://qpublic.schneidercorp.com/Application.aspx?AppID=1051\u0026PageTypeID=4\u0026KeyValue=R123450010"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "qpublic-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "qpublic-html.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "qpublic-html.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

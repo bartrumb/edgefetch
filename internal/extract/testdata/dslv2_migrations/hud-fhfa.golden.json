@@ -151,6 +151,50 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FHFA House Price Index Datasets",
+      "markdown": "# FHFA House Price Index Datasets\n\n## Datasets \u0026 Downloads\n\n| Dataset | URL |\n| --- | --- |\n| HPI Master CSV (Monthly \u0026 Quarterly) | https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv |\n| HUD Fair Market Rent Sample API | https://www.huduser.gov/hudapi/public/fmr/data/0603799999 |\n\n# FHFA House Price Index Datasets\n\nThe FHFA House Price Index (HPI) is a broad measure of the movement of single-family house prices across the United States.\n\n- [HPI Master CSV (Monthly \u0026 Quarterly)](https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv)\n- [HUD Fair Market Rent Sample API](https://www.huduser.gov/hudapi/public/fmr/data/0603799999)",
+      "links": [
+        "https://www.fhfa.gov/data/hpi/datasets",
+        "https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv",
+        "https://www.huduser.gov/hudapi/public/fmr/data/0603799999"
+      ],
+      "records": [
+        {
+          "label": "HPI Master CSV (Monthly \u0026 Quarterly)",
+          "source": "hud-fhfa",
+          "url": "https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv"
+        },
+        {
+          "label": "HUD Fair Market Rent Sample API",
+          "source": "hud-fhfa",
+          "url": "https://www.huduser.gov/hudapi/public/fmr/data/0603799999"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "hud-fmr-basicdata.json",
     "case": "positive",
     "ok": true,

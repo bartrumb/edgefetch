@@ -394,5 +394,109 @@ htmlRoutes:
         - www.weather.gov
         - forecast.weather.gov
       exactSegments: false
-    uses: legacy/weather_gov_html
-    justification: "Held on Go: multi-endpoint NWS GeoJSON alerts/forecast/gridpoints formatter with unfixtured secondary/HTML routes."
+    mode: dsl_v2
+    # Was legacy/weather_gov_html (DSL v2 batch 41 — adapter is now 100% pure-data).
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe: [ "the request could not be satisfied", "all query workers are busy", "invalid api key" ]
+        requireVars: [ hasAngle, urlOk, spaOk, title, titleChk, hasContent ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            tombs:
+              css: "#seven-day-forecast-list .tombstone-container"
+              maxItems: 14
+              fields:
+                period: { cssText: [ ".period-name" ] }
+                shortDesc: { cssText: [ ".short-desc" ] }
+                temp: { cssText: [ ".temp" ] }
+            paras:
+              css: "main p, article p, p"
+              maxItems: 12
+              fields:
+                text: { cssText: [ ":scope" ] }
+          tables:
+            grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 }
+      collections:
+        forecastRows:
+          arrayPath: tombs
+          filter:
+            any:
+              - { field: period, op: truthy }
+              - { field: shortDesc, op: truthy }
+          limit: 14
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - { field: text, op: lenGte, num: 20 }
+          limit: 12
+      vars:
+        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
+        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/error(?:/[^?#]*|\.html?)?(?:$|[?#]))', not: true }, else: "" } ] }
+        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
+        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
+        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
+        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 8192 }, then: "1", else: "" } ] }
+        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
+        tPanel: { cssText: [ "#current-conditions .panel-title" ], steps: [ { op: plainField, maxChars: 200 } ] }
+        tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 200 } ] }
+        tOg: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 200 } ] }
+        tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 200 } ] }
+        title: { coalesceVars: [ tPanel, tH1, tOg, tDoc ] }
+        titleChk:
+          template: "{title}\n{tDoc}"
+          steps:
+            - { op: rejectNegativeTitle }
+            - { op: when, when: { op: matches, value: '(?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)', not: true }, else: "" }
+        curCond: { cssText: [ ".myforecast-current" ], steps: [ { op: plainField, maxChars: 120 } ], markdownFormatted: true }
+        curTempF: { cssText: [ ".myforecast-current-lrg" ], steps: [ { op: plainField, maxChars: 48 } ] }
+        curTempC: { cssText: [ ".myforecast-current-sm" ], steps: [ { op: plainField, maxChars: 48 } ] }
+        tempBoth: { template: "{curTempF} ({curTempC})", whenVars: [ curTempF, curTempC ], markdownFormatted: true }
+        tempFOnly: { coalesceVars: [ curTempF ], markdownFormatted: true }
+        tempLine: { coalesceVars: [ tempBoth, tempFOnly ], markdownFormatted: true }
+        hasBulletsOrFc: { coalesceVars: [ curCond, tempLine, fcCount ] }
+        fcCount: { lenOf: forecastRows, steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+        desc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 800 } ], markdownFormatted: true }
+        gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
+        paraBlock:
+          paths: [ paraRows ]
+          pathTypes: [ array ]
+          join: "\n\n"
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 800 } ] }
+          steps: [ { op: when, when: { var: hasBulletsOrFc, op: truthy, not: true } } ]
+          markdownFormatted: true
+        hasContent: { coalesceVars: [ hasBulletsOrFc, desc, paraBlock, gridRows ] }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: Current Conditions, template: "{curCond}", whenVar: curCond }
+          - { label: Temperature, template: "{tempLine}", whenVar: tempLine }
+        sections:
+          - heading: 7-Day Forecast
+            whenVar: fcCount
+            arrayPath: forecastRows
+            limit: 14
+            itemVars:
+              pName: { paths: [ period ], steps: [ { op: plainField, maxChars: 64 } ], default: "-", markdownFormatted: true }
+              tTxt: { paths: [ temp ], steps: [ { op: plainField, maxChars: 48 } ], default: "-", markdownFormatted: true }
+              sDesc: { paths: [ shortDesc ], steps: [ { op: plainField, maxChars: 160 } ], default: "-", markdownFormatted: true }
+            columns:
+              - { header: Period, template: "{pName}" }
+              - { header: Temp, template: "{tTxt}" }
+              - { header: Forecast, template: "{sDesc}" }
+          - { textVar: desc, whenVar: desc }
+          - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
+          - { textVar: paraBlock, whenVar: paraBlock }
+        linkTemplates: [ "{requestUrl}" ]
+        recordFields:
+          source: weather-gov
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

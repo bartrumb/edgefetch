@@ -377,6 +377,10 @@ type HTMLTableSpec struct {
 	MaxRows       int      `json:"maxRows,omitempty"`
 	MaxCols       int      `json:"maxCols,omitempty"`
 	NormalizeKeys bool     `json:"normalizeKeys,omitempty"`
+	// AllTables scans every matching `<table>` in document order up to MaxRows total rows instead of stopping at `doc.first(css)`.
+	AllTables bool `json:"allTables,omitempty"`
+	// SlidingPairs (valid only when `mode: "kv"`) inspects every adjacent `(col[i], col[i+1])` cell pair in each row instead of fixed even pairs `(col[0], col[1])`, `(col[2], col[3])`.
+	SlidingPairs bool `json:"slidingPairs,omitempty"`
 }
 
 // HTMLDLKvSpec parses `<dl>/<dt>/<dd>` definition lists into a key-value map (`maxRows <= 500`).

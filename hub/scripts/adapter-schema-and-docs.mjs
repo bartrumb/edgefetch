@@ -966,6 +966,8 @@ export function validateJsonHtmlFragmentsV2(frags) {
       }
       if (!dslV2IntIn(tb.maxRows, 0, L.maxTableRows)) return `${ctx}.tables.${name}.maxRows must be 0..${L.maxTableRows}`;
       if (!dslV2IntIn(tb.maxCols, 0, L.maxTableCols)) return `${ctx}.tables.${name}.maxCols must be 0..${L.maxTableCols}`;
+      const tblExtErr = validateHtmlTableExtV2(tb);
+      if (tblExtErr) return `${ctx}.tables.${name}.${tblExtErr}`;
     }
     for (const name of dl) {
       const msg = checkName('dlKv', name);
@@ -1695,7 +1697,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   cssAttr: new Set(['selector', 'attr']),
   cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
   cssAllAttr: new Set(['selector', 'attr', 'limit', 'dedupe', 'join']),
-  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'normalizeKeys']),
+  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'normalizeKeys', 'allTables', 'slidingPairs']),
   htmlDlKv: new Set(['css', 'normalizeKeys']),
   hydrationSource: new Set([
     'scriptId', 'assignPrefixes', 'balancedKey', 'maxBytes', 'maxDepth', 'rootPath', 'wrapRootArrayAs',
@@ -2386,6 +2388,11 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
           if (tv.maxCols !== undefined && (!Number.isInteger(tv.maxCols) || tv.maxCols < 0 || tv.maxCols > 32)) {
             throw new Error(`${ctxPath}.source.html.tables.${tk}.maxCols: must be 0..32`);
           }
+          if (tv.mode !== undefined && tv.mode !== '' && tv.mode !== 'rows' && tv.mode !== 'kv') {
+            throw new Error(`${ctxPath}.source.html.tables.${tk}.mode must be rows or kv`);
+          }
+          const tblExtErr = validateHtmlTableExtV2(tv);
+          if (tblExtErr) throw new Error(`${ctxPath}.source.html.tables.${tk}.${tblExtErr}`);
         }
       }
       if (spec.source.html.dlKv !== undefined) {
@@ -3021,6 +3028,26 @@ export function validateSelectAllExcludeCssV2(sa) {
     const sel = ex[i];
     if (typeof sel !== 'string' || sel.length === 0 || sel.length > 256) {
       return `excludeCss[${i}] must be 1..256 bytes`;
+    }
+  }
+  return '';
+}
+
+// Mirrors dsl.ValidateHTMLTableExt (`allTables` and `slidingPairs` on `tables`).
+export function validateHtmlTableExtV2(tb) {
+  if (!tb || typeof tb !== 'object') return '';
+  if (tb.allTables !== undefined && typeof tb.allTables !== 'boolean') {
+    return 'allTables must be a boolean';
+  }
+  if (tb.slidingPairs !== undefined && typeof tb.slidingPairs !== 'boolean') {
+    return 'slidingPairs must be a boolean';
+  }
+  if (tb.slidingPairs === true && tb.mode !== 'kv') {
+    return 'slidingPairs requires mode "kv"';
+  }
+  if (tb.css !== undefined && tb.css !== '') {
+    if (typeof tb.css !== 'string' || Buffer.byteLength(tb.css, 'utf8') > 256) {
+      return 'css must be <= 256 bytes';
     }
   }
   return '';

@@ -15,169 +15,897 @@ domains:
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
-  - "https://flathub.org/apps/org.mozilla.firefox"
-  - "https://snapcraft.io/firefox"
-  - "https://aur.archlinux.org/packages/yay"
-  - "https://winget.run/pkg/Microsoft/PowerToys"
-
-# Shared top-level dslV2 spec (P35) inherited by the two Snapcraft twin routes (was legacy/snapcraft_json, DSL v2 batch 26):
-# channel risk rank (stable > candidate > beta > edge) then semverCore version desc. Other routes in this pack carry their own route-level dslV2.
+  - https://flathub.org/apps/org.mozilla.firefox
+  - https://snapcraft.io/firefox
+  - https://aur.archlinux.org/packages/yay
+  - https://winget.run/pkg/Microsoft/PowerToys
 dsl: 2
 dslV2:
-  source: { kind: json }
+  dsl: 2
+  source:
+    kind: json
   guard:
-    requireVars: [ name ]
-    requireWhen:
-      - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+    requireVars:
+      - keptNames
     rejectWhen:
-      - { field: error-list, op: lenGte, num: 1, fieldTypes: [ array ] }
       - any:
-          - { field: error, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-          - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errors, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-          - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-          - { field: errorMessage, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-          - { field: error_message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-          - { field: data.status, op: gte, num: 400 }
-          - { field: status, op: gte, num: 400 }
-          - { field: statusCode, op: gte, num: 400 }
-          - { field: code, op: gte, num: 400 }
+          - field: error
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: error
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: error
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: errors
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: errors
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: errors
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: errorMessages
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: errorMessages
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: errorMessages
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: error_message
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: error_message
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: error_message
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: errorMessage
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: errorMessage
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: errorMessage
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+      - any:
+          - field: errorCode
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: errorCode
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: errorCode
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: errorCode
+            op: gt
+            num: 0
+            fieldTypes:
+              - number
+          - field: errorCode
+            op: lt
+            num: 0
+            fieldTypes:
+              - number
+          - field: error-code
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: error-code
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: error-code
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: error-code
+            op: gt
+            num: 0
+            fieldTypes:
+              - number
+          - field: error-code
+            op: lt
+            num: 0
+            fieldTypes:
+              - number
+          - field: error_description
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: error_description
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: error_description
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+      - any:
+          - field: developer-message
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: developer-message
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: developer-message
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: fault
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: fault
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: fault
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+          - field: exception
+            op: matches
+            value: \S
+            fieldTypes:
+              - string
+          - field: exception
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+              - object
+          - field: exception
+            op: equals
+            value: "true"
+            fieldTypes:
+              - bool
+      - any:
+          - field: error_code
+            op: gte
+            num: 400
+          - field: statusCode
+            op: gte
+            num: 400
+          - field: status_code
+            op: gte
+            num: 400
+          - field: HTTP_status_code
+            op: gte
+            num: 400
+          - field: status-code
+            op: gte
+            num: 400
+          - field: status
+            op: gte
+            num: 400
+          - field: code
+            op: gte
+            num: 400
+          - field: data.status
+            op: gte
+            num: 400
+      - field: success
+        op: equals
+        value: "false"
+      - field: code
+        op: matches
+        value: ^\s*rest_
       - all:
-          - any:
-              - all: [ { field: code, op: gte, num: 3 }, { field: code, op: lt, num: 4 } ]
-              - all: [ { field: code, op: gte, num: 5 }, { field: code, op: lt, num: 6 } ]
-              - all: [ { field: code, op: gte, num: 7 }, { field: code, op: lt, num: 8 } ]
-              - all: [ { field: code, op: gte, num: 16 }, { field: code, op: lt, num: 17 } ]
-          - any:
-              - { field: message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-              - { field: message, op: exists, fieldTypes: [ number, bool ] }
-  collections:
-    channels:
-      arrayPath: channel-map
-      filter:
-        any:
-          - { field: version, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-          - { field: version, op: exists, fieldTypes: [ number, bool ] }
-      sort:
-        - { field: channel.risk, order: [ stable, candidate, beta, edge ], plainMaxChars: 32 }
-        - { field: version, dir: desc, type: semverCore, plainMaxChars: 64 }
+          - field: code
+            op: matches
+            value: ^\s*(?:3|5|7|16)(?:\.\d*)?\s*$
+          - field: message
+            op: matches
+            value: \S
+      - field: type
+        op: matches
+        value: (?i)^\s*error\s*$
+        fieldTypes:
+          - string
   vars:
-    nTop: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-    nSnap: { paths: [ snap.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-    name: { coalesceVars: [ nTop, nSnap ] }
-    sTitle: { paths: [ snap.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-    dispTitle: { coalesceVars: [ sTitle, name ] }
-    summary: { paths: [ snap.summary ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
-    summaryMd: { coalesceVars: [ summary ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-    rawDesc: { paths: [ snap.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 2000 } ] }
-    descDedup:
-      coalesceVars: [ rawDesc ]
-      steps: [ { op: when, when: { op: equals, valueVar: summary, not: true } } ]
-    descMd: { coalesceVars: [ descDedup ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-    metaDesc: { coalesceVars: [ summary, rawDesc ], steps: [ { op: truncate, maxChars: 300 } ] }
-    license: { paths: [ snap.license ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-    licenseMd: { coalesceVars: [ license ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" }, { op: replaceLiteral, from: "](", to: "]\\(" }, { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ], markdownFormatted: true }
-    pubDisp: { paths: [ snap.publisher.display-name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-    pubUser: { paths: [ snap.publisher.username ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
-    publisher: { coalesceVars: [ pubDisp, pubUser ] }
-    publisherMd: { coalesceVars: [ publisher ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" }, { op: replaceLiteral, from: "](", to: "]\\(" }, { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ], markdownFormatted: true }
-    keptVers:
-      paths: [ channels ]
-      pathTypes: [ array ]
-      each: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      join: "\n"
-    chLen: { coalesceVars: [ keptVers ], steps: [ { op: split, sep: "\n" }, { op: count }, { op: when, when: { op: gt, num: 0 } } ] }
-    leadCh:
-      paths: [ channels ]
-      pathTypes: [ array ]
+    keptNames:
+      paths:
+        - results
+      pathTypes:
+        - array
       each:
-        template: "{eVer}\t{eLabel}\t{ePub}"
-        whenVars: [ eVer ]
-      eachVars:
-        eVer: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-        eName: { paths: [ channel.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-        eRisk: { paths: [ channel.risk ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-        eLabel: { coalesceVars: [ eName, eRisk ], default: stable }
-        eRaw: { paths: [ channel.released-at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ] }
-        eIso: { coalesceVars: [ eRaw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        eDay: { coalesceVars: [ eIso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        eIsoOK: { template: "{eIso}", whenVars: [ eIso, eDay ] }
-        eRfc: { coalesceVars: [ eRaw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        ePub: { coalesceVars: [ eIsoOK, eRfc ] }
-      limit: 1
-    cVer: { coalesceVars: [ leadCh ], steps: [ { op: split, sep: "\t", index: 0 } ] }
-    cLabel: { coalesceVars: [ leadCh ], steps: [ { op: split, sep: "\t", index: 1 } ], default: stable }
-    pubDate: { coalesceVars: [ leadCh ], steps: [ { op: split, sep: "\t", index: 2 } ] }
-    pubMd: { coalesceVars: [ pubDate ], markdownFormatted: true }
-    titleText:
+        paths:
+          - Name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+      limit: 25
+      join: |+
+        
+    keptCount:
+      coalesceVars:
+        - keptNames
+      steps:
+        - op: split
+          sep: |+
+            
+        - op: count
+    isSingle:
       literal: "-"
-      steps: [ { op: joinNonEmpty, values: [ "{dispTitle}", "{cVer}", "(Snapcraft)" ] } ]
-    snapMd: { template: "`{name}` (`sudo snap install {name}`)", markdownFormatted: true }
-    verMd: { template: "`{cVer}` (channel: `{cLabel}`)", whenVars: [ cVer ], markdownFormatted: true }
-    totalCount: { coalesceVars: [ chLen ], default: "1" }
+      steps:
+        - op: when
+          when:
+            var: keptCount
+            op: equals
+            value: "1"
+          then: "1"
+          else: ""
+    firstRow:
+      paths:
+        - results
+      pathTypes:
+        - array
+      each:
+        template: "{eName}\t{eVer}\t{eMaint}\t{eLm}\t{eDesc}"
+        whenVars:
+          - eName
+      eachVars:
+        eName:
+          paths:
+            - Name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        eVer:
+          paths:
+            - Version
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 64
+        eMaint:
+          paths:
+            - Maintainer
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        eDesc:
+          paths:
+            - Description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 600
+        eLm:
+          paths:
+            - LastModified
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - epoch
+                output: isoDateTime
+                min: 2000-01-01
+                max: 2100-01-01
+      limit: 1
+    fName:
+      coalesceVars:
+        - firstRow
+      steps:
+        - op: split
+          sep: "\t"
+          index: 0
+    fVer:
+      coalesceVars:
+        - firstRow
+      steps:
+        - op: split
+          sep: "\t"
+          index: 1
+    fMaint:
+      coalesceVars:
+        - firstRow
+      steps:
+        - op: split
+          sep: "\t"
+          index: 2
+    fLm:
+      coalesceVars:
+        - firstRow
+      steps:
+        - op: split
+          sep: "\t"
+          index: 3
+    fDesc:
+      coalesceVars:
+        - firstRow
+      steps:
+        - op: split
+          sep: "\t"
+          index: 4
+    heading:
+      literal: "-"
+      steps:
+        - op: joinNonEmpty
+          values:
+            - "{fName}"
+            - "{fVer}"
+          sep: " "
+    metaDesc:
+      coalesceVars:
+        - fDesc
+      steps:
+        - op: truncate
+          maxChars: 300
+          ellipsis: ""
+    bVer:
+      template: "`{fVer}`"
+      whenVars:
+        - isSingle
+        - fVer
+      markdownFormatted: true
+    bMaint:
+      template: "{fMaint}"
+      whenVars:
+        - isSingle
+      steps:
+        - op: replaceLiteral
+          from: "&gt;"
+          to: ">"
+    bLm:
+      template: "{fLm}"
+      whenVars:
+        - isSingle
   emit:
-    titleTemplate: "{titleText}"
+    titleTemplate: "{heading} (AUR)"
     descriptionVar: metaDesc
-    authorVar: publisher
-    publishedTimeVar: pubDate
+    authorVar: fMaint
+    publishedTimeVar: fLm
     bullets:
-      - { label: Snap, template: "{snapMd}" }
-      - { label: Version, template: "{verMd}", whenVar: verMd }
-      - { label: Publisher, template: "{publisherMd}", whenVar: publisherMd }
-      - { label: License, template: "{licenseMd}", whenVar: licenseMd }
-      - { label: Released, template: "{pubMd}", whenVar: pubMd }
+      - label: Ecosystem
+        template: Arch Linux AUR
+        whenVar: isSingle
+      - label: Version
+        template: "{bVer}"
+        whenVar: bVer
+      - label: Maintainer
+        template: "{bMaint}"
+        whenVar: bMaint
+      - label: Last Modified
+        template: "{bLm}"
+        whenVar: bLm
     sections:
-      - { textVar: summaryMd }
-      - { textVar: descMd }
-      - heading: Channels
-        arrayPath: channels
+      - arrayPath: results
+        unlessVar: isSingle
         limit: 25
         limitAfterRequire: true
-        requireItemVar: ver
-        emptyRecordFields:
-          source: os-package-pack
-          ecosystem: snapcraft
-          name: "{name}"
+        requireItemVar: name
         itemVars:
-          chN: { paths: [ channel.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          chR: { paths: [ channel.risk ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          chRec: { coalesceVars: [ chN, chR ] }
-          chCell: { coalesceVars: [ chRec ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-          ver: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-          verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-          arch: { paths: [ channel.architecture ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          archCell: { coalesceVars: [ arch ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-          conf: { paths: [ confinement ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
-          confCell: { coalesceVars: [ conf ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-          irRaw: { paths: [ channel.released-at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ] }
-          irIso: { coalesceVars: [ irRaw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-          irDay: { coalesceVars: [ irIso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          irIsoOK: { template: "{irIso}", whenVars: [ irIso, irDay ] }
-          irRfc: { coalesceVars: [ irRaw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          irRel: { coalesceVars: [ irIsoOK, irRfc ] }
+          name:
+            paths:
+              - Name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          ver:
+            paths:
+              - Version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          maint:
+            paths:
+              - Maintainer
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          desc:
+            paths:
+              - Description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 600
+          nameEsc:
+            coalesceVars:
+              - name
+            steps:
+              - op: urlEncode
+                mode: path
+          aurUrl:
+            template: https://aur.archlinux.org/packages/{nameEsc}
+            whenVars:
+              - name
+          pkgLink:
+            paths:
+              - URL
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+              - op: when
+                when:
+                  op: prefix
+                  value: https://
+                else: ""
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          licenses:
+            paths:
+              - License
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            limit: 6
+            join: |+
+              
+          depends:
+            paths:
+              - Depends
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            limit: 12
+            join: |+
+              
+          votes:
+            paths:
+              - NumVotes
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+                else: ""
+              - op: toInt
+                mode: truncate
+          lm:
+            paths:
+              - LastModified
+            steps:
+              - op: formatDate
+                date:
+                  layouts:
+                    - epoch
+                  output: isoDateTime
+                  min: 2000-01-01
+                  max: 2100-01-01
+          verCell:
+            coalesceVars:
+              - ver
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          maintCell:
+            coalesceVars:
+              - maint
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          licCell:
+            coalesceVars:
+              - licenses
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: ", "
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          nameCell:
+            coalesceVars:
+              - name
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            markdownFormatted: true
+          descBlock:
+            coalesceVars:
+              - desc
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            markdownFormatted: true
+        collectLinkVars:
+          - pkgLink
+          - aurUrl
         keepEmptyRecordFields: true
         recordFields:
           source: os-package-pack
-          ecosystem: snapcraft
+          ecosystem: aur
           name: "{name}"
-          channel: "{chRec}"
-          risk: "{chR}"
           version: "{ver}"
-          arch: "{arch}"
-          releasedAt: "{irRel}"
+          url: "{aurUrl}"
+          maintainer: "{maint}"
+          licenses: "{licenses}"
+          depends: "{depends}"
+          votes: "{votes}"
+          publishedAt: "{lm}"
         recordTypes:
-          arch: { omitEmpty: true }
-          releasedAt: { omitEmpty: true }
+          maintainer:
+            type: string
+            omitEmpty: true
+          licenses:
+            type: array
+            sep: |+
+              
+            omitEmpty: true
+          depends:
+            type: array
+            sep: |+
+              
+            omitEmpty: true
+          votes:
+            type: int
+            omitEmpty: true
+          publishedAt:
+            type: string
+            omitEmpty: true
         columns:
-          - { header: Channel, template: "{chCell}" }
-          - { header: Version, template: "{verCell}" }
-          - { header: Arch, template: "{archCell}" }
-          - { header: Confinement, template: "{confCell}" }
-    pagination: { totalVar: totalCount }
-
+          - header: Package
+            template: "{nameCell}"
+          - header: Version
+            template: "{verCell}"
+          - header: Maintainer
+            template: "{maintCell}"
+          - header: Licenses
+            template: "{licCell}"
+      - arrayPath: results
+        whenVar: isSingle
+        limit: 1
+        limitAfterRequire: true
+        requireItemVar: name
+        itemBlockTemplate: "{descBlock}"
+        itemVars:
+          name:
+            paths:
+              - Name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          ver:
+            paths:
+              - Version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          maint:
+            paths:
+              - Maintainer
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          desc:
+            paths:
+              - Description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 600
+          nameEsc:
+            coalesceVars:
+              - name
+            steps:
+              - op: urlEncode
+                mode: path
+          aurUrl:
+            template: https://aur.archlinux.org/packages/{nameEsc}
+            whenVars:
+              - name
+          pkgLink:
+            paths:
+              - URL
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+              - op: when
+                when:
+                  op: prefix
+                  value: https://
+                else: ""
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
+          licenses:
+            paths:
+              - License
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            limit: 6
+            join: |+
+              
+          depends:
+            paths:
+              - Depends
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            limit: 12
+            join: |+
+              
+          votes:
+            paths:
+              - NumVotes
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+                else: ""
+              - op: toInt
+                mode: truncate
+          lm:
+            paths:
+              - LastModified
+            steps:
+              - op: formatDate
+                date:
+                  layouts:
+                    - epoch
+                  output: isoDateTime
+                  min: 2000-01-01
+                  max: 2100-01-01
+          verCell:
+            coalesceVars:
+              - ver
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          maintCell:
+            coalesceVars:
+              - maint
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          licCell:
+            coalesceVars:
+              - licenses
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: ", "
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          nameCell:
+            coalesceVars:
+              - name
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            markdownFormatted: true
+          descBlock:
+            coalesceVars:
+              - desc
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            markdownFormatted: true
+        collectLinkVars:
+          - pkgLink
+          - aurUrl
+        keepEmptyRecordFields: true
+        recordFields:
+          source: os-package-pack
+          ecosystem: aur
+          name: "{name}"
+          version: "{ver}"
+          url: "{aurUrl}"
+          maintainer: "{maint}"
+          licenses: "{licenses}"
+          depends: "{depends}"
+          votes: "{votes}"
+          publishedAt: "{lm}"
+        recordTypes:
+          maintainer:
+            type: string
+            omitEmpty: true
+          licenses:
+            type: array
+            sep: |+
+              
+            omitEmpty: true
+          depends:
+            type: array
+            sep: |+
+              
+            omitEmpty: true
+          votes:
+            type: int
+            omitEmpty: true
+          publishedAt:
+            type: string
+            omitEmpty: true
+    pagination:
+      totalPath: results
 routes:
   - match:
       hosts:
@@ -190,36 +918,53 @@ routes:
       maxBytes: 2097152
     dslV2:
       dsl: 2
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ name ] }
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
       vars:
         appId:
-          paths: [ id ]
+          paths:
+            - id
           sliceMax: 160
         name:
-          paths: [ name, id ]
+          paths:
+            - name
+            - id
           sliceMax: 160
         summary:
-          paths: [ summary ]
+          paths:
+            - summary
           sliceMax: 400
         rawDesc:
-          paths: [ description ]
-          steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000, ellipsis: "" } ]
+          paths:
+            - description
+          steps:
+            - op: htmlToMd
+            - op: truncate
+              maxChars: 2000
+              ellipsis: ""
         descDedup:
           template: "{rawDesc}"
           excludeEquals: ""
         devName:
-          paths: [ developer_name ]
+          paths:
+            - developer_name
           sliceMax: 160
         license:
-          paths: [ project_license ]
+          paths:
+            - project_license
           sliceMax: 160
         cats:
-          paths: [ categories ]
+          paths:
+            - categories
           join: ", "
           limit: 8
         version:
-          paths: [ releases ]
+          paths:
+            - releases
           preferWhere:
             path: type
             equals: stable
@@ -227,32 +972,46 @@ routes:
           limit: 1
           sliceMax: 64
         verSuffix:
-          whenVars: [ version ]
+          whenVars:
+            - version
           template: " {version}"
         relTs:
-          paths: [ releases ]
+          paths:
+            - releases
           preferWhere:
             path: type
             equals: stable
           subField: timestamp
           limit: 1
-          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+          steps:
+            - op: formatDate
+              date:
+                output: isoDateTime
         relDate:
-          paths: [ releases ]
+          paths:
+            - releases
           preferWhere:
             path: type
             equals: stable
           subField: date
           limit: 1
-          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+          steps:
+            - op: formatDate
+              date:
+                output: isoDateTime
         pubDate:
-          coalesceVars: [ relTs, relDate ]
+          coalesceVars:
+            - relTs
+            - relDate
         homeUrl:
-          paths: [ urls.homepage ]
+          paths:
+            - urls.homepage
           requireHttps: true
           sliceMax: 400
         metaDesc:
-          coalesceVars: [ summary, rawDesc ]
+          coalesceVars:
+            - summary
+            - rawDesc
           sliceMax: 300
       emit:
         titleTemplate: "{name}{verSuffix} (Flathub)"
@@ -260,26 +1019,42 @@ routes:
         authorVar: devName
         publishedTimeVar: pubDate
         bullets:
-          - { label: App ID, template: "`{appId}`", whenVar: appId }
-          - { label: Install, template: "`flatpak install flathub {appId}`", whenVar: appId }
-          - { label: Latest Stable, template: "`{version}`", whenVar: version }
-          - { label: Released, template: "{pubDate}", whenVar: pubDate }
-          - { label: Developer, template: "{devName}", whenVar: devName }
-          - { label: License, template: "{license}", whenVar: license }
-          - { label: Categories, template: "{cats}", whenVar: cats }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+          - label: App ID
+            template: "`{appId}`"
+            whenVar: appId
+          - label: Install
+            template: "`flatpak install flathub {appId}`"
+            whenVar: appId
+          - label: Latest Stable
+            template: "`{version}`"
+            whenVar: version
+          - label: Released
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Developer
+            template: "{devName}"
+            whenVar: devName
+          - label: License
+            template: "{license}"
+            whenVar: license
+          - label: Categories
+            template: "{cats}"
+            whenVar: cats
+          - label: Homepage
+            template: "{homeUrl}"
+            whenVar: homeUrl
         sections:
-          - { textVar: summary }
-          - { textVar: rawDesc }
-        linksVars: [ homeUrl ]
+          - textVar: summary
+          - textVar: rawDesc
+        linksVars:
+          - homeUrl
         recordFields:
-          source: "os-package-pack"
-          ecosystem: "flathub"
+          source: os-package-pack
+          ecosystem: flathub
           id: "{appId}"
           name: "{name}"
           version: "{version}"
           publishedAt: "{pubDate}"
-
   - match:
       hosts:
         - flathub.org
@@ -291,39 +1066,56 @@ routes:
           minLen: 3
           maxLen: 160
     twin:
-      fetchUrl: "https://flathub.org/api/v2/appstream/{appId}"
+      fetchUrl: https://flathub.org/api/v2/appstream/{appId}
       kind: json
       accept: application/json
       maxBytes: 2097152
     dslV2:
       dsl: 2
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ name ] }
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
       vars:
         appId:
-          paths: [ id ]
+          paths:
+            - id
           sliceMax: 160
         name:
-          paths: [ name, id ]
+          paths:
+            - name
+            - id
           sliceMax: 160
         summary:
-          paths: [ summary ]
+          paths:
+            - summary
           sliceMax: 400
         rawDesc:
-          paths: [ description ]
-          steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000, ellipsis: "" } ]
+          paths:
+            - description
+          steps:
+            - op: htmlToMd
+            - op: truncate
+              maxChars: 2000
+              ellipsis: ""
         devName:
-          paths: [ developer_name ]
+          paths:
+            - developer_name
           sliceMax: 160
         license:
-          paths: [ project_license ]
+          paths:
+            - project_license
           sliceMax: 160
         cats:
-          paths: [ categories ]
+          paths:
+            - categories
           join: ", "
           limit: 8
         version:
-          paths: [ releases ]
+          paths:
+            - releases
           preferWhere:
             path: type
             equals: stable
@@ -331,32 +1123,46 @@ routes:
           limit: 1
           sliceMax: 64
         verSuffix:
-          whenVars: [ version ]
+          whenVars:
+            - version
           template: " {version}"
         relTs:
-          paths: [ releases ]
+          paths:
+            - releases
           preferWhere:
             path: type
             equals: stable
           subField: timestamp
           limit: 1
-          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+          steps:
+            - op: formatDate
+              date:
+                output: isoDateTime
         relDate:
-          paths: [ releases ]
+          paths:
+            - releases
           preferWhere:
             path: type
             equals: stable
           subField: date
           limit: 1
-          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+          steps:
+            - op: formatDate
+              date:
+                output: isoDateTime
         pubDate:
-          coalesceVars: [ relTs, relDate ]
+          coalesceVars:
+            - relTs
+            - relDate
         homeUrl:
-          paths: [ urls.homepage ]
+          paths:
+            - urls.homepage
           requireHttps: true
           sliceMax: 400
         metaDesc:
-          coalesceVars: [ summary, rawDesc ]
+          coalesceVars:
+            - summary
+            - rawDesc
           sliceMax: 300
       emit:
         titleTemplate: "{name}{verSuffix} (Flathub)"
@@ -364,26 +1170,42 @@ routes:
         authorVar: devName
         publishedTimeVar: pubDate
         bullets:
-          - { label: App ID, template: "`{appId}`", whenVar: appId }
-          - { label: Install, template: "`flatpak install flathub {appId}`", whenVar: appId }
-          - { label: Latest Stable, template: "`{version}`", whenVar: version }
-          - { label: Released, template: "{pubDate}", whenVar: pubDate }
-          - { label: Developer, template: "{devName}", whenVar: devName }
-          - { label: License, template: "{license}", whenVar: license }
-          - { label: Categories, template: "{cats}", whenVar: cats }
-          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+          - label: App ID
+            template: "`{appId}`"
+            whenVar: appId
+          - label: Install
+            template: "`flatpak install flathub {appId}`"
+            whenVar: appId
+          - label: Latest Stable
+            template: "`{version}`"
+            whenVar: version
+          - label: Released
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: Developer
+            template: "{devName}"
+            whenVar: devName
+          - label: License
+            template: "{license}"
+            whenVar: license
+          - label: Categories
+            template: "{cats}"
+            whenVar: cats
+          - label: Homepage
+            template: "{homeUrl}"
+            whenVar: homeUrl
         sections:
-          - { textVar: summary }
-          - { textVar: rawDesc }
-        linksVars: [ homeUrl ]
+          - textVar: summary
+          - textVar: rawDesc
+        linksVars:
+          - homeUrl
         recordFields:
-          source: "os-package-pack"
-          ecosystem: "flathub"
+          source: os-package-pack
+          ecosystem: flathub
           id: "{appId}"
           name: "{name}"
           version: "{version}"
           publishedAt: "{pubDate}"
-
   - match:
       hosts:
         - api.snapcraft.io
@@ -395,7 +1217,680 @@ routes:
       headers:
         Snap-Device-Series: "16"
       maxBytes: 2097152
-
+    dslV2:
+      source:
+        kind: json
+      guard:
+        requireVars:
+          - name
+        requireWhen:
+          - field: .
+            op: lenGte
+            num: 0
+            fieldTypes:
+              - object
+        rejectWhen:
+          - field: error-list
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+          - any:
+              - field: error
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: error
+                op: equals
+                value: "true"
+                fieldTypes:
+                  - bool
+              - field: error
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+              - field: errors
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: errors
+                op: equals
+                value: "true"
+                fieldTypes:
+                  - bool
+              - field: errors
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+              - field: errorMessage
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: error_message
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: success
+                op: equals
+                value: "false"
+                fieldTypes:
+                  - bool
+              - field: data.status
+                op: gte
+                num: 400
+              - field: status
+                op: gte
+                num: 400
+              - field: statusCode
+                op: gte
+                num: 400
+              - field: code
+                op: gte
+                num: 400
+          - all:
+              - any:
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 3
+                      - field: code
+                        op: lt
+                        num: 4
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 5
+                      - field: code
+                        op: lt
+                        num: 6
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 7
+                      - field: code
+                        op: lt
+                        num: 8
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 16
+                      - field: code
+                        op: lt
+                        num: 17
+              - any:
+                  - field: message
+                    op: matches
+                    value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                    fieldTypes:
+                      - string
+                  - field: message
+                    op: exists
+                    fieldTypes:
+                      - number
+                      - bool
+      collections:
+        channels:
+          arrayPath: channel-map
+          filter:
+            any:
+              - field: version
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: version
+                op: exists
+                fieldTypes:
+                  - number
+                  - bool
+          sort:
+            - field: channel.risk
+              order:
+                - stable
+                - candidate
+                - beta
+                - edge
+              plainMaxChars: 32
+            - field: version
+              dir: desc
+              type: semverCore
+              plainMaxChars: 64
+      vars:
+        nTop:
+          paths:
+            - name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        nSnap:
+          paths:
+            - snap.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        name:
+          coalesceVars:
+            - nTop
+            - nSnap
+        sTitle:
+          paths:
+            - snap.title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        dispTitle:
+          coalesceVars:
+            - sTitle
+            - name
+        summary:
+          paths:
+            - snap.summary
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+        summaryMd:
+          coalesceVars:
+            - summary
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+          markdownFormatted: true
+        rawDesc:
+          paths:
+            - snap.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 2000
+        descDedup:
+          coalesceVars:
+            - rawDesc
+          steps:
+            - op: when
+              when:
+                op: equals
+                valueVar: summary
+                not: true
+        descMd:
+          coalesceVars:
+            - descDedup
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - summary
+            - rawDesc
+          steps:
+            - op: truncate
+              maxChars: 300
+        license:
+          paths:
+            - snap.license
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        licenseMd:
+          coalesceVars:
+            - license
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+            - op: replaceLiteral
+              from: "]("
+              to: "]\\("
+            - op: replaceLiteral
+              from: "["
+              to: \[
+            - op: replaceLiteral
+              from: "]"
+              to: \]
+          markdownFormatted: true
+        pubDisp:
+          paths:
+            - snap.publisher.display-name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        pubUser:
+          paths:
+            - snap.publisher.username
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 100
+        publisher:
+          coalesceVars:
+            - pubDisp
+            - pubUser
+        publisherMd:
+          coalesceVars:
+            - publisher
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+            - op: replaceLiteral
+              from: "]("
+              to: "]\\("
+            - op: replaceLiteral
+              from: "["
+              to: \[
+            - op: replaceLiteral
+              from: "]"
+              to: \]
+          markdownFormatted: true
+        keptVers:
+          paths:
+            - channels
+          pathTypes:
+            - array
+          each:
+            paths:
+              - version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          join: |+
+            
+        chLen:
+          coalesceVars:
+            - keptVers
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: count
+            - op: when
+              when:
+                op: gt
+                num: 0
+        leadCh:
+          paths:
+            - channels
+          pathTypes:
+            - array
+          each:
+            template: "{eVer}\t{eLabel}\t{ePub}"
+            whenVars:
+              - eVer
+          eachVars:
+            eVer:
+              paths:
+                - version
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            eName:
+              paths:
+                - channel.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            eRisk:
+              paths:
+                - channel.risk
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+            eLabel:
+              coalesceVars:
+                - eName
+                - eRisk
+              default: stable
+            eRaw:
+              paths:
+                - channel.released-at
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: plainField
+                  maxChars: 64
+            eIso:
+              coalesceVars:
+                - eRaw
+              steps:
+                - op: regex
+                  pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+            eDay:
+              coalesceVars:
+                - eIso
+              steps:
+                - op: regex
+                  mode: capture
+                  group: 1
+                  pattern: ^(.{10})
+                - op: formatDate
+                  date:
+                    output: isoPassThrough
+            eIsoOK:
+              template: "{eIso}"
+              whenVars:
+                - eIso
+                - eDay
+            eRfc:
+              coalesceVars:
+                - eRaw
+              steps:
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                    not: true
+                - op: formatDate
+                  date:
+                    output: isoPassThrough
+            ePub:
+              coalesceVars:
+                - eIsoOK
+                - eRfc
+          limit: 1
+        cVer:
+          coalesceVars:
+            - leadCh
+          steps:
+            - op: split
+              sep: "\t"
+              index: 0
+        cLabel:
+          coalesceVars:
+            - leadCh
+          steps:
+            - op: split
+              sep: "\t"
+              index: 1
+          default: stable
+        pubDate:
+          coalesceVars:
+            - leadCh
+          steps:
+            - op: split
+              sep: "\t"
+              index: 2
+        pubMd:
+          coalesceVars:
+            - pubDate
+          markdownFormatted: true
+        titleText:
+          literal: "-"
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "{dispTitle}"
+                - "{cVer}"
+                - (Snapcraft)
+        snapMd:
+          template: "`{name}` (`sudo snap install {name}`)"
+          markdownFormatted: true
+        verMd:
+          template: "`{cVer}` (channel: `{cLabel}`)"
+          whenVars:
+            - cVer
+          markdownFormatted: true
+        totalCount:
+          coalesceVars:
+            - chLen
+          default: "1"
+      emit:
+        titleTemplate: "{titleText}"
+        descriptionVar: metaDesc
+        authorVar: publisher
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Snap
+            template: "{snapMd}"
+          - label: Version
+            template: "{verMd}"
+            whenVar: verMd
+          - label: Publisher
+            template: "{publisherMd}"
+            whenVar: publisherMd
+          - label: License
+            template: "{licenseMd}"
+            whenVar: licenseMd
+          - label: Released
+            template: "{pubMd}"
+            whenVar: pubMd
+        sections:
+          - textVar: summaryMd
+          - textVar: descMd
+          - heading: Channels
+            arrayPath: channels
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: ver
+            emptyRecordFields:
+              source: os-package-pack
+              ecosystem: snapcraft
+              name: "{name}"
+            itemVars:
+              chN:
+                paths:
+                  - channel.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              chR:
+                paths:
+                  - channel.risk
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              chRec:
+                coalesceVars:
+                  - chN
+                  - chR
+              chCell:
+                coalesceVars:
+                  - chRec
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                default: "-"
+                markdownFormatted: true
+              ver:
+                paths:
+                  - version
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              verCell:
+                coalesceVars:
+                  - ver
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                markdownFormatted: true
+              arch:
+                paths:
+                  - channel.architecture
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              archCell:
+                coalesceVars:
+                  - arch
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                default: "-"
+                markdownFormatted: true
+              conf:
+                paths:
+                  - confinement
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              confCell:
+                coalesceVars:
+                  - conf
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                default: "-"
+                markdownFormatted: true
+              irRaw:
+                paths:
+                  - channel.released-at
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+                  - op: plainField
+                    maxChars: 64
+              irIso:
+                coalesceVars:
+                  - irRaw
+                steps:
+                  - op: regex
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              irDay:
+                coalesceVars:
+                  - irIso
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(.{10})
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              irIsoOK:
+                template: "{irIso}"
+                whenVars:
+                  - irIso
+                  - irDay
+              irRfc:
+                coalesceVars:
+                  - irRaw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                      not: true
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              irRel:
+                coalesceVars:
+                  - irIsoOK
+                  - irRfc
+            keepEmptyRecordFields: true
+            recordFields:
+              source: os-package-pack
+              ecosystem: snapcraft
+              name: "{name}"
+              channel: "{chRec}"
+              risk: "{chR}"
+              version: "{ver}"
+              arch: "{arch}"
+              releasedAt: "{irRel}"
+            recordTypes:
+              arch:
+                omitEmpty: true
+              releasedAt:
+                omitEmpty: true
+            columns:
+              - header: Channel
+                template: "{chCell}"
+              - header: Version
+                template: "{verCell}"
+              - header: Arch
+                template: "{archCell}"
+              - header: Confinement
+                template: "{confCell}"
+        pagination:
+          totalVar: totalCount
   - match:
       hosts:
         - snapcraft.io
@@ -419,13 +1914,686 @@ routes:
           minLen: 1
           maxLen: 80
     twin:
-      fetchUrl: "https://api.snapcraft.io/v2/snaps/info/{snap}"
+      fetchUrl: https://api.snapcraft.io/v2/snaps/info/{snap}
       kind: json
       accept: application/json
       headers:
         Snap-Device-Series: "16"
       maxBytes: 2097152
-
+    dslV2:
+      source:
+        kind: json
+      guard:
+        requireVars:
+          - name
+        requireWhen:
+          - field: .
+            op: lenGte
+            num: 0
+            fieldTypes:
+              - object
+        rejectWhen:
+          - field: error-list
+            op: lenGte
+            num: 1
+            fieldTypes:
+              - array
+          - any:
+              - field: error
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: error
+                op: equals
+                value: "true"
+                fieldTypes:
+                  - bool
+              - field: error
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+              - field: errors
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: errors
+                op: equals
+                value: "true"
+                fieldTypes:
+                  - bool
+              - field: errors
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+                  - object
+              - field: errorMessage
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: error_message
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: success
+                op: equals
+                value: "false"
+                fieldTypes:
+                  - bool
+              - field: data.status
+                op: gte
+                num: 400
+              - field: status
+                op: gte
+                num: 400
+              - field: statusCode
+                op: gte
+                num: 400
+              - field: code
+                op: gte
+                num: 400
+          - all:
+              - any:
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 3
+                      - field: code
+                        op: lt
+                        num: 4
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 5
+                      - field: code
+                        op: lt
+                        num: 6
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 7
+                      - field: code
+                        op: lt
+                        num: 8
+                  - all:
+                      - field: code
+                        op: gte
+                        num: 16
+                      - field: code
+                        op: lt
+                        num: 17
+              - any:
+                  - field: message
+                    op: matches
+                    value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                    fieldTypes:
+                      - string
+                  - field: message
+                    op: exists
+                    fieldTypes:
+                      - number
+                      - bool
+      collections:
+        channels:
+          arrayPath: channel-map
+          filter:
+            any:
+              - field: version
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: version
+                op: exists
+                fieldTypes:
+                  - number
+                  - bool
+          sort:
+            - field: channel.risk
+              order:
+                - stable
+                - candidate
+                - beta
+                - edge
+              plainMaxChars: 32
+            - field: version
+              dir: desc
+              type: semverCore
+              plainMaxChars: 64
+      vars:
+        nTop:
+          paths:
+            - name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        nSnap:
+          paths:
+            - snap.name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 120
+        name:
+          coalesceVars:
+            - nTop
+            - nSnap
+        sTitle:
+          paths:
+            - snap.title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        dispTitle:
+          coalesceVars:
+            - sTitle
+            - name
+        summary:
+          paths:
+            - snap.summary
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 400
+        summaryMd:
+          coalesceVars:
+            - summary
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+          markdownFormatted: true
+        rawDesc:
+          paths:
+            - snap.description
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 2000
+        descDedup:
+          coalesceVars:
+            - rawDesc
+          steps:
+            - op: when
+              when:
+                op: equals
+                valueVar: summary
+                not: true
+        descMd:
+          coalesceVars:
+            - descDedup
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - summary
+            - rawDesc
+          steps:
+            - op: truncate
+              maxChars: 300
+        license:
+          paths:
+            - snap.license
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        licenseMd:
+          coalesceVars:
+            - license
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+            - op: replaceLiteral
+              from: "]("
+              to: "]\\("
+            - op: replaceLiteral
+              from: "["
+              to: \[
+            - op: replaceLiteral
+              from: "]"
+              to: \]
+          markdownFormatted: true
+        pubDisp:
+          paths:
+            - snap.publisher.display-name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 160
+        pubUser:
+          paths:
+            - snap.publisher.username
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 100
+        publisher:
+          coalesceVars:
+            - pubDisp
+            - pubUser
+        publisherMd:
+          coalesceVars:
+            - publisher
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+            - op: replaceLiteral
+              from: "]("
+              to: "]\\("
+            - op: replaceLiteral
+              from: "["
+              to: \[
+            - op: replaceLiteral
+              from: "]"
+              to: \]
+          markdownFormatted: true
+        keptVers:
+          paths:
+            - channels
+          pathTypes:
+            - array
+          each:
+            paths:
+              - version
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          join: |+
+            
+        chLen:
+          coalesceVars:
+            - keptVers
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: count
+            - op: when
+              when:
+                op: gt
+                num: 0
+        leadCh:
+          paths:
+            - channels
+          pathTypes:
+            - array
+          each:
+            template: "{eVer}\t{eLabel}\t{ePub}"
+            whenVars:
+              - eVer
+          eachVars:
+            eVer:
+              paths:
+                - version
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            eName:
+              paths:
+                - channel.name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            eRisk:
+              paths:
+                - channel.risk
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+            eLabel:
+              coalesceVars:
+                - eName
+                - eRisk
+              default: stable
+            eRaw:
+              paths:
+                - channel.released-at
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 48
+                - op: plainField
+                  maxChars: 64
+            eIso:
+              coalesceVars:
+                - eRaw
+              steps:
+                - op: regex
+                  pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+            eDay:
+              coalesceVars:
+                - eIso
+              steps:
+                - op: regex
+                  mode: capture
+                  group: 1
+                  pattern: ^(.{10})
+                - op: formatDate
+                  date:
+                    output: isoPassThrough
+            eIsoOK:
+              template: "{eIso}"
+              whenVars:
+                - eIso
+                - eDay
+            eRfc:
+              coalesceVars:
+                - eRaw
+              steps:
+                - op: when
+                  when:
+                    op: matches
+                    value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                    not: true
+                - op: formatDate
+                  date:
+                    output: isoPassThrough
+            ePub:
+              coalesceVars:
+                - eIsoOK
+                - eRfc
+          limit: 1
+        cVer:
+          coalesceVars:
+            - leadCh
+          steps:
+            - op: split
+              sep: "\t"
+              index: 0
+        cLabel:
+          coalesceVars:
+            - leadCh
+          steps:
+            - op: split
+              sep: "\t"
+              index: 1
+          default: stable
+        pubDate:
+          coalesceVars:
+            - leadCh
+          steps:
+            - op: split
+              sep: "\t"
+              index: 2
+        pubMd:
+          coalesceVars:
+            - pubDate
+          markdownFormatted: true
+        titleText:
+          literal: "-"
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "{dispTitle}"
+                - "{cVer}"
+                - (Snapcraft)
+        snapMd:
+          template: "`{name}` (`sudo snap install {name}`)"
+          markdownFormatted: true
+        verMd:
+          template: "`{cVer}` (channel: `{cLabel}`)"
+          whenVars:
+            - cVer
+          markdownFormatted: true
+        totalCount:
+          coalesceVars:
+            - chLen
+          default: "1"
+      emit:
+        titleTemplate: "{titleText}"
+        descriptionVar: metaDesc
+        authorVar: publisher
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Snap
+            template: "{snapMd}"
+          - label: Version
+            template: "{verMd}"
+            whenVar: verMd
+          - label: Publisher
+            template: "{publisherMd}"
+            whenVar: publisherMd
+          - label: License
+            template: "{licenseMd}"
+            whenVar: licenseMd
+          - label: Released
+            template: "{pubMd}"
+            whenVar: pubMd
+        sections:
+          - textVar: summaryMd
+          - textVar: descMd
+          - heading: Channels
+            arrayPath: channels
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: ver
+            emptyRecordFields:
+              source: os-package-pack
+              ecosystem: snapcraft
+              name: "{name}"
+            itemVars:
+              chN:
+                paths:
+                  - channel.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              chR:
+                paths:
+                  - channel.risk
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              chRec:
+                coalesceVars:
+                  - chN
+                  - chR
+              chCell:
+                coalesceVars:
+                  - chRec
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                default: "-"
+                markdownFormatted: true
+              ver:
+                paths:
+                  - version
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              verCell:
+                coalesceVars:
+                  - ver
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                markdownFormatted: true
+              arch:
+                paths:
+                  - channel.architecture
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              archCell:
+                coalesceVars:
+                  - arch
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                default: "-"
+                markdownFormatted: true
+              conf:
+                paths:
+                  - confinement
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              confCell:
+                coalesceVars:
+                  - conf
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                default: "-"
+                markdownFormatted: true
+              irRaw:
+                paths:
+                  - channel.released-at
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 48
+                  - op: plainField
+                    maxChars: 64
+              irIso:
+                coalesceVars:
+                  - irRaw
+                steps:
+                  - op: regex
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              irDay:
+                coalesceVars:
+                  - irIso
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(.{10})
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              irIsoOK:
+                template: "{irIso}"
+                whenVars:
+                  - irIso
+                  - irDay
+              irRfc:
+                coalesceVars:
+                  - irRaw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                      not: true
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              irRel:
+                coalesceVars:
+                  - irIsoOK
+                  - irRfc
+            keepEmptyRecordFields: true
+            recordFields:
+              source: os-package-pack
+              ecosystem: snapcraft
+              name: "{name}"
+              channel: "{chRec}"
+              risk: "{chR}"
+              version: "{ver}"
+              arch: "{arch}"
+              releasedAt: "{irRel}"
+            recordTypes:
+              arch:
+                omitEmpty: true
+              releasedAt:
+                omitEmpty: true
+            columns:
+              - header: Channel
+                template: "{chCell}"
+              - header: Version
+                template: "{verCell}"
+              - header: Arch
+                template: "{archCell}"
+              - header: Confinement
+                template: "{confCell}"
+        pagination:
+          totalVar: totalCount
   - match:
       hosts:
         - aur.archlinux.org
@@ -435,254 +2603,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # One package renders a bullet card, several a table; the layout follows the rows kept after the name check, as
-    # legacy did. LastModified uses the batch 16 `formatDate` layout table (`epoch`: seconds, or milliseconds from
-    # 1e11) inside the legacy 2000..2100 window. Package links use `urlEncode` path mode (Go url.PathEscape).
-    dslV2:
-      dsl: 2
-      source: { kind: json }
-      guard:
-        requireVars: [ keptNames ]
-        rejectWhen:
-          # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-          # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
-          - any:
-              - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
-          - any:
-              - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-              - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-              - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-              - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-              - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
-          - any:
-              - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-          - any:
-              - { field: error_code, op: gte, num: 400 }
-              - { field: statusCode, op: gte, num: 400 }
-              - { field: status_code, op: gte, num: 400 }
-              - { field: HTTP_status_code, op: gte, num: 400 }
-              - { field: status-code, op: gte, num: 400 }
-              - { field: status, op: gte, num: 400 }
-              - { field: code, op: gte, num: 400 }
-              - { field: data.status, op: gte, num: 400 }
-          - { field: success, op: equals, value: "false" }
-          - { field: code, op: matches, value: '^\s*rest_' }
-          - all:
-              - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-              - { field: message, op: matches, value: '\S' }
-          - { field: type, op: matches, value: '(?i)^\s*error\s*$', fieldTypes: [ string ] }
-      vars:
-        keptNames:
-          paths: [ results ]
-          pathTypes: [ array ]
-          each: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          limit: 25
-          join: "\n"
-        keptCount: { coalesceVars: [ keptNames ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-        isSingle:
-          literal: "-"
-          steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "1", else: "" } ]
-        # The first kept row, tab-joined (plainField collapses whitespace, so no field holds a tab).
-        firstRow:
-          paths: [ results ]
-          pathTypes: [ array ]
-          each: { template: "{eName}\t{eVer}\t{eMaint}\t{eLm}\t{eDesc}", whenVars: [ eName ] }
-          eachVars:
-            eName: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eVer: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            eMaint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-            eDesc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
-            eLm: { paths: [ LastModified ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
-          limit: 1
-        fName: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 0 } ] }
-        fVer: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 1 } ] }
-        fMaint: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 2 } ] }
-        fLm: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 3 } ] }
-        fDesc: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 4 } ] }
-        heading: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{fName}", "{fVer}" ], sep: " " } ] }
-        metaDesc: { coalesceVars: [ fDesc ], steps: [ { op: truncate, maxChars: 300, ellipsis: "" } ] }
-        bVer: { template: "`{fVer}`", whenVars: [ isSingle, fVer ], markdownFormatted: true }
-        bMaint: { template: "{fMaint}", whenVars: [ isSingle ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ] }
-        bLm: { template: "{fLm}", whenVars: [ isSingle ] }
-      emit:
-        titleTemplate: "{heading} (AUR)"
-        descriptionVar: metaDesc
-        authorVar: fMaint
-        publishedTimeVar: fLm
-        bullets:
-          - { label: Ecosystem, template: "Arch Linux AUR", whenVar: isSingle }
-          - { label: Version, template: "{bVer}", whenVar: bVer }
-          - { label: Maintainer, template: "{bMaint}", whenVar: bMaint }
-          - { label: Last Modified, template: "{bLm}", whenVar: bLm }
-        sections:
-          # Several packages: the table (and one record per kept row, at most 25).
-          - arrayPath: results
-            unlessVar: isSingle
-            limit: 25
-            limitAfterRequire: true
-            requireItemVar: name
-            itemVars:
-              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
-              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
-              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
-              pkgLink:
-                paths: [ URL ]
-                pathTypes: [ string, number, bool ]
-                steps:
-                  - { op: plainField, maxChars: 400 }
-                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
-                  - { op: resolveUrl }
-                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
-              licenses:
-                paths: [ License ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 6
-                join: "\n"
-              depends:
-                paths: [ Depends ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 12
-                join: "\n"
-              votes:
-                paths: [ NumVotes ]
-                pathTypes: [ string, number ]
-                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
-              lm:
-                paths: [ LastModified ]
-                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
-              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
-              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-            collectLinkVars: [ pkgLink, aurUrl ]
-            keepEmptyRecordFields: true
-            recordFields:
-              source: os-package-pack
-              ecosystem: aur
-              name: "{name}"
-              version: "{ver}"
-              url: "{aurUrl}"
-              maintainer: "{maint}"
-              licenses: "{licenses}"
-              depends: "{depends}"
-              votes: "{votes}"
-              publishedAt: "{lm}"
-            recordTypes:
-              maintainer: { type: string, omitEmpty: true }
-              licenses: { type: array, sep: "\n", omitEmpty: true }
-              depends: { type: array, sep: "\n", omitEmpty: true }
-              votes: { type: int, omitEmpty: true }
-              publishedAt: { type: string, omitEmpty: true }
-            columns:
-              - { header: Package, template: "{nameCell}" }
-              - { header: Version, template: "{verCell}" }
-              - { header: Maintainer, template: "{maintCell}" }
-              - { header: Licenses, template: "{licCell}" }
-          # One package: the description block after the bullets, and the same record.
-          - arrayPath: results
-            whenVar: isSingle
-            limit: 1
-            limitAfterRequire: true
-            requireItemVar: name
-            itemBlockTemplate: "{descBlock}"
-            itemVars:
-              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
-              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
-              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
-              pkgLink:
-                paths: [ URL ]
-                pathTypes: [ string, number, bool ]
-                steps:
-                  - { op: plainField, maxChars: 400 }
-                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
-                  - { op: resolveUrl }
-                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
-              licenses:
-                paths: [ License ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 6
-                join: "\n"
-              depends:
-                paths: [ Depends ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 12
-                join: "\n"
-              votes:
-                paths: [ NumVotes ]
-                pathTypes: [ string, number ]
-                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
-              lm:
-                paths: [ LastModified ]
-                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
-              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
-              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-            collectLinkVars: [ pkgLink, aurUrl ]
-            keepEmptyRecordFields: true
-            recordFields:
-              source: os-package-pack
-              ecosystem: aur
-              name: "{name}"
-              version: "{ver}"
-              url: "{aurUrl}"
-              maintainer: "{maint}"
-              licenses: "{licenses}"
-              depends: "{depends}"
-              votes: "{votes}"
-              publishedAt: "{lm}"
-            recordTypes:
-              maintainer: { type: string, omitEmpty: true }
-              licenses: { type: array, sep: "\n", omitEmpty: true }
-              depends: { type: array, sep: "\n", omitEmpty: true }
-              votes: { type: int, omitEmpty: true }
-              publishedAt: { type: string, omitEmpty: true }
-        pagination: { totalPath: results }
-
   - match:
       hosts:
         - aur.archlinux.org
@@ -694,258 +2614,10 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://aur.archlinux.org/rpc/v5/info?arg[]={pkg}"
+      fetchUrl: https://aur.archlinux.org/rpc/v5/info?arg[]={pkg}
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # One package renders a bullet card, several a table; the layout follows the rows kept after the name check, as
-    # legacy did. LastModified uses the batch 16 `formatDate` layout table (`epoch`: seconds, or milliseconds from
-    # 1e11) inside the legacy 2000..2100 window. Package links use `urlEncode` path mode (Go url.PathEscape).
-    dslV2:
-      dsl: 2
-      source: { kind: json }
-      guard:
-        requireVars: [ keptNames ]
-        rejectWhen:
-          # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-          # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
-          - any:
-              - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
-          - any:
-              - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-              - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-              - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-              - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-              - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
-          - any:
-              - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-              - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-          - any:
-              - { field: error_code, op: gte, num: 400 }
-              - { field: statusCode, op: gte, num: 400 }
-              - { field: status_code, op: gte, num: 400 }
-              - { field: HTTP_status_code, op: gte, num: 400 }
-              - { field: status-code, op: gte, num: 400 }
-              - { field: status, op: gte, num: 400 }
-              - { field: code, op: gte, num: 400 }
-              - { field: data.status, op: gte, num: 400 }
-          - { field: success, op: equals, value: "false" }
-          - { field: code, op: matches, value: '^\s*rest_' }
-          - all:
-              - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-              - { field: message, op: matches, value: '\S' }
-          - { field: type, op: matches, value: '(?i)^\s*error\s*$', fieldTypes: [ string ] }
-      vars:
-        keptNames:
-          paths: [ results ]
-          pathTypes: [ array ]
-          each: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          limit: 25
-          join: "\n"
-        keptCount: { coalesceVars: [ keptNames ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-        isSingle:
-          literal: "-"
-          steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "1", else: "" } ]
-        # The first kept row, tab-joined (plainField collapses whitespace, so no field holds a tab).
-        firstRow:
-          paths: [ results ]
-          pathTypes: [ array ]
-          each: { template: "{eName}\t{eVer}\t{eMaint}\t{eLm}\t{eDesc}", whenVars: [ eName ] }
-          eachVars:
-            eName: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eVer: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            eMaint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-            eDesc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
-            eLm: { paths: [ LastModified ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
-          limit: 1
-        fName: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 0 } ] }
-        fVer: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 1 } ] }
-        fMaint: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 2 } ] }
-        fLm: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 3 } ] }
-        fDesc: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 4 } ] }
-        heading: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{fName}", "{fVer}" ], sep: " " } ] }
-        metaDesc: { coalesceVars: [ fDesc ], steps: [ { op: truncate, maxChars: 300, ellipsis: "" } ] }
-        bVer: { template: "`{fVer}`", whenVars: [ isSingle, fVer ], markdownFormatted: true }
-        bMaint: { template: "{fMaint}", whenVars: [ isSingle ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ] }
-        bLm: { template: "{fLm}", whenVars: [ isSingle ] }
-      emit:
-        titleTemplate: "{heading} (AUR)"
-        descriptionVar: metaDesc
-        authorVar: fMaint
-        publishedTimeVar: fLm
-        bullets:
-          - { label: Ecosystem, template: "Arch Linux AUR", whenVar: isSingle }
-          - { label: Version, template: "{bVer}", whenVar: bVer }
-          - { label: Maintainer, template: "{bMaint}", whenVar: bMaint }
-          - { label: Last Modified, template: "{bLm}", whenVar: bLm }
-        sections:
-          # Several packages: the table (and one record per kept row, at most 25).
-          - arrayPath: results
-            unlessVar: isSingle
-            limit: 25
-            limitAfterRequire: true
-            requireItemVar: name
-            itemVars:
-              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
-              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
-              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
-              pkgLink:
-                paths: [ URL ]
-                pathTypes: [ string, number, bool ]
-                steps:
-                  - { op: plainField, maxChars: 400 }
-                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
-                  - { op: resolveUrl }
-                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
-              licenses:
-                paths: [ License ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 6
-                join: "\n"
-              depends:
-                paths: [ Depends ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 12
-                join: "\n"
-              votes:
-                paths: [ NumVotes ]
-                pathTypes: [ string, number ]
-                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
-              lm:
-                paths: [ LastModified ]
-                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
-              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
-              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-            collectLinkVars: [ pkgLink, aurUrl ]
-            keepEmptyRecordFields: true
-            recordFields:
-              source: os-package-pack
-              ecosystem: aur
-              name: "{name}"
-              version: "{ver}"
-              url: "{aurUrl}"
-              maintainer: "{maint}"
-              licenses: "{licenses}"
-              depends: "{depends}"
-              votes: "{votes}"
-              publishedAt: "{lm}"
-            recordTypes:
-              maintainer: { type: string, omitEmpty: true }
-              licenses: { type: array, sep: "\n", omitEmpty: true }
-              depends: { type: array, sep: "\n", omitEmpty: true }
-              votes: { type: int, omitEmpty: true }
-              publishedAt: { type: string, omitEmpty: true }
-            columns:
-              - { header: Package, template: "{nameCell}" }
-              - { header: Version, template: "{verCell}" }
-              - { header: Maintainer, template: "{maintCell}" }
-              - { header: Licenses, template: "{licCell}" }
-          # One package: the description block after the bullets, and the same record.
-          - arrayPath: results
-            whenVar: isSingle
-            limit: 1
-            limitAfterRequire: true
-            requireItemVar: name
-            itemBlockTemplate: "{descBlock}"
-            itemVars:
-              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
-              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
-              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
-              pkgLink:
-                paths: [ URL ]
-                pathTypes: [ string, number, bool ]
-                steps:
-                  - { op: plainField, maxChars: 400 }
-                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
-                  - { op: resolveUrl }
-                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
-              licenses:
-                paths: [ License ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 6
-                join: "\n"
-              depends:
-                paths: [ Depends ]
-                pathTypes: [ array ]
-                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-                limit: 12
-                join: "\n"
-              votes:
-                paths: [ NumVotes ]
-                pathTypes: [ string, number ]
-                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
-              lm:
-                paths: [ LastModified ]
-                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
-              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
-              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-            collectLinkVars: [ pkgLink, aurUrl ]
-            keepEmptyRecordFields: true
-            recordFields:
-              source: os-package-pack
-              ecosystem: aur
-              name: "{name}"
-              version: "{ver}"
-              url: "{aurUrl}"
-              maintainer: "{maint}"
-              licenses: "{licenses}"
-              depends: "{depends}"
-              votes: "{votes}"
-              publishedAt: "{lm}"
-            recordTypes:
-              maintainer: { type: string, omitEmpty: true }
-              licenses: { type: array, sep: "\n", omitEmpty: true }
-              depends: { type: array, sep: "\n", omitEmpty: true }
-              votes: { type: int, omitEmpty: true }
-              publishedAt: { type: string, omitEmpty: true }
-        pagination: { totalPath: results }
-
   - match:
       hosts:
         - api.winget.run
@@ -956,88 +2628,171 @@ routes:
       accept: application/json
       maxBytes: 2097152
     dslV2:
-      dsl: 2
-      # One package shape (`defaults`); the variants only choose the object: the `Package` envelope or the root.
       defaults:
-        source: { kind: json }
-        guard: { rejectJsonError: true, requireVars: [ name ] }
-        # PRIMITIVES-RFC P9: the newest stable version across the first 100 Versions[] strings, else the newest
-        # of any kind, else Version as given.
         collections:
           verHead:
             arrayPath: Versions
             scalarRows: true
-            filter: { all: [ { field: _value, op: truthy } ] }
+            filter:
+              all:
+                - field: _value
+                  op: truthy
             limit: 100
           verCands:
             arrayPath: verHead
             filter:
               all:
-                - { field: _value, op: lenLte, num: 64 }
-                - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+                - field: _value
+                  op: lenLte
+                  num: 64
+                - field: _value
+                  op: matches
+                  value: ^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
           verStable:
             arrayPath: verCands
-            filter: { all: [ { field: _value, op: prerelease, not: true } ] }
-            sort: [ { field: _value, dir: desc, type: version } ]
+            filter:
+              all:
+                - field: _value
+                  op: prerelease
+                  not: true
+            sort:
+              - field: _value
+                dir: desc
+                type: version
             limit: 1
           verNewest:
             arrayPath: verCands
-            sort: [ { field: _value, dir: desc, type: version } ]
+            sort:
+              - field: _value
+                dir: desc
+                type: version
             limit: 1
         vars:
-          pkgId: { paths: [ Id ], sliceMax: 160 }
-          name: { paths: [ Latest.Name, Name, Id ], sliceMax: 160 }
-          ver: { paths: [ verStable.0._value, verNewest.0._value, Version ], sliceMax: 64 }
-          publisher: { paths: [ Latest.Publisher, Publisher ], sliceMax: 160 }
-          desc: { paths: [ Latest.Description, Description ], sliceMax: 800 }
-          metaDesc: { coalesceVars: [ desc ], sliceMax: 300 }
-          license: { paths: [ Latest.License, License ], sliceMax: 160 }
-          homepage: { paths: [ Latest.Homepage, Homepage ], requireHttps: true, sliceMax: 400 }
-          homeLink: { coalesceVars: [ homepage ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          pkgId:
+            paths:
+              - Id
+            sliceMax: 160
+          name:
+            paths:
+              - Latest.Name
+              - Name
+              - Id
+            sliceMax: 160
+          ver:
+            paths:
+              - verStable.0._value
+              - verNewest.0._value
+              - Version
+            sliceMax: 64
+          publisher:
+            paths:
+              - Latest.Publisher
+              - Publisher
+            sliceMax: 160
+          desc:
+            paths:
+              - Latest.Description
+              - Description
+            sliceMax: 800
+          metaDesc:
+            coalesceVars:
+              - desc
+            sliceMax: 300
+          license:
+            paths:
+              - Latest.License
+              - License
+            sliceMax: 160
+          homepage:
+            paths:
+              - Latest.Homepage
+              - Homepage
+            requireHttps: true
+            sliceMax: 400
+          homeLink:
+            coalesceVars:
+              - homepage
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
           updatedAt:
-            paths: [ UpdatedAt ]
+            paths:
+              - UpdatedAt
             sliceMax: 48
             steps:
               - op: regex
-                pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+                pattern: ^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
           titleText:
             literal: "-"
             steps:
-              - { op: joinNonEmpty, values: [ "{name}", "{ver}", "(Winget)" ] }
+              - op: joinNonEmpty
+                values:
+                  - "{name}"
+                  - "{ver}"
+                  - (Winget)
+        guard:
+          rejectJsonError: true
+          requireVars:
+            - name
         emit:
           titleTemplate: "{titleText}"
           descriptionVar: metaDesc
           authorVar: publisher
           publishedTimeVar: updatedAt
           bullets:
-            - { label: Package ID, template: "`{pkgId}` (`winget install --id {pkgId}`)", whenVar: pkgId }
-            - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
-            - { label: Publisher, template: "{publisher}", whenVar: publisher }
-            - { label: License, template: "{license}", whenVar: license }
-            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
-            - { label: Homepage, template: "{homepage}", whenVar: homepage }
+            - label: Package ID
+              template: "`{pkgId}` (`winget install --id {pkgId}`)"
+              whenVar: pkgId
+            - label: Latest Stable
+              template: "`{ver}`"
+              whenVar: ver
+            - label: Publisher
+              template: "{publisher}"
+              whenVar: publisher
+            - label: License
+              template: "{license}"
+              whenVar: license
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+            - label: Homepage
+              template: "{homepage}"
+              whenVar: homepage
           bodyVar: desc
-          linksVars: [ homeLink ]
+          linksVars:
+            - homeLink
           keepEmptyRecordFields: true
+          pagination:
+            defaultTotal: 1
           recordFields:
-            source: "os-package-pack"
-            ecosystem: "winget"
+            source: os-package-pack
+            ecosystem: winget
             id: "{pkgId}"
             name: "{name}"
             version: "{ver}"
             publisher: "{publisher}"
             publishedAt: "{updatedAt}"
           recordTypes:
-            publisher: { omitEmpty: true }
-            publishedAt: { omitEmpty: true }
-          pagination: { defaultTotal: 1 }
+            publisher:
+              omitEmpty: true
+            publishedAt:
+              omitEmpty: true
+      dsl: 2
       variants:
-        - when: { nonEmptyObjectPaths: [ Package ] }
+        - when:
+            nonEmptyObjectPaths:
+              - Package
           extract:
-            source: { json: { rootPath: Package } }
-      # No `Package` envelope: the root object is the package (the spec body inherits `defaults`).
-      source: { kind: json }
-
+            source:
+              kind: json
+              json:
+                rootPath: Package
+            emit: {}
+      source:
+        kind: json
+      emit: {}
   - match:
       hosts:
         - winget.run
@@ -1053,93 +2808,176 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://api.winget.run/v2/packages/{publisher}/{pkg}"
+      fetchUrl: https://api.winget.run/v2/packages/{publisher}/{pkg}
       kind: json
       accept: application/json
       maxBytes: 2097152
     dslV2:
-      dsl: 2
-      # One package shape (`defaults`); the variants only choose the object: the `Package` envelope or the root.
       defaults:
-        source: { kind: json }
-        guard: { rejectJsonError: true, requireVars: [ name ] }
-        # PRIMITIVES-RFC P9: the newest stable version across the first 100 Versions[] strings, else the newest
-        # of any kind, else Version as given.
         collections:
           verHead:
             arrayPath: Versions
             scalarRows: true
-            filter: { all: [ { field: _value, op: truthy } ] }
+            filter:
+              all:
+                - field: _value
+                  op: truthy
             limit: 100
           verCands:
             arrayPath: verHead
             filter:
               all:
-                - { field: _value, op: lenLte, num: 64 }
-                - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+                - field: _value
+                  op: lenLte
+                  num: 64
+                - field: _value
+                  op: matches
+                  value: ^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
           verStable:
             arrayPath: verCands
-            filter: { all: [ { field: _value, op: prerelease, not: true } ] }
-            sort: [ { field: _value, dir: desc, type: version } ]
+            filter:
+              all:
+                - field: _value
+                  op: prerelease
+                  not: true
+            sort:
+              - field: _value
+                dir: desc
+                type: version
             limit: 1
           verNewest:
             arrayPath: verCands
-            sort: [ { field: _value, dir: desc, type: version } ]
+            sort:
+              - field: _value
+                dir: desc
+                type: version
             limit: 1
         vars:
-          pkgId: { paths: [ Id ], sliceMax: 160 }
-          name: { paths: [ Latest.Name, Name, Id ], sliceMax: 160 }
-          ver: { paths: [ verStable.0._value, verNewest.0._value, Version ], sliceMax: 64 }
-          publisher: { paths: [ Latest.Publisher, Publisher ], sliceMax: 160 }
-          desc: { paths: [ Latest.Description, Description ], sliceMax: 800 }
-          metaDesc: { coalesceVars: [ desc ], sliceMax: 300 }
-          license: { paths: [ Latest.License, License ], sliceMax: 160 }
-          homepage: { paths: [ Latest.Homepage, Homepage ], requireHttps: true, sliceMax: 400 }
-          homeLink: { coalesceVars: [ homepage ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          pkgId:
+            paths:
+              - Id
+            sliceMax: 160
+          name:
+            paths:
+              - Latest.Name
+              - Name
+              - Id
+            sliceMax: 160
+          ver:
+            paths:
+              - verStable.0._value
+              - verNewest.0._value
+              - Version
+            sliceMax: 64
+          publisher:
+            paths:
+              - Latest.Publisher
+              - Publisher
+            sliceMax: 160
+          desc:
+            paths:
+              - Latest.Description
+              - Description
+            sliceMax: 800
+          metaDesc:
+            coalesceVars:
+              - desc
+            sliceMax: 300
+          license:
+            paths:
+              - Latest.License
+              - License
+            sliceMax: 160
+          homepage:
+            paths:
+              - Latest.Homepage
+              - Homepage
+            requireHttps: true
+            sliceMax: 400
+          homeLink:
+            coalesceVars:
+              - homepage
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)$
+                to: ${1}/
           updatedAt:
-            paths: [ UpdatedAt ]
+            paths:
+              - UpdatedAt
             sliceMax: 48
             steps:
               - op: regex
-                pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+                pattern: ^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
           titleText:
             literal: "-"
             steps:
-              - { op: joinNonEmpty, values: [ "{name}", "{ver}", "(Winget)" ] }
+              - op: joinNonEmpty
+                values:
+                  - "{name}"
+                  - "{ver}"
+                  - (Winget)
+        guard:
+          rejectJsonError: true
+          requireVars:
+            - name
         emit:
           titleTemplate: "{titleText}"
           descriptionVar: metaDesc
           authorVar: publisher
           publishedTimeVar: updatedAt
           bullets:
-            - { label: Package ID, template: "`{pkgId}` (`winget install --id {pkgId}`)", whenVar: pkgId }
-            - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
-            - { label: Publisher, template: "{publisher}", whenVar: publisher }
-            - { label: License, template: "{license}", whenVar: license }
-            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
-            - { label: Homepage, template: "{homepage}", whenVar: homepage }
+            - label: Package ID
+              template: "`{pkgId}` (`winget install --id {pkgId}`)"
+              whenVar: pkgId
+            - label: Latest Stable
+              template: "`{ver}`"
+              whenVar: ver
+            - label: Publisher
+              template: "{publisher}"
+              whenVar: publisher
+            - label: License
+              template: "{license}"
+              whenVar: license
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+            - label: Homepage
+              template: "{homepage}"
+              whenVar: homepage
           bodyVar: desc
-          linksVars: [ homeLink ]
+          linksVars:
+            - homeLink
           keepEmptyRecordFields: true
+          pagination:
+            defaultTotal: 1
           recordFields:
-            source: "os-package-pack"
-            ecosystem: "winget"
+            source: os-package-pack
+            ecosystem: winget
             id: "{pkgId}"
             name: "{name}"
             version: "{ver}"
             publisher: "{publisher}"
             publishedAt: "{updatedAt}"
           recordTypes:
-            publisher: { omitEmpty: true }
-            publishedAt: { omitEmpty: true }
-          pagination: { defaultTotal: 1 }
+            publisher:
+              omitEmpty: true
+            publishedAt:
+              omitEmpty: true
+      dsl: 2
       variants:
-        - when: { nonEmptyObjectPaths: [ Package ] }
+        - when:
+            nonEmptyObjectPaths:
+              - Package
           extract:
-            source: { json: { rootPath: Package } }
-      # No `Package` envelope: the root object is the package (the spec body inherits `defaults`).
-      source: { kind: json }
-
+            source:
+              kind: json
+              json:
+                rootPath: Package
+            emit: {}
+      source:
+        kind: json
+      emit: {}
   - match:
       hosts:
         - community.chocolatey.org
@@ -1149,198 +2987,877 @@ routes:
       kind: text
       accept: application/atom+xml
       maxBytes: 2097152
-    # Was legacy/chocolatey_xml (DSL v2 batch 26): OData Atom XML parsed with P12 `source.xml.mode: tree` (foldCase + select entry),
-    # sorted by IsLatestVersion, then stable before pre-release, then semverCore version descending.
     dslV2:
       dsl: 2
       source:
         kind: xml
         xml:
           mode: tree
-          requireAnyTags: [ feed, entry ]
+          requireAnyTags:
+            - feed
+            - entry
           tree:
             maxBytes: 4194304
             maxNodes: 50000
             foldCase: true
             select:
               entries:
-                tags: [ entry ]
+                tags:
+                  - entry
                 maxItems: 1000
       guard:
-        rejectAnyProbe: [ "<!doctype html", "<html" ]
-        requireVars: [ pkgName ]
+        rejectAnyProbe:
+          - <!doctype html
+          - <html
+        requireVars:
+          - pkgName
       collections:
         kept:
           arrayPath: entries
           filter:
             any:
-              - all: [ { field: id.#text, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }, { field: id.#text, op: matches, value: '^\s*http', not: true } ]
-              - all: [ { field: id, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }, { field: id, op: matches, value: '^\s*http', not: true } ]
-              - all: [ { field: properties.id.#text, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }, { field: properties.id.#text, op: matches, value: '^\s*http', not: true } ]
-              - all: [ { field: properties.id, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }, { field: properties.id, op: matches, value: '^\s*http', not: true } ]
-              - { field: title.#text, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-              - { field: title, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-              - { field: properties.title.#text, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-              - { field: properties.title, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+              - all:
+                  - field: id.#text
+                    op: matches
+                    value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                    fieldTypes:
+                      - string
+                  - field: id.#text
+                    op: matches
+                    value: ^\s*http
+                    not: true
+              - all:
+                  - field: id
+                    op: matches
+                    value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                    fieldTypes:
+                      - string
+                  - field: id
+                    op: matches
+                    value: ^\s*http
+                    not: true
+              - all:
+                  - field: properties.id.#text
+                    op: matches
+                    value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                    fieldTypes:
+                      - string
+                  - field: properties.id.#text
+                    op: matches
+                    value: ^\s*http
+                    not: true
+              - all:
+                  - field: properties.id
+                    op: matches
+                    value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                    fieldTypes:
+                      - string
+                  - field: properties.id
+                    op: matches
+                    value: ^\s*http
+                    not: true
+              - field: title.#text
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: title
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: properties.title.#text
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
+              - field: properties.title
+                op: matches
+                value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                fieldTypes:
+                  - string
           sort:
             - dir: desc
               when:
                 any:
-                  - { field: properties.islatestversion.#text, op: matches, value: '(?i)^\s*true\s*$' }
-                  - { field: properties.islatestversion, op: matches, value: '(?i)^\s*true\s*$' }
-                  - { field: islatestversion.#text, op: matches, value: '(?i)^\s*true\s*$' }
-                  - { field: islatestversion, op: matches, value: '(?i)^\s*true\s*$' }
+                  - field: properties.islatestversion.#text
+                    op: matches
+                    value: (?i)^\s*true\s*$
+                  - field: properties.islatestversion
+                    op: matches
+                    value: (?i)^\s*true\s*$
+                  - field: islatestversion.#text
+                    op: matches
+                    value: (?i)^\s*true\s*$
+                  - field: islatestversion
+                    op: matches
+                    value: (?i)^\s*true\s*$
             - dir: asc
               when:
                 any:
                   - all:
-                      - { field: properties.version.#text, op: matches, value: '^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$' }
-                      - { field: properties.version.#text, op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)' }
+                      - field: properties.version.#text
+                        op: matches
+                        value: ^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$
+                      - field: properties.version.#text
+                        op: matches
+                        value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
                   - all:
-                      - { field: properties.version, op: matches, value: '^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$' }
-                      - { field: properties.version, op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)' }
+                      - field: properties.version
+                        op: matches
+                        value: ^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$
+                      - field: properties.version
+                        op: matches
+                        value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
                   - all:
-                      - { field: version.#text, op: matches, value: '^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$' }
-                      - { field: version.#text, op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)' }
+                      - field: version.#text
+                        op: matches
+                        value: ^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$
+                      - field: version.#text
+                        op: matches
+                        value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
                   - all:
-                      - { field: version, op: matches, value: '^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$' }
-                      - { field: version, op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)' }
-            - paths: [ properties.version.#text, properties.version, version.#text, version ]
+                      - field: version
+                        op: matches
+                        value: ^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$
+                      - field: version
+                        op: matches
+                        value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+            - paths:
+                - properties.version.#text
+                - properties.version
+                - version.#text
+                - version
               type: semverCore
               dir: desc
               plainMaxChars: 64
-              pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$'
+              pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
       vars:
         leadRow:
-          paths: [ kept ]
-          pathTypes: [ array ]
+          paths:
+            - kept
+          pathTypes:
+            - array
           each:
             template: "{kId}\t{kTitle}\t{kVer}\t{kDesc}\t{kAuth}\t{kp1}\t{kp2}\t{kp3}\t{kp4}"
-            whenVars: [ kHasName ]
+            whenVars:
+              - kHasName
           eachVars:
-            kId1: { paths: [ id.#text, id ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: http, not: true } }, { op: plainField, maxChars: 140 } ] }
-            kId2: { paths: [ properties.id.#text, properties.id ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: http, not: true } }, { op: plainField, maxChars: 140 } ] }
-            kId: { coalesceVars: [ kId1, kId2 ] }
-            kTitle: { paths: [ title.#text, title, properties.title.#text, properties.title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
-            kHasName: { coalesceVars: [ kTitle, kId ] }
-            kVer: { paths: [ properties.version.#text, properties.version, version.#text, version ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' } ] }
-            kDesc: { paths: [ description.#text, description, properties.description.#text, properties.description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 800 } ] }
-            kAuth: { paths: [ authors.#text, authors, properties.authors.#text, properties.authors ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
-            kp1: { paths: [ published.#text, published ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-            kp2: { paths: [ lastupdated.#text, lastupdated ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-            kp3: { paths: [ properties.published.#text, properties.published ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-            kp4: { paths: [ properties.lastupdated.#text, properties.lastupdated ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
+            kId1:
+              paths:
+                - id.#text
+                - id
+              pathTypes:
+                - string
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: prefix
+                    value: http
+                    not: true
+                - op: plainField
+                  maxChars: 140
+            kId2:
+              paths:
+                - properties.id.#text
+                - properties.id
+              pathTypes:
+                - string
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: prefix
+                    value: http
+                    not: true
+                - op: plainField
+                  maxChars: 140
+            kId:
+              coalesceVars:
+                - kId1
+                - kId2
+            kTitle:
+              paths:
+                - title.#text
+                - title
+                - properties.title.#text
+                - properties.title
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 200
+            kHasName:
+              coalesceVars:
+                - kTitle
+                - kId
+            kVer:
+              paths:
+                - properties.version.#text
+                - properties.version
+                - version.#text
+                - version
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 64
+                - op: regex
+                  pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+            kDesc:
+              paths:
+                - description.#text
+                - description
+                - properties.description.#text
+                - properties.description
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 800
+            kAuth:
+              paths:
+                - authors.#text
+                - authors
+                - properties.authors.#text
+                - properties.authors
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 160
+            kp1:
+              paths:
+                - published.#text
+                - published
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 64
+            kp2:
+              paths:
+                - lastupdated.#text
+                - lastupdated
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 64
+            kp3:
+              paths:
+                - properties.published.#text
+                - properties.published
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 64
+            kp4:
+              paths:
+                - properties.lastupdated.#text
+                - properties.lastupdated
+              pathTypes:
+                - string
+              steps:
+                - op: plainField
+                  maxChars: 64
           limit: 1
-        leadId: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 0 } ] }
-        leadTitle: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 1 } ] }
-        pkgName: { coalesceVars: [ leadTitle, leadId ] }
-        leadVer: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 2 } ] }
-        leadDesc: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 3 } ] }
-        leadDescMd: { coalesceVars: [ leadDesc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
-        metaDesc: { coalesceVars: [ leadDesc ], steps: [ { op: truncate, maxChars: 300 } ] }
-        leadAuthors: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 4 } ] }
-        p1Raw: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 5 } ] }
-        p1Iso: { coalesceVars: [ p1Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        p1Day: { coalesceVars: [ p1Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p1IsoOK: { template: "{p1Iso}", whenVars: [ p1Iso, p1Day ] }
-        p1Rfc: { coalesceVars: [ p1Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p1OK: { coalesceVars: [ p1IsoOK, p1Rfc ] }
-        p2Raw: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 6 } ] }
-        p2Iso: { coalesceVars: [ p2Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        p2Day: { coalesceVars: [ p2Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p2IsoOK: { template: "{p2Iso}", whenVars: [ p2Iso, p2Day ] }
-        p2Rfc: { coalesceVars: [ p2Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p2OK: { coalesceVars: [ p2IsoOK, p2Rfc ] }
-        p3Raw: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 7 } ] }
-        p3Iso: { coalesceVars: [ p3Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        p3Day: { coalesceVars: [ p3Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p3IsoOK: { template: "{p3Iso}", whenVars: [ p3Iso, p3Day ] }
-        p3Rfc: { coalesceVars: [ p3Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p3OK: { coalesceVars: [ p3IsoOK, p3Rfc ] }
-        p4Raw: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 8 } ] }
-        p4Iso: { coalesceVars: [ p4Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-        p4Day: { coalesceVars: [ p4Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p4IsoOK: { template: "{p4Iso}", whenVars: [ p4Iso, p4Day ] }
-        p4Rfc: { coalesceVars: [ p4Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-        p4OK: { coalesceVars: [ p4IsoOK, p4Rfc ] }
-        leadPub: { coalesceVars: [ p1OK, p2OK, p3OK, p4OK ] }
+        leadId:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 0
+        leadTitle:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 1
+        pkgName:
+          coalesceVars:
+            - leadTitle
+            - leadId
+        leadVer:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 2
+        leadDesc:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 3
+        leadDescMd:
+          coalesceVars:
+            - leadDesc
+          steps:
+            - op: replaceLiteral
+              from: "&gt;"
+              to: ">"
+          markdownFormatted: true
+        metaDesc:
+          coalesceVars:
+            - leadDesc
+          steps:
+            - op: truncate
+              maxChars: 300
+        leadAuthors:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 4
+        p1Raw:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 5
+        p1Iso:
+          coalesceVars:
+            - p1Raw
+          steps:
+            - op: regex
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+        p1Day:
+          coalesceVars:
+            - p1Iso
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^(.{10})
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p1IsoOK:
+          template: "{p1Iso}"
+          whenVars:
+            - p1Iso
+            - p1Day
+        p1Rfc:
+          coalesceVars:
+            - p1Raw
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                not: true
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p1OK:
+          coalesceVars:
+            - p1IsoOK
+            - p1Rfc
+        p2Raw:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 6
+        p2Iso:
+          coalesceVars:
+            - p2Raw
+          steps:
+            - op: regex
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+        p2Day:
+          coalesceVars:
+            - p2Iso
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^(.{10})
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p2IsoOK:
+          template: "{p2Iso}"
+          whenVars:
+            - p2Iso
+            - p2Day
+        p2Rfc:
+          coalesceVars:
+            - p2Raw
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                not: true
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p2OK:
+          coalesceVars:
+            - p2IsoOK
+            - p2Rfc
+        p3Raw:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 7
+        p3Iso:
+          coalesceVars:
+            - p3Raw
+          steps:
+            - op: regex
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+        p3Day:
+          coalesceVars:
+            - p3Iso
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^(.{10})
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p3IsoOK:
+          template: "{p3Iso}"
+          whenVars:
+            - p3Iso
+            - p3Day
+        p3Rfc:
+          coalesceVars:
+            - p3Raw
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                not: true
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p3OK:
+          coalesceVars:
+            - p3IsoOK
+            - p3Rfc
+        p4Raw:
+          coalesceVars:
+            - leadRow
+          steps:
+            - op: split
+              sep: "\t"
+              index: 8
+        p4Iso:
+          coalesceVars:
+            - p4Raw
+          steps:
+            - op: regex
+              pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+        p4Day:
+          coalesceVars:
+            - p4Iso
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: ^(.{10})
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p4IsoOK:
+          template: "{p4Iso}"
+          whenVars:
+            - p4Iso
+            - p4Day
+        p4Rfc:
+          coalesceVars:
+            - p4Raw
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                not: true
+            - op: formatDate
+              date:
+                output: isoPassThrough
+        p4OK:
+          coalesceVars:
+            - p4IsoOK
+            - p4Rfc
+        leadPub:
+          coalesceVars:
+            - p1OK
+            - p2OK
+            - p3OK
+            - p4OK
         titleText:
           literal: "-"
-          steps: [ { op: joinNonEmpty, values: [ "{pkgName}", "{leadVer}", "(Chocolatey)" ] } ]
-        instMd: { template: "`choco install {leadId}`", whenVars: [ leadId ], markdownFormatted: true }
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "{pkgName}"
+                - "{leadVer}"
+                - (Chocolatey)
+        instMd:
+          template: "`choco install {leadId}`"
+          whenVars:
+            - leadId
+          markdownFormatted: true
       emit:
         titleTemplate: "{titleText}"
         descriptionVar: metaDesc
         authorVar: leadAuthors
         publishedTimeVar: leadPub
         bullets:
-          - { label: Install, template: "{instMd}", whenVar: instMd }
+          - label: Install
+            template: "{instMd}"
+            whenVar: instMd
         sections:
-          - { textVar: leadDescMd }
+          - textVar: leadDescMd
           - arrayPath: kept
             limit: 25
             limitAfterRequire: true
             requireItemVar: eName
             failIfEmptyRows: true
-            collectLinkVars: [ projLink ]
+            collectLinkVars:
+              - projLink
             itemVars:
               eIdTop:
-                paths: [ id.#text, id ]
-                pathTypes: [ string ]
-                steps: [ { op: trim }, { op: when, when: { op: prefix, value: http, not: true } }, { op: plainField, maxChars: 140 } ]
+                paths:
+                  - id.#text
+                  - id
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: when
+                    when:
+                      op: prefix
+                      value: http
+                      not: true
+                  - op: plainField
+                    maxChars: 140
               eIdProp:
-                paths: [ properties.id.#text, properties.id ]
-                pathTypes: [ string ]
-                steps: [ { op: trim }, { op: when, when: { op: prefix, value: http, not: true } }, { op: plainField, maxChars: 140 } ]
-              eId: { coalesceVars: [ eIdTop, eIdProp ] }
-              eTitleTop: { paths: [ title.#text, title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
-              eTitleProp: { paths: [ properties.title.#text, properties.title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
-              eTitle: { coalesceVars: [ eTitleTop, eTitleProp ] }
-              eName: { coalesceVars: [ eId, eTitle ] }
-              eNameCell: { coalesceVars: [ eName ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                paths:
+                  - properties.id.#text
+                  - properties.id
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: when
+                    when:
+                      op: prefix
+                      value: http
+                      not: true
+                  - op: plainField
+                    maxChars: 140
+              eId:
+                coalesceVars:
+                  - eIdTop
+                  - eIdProp
+              eTitleTop:
+                paths:
+                  - title.#text
+                  - title
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              eTitleProp:
+                paths:
+                  - properties.title.#text
+                  - properties.title
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              eTitle:
+                coalesceVars:
+                  - eTitleTop
+                  - eTitleProp
+              eName:
+                coalesceVars:
+                  - eId
+                  - eTitle
+              eNameCell:
+                coalesceVars:
+                  - eName
+                steps:
+                  - op: replaceLiteral
+                    from: "&gt;"
+                    to: ">"
+                markdownFormatted: true
               eVer:
-                paths: [ properties.version.#text, properties.version, version.#text, version ]
-                pathTypes: [ string ]
-                steps: [ { op: plainField, maxChars: 64 }, { op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' } ]
-              eVerCell: { coalesceVars: [ eVer ], default: "-", markdownFormatted: true }
-              ep1Raw: { paths: [ published.#text, published ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-              ep1Iso: { coalesceVars: [ ep1Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-              ep1Day: { coalesceVars: [ ep1Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep1IsoOK: { template: "{ep1Iso}", whenVars: [ ep1Iso, ep1Day ] }
-              ep1Rfc: { coalesceVars: [ ep1Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep1: { coalesceVars: [ ep1IsoOK, ep1Rfc ] }
-              ep2Raw: { paths: [ lastupdated.#text, lastupdated ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-              ep2Iso: { coalesceVars: [ ep2Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-              ep2Day: { coalesceVars: [ ep2Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep2IsoOK: { template: "{ep2Iso}", whenVars: [ ep2Iso, ep2Day ] }
-              ep2Rfc: { coalesceVars: [ ep2Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep2: { coalesceVars: [ ep2IsoOK, ep2Rfc ] }
-              ep3Raw: { paths: [ properties.published.#text, properties.published ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-              ep3Iso: { coalesceVars: [ ep3Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-              ep3Day: { coalesceVars: [ ep3Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep3IsoOK: { template: "{ep3Iso}", whenVars: [ ep3Iso, ep3Day ] }
-              ep3Rfc: { coalesceVars: [ ep3Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep3: { coalesceVars: [ ep3IsoOK, ep3Rfc ] }
-              ep4Raw: { paths: [ properties.lastupdated.#text, properties.lastupdated ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
-              ep4Iso: { coalesceVars: [ ep4Raw ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
-              ep4Day: { coalesceVars: [ ep4Iso ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep4IsoOK: { template: "{ep4Iso}", whenVars: [ ep4Iso, ep4Day ] }
-              ep4Rfc: { coalesceVars: [ ep4Raw ], steps: [ { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }, { op: formatDate, date: { output: isoPassThrough } } ] }
-              ep4: { coalesceVars: [ ep4IsoOK, ep4Rfc ] }
-              ePub: { coalesceVars: [ ep1, ep2, ep3, ep4 ] }
-              ePubCell: { coalesceVars: [ ePub ], default: "-", markdownFormatted: true }
+                paths:
+                  - properties.version.#text
+                  - properties.version
+                  - version.#text
+                  - version
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 64
+                  - op: regex
+                    pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
+              eVerCell:
+                coalesceVars:
+                  - eVer
+                default: "-"
+                markdownFormatted: true
+              ep1Raw:
+                paths:
+                  - published.#text
+                  - published
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              ep1Iso:
+                coalesceVars:
+                  - ep1Raw
+                steps:
+                  - op: regex
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              ep1Day:
+                coalesceVars:
+                  - ep1Iso
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(.{10})
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep1IsoOK:
+                template: "{ep1Iso}"
+                whenVars:
+                  - ep1Iso
+                  - ep1Day
+              ep1Rfc:
+                coalesceVars:
+                  - ep1Raw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                      not: true
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep1:
+                coalesceVars:
+                  - ep1IsoOK
+                  - ep1Rfc
+              ep2Raw:
+                paths:
+                  - lastupdated.#text
+                  - lastupdated
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              ep2Iso:
+                coalesceVars:
+                  - ep2Raw
+                steps:
+                  - op: regex
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              ep2Day:
+                coalesceVars:
+                  - ep2Iso
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(.{10})
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep2IsoOK:
+                template: "{ep2Iso}"
+                whenVars:
+                  - ep2Iso
+                  - ep2Day
+              ep2Rfc:
+                coalesceVars:
+                  - ep2Raw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                      not: true
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep2:
+                coalesceVars:
+                  - ep2IsoOK
+                  - ep2Rfc
+              ep3Raw:
+                paths:
+                  - properties.published.#text
+                  - properties.published
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              ep3Iso:
+                coalesceVars:
+                  - ep3Raw
+                steps:
+                  - op: regex
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              ep3Day:
+                coalesceVars:
+                  - ep3Iso
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(.{10})
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep3IsoOK:
+                template: "{ep3Iso}"
+                whenVars:
+                  - ep3Iso
+                  - ep3Day
+              ep3Rfc:
+                coalesceVars:
+                  - ep3Raw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                      not: true
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep3:
+                coalesceVars:
+                  - ep3IsoOK
+                  - ep3Rfc
+              ep4Raw:
+                paths:
+                  - properties.lastupdated.#text
+                  - properties.lastupdated
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              ep4Iso:
+                coalesceVars:
+                  - ep4Raw
+                steps:
+                  - op: regex
+                    pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              ep4Day:
+                coalesceVars:
+                  - ep4Iso
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(.{10})
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep4IsoOK:
+                template: "{ep4Iso}"
+                whenVars:
+                  - ep4Iso
+                  - ep4Day
+              ep4Rfc:
+                coalesceVars:
+                  - ep4Raw
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                      not: true
+                  - op: formatDate
+                    date:
+                      output: isoPassThrough
+              ep4:
+                coalesceVars:
+                  - ep4IsoOK
+                  - ep4Rfc
+              ePub:
+                coalesceVars:
+                  - ep1
+                  - ep2
+                  - ep3
+                  - ep4
+              ePubCell:
+                coalesceVars:
+                  - ePub
+                default: "-"
+                markdownFormatted: true
               proj1:
-                paths: [ projecturl.#text, projecturl ]
-                pathTypes: [ string ]
-                steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+                paths:
+                  - projecturl.#text
+                  - projecturl
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                  - op: resolveUrl
               proj2:
-                paths: [ properties.projecturl.#text, properties.projecturl ]
-                pathTypes: [ string ]
-                steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
-              projUrl: { coalesceVars: [ proj1, proj2 ] }
+                paths:
+                  - properties.projecturl.#text
+                  - properties.projecturl
+                pathTypes:
+                  - string
+                steps:
+                  - op: trim
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                  - op: resolveUrl
+              projUrl:
+                coalesceVars:
+                  - proj1
+                  - proj2
               projLink:
-                coalesceVars: [ projUrl ]
-                steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+                coalesceVars:
+                  - projUrl
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^(https://[^/?#]+)$
+                    to: ${1}/
             keepEmptyRecordFields: true
             recordFields:
               source: os-package-pack
@@ -1350,14 +3867,19 @@ routes:
               publishedAt: "{ePub}"
               url: "{projUrl}"
             recordTypes:
-              publishedAt: { omitEmpty: true }
-              url: { omitEmpty: true }
+              publishedAt:
+                omitEmpty: true
+              url:
+                omitEmpty: true
             columns:
-              - { header: Package, template: "{eNameCell}" }
-              - { header: Version, template: "{eVerCell}" }
-              - { header: Published, template: "{ePubCell}" }
-        pagination: { totalFromCollection: true }
-
+              - header: Package
+                template: "{eNameCell}"
+              - header: Version
+                template: "{eVerCell}"
+              - header: Published
+                template: "{ePubCell}"
+        pagination:
+          totalFromCollection: true
 htmlRoutes:
   - id: os-package-pack
     match:
@@ -1383,8 +3905,7 @@ htmlRoutes:
           minLen: 1
           maxLen: 80
     uses: legacy/snapcraft_html
-    justification: "Normalizes Snapcraft Install-on-Linux headings and collects full-page publisher/store hyperlinks."
-
+    justification: Normalizes Snapcraft Install-on-Linux headings and collects full-page publisher/store hyperlinks.
   - id: os-package-pack
     match:
       hosts:
@@ -1392,4 +3913,4 @@ htmlRoutes:
       pathPrefix: /packages/
       exactSegments: false
     uses: legacy/chocolatey_html
-    justification: "Parses Chocolatey multi-span package/version h1 headings and collects full-page package hyperlinks."
+    justification: Parses Chocolatey multi-span package/version h1 headings and collects full-page package hyperlinks.

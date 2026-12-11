@@ -10,19 +10,26 @@ domains:
   - api.sam.gov
 auth_mode: key
 exampleUrls:
-  - "https://sam.gov/contracting"
-  - "https://sam.gov/help"
-  - "https://api.sam.gov/opportunities/v2/search?limit=1"
-
+  - https://sam.gov/contracting
+  - https://sam.gov/help
+  - https://api.sam.gov/opportunities/v2/search?limit=1
 dsl: 2
 dslV2:
+  defaults:
+    vars:
+      totalRecords:
+        paths:
+          - totalRecords
+    guard:
+      rejectJsonError: true
+    emit:
+      bullets:
+        - label: Returned
+          template: "{_returned} of {_total}"
   variants:
-    # Opportunities v2 search: opportunitiesData[] (an empty array is rejected, never falls through).
     - when:
         isArray: opportunitiesData
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         collections:
@@ -30,51 +37,167 @@ dslV2:
             arrayPath: opportunitiesData
             filter:
               any:
-                - { field: noticeId, op: truthy }
-                - { field: title, op: truthy }
-            # Legacy keeps the first 25 notices with an id or title.
+                - field: noticeId
+                  op: truthy
+                - field: title
+                  op: truthy
             limit: 25
         vars:
-          # Legacy total: max(len(opportunitiesData), totalRecords).
-          totalRecords: { paths: [ totalRecords ] }
-          rawTotal: { lenOf: opportunitiesData, steps: [ { op: math, fn: max, args: [ ".", "{totalRecords}" ] } ] }
-          oneTitle: { paths: [ kept.0.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-          oneTitleFull: { template: "{oneTitle} — SAM.gov", whenVars: [ oneTitle ] }
-          # A single kept notice titles the document after itself; otherwise the generic listing title.
-          docTitle:
-            paths: [ kept ]
+          rawTotal:
+            lenOf: opportunitiesData
             steps:
-              - { op: count }
-              - { op: when, when: { op: equals, value: "1" }, then: "{oneTitleFull}", else: "" }
-              - { op: coalesce, values: [ "SAM.gov Contract Opportunities" ] }
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{totalRecords}"
+          oneTitle:
+            paths:
+              - kept.0.title
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 240
+          oneTitleFull:
+            template: "{oneTitle} — SAM.gov"
+            whenVars:
+              - oneTitle
+          docTitle:
+            paths:
+              - kept
+            steps:
+              - op: count
+              - op: when
+                when:
+                  op: equals
+                  value: "1"
+                then: "{oneTitleFull}"
+                else: ""
+              - op: coalesce
+                values:
+                  - SAM.gov Contract Opportunities
         emit:
           titleTemplate: "{docTitle}"
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total}"
           sections:
             - heading: Opportunities
               arrayPath: kept
               requireItemVar: hasKey
               failIfEmptyRows: true
               itemVars:
-                nid: { paths: [ noticeId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                ttl: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                hasKey: { coalesceVars: [ nid, ttl ] }
-                sol: { paths: [ solicitationNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                solOrId: { coalesceVars: [ sol, nid ], markdownFormatted: true }
-                agencyA: { paths: [ fullParentPathName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                agencyB: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                agency: { coalesceVars: [ agencyA, agencyB ], markdownFormatted: true }
-                posted: { paths: [ postedDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-                deadline: { paths: [ responseDeadLine ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-                oppType: { paths: [ type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                naics: { paths: [ naicsCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-                uiA: { paths: [ uiLink ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: "^/", to: "https://sam.gov/" }, { op: resolveUrl } ] }
-                nidPath: { paths: [ noticeId ], steps: [ { op: stripTags }, { op: trim }, { op: urlEncode, mode: path } ], sliceMax: 120 }
-                uiB: { template: "https://sam.gov/opp/{nidPath}/view", whenVars: [ nidPath ] }
-                url: { coalesceVars: [ uiA, uiB ] }
-              collectLinkVars: [ url ]
+                nid:
+                  paths:
+                    - noticeId
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                ttl:
+                  paths:
+                    - title
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 240
+                hasKey:
+                  coalesceVars:
+                    - nid
+                    - ttl
+                sol:
+                  paths:
+                    - solicitationNumber
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 120
+                solOrId:
+                  coalesceVars:
+                    - sol
+                    - nid
+                  markdownFormatted: true
+                agencyA:
+                  paths:
+                    - fullParentPathName
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 200
+                agencyB:
+                  paths:
+                    - department
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 160
+                agency:
+                  coalesceVars:
+                    - agencyA
+                    - agencyB
+                  markdownFormatted: true
+                posted:
+                  paths:
+                    - postedDate
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                  sliceMax: 64
+                  markdownFormatted: true
+                deadline:
+                  paths:
+                    - responseDeadLine
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                  sliceMax: 64
+                  markdownFormatted: true
+                oppType:
+                  paths:
+                    - type
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 80
+                naics:
+                  paths:
+                    - naicsCode
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 24
+                uiA:
+                  paths:
+                    - uiLink
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: ^/
+                      to: https://sam.gov/
+                    - op: resolveUrl
+                nidPath:
+                  paths:
+                    - noticeId
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                    - op: urlEncode
+                      mode: path
+                  sliceMax: 120
+                uiB:
+                  template: https://sam.gov/opp/{nidPath}/view
+                  whenVars:
+                    - nidPath
+                url:
+                  coalesceVars:
+                    - uiA
+                    - uiB
+              collectLinkVars:
+                - url
               columns:
                 - header: Solicitation / ID
                   template: "{solOrId}"
@@ -87,7 +210,7 @@ dslV2:
                 - header: Deadline
                   template: "{deadline}"
               recordFields:
-                source: "sam-gov"
+                source: sam-gov
                 noticeId: "{nid}"
                 title: "{ttl}"
                 solicitationNumber: "{sol}"
@@ -100,46 +223,93 @@ dslV2:
           pagination:
             totalVar: rawTotal
             cursorMode: offset
-    # Entity Information v3: entityData[] (fields under entityRegistration, or flat).
     - when:
         isArray: entityData
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         collections:
-          # Legacy keeps the first 25 entities with a UEI or legal name.
           keptEnts:
             arrayPath: entityData
             filter:
               any:
-                - { field: entityRegistration.ueiSAM, op: truthy }
-                - { field: entityRegistration.legalBusinessName, op: truthy }
-                - { field: ueiSAM, op: truthy }
-                - { field: legalBusinessName, op: truthy }
+                - field: entityRegistration.ueiSAM
+                  op: truthy
+                - field: entityRegistration.legalBusinessName
+                  op: truthy
+                - field: ueiSAM
+                  op: truthy
+                - field: legalBusinessName
+                  op: truthy
             limit: 25
         vars:
-          # Legacy total: max(len(entityData), totalRecords).
-          totalRecords: { paths: [ totalRecords ] }
-          rawTotal: { lenOf: entityData, steps: [ { op: math, fn: max, args: [ ".", "{totalRecords}" ] } ] }
+          rawTotal:
+            lenOf: entityData
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{totalRecords}"
         emit:
-          titleTemplate: "SAM.gov Entity Registrations"
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total}"
+          titleTemplate: SAM.gov Entity Registrations
           sections:
             - heading: Entities
               arrayPath: keptEnts
               requireItemVar: hasKey
               failIfEmptyRows: true
               itemVars:
-                uei: { paths: [ entityRegistration.ueiSAM, ueiSAM ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
-                legal: { paths: [ entityRegistration.legalBusinessName, legalBusinessName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                hasKey: { coalesceVars: [ uei, legal ] }
-                cage: { paths: [ entityRegistration.cageCode, cageCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
-                status: { paths: [ entityRegistration.registrationStatus, registrationStatus ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-                expires: { paths: [ entityRegistration.registrationExpirationDate, registrationExpirationDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
+                uei:
+                  paths:
+                    - entityRegistration.ueiSAM
+                    - ueiSAM
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 32
+                  markdownFormatted: true
+                legal:
+                  paths:
+                    - entityRegistration.legalBusinessName
+                    - legalBusinessName
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 240
+                hasKey:
+                  coalesceVars:
+                    - uei
+                    - legal
+                cage:
+                  paths:
+                    - entityRegistration.cageCode
+                    - cageCode
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 16
+                  markdownFormatted: true
+                status:
+                  paths:
+                    - entityRegistration.registrationStatus
+                    - registrationStatus
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 64
+                  markdownFormatted: true
+                expires:
+                  paths:
+                    - entityRegistration.registrationExpirationDate
+                    - registrationExpirationDate
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                  sliceMax: 64
+                  markdownFormatted: true
               columns:
                 - header: UEI
                   template: "{uei}"
@@ -152,7 +322,7 @@ dslV2:
                 - header: Expires
                   template: "{expires}"
               recordFields:
-                source: "sam-gov"
+                source: sam-gov
                 ueiSAM: "{uei}"
                 legalBusinessName: "{legal}"
                 cageCode: "{cage}"
@@ -160,21 +330,51 @@ dslV2:
                 expirationDate: "{expires}"
           pagination:
             totalVar: rawTotal
-    # Canonical { id, title, summary, updatedAt } summary payloads.
     - when:
         hasPath: id
       extract:
         guard:
-          rejectJsonError: true
-          requireVars: [ recId, recTitle ]
+          requireVars:
+            - recId
+            - recTitle
         source:
           kind: json
         vars:
-          recId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-          recTitle: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-          summaryShort: { template: "{summary}", sliceMax: 280, trim: true }
-          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+          recId:
+            paths:
+              - id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          recTitle:
+            paths:
+              - title
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 256
+          summary:
+            paths:
+              - summary
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 1000
+          summaryShort:
+            template: "{summary}"
+            sliceMax: 280
+            trim: true
+          updatedAt:
+            paths:
+              - updatedAt
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
         emit:
           titleTemplate: "{recTitle}"
           descriptionVar: summaryShort
@@ -185,9 +385,10 @@ dslV2:
             - label: Updated
               template: "{updatedAt}"
           bodyVar: summary
-          linkTemplates: [ "{requestUrl}" ]
+          linkTemplates:
+            - "{requestUrl}"
           recordFields:
-            source: "sam-gov"
+            source: sam-gov
             id: "{recId}"
             title: "{recTitle}"
             summary: "{summary}"
@@ -195,7 +396,6 @@ dslV2:
             url: "{requestUrl}"
           pagination:
             defaultTotal: 1
-
 routes:
   - match:
       hosts:
@@ -210,19 +410,23 @@ routes:
           maxLen: 120
         - view
     twin:
-      fetchUrl: "https://api.sam.gov/opportunities/v2/search?noticeid={noticeId}"
+      fetchUrl: https://api.sam.gov/opportunities/v2/search?noticeid={noticeId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
     dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+        emit:
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
       variants:
-        # Opportunities v2 search: opportunitiesData[] (an empty array is rejected, never falls through).
         - when:
             isArray: opportunitiesData
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             collections:
@@ -230,23 +434,38 @@ routes:
                 arrayPath: opportunitiesData
                 filter:
                   any:
-                    - { field: noticeId, op: truthy }
-                    - { field: title, op: truthy }
+                    - field: noticeId
+                      op: truthy
+                    - field: title
+                      op: truthy
             vars:
-              oneTitle: { paths: [ kept.0.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-              oneTitleFull: { template: "{oneTitle} — SAM.gov", whenVars: [ oneTitle ] }
-              # A single kept notice titles the document after itself; otherwise the generic listing title.
-              docTitle:
-                paths: [ kept ]
+              oneTitle:
+                paths:
+                  - kept.0.title
                 steps:
-                  - { op: count }
-                  - { op: when, when: { op: equals, value: "1" }, then: "{oneTitleFull}", else: "" }
-                  - { op: coalesce, values: [ "SAM.gov Contract Opportunities" ] }
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 240
+              oneTitleFull:
+                template: "{oneTitle} — SAM.gov"
+                whenVars:
+                  - oneTitle
+              docTitle:
+                paths:
+                  - kept
+                steps:
+                  - op: count
+                  - op: when
+                    when:
+                      op: equals
+                      value: "1"
+                    then: "{oneTitleFull}"
+                    else: ""
+                  - op: coalesce
+                    values:
+                      - SAM.gov Contract Opportunities
             emit:
               titleTemplate: "{docTitle}"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
               sections:
                 - heading: Opportunities
                   arrayPath: opportunitiesData
@@ -254,22 +473,100 @@ routes:
                   requireItemVar: hasKey
                   failIfEmptyRows: true
                   itemVars:
-                    nid: { paths: [ noticeId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    ttl: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    hasKey: { coalesceVars: [ nid, ttl ] }
-                    sol: { paths: [ solicitationNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    solOrId: { coalesceVars: [ sol, nid ], markdownFormatted: true }
-                    agencyA: { paths: [ fullParentPathName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-                    agencyB: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
-                    agency: { coalesceVars: [ agencyA, agencyB ], markdownFormatted: true }
-                    posted: { paths: [ postedDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-                    deadline: { paths: [ responseDeadLine ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-                    oppType: { paths: [ type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    naics: { paths: [ naicsCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-                    uiA: { paths: [ uiLink ], steps: [ { op: resolveUrl } ] }
-                    uiB: { template: "https://sam.gov/opp/{nid}/view", whenVars: [ nid ] }
-                    url: { coalesceVars: [ uiA, uiB ] }
-                  collectLinkVars: [ url ]
+                    nid:
+                      paths:
+                        - noticeId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    ttl:
+                      paths:
+                        - title
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 240
+                    hasKey:
+                      coalesceVars:
+                        - nid
+                        - ttl
+                    sol:
+                      paths:
+                        - solicitationNumber
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 120
+                    solOrId:
+                      coalesceVars:
+                        - sol
+                        - nid
+                      markdownFormatted: true
+                    agencyA:
+                      paths:
+                        - fullParentPathName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 200
+                    agencyB:
+                      paths:
+                        - department
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 160
+                    agency:
+                      coalesceVars:
+                        - agencyA
+                        - agencyB
+                      markdownFormatted: true
+                    posted:
+                      paths:
+                        - postedDate
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                      markdownFormatted: true
+                    deadline:
+                      paths:
+                        - responseDeadLine
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                      markdownFormatted: true
+                    oppType:
+                      paths:
+                        - type
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 80
+                    naics:
+                      paths:
+                        - naicsCode
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 24
+                    uiA:
+                      paths:
+                        - uiLink
+                      steps:
+                        - op: resolveUrl
+                    uiB:
+                      template: https://sam.gov/opp/{nid}/view
+                      whenVars:
+                        - nid
+                    url:
+                      coalesceVars:
+                        - uiA
+                        - uiB
+                  collectLinkVars:
+                    - url
                   columns:
                     - header: Solicitation / ID
                       template: "{solOrId}"
@@ -282,7 +579,7 @@ routes:
                     - header: Deadline
                       template: "{deadline}"
                   recordFields:
-                    source: "sam-gov"
+                    source: sam-gov
                     noticeId: "{nid}"
                     title: "{ttl}"
                     solicitationNumber: "{sol}"
@@ -296,19 +593,13 @@ routes:
                 totalPath: totalRecords
                 totalFromCollection: true
                 cursorMode: offset
-        # Entity Information v3: entityData[] (fields under entityRegistration, or flat).
         - when:
             isArray: entityData
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "SAM.gov Entity Registrations"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
+              titleTemplate: SAM.gov Entity Registrations
               sections:
                 - heading: Entities
                   arrayPath: entityData
@@ -316,12 +607,54 @@ routes:
                   requireItemVar: hasKey
                   failIfEmptyRows: true
                   itemVars:
-                    uei: { paths: [ entityRegistration.ueiSAM, ueiSAM ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
-                    legal: { paths: [ entityRegistration.legalBusinessName, legalBusinessName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    hasKey: { coalesceVars: [ uei, legal ] }
-                    cage: { paths: [ entityRegistration.cageCode, cageCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
-                    status: { paths: [ entityRegistration.registrationStatus, registrationStatus ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-                    expires: { paths: [ entityRegistration.registrationExpirationDate, registrationExpirationDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    uei:
+                      paths:
+                        - entityRegistration.ueiSAM
+                        - ueiSAM
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 32
+                      markdownFormatted: true
+                    legal:
+                      paths:
+                        - entityRegistration.legalBusinessName
+                        - legalBusinessName
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 240
+                    hasKey:
+                      coalesceVars:
+                        - uei
+                        - legal
+                    cage:
+                      paths:
+                        - entityRegistration.cageCode
+                        - cageCode
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 16
+                      markdownFormatted: true
+                    status:
+                      paths:
+                        - entityRegistration.registrationStatus
+                        - registrationStatus
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                      markdownFormatted: true
+                    expires:
+                      paths:
+                        - entityRegistration.registrationExpirationDate
+                        - registrationExpirationDate
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                      sliceMax: 64
+                      markdownFormatted: true
                   columns:
                     - header: UEI
                       template: "{uei}"
@@ -334,7 +667,7 @@ routes:
                     - header: Expires
                       template: "{expires}"
                   recordFields:
-                    source: "sam-gov"
+                    source: sam-gov
                     ueiSAM: "{uei}"
                     legalBusinessName: "{legal}"
                     cageCode: "{cage}"
@@ -343,21 +676,48 @@ routes:
               pagination:
                 totalPath: totalRecords
                 totalFromCollection: true
-        # Canonical { id, title, summary, updatedAt } summary payloads.
         - when:
             hasPath: id
           extract:
             guard:
-              rejectJsonError: true
-              requireVars: [ recId, recTitle ]
+              requireVars:
+                - recId
+                - recTitle
             source:
               kind: json
             vars:
-              recId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              recTitle: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryShort: { template: "{summary}", sliceMax: 280, trim: true }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              recId:
+                paths:
+                  - id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 120
+              recTitle:
+                paths:
+                  - title
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 256
+              summary:
+                paths:
+                  - summary
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 1000
+              summaryShort:
+                template: "{summary}"
+                sliceMax: 280
+                trim: true
+              updatedAt:
+                paths:
+                  - updatedAt
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 64
             emit:
               titleTemplate: "{recTitle}"
               descriptionVar: summaryShort
@@ -368,9 +728,10 @@ routes:
                 - label: Updated
                   template: "{updatedAt}"
               bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
+              linkTemplates:
+                - "{requestUrl}"
               recordFields:
-                source: "sam-gov"
+                source: sam-gov
                 id: "{recId}"
                 title: "{recTitle}"
                 summary: "{summary}"
@@ -378,7 +739,6 @@ routes:
                 url: "{requestUrl}"
               pagination:
                 defaultTotal: 1
-
   - match:
       hosts:
         - api.sam.gov
@@ -389,7 +749,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.sam.gov
@@ -400,7 +759,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.sam.gov
@@ -411,7 +769,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.sam.gov
@@ -422,7 +779,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: sam-gov
     match:
@@ -431,47 +787,135 @@ htmlRoutes:
         - www.sam.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/sam_gov_html (the shared money / gov portal fallback): h1 > og:title > <title> (a negative or
-    # error-separator title rejects), up to 20 sorted <dl> facts, og:description > description and up to
-    # 8 paragraphs of 20+ characters; one record and link for the page.
     dslV2:
       defaults:
-        source:
-          kind: html
-          html:
-            dlKv: { dl: { css: dl } }
-            selectAll: { paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
         collections:
-          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, limit: 8 }
-          facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 20 }
+          paraRows:
+            arrayPath: paras
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            limit: 8
+          facts:
+            objectEntries:
+              paths:
+                - dl
+              valueField: value
+            limit: 20
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 240 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
-          docTitle: { cssText: [ "title" ], sliceMax: 240 }
-          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block or
-          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          h1:
+            cssText:
+              - h1
+            sliceMax: 240
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 240
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 240
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
           titleChk:
-            template: "{title}\n{docTitle}"
+            template: |-
+              {title}
+              {docTitle}
             steps:
-              - { op: rejectNegativeTitle }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 800 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          content: { coalesceVars: [ factCount, paraCount, desc ] }
-          one: { literal: "1" }
+              - op: rejectNegativeTitle
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 800
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          factCount:
+            paths:
+              - facts
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          content:
+            coalesceVars:
+              - factCount
+              - paraCount
+              - desc
+          one:
+            literal: "1"
+        source:
+          html:
+            dlKv:
+              dl:
+                css: dl
+            selectAll:
+              paras:
+                css: main p, article p, section p, p
+                maxItems: 20
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+          kind: html
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           sections:
-            - { arrayPath: facts, itemVars: { v: { paths: [ value ], sliceMax: 300 } }, itemTemplate: "**{key}**: {v}" }
-            - { textVar: desc }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 800 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: sam-gov, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: facts
+              itemVars:
+                v:
+                  paths:
+                    - value
+                  sliceMax: 300
+              itemTemplate: "**{key}**: {v}"
+            - textVar: desc
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 800
+              itemBlockTemplate: "{para}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: sam-gov
+            title: "{title}"
+            url: "{requestUrl}"
       variants:
-        - { when: { urlContains: "/error.aspx" }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+        - when:
+            urlContains: /error.aspx
           extract:
-            guard: { rejectNegativeShell: true, rejectWafProbe: true, requireVars: [ title, titleChk, content ] }
+            guard:
+              never: true
+            emit: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              requireVars:
+                - title
+                - titleChk
+                - content
+            emit: {}

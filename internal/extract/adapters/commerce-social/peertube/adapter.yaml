@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: PeerTube (#249)
 id: peertube
-name: "PeerTube Federated Video Platform (Universal Engine)"
+name: PeerTube Federated Video Platform (Universal Engine)
 category: commerce-social
-description: "Upgrades PeerTube video permalinks (/w/{videoId} and /videos/watch/{videoId}) and /api/v1/videos/* endpoints via JSON API with VideoObject HTML fallback."
+description: Upgrades PeerTube video permalinks (/w/{videoId} and /videos/watch/{videoId}) and /api/v1/videos/* endpoints via JSON API with VideoObject HTML fallback.
 domains:
   - video.blender.org
   - tilvids.com
@@ -11,47 +11,139 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6"
-  - "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6"
-  - "https://tilvids.com/api/v1/videos/6PsLUGoGiV9isoaHmht6Eu"
+  - https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6
+  - https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6
+  - https://tilvids.com/api/v1/videos/6PsLUGoGiV9isoaHmht6Eu
 dsl: 2
 dslV2:
-  guard: { rejectIfFieldTruthy: error, requireVars: [ name ] }
-  source: { kind: json }
+  guard:
+    rejectIfFieldTruthy: error
+    requireVars:
+      - name
+  source:
+    kind: json
   vars:
-    name: { paths: [ name ], sliceMax: 240, trim: true }
-    desc: { paths: [ description, truncatedDescription ], trim: true, steps: [ { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
-    shortUUID: { paths: [ shortUUID ], sliceMax: 40, trim: true }
-    uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
-    vidUrl: { paths: [ url ], steps: [ { op: resolveUrl } ] }
-    pub: { paths: [ originallyPublishedAt, publishedAt ], steps: [ { op: formatDate } ] }
-    dur: { paths: [ duration ], sliceMax: 24, trim: true }
-    views: { paths: [ views ], sliceMax: 24, trim: true }
-    likes: { paths: [ likes ], sliceMax: 24, trim: true }
-    channel: { paths: [ channel.displayName, channel.name ], sliceMax: 100, trim: true }
-    acct: { paths: [ account.displayName, account.name ], sliceMax: 100, trim: true }
-    author: { coalesceVars: [ channel, acct ] }
-    cat: { paths: [ category.label ], excludeEquals: Unknown, sliceMax: 60, trim: true }
-    lic: { paths: [ licence.label ], excludeEquals: Unknown, sliceMax: 80, trim: true }
+    name:
+      paths:
+        - name
+      sliceMax: 240
+      trim: true
+    desc:
+      paths:
+        - description
+        - truncatedDescription
+      trim: true
+      steps:
+        - op: truncate
+          maxChars: 2000
+      markdownFormatted: true
+    shortUUID:
+      paths:
+        - shortUUID
+      sliceMax: 40
+      trim: true
+    uuid:
+      paths:
+        - uuid
+      sliceMax: 64
+      trim: true
+    vidUrl:
+      paths:
+        - url
+      steps:
+        - op: resolveUrl
+    pub:
+      paths:
+        - originallyPublishedAt
+        - publishedAt
+      steps:
+        - op: formatDate
+    dur:
+      paths:
+        - duration
+      sliceMax: 24
+      trim: true
+    views:
+      paths:
+        - views
+      sliceMax: 24
+      trim: true
+    likes:
+      paths:
+        - likes
+      sliceMax: 24
+      trim: true
+    channel:
+      paths:
+        - channel.displayName
+        - channel.name
+      sliceMax: 100
+      trim: true
+    acct:
+      paths:
+        - account.displayName
+        - account.name
+      sliceMax: 100
+      trim: true
+    author:
+      coalesceVars:
+        - channel
+        - acct
+    cat:
+      paths:
+        - category.label
+      excludeEquals: Unknown
+      sliceMax: 60
+      trim: true
+    lic:
+      paths:
+        - licence.label
+      excludeEquals: Unknown
+      sliceMax: 80
+      trim: true
   emit:
     titleTemplate: "{name}"
     authorVar: author
     publishedTimeVar: pub
     bullets:
-      - { label: Platform, template: PeerTube }
-      - { label: Channel, template: "{channel}", whenVar: channel }
-      - { label: Published, template: "{pub}", whenVar: pub }
-      - { label: "Duration (s)", template: "{dur}", whenVar: dur }
-      - { label: Views, template: "{views}", whenVar: views }
-      - { label: Likes, template: "{likes}", whenVar: likes }
-      - { label: Category, template: "{cat}", whenVar: cat }
-      - { label: License, template: "{lic}", whenVar: lic }
-      - { label: Watch URL, template: "{vidUrl}", whenVar: vidUrl }
-      - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+      - label: Platform
+        template: PeerTube
+      - label: Channel
+        template: "{channel}"
+        whenVar: channel
+      - label: Published
+        template: "{pub}"
+        whenVar: pub
+      - label: Duration (s)
+        template: "{dur}"
+        whenVar: dur
+      - label: Views
+        template: "{views}"
+        whenVar: views
+      - label: Likes
+        template: "{likes}"
+        whenVar: likes
+      - label: Category
+        template: "{cat}"
+        whenVar: cat
+      - label: License
+        template: "{lic}"
+        whenVar: lic
+      - label: Watch URL
+        template: "{vidUrl}"
+        whenVar: vidUrl
+      - label: Source
+        template: "{requestUrl}"
+        whenVar: requestUrl
     bodyVar: desc
-    linksVars: [ vidUrl ]
-    recordFields: { name: "{name}", shortUUID: "{shortUUID}", uuid: "{uuid}", channel: "{channel}", publishedAt: "{pub}" }
-
+    linksVars:
+      - vidUrl
+    recordFields:
+      name: "{name}"
+      shortUUID: "{shortUUID}"
+      uuid: "{uuid}"
+      channel: "{channel}"
+      publishedAt: "{pub}"
 routes:
   - match:
       exactSegments: true
@@ -85,17 +177,24 @@ routes:
       accept: application/json
       maxBytes: 1048576
     dslV2:
-      guard: { rejectIfFieldTruthy: error }
-      source: { kind: json }
+      guard:
+        rejectIfFieldTruthy: error
+      source:
+        kind: json
       vars:
-        capHdr: { literal: "## Captions", markdownFormatted: true }
+        capHdr:
+          literal: "## Captions"
+          markdownFormatted: true
       emit:
-        titleTemplate: "PeerTube Video Captions"
+        titleTemplate: PeerTube Video Captions
         bullets:
-          - { label: Platform, template: PeerTube }
-          - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+          - label: Platform
+            template: PeerTube
+          - label: Source
+            template: "{requestUrl}"
+            whenVar: requestUrl
         sections:
-          - { textVar: capHdr }
+          - textVar: capHdr
           - arrayPath: data
             limit: 50
             failIfEmptyRows: true
@@ -103,11 +202,28 @@ routes:
             keepEmptyRecordFields: true
             itemTemplate: "**{langCell}**: `{capPath}`"
             itemVars:
-              lang: { paths: [ language.label, language.id ], sliceMax: 60, trim: true }
-              langCell: { coalesceVars: [ lang ], default: Unknown }
-              capPath: { paths: [ captionPath ], sliceMax: 300, trim: true }
-              hasCap: { coalesceVars: [ lang, capPath ] }
-            recordFields: { language: "{lang}", captionPath: "{capPath}" }
+              lang:
+                paths:
+                  - language.label
+                  - language.id
+                sliceMax: 60
+                trim: true
+              langCell:
+                coalesceVars:
+                  - lang
+                default: Unknown
+              capPath:
+                paths:
+                  - captionPath
+                sliceMax: 300
+                trim: true
+              hasCap:
+                coalesceVars:
+                  - lang
+                  - capPath
+            recordFields:
+              language: "{lang}"
+              captionPath: "{capPath}"
   - match:
       exactSegments: true
       pathSegments:
@@ -117,7 +233,7 @@ routes:
           minLen: 8
           maxLen: 64
     twin:
-      fetchUrl: "https://{host}/api/v1/videos/{videoId}"
+      fetchUrl: https://{host}/api/v1/videos/{videoId}
       kind: json
       accept: application/json
       maxBytes: 2097152
@@ -131,82 +247,152 @@ routes:
           minLen: 8
           maxLen: 64
     twin:
-      fetchUrl: "https://{host}/api/v1/videos/{videoId}"
+      fetchUrl: https://{host}/api/v1/videos/{videoId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: peertube
     match:
       exactSegments: false
     mode: dsl_v2
     dslV2:
+      defaults:
+        vars:
+          srcUrl:
+            template: "{requestUrl}"
+        guard:
+          requireAnyProbe:
+            - peertube
+          rejectNegativeShell: true
+          genericTitles:
+            - peertube
+            - loading...
+        emit:
+          descriptionVar: desc
+          sections:
+            - textVar: desc
+              whenVar: desc
       variants:
         - when:
-            probeContains: [ peertube ]
+            probeContains:
+              - peertube
             jsonLdType: VideoObject
           extract:
             guard:
-              requireAnyProbe: [ peertube ]
-              rejectNegativeShell: true
-              genericTitles: [ peertube, loading... ]
-              requireVars: [ name ]
+              requireVars:
+                - name
             source:
               kind: html
               html:
-                jsonLdTypes: [ VideoObject ]
+                jsonLdTypes:
+                  - VideoObject
             vars:
-              name: { jsonLdPaths: [ name ], sliceMax: 240 }
-              desc: { jsonLdPaths: [ description ], sliceMax: 1200 }
-              dur: { jsonLdPaths: [ duration ], sliceMax: 40 }
-              pub: { jsonLdPaths: [ uploadDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
-              author: { jsonLdPaths: [ author.name, author.0.name, author ], sliceMax: 120 }
-              embedUrl: { jsonLdPaths: [ embedUrl ], steps: [ { op: resolveUrl } ], requireHttps: true }
-              srcUrl: { template: "{requestUrl}" }
+              name:
+                jsonLdPaths:
+                  - name
+                sliceMax: 240
+              desc:
+                jsonLdPaths:
+                  - description
+                sliceMax: 1200
+              dur:
+                jsonLdPaths:
+                  - duration
+                sliceMax: 40
+              pub:
+                jsonLdPaths:
+                  - uploadDate
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
+              author:
+                jsonLdPaths:
+                  - author.name
+                  - author.0.name
+                  - author
+                sliceMax: 120
+              embedUrl:
+                jsonLdPaths:
+                  - embedUrl
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
             emit:
               titleTemplate: "{name}"
-              descriptionVar: desc
               authorVar: author
               publishedTimeVar: pub
               bullets:
-                - { label: Platform, template: PeerTube }
-                - { label: Author / Channel, template: "{author}", whenVar: author }
-                - { label: Upload Date, template: "{pub}", whenVar: pub }
-                - { label: Duration, template: "{dur}", whenVar: dur }
-                - { label: Embed URL, template: "{embedUrl}", whenVar: embedUrl }
-                - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
-              sections:
-                - { textVar: desc, whenVar: desc }
-              linksVars: [ embedUrl ]
+                - label: Platform
+                  template: PeerTube
+                - label: Author / Channel
+                  template: "{author}"
+                  whenVar: author
+                - label: Upload Date
+                  template: "{pub}"
+                  whenVar: pub
+                - label: Duration
+                  template: "{dur}"
+                  whenVar: dur
+                - label: Embed URL
+                  template: "{embedUrl}"
+                  whenVar: embedUrl
+                - label: Source
+                  template: "{srcUrl}"
+                  whenVar: srcUrl
+              linksVars:
+                - embedUrl
               recordFields:
                 name: "{name}"
                 duration: "{dur}"
                 uploadDate: "{pub}"
         - when:
-            probeContains: [ "/videos/embed/", "/static/streaming-playlists/", "peertube-", joinpeertube ]
+            probeContains:
+              - /videos/embed/
+              - /static/streaming-playlists/
+              - peertube-
+              - joinpeertube
           extract:
             guard:
-              requireAnyProbe: [ peertube ]
-              rejectNegativeShell: true
-              genericTitles: [ peertube, loading... ]
-              requireVars: [ title, desc ]
+              requireVars:
+                - title
+                - desc
             source:
               kind: html
             vars:
-              h1Title: { cssText: [ h1 ], sliceMax: 220 }
-              ogTitle: { allMetaKey: "og:title", sliceMax: 220 }
-              tagTitle: { metaKeys: [ title ], sliceMax: 220 }
-              title: { coalesceVars: [ h1Title, ogTitle, tagTitle ] }
-              siteName: { allMetaKey: "og:site_name", sliceMax: 120 }
-              desc: { metaKeys: [ description, "og:description" ], sliceMax: 1200 }
-              srcUrl: { template: "{requestUrl}" }
+              h1Title:
+                cssText:
+                  - h1
+                sliceMax: 220
+              ogTitle:
+                allMetaKey: og:title
+                sliceMax: 220
+              tagTitle:
+                metaKeys:
+                  - title
+                sliceMax: 220
+              title:
+                coalesceVars:
+                  - h1Title
+                  - ogTitle
+                  - tagTitle
+              siteName:
+                allMetaKey: og:site_name
+                sliceMax: 120
+              desc:
+                metaKeys:
+                  - description
+                  - og:description
+                sliceMax: 1200
             emit:
               titleTemplate: "{title}"
-              descriptionVar: desc
               bullets:
-                - { label: Platform, template: PeerTube }
-                - { label: Instance, template: "{siteName}", whenVar: siteName }
-                - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
-              sections:
-                - { textVar: desc, whenVar: desc }
+                - label: Platform
+                  template: PeerTube
+                - label: Instance
+                  template: "{siteName}"
+                  whenVar: siteName
+                - label: Source
+                  template: "{srcUrl}"
+                  whenVar: srcUrl

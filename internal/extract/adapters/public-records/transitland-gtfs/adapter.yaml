@@ -3,98 +3,455 @@
 id: transitland-gtfs
 name: Transitland GTFS Registry
 category: public-records
-description: "Transitland v2 REST API (apikey header on apex transit.land) for GTFS feeds/operators/routes/stops with www.transit.land/data/feeds HTML fallback."
+description: Transitland v2 REST API (apikey header on apex transit.land) for GTFS feeds/operators/routes/stops with www.transit.land/data/feeds HTML fallback.
 domains:
   - transit.land
   - www.transit.land
 auth_mode: key
 exampleUrls:
-  - "https://transit.land/api/v2/rest/feeds?limit=1"
-  - "https://www.transit.land/data/feeds/f-9q9-bart"
-
-# Was legacy/transitland_json (DSL v2 batch 24). P35 shared spec: the REST API route inherits it, and the www
-# feed-page route keeps its own. Kept top-level so validate_manifest hands back `defaults` and the six variants as
-# authored rather than one merged copy per variant. The first of feeds / operators / routes / stops / agencies /
-# feed_versions that is an array picks the variant (an empty one rejects, as legacy did). Rows are the object
-# elements with a name (name, route / stop / agency name, or the onestop_id / sha1 / id fallback), at most 25.
-# One kept row titles the document with its name and adds its Static GTFS line. The guard mirrors
-# waveCommonIsJSONError with the wave2c health / transport options (status fail words, the `Errors` key).
+  - https://transit.land/api/v2/rest/feeds?limit=1
+  - https://www.transit.land/data/feeds/f-9q9-bart
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: Errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: Errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-            - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+            - field: success
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: code
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
         - any:
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - field: status
+              op: matches
+              value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
     collections:
-      # Object elements with a visible name or id (a number or bool, or a string with text outside tags).
       named:
         arrayPath: tlRows
         filter:
           any:
-            - any: [ { field: name, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: name, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: name, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: route_long_name, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: route_long_name, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: route_long_name, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: route_short_name, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: route_short_name, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: route_short_name, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: stop_name, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: stop_name, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: stop_name, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: agency_name, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: agency_name, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: agency_name, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: onestop_id, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: onestop_id, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: onestop_id, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: sha1, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: sha1, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: sha1, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
-            - any: [ { field: id, op: exists, fieldTypes: [ number, bool ] }, { all: [ { field: id, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }, { field: id, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true } ] } ]
+            - any:
+                - field: name
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: name
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: name
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: route_long_name
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: route_long_name
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: route_long_name
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: route_short_name
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: route_short_name
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: route_short_name
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: stop_name
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: stop_name
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: stop_name
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: agency_name
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: agency_name
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: agency_name
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: onestop_id
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: onestop_id
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: onestop_id
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: sha1
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: sha1
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: sha1
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
+            - any:
+                - field: id
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+                - all:
+                    - field: id
+                      op: matches
+                      value: (?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]
+                      fieldTypes:
+                        - string
+                    - field: id
+                      op: matches
+                      value: ^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$
+                      ignoreCase: true
+                      not: true
     vars:
-      n: { paths: [ named ], pathTypes: [ array ], steps: [ { op: count } ] }
-      single: { template: "1", steps: [ { op: when, when: { var: n, op: equals, value: "1" } } ] }
-      # The lone kept row (single-row title and Static GTFS line).
-      os0a: { paths: [ named.0.onestop_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
-      os0b: { paths: [ named.0.sha1 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      os0c: { paths: [ named.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      n0a: { paths: [ named.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-      n0b: { paths: [ named.0.route_long_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-      n0c: { paths: [ named.0.route_short_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      n0d: { paths: [ named.0.stop_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-      n0e: { paths: [ named.0.agency_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-      name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
-      stat0: { paths: [ named.0.urls.static_current ], pathTypes: [ string ], steps: [ { op: trim }, { op: resolveUrl } ] }
-      statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+      n:
+        paths:
+          - named
+        pathTypes:
+          - array
+        steps:
+          - op: count
+      single:
+        template: "1"
+        steps:
+          - op: when
+            when:
+              var: n
+              op: equals
+              value: "1"
+      os0a:
+        paths:
+          - named.0.onestop_id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 96
+      os0b:
+        paths:
+          - named.0.sha1
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      os0c:
+        paths:
+          - named.0.id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      n0a:
+        paths:
+          - named.0.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      n0b:
+        paths:
+          - named.0.route_long_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      n0c:
+        paths:
+          - named.0.route_short_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      n0d:
+        paths:
+          - named.0.stop_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      n0e:
+        paths:
+          - named.0.agency_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
+      name0:
+        coalesceVars:
+          - n0a
+          - n0b
+          - n0c
+          - n0d
+          - n0e
+          - os0a
+          - os0b
+          - os0c
+      stat0:
+        paths:
+          - named.0.urls.static_current
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: resolveUrl
+      statLine:
+        template: "- **Static GTFS**: {stat0}"
+        whenVars:
+          - single
+          - stat0
+        markdownFormatted: true
     emit:
       titleWhenVar: single
       titleTemplate: "{name0}"
@@ -106,29 +463,155 @@ dslV2:
           failIfEmptyRows: true
           requireItemVar: name
           itemVars:
-            osA: { paths: [ onestop_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
-            osB: { paths: [ sha1 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            osC: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            # Legacy table cells are not bracket-escaped.
-            onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
-            nA: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            nB: { paths: [ route_long_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            nC: { paths: [ route_short_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-            nD: { paths: [ stop_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            nE: { paths: [ agency_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
-            name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
-            spec: { paths: [ spec ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ], markdownFormatted: true }
-            specOrKind: { coalesceVars: [ spec, tlKind ], markdownFormatted: true }
-            osCell: { coalesceVars: [ onestop ], default: "-", markdownFormatted: true }
-            # Only feeds rows link to their transit.land feed page.
-            feedSlug: { coalesceVars: [ onestop ], steps: [ { op: when, when: { var: tlKind, op: equals, value: feeds } }, { op: urlEncode, mode: path } ] }
-            feedLink: { template: "https://www.transit.land/data/feeds/{feedSlug}", whenVars: [ feedSlug ] }
-            stat: { paths: [ urls.static_current ], pathTypes: [ string ], steps: [ { op: trim }, { op: resolveUrl } ] }
+            osA:
+              paths:
+                - onestop_id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 96
+            osB:
+              paths:
+                - sha1
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            osC:
+              paths:
+                - id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            onestop:
+              coalesceVars:
+                - osA
+                - osB
+                - osC
+              markdownFormatted: true
+            nA:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            nB:
+              paths:
+                - route_long_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            nC:
+              paths:
+                - route_short_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
+            nD:
+              paths:
+                - stop_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            nE:
+              paths:
+                - agency_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            name:
+              coalesceVars:
+                - nA
+                - nB
+                - nC
+                - nD
+                - nE
+                - onestop
+              markdownFormatted: true
+            spec:
+              paths:
+                - spec
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
+              markdownFormatted: true
+            specOrKind:
+              coalesceVars:
+                - spec
+                - tlKind
+              markdownFormatted: true
+            osCell:
+              coalesceVars:
+                - onestop
+              default: "-"
+              markdownFormatted: true
+            feedSlug:
+              coalesceVars:
+                - onestop
+              steps:
+                - op: when
+                  when:
+                    var: tlKind
+                    op: equals
+                    value: feeds
+                - op: urlEncode
+                  mode: path
+            feedLink:
+              template: https://www.transit.land/data/feeds/{feedSlug}
+              whenVars:
+                - feedSlug
+            stat:
+              paths:
+                - urls.static_current
+              pathTypes:
+                - string
+              steps:
+                - op: trim
+                - op: resolveUrl
           columns:
-            - { header: ID, template: "{osCell}" }
-            - { header: Name, template: "{name}" }
-            - { header: Spec / Kind, template: "{specOrKind}" }
-          collectLinkVars: [ feedLink, stat ]
+            - header: ID
+              template: "{osCell}"
+            - header: Name
+              template: "{name}"
+            - header: Spec / Kind
+              template: "{specOrKind}"
+          collectLinkVars:
+            - feedLink
+            - stat
           recordFields:
             source: transitland-gtfs
             kind: "{tlKind}"
@@ -139,37 +622,126 @@ dslV2:
             staticCurrentUrl: "{stat}"
         - textVar: statLine
   variants:
-    - when: { condition: { field: feeds, op: lenGte, num: 0, fieldTypes: [ array ] } }
+    - when:
+        condition:
+          field: feeds
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
-        collections: { tlRows: { arrayPath: feeds } }
-        vars: { tlKind: { literal: feeds }, tlTitle: { literal: Transitland Feeds } }
-        emit: { pagination: { totalPath: feeds, cursorMode: offset } }
-    - when: { condition: { field: operators, op: lenGte, num: 0, fieldTypes: [ array ] } }
+        collections:
+          tlRows:
+            arrayPath: feeds
+        vars:
+          tlKind:
+            literal: feeds
+          tlTitle:
+            literal: Transitland Feeds
+        emit:
+          pagination:
+            totalPath: feeds
+            cursorMode: offset
+    - when:
+        condition:
+          field: operators
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
-        collections: { tlRows: { arrayPath: operators } }
-        vars: { tlKind: { literal: operators }, tlTitle: { literal: Transitland Operators } }
-        emit: { pagination: { totalPath: operators, cursorMode: offset } }
-    - when: { condition: { field: routes, op: lenGte, num: 0, fieldTypes: [ array ] } }
+        collections:
+          tlRows:
+            arrayPath: operators
+        vars:
+          tlKind:
+            literal: operators
+          tlTitle:
+            literal: Transitland Operators
+        emit:
+          pagination:
+            totalPath: operators
+            cursorMode: offset
+    - when:
+        condition:
+          field: routes
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
-        collections: { tlRows: { arrayPath: routes } }
-        vars: { tlKind: { literal: routes }, tlTitle: { literal: Transitland Routes } }
-        emit: { pagination: { totalPath: routes, cursorMode: offset } }
-    - when: { condition: { field: stops, op: lenGte, num: 0, fieldTypes: [ array ] } }
+        collections:
+          tlRows:
+            arrayPath: routes
+        vars:
+          tlKind:
+            literal: routes
+          tlTitle:
+            literal: Transitland Routes
+        emit:
+          pagination:
+            totalPath: routes
+            cursorMode: offset
+    - when:
+        condition:
+          field: stops
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
-        collections: { tlRows: { arrayPath: stops } }
-        vars: { tlKind: { literal: stops }, tlTitle: { literal: Transitland Stops } }
-        emit: { pagination: { totalPath: stops, cursorMode: offset } }
-    - when: { condition: { field: agencies, op: lenGte, num: 0, fieldTypes: [ array ] } }
+        collections:
+          tlRows:
+            arrayPath: stops
+        vars:
+          tlKind:
+            literal: stops
+          tlTitle:
+            literal: Transitland Stops
+        emit:
+          pagination:
+            totalPath: stops
+            cursorMode: offset
+    - when:
+        condition:
+          field: agencies
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
-        collections: { tlRows: { arrayPath: agencies } }
-        vars: { tlKind: { literal: agencies }, tlTitle: { literal: Transitland Agencies } }
-        emit: { pagination: { totalPath: agencies, cursorMode: offset } }
-    - when: { condition: { field: feed_versions, op: lenGte, num: 0, fieldTypes: [ array ] } }
+        collections:
+          tlRows:
+            arrayPath: agencies
+        vars:
+          tlKind:
+            literal: agencies
+          tlTitle:
+            literal: Transitland Agencies
+        emit:
+          pagination:
+            totalPath: agencies
+            cursorMode: offset
+    - when:
+        condition:
+          field: feed_versions
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - array
       extract:
-        collections: { tlRows: { arrayPath: feed_versions } }
-        vars: { tlKind: { literal: feed_versions }, tlTitle: { literal: Transitland Feed_versions } }
-        emit: { pagination: { totalPath: feed_versions, cursorMode: offset } }
-
+        collections:
+          tlRows:
+            arrayPath: feed_versions
+        vars:
+          tlKind:
+            literal: feed_versions
+          tlTitle:
+            literal: Transitland Feed_versions
+        emit:
+          pagination:
+            totalPath: feed_versions
+            cursorMode: offset
 routes:
   - match:
       hosts:
@@ -181,7 +753,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - www.transit.land
@@ -195,17 +766,26 @@ routes:
           minLen: 2
           maxLen: 80
     twin:
-      fetchUrl: "https://transit.land/api/v2/rest/feeds/{feedId}"
+      fetchUrl: https://transit.land/api/v2/rest/feeds/{feedId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
     dslV2:
-      # The twin always fetches /feeds/{feedId}, so the payload carries feeds[] (an empty array is rejected, like legacy).
       guard:
         rejectJsonError: true
-        rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-        requireVars: [ name0 ]
+        rejectIfAnyFieldTruthy:
+          - error
+          - errors.0
+          - fault
+          - exception
+          - error_message
+          - errorMessage
+          - errorMessages.0
+          - errorCode
+          - error_description
+        requireVars:
+          - name0
       source:
         kind: json
       collections:
@@ -213,59 +793,228 @@ routes:
           arrayPath: feeds
           filter:
             any:
-              - { field: name, op: exists }
-              - { field: route_long_name, op: exists }
-              - { field: route_short_name, op: exists }
-              - { field: stop_name, op: exists }
-              - { field: agency_name, op: exists }
-              - { field: onestop_id, op: exists }
-              - { field: sha1, op: exists }
-              - { field: id, op: exists }
+              - field: name
+                op: exists
+              - field: route_long_name
+                op: exists
+              - field: route_short_name
+                op: exists
+              - field: stop_name
+                op: exists
+              - field: agency_name
+                op: exists
+              - field: onestop_id
+                op: exists
+              - field: sha1
+                op: exists
+              - field: id
+                op: exists
       vars:
-        # A single formatted record titles the document with its name and adds a Static GTFS line.
-        single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
-        os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
-        os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-        os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-        n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-        n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-        n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-        n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-        n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-        name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
-        stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
-        statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+        single:
+          paths:
+            - valid
+          steps:
+            - op: count
+            - op: when
+              when:
+                op: equals
+                value: "1"
+              then: "1"
+              else: ""
+        os0a:
+          paths:
+            - valid.0.onestop_id
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 96
+        os0b:
+          paths:
+            - valid.0.sha1
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 64
+        os0c:
+          paths:
+            - valid.0.id
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 64
+        n0a:
+          paths:
+            - valid.0.name
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 200
+        n0b:
+          paths:
+            - valid.0.route_long_name
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 200
+        n0c:
+          paths:
+            - valid.0.route_short_name
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 64
+        n0d:
+          paths:
+            - valid.0.stop_name
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 200
+        n0e:
+          paths:
+            - valid.0.agency_name
+          steps:
+            - op: stripTags
+            - op: trim
+          sliceMax: 200
+        name0:
+          coalesceVars:
+            - n0a
+            - n0b
+            - n0c
+            - n0d
+            - n0e
+            - os0a
+            - os0b
+            - os0c
+        stat0:
+          paths:
+            - valid.0.urls.static_current
+          steps:
+            - op: trim
+            - op: resolveUrl
+        statLine:
+          template: "- **Static GTFS**: {stat0}"
+          whenVars:
+            - single
+            - stat0
+          markdownFormatted: true
       emit:
         titleWhenVar: single
         titleTemplate: "{name0}"
-        titleFallbackTemplate: "Transitland Feeds"
+        titleFallbackTemplate: Transitland Feeds
         sections:
           - arrayPath: feeds
             limit: 25
             failIfEmptyRows: true
             requireItemVar: name
             itemVars:
-              osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
-              osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-              osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-              # Legacy table cells are not bracket-escaped.
-              onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
-              nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-              nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
-              name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
-              spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
-              kindLit: { literal: feeds }
-              specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
-              feedUrl: { template: "https://www.transit.land/data/feeds/{onestop}", whenVars: [ onestop ] }
-              stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              osA:
+                paths:
+                  - onestop_id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 96
+              osB:
+                paths:
+                  - sha1
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 64
+              osC:
+                paths:
+                  - id
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 64
+              onestop:
+                coalesceVars:
+                  - osA
+                  - osB
+                  - osC
+                markdownFormatted: true
+              nA:
+                paths:
+                  - name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              nB:
+                paths:
+                  - route_long_name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              nC:
+                paths:
+                  - route_short_name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 64
+              nD:
+                paths:
+                  - stop_name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              nE:
+                paths:
+                  - agency_name
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 200
+              name:
+                coalesceVars:
+                  - nA
+                  - nB
+                  - nC
+                  - nD
+                  - nE
+                  - onestop
+                markdownFormatted: true
+              spec:
+                paths:
+                  - spec
+                steps:
+                  - op: stripTags
+                  - op: trim
+                sliceMax: 32
+                markdownFormatted: true
+              kindLit:
+                literal: feeds
+              specOrKind:
+                coalesceVars:
+                  - spec
+                  - kindLit
+                markdownFormatted: true
+              feedUrl:
+                template: https://www.transit.land/data/feeds/{onestop}
+                whenVars:
+                  - onestop
+              stat:
+                paths:
+                  - urls.static_current
+                steps:
+                  - op: trim
+                  - op: resolveUrl
             columns:
-              - { header: ID, template: "{onestop}" }
-              - { header: Name, template: "{name}" }
-              - { header: Spec / Kind, template: "{specOrKind}" }
-            collectLinkVars: [ feedUrl, stat ]
+              - header: ID
+                template: "{onestop}"
+              - header: Name
+                template: "{name}"
+              - header: Spec / Kind
+                template: "{specOrKind}"
+            collectLinkVars:
+              - feedUrl
+              - stat
             recordFields:
               source: transitland-gtfs
               kind: feeds
@@ -278,7 +1027,6 @@ routes:
         pagination:
           totalFromCollection: true
           cursorMode: offset
-
 htmlRoutes:
   - id: transitland-gtfs
     match:
@@ -287,59 +1035,207 @@ htmlRoutes:
         - transit.land
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/transitland_html (the shared health / transport portal fallback): h1 > og:title > <title> (a negative,
-    # generic or error-separator title rejects), og:description > description, the first table (header row +
-    # up to 25 non-empty rows, 6 columns) and up to 10 distinct paragraphs of 20+ characters; one record and
-    # link for the page.
     dslV2:
       defaults:
         source:
           kind: html
           html:
-            selectAll: { paras: { css: "main p, article p, p", maxItems: 24, fields: { text: { cssText: [ ":scope" ] } } } }
-            tables: { grid: { css: table, hasHeader: false, maxRows: 500, maxCols: 32 } }
+            selectAll:
+              paras:
+                css: main p, article p, p
+                maxItems: 24
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+            tables:
+              grid:
+                css: table
+                hasHeader: false
+                maxRows: 500
+                maxCols: 32
         collections:
-          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, dedupeBy: { keyPaths: [ text ] }, limit: 10 }
+          paraRows:
+            arrayPath: paras
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            dedupeBy:
+              keyPaths:
+                - text
+            limit: 10
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 256 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 256 }
-          docTitle: { cssText: [ "title" ], sliceMax: 256 }
-          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block or
-          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          h1:
+            cssText:
+              - h1
+            sliceMax: 256
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 256
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 256
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
           titleChk:
-            template: "{title}\n{docTitle}"
+            template: |-
+              {title}
+              {docTitle}
             steps:
-              - { op: rejectNegativeTitle }
-              - { op: when, when: { op: matches, value: '(?im)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^\s*(?:search|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])', not: true }, else: "" }
-              - { op: when, when: { op: matches, value: '(?i)\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b', not: true }, else: "" }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 1000 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          gridRows: { lenOf: grid, steps: [ { op: regex, mode: replace, pattern: '^[01]$', to: "" } ] }
-          content: { coalesceVars: [ desc, paraCount, gridRows ] }
-          one: { literal: "1" }
+              - op: rejectNegativeTitle
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*(?:search|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?im)^\s*pqdc\s*(?:$|[|\-:\x{2013}\x{2014}])
+                  not: true
+                else: ""
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)\b(?:feed\s+not\s+found|missing\s+key|invalid\s+key|invalid\s+api\s+key|no\s+aircraft\s+found|record\s+inactive)\b
+                  not: true
+                else: ""
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 1000
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          gridRows:
+            lenOf: grid
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^[01]$
+                to: ""
+          content:
+            coalesceVars:
+              - desc
+              - paraCount
+              - gridRows
+          one:
+            literal: "1"
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           introVar: desc
           sections:
-            - { arrayPath: grid, limit: 25, autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true } }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 900 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: transitland-gtfs, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: grid
+              limit: 25
+              autoColumns:
+                from: headerRow
+                maxCols: 6
+                headerMaxChars: 80
+                cellMaxChars: 140
+                headerFallback: Col {n}
+                skipEmptyRows: true
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 900
+              itemBlockTemplate: "{para}"
+          recordFields:
+            source: transitland-gtfs
+            title: "{title}"
+            url: "{requestUrl}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
       variants:
-        - { when: { urlContains: "/sorrypages/" }, extract: { guard: { never: true } } }
-        - { when: { urlContains: "/controller/datarequest" }, extract: { guard: { never: true } } }
-        - { when: { urlContains: "/homepage.asp" }, extract: { guard: { never: true } } }
-        - { when: { urlContains: "/404.html" }, extract: { guard: { never: true } } }
-        # Legacy SPA guard: an app-root / #app / #root mount without <h1>, <table> or JSON-LD never emits.
-        - when: { probeContains: [ "<h1", "<table", "application/ld+json" ] }
+        - when:
+            urlContains: /sorrypages/
           extract:
-            guard: { rejectNegativeShell: true, rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found", "feed not found" ], requireVars: [ title, titleChk, content ] }
-        - { when: { probeContains: [ "<app-root", 'id="app"', 'id="root"' ] }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+            guard:
+              never: true
+        - when:
+            urlContains: /controller/datarequest
           extract:
-            guard: { rejectNegativeShell: true, rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found", "feed not found" ], requireVars: [ title, titleChk, content ] }
+            guard:
+              never: true
+        - when:
+            urlContains: /homepage.asp
+          extract:
+            guard:
+              never: true
+        - when:
+            urlContains: /404.html
+          extract:
+            guard:
+              never: true
+        - when:
+            probeContains:
+              - <h1
+              - <table
+              - application/ld+json
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - transtats error page
+                - must provide webkey
+                - webkey not found
+                - no aircraft found
+                - feed not found
+              requireVars:
+                - title
+                - titleChk
+                - content
+        - when:
+            probeContains:
+              - <app-root
+              - id="app"
+              - id="root"
+          extract:
+            guard:
+              never: true
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              rejectAnyProbe:
+                - the requested url was rejected
+                - transtats error page
+                - must provide webkey
+                - webkey not found
+                - no aircraft found
+                - feed not found
+              requireVars:
+                - title
+                - titleChk
+                - content

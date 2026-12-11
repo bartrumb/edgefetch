@@ -3,15 +3,14 @@
 id: nasdaq-data-link
 name: Nasdaq Data Link
 category: finance
-description: "Extracts Nasdaq Data Link (v3) time-series datasets and datatables JSON feeds via official API key authentication."
+description: Extracts Nasdaq Data Link (v3) time-series datasets and datatables JSON feeds via official API key authentication.
 domains:
   - data.nasdaq.com
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5"
-  - "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL"
-
+  - https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5
+  - https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL
 dsl: 2
 routes:
   - match:
@@ -26,92 +25,333 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    # DSL v2 batch 36: pure-data time-series dataset (`dataset` / `dataset_data`) and `datatable` tupleRows tables.
     dslV2:
       defaults:
+        vars:
+          selfUrl:
+            template: "{requestUrl}"
+            steps:
+              - op: resolveUrl
+            requireHttps: true
         guard:
           rejectJsonError: true
           rejectWhen:
-            - { field: quandl_error, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-            - { field: "Error Message", op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
-            - { field: status, op: in, values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ], ignoreCase: true, fieldTypes: [ string ] }
-            - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true, fieldTypes: [ string ] }
+            - field: quandl_error
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+            - field: Error Message
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+            - field: error
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+            - field: error
+              op: equals
+              value: "true"
+              fieldTypes:
+                - bool
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - string
+                - array
+                - object
+            - field: status
+              op: in
+              values:
+                - error
+                - err
+                - fail
+                - failed
+                - not_found
+                - permission_denied
+                - unauthenticated
+                - notauthenticated
+                - unauthorized
+                - not_authorized
+                - invalid_argument
+                - forbidden
+              ignoreCase: true
+              fieldTypes:
+                - string
+            - field: code
+              op: in
+              values:
+                - not_found
+                - unauthorized
+              ignoreCase: true
+              fieldTypes:
+                - string
             - all:
-                - { field: ".", op: lenLte, num: 4 }
+                - field: .
+                  op: lenLte
+                  num: 4
                 - any:
-                    - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)' }
-                    - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)' }
-                    - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)' }
+                    - field: message
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: (?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)
+                    - field: Message
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: (?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)
+                    - field: detail
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                      op: matches
+                      value: (?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication|supply\s+a\s+token|not\s+provided|subscription)
+        emit:
+          titleTemplate: "{title}"
+          linksVars:
+            - selfUrl
       variants:
-        # 1. Time-series dataset (`{"dataset": {...}}` or `{"dataset_data": {...}}`).
         - when:
             condition:
               any:
-                - { field: dataset, op: lenGte, num: 0, fieldTypes: [ object ] }
-                - { field: dataset_data, op: lenGte, num: 0, fieldTypes: [ object ] }
+                - field: dataset
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
+                - field: dataset_data
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - object
           extract:
-            source: { kind: json }
+            source:
+              kind: json
             guard:
-              requireVars: [ hasSchemaOrRows ]
+              requireVars:
+                - hasSchemaOrRows
             collections:
               dsObj:
-                arrayPaths: [ dataset, dataset_data ]
+                arrayPaths:
+                  - dataset
+                  - dataset_data
                 asArray: true
                 limit: 1
               obsRows:
-                arrayPath: "dsObj.0.data"
+                arrayPath: dsObj.0.data
                 limit: 25
                 tupleRows:
-                  columnsPath: "dsObj.0.column_names"
-                  emptyHeaderFallback: "Value"
-                  defaultFirstHeader: "Date"
-                  defaultHeaderFallback: "Col {i}"
+                  columnsPath: dsObj.0.column_names
+                  emptyHeaderFallback: Value
+                  defaultFirstHeader: Date
+                  defaultHeaderFallback: Col {i}
                   maxCols: 8
                   headerMaxChars: 60
             vars:
-              zero: { literal: "0" }
-              dbCode: { paths: [ "dsObj.0.database_code" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
-              dsCode: { paths: [ "dsObj.0.dataset_code" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
-              fullCode: { template: "{dbCode}/{dsCode}", whenVars: [ dbCode, dsCode ] }
-              hasAnyCode: { coalesceVars: [ dbCode, dsCode ] }
-              slashCode: { template: "{dbCode}/{dsCode}", whenVars: [ hasAnyCode ] }
-              dsBadge: { template: "`{slashCode}`", whenVars: [ hasAnyCode ], markdownFormatted: true }
-              name: { paths: [ "dsObj.0.name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
-              baseTitle: { coalesceVars: [ name, fullCode ], default: "Nasdaq Data Link Dataset" }
-              titleMissingCode:
-                coalesceVars: [ baseTitle ]
+              zero:
+                literal: "0"
+              dbCode:
+                paths:
+                  - dsObj.0.database_code
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: when, when: { op: contains, valueVar: fullCode, not: true }, then: "1", else: "" }
+                  - op: plainField
+                    maxChars: 60
+              dsCode:
+                paths:
+                  - dsObj.0.dataset_code
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              fullCode:
+                template: "{dbCode}/{dsCode}"
+                whenVars:
+                  - dbCode
+                  - dsCode
+              hasAnyCode:
+                coalesceVars:
+                  - dbCode
+                  - dsCode
+              slashCode:
+                template: "{dbCode}/{dsCode}"
+                whenVars:
+                  - hasAnyCode
+              dsBadge:
+                template: "`{slashCode}`"
+                whenVars:
+                  - hasAnyCode
+                markdownFormatted: true
+              name:
+                paths:
+                  - dsObj.0.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              baseTitle:
+                coalesceVars:
+                  - name
+                  - fullCode
+                default: Nasdaq Data Link Dataset
+              titleMissingCode:
+                coalesceVars:
+                  - baseTitle
+                steps:
+                  - op: when
+                    when:
+                      op: contains
+                      valueVar: fullCode
+                      not: true
+                    then: "1"
+                    else: ""
               titleWithCode:
                 template: "{baseTitle} ({fullCode})"
-                whenVars: [ fullCode, titleMissingCode ]
-              title: { coalesceVars: [ titleWithCode, baseTitle ] }
-              desc: { paths: [ "dsObj.0.description" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
-              freq: { paths: [ "dsObj.0.frequency" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-              oldest: { paths: [ "dsObj.0.oldest_available_date" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
-              newest: { paths: [ "dsObj.0.newest_available_date" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
-              hasDateRange: { coalesceVars: [ oldest, newest ] }
-              oldDisp: { coalesceVars: [ oldest ], default: "?" }
-              newDisp: { coalesceVars: [ newest ], default: "?" }
-              dateRange: { template: "{oldDisp} to {newDisp}", whenVars: [ hasDateRange ] }
-              colsCount: { lenOf: "dsObj.0.column_names", pathTypes: [ array ], steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-              obsRenderedCount: { lenOf: obsRows, pathTypes: [ array ], steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-              hasSchemaOrRows: { coalesceVars: [ colsCount, obsRenderedCount ] }
-              rawRowsLen: { lenOf: "dsObj.0.data", pathTypes: [ array ], default: "0" }
-              retCount: { coalesceVars: [ obsRenderedCount ], default: "0" }
-              selfUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl } ], requireHttps: true }
+                whenVars:
+                  - fullCode
+                  - titleMissingCode
+              title:
+                coalesceVars:
+                  - titleWithCode
+                  - baseTitle
+              desc:
+                paths:
+                  - dsObj.0.description
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 400
+              freq:
+                paths:
+                  - dsObj.0.frequency
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              oldest:
+                paths:
+                  - dsObj.0.oldest_available_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 30
+              newest:
+                paths:
+                  - dsObj.0.newest_available_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 30
+              hasDateRange:
+                coalesceVars:
+                  - oldest
+                  - newest
+              oldDisp:
+                coalesceVars:
+                  - oldest
+                default: "?"
+              newDisp:
+                coalesceVars:
+                  - newest
+                default: "?"
+              dateRange:
+                template: "{oldDisp} to {newDisp}"
+                whenVars:
+                  - hasDateRange
+              colsCount:
+                lenOf: dsObj.0.column_names
+                pathTypes:
+                  - array
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^0$
+                    to: ""
+              obsRenderedCount:
+                lenOf: obsRows
+                pathTypes:
+                  - array
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^0$
+                    to: ""
+              hasSchemaOrRows:
+                coalesceVars:
+                  - colsCount
+                  - obsRenderedCount
+              rawRowsLen:
+                lenOf: dsObj.0.data
+                pathTypes:
+                  - array
+                default: "0"
+              retCount:
+                coalesceVars:
+                  - obsRenderedCount
+                default: "0"
             emit:
-              titleTemplate: "{title}"
               descriptionVar: desc
               bullets:
-                - { label: Dataset, template: "{dsBadge}", whenVar: dsBadge, colonInsideBold: true }
-                - { label: Frequency, template: "{freq}", whenVar: freq, colonInsideBold: true }
-                - { label: Date Range, template: "{dateRange}", whenVar: dateRange, colonInsideBold: true }
-                - { label: Description, template: "{desc}", whenVar: desc, colonInsideBold: true }
+                - label: Dataset
+                  template: "{dsBadge}"
+                  whenVar: dsBadge
+                  colonInsideBold: true
+                - label: Frequency
+                  template: "{freq}"
+                  whenVar: freq
+                  colonInsideBold: true
+                - label: Date Range
+                  template: "{dateRange}"
+                  whenVar: dateRange
+                  colonInsideBold: true
+                - label: Description
+                  template: "{desc}"
+                  whenVar: desc
+                  colonInsideBold: true
               sections:
                 - heading: Observations
                   arrayPath: obsRows
@@ -123,21 +363,29 @@ routes:
                     headerMaxChars: 60
                     cellMaxChars: 120
                     emptyValue: ""
-                    records: { keys: columns, maxChars: 120, keepEmpty: true, keepEmptyValues: true }
-              linksVars: [ selfUrl ]
+                    records:
+                      keys: columns
+                      maxChars: 120
+                      keepEmpty: true
+                      keepEmptyValues: true
               pagination:
                 totalVar: rawRowsLen
                 returnedVar: retCount
                 omitFalseTruncated: true
                 cursorMode: offset
-
-        # 2. Datatable (`{"datatable": {"data": [...], "columns": [...]}, "meta": {"next_cursor_id": ...}}`).
         - when:
-            condition: { field: datatable, op: lenGte, num: 0, fieldTypes: [ object ] }
+            condition:
+              field: datatable
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
           extract:
-            source: { kind: json }
+            source:
+              kind: json
             guard:
-              requireVars: [ colsDisplay ]
+              requireVars:
+                - colsDisplay
             collections:
               colObjs:
                 arrayPath: datatable.columns
@@ -145,35 +393,85 @@ routes:
                 arrayPath: datatable.data
                 limit: 25
                 tupleRows:
-                  columnsPath: "colObjs[*].name"
-                  emptyHeaderFallback: "col"
+                  columnsPath: colObjs[*].name
+                  emptyHeaderFallback: col
                   maxCols: 8
                   headerMaxChars: 60
             vars:
               colsDisplay:
-                paths: [ colObjs ]
-                pathTypes: [ array ]
+                paths:
+                  - colObjs
+                pathTypes:
+                  - array
                 join: ", "
-                each: { coalesceVars: [ cName ], default: "col" }
+                each:
+                  coalesceVars:
+                    - cName
+                  default: col
                 eachVars:
-                  cName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+                  cName:
+                    paths:
+                      - name
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 60
               dtVendorTable:
                 template: "{requestUrl}"
                 steps:
-                  - { op: regex, mode: capture, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*/[^/?#]+/[^/?#]+/[^/?#]+/([^/?#]+)/([^/?#]+)', group: 0 }
-                  - { op: regex, mode: replace, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*/[^/?#]+/[^/?#]+/[^/?#]+/([^/?#]+)/([^/?#]+)$', to: '$1/$2' }
-                  - { op: trimSuffix, suffix: ".json" }
-              titleNamed: { template: "Nasdaq Data Link Datatable: {dtVendorTable}", whenVars: [ dtVendorTable ] }
-              title: { coalesceVars: [ titleNamed ], default: "Nasdaq Data Link Datatable" }
-              rawRowsLen: { lenOf: datatable.data, pathTypes: [ array ], default: "0" }
-              nextCur: { paths: [ meta.next_cursor_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
-              hasCur: { coalesceVars: [ nextCur ], steps: [ { op: when, when: { op: truthy }, then: "true", else: "" } ] }
-              selfUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl } ], requireHttps: true }
+                  - op: regex
+                    mode: capture
+                    pattern: ^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*/[^/?#]+/[^/?#]+/[^/?#]+/([^/?#]+)/([^/?#]+)
+                    group: 0
+                  - op: regex
+                    mode: replace
+                    pattern: ^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*/[^/?#]+/[^/?#]+/[^/?#]+/([^/?#]+)/([^/?#]+)$
+                    to: $1/$2
+                  - op: trimSuffix
+                    suffix: .json
+              titleNamed:
+                template: "Nasdaq Data Link Datatable: {dtVendorTable}"
+                whenVars:
+                  - dtVendorTable
+              title:
+                coalesceVars:
+                  - titleNamed
+                default: Nasdaq Data Link Datatable
+              rawRowsLen:
+                lenOf: datatable.data
+                pathTypes:
+                  - array
+                default: "0"
+              nextCur:
+                paths:
+                  - meta.next_cursor_id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              hasCur:
+                coalesceVars:
+                  - nextCur
+                steps:
+                  - op: when
+                    when:
+                      op: truthy
+                    then: "true"
+                    else: ""
             emit:
-              titleTemplate: "{title}"
               bullets:
-                - { label: Columns, template: "{colsDisplay}", colonInsideBold: true }
-                - { label: Rows Returned, template: "{_returned}", colonInsideBold: true }
+                - label: Columns
+                  template: "{colsDisplay}"
+                  colonInsideBold: true
+                - label: Rows Returned
+                  template: "{_returned}"
+                  colonInsideBold: true
               sections:
                 - heading: Table Rows
                   arrayPath: dtRows
@@ -186,8 +484,11 @@ routes:
                     headerMaxChars: 60
                     cellMaxChars: 120
                     emptyValue: ""
-                    records: { keys: columns, maxChars: 120, keepEmpty: true, keepEmptyValues: true }
-              linksVars: [ selfUrl ]
+                    records:
+                      keys: columns
+                      maxChars: 120
+                      keepEmpty: true
+                      keepEmptyValues: true
               pagination:
                 totalVar: rawRowsLen
                 truncatedVar: hasCur

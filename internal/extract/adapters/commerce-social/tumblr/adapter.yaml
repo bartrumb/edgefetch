@@ -3,7 +3,7 @@
 id: tumblr
 name: Tumblr Blogs & Posts
 category: commerce-social
-description: "Extracts Tumblr blog info and posts via official api.tumblr.com/v2/blog/ JSON (TUMBLR_API_KEY) and www.tumblr.com SSR HTML (___INITIAL_STATE___ + og:*), avoiding PoW-gated *.tumblr.com subdomains."
+description: Extracts Tumblr blog info and posts via official api.tumblr.com/v2/blog/ JSON (TUMBLR_API_KEY) and www.tumblr.com SSR HTML (___INITIAL_STATE___ + og:*), avoiding PoW-gated *.tumblr.com subdomains.
 domains:
   - api.tumblr.com
   - www.tumblr.com
@@ -11,200 +11,1061 @@ auth_mode: key
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://www.tumblr.com/staff"
-  - "https://www.tumblr.com/staff/828009069026721792/premium-just-got-better"
-  - "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"
-
-# Was legacy/tumblr_api_json on the api.tumblr.com twin route (DSL v2 batch 31 — adapter is now 100% pure-data).
+  - https://www.tumblr.com/staff
+  - https://www.tumblr.com/staff/828009069026721792/premium-just-got-better
+  - https://api.tumblr.com/v2/blog/staff.tumblr.com/posts
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      hasBlogObj:
+        lenOf: response.blog
+        pathTypes:
+          - object
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      blogTitle:
+        paths:
+          - response.blog.title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBlogObj
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 200
+      blogName:
+        paths:
+          - response.blog.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBlogObj
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 80
+      blogDesc:
+        paths:
+          - response.blog.description
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBlogObj
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 1000
+      blogUrl:
+        paths:
+          - response.blog.url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBlogObj
+              op: exists
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)(\?|#|$)
+            to: $1/$2
+        requireHttps: true
+      authorName:
+        coalesceVars:
+          - blogTitle
+          - blogName
+      tp1:
+        paths:
+          - response.total_posts
+        pathTypes:
+          - number
+          - string
+          - bool
+        steps:
+          - op: trim
+      tp2:
+        paths:
+          - response.blog.posts
+        pathTypes:
+          - number
+          - string
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasBlogObj
+              op: exists
+          - op: trim
+      tpRaw:
+        coalesceVars:
+          - tp1
+          - tp2
+      totalPosts:
+        coalesceVars:
+          - tpRaw
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: ^-?\d+$
+          - op: toInt
+            mode: truncate
+          - op: when
+            when:
+              op: gte
+              num: 0
+      blogDescShort:
+        coalesceVars:
+          - blogDesc
+        steps:
+          - op: truncate
+            maxChars: 260
     guard:
       requireWhen:
-        - { field: response, fieldTypes: [ object ], op: lenGte, num: 1 }
+        - field: response
+          fieldTypes:
+            - object
+          op: lenGte
+          num: 1
       rejectWhen:
-        - { field: ".", op: lenLte, num: 0 }
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: status, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
-        - { field: errCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-        - { field: meta.status, op: gte, num: 400 }
+        - field: .
+          op: lenLte
+          num: 0
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+          fieldTypes:
+            - string
+        - field: errCode
+          fieldTypes:
+            - string
+            - number
+            - bool
+          op: matches
+          value: \S
+        - field: meta.status
+          op: gte
+          num: 400
         - any:
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
         - all:
-            - { field: items, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-            - { field: items, fieldTypes: [ number, bool ], not: true, op: exists }
-            - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-            - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
+            - field: items
+              fieldTypes:
+                - string
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+            - field: items
+              fieldTypes:
+                - number
+                - bool
+              not: true
+              op: exists
+            - field: data
+              fieldTypes:
+                - string
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+            - field: data
+              fieldTypes:
+                - number
+                - bool
+              not: true
+              op: exists
             - any:
-                - { field: error, fieldTypes: [ string, array, object ], op: lenGte, num: 0 }
-                - { field: error, fieldTypes: [ number, bool ], op: exists }
-                - { field: errors, fieldTypes: [ array ], op: lenGte, num: 1 }
+                - field: error
+                  fieldTypes:
+                    - string
+                    - array
+                    - object
+                  op: lenGte
+                  num: 0
+                - field: error
+                  fieldTypes:
+                    - number
+                    - bool
+                  op: exists
+                - field: errors
+                  fieldTypes:
+                    - array
+                  op: lenGte
+                  num: 1
         - all:
-            - { field: ".", op: lenLte, num: 3 }
-            - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-            - { field: name, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-            - { field: name, fieldTypes: [ number, bool ], not: true, op: exists }
-            - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
-            - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
-
-  # 1. Single-post layout (`len(recs) == 1 && singlePostMD != ""` where `singlePostMD` comes from `posts[0]`)
+            - field: .
+              op: lenLte
+              num: 3
+            - field: message
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: \S
+            - field: name
+              fieldTypes:
+                - string
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+            - field: name
+              fieldTypes:
+                - number
+                - bool
+              not: true
+              op: exists
+            - field: data
+              fieldTypes:
+                - string
+                - array
+                - object
+              not: true
+              op: lenGte
+              num: 0
+            - field: data
+              fieldTypes:
+                - number
+                - bool
+              not: true
+              op: exists
+    emit:
+      descriptionVar: blogDescShort
+      authorVar: authorName
+      bullets:
+        - label: Blog Name
+          template: "{blogName}"
+          whenVar: blogName
+        - label: URL
+          template: "{blogUrl}"
+          whenVar: blogUrl
+        - label: Description
+          template: "{blogDesc}"
+          whenVar: blogDesc
   collections:
-    postsObjs: { arrayPath: response.posts }
+    postsObjs:
+      arrayPath: response.posts
   vars:
-    hasBlogObj: { lenOf: response.blog, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-    blogTitle: { paths: [ response.blog.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-    blogName: { paths: [ response.blog.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-    blogDesc: { paths: [ response.blog.description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1000 } ] }
-    blogUrl: { paths: [ response.blog.url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-    authorName: { coalesceVars: [ blogTitle, blogName ] }
-    tp1: { paths: [ response.total_posts ], pathTypes: [ number, string, bool ], steps: [ { op: trim } ] }
-    tp2: { paths: [ response.blog.posts ], pathTypes: [ number, string, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: trim } ] }
-    tpRaw: { coalesceVars: [ tp1, tp2 ] }
-    totalPosts:
-      coalesceVars: [ tpRaw ]
+    hasPostsArr:
+      lenOf: response.posts
+      pathTypes:
+        - array
       steps:
-        - { op: when, when: { op: matches, value: '^-?\d+$' } }
-        - { op: toInt, mode: truncate }
-        - { op: when, when: { op: gte, num: 0 } }
-    hasPostsArr: { lenOf: response.posts, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-    hasPostsOrBlog: { coalesceVars: [ hasPostsArr, blogTitle, blogName ] }
+        - op: when
+          when:
+            op: gt
+            num: 0
+    hasPostsOrBlog:
+      coalesceVars:
+        - hasPostsArr
+        - blogTitle
+        - blogName
     onesCsv:
-      paths: [ postsObjs ]
+      paths:
+        - postsObjs
       limit: 25
       join: ","
       eachVars:
-        i1: { paths: [ id_string ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-        i2: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-        t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-        t2: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-        b1: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-        b2: { paths: [ caption ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-        b3: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-        c0: { paths: [ "content[*].text" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-        tr0: { paths: [ "trail[*].content_raw", "trail[*].content" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-        ok: { coalesceVars: [ i1, i2, t1, t2, b1, b2, b3, c0, tr0 ] }
+        i1:
+          paths:
+            - id_string
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 48
+        i2:
+          paths:
+            - id
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 48
+        t1:
+          paths:
+            - title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 200
+        t2:
+          paths:
+            - summary
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 200
+        b1:
+          paths:
+            - body
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: sanitizeUntrusted
+        b2:
+          paths:
+            - caption
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: sanitizeUntrusted
+        b3:
+          paths:
+            - text
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: sanitizeUntrusted
+        c0:
+          paths:
+            - content[*].text
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 800
+        tr0:
+          paths:
+            - trail[*].content_raw
+            - trail[*].content
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasPostsArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 800
+        ok:
+          coalesceVars:
+            - i1
+            - i2
+            - t1
+            - t2
+            - b1
+            - b2
+            - b3
+            - c0
+            - tr0
       each:
         template: "1"
-        whenVars: [ ok ]
-    onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
-    validCnt: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
-    hasValidPosts: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-    hasRecsOrBlogTitle: { coalesceVars: [ hasValidPosts, blogTitle ] }
-    isValidEq1: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
-    hasP0Obj: { lenOf: response.posts.0, pathTypes: [ object ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-    p0Id1: { paths: [ response.posts.0.id_string ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-    p0Id2: { paths: [ response.posts.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-    p0Id: { coalesceVars: [ p0Id1, p0Id2 ] }
-    p0Type: { paths: [ response.posts.0.type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-    p0BlogRaw: { paths: [ response.posts.0.blog_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-    p0Blog: { coalesceVars: [ p0BlogRaw, blogName ] }
-    p0DateStr: { paths: [ response.posts.0.date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-    p0Ts:
-      paths: [ response.posts.0.timestamp ]
-      pathTypes: [ number, string ]
+        whenVars:
+          - ok
+    onesJson:
+      template: "[{onesCsv}]"
+      whenVars:
+        - onesCsv
+    validCnt:
+      coalesceVars:
+        - onesJson
       steps:
-        - { op: when, when: { var: hasP0Obj, op: exists } }
-        - { op: when, when: { var: p0DateStr, not: true, op: exists } }
-        - { op: trim }
-        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-        - { op: toInt, mode: truncate }
-        - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
-        - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
-    p0Date: { coalesceVars: [ p0DateStr, p0Ts ] }
-    p0Url: { paths: [ response.posts.0.post_url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-    p0T1: { paths: [ response.posts.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-    p0T2: { paths: [ response.posts.0.summary ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-    p0TitleDirect: { coalesceVars: [ p0T1, p0T2 ] }
-    p0B1: { paths: [ response.posts.0.body ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: trim } ] }
-    p0B2: { paths: [ response.posts.0.caption ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: trim } ] }
-    p0B3: { paths: [ response.posts.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: trim } ] }
-    hasP0ContentArr: { lenOf: response.posts.0.content, pathTypes: [ array ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+        - op: parseJson
+        - op: count
+      default: "0"
+    hasValidPosts:
+      coalesceVars:
+        - validCnt
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
+    hasRecsOrBlogTitle:
+      coalesceVars:
+        - hasValidPosts
+        - blogTitle
+    isValidEq1:
+      coalesceVars:
+        - validCnt
+      steps:
+        - op: when
+          when:
+            op: equals
+            value: "1"
+          then: "1"
+          else: ""
+    hasP0Obj:
+      lenOf: response.posts.0
+      pathTypes:
+        - object
+      steps:
+        - op: when
+          when:
+            var: hasPostsArr
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
+    p0Id1:
+      paths:
+        - response.posts.0.id_string
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 48
+    p0Id2:
+      paths:
+        - response.posts.0.id
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 48
+    p0Id:
+      coalesceVars:
+        - p0Id1
+        - p0Id2
+    p0Type:
+      paths:
+        - response.posts.0.type
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 32
+    p0BlogRaw:
+      paths:
+        - response.posts.0.blog_name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 80
+    p0Blog:
+      coalesceVars:
+        - p0BlogRaw
+        - blogName
+    p0DateStr:
+      paths:
+        - response.posts.0.date
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 48
+    p0Ts:
+      paths:
+        - response.posts.0.timestamp
+      pathTypes:
+        - number
+        - string
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: when
+          when:
+            var: p0DateStr
+            not: true
+            op: exists
+        - op: trim
+        - op: when
+          when:
+            op: matches
+            value: ^-?\d+(?:\.\d+)?$
+        - op: toInt
+          mode: truncate
+        - op: when
+          when:
+            all:
+              - op: gt
+                num: 0
+              - op: lte
+                num: 4102444800
+        - op: formatDate
+          date:
+            epochUnit: s
+            output: isoDateTime
+            onInvalid: empty
+    p0Date:
+      coalesceVars:
+        - p0DateStr
+        - p0Ts
+    p0Url:
+      paths:
+        - response.posts.0.post_url
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: resolveUrl
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)(\?|#|$)
+          to: $1/$2
+      requireHttps: true
+    p0T1:
+      paths:
+        - response.posts.0.title
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 200
+    p0T2:
+      paths:
+        - response.posts.0.summary
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 200
+    p0TitleDirect:
+      coalesceVars:
+        - p0T1
+        - p0T2
+    p0B1:
+      paths:
+        - response.posts.0.body
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: trim
+    p0B2:
+      paths:
+        - response.posts.0.caption
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: trim
+    p0B3:
+      paths:
+        - response.posts.0.text
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: trim
+    hasP0ContentArr:
+      lenOf: response.posts.0.content
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
     p0NpfContent:
-      paths: [ response.posts.0.content ]
-      join: "\n\n"
+      paths:
+        - response.posts.0.content
+      join: |+
+        
+
       each:
-        paths: [ text ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - text
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { var: hasP0ContentArr, op: exists } }
-          - { op: stripTags }
-          - { op: plainField, maxChars: 800 }
-    hasP0TrailArr: { lenOf: response.posts.0.trail, pathTypes: [ array ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: when, when: { var: p0NpfContent, not: true, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+          - op: when
+            when:
+              var: hasP0ContentArr
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 800
+    hasP0TrailArr:
+      lenOf: response.posts.0.trail
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: when
+          when:
+            var: p0NpfContent
+            not: true
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
     p0NpfTrail:
-      paths: [ response.posts.0.trail ]
-      join: "\n\n"
+      paths:
+        - response.posts.0.trail
+      join: |+
+        
+
       eachVars:
-        tr1: { paths: [ content_raw ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0TrailArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-        tr2: { paths: [ content ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0TrailArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
+        tr1:
+          paths:
+            - content_raw
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasP0TrailArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 800
+        tr2:
+          paths:
+            - content
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: when
+              when:
+                var: hasP0TrailArr
+                op: exists
+            - op: stripTags
+            - op: plainField
+              maxChars: 800
       each:
-        coalesceVars: [ tr1, tr2 ]
-    p0Npf: { coalesceVars: [ p0NpfContent, p0NpfTrail ] }
-    p0B5: { paths: [ response.posts.0.summary ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: trim } ] }
-    p0Body: { coalesceVars: [ p0B1, p0B2, p0B3, p0Npf, p0B5 ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 2000 } ] }
-    p0BodyTitle: { coalesceVars: [ p0Body ], steps: [ { op: truncate, maxChars: 90 } ] }
-    p0Title: { coalesceVars: [ p0TitleDirect, p0BodyTitle ] }
-    p0Valid: { coalesceVars: [ p0Title, p0Id ] }
-    p0FallbackTitle: { template: "Tumblr Post {p0Id}", whenVars: [ p0Id ] }
-    p0RecTitle: { coalesceVars: [ p0Title, p0FallbackTitle ] }
-    p0SingleTitle: { coalesceVars: [ p0Title, blogTitle, p0Blog ] }
-    p0SingleDesc: { coalesceVars: [ p0Body ], steps: [ { op: truncate, maxChars: 260 } ] }
-    p0Notes: { paths: [ response.posts.0.note_count ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-    hasP0TagsArr: { lenOf: response.posts.0.tags, pathTypes: [ array ], steps: [ { op: when, when: { var: hasP0Obj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+        coalesceVars:
+          - tr1
+          - tr2
+    p0Npf:
+      coalesceVars:
+        - p0NpfContent
+        - p0NpfTrail
+    p0B5:
+      paths:
+        - response.posts.0.summary
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: trim
+    p0Body:
+      coalesceVars:
+        - p0B1
+        - p0B2
+        - p0B3
+        - p0Npf
+        - p0B5
+      steps:
+        - op: sanitizeUntrusted
+        - op: truncate
+          maxChars: 2000
+    p0BodyTitle:
+      coalesceVars:
+        - p0Body
+      steps:
+        - op: truncate
+          maxChars: 90
+    p0Title:
+      coalesceVars:
+        - p0TitleDirect
+        - p0BodyTitle
+    p0Valid:
+      coalesceVars:
+        - p0Title
+        - p0Id
+    p0FallbackTitle:
+      template: Tumblr Post {p0Id}
+      whenVars:
+        - p0Id
+    p0RecTitle:
+      coalesceVars:
+        - p0Title
+        - p0FallbackTitle
+    p0SingleTitle:
+      coalesceVars:
+        - p0Title
+        - blogTitle
+        - p0Blog
+    p0SingleDesc:
+      coalesceVars:
+        - p0Body
+      steps:
+        - op: truncate
+          maxChars: 260
+    p0Notes:
+      paths:
+        - response.posts.0.note_count
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: stripTags
+        - op: plainField
+          maxChars: 24
+    hasP0TagsArr:
+      lenOf: response.posts.0.tags
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            var: hasP0Obj
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
     p0TagsNl:
-      paths: [ response.posts.0.tags ]
+      paths:
+        - response.posts.0.tags
       limit: 8
-      join: "\n"
+      join: |+
+        
       each:
-        paths: [ _value ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - _value
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { var: hasP0TagsArr, op: exists } }
-          - { op: stripTags }
-          - { op: plainField, maxChars: 48 }
-    useSinglePostLayout: { template: "1", whenVars: [ isValidEq1, hasP0Obj, p0Valid, p0Body ] }
-    oneLit: { literal: "1" }
+          - op: when
+            when:
+              var: hasP0TagsArr
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 48
+    useSinglePostLayout:
+      template: "1"
+      whenVars:
+        - isValidEq1
+        - hasP0Obj
+        - p0Valid
+        - p0Body
+    oneLit:
+      literal: "1"
   guard:
-    requireVars: [ hasPostsOrBlog, hasRecsOrBlogTitle ]
-    fallbackUnlessVars: [ useSinglePostLayout ]
+    requireVars:
+      - hasPostsOrBlog
+      - hasRecsOrBlogTitle
+    fallbackUnlessVars:
+      - useSinglePostLayout
   emit:
     titleTemplate: "{p0SingleTitle}"
     descriptionVar: p0SingleDesc
-    authorVar: authorName
     publishedTimeVar: p0Date
     bullets:
-      - { label: Blog, template: "{authorName}", whenVar: authorName }
-      - { label: Published, template: "{p0Date}", whenVar: p0Date }
-      - { label: Notes, template: "{p0Notes}", whenVar: p0Notes }
+      - label: Blog
+        template: "{authorName}"
+        whenVar: authorName
+      - label: Published
+        template: "{p0Date}"
+        whenVar: p0Date
+      - label: Notes
+        template: "{p0Notes}"
+        whenVar: p0Notes
     bodyVar: p0Body
-    linksVars: [ blogUrl, p0Url ]
+    linksVars:
+      - blogUrl
+      - p0Url
     recordFields:
       title: "{p0RecTitle}"
       id: "{p0Id}"
@@ -215,90 +1076,386 @@ dslV2:
       url: "{p0Url}"
       tags: "{p0TagsNl}"
     recordTypes:
-      tags: { type: array, sep: "\n" }
+      tags:
+        type: array
+        sep: |+
+          
     pagination:
       totalVar: totalPosts
       returnedVar: oneLit
       omitTruncated: true
-
-  # 2. Multi-post or blog-info layout (declares `defaults` so parent `defaults.guard` propagates down into `fallback.fallback`!)
   fallback:
-    defaults:
-      source: { kind: json }
     collections:
-      postsObjs: { arrayPath: response.posts }
+      postsObjs:
+        arrayPath: response.posts
     vars:
-      hasBlogObj: { lenOf: response.blog, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-      blogTitle: { paths: [ response.blog.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-      blogName: { paths: [ response.blog.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-      blogDesc: { paths: [ response.blog.description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1000 } ] }
-      blogDescShort: { coalesceVars: [ blogDesc ], steps: [ { op: truncate, maxChars: 260 } ] }
-      blogUrl: { paths: [ response.blog.url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-      authorName: { coalesceVars: [ blogTitle, blogName ] }
-      blogDef: { literal: "Tumblr Blog" }
-      docTitle: { coalesceVars: [ blogTitle, blogName, blogDef ] }
-      tp1: { paths: [ response.total_posts ], pathTypes: [ number, string, bool ], steps: [ { op: trim } ] }
-      tp2: { paths: [ response.blog.posts ], pathTypes: [ number, string, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: trim } ] }
-      tpRaw: { coalesceVars: [ tp1, tp2 ] }
-      totalPosts:
-        coalesceVars: [ tpRaw ]
+      blogDef:
+        literal: Tumblr Blog
+      docTitle:
+        coalesceVars:
+          - blogTitle
+          - blogName
+          - blogDef
+      hasPostsArr:
+        lenOf: response.posts
+        pathTypes:
+          - array
         steps:
-          - { op: when, when: { op: matches, value: '^-?\d+$' } }
-          - { op: toInt, mode: truncate }
-          - { op: when, when: { op: gte, num: 0 } }
-      hasPostsArr: { lenOf: response.posts, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          - op: when
+            when:
+              op: gt
+              num: 0
       onesCsv:
-        paths: [ postsObjs ]
+        paths:
+          - postsObjs
         limit: 25
         join: ","
         eachVars:
-          i1: { paths: [ id_string ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-          i2: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-          t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-          t2: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-          b1: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-          b2: { paths: [ caption ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-          b3: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-          c0: { paths: [ "content[*].text" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-          tr0: { paths: [ "trail[*].content_raw", "trail[*].content" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-          ok: { coalesceVars: [ i1, i2, t1, t2, b1, b2, b3, c0, tr0 ] }
+          i1:
+            paths:
+              - id_string
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
+          i2:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
+          t1:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          t2:
+            paths:
+              - summary
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          b1:
+            paths:
+              - body
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: sanitizeUntrusted
+          b2:
+            paths:
+              - caption
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: sanitizeUntrusted
+          b3:
+            paths:
+              - text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: sanitizeUntrusted
+          c0:
+            paths:
+              - content[*].text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 800
+          tr0:
+            paths:
+              - trail[*].content_raw
+              - trail[*].content
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 800
+          ok:
+            coalesceVars:
+              - i1
+              - i2
+              - t1
+              - t2
+              - b1
+              - b2
+              - b3
+              - c0
+              - tr0
         each:
           template: "1"
-          whenVars: [ ok ]
-      onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
-      validCnt: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
-      hasValidPosts: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          whenVars:
+            - ok
+      onesJson:
+        template: "[{onesCsv}]"
+        whenVars:
+          - onesCsv
+      validCnt:
+        coalesceVars:
+          - onesJson
+        steps:
+          - op: parseJson
+          - op: count
+        default: "0"
+      hasValidPosts:
+        coalesceVars:
+          - validCnt
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       postUrlsNl:
-        paths: [ postsObjs ]
+        paths:
+          - postsObjs
         limit: 25
-        join: "\n"
+        join: |+
+          
         eachVars:
-          i1: { paths: [ id_string ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-          i2: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-          t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-          t2: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-          b1: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-          b2: { paths: [ caption ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-          b3: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: sanitizeUntrusted } ] }
-          c0: { paths: [ "content[*].text" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-          tr0: { paths: [ "trail[*].content_raw", "trail[*].content" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasPostsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-          ok: { coalesceVars: [ i1, i2, t1, t2, b1, b2, b3, c0, tr0 ] }
-          u: { paths: [ post_url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ok, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-          zLit: { literal: "__NO_URL__" }
-          uOrZ: { coalesceVars: [ u, zLit ] }
+          i1:
+            paths:
+              - id_string
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
+          i2:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 48
+          t1:
+            paths:
+              - title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          t2:
+            paths:
+              - summary
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          b1:
+            paths:
+              - body
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: sanitizeUntrusted
+          b2:
+            paths:
+              - caption
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: sanitizeUntrusted
+          b3:
+            paths:
+              - text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: sanitizeUntrusted
+          c0:
+            paths:
+              - content[*].text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 800
+          tr0:
+            paths:
+              - trail[*].content_raw
+              - trail[*].content
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasPostsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 800
+          ok:
+            coalesceVars:
+              - i1
+              - i2
+              - t1
+              - t2
+              - b1
+              - b2
+              - b3
+              - c0
+              - tr0
+          u:
+            paths:
+              - post_url
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: ok
+                  op: exists
+              - op: resolveUrl
+              - op: regex
+                mode: replace
+                pattern: ^(https://[^/?#]+)(\?|#|$)
+                to: $1/$2
+            requireHttps: true
+          zLit:
+            literal: __NO_URL__
+          uOrZ:
+            coalesceVars:
+              - u
+              - zLit
         each:
           template: "{uOrZ}"
-          whenVars: [ ok ]
+          whenVars:
+            - ok
     guard:
-      fallbackUnlessVars: [ hasValidPosts ]
+      fallbackUnlessVars:
+        - hasValidPosts
     emit:
       titleTemplate: "{docTitle}"
-      descriptionVar: blogDescShort
-      authorVar: authorName
-      bullets:
-        - { label: Blog Name, template: "{blogName}", whenVar: blogName }
-        - { label: URL, template: "{blogUrl}", whenVar: blogUrl }
-        - { label: Description, template: "{blogDesc}", whenVar: blogDesc }
       sections:
         - heading: Posts
           whenVar: hasPostsArr
@@ -307,79 +1464,366 @@ dslV2:
           limitAfterRequire: true
           requireItemVar: rowOk
           itemVars:
-            id1: { paths: [ id_string ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-            id2: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-            pid: { coalesceVars: [ id1, id2 ] }
-            pType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-            pbRaw: { paths: [ blog_name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-            pBlog: { coalesceVars: [ pbRaw, blogName ] }
-            pdStr: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
-            pTs:
-              paths: [ timestamp ]
-              pathTypes: [ number, string ]
+            id1:
+              paths:
+                - id_string
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-                - { op: when, when: { var: pdStr, not: true, op: exists } }
-                - { op: trim }
-                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-                - { op: toInt, mode: truncate }
-                - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
-                - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
-            pDate: { coalesceVars: [ pdStr, pTs ] }
-            pUrl: { paths: [ post_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-            pt1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-            pt2: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-            pTitleDirect: { coalesceVars: [ pt1, pt2 ] }
-            pb1: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            pb2: { paths: [ caption ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            pb3: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            hasContArr: { lenOf: content, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                - op: stripTags
+                - op: plainField
+                  maxChars: 48
+            id2:
+              paths:
+                - id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 48
+            pid:
+              coalesceVars:
+                - id1
+                - id2
+            pType:
+              paths:
+                - type
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 32
+            pbRaw:
+              paths:
+                - blog_name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 80
+            pBlog:
+              coalesceVars:
+                - pbRaw
+                - blogName
+            pdStr:
+              paths:
+                - date
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 48
+            pTs:
+              paths:
+                - timestamp
+              pathTypes:
+                - number
+                - string
+              steps:
+                - op: when
+                  when:
+                    var: pdStr
+                    not: true
+                    op: exists
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^-?\d+(?:\.\d+)?$
+                - op: toInt
+                  mode: truncate
+                - op: when
+                  when:
+                    all:
+                      - op: gt
+                        num: 0
+                      - op: lte
+                        num: 4102444800
+                - op: formatDate
+                  date:
+                    epochUnit: s
+                    output: isoDateTime
+                    onInvalid: empty
+            pDate:
+              coalesceVars:
+                - pdStr
+                - pTs
+            pUrl:
+              paths:
+                - post_url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
+              requireHttps: true
+            pt1:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 200
+            pt2:
+              paths:
+                - summary
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 200
+            pTitleDirect:
+              coalesceVars:
+                - pt1
+                - pt2
+            pb1:
+              paths:
+                - body
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pb2:
+              paths:
+                - caption
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pb3:
+              paths:
+                - text
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            hasContArr:
+              lenOf: content
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             npfCont:
-              paths: [ content ]
-              join: "\n\n"
+              paths:
+                - content
+              join: |+
+                
+
               each:
-                paths: [ text ]
-                pathTypes: [ string, number, bool ]
+                paths:
+                  - text
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: when, when: { var: hasContArr, op: exists } }
-                  - { op: stripTags }
-                  - { op: plainField, maxChars: 800 }
-            hasTrArr: { lenOf: trail, pathTypes: [ array ], steps: [ { op: when, when: { var: npfCont, not: true, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+                  - op: when
+                    when:
+                      var: hasContArr
+                      op: exists
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 800
+            hasTrArr:
+              lenOf: trail
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    var: npfCont
+                    not: true
+                    op: exists
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             npfTrail:
-              paths: [ trail ]
-              join: "\n\n"
+              paths:
+                - trail
+              join: |+
+                
+
               eachVars:
-                tr1: { paths: [ content_raw ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTrArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
-                tr2: { paths: [ content ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasTrArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 800 } ] }
+                tr1:
+                  paths:
+                    - content_raw
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasTrArr
+                        op: exists
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 800
+                tr2:
+                  paths:
+                    - content
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        var: hasTrArr
+                        op: exists
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 800
               each:
-                coalesceVars: [ tr1, tr2 ]
-            npfTxt: { coalesceVars: [ npfCont, npfTrail ] }
-            pb5: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-            pBody: { coalesceVars: [ pb1, pb2, pb3, npfTxt, pb5 ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 2000 } ] }
-            pBodyTitle: { coalesceVars: [ pBody ], steps: [ { op: truncate, maxChars: 90 } ] }
-            pTitle: { coalesceVars: [ pTitleDirect, pBodyTitle ] }
-            rowOk: { coalesceVars: [ pTitle, pid ] }
-            fbRecTitle: { template: "Tumblr Post {pid}", whenVars: [ pid ] }
-            recTitle: { coalesceVars: [ pTitle, fbRecTitle ] }
-            cellRaw: { coalesceVars: [ pTitle, pid ] }
-            postCell: { coalesceVars: [ cellRaw ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 90 }, { op: replaceLiteral, from: "|", to: "\\|" } ] }
-            noteCount: { paths: [ note_count ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-            hasTagsArr: { lenOf: tags, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                coalesceVars:
+                  - tr1
+                  - tr2
+            npfTxt:
+              coalesceVars:
+                - npfCont
+                - npfTrail
+            pb5:
+              paths:
+                - summary
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: trim
+            pBody:
+              coalesceVars:
+                - pb1
+                - pb2
+                - pb3
+                - npfTxt
+                - pb5
+              steps:
+                - op: sanitizeUntrusted
+                - op: truncate
+                  maxChars: 2000
+            pBodyTitle:
+              coalesceVars:
+                - pBody
+              steps:
+                - op: truncate
+                  maxChars: 90
+            pTitle:
+              coalesceVars:
+                - pTitleDirect
+                - pBodyTitle
+            rowOk:
+              coalesceVars:
+                - pTitle
+                - pid
+            fbRecTitle:
+              template: Tumblr Post {pid}
+              whenVars:
+                - pid
+            recTitle:
+              coalesceVars:
+                - pTitle
+                - fbRecTitle
+            cellRaw:
+              coalesceVars:
+                - pTitle
+                - pid
+            postCell:
+              coalesceVars:
+                - cellRaw
+              steps:
+                - op: sanitizeUntrusted
+                - op: truncate
+                  maxChars: 90
+                - op: replaceLiteral
+                  from: "|"
+                  to: \|
+            noteCount:
+              paths:
+                - note_count
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 24
+            hasTagsArr:
+              lenOf: tags
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             tagsNl:
-              paths: [ tags ]
+              paths:
+                - tags
               limit: 8
-              join: "\n"
+              join: |+
+                
               each:
-                paths: [ _value ]
-                pathTypes: [ string, number, bool ]
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: when, when: { var: hasTagsArr, op: exists } }
-                  - { op: stripTags }
-                  - { op: plainField, maxChars: 48 }
+                  - op: when
+                    when:
+                      var: hasTagsArr
+                      op: exists
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 48
           columns:
-            - { header: Post, template: "{postCell}" }
-            - { header: Type, template: "{pType}" }
-            - { header: Date, template: "{pDate}" }
-            - { header: Notes, template: "{noteCount}" }
+            - header: Post
+              template: "{postCell}"
+            - header: Type
+              template: "{pType}"
+            - header: Date
+              template: "{pDate}"
+            - header: Notes
+              template: "{noteCount}"
           recordFields:
             title: "{recTitle}"
             id: "{pid}"
@@ -390,46 +1834,34 @@ dslV2:
             url: "{pUrl}"
             tags: "{tagsNl}"
           recordTypes:
-            tags: { type: array, sep: "\n" }
-      linksVars: [ blogUrl, postUrlsNl ]
+            tags:
+              type: array
+              sep: |+
+                
+      linksVars:
+        - blogUrl
+        - postUrlsNl
       pagination:
         totalVar: totalPosts
         omitTruncated: true
-
-    # 3. Blog-info only (`len(recs) == 0 && blogTitle != ""`) -> `Returned: nil` (`totalOnly: true`)
     fallback:
-      vars:
-        hasBlogObj: { lenOf: response.blog, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-        blogTitle: { paths: [ response.blog.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-        blogName: { paths: [ response.blog.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-        blogDesc: { paths: [ response.blog.description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1000 } ] }
-        blogDescShort: { coalesceVars: [ blogDesc ], steps: [ { op: truncate, maxChars: 260 } ] }
-        blogUrl: { paths: [ response.blog.url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
-        authorName: { coalesceVars: [ blogTitle, blogName ] }
-        tp1: { paths: [ response.total_posts ], pathTypes: [ number, string, bool ], steps: [ { op: trim } ] }
-        tp2: { paths: [ response.blog.posts ], pathTypes: [ number, string, bool ], steps: [ { op: when, when: { var: hasBlogObj, op: exists } }, { op: trim } ] }
-        tpRaw: { coalesceVars: [ tp1, tp2 ] }
-        totalPosts:
-          coalesceVars: [ tpRaw ]
-          steps:
-            - { op: when, when: { op: matches, value: '^-?\d+$' } }
-            - { op: toInt, mode: truncate }
-            - { op: when, when: { op: gte, num: 0 } }
       guard:
-        requireVars: [ blogTitle ]
+        requireVars:
+          - blogTitle
       emit:
         titleTemplate: "{blogTitle}"
-        descriptionVar: blogDescShort
-        authorVar: authorName
-        bullets:
-          - { label: Blog Name, template: "{blogName}", whenVar: blogName }
-          - { label: URL, template: "{blogUrl}", whenVar: blogUrl }
-          - { label: Description, template: "{blogDesc}", whenVar: blogDesc }
-        linksVars: [ blogUrl ]
+        linksVars:
+          - blogUrl
         pagination:
           totalVar: totalPosts
           totalOnly: true
-
+      source:
+        kind: json
+    source:
+      kind: json
+    defaults: {}
+  source:
+    kind: json
 routes:
   - match:
       hosts:
@@ -441,62 +1873,139 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: tumblr
     match:
-      hosts: [www.tumblr.com]
-      reservedFirstSegment: [dashboard, liked, search, login, register, settings, explore, following, activity, inbox, help, policy, privacy, terms]
+      hosts:
+        - www.tumblr.com
+      reservedFirstSegment:
+        - dashboard
+        - liked
+        - search
+        - login
+        - register
+        - settings
+        - explore
+        - following
+        - activity
+        - inbox
+        - help
+        - policy
+        - privacy
+        - terms
       exactSegments: false
     mode: dsl_v2
     dslV2:
       guard:
         rejectNegativeShell: true
-        genericTitles: [tumblr]
-        extraNotFoundSubstrings: ["there's nothing here"]
-        requireVars: [title]
-        requireBulletsOrVars: [desc]
+        genericTitles:
+          - tumblr
+        extraNotFoundSubstrings:
+          - there's nothing here
+        requireVars:
+          - title
+        requireBulletsOrVars:
+          - desc
       source:
         kind: html
         html:
           embeddedBalancedKey: PeeprRoute
       vars:
-        blogTitle: { embeddedPaths: [blog.title], sliceMax: 200 }
-        ogTitle: { metaKeys: [og:title], cssText: [title], stripRegexSuffix: "\\s*\\|\\s*Tumblr.*$", sliceMax: 240 }
-        title: { coalesceVars: [blogTitle, ogTitle] }
-        blogName: { embeddedPaths: [blog.name], sliceMax: 80 }
-        blogDesc: { embeddedPaths: [blog.description], sliceMax: 1000 }
-        ogDesc: { metaKeys: [og:description], sliceMax: 1600 }
-        desc: { coalesceVars: [blogDesc, ogDesc] }
-        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
-        author: { coalesceVars: [blogName, blogTitle] }
-        ogUrl: { metaKeys: [og:url], steps: [{ op: resolveUrl }], requireHttps: true }
+        blogTitle:
+          embeddedPaths:
+            - blog.title
+          sliceMax: 200
+        ogTitle:
+          metaKeys:
+            - og:title
+          cssText:
+            - title
+          stripRegexSuffix: \s*\|\s*Tumblr.*$
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - blogTitle
+            - ogTitle
+        blogName:
+          embeddedPaths:
+            - blog.name
+          sliceMax: 80
+        blogDesc:
+          embeddedPaths:
+            - blog.description
+          sliceMax: 1000
+        ogDesc:
+          metaKeys:
+            - og:description
+          sliceMax: 1600
+        desc:
+          coalesceVars:
+            - blogDesc
+            - ogDesc
+        metaDesc:
+          whenVars:
+            - desc
+          template: "{desc}"
+          sliceMax: 260
+        author:
+          coalesceVars:
+            - blogName
+            - blogTitle
+        ogUrl:
+          metaKeys:
+            - og:url
+          steps:
+            - op: resolveUrl
+          requireHttps: true
       emit:
         titleTemplate: "{title}"
         descriptionVar: metaDesc
         authorVar: author
         bullets:
-          - { label: Blog, template: "{blogName}", whenVar: blogName }
+          - label: Blog
+            template: "{blogName}"
+            whenVar: blogName
         bodyVar: desc
         sections:
           - heading: Posts
-            arrayPath: "$embedded.timeline.elements"
+            arrayPath: $embedded.timeline.elements
             limit: 25
             itemVars:
-              pid: { paths: [idString, id], sliceMax: 48 }
-              pTitle: { paths: [summary, title], sliceMax: 180 }
-              pDate: { paths: [date], sliceMax: 48 }
-              pUrl: { paths: [postUrl], steps: [{ op: resolveUrl }], requireHttps: true }
+              pid:
+                paths:
+                  - idString
+                  - id
+                sliceMax: 48
+              pTitle:
+                paths:
+                  - summary
+                  - title
+                sliceMax: 180
+              pDate:
+                paths:
+                  - date
+                sliceMax: 48
+              pUrl:
+                paths:
+                  - postUrl
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
             requireItemVar: pTitle
-            collectLinkVars: [ogUrl, pUrl]
+            collectLinkVars:
+              - ogUrl
+              - pUrl
             columns:
-              - { header: Post, template: "{pTitle}" }
-              - { header: Date, template: "{pDate}" }
+              - header: Post
+                template: "{pTitle}"
+              - header: Date
+                template: "{pDate}"
             recordFields:
               date: "{pDate}"
               id: "{pid}"
               title: "{pTitle}"
               url: "{pUrl}"
-        linksVars: [ogUrl]
+        linksVars:
+          - ogUrl
         pagination:
           omitFalseTruncated: true

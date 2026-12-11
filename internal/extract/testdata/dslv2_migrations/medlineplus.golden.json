@@ -107,6 +107,44 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Diabetes",
+      "description": "Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high.",
+      "markdown": "# Diabetes\n\nDiabetes is a disease in which your blood glucose, or blood sugar, levels are too high.\n\nGlucose comes from the foods you eat. Insulin is a hormone that helps the glucose get into your cells to give them energy.\n\nOver time, having too much glucose in your blood can cause serious problems with your eyes, kidneys, and nerves.",
+      "links": [
+        "https://medlineplus.gov/diabetes.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "title": "Diabetes",
+          "url": "https://medlineplus.gov/diabetes.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "search-many-truncated.json",
     "case": "positive",
     "ok": true,

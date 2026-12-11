@@ -424,6 +424,30 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usajobs_html", "jobs/usajobs", []string{"html-duties-view.json", "html-jobposting-graph.json", "html-jobposting-itemlist.json", "html-jobposting-ld.json", "html-jsonld-generic-cards.json", "html-search-cards.json"}},
 		// DSL v2 batch 12 (PRIMITIVES-RFC P31-P34): dispatched by Wave2dJobsRunHTML after its structural preamble.
 		{"enterprise_ats_full_html", "jobs/enterprise-ats-full", []string{"html-avature-board-brand.json", "html-avature-board.json", "html-avature-detail-body.json", "html-avature-detail-candidates.json", "html-avature-jobdetail.json", "html-cornerstone-article.json", "html-cornerstone-generic.json", "html-cornerstone-jsonld-pascal.json", "html-jsonld-posting.json", "html-phenom-ddo-board-many.json", "html-phenom-ddo-board.json", "html-phenom-ddo-detail.json", "html-phenom-ddo-key.json"}},
+		// DSL v2 batch 41: retired wave2c_health_transport (4), wave2c_science (2), wave2d_media_video (14), and wave2d_local (3) HTML modes.
+		{"dailymed_html", "research-health/dailymed", []string{"html-fallback.json"}},
+		{"medlineplus_html", "research-health/medlineplus", []string{"html-fallback.json"}},
+		{"fmcsa_safer_html", "public-records/fmcsa-safer", []string{"html-fallback.json"}},
+		{"auto_dealer_html", "commerce-social/auto-dealer-inventory", []string{"default.json", "dom-cards.json"}},
+		{"weather_gov_html", "research-health/weather-gov", []string{"html-fallback.json"}},
+		{"recreation_gov_html", "public-records/recreation-gov-ridb", []string{"html-fallback.json"}},
+		{"brightspot_html", "commerce-social/brightspot", []string{"default.json"}},
+		{"wp_vip_newspack_html", "commerce-social/wordpress-vip-newspack", []string{"html-fallback.json"}},
+		{"nyt_html", "commerce-social/nyt-api", []string{"html-fallback.json"}},
+		{"npr_pbs_html", "commerce-social/npr-pbs", []string{"html-fallback.json", "text-npr-html.json"}},
+		{"medium_html", "commerce-social/medium", []string{"html-fallback.json"}},
+		{"newsletter_archives_html", "commerce-social/newsletter-archives", []string{"html-fallback.json"}},
+		{"newswire_html", "commerce-social/newswire-pack", []string{"html-fallback.json"}},
+		{"podcasts_apple_html", "commerce-social/podcasts-apple-lookup", []string{"html-fallback.json"}},
+		{"vimeo_html", "commerce-social/vimeo", []string{"html-fallback.json"}},
+		{"wistia_html", "commerce-social/wistia", []string{"html-fallback.json"}},
+		{"brightcove_html", "commerce-social/brightcove", []string{"html-fallback.json"}},
+		{"jwplayer_html", "commerce-social/jwplayer", []string{"html-fallback.json"}},
+		{"twitch_kick_html", "commerce-social/twitch-kick", []string{"html-fallback.json"}},
+		{"rumble_odysee_html", "commerce-social/rumble-odysee", []string{"html-fallback.json"}},
+		{"ticketmaster_html", "commerce-social/ticketmaster-discovery", []string{"html-fallback.json"}},
+		{"county_assessor_html", "public-records/county-assessor", []string{"default.json", "iasworld-html.json", "qpublic-html.json"}},
+		{"hud_fhfa_html", "public-records/hud-fhfa", []string{"html-fallback.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -485,6 +509,25 @@ func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getC
 	case wave2dJobsDSLV2HTMLModes[mode] != "":
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave2dJobsRunHTML(mode, rawHTML, baseURL, extractorID)
+		}
+	case wave2dMediaVideoDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return Wave2dMediaVideoRunHTML(mode, rawHTML, baseURL, extractorID)
+		}
+	case wave2dLocalDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			out, ok := RunWave2dLocalHTMLMode(mode, rawHTML, baseURL)
+			if !ok {
+				return nil
+			}
+			var res DeclarativePostFetchResult
+			if err := json.Unmarshal([]byte(out), &res); err != nil {
+				return nil
+			}
+			if extractorID != "" {
+				res.ExtractorID = extractorID
+			}
+			return &res
 		}
 	}
 	return nil

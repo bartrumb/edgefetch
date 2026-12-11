@@ -3,245 +3,1035 @@
 id: bike-index
 name: Bike Index Registry
 category: public-records
-description: "Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports, and search queries with HTML detail fallback."
+description: Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports, and search queries with HTML detail fallback.
 domains:
   - bikeindex.org
   - www.bikeindex.org
 auth_mode: pub
 exampleUrls:
-  - "https://bikeindex.org/api/v3/search?page=1&per_page=5"
-  - "https://bikeindex.org/api/v3/bikes/3550041"
-  - "https://bikeindex.org/bikes/3550041"
-
-# Was legacy/bike_index_json (DSL v2 batch 22). One spec shared by the three twin routes (P35). The guard mirrors
-# waveCommonIsJSONError with the wave2b options (`meta.responseCode`). A non-empty `bike` object is one record;
-# else a `bikes` array is the search table (at most 25 rows, non-object and empty elements skipped).
+  - https://bikeindex.org/api/v3/search?page=1&per_page=5
+  - https://bikeindex.org/api/v3/bikes/3550041
+  - https://bikeindex.org/bikes/3550041
 dsl: 2
 dslV2:
   defaults:
-    source: {kind: json}
+    vars:
+      title:
+        template: "Bike Index Search: {q}"
+        whenVars:
+          - q
+        default: Bike Index Registry Results
+      q1:
+        queryParams:
+          - q
+        steps:
+          - op: plainField
+            maxChars: 200
+      q2:
+        queryParams:
+          - query
+        steps:
+          - op: plainField
+            maxChars: 200
+      q3:
+        queryParams:
+          - term
+        steps:
+          - op: plainField
+            maxChars: 200
+      q4:
+        queryParams:
+          - search
+        steps:
+          - op: plainField
+            maxChars: 200
+      q5:
+        queryParams:
+          - keyword
+        steps:
+          - op: plainField
+            maxChars: 200
+      q:
+        coalesceVars:
+          - q1
+          - q2
+          - q3
+          - q4
+          - q5
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - {field: meta.responseCode, op: gte, num: 400}
+        - field: meta.responseCode
+          op: gte
+          num: 400
+    emit:
+      titleTemplate: "{title}"
   variants:
-  # /api/v3/bikes/{id}: {"bike": {...}}. Bullets and the heading re-read the record values through a second plain
-  # pass (legacy wave2aPlain over the record), so they use the `*2` vars.
-  - when:
-      condition: {field: bike, op: lenGte, num: 1, fieldTypes: [object]}
-    extract:
-      vars:
-        id: {paths: [bike.id], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 64}]}
-        title: {paths: [bike.title], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 256}]}
-        serial: {paths: [bike.serial], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 128}]}
-        mfr: {paths: [bike.manufacturer_name], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 128}]}
-        model: {paths: [bike.frame_model], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 128}]}
-        year: {paths: [bike.year], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gte, num: 1900}}, {op: when, when: {op: lte, num: 2035}}, {op: toInt, mode: truncate}]}
-        frameSize: {paths: [bike.frame_size], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 64}]}
-        colors:
-          paths: [bike.frame_colors]
-          pathTypes: [array]
-          each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 48}]}
-          limit: 8
-          join: "\n"
-        stolen: {paths: [bike.stolen], pathTypes: [bool], format: raw_scalar, default: 'false'}
-        # date_stolen: a positive number (or numeric string) is Unix seconds, truncated, kept within 1990..2100;
-        # anything else is an ISO date (kept as written) or a YYYY/MM/DD date.
-        dsNum: {paths: [bike.date_stolen], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gt, num: 0}}, {op: toInt, mode: truncate}, {op: when, when: {op: gte, num: 631152000}}, {op: when, when: {op: lte, num: 4102444800}}, {op: formatDate, date: {epochUnit: s, output: isoDateTime}}]}
-        dsText: {paths: [bike.date_stolen], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: when, when: {not: true, any: [{op: gt, num: 0}, {op: lte, num: 0}]}}, {op: plainField, maxChars: 64}]}
-        dsIso: {coalesceVars: [dsText], steps: [{op: formatDate, date: {output: isoPassThrough}}]}
-        dsYmd: {coalesceVars: [dsText], steps: [{op: regex, mode: replace, pattern: '^([0-9]{4})/([0-9]{2})/([0-9]{2})(?:[ \t]+[0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?$', to: '${1}-${2}-${3}'}, {op: regex, mode: match, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}, {op: formatDate, date: {output: isoDate}}]}
-        dateStolen: {coalesceVars: [dsNum, dsIso, dsYmd]}
-        locS: {paths: [bike.stolen_location], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 200}]}
-        locF: {paths: [bike.location_found], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 200}]}
-        loc: {coalesceVars: [locS, locF]}
-        status: {paths: [bike.status], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 64}]}
-        latR: {paths: [bike.stolen_record.latitude], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gte, num: -90}}, {op: when, when: {op: lte, num: 90}}]}
-        lngR: {paths: [bike.stolen_record.longitude], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gte, num: -180}}, {op: when, when: {op: lte, num: 180}}]}
-        geo: {template: '1', whenVars: [latR, lngR], steps: [{op: when, when: {not: true, all: [{var: latR, op: gte, num: 0}, {var: latR, op: lte, num: 0}, {var: lngR, op: gte, num: 0}, {var: lngR, op: lte, num: 0}]}}]}
-        lat: {template: '{latR}', whenVars: [latR, geo], steps: [{op: math, fn: round, args: ['.'], decimals: 6}]}
-        lng: {template: '{lngR}', whenVars: [lngR, geo], steps: [{op: math, fn: round, args: ['.'], decimals: 6}]}
-        desc: {paths: [bike.description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 1000}]}
-        urlR: {paths: [bike.url], pathTypes: [string], steps: [{op: resolveUrl}]}
-        urlId: {template: 'https://bikeindex.org/bikes/{id}', whenVars: [id]}
-        url: {coalesceVars: [urlR, urlId]}
-        title2: {coalesceVars: [title], steps: [{op: plainField, maxChars: 256}], default: Bike Index Record}
-        id2: {coalesceVars: [id], steps: [{op: plainField, maxChars: 64}]}
-        mfr2: {coalesceVars: [mfr], steps: [{op: plainField, maxChars: 128}], markdownFormatted: true}
-        model2: {coalesceVars: [model], steps: [{op: plainField, maxChars: 128}], markdownFormatted: true}
-        year2: {coalesceVars: [year], steps: [{op: plainField, maxChars: 16}], markdownFormatted: true}
-        serial2: {coalesceVars: [serial], steps: [{op: plainField, maxChars: 128}]}
-        frameSize2: {coalesceVars: [frameSize], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        status2: {coalesceVars: [status], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        statusB: {template: Stolen, whenVars: [stolen], steps: [{op: when, when: {var: stolen, op: equals, value: 'true'}}]}
-        statusMd: {coalesceVars: [statusB, status2], markdownFormatted: true}
-        loc2: {coalesceVars: [loc], steps: [{op: plainField, maxChars: 200}], markdownFormatted: true}
-        ds2: {coalesceVars: [dateStolen], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        desc2: {coalesceVars: [desc], steps: [{op: plainField, maxChars: 1000}]}
-        descShort: {coalesceVars: [desc], steps: [{op: plainField, maxChars: 300}]}
-        idMd: {template: '`{id2}`', whenVars: [id2], markdownFormatted: true}
-        serialMd: {template: '`{serial2}`', whenVars: [serial2], markdownFormatted: true}
-      emit:
-        titleTemplate: '{title2}'
-        descriptionVar: descShort
-        publishedTimeVar: ds2
-        bullets:
-        - {label: Bike Index ID, template: '{idMd}', whenVar: idMd}
-        - {label: Manufacturer, template: '{mfr2}', whenVar: mfr2}
-        - {label: Model, template: '{model2}', whenVar: model2}
-        - {label: Year, template: '{year2}', whenVar: year2}
-        - {label: Serial, template: '{serialMd}', whenVar: serialMd}
-        - {label: Frame Size, template: '{frameSize2}', whenVar: frameSize2}
-        - {label: Status, template: '{statusMd}', whenVar: statusMd}
-        - {label: Location, template: '{loc2}', whenVar: loc2}
-        - {label: Date Stolen, template: '{ds2}', whenVar: ds2}
-        - {label: URL, template: '[{title2}]({url})', whenVar: url}
-        bodyVar: desc2
-        linksVars: [url]
-        recordFields:
-          source: bike-index
-          id: '{id}'
-          title: '{title}'
-          serial: '{serial}'
-          manufacturer: '{mfr}'
-          frameModel: '{model}'
-          year: '{year}'
-          frameSize: '{frameSize}'
-          colors: '{colors}'
-          stolen: '{stolen}'
-          dateStolen: '{dateStolen}'
-          stolenLocation: '{loc}'
-          status: '{status}'
-          latitude: '{lat}'
-          longitude: '{lng}'
-          description: '{desc}'
-          url: '{url}'
-        recordTypes:
-          colors: {type: array, sep: "\n"}
-          stolen: bool
-          latitude: number
-          longitude: number
-        pagination: {defaultTotal: 1}
-  # /api/v3/search: {"bikes": []} renders the empty-result note.
-  - when:
-      condition: {field: bikes, op: lenEq, num: 0, fieldTypes: [array]}
-    extract:
-      vars:
-        q1: {queryParams: [q], steps: [{op: plainField, maxChars: 200}]}
-        q2: {queryParams: [query], steps: [{op: plainField, maxChars: 200}]}
-        q3: {queryParams: [term], steps: [{op: plainField, maxChars: 200}]}
-        q4: {queryParams: [search], steps: [{op: plainField, maxChars: 200}]}
-        q5: {queryParams: [keyword], steps: [{op: plainField, maxChars: 200}]}
-        q: {coalesceVars: [q1, q2, q3, q4, q5]}
-        title: {template: 'Bike Index Search: {q}', whenVars: [q], default: Bike Index Registry Results}
-        empty: {literal: No matching bikes found.}
-      emit:
-        titleTemplate: '{title}'
-        bullets:
-        - {label: Returned, template: '0 of 0'}
-        bodyVar: empty
-        pagination: {defaultTotal: 0}
-  # /api/v3/search: a non-empty `bikes` array; legacy rejects it when no element is a non-empty object.
-  - when:
-      condition: {field: bikes, op: lenGte, num: 1, fieldTypes: [array]}
-    extract:
-      vars:
-        q1: {queryParams: [q], steps: [{op: plainField, maxChars: 200}]}
-        q2: {queryParams: [query], steps: [{op: plainField, maxChars: 200}]}
-        q3: {queryParams: [term], steps: [{op: plainField, maxChars: 200}]}
-        q4: {queryParams: [search], steps: [{op: plainField, maxChars: 200}]}
-        q5: {queryParams: [keyword], steps: [{op: plainField, maxChars: 200}]}
-        q: {coalesceVars: [q1, q2, q3, q4, q5]}
-        title: {template: 'Bike Index Search: {q}', whenVars: [q], default: Bike Index Registry Results}
-      emit:
-        titleTemplate: '{title}'
-        bullets:
-        - {label: Returned, template: '{_returned} of {_total}'}
-        sections:
-        - heading: Bikes
-          arrayPath: bikes
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: keep
-          failIfEmptyRows: true
-          itemVars:
-            # Scalar elements arrive wrapped as {_value: x}; legacy skipped them and empty objects.
-            keep: {literal: '1', steps: [{op: when, when: {all: [{field: '.', op: lenGte, num: 1, fieldTypes: [object]}, {field: _value, op: exists, not: true}]}}]}
-            id: {paths: [id], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 64}]}
-            title: {paths: [title], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 256}]}
-            serial: {paths: [serial], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 128}]}
-            mfr: {paths: [manufacturer_name], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 128}]}
-            model: {paths: [frame_model], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 128}]}
-            year: {paths: [year], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gte, num: 1900}}, {op: when, when: {op: lte, num: 2035}}, {op: toInt, mode: truncate}]}
-            frameSize: {paths: [frame_size], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 64}]}
-            colors:
-              paths: [frame_colors]
-              pathTypes: [array]
-              each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 48}]}
-              limit: 8
-              join: "\n"
-            stolen: {paths: [stolen], pathTypes: [bool], format: raw_scalar, default: 'false'}
-            dsNum: {paths: [date_stolen], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gt, num: 0}}, {op: toInt, mode: truncate}, {op: when, when: {op: gte, num: 631152000}}, {op: when, when: {op: lte, num: 4102444800}}, {op: formatDate, date: {epochUnit: s, output: isoDateTime}}]}
-            dsText: {paths: [date_stolen], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: when, when: {not: true, any: [{op: gt, num: 0}, {op: lte, num: 0}]}}, {op: plainField, maxChars: 64}]}
-            dsIso: {coalesceVars: [dsText], steps: [{op: formatDate, date: {output: isoPassThrough}}]}
-            dsYmd: {coalesceVars: [dsText], steps: [{op: regex, mode: replace, pattern: '^([0-9]{4})/([0-9]{2})/([0-9]{2})(?:[ \t]+[0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?$', to: '${1}-${2}-${3}'}, {op: regex, mode: match, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}, {op: formatDate, date: {output: isoDate}}]}
-            dateStolen: {coalesceVars: [dsNum, dsIso, dsYmd]}
-            locS: {paths: [stolen_location], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 200}]}
-            locF: {paths: [location_found], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 200}]}
-            loc: {coalesceVars: [locS, locF]}
-            status: {paths: [status], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 64}]}
-            latR: {paths: [stolen_record.latitude], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gte, num: -90}}, {op: when, when: {op: lte, num: 90}}]}
-            lngR: {paths: [stolen_record.longitude], pathTypes: [string, number], format: raw_scalar, steps: [{op: when, when: {op: gte, num: -180}}, {op: when, when: {op: lte, num: 180}}]}
-            geo: {template: '1', whenVars: [latR, lngR], steps: [{op: when, when: {not: true, all: [{var: latR, op: gte, num: 0}, {var: latR, op: lte, num: 0}, {var: lngR, op: gte, num: 0}, {var: lngR, op: lte, num: 0}]}}]}
-            lat: {template: '{latR}', whenVars: [latR, geo], steps: [{op: math, fn: round, args: ['.'], decimals: 6}]}
-            lng: {template: '{lngR}', whenVars: [lngR, geo], steps: [{op: math, fn: round, args: ['.'], decimals: 6}]}
-            desc: {paths: [description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 1000}]}
-            urlR: {paths: [url], pathTypes: [string], steps: [{op: resolveUrl}]}
-            urlId: {template: 'https://bikeindex.org/bikes/{id}', whenVars: [id]}
-            url: {coalesceVars: [urlR, urlId]}
-            ymm: {template: '{year} {mfr} {model}', steps: [{op: trim}]}
-            idT: {template: 'Bike #{id}'}
-            statusS: {template: Stolen, steps: [{op: when, when: {var: stolen, op: equals, value: 'true'}}]}
-            statusLabel: {coalesceVars: [status, statusS], default: Registered}
-            cT: {coalesceVars: [title, ymm, idT], markdownFormatted: true}
-            cM: {coalesceVars: [mfr], default: '-', markdownFormatted: true}
-            cS: {coalesceVars: [serial], default: '-', markdownFormatted: true}
-            cSt: {coalesceVars: [statusLabel], markdownFormatted: true}
-            cL: {coalesceVars: [loc], default: '-', markdownFormatted: true}
-          columns:
-          - {header: Title, template: '{cT}'}
-          - {header: Manufacturer, template: '{cM}'}
-          - {header: Serial, template: '{cS}'}
-          - {header: Status, template: '{cSt}'}
-          - {header: Location, template: '{cL}'}
-          collectLinkVars: [url]
+    - when:
+        condition:
+          field: bike
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - object
+      extract:
+        vars:
+          id:
+            paths:
+              - bike.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 64
+          title:
+            paths:
+              - bike.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 256
+          serial:
+            paths:
+              - bike.serial
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 128
+          mfr:
+            paths:
+              - bike.manufacturer_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 128
+          model:
+            paths:
+              - bike.frame_model
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 128
+          year:
+            paths:
+              - bike.year
+            pathTypes:
+              - string
+              - number
+            format: raw_scalar
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1900
+              - op: when
+                when:
+                  op: lte
+                  num: 2035
+              - op: toInt
+                mode: truncate
+          frameSize:
+            paths:
+              - bike.frame_size
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 64
+          colors:
+            paths:
+              - bike.frame_colors
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              format: raw_scalar
+              steps:
+                - op: plainField
+                  maxChars: 48
+            limit: 8
+            join: |+
+              
+          stolen:
+            paths:
+              - bike.stolen
+            pathTypes:
+              - bool
+            format: raw_scalar
+            default: "false"
+          dsNum:
+            paths:
+              - bike.date_stolen
+            pathTypes:
+              - string
+              - number
+            format: raw_scalar
+            steps:
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: toInt
+                mode: truncate
+              - op: when
+                when:
+                  op: gte
+                  num: 631152000
+              - op: when
+                when:
+                  op: lte
+                  num: 4102444800
+              - op: formatDate
+                date:
+                  epochUnit: s
+                  output: isoDateTime
+          dsText:
+            paths:
+              - bike.date_stolen
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: when
+                when:
+                  not: true
+                  any:
+                    - op: gt
+                      num: 0
+                    - op: lte
+                      num: 0
+              - op: plainField
+                maxChars: 64
+          dsIso:
+            coalesceVars:
+              - dsText
+            steps:
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          dsYmd:
+            coalesceVars:
+              - dsText
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^([0-9]{4})/([0-9]{2})/([0-9]{2})(?:[ \t]+[0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?$
+                to: ${1}-${2}-${3}
+              - op: regex
+                mode: match
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+              - op: formatDate
+                date:
+                  output: isoDate
+          dateStolen:
+            coalesceVars:
+              - dsNum
+              - dsIso
+              - dsYmd
+          locS:
+            paths:
+              - bike.stolen_location
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 200
+          locF:
+            paths:
+              - bike.location_found
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 200
+          loc:
+            coalesceVars:
+              - locS
+              - locF
+          status:
+            paths:
+              - bike.status
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 64
+          latR:
+            paths:
+              - bike.stolen_record.latitude
+            pathTypes:
+              - string
+              - number
+            format: raw_scalar
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: -90
+              - op: when
+                when:
+                  op: lte
+                  num: 90
+          lngR:
+            paths:
+              - bike.stolen_record.longitude
+            pathTypes:
+              - string
+              - number
+            format: raw_scalar
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: -180
+              - op: when
+                when:
+                  op: lte
+                  num: 180
+          geo:
+            template: "1"
+            whenVars:
+              - latR
+              - lngR
+            steps:
+              - op: when
+                when:
+                  not: true
+                  all:
+                    - var: latR
+                      op: gte
+                      num: 0
+                    - var: latR
+                      op: lte
+                      num: 0
+                    - var: lngR
+                      op: gte
+                      num: 0
+                    - var: lngR
+                      op: lte
+                      num: 0
+          lat:
+            template: "{latR}"
+            whenVars:
+              - latR
+              - geo
+            steps:
+              - op: math
+                fn: round
+                args:
+                  - .
+                decimals: 6
+          lng:
+            template: "{lngR}"
+            whenVars:
+              - lngR
+              - geo
+            steps:
+              - op: math
+                fn: round
+                args:
+                  - .
+                decimals: 6
+          desc:
+            paths:
+              - bike.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 1000
+          urlR:
+            paths:
+              - bike.url
+            pathTypes:
+              - string
+            steps:
+              - op: resolveUrl
+          urlId:
+            template: https://bikeindex.org/bikes/{id}
+            whenVars:
+              - id
+          url:
+            coalesceVars:
+              - urlR
+              - urlId
+          title2:
+            coalesceVars:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+            default: Bike Index Record
+          id2:
+            coalesceVars:
+              - id
+            steps:
+              - op: plainField
+                maxChars: 64
+          mfr2:
+            coalesceVars:
+              - mfr
+            steps:
+              - op: plainField
+                maxChars: 128
+            markdownFormatted: true
+          model2:
+            coalesceVars:
+              - model
+            steps:
+              - op: plainField
+                maxChars: 128
+            markdownFormatted: true
+          year2:
+            coalesceVars:
+              - year
+            steps:
+              - op: plainField
+                maxChars: 16
+            markdownFormatted: true
+          serial2:
+            coalesceVars:
+              - serial
+            steps:
+              - op: plainField
+                maxChars: 128
+          frameSize2:
+            coalesceVars:
+              - frameSize
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          status2:
+            coalesceVars:
+              - status
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          statusB:
+            template: Stolen
+            whenVars:
+              - stolen
+            steps:
+              - op: when
+                when:
+                  var: stolen
+                  op: equals
+                  value: "true"
+          statusMd:
+            coalesceVars:
+              - statusB
+              - status2
+            markdownFormatted: true
+          loc2:
+            coalesceVars:
+              - loc
+            steps:
+              - op: plainField
+                maxChars: 200
+            markdownFormatted: true
+          ds2:
+            coalesceVars:
+              - dateStolen
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          desc2:
+            coalesceVars:
+              - desc
+            steps:
+              - op: plainField
+                maxChars: 1000
+          descShort:
+            coalesceVars:
+              - desc
+            steps:
+              - op: plainField
+                maxChars: 300
+          idMd:
+            template: "`{id2}`"
+            whenVars:
+              - id2
+            markdownFormatted: true
+          serialMd:
+            template: "`{serial2}`"
+            whenVars:
+              - serial2
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{title2}"
+          descriptionVar: descShort
+          publishedTimeVar: ds2
+          bullets:
+            - label: Bike Index ID
+              template: "{idMd}"
+              whenVar: idMd
+            - label: Manufacturer
+              template: "{mfr2}"
+              whenVar: mfr2
+            - label: Model
+              template: "{model2}"
+              whenVar: model2
+            - label: Year
+              template: "{year2}"
+              whenVar: year2
+            - label: Serial
+              template: "{serialMd}"
+              whenVar: serialMd
+            - label: Frame Size
+              template: "{frameSize2}"
+              whenVar: frameSize2
+            - label: Status
+              template: "{statusMd}"
+              whenVar: statusMd
+            - label: Location
+              template: "{loc2}"
+              whenVar: loc2
+            - label: Date Stolen
+              template: "{ds2}"
+              whenVar: ds2
+            - label: URL
+              template: "[{title2}]({url})"
+              whenVar: url
+          bodyVar: desc2
+          linksVars:
+            - url
           recordFields:
             source: bike-index
-            id: '{id}'
-            title: '{title}'
-            serial: '{serial}'
-            manufacturer: '{mfr}'
-            frameModel: '{model}'
-            year: '{year}'
-            frameSize: '{frameSize}'
-            colors: '{colors}'
-            stolen: '{stolen}'
-            dateStolen: '{dateStolen}'
-            stolenLocation: '{loc}'
-            status: '{status}'
-            latitude: '{lat}'
-            longitude: '{lng}'
-            description: '{desc}'
-            url: '{url}'
+            id: "{id}"
+            title: "{title}"
+            serial: "{serial}"
+            manufacturer: "{mfr}"
+            frameModel: "{model}"
+            year: "{year}"
+            frameSize: "{frameSize}"
+            colors: "{colors}"
+            stolen: "{stolen}"
+            dateStolen: "{dateStolen}"
+            stolenLocation: "{loc}"
+            status: "{status}"
+            latitude: "{lat}"
+            longitude: "{lng}"
+            description: "{desc}"
+            url: "{url}"
           recordTypes:
-            colors: {type: array, sep: "\n"}
+            colors:
+              type: array
+              sep: |+
+                
             stolen: bool
             latitude: number
             longitude: number
-        pagination: {totalPath: bikes, cursorMode: offset}
-
+          pagination:
+            defaultTotal: 1
+        source:
+          kind: json
+    - when:
+        condition:
+          field: bikes
+          op: lenEq
+          num: 0
+          fieldTypes:
+            - array
+      extract:
+        vars:
+          empty:
+            literal: No matching bikes found.
+        emit:
+          bullets:
+            - label: Returned
+              template: 0 of 0
+          bodyVar: empty
+          pagination:
+            defaultTotal: 0
+        source:
+          kind: json
+    - when:
+        condition:
+          field: bikes
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        emit:
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          sections:
+            - heading: Bikes
+              arrayPath: bikes
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: keep
+              failIfEmptyRows: true
+              itemVars:
+                keep:
+                  literal: "1"
+                  steps:
+                    - op: when
+                      when:
+                        all:
+                          - field: .
+                            op: lenGte
+                            num: 1
+                            fieldTypes:
+                              - object
+                          - field: _value
+                            op: exists
+                            not: true
+                id:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                title:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 256
+                serial:
+                  paths:
+                    - serial
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 128
+                mfr:
+                  paths:
+                    - manufacturer_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 128
+                model:
+                  paths:
+                    - frame_model
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 128
+                year:
+                  paths:
+                    - year
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: 1900
+                    - op: when
+                      when:
+                        op: lte
+                        num: 2035
+                    - op: toInt
+                      mode: truncate
+                frameSize:
+                  paths:
+                    - frame_size
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                colors:
+                  paths:
+                    - frame_colors
+                  pathTypes:
+                    - array
+                  each:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: plainField
+                        maxChars: 48
+                  limit: 8
+                  join: |+
+                    
+                stolen:
+                  paths:
+                    - stolen
+                  pathTypes:
+                    - bool
+                  format: raw_scalar
+                  default: "false"
+                dsNum:
+                  paths:
+                    - date_stolen
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        op: gt
+                        num: 0
+                    - op: toInt
+                      mode: truncate
+                    - op: when
+                      when:
+                        op: gte
+                        num: 631152000
+                    - op: when
+                      when:
+                        op: lte
+                        num: 4102444800
+                    - op: formatDate
+                      date:
+                        epochUnit: s
+                        output: isoDateTime
+                dsText:
+                  paths:
+                    - date_stolen
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        not: true
+                        any:
+                          - op: gt
+                            num: 0
+                          - op: lte
+                            num: 0
+                    - op: plainField
+                      maxChars: 64
+                dsIso:
+                  coalesceVars:
+                    - dsText
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                dsYmd:
+                  coalesceVars:
+                    - dsText
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^([0-9]{4})/([0-9]{2})/([0-9]{2})(?:[ \t]+[0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?$
+                      to: ${1}-${2}-${3}
+                    - op: regex
+                      mode: match
+                      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+                    - op: formatDate
+                      date:
+                        output: isoDate
+                dateStolen:
+                  coalesceVars:
+                    - dsNum
+                    - dsIso
+                    - dsYmd
+                locS:
+                  paths:
+                    - stolen_location
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                locF:
+                  paths:
+                    - location_found
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                loc:
+                  coalesceVars:
+                    - locS
+                    - locF
+                status:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                latR:
+                  paths:
+                    - stolen_record.latitude
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: -90
+                    - op: when
+                      when:
+                        op: lte
+                        num: 90
+                lngR:
+                  paths:
+                    - stolen_record.longitude
+                  pathTypes:
+                    - string
+                    - number
+                  format: raw_scalar
+                  steps:
+                    - op: when
+                      when:
+                        op: gte
+                        num: -180
+                    - op: when
+                      when:
+                        op: lte
+                        num: 180
+                geo:
+                  template: "1"
+                  whenVars:
+                    - latR
+                    - lngR
+                  steps:
+                    - op: when
+                      when:
+                        not: true
+                        all:
+                          - var: latR
+                            op: gte
+                            num: 0
+                          - var: latR
+                            op: lte
+                            num: 0
+                          - var: lngR
+                            op: gte
+                            num: 0
+                          - var: lngR
+                            op: lte
+                            num: 0
+                lat:
+                  template: "{latR}"
+                  whenVars:
+                    - latR
+                    - geo
+                  steps:
+                    - op: math
+                      fn: round
+                      args:
+                        - .
+                      decimals: 6
+                lng:
+                  template: "{lngR}"
+                  whenVars:
+                    - lngR
+                    - geo
+                  steps:
+                    - op: math
+                      fn: round
+                      args:
+                        - .
+                      decimals: 6
+                desc:
+                  paths:
+                    - description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: plainField
+                      maxChars: 1000
+                urlR:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: resolveUrl
+                urlId:
+                  template: https://bikeindex.org/bikes/{id}
+                  whenVars:
+                    - id
+                url:
+                  coalesceVars:
+                    - urlR
+                    - urlId
+                ymm:
+                  template: "{year} {mfr} {model}"
+                  steps:
+                    - op: trim
+                idT:
+                  template: "Bike #{id}"
+                statusS:
+                  template: Stolen
+                  steps:
+                    - op: when
+                      when:
+                        var: stolen
+                        op: equals
+                        value: "true"
+                statusLabel:
+                  coalesceVars:
+                    - status
+                    - statusS
+                  default: Registered
+                cT:
+                  coalesceVars:
+                    - title
+                    - ymm
+                    - idT
+                  markdownFormatted: true
+                cM:
+                  coalesceVars:
+                    - mfr
+                  default: "-"
+                  markdownFormatted: true
+                cS:
+                  coalesceVars:
+                    - serial
+                  default: "-"
+                  markdownFormatted: true
+                cSt:
+                  coalesceVars:
+                    - statusLabel
+                  markdownFormatted: true
+                cL:
+                  coalesceVars:
+                    - loc
+                  default: "-"
+                  markdownFormatted: true
+              columns:
+                - header: Title
+                  template: "{cT}"
+                - header: Manufacturer
+                  template: "{cM}"
+                - header: Serial
+                  template: "{cS}"
+                - header: Status
+                  template: "{cSt}"
+                - header: Location
+                  template: "{cL}"
+              collectLinkVars:
+                - url
+              recordFields:
+                source: bike-index
+                id: "{id}"
+                title: "{title}"
+                serial: "{serial}"
+                manufacturer: "{mfr}"
+                frameModel: "{model}"
+                year: "{year}"
+                frameSize: "{frameSize}"
+                colors: "{colors}"
+                stolen: "{stolen}"
+                dateStolen: "{dateStolen}"
+                stolenLocation: "{loc}"
+                status: "{status}"
+                latitude: "{lat}"
+                longitude: "{lng}"
+                description: "{desc}"
+                url: "{url}"
+              recordTypes:
+                colors:
+                  type: array
+                  sep: |+
+                    
+                stolen: bool
+                latitude: number
+                longitude: number
+          pagination:
+            totalPath: bikes
+            cursorMode: offset
+        source:
+          kind: json
 routes:
-  # Direct Bike Index API v3 search endpoint (preserves full query parameters)
   - match:
       hosts:
         - bikeindex.org
@@ -254,8 +1044,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
-  # Direct Bike Index API v3 single-bike endpoint
   - match:
       hosts:
         - bikeindex.org
@@ -269,12 +1057,10 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://bikeindex.org/api/v3/bikes/{bikeId}"
+      fetchUrl: https://bikeindex.org/api/v3/bikes/{bikeId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
-  # HTML bike page -> 1-hop Bike Index API v3 twin upgrade
   - match:
       hosts:
         - bikeindex.org
@@ -286,11 +1072,10 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://bikeindex.org/api/v3/bikes/{bikeId}"
+      fetchUrl: https://bikeindex.org/api/v3/bikes/{bikeId}
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: bike-index
     match:

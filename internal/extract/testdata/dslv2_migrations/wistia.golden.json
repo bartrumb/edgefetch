@@ -1,0 +1,159 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wistia Product Demo",
+      "description": "Interactive video hosting walkthrough.",
+      "publishedTime": "2023-11-14T22:13:20Z",
+      "markdown": "# Wistia Product Demo\n\n- **Media ID**: `29b0fbf547`\n- **Duration**: 1:35\n- **Created**: 2023-11-14T22:13:20Z\n\nInteractive video hosting walkthrough.\n\n## Assets\n\n| Type | Resolution | URL |\n| --- | --- | --- |\n| OriginalFile | 1920x1080 | https://embed-ssl.wistia.com/deliveries/29b0fbf547.mp4 |",
+      "links": [
+        "https://embed-ssl.wistia.com/deliveries/29b0fbf547.mp4"
+      ],
+      "records": [
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "1920x1080",
+          "source": "wistia",
+          "type": "OriginalFile",
+          "url": "https://embed-ssl.wistia.com/deliveries/29b0fbf547.mp4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:wistia-login-wall-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-media-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Three-Point Studio Lighting Fundamentals",
+      "description": "How to position key, fill, and hair lights for crisp interviews.",
+      "author": "Wistia Studios",
+      "publishedTime": "2026-08-20T12:00:00Z",
+      "markdown": "# Three-Point Studio Lighting Fundamentals\n\n- **Author**: Wistia Studios\n- **Duration**: PT6M15S\n- **Published**: 2026-08-20T12:00:00Z\n- **Media URL**: https://fast.wistia.net/embed/iframe/29b0fbf547\n\nHow to position key, fill, and hair lights for crisp interviews.",
+      "links": [
+        "https://fast.wistia.net/embed/iframe/29b0fbf547"
+      ],
+      "records": [
+        {
+          "source": "wistia",
+          "title": "Three-Point Studio Lighting Fundamentals",
+          "url": "https://wistia.com/learn/production/lighting-fundamentals"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:wistia-login-gate",
+    "ok": false
+  },
+  {
+    "fixture": "route-0.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Wistia Banner",
+      "description": "a 2012 Blog Videos video",
+      "publishedTime": "2012-06-15T13:57:10Z",
+      "markdown": "# The Wistia Banner\n\n- **Media ID**: `29b0fbf547`\n- **Duration**: 0:39\n- **Created**: 2012-06-15T13:57:10Z\n\na 2012 Blog Videos video\n\n## Assets\n\n| Type | Resolution | URL |\n| --- | --- | --- |\n| original | 1920x1080 | https://embed-ssl.wistia.com/deliveries/5970632b50cec46e3b9bf87d3f498fff81894adf.bin |\n| hd_mp4_video | 960x540 | https://embed-ssl.wistia.com/deliveries/50f5535bc41e4231d6d65ef8ce6eebeee88699c2.bin |\n| iphone_video | 640x360 | https://embed-ssl.wistia.com/deliveries/9bd7aefed57950a496929a407533738039fb0837.bin |\n| md_mp4_video | 960x540 | https://embed-ssl.wistia.com/deliveries/9eee9868c5636bd8b3a4b286307236bf6b0ad12e.bin |\n| still_image | 1920x1080 | https://embed-ssl.wistia.com/deliveries/e7241eb236a90dc22a07938eb4992a207e461ebf.bin |\n| storyboard | 2000x896 | https://embed-ssl.wistia.com/deliveries/01729437674cba07b26c512fc12e2244c7f0c472.bin |",
+      "links": [
+        "https://embed-ssl.wistia.com/deliveries/5970632b50cec46e3b9bf87d3f498fff81894adf.bin",
+        "https://embed-ssl.wistia.com/deliveries/50f5535bc41e4231d6d65ef8ce6eebeee88699c2.bin",
+        "https://embed-ssl.wistia.com/deliveries/9bd7aefed57950a496929a407533738039fb0837.bin",
+        "https://embed-ssl.wistia.com/deliveries/9eee9868c5636bd8b3a4b286307236bf6b0ad12e.bin",
+        "https://embed-ssl.wistia.com/deliveries/e7241eb236a90dc22a07938eb4992a207e461ebf.bin",
+        "https://embed-ssl.wistia.com/deliveries/01729437674cba07b26c512fc12e2244c7f0c472.bin"
+      ],
+      "records": [
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "1920x1080",
+          "source": "wistia",
+          "type": "original",
+          "url": "https://embed-ssl.wistia.com/deliveries/5970632b50cec46e3b9bf87d3f498fff81894adf.bin"
+        },
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "960x540",
+          "source": "wistia",
+          "type": "hd_mp4_video",
+          "url": "https://embed-ssl.wistia.com/deliveries/50f5535bc41e4231d6d65ef8ce6eebeee88699c2.bin"
+        },
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "640x360",
+          "source": "wistia",
+          "type": "iphone_video",
+          "url": "https://embed-ssl.wistia.com/deliveries/9bd7aefed57950a496929a407533738039fb0837.bin"
+        },
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "960x540",
+          "source": "wistia",
+          "type": "md_mp4_video",
+          "url": "https://embed-ssl.wistia.com/deliveries/9eee9868c5636bd8b3a4b286307236bf6b0ad12e.bin"
+        },
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "1920x1080",
+          "source": "wistia",
+          "type": "still_image",
+          "url": "https://embed-ssl.wistia.com/deliveries/e7241eb236a90dc22a07938eb4992a207e461ebf.bin"
+        },
+        {
+          "hashedId": "29b0fbf547",
+          "resolution": "2000x896",
+          "source": "wistia",
+          "type": "storyboard",
+          "url": "https://embed-ssl.wistia.com/deliveries/01729437674cba07b26c512fc12e2244c7f0c472.bin"
+        }
+      ],
+      "total": 6,
+      "returned": 6,
+      "truncated": false
+    }
+  }
+]

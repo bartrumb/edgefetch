@@ -3,7 +3,7 @@
 id: tmdb
 name: The Movie Database (TMDB)
 category: commerce-social
-description: "Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people, and collections, with public themoviedb.org JSON-LD and DOM fallback."
+description: Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people, and collections, with public themoviedb.org JSON-LD and DOM fallback.
 domains:
   - api.themoviedb.org
   - www.themoviedb.org
@@ -11,75 +11,258 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.themoviedb.org/movie/550"
-  - "https://api.themoviedb.org/3/movie/550"
-  - "https://www.themoviedb.org/tv/1396"
-
-# Was legacy/tmdb_json across both twin routes (DSL v2 batch 33).
+  - https://www.themoviedb.org/movie/550
+  - https://api.themoviedb.org/3/movie/550
+  - https://www.themoviedb.org/tv/1396
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    source:
+      kind: json
     guard:
       rejectWhen:
         - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
         - all:
-            - { field: success, op: gte, num: 0 }
-            - { field: success, op: lte, num: 0 }
-        - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+            - field: success
+              op: gte
+              num: 0
+            - field: success
+              op: lte
+              num: 0
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
         - any:
-            - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 7 } ]
-            - all: [ { field: status_code, op: gte, num: 7 }, { field: status_code, op: lt, num: 8 } ]
-            - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 6
+                - field: status_code
+                  op: lt
+                  num: 7
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 7
+                - field: status_code
+                  op: lt
+                  num: 8
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 34
+                - field: status_code
+                  op: lt
+                  num: 35
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
         - all:
-            - { field: ".", op: lenLte, num: 5 }
+            - field: .
+              op: lenLte
+              num: 5
             - any:
-                - { field: message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
-                - { field: description, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
+                - field: message
+                  op: matches
+                  value: (?i)not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: status_message
+                  op: matches
+                  value: (?i)not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: detail
+                  op: matches
+                  value: (?i)not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                - field: description
+                  op: matches
+                  value: (?i)not found|unauthorized|invalid api key|authorization header|must authenticate|forbidden|does not exist
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
   variants:
-    # 1. Search / list results (`results[]`)
-    - when: { isArray: results }
+    - when:
+        isArray: results
       extract:
         collections:
-          resObjs: { arrayPath: results }
+          resObjs:
+            arrayPath: results
         emit:
-          titleTemplate: "TMDB Search Results"
+          titleTemplate: TMDB Search Results
           sections:
             - arrayPath: resObjs
               limit: 25
@@ -87,117 +270,595 @@ dslV2:
               requireItemVar: name
               failIfEmptyRows: true
               itemVars:
-                n1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-                n2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-                name: { coalesceVars: [ n1, n2 ] }
-                idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-                mtRaw: { paths: [ media_type ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                mediaType: { coalesceVars: [ mtRaw ], default: "item" }
-                rd1: { paths: [ release_date ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                rd2: { paths: [ first_air_date ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                relDate: { coalesceVars: [ rd1, rd2 ] }
-                vote: { paths: [ vote_average ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
+                n1:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                n2:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                name:
+                  coalesceVars:
+                    - n1
+                    - n2
+                idStr:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 24
+                mtRaw:
+                  paths:
+                    - media_type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                mediaType:
+                  coalesceVars:
+                    - mtRaw
+                  default: item
+                rd1:
+                  paths:
+                    - release_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                rd2:
+                  paths:
+                    - first_air_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                relDate:
+                  coalesceVars:
+                    - rd1
+                    - rd2
+                vote:
+                  paths:
+                    - vote_average
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 16
               columns:
-                - { header: Title, template: "{name}" }
-                - { header: ID, template: "{idStr}", emptyValue: "-" }
-                - { header: Type, template: "{mediaType}" }
-                - { header: Date, template: "{relDate}", emptyValue: "-" }
-                - { header: Rating, template: "{vote}", emptyValue: "-" }
+                - header: Title
+                  template: "{name}"
+                - header: ID
+                  template: "{idStr}"
+                  emptyValue: "-"
+                - header: Type
+                  template: "{mediaType}"
+                - header: Date
+                  template: "{relDate}"
+                  emptyValue: "-"
+                - header: Rating
+                  template: "{vote}"
+                  emptyValue: "-"
               recordFields:
                 title: "{name}"
                 id: "{idStr}"
                 releaseDate: "{relDate}"
                 voteAverage: "{vote}"
-  # 2. Single movie / TV / person / collection object
   fallback:
     guard:
-      requireVars: [ title, idStr ]
+      requireVars:
+        - title
+        - idStr
     collections:
-      partsObjs: { arrayPath: parts }
+      partsObjs:
+        arrayPath: parts
     vars:
-      t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
-      t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
-      title: { coalesceVars: [ t1, t2 ] }
-      idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-      ot1: { paths: [ original_title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
-      ot2: { paths: [ original_name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+      t1:
+        paths:
+          - title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      t2:
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      title:
+        coalesceVars:
+          - t1
+          - t2
+      idStr:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      ot1:
+        paths:
+          - original_title
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      ot2:
+        paths:
+          - original_name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
       origTitle:
-        coalesceVars: [ ot1, ot2 ]
-        steps: [ { op: when, when: { op: equals, valueVar: title, not: true } } ]
-      tagline: { paths: [ tagline ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
-      rd1: { paths: [ release_date ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-      rd2: { paths: [ first_air_date ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-      rd3: { paths: [ birthday ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-      relDate: { coalesceVars: [ rd1, rd2, rd3 ] }
-      status: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
-      rt1: { paths: [ runtime ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-      hasErtArr: { lenOf: episode_run_time, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-      rt2: { paths: [ episode_run_time.0 ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasErtArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-      runtime: { coalesceVars: [ rt1, rt2 ] }
-      seasons: { paths: [ number_of_seasons ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
-      episodes: { paths: [ number_of_episodes ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
-      epDisp: { coalesceVars: [ episodes ], default: "-" }
-      voteAvg: { paths: [ vote_average ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
-      voteCnt: { paths: [ vote_count ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
-      ratingWithVotes: { template: "{voteAvg} ({voteCnt} votes)", whenVars: [ voteAvg, voteCnt ] }
-      ratingDisp: { coalesceVars: [ ratingWithVotes, voteAvg ] }
-      imdbId: { paths: [ imdb_id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-      knownFor: { paths: [ known_for_department ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-      placeOfBirth: { paths: [ place_of_birth ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 140 } ] }
-      ov1: { paths: [ overview ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 2000 } ] }
-      ov2: { paths: [ biography ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 2000 } ] }
-      overview: { coalesceVars: [ ov1, ov2 ] }
-      descShort: { coalesceVars: [ overview ], sliceMax: 260 }
-      hasGenresArr: { lenOf: genres, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+        coalesceVars:
+          - ot1
+          - ot2
+        steps:
+          - op: when
+            when:
+              op: equals
+              valueVar: title
+              not: true
+      tagline:
+        paths:
+          - tagline
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
+      rd1:
+        paths:
+          - release_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      rd2:
+        paths:
+          - first_air_date
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      rd3:
+        paths:
+          - birthday
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      relDate:
+        coalesceVars:
+          - rd1
+          - rd2
+          - rd3
+      status:
+        paths:
+          - status
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 64
+      rt1:
+        paths:
+          - runtime
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      hasErtArr:
+        lenOf: episode_run_time
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
+      rt2:
+        paths:
+          - episode_run_time.0
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: when
+            when:
+              var: hasErtArr
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      runtime:
+        coalesceVars:
+          - rt1
+          - rt2
+      seasons:
+        paths:
+          - number_of_seasons
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      episodes:
+        paths:
+          - number_of_episodes
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      epDisp:
+        coalesceVars:
+          - episodes
+        default: "-"
+      voteAvg:
+        paths:
+          - vote_average
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      voteCnt:
+        paths:
+          - vote_count
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 16
+      ratingWithVotes:
+        template: "{voteAvg} ({voteCnt} votes)"
+        whenVars:
+          - voteAvg
+          - voteCnt
+      ratingDisp:
+        coalesceVars:
+          - ratingWithVotes
+          - voteAvg
+      imdbId:
+        paths:
+          - imdb_id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 32
+      knownFor:
+        paths:
+          - known_for_department
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 80
+      placeOfBirth:
+        paths:
+          - place_of_birth
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 140
+      ov1:
+        paths:
+          - overview
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 2000
+      ov2:
+        paths:
+          - biography
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 2000
+      overview:
+        coalesceVars:
+          - ov1
+          - ov2
+      descShort:
+        coalesceVars:
+          - overview
+        sliceMax: 260
+      hasGenresArr:
+        lenOf: genres
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       genresNl:
-        paths: [ genres ]
+        paths:
+          - genres
         dedupe: {}
         limit: 10
-        join: "\n"
+        join: |+
+          
         eachVars:
-          sStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasGenresArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 100 } ] }
-          sObj: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasGenresArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+          sStr:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasGenresArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+          sObj:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasGenresArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
         each:
-          coalesceVars: [ sStr, sObj ]
-      genresComma: { coalesceVars: [ genresNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
-      hasNetsArr: { lenOf: networks, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          coalesceVars:
+            - sStr
+            - sObj
+      genresComma:
+        coalesceVars:
+          - genresNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
+      hasNetsArr:
+        lenOf: networks
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       networksNl:
-        paths: [ networks ]
+        paths:
+          - networks
         dedupe: {}
         limit: 8
-        join: "\n"
+        join: |+
+          
         eachVars:
-          sStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasNetsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 100 } ] }
-          sObj: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNetsArr, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+          sStr:
+            paths:
+              - _value
+            pathTypes:
+              - string
+            steps:
+              - op: when
+                when:
+                  var: hasNetsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
+          sObj:
+            paths:
+              - name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: when
+                when:
+                  var: hasNetsArr
+                  op: exists
+              - op: stripTags
+              - op: plainField
+                maxChars: 100
         each:
-          coalesceVars: [ sStr, sObj ]
-      networksComma: { coalesceVars: [ networksNl ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+          coalesceVars:
+            - sStr
+            - sObj
+      networksComma:
+        coalesceVars:
+          - networksNl
+        steps:
+          - op: replaceLiteral
+            from: |+
+              
+            to: ", "
       homepage:
-        paths: [ homepage ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ]
+        paths:
+          - homepage
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)(\?|#|$)
+            to: $1/$2
         requireHttps: true
-      hasPartsArr: { lenOf: parts, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+      hasPartsArr:
+        lenOf: parts
+        pathTypes:
+          - array
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
     emit:
       titleTemplate: "{title}"
       descriptionVar: descShort
       publishedTimeVar: relDate
       bullets:
-        - { label: TMDB ID, template: "{idStr}" }
-        - { label: Original Title, template: "{origTitle}", whenVar: origTitle }
-        - { label: Tagline, template: "{tagline}", whenVar: tagline }
-        - { label: Date, template: "{relDate}", whenVar: relDate }
-        - { label: Runtime, template: "{runtime} min", whenVar: runtime }
-        - { label: "Seasons / Episodes", template: "{seasons} / {epDisp}", whenVar: seasons }
-        - { label: Genres, template: "{genresComma}", whenVar: genresComma }
-        - { label: Networks, template: "{networksComma}", whenVar: networksComma }
-        - { label: Rating, template: "{ratingDisp}", whenVar: voteAvg }
-        - { label: Status, template: "{status}", whenVar: status }
-        - { label: IMDb ID, template: "{imdbId}", whenVar: imdbId }
-        - { label: Known For, template: "{knownFor}", whenVar: knownFor }
-        - { label: Place of Birth, template: "{placeOfBirth}", whenVar: placeOfBirth }
+        - label: TMDB ID
+          template: "{idStr}"
+        - label: Original Title
+          template: "{origTitle}"
+          whenVar: origTitle
+        - label: Tagline
+          template: "{tagline}"
+          whenVar: tagline
+        - label: Date
+          template: "{relDate}"
+          whenVar: relDate
+        - label: Runtime
+          template: "{runtime} min"
+          whenVar: runtime
+        - label: Seasons / Episodes
+          template: "{seasons} / {epDisp}"
+          whenVar: seasons
+        - label: Genres
+          template: "{genresComma}"
+          whenVar: genresComma
+        - label: Networks
+          template: "{networksComma}"
+          whenVar: networksComma
+        - label: Rating
+          template: "{ratingDisp}"
+          whenVar: voteAvg
+        - label: Status
+          template: "{status}"
+          whenVar: status
+        - label: IMDb ID
+          template: "{imdbId}"
+          whenVar: imdbId
+        - label: Known For
+          template: "{knownFor}"
+          whenVar: knownFor
+        - label: Place of Birth
+          template: "{placeOfBirth}"
+          whenVar: placeOfBirth
       sections:
-        - { heading: Overview, textVar: overview, whenVar: overview }
+        - heading: Overview
+          textVar: overview
+          whenVar: overview
         - heading: Parts
           whenVar: hasPartsArr
           arrayPath: partsObjs
@@ -205,14 +866,50 @@ dslV2:
           limitAfterRequire: true
           requireItemVar: pt
           itemVars:
-            pt: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 180 } ] }
-            prd: { paths: [ release_date ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-            pva: { paths: [ vote_average ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
+            pt:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 180
+            prd:
+              paths:
+                - release_date
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 24
+            pva:
+              paths:
+                - vote_average
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 16
           columns:
-            - { header: Title, template: "{pt}" }
-            - { header: Release Date, template: "{prd}", emptyValue: "-" }
-            - { header: Rating, template: "{pva}", emptyValue: "-" }
-      linksVars: [ homepage ]
+            - header: Title
+              template: "{pt}"
+            - header: Release Date
+              template: "{prd}"
+              emptyValue: "-"
+            - header: Rating
+              template: "{pva}"
+              emptyValue: "-"
+      linksVars:
+        - homepage
       recordFields:
         id: "{idStr}"
         title: "{title}"
@@ -222,8 +919,10 @@ dslV2:
         imdbId: "{imdbId}"
         status: "{status}"
       recordTypes:
-        genres: { type: array, sep: "\n" }
-
+        genres:
+          type: array
+          sep: |+
+            
 routes:
   - match:
       hosts:
@@ -236,7 +935,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
   - match:
       hosts:
         - www.themoviedb.org
@@ -256,12 +954,11 @@ routes:
           minLen: 1
           maxLen: 220
     twin:
-      fetchUrl: "https://api.themoviedb.org/3/{entityType}/{tmdbId}"
+      fetchUrl: https://api.themoviedb.org/3/{entityType}/{tmdbId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: tmdb
     match:
@@ -270,4 +967,4 @@ htmlRoutes:
         - themoviedb.org
       exactSegments: false
     uses: legacy/tmdb_html
-    justification: "Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration."
+    justification: Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration.

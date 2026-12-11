@@ -3,7 +3,7 @@
 id: local-classifieds-marketplaces
 name: Craigslist, OfferUp & Facebook Marketplace
 category: commerce-social
-description: "Extracts local classifieds listings and search feeds from Craigslist, OfferUp, and public Facebook Marketplace metadata while strictly honoring robots.txt and classifying login walls, blocks, and empty CSR shells."
+description: Extracts local classifieds listings and search feeds from Craigslist, OfferUp, and public Facebook Marketplace metadata while strictly honoring robots.txt and classifying login walls, blocks, and empty CSR shells.
 domains:
   - craigslist.org
   - www.craigslist.org
@@ -17,11 +17,10 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk"
-  - "https://sfbay.craigslist.org/search/bik"
-  - "https://offerup.com/c/bikes-and-cycling"
-  - "https://www.facebook.com/marketplace/sanfrancisco/bicycles"
-
+  - https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk
+  - https://sfbay.craigslist.org/search/bik
+  - https://offerup.com/c/bikes-and-cycling
+  - https://www.facebook.com/marketplace/sanfrancisco/bicycles
 htmlRoutes:
   - id: local-classifieds-marketplaces
     match:
@@ -31,90 +30,208 @@ htmlRoutes:
         - pathPrefix: /c/
         - pathPrefix: /explore/
         - pathPrefix: /item/detail/
-        - pathEquals: [/marketplace]
+        - pathEquals:
+            - /marketplace
         - pathPrefix: /marketplace/
         - pathContainsSegment: d
     mode: dsl_v2
     dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          genericTitles:
+            - craigslist
+            - offerup
+            - facebook marketplace
+            - blocked
+            - log in to facebook
+          extraNotFoundSubstrings:
+            - posting has been deleted
+            - log in to facebook
+            - blocked
       variants:
         - when:
             jsonLdType: ItemList
           extract:
             guard:
-              rejectNegativeShell: true
-              genericTitles: [craigslist, offerup, facebook marketplace, blocked, log in to facebook]
-              extraNotFoundSubstrings: [posting has been deleted, log in to facebook, blocked]
-              requireVars: [title]
+              requireVars:
+                - title
             source:
               kind: html
               html:
-                jsonLdTypes: [ItemList]
+                jsonLdTypes:
+                  - ItemList
             vars:
-              title: { cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*(craigslist|OfferUp|Facebook).*$", default: Local Classifieds Listings, sliceMax: 220 }
+              title:
+                cssText:
+                  - h1
+                  - title
+                stripRegexSuffix: \s*[-|]\s*(craigslist|OfferUp|Facebook).*$
+                default: Local Classifieds Listings
+                sliceMax: 220
             emit:
               titleTemplate: "{title}"
               sections:
-                - arrayPath: "$jsonLd.itemListElement"
+                - arrayPath: $jsonLd.itemListElement
                   limit: 25
                   failIfEmptyRows: true
                   itemVars:
-                    iTitle: { paths: [item.name, name], sliceMax: 200 }
-                    iUrl: { paths: [item.url, url], steps: [{ op: resolveUrl }], requireHttps: true }
-                    iPriceRaw: { paths: [item.offers.price] }
-                    iCur: { paths: [item.offers.priceCurrency], default: USD }
-                    iPrice: { whenVars: [iPriceRaw], template: "{iPriceRaw}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
-                    iPriceCell: { whenVars: [iPrice], template: "{iPrice} {iCur}" }
-                    iCond: { paths: [item.offers.itemCondition], steps: [{ op: trimPrefix, prefix: "https://schema.org/" }] }
+                    iTitle:
+                      paths:
+                        - item.name
+                        - name
+                      sliceMax: 200
+                    iUrl:
+                      paths:
+                        - item.url
+                        - url
+                      steps:
+                        - op: resolveUrl
+                      requireHttps: true
+                    iPriceRaw:
+                      paths:
+                        - item.offers.price
+                    iCur:
+                      paths:
+                        - item.offers.priceCurrency
+                      default: USD
+                    iPrice:
+                      whenVars:
+                        - iPriceRaw
+                      template: "{iPriceRaw}"
+                      steps:
+                        - op: formatNumber
+                          number:
+                            decimals: 2
+                            thousandsSep: ""
+                    iPriceCell:
+                      whenVars:
+                        - iPrice
+                      template: "{iPrice} {iCur}"
+                    iCond:
+                      paths:
+                        - item.offers.itemCondition
+                      steps:
+                        - op: trimPrefix
+                          prefix: https://schema.org/
                   requireItemVar: iTitle
-                  collectLinkVars: [iUrl]
+                  collectLinkVars:
+                    - iUrl
                   columns:
-                    - { header: Listing, template: "{iTitle}" }
-                    - { header: Price, template: "{iPriceCell}" }
-                    - { header: Condition, template: "{iCond}" }
+                    - header: Listing
+                      template: "{iTitle}"
+                    - header: Price
+                      template: "{iPriceCell}"
+                    - header: Condition
+                      template: "{iCond}"
                   recordFields:
                     currency: "{iCur}"
                     price: "{iPrice}"
                     title: "{iTitle}"
                     url: "{iUrl}"
         - when:
-            probeContains: ['"@type":"product"', '"@type": "product"', id="postingbody", class="postingtitle"]
+            probeContains:
+              - '"@type":"product"'
+              - '"@type": "product"'
+              - id="postingbody"
+              - class="postingtitle"
           extract:
             guard:
-              rejectNegativeShell: true
-              genericTitles: [craigslist, offerup, facebook marketplace, blocked, log in to facebook]
-              extraNotFoundSubstrings: [posting has been deleted, log in to facebook, blocked]
-              requireVars: [name, price]
+              requireVars:
+                - name
+                - price
             source:
               kind: html
               html:
-                jsonLdTypes: [Product, ProductGroup]
+                jsonLdTypes:
+                  - Product
+                  - ProductGroup
             vars:
-              name: { jsonLdPaths: [name], cssText: ["#titletextonly", h1], sliceMax: 240 }
-              rawPrice: { jsonLdPaths: [offers.price, offers.0.price], cssText: [.price], steps: [{ op: trimPrefix, prefix: "$" }, { op: replaceLiteral, from: ",", to: "" }] }
-              price: { whenVars: [rawPrice], template: "{rawPrice}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
-              currency: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], default: USD }
-              priceDisp: { whenVars: [price], template: "{price} {currency}" }
-              location: { jsonLdPaths: [offers.availableAtOrFrom.name, offers.0.availableAtOrFrom.name], sliceMax: 120 }
-              attrs:
-                cssAllText: { selector: ".attrgroup span", limit: 12, join: "; " }
-              ldDesc: { jsonLdPaths: [description], sliceMax: 1600 }
-              postBody:
-                cssText: ["#postingbody"]
+              name:
+                jsonLdPaths:
+                  - name
+                cssText:
+                  - "#titletextonly"
+                  - h1
+                sliceMax: 240
+              rawPrice:
+                jsonLdPaths:
+                  - offers.price
+                  - offers.0.price
+                cssText:
+                  - .price
                 steps:
-                  - { op: trimPrefix, prefix: "QR Code Link to This Post" }
-                  - { op: trim }
+                  - op: trimPrefix
+                    prefix: $
+                  - op: replaceLiteral
+                    from: ","
+                    to: ""
+              price:
+                whenVars:
+                  - rawPrice
+                template: "{rawPrice}"
+                steps:
+                  - op: formatNumber
+                    number:
+                      decimals: 2
+                      thousandsSep: ""
+              currency:
+                jsonLdPaths:
+                  - offers.priceCurrency
+                  - offers.0.priceCurrency
+                default: USD
+              priceDisp:
+                whenVars:
+                  - price
+                template: "{price} {currency}"
+              location:
+                jsonLdPaths:
+                  - offers.availableAtOrFrom.name
+                  - offers.0.availableAtOrFrom.name
+                sliceMax: 120
+              attrs:
+                cssAllText:
+                  selector: .attrgroup span
+                  limit: 12
+                  join: "; "
+              ldDesc:
+                jsonLdPaths:
+                  - description
                 sliceMax: 1600
-              desc: { coalesceVars: [ldDesc, postBody] }
-              metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+              postBody:
+                cssText:
+                  - "#postingbody"
+                steps:
+                  - op: trimPrefix
+                    prefix: QR Code Link to This Post
+                  - op: trim
+                sliceMax: 1600
+              desc:
+                coalesceVars:
+                  - ldDesc
+                  - postBody
+              metaDesc:
+                whenVars:
+                  - desc
+                template: "{desc}"
+                sliceMax: 260
             emit:
               titleTemplate: "{name}"
               descriptionVar: metaDesc
               bullets:
-                - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
-                - { label: Location, template: "{location}", whenVar: location }
-                - { label: Attributes, template: "{attrs}", whenVar: attrs }
+                - label: Price
+                  template: "{priceDisp}"
+                  whenVar: priceDisp
+                - label: Location
+                  template: "{location}"
+                  whenVar: location
+                - label: Attributes
+                  template: "{attrs}"
+                  whenVar: attrs
               sections:
-                - { heading: Description, textVar: desc, whenVar: desc }
+                - heading: Description
+                  textVar: desc
+                  whenVar: desc
               recordFields:
                 currency: "{currency}"
                 location: "{location}"

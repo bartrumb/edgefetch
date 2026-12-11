@@ -4,252 +4,628 @@ id: icims
 name: iCIMS Enterprise Career Portals
 category: jobs
 dsl: 2
-description: "Upgrades *.icims.com/jobs/... portals and postings to their server-rendered ?ss=1&in_iframe=1 twin, extracting JobPosting JSON-LD and open role cards without outer iframe shells."
+description: Upgrades *.icims.com/jobs/... portals and postings to their server-rendered ?ss=1&in_iframe=1 twin, extracting JobPosting JSON-LD and open role cards without outer iframe shells.
 domains:
   - "*.icims.com"
 exampleUrls:
-  - "https://careers-compsych.icims.com/jobs/search?ss=1"
-  - "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
-
-# Pure-data iCIMS single-job JSON-LD/DOM + career portal card/DL listing extractor (was legacy/icimsPortal).
+  - https://careers-compsych.icims.com/jobs/search?ss=1
+  - https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job
 dslV2:
   defaults:
     vars:
       hostFirst:
         template: "{host}"
-        steps: [ { op: split, sep: ".", index: 0 } ]
+        steps:
+          - op: split
+            sep: .
+            index: 0
       hostSlug:
-        coalesceVars: [ hostFirst ]
+        coalesceVars:
+          - hostFirst
         fallbackTemplate: "{host}"
       ogSite:
-        metaKeys: [ "og:site_name" ]
+        metaKeys:
+          - og:site_name
         steps:
-          - { op: stripTags }
-          - { op: trim }
-          - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
-          - { op: truncate, maxChars: 120, ellipsis: "" }
+          - op: stripTags
+          - op: trim
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
+          - op: truncate
+            maxChars: 120
+            ellipsis: ""
       ogTitleComp:
-        metaKeys: [ "og:title" ]
+        metaKeys:
+          - og:title
         steps:
-          - { op: stripTags }
-          - { op: trim }
-          - { op: truncate, maxChars: 300, ellipsis: "" }
-          - { op: regex, mode: replace, pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', to: "\n" }
-          - { op: split, sep: "\n", limit: 8 }
-          - { op: join, sep: "\n" }
-          - { op: regex, mode: replace, pattern: '(?im)^(?:[^\n]*\s)?(?:at|@)\s+([^\n]+)$', to: "\t${1}" }
-          - { op: regex, mode: replace, pattern: '(?im)^\t\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$', to: "" }
-          - { op: regex, mode: capture, pattern: '(?m)^\t([^\n]+)$', group: 1 }
-          - { op: trim }
-          - { op: truncate, maxChars: 120, ellipsis: "" }
+          - op: stripTags
+          - op: trim
+          - op: truncate
+            maxChars: 300
+            ellipsis: ""
+          - op: regex
+            mode: replace
+            pattern: \s*\|\s*|\s+[-\x{2013}\x{2014}]\s+
+            to: |+
+              
+          - op: split
+            sep: |+
+              
+            limit: 8
+          - op: join
+            sep: |+
+              
+          - op: regex
+            mode: replace
+            pattern: (?im)^(?:[^\n]*\s)?(?:at|@)\s+([^\n]+)$
+            to: "\t${1}"
+          - op: regex
+            mode: replace
+            pattern: (?im)^\t\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
+            to: ""
+          - op: regex
+            mode: capture
+            pattern: (?m)^\t([^\n]+)$
+            group: 1
+          - op: trim
+          - op: truncate
+            maxChars: 120
+            ellipsis: ""
       docTitleComp:
-        cssText: [ "title" ]
+        cssText:
+          - title
         steps:
-          - { op: stripTags }
-          - { op: trim }
-          - { op: truncate, maxChars: 300, ellipsis: "" }
-          - { op: regex, mode: replace, pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', to: "\n" }
-          - { op: split, sep: "\n", limit: 8 }
-          - { op: join, sep: "\n" }
-          - { op: regex, mode: replace, pattern: '(?im)^(?:[^\n]*\s)?(?:at|@)\s+([^\n]+)$', to: "\t${1}" }
-          - { op: regex, mode: replace, pattern: '(?im)^\t\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$', to: "" }
-          - { op: regex, mode: capture, pattern: '(?m)^\t([^\n]+)$', group: 1 }
-          - { op: trim }
-          - { op: truncate, maxChars: 120, ellipsis: "" }
+          - op: stripTags
+          - op: trim
+          - op: truncate
+            maxChars: 300
+            ellipsis: ""
+          - op: regex
+            mode: replace
+            pattern: \s*\|\s*|\s+[-\x{2013}\x{2014}]\s+
+            to: |+
+              
+          - op: split
+            sep: |+
+              
+            limit: 8
+          - op: join
+            sep: |+
+              
+          - op: regex
+            mode: replace
+            pattern: (?im)^(?:[^\n]*\s)?(?:at|@)\s+([^\n]+)$
+            to: "\t${1}"
+          - op: regex
+            mode: replace
+            pattern: (?im)^\t\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
+            to: ""
+          - op: regex
+            mode: capture
+            pattern: (?m)^\t([^\n]+)$
+            group: 1
+          - op: trim
+          - op: truncate
+            maxChars: 120
+            ellipsis: ""
+      rawMarker:
+        regexExtract:
+          source: raw
+          pattern: (?i)(icims|/jobs/|jobposting|no |0 )
+      portalHeading:
+        cssText:
+          - h1.iCIMS_Header
+        steps:
+          - op: regex
+            mode: replace
+            pattern: (?i)\s*Career\s+Listings\s*$
+            to: ""
+          - op: trim
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
+      companyLabel:
+        coalesceVars:
+          - portalHeading
+          - ogSite
+          - ogTitleComp
+          - docTitleComp
+          - hostSlug
+      docTextHeader:
+        cssText:
+          - :scope
+        steps:
+          - op: truncate
+            maxChars: 80000
+            ellipsis: ""
+      curPageRaw:
+        template: "{docTextHeader}"
+        steps:
+          - op: regex
+            mode: capture
+            pattern: (?i)\bPage\s+(\d+)\s+of\s+\d+\b
+            group: 1
+      curPageGt1:
+        template: "{curPageRaw}"
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 1
+      curPage:
+        coalesceVars:
+          - curPageGt1
+        default: "1"
+      totPagesRaw:
+        template: "{docTextHeader}"
+        steps:
+          - op: regex
+            mode: capture
+            pattern: (?i)\bPage\s+\d+\s+of\s+(\d+)\b
+            group: 1
+      totPagesGt1:
+        template: "{totPagesRaw}"
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 1
+      totalPages:
+        coalesceVars:
+          - totPagesGt1
+        default: "1"
+      isMultiPage:
+        template: "{totalPages}"
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 1
+            then: "1"
+            else: ""
+      curLtTotal:
+        template: "{totalPages}"
+        steps:
+          - op: math
+            fn: sub
+            args:
+              - .
+              - "{curPage}"
+            decimals: 0
+          - op: when
+            when:
+              op: gt
+              num: 0
+            then: "1"
+            else: ""
+    guard:
+      requireVars:
+        - host
+        - rawMarker
+    source:
+      html:
+        jsonLd:
+          ldJobs:
+            types:
+              - jobposting
+            maxNodes: 100
+        selectAll:
+          cards:
+            css: li.iCIMS_JobCardItem, div.iCIMS_JobCardItem, div.iCIMS_JobsTable div.row, div.row
+            maxItems: 200
+            fields:
+              hrefs:
+                cssAllAttr:
+                  selector: a[href*="/jobs/"]
+                  attr: href
+                  limit: 8
+              spanTitles:
+                cssAllAttr:
+                  selector: span[title]
+                  attr: title
+                  limit: 12
+                  join: |+
+                    
+              tagDl:
+                dlKv:
+                  css: div.iCIMS_JobHeaderTag
+              cardDl:
+                dlKv: {}
+          anchors:
+            css: a.iCIMS_Anchor, a[href*="/jobs/"]
+            maxItems: 200
+            fields:
+              href:
+                cssAttr:
+                  selector: :scope
+                  attr: href
+              titleAttr:
+                cssAttr:
+                  selector: :scope
+                  attr: title
+              h3Txt:
+                cssText:
+                  - h3
+              h2Txt:
+                cssText:
+                  - h2
+              selfTxt:
+                cssText:
+                  - :scope
+          nextRels:
+            css: '[rel="next"]'
+            maxItems: 1
+            fields:
+              rel:
+                cssAttr:
+                  selector: :scope
+                  attr: rel
+      kind: html
+    emit:
+      titleTemplate: "{listTitle}"
   source:
     kind: html
     html:
       jsonLd:
         jobPostings:
-          types: [ jobposting ]
+          types:
+            - jobposting
           maxNodes: 100
       selectAll:
         h1Icims:
-          css: "h1.iCIMS_Header"
+          css: h1.iCIMS_Header
           maxItems: 10
           fields:
-            txt: { cssText: [ ":scope" ] }
+            txt:
+              cssText:
+                - :scope
         h1All:
-          css: "h1"
+          css: h1
           maxItems: 10
           fields:
-            txt: { cssText: [ ":scope" ] }
+            txt:
+              cssText:
+                - :scope
         h2Icims:
-          css: "h2.iCIMS_Header"
+          css: h2.iCIMS_Header
           maxItems: 10
           fields:
-            txt: { cssText: [ ":scope" ] }
+            txt:
+              cssText:
+                - :scope
   guard:
-    requireVars: [ host, singleJobPrecond ]
-    fallbackUnlessVars: [ isSingleJob ]
+    requireVars:
+      - host
+      - singleJobPrecond
+    fallbackUnlessVars:
+      - isSingleJob
   vars:
     reqPath:
       template: "{requestUrl}"
       steps:
-        - { op: regex, mode: replace, pattern: '^(?i)https?://[^/?#]+', to: "" }
-        - { op: regex, mode: replace, pattern: '[?#].*$', to: "" }
+        - op: regex
+          mode: replace
+          pattern: ^(?i)https?://[^/?#]+
+          to: ""
+        - op: regex
+          mode: replace
+          pattern: "[?#].*$"
+          to: ""
     isSingleJob:
       template: "{reqPath}"
-      steps: [ { op: regex, pattern: '(?i)/jobs/\d+(?:/|$)' } ]
+      steps:
+        - op: regex
+          pattern: (?i)/jobs/\d+(?:/|$)
     hasJobLd:
       lenOf: jobPostings
-      steps: [ { op: when, when: { op: gt, num: 0 }, then: "1", else: "" } ]
-    ldTitle:
-      paths: [ jobPostings.0.title ]
-      pathTypes: [ string ]
       steps:
-        - { op: stripTags }
-        - { op: trim }
-        - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
+        - op: when
+          when:
+            op: gt
+            num: 0
+          then: "1"
+          else: ""
+    ldTitle:
+      paths:
+        - jobPostings.0.title
+      pathTypes:
+        - string
+      steps:
+        - op: stripTags
+        - op: trim
+        - op: when
+          when:
+            not: true
+            op: matches
+            value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
     domH1I:
-      paths: [ h1Icims ]
+      paths:
+        - h1Icims
       each:
-        paths: [ txt ]
+        paths:
+          - txt
         steps:
-          - { op: trim }
-          - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
+          - op: trim
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
       limit: 1
     domH1:
-      paths: [ h1All ]
+      paths:
+        - h1All
       each:
-        paths: [ txt ]
+        paths:
+          - txt
         steps:
-          - { op: trim }
-          - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
+          - op: trim
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
       limit: 1
     domH2I:
-      paths: [ h2Icims ]
+      paths:
+        - h2Icims
       each:
-        paths: [ txt ]
+        paths:
+          - txt
         steps:
-          - { op: trim }
-          - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
+          - op: trim
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
       limit: 1
     jobTitle:
-      coalesceVars: [ ldTitle, domH1I, domH1, domH2I ]
+      coalesceVars:
+        - ldTitle
+        - domH1I
+        - domH1
+        - domH2I
     ldOrg:
-      paths: [ jobPostings.0.hiringOrganization, jobPostings.0.hiringOrganization.name ]
-      pathTypes: [ string ]
+      paths:
+        - jobPostings.0.hiringOrganization
+        - jobPostings.0.hiringOrganization.name
+      pathTypes:
+        - string
       steps:
-        - { op: stripTags }
-        - { op: trim }
-        - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
+        - op: stripTags
+        - op: trim
+        - op: when
+          when:
+            not: true
+            op: matches
+            value: ^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$
     company:
-      coalesceVars: [ ldOrg, ogSite, ogTitleComp, docTitleComp, hostSlug ]
+      coalesceVars:
+        - ldOrg
+        - ogSite
+        - ogTitleComp
+        - docTitleComp
+        - hostSlug
     locations:
-      paths: [ jobPostings.0.jobLocation ]
+      paths:
+        - jobPostings.0.jobLocation
       eachVars:
         isObj:
           steps:
-            - { op: when, when: { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }, then: "1", else: "" }
+            - op: when
+              when:
+                field: .
+                op: lenGte
+                num: 0
+                fieldTypes:
+                  - object
+              then: "1"
+              else: ""
         hasAddr:
           steps:
-            - { op: when, when: { field: address, op: lenGte, num: 0, fieldTypes: [ object ] }, then: "1", else: "" }
-        lSub: { whenVars: [ hasAddr ], paths: [ address.addressLocality ], pathTypes: [ string ], steps: [ { op: trim } ] }
-        lTop: { paths: [ addressLocality ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasAddr, not: true, op: truthy } }, { op: trim } ] }
-        loc: { coalesceVars: [ lSub, lTop ] }
-        rSub: { whenVars: [ hasAddr ], paths: [ address.addressRegion ], pathTypes: [ string ], steps: [ { op: trim } ] }
-        rTop: { paths: [ addressRegion ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasAddr, not: true, op: truthy } }, { op: trim } ] }
-        reg: { coalesceVars: [ rSub, rTop ] }
-        cSub: { whenVars: [ hasAddr ], paths: [ address.addressCountry ], pathTypes: [ string ], steps: [ { op: trim } ] }
-        cTop: { paths: [ addressCountry ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasAddr, not: true, op: truthy } }, { op: trim } ] }
-        cty: { coalesceVars: [ cSub, cTop ] }
+            - op: when
+              when:
+                field: address
+                op: lenGte
+                num: 0
+                fieldTypes:
+                  - object
+              then: "1"
+              else: ""
+        lSub:
+          whenVars:
+            - hasAddr
+          paths:
+            - address.addressLocality
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+        lTop:
+          paths:
+            - addressLocality
+          pathTypes:
+            - string
+          steps:
+            - op: when
+              when:
+                var: hasAddr
+                not: true
+                op: truthy
+            - op: trim
+        loc:
+          coalesceVars:
+            - lSub
+            - lTop
+        rSub:
+          whenVars:
+            - hasAddr
+          paths:
+            - address.addressRegion
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+        rTop:
+          paths:
+            - addressRegion
+          pathTypes:
+            - string
+          steps:
+            - op: when
+              when:
+                var: hasAddr
+                not: true
+                op: truthy
+            - op: trim
+        reg:
+          coalesceVars:
+            - rSub
+            - rTop
+        cSub:
+          whenVars:
+            - hasAddr
+          paths:
+            - address.addressCountry
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+        cTop:
+          paths:
+            - addressCountry
+          pathTypes:
+            - string
+          steps:
+            - op: when
+              when:
+                var: hasAddr
+                not: true
+                op: truthy
+            - op: trim
+        cty:
+          coalesceVars:
+            - cSub
+            - cTop
         joined:
-          whenVars: [ isObj ]
-          steps: [ { op: joinNonEmpty, values: [ "{loc}", "{reg}", "{cty}" ], sep: ", " } ]
+          whenVars:
+            - isObj
+          steps:
+            - op: joinNonEmpty
+              values:
+                - "{loc}"
+                - "{reg}"
+                - "{cty}"
+              sep: ", "
       each:
-        coalesceVars: [ joined ]
+        coalesceVars:
+          - joined
       join: "; "
     ldDescRaw:
-      paths: [ jobPostings.0.description ]
-      pathTypes: [ string ]
-      steps: [ { op: trim } ]
+      paths:
+        - jobPostings.0.description
+      pathTypes:
+        - string
+      steps:
+        - op: trim
     ldBodyMd:
-      whenVars: [ ldDescRaw ]
-      coalesceVars: [ ldDescRaw ]
-      steps: [ { op: htmlToMd }, { op: trim } ]
+      whenVars:
+        - ldDescRaw
+      coalesceVars:
+        - ldDescRaw
+      steps:
+        - op: htmlToMd
+        - op: trim
     domBody1:
-      cssHtmlToMd: [ "div.iCIMS_JobContent" ]
+      cssHtmlToMd:
+        - div.iCIMS_JobContent
       steps:
-        - { op: when, when: { var: ldDescRaw, not: true, op: truthy } }
-        - { op: trim }
+        - op: when
+          when:
+            var: ldDescRaw
+            not: true
+            op: truthy
+        - op: trim
     domBody2:
-      cssHtmlToMd: [ "div.iCIMS_InfoMsg_Job" ]
+      cssHtmlToMd:
+        - div.iCIMS_InfoMsg_Job
       steps:
-        - { op: when, when: { var: ldDescRaw, not: true, op: truthy } }
-        - { op: trim }
+        - op: when
+          when:
+            var: ldDescRaw
+            not: true
+            op: truthy
+        - op: trim
     bodyMd:
-      coalesceVars: [ ldBodyMd, domBody1, domBody2 ]
+      coalesceVars:
+        - ldBodyMd
+        - domBody1
+        - domBody2
       markdownFormatted: true
     hasJobLdOrBody:
-      coalesceVars: [ hasJobLd, bodyMd ]
+      coalesceVars:
+        - hasJobLd
+        - bodyMd
     posted:
-      paths: [ jobPostings.0.datePosted ]
-      pathTypes: [ string ]
-      steps: [ { op: truncate, maxChars: 10, ellipsis: "" } ]
+      paths:
+        - jobPostings.0.datePosted
+      pathTypes:
+        - string
+      steps:
+        - op: truncate
+          maxChars: 10
+          ellipsis: ""
     empType:
-      paths: [ jobPostings.0.employmentType ]
-      pathTypes: [ string ]
+      paths:
+        - jobPostings.0.employmentType
+      pathTypes:
+        - string
     canonicalJobUrl:
       template: "{requestUrl}"
       steps:
-        - { op: urlQuery, mode: delete, values: [ in_iframe ] }
+        - op: urlQuery
+          mode: delete
+          values:
+            - in_iframe
     fullTitle:
-      whenVars: [ jobTitle, hasJobLdOrBody ]
+      whenVars:
+        - jobTitle
+        - hasJobLdOrBody
       template: "{jobTitle} @ {company}"
     singleJobPrecond:
       steps:
-        - { op: when, when: { var: isSingleJob, op: truthy }, then: "{fullTitle}", else: "1" }
+        - op: when
+          when:
+            var: isSingleJob
+            op: truthy
+          then: "{fullTitle}"
+          else: "1"
   emit:
     titleTemplate: "{fullTitle}"
     publishedTimeVar: posted
     bullets:
-      - { label: Company, template: "{company}" }
-      - { label: Location, template: "{locations}", whenVar: locations }
-      - { label: "Employment Type", template: "{empType}", whenVar: empType }
-      - { label: Posted, template: "{posted}", whenVar: posted }
+      - label: Company
+        template: "{company}"
+      - label: Location
+        template: "{locations}"
+        whenVar: locations
+      - label: Employment Type
+        template: "{empType}"
+        whenVar: empType
+      - label: Posted
+        template: "{posted}"
+        whenVar: posted
     bodyVar: bodyMd
-    linksVars: [ canonicalJobUrl ]
-
-  # Portal listing & explicit zero-result portal branch
+    linksVars:
+      - canonicalJobUrl
   fallback:
     defaults:
-      source:
-        kind: html
-        html:
-          jsonLd:
-            ldJobs:
-              types: [ jobposting ]
-              maxNodes: 100
-          selectAll:
-            cards:
-              css: "li.iCIMS_JobCardItem, div.iCIMS_JobCardItem, div.iCIMS_JobsTable div.row, div.row"
-              maxItems: 200
-              fields:
-                hrefs:
-                  cssAllAttr: { selector: 'a[href*="/jobs/"]', attr: href, limit: 8 }
-                spanTitles:
-                  cssAllAttr: { selector: "span[title]", attr: title, limit: 12, join: "\n" }
-                tagDl:
-                  dlKv: { css: "div.iCIMS_JobHeaderTag" }
-                cardDl:
-                  dlKv: {}
-            anchors:
-              css: 'a.iCIMS_Anchor, a[href*="/jobs/"]'
-              maxItems: 200
-              fields:
-                href: { cssAttr: { selector: ":scope", attr: href } }
-                titleAttr: { cssAttr: { selector: ":scope", attr: title } }
-                h3Txt: { cssText: [ "h3" ] }
-                h2Txt: { cssText: [ "h2" ] }
-                selfTxt: { cssText: [ ":scope" ] }
-            nextRels:
-              css: '[rel="next"]'
-              maxItems: 1
-              fields:
-                rel: { cssAttr: { selector: ":scope", attr: rel } }
-      guard:
-        requireVars: [ host, rawMarker ]
       collections:
         cardPool:
           arrayPath: cards
@@ -257,212 +633,399 @@ dslV2:
           arrayPath: anchors
           filter:
             all:
-              - { field: href, op: matches, value: '(?i)/jobs/(\d+)(?:/|\?|$)' }
+              - field: href
+                op: matches
+                value: (?i)/jobs/(\d+)(?:/|\?|$)
               - any:
-                  - { field: h3Txt, op: matches, value: '\S' }
-                  - { field: h2Txt, op: matches, value: '\S' }
-                  - { field: selfTxt, op: matches, value: '\S' }
-                  - { field: titleAttr, op: matches, value: '\S' }
+                  - field: h3Txt
+                    op: matches
+                    value: \S
+                  - field: h2Txt
+                    op: matches
+                    value: \S
+                  - field: selfTxt
+                    op: matches
+                    value: \S
+                  - field: titleAttr
+                    op: matches
+                    value: \S
           join:
             fromCollection: cardPool
             keyField: href
             foreignField: hrefs
-            keyPattern: '(?i)/jobs/(\d+)(?:/|\?|$)'
+            keyPattern: (?i)/jobs/(\d+)(?:/|\?|$)
             intoField: _card
           dedupeBy:
-            keyPaths: [ href ]
+            keyPaths:
+              - href
         ldJobRows:
           arrayPath: ldJobs
           filter:
             all:
-              - { field: url, op: matches, value: '(?i)/jobs/(\d+)(?:/|\?|$)', fieldTypes: [ string ] }
-              - { field: title, op: matches, value: '\S', fieldTypes: [ string ] }
+              - field: url
+                op: matches
+                value: (?i)/jobs/(\d+)(?:/|\?|$)
+                fieldTypes:
+                  - string
+              - field: title
+                op: matches
+                value: \S
+                fieldTypes:
+                  - string
           dedupeBy:
-            keyPaths: [ url ]
+            keyPaths:
+              - url
       vars:
-        rawMarker:
-          regexExtract:
-            source: raw
-            pattern: '(?i)(icims|/jobs/|jobposting|no |0 )'
-        portalHeading:
-          cssText: [ "h1.iCIMS_Header" ]
-          steps:
-            - { op: regex, mode: replace, pattern: '(?i)\s*Career\s+Listings\s*$', to: "" }
-            - { op: trim }
-            - { op: when, when: { not: true, op: matches, value: '^(?i)\s*(?:job\s+details?|job\s+description|job\s+info(?:rmation)?|job\s+posting|careers?(?:\s+(?:home|portal|site|page|center|opportunities))?|career\s+opportunities|search\s+(?:jobs|results|openings|positions|careers)|job\s+search(?:\s+results)?|jobs?|job\s+listings?|job\s+openings|current\s+openings|open\s+positions|search|home|welcome|apply(?:\s+now)?|join\s+our\s+team|icims|log\s*in|sign\s+in)\s*[:.!]?\s*$' } }
-        companyLabel:
-          coalesceVars: [ portalHeading, ogSite, ogTitleComp, docTitleComp, hostSlug ]
-        docTextHeader:
-          cssText: [ ":scope" ]
-          steps: [ { op: truncate, maxChars: 80000, ellipsis: "" } ]
-        curPageRaw:
-          template: "{docTextHeader}"
-          steps: [ { op: regex, mode: capture, pattern: '(?i)\bPage\s+(\d+)\s+of\s+\d+\b', group: 1 } ]
-        curPageGt1:
-          template: "{curPageRaw}"
-          steps: [ { op: when, when: { op: gt, num: 1 } } ]
-        curPage:
-          coalesceVars: [ curPageGt1 ]
-          default: "1"
-        totPagesRaw:
-          template: "{docTextHeader}"
-          steps: [ { op: regex, mode: capture, pattern: '(?i)\bPage\s+\d+\s+of\s+(\d+)\b', group: 1 } ]
-        totPagesGt1:
-          template: "{totPagesRaw}"
-          steps: [ { op: when, when: { op: gt, num: 1 } } ]
-        totalPages:
-          coalesceVars: [ totPagesGt1 ]
-          default: "1"
-        isMultiPage:
-          template: "{totalPages}"
-          steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ]
-        curLtTotal:
-          template: "{totalPages}"
-          steps:
-            - { op: math, fn: sub, args: [ ".", "{curPage}" ], decimals: 0 }
-            - { op: when, when: { op: gt, num: 0 }, then: "1", else: "" }
         hasNextRel:
           lenOf: nextRels
-          steps: [ { op: when, when: { op: gt, num: 0 }, then: "1", else: "" } ]
-        onePageNextRel:
-          whenVars: [ hasNextRel ]
           steps:
-            - { op: when, when: { var: isMultiPage, not: true, op: truthy }, then: "1", else: "" }
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        onePageNextRel:
+          whenVars:
+            - hasNextRel
+          steps:
+            - op: when
+              when:
+                var: isMultiPage
+                not: true
+                op: truthy
+              then: "1"
+              else: ""
         hasMorePages:
-          coalesceVars: [ curLtTotal, onePageNextRel ]
-
-    # 1. DOM job cards / table anchors (`a.iCIMS_Anchor, a[href*="/jobs/"]`)
+          coalesceVars:
+            - curLtTotal
+            - onePageNextRel
+      emit:
+        pagination:
+          totalVar: totalWhenKnown
+          returnedVar: shownRows
+          truncatedVar: isTruncated
+          omitFalseTruncated: false
+          nextCursorVar: nextCursor
     guard:
-      requireVars: [ host, rawMarker ]
-      fallbackUnlessVars: [ domValidCountPos ]
+      fallbackUnlessVars:
+        - domValidCountPos
     vars:
       domJobLinks:
-        paths: [ domJobRows ]
+        paths:
+          - domJobRows
         eachVars:
-          t1: { paths: [ h3Txt, h2Txt, selfTxt ], steps: [ { op: regex, mode: replace, pattern: '(?i)^(?:Job\s+Title|Title)\s*', to: "" }, { op: trim } ] }
-          t2: { paths: [ titleAttr ], steps: [ { op: regex, mode: replace, pattern: '^\d+\s*-\s*', to: "" }, { op: trim } ] }
-          jt: { coalesceVars: [ t1, t2 ] }
-          jid: { paths: [ href ], steps: [ { op: regex, mode: capture, pattern: '(?i)/jobs/(\d+)(?:/|\?|$)', group: 1 } ] }
-          uClean:
-            paths: [ href ]
+          t1:
+            paths:
+              - h3Txt
+              - h2Txt
+              - selfTxt
             steps:
-              - { op: resolveUrl }
-              - { op: urlQuery, mode: delete, values: [ in_iframe ] }
+              - op: regex
+                mode: replace
+                pattern: (?i)^(?:Job\s+Title|Title)\s*
+                to: ""
+              - op: trim
+          t2:
+            paths:
+              - titleAttr
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^\d+\s*-\s*
+                to: ""
+              - op: trim
+          jt:
+            coalesceVars:
+              - t1
+              - t2
+          jid:
+            paths:
+              - href
+            steps:
+              - op: regex
+                mode: capture
+                pattern: (?i)/jobs/(\d+)(?:/|\?|$)
+                group: 1
+          uClean:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: urlQuery
+                mode: delete
+                values:
+                  - in_iframe
             requireHttps: true
         each:
-          whenVars: [ jt, jid, uClean ]
+          whenVars:
+            - jt
+            - jid
+            - uClean
           template: "{jid}\t{uClean}"
         dedupe: {}
-        join: "\n"
+        join: |+
+          
       domJobCountPos:
-        whenVars: [ domJobLinks ]
+        whenVars:
+          - domJobLinks
         template: "{domJobLinks}"
-        steps: [ { op: split, sep: "\n" }, { op: count } ]
+        steps:
+          - op: split
+            sep: |+
+              
+          - op: count
       domJobCount:
-        coalesceVars: [ domJobCountPos ]
+        coalesceVars:
+          - domJobCountPos
         default: "0"
       domValidCountPos:
         template: "{domJobCount}"
-        steps: [ { op: when, when: { op: gt, num: 0 } } ]
+        steps:
+          - op: when
+            when:
+              op: gt
+              num: 0
       shownRows:
         template: "{domJobCount}"
-        steps: [ { op: math, fn: min, args: [ ".", "100" ], decimals: 0 } ]
+        steps:
+          - op: math
+            fn: min
+            args:
+              - .
+              - "100"
+            decimals: 0
       moreThanShown:
         template: "{domJobCount}"
         steps:
-          - { op: math, fn: sub, args: [ ".", "{shownRows}" ], decimals: 0 }
-          - { op: when, when: { op: gt, num: 0 }, then: "1", else: "" }
+          - op: math
+            fn: sub
+            args:
+              - .
+              - "{shownRows}"
+            decimals: 0
+          - op: when
+            when:
+              op: gt
+              num: 0
+            then: "1"
+            else: ""
       isTruncated:
-        coalesceVars: [ hasMorePages, moreThanShown ]
+        coalesceVars:
+          - hasMorePages
+          - moreThanShown
       prCur:
-        whenVars: [ hasMorePages ]
-        template: "pr={curPage}"
+        whenVars:
+          - hasMorePages
+        template: pr={curPage}
       offCur:
-        whenVars: [ moreThanShown ]
+        whenVars:
+          - moreThanShown
         template: "{shownRows}"
       nextCursor:
-        coalesceVars: [ prCur, offCur ]
+        coalesceVars:
+          - prCur
+          - offCur
       qPart:
-        whenVars: [ nextCursor ]
+        whenVars:
+          - nextCursor
         steps:
-          - { op: when, when: { var: hasMorePages, op: truthy }, then: "{prCur}", else: "offset={offCur}" }
+          - op: when
+            when:
+              var: hasMorePages
+              op: truthy
+            then: "{prCur}"
+            else: offset={offCur}
       pagePart:
-        whenVars: [ isMultiPage ]
+        whenVars:
+          - isMultiPage
         template: " on page {curPage} of {totalPages}"
       truncFooter:
-        whenVars: [ isTruncated, nextCursor ]
+        whenVars:
+          - isTruncated
+          - nextCursor
         template: "*Showing {shownRows} open roles{pagePart} (list cut short — pass `?{qPart}` for the next page).*"
         markdownFormatted: true
       totalWhenKnown:
         steps:
-          - { op: when, when: { var: hasMorePages, not: true, op: truthy }, then: "{domJobCount}", else: "" }
+          - op: when
+            when:
+              var: hasMorePages
+              not: true
+              op: truthy
+            then: "{domJobCount}"
+            else: ""
       listTitle:
         steps:
           - op: when
-            when: { var: isMultiPage, op: truthy }
+            when:
+              var: isMultiPage
+              op: truthy
             then: "{companyLabel} — iCIMS Career Portal (Page {curPage} of {totalPages}, {shownRows} shown)"
             else: "{companyLabel} — iCIMS Career Portal ({domJobCount} open roles)"
     emit:
-      titleTemplate: "{listTitle}"
       sections:
         - arrayPath: domJobRows
           limit: 100
           recordLimit: 200
           failIfEmptyRows: true
           requireItemVar: rowOk
-          collectLinkVars: [ jUrl ]
+          collectLinkVars:
+            - jUrl
           itemVars:
-            jid: { paths: [ href ], steps: [ { op: regex, mode: capture, pattern: '(?i)/jobs/(\d+)(?:/|\?|$)', group: 1 } ] }
-            t1: { paths: [ h3Txt, h2Txt, selfTxt ], steps: [ { op: regex, mode: replace, pattern: '(?i)^(?:Job\s+Title|Title)\s*', to: "" }, { op: trim } ] }
-            t2: { paths: [ titleAttr ], steps: [ { op: regex, mode: replace, pattern: '^\d+\s*-\s*', to: "" }, { op: trim } ] }
-            jTitle: { coalesceVars: [ t1, t2 ] }
-            jUrl:
-              paths: [ href ]
+            jid:
+              paths:
+                - href
               steps:
-                - { op: resolveUrl }
-                - { op: urlQuery, mode: delete, values: [ in_iframe ] }
+                - op: regex
+                  mode: capture
+                  pattern: (?i)/jobs/(\d+)(?:/|\?|$)
+                  group: 1
+            t1:
+              paths:
+                - h3Txt
+                - h2Txt
+                - selfTxt
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?i)^(?:Job\s+Title|Title)\s*
+                  to: ""
+                - op: trim
+            t2:
+              paths:
+                - titleAttr
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: ^\d+\s*-\s*
+                  to: ""
+                - op: trim
+            jTitle:
+              coalesceVars:
+                - t1
+                - t2
+            jUrl:
+              paths:
+                - href
+              steps:
+                - op: resolveUrl
+                - op: urlQuery
+                  mode: delete
+                  values:
+                    - in_iframe
               requireHttps: true
             rowOk:
-              whenVars: [ jid, jTitle, jUrl ]
+              whenVars:
+                - jid
+                - jTitle
+                - jUrl
               literal: "1"
             postedAt:
-              paths: [ _card.spanTitles ]
-              steps: [ { op: regex, mode: capture, pattern: '(?m)^(\d{1,2}/\d{1,2}/\d{4})\b', group: 1 } ]
+              paths:
+                - _card.spanTitles
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?m)^(\d{1,2}/\d{1,2}/\d{4})\b
+                  group: 1
             locTag:
-              paths: [ _card.tagDl ]
+              paths:
+                - _card.tagDl
               eachEntries: true
               eachVars:
-                kOk: { paths: [ _key ], steps: [ { op: when, when: { op: contains, value: location, ignoreCase: true } } ] }
-              each: { paths: [ _value ], whenVars: [ kOk ] }
+                kOk:
+                  paths:
+                    - _key
+                  steps:
+                    - op: when
+                      when:
+                        op: contains
+                        value: location
+                        ignoreCase: true
+              each:
+                paths:
+                  - _value
+                whenVars:
+                  - kOk
               limit: 1
             locCard:
-              paths: [ _card.cardDl ]
+              paths:
+                - _card.cardDl
               eachEntries: true
               eachVars:
-                kOk: { paths: [ _key ], steps: [ { op: when, when: { op: contains, value: location, ignoreCase: true } } ] }
-              each: { paths: [ _value ], whenVars: [ kOk ] }
+                kOk:
+                  paths:
+                    - _key
+                  steps:
+                    - op: when
+                      when:
+                        op: contains
+                        value: location
+                        ignoreCase: true
+              each:
+                paths:
+                  - _value
+                whenVars:
+                  - kOk
               limit: 1
-            jLoc: { coalesceVars: [ locTag, locCard ] }
+            jLoc:
+              coalesceVars:
+                - locTag
+                - locCard
             payTag:
-              paths: [ _card.tagDl ]
+              paths:
+                - _card.tagDl
               eachEntries: true
               eachVars:
-                kOk: { paths: [ _key ], steps: [ { op: when, when: { op: matches, value: '(?i)salary|pay|compensation' } } ] }
-              each: { paths: [ _value ], whenVars: [ kOk ] }
+                kOk:
+                  paths:
+                    - _key
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)salary|pay|compensation
+              each:
+                paths:
+                  - _value
+                whenVars:
+                  - kOk
               limit: 1
             payCard:
-              paths: [ _card.cardDl ]
+              paths:
+                - _card.cardDl
               eachEntries: true
               eachVars:
-                kOk: { paths: [ _key ], steps: [ { op: when, when: { op: matches, value: '(?i)salary|pay|compensation' } } ] }
-              each: { paths: [ _value ], whenVars: [ kOk ] }
+                kOk:
+                  paths:
+                    - _key
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)salary|pay|compensation
+              each:
+                paths:
+                  - _value
+                whenVars:
+                  - kOk
               limit: 1
-            jPay: { coalesceVars: [ payTag, payCard ] }
+            jPay:
+              coalesceVars:
+                - payTag
+                - payCard
           columns:
-            - { header: Role, template: "[{jTitle}]({jUrl})", strictHttpsLink: true }
-            - { header: "Job ID", template: "{jid}", code: true }
-            - { header: Location, template: "{jLoc}" }
-            - { header: Salary, template: "{jPay}" }
+            - header: Role
+              template: "[{jTitle}]({jUrl})"
+              strictHttpsLink: true
+            - header: Job ID
+              template: "{jid}"
+              code: true
+            - header: Location
+              template: "{jLoc}"
+            - header: Salary
+              template: "{jPay}"
           recordFields:
             id: "{jid}"
             title: "{jTitle}"
@@ -474,108 +1037,201 @@ dslV2:
             salary: "{jPay}"
             postedAt: "{postedAt}"
           recordTypes:
-            locations: { type: array, template: "{jLoc}", sep: "\n", omitEmpty: true }
+            locations:
+              type: array
+              template: "{jLoc}"
+              sep: |+
+                
+              omitEmpty: true
         - textVar: truncFooter
           whenVar: truncFooter
-      pagination:
-        totalVar: totalWhenKnown
-        returnedVar: shownRows
-        truncatedVar: isTruncated
-        omitFalseTruncated: false
-        nextCursorVar: nextCursor
-
-    # 2. JSON-LD JobPosting array listing fallback
     fallback:
-      defaults: {}
       guard:
-        requireVars: [ host, rawMarker ]
-        fallbackUnlessVars: [ ldValidCountPos ]
+        fallbackUnlessVars:
+          - ldValidCountPos
       vars:
         ldJobLinks:
-          paths: [ ldJobRows ]
+          paths:
+            - ldJobRows
           eachVars:
-            jid: { paths: [ url ], steps: [ { op: regex, mode: capture, pattern: '(?i)/jobs/(\d+)(?:/|\?|$)', group: 1 } ] }
-            jt: { paths: [ title ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: trim } ] }
-            uClean:
-              paths: [ url ]
-              pathTypes: [ string ]
+            jid:
+              paths:
+                - url
               steps:
-                - { op: resolveUrl }
-                - { op: urlQuery, mode: delete, values: [ in_iframe ] }
+                - op: regex
+                  mode: capture
+                  pattern: (?i)/jobs/(\d+)(?:/|\?|$)
+                  group: 1
+            jt:
+              paths:
+                - title
+              pathTypes:
+                - string
+              steps:
+                - op: stripTags
+                - op: trim
+            uClean:
+              paths:
+                - url
+              pathTypes:
+                - string
+              steps:
+                - op: resolveUrl
+                - op: urlQuery
+                  mode: delete
+                  values:
+                    - in_iframe
               requireHttps: true
           each:
-            whenVars: [ jid, jt, uClean ]
+            whenVars:
+              - jid
+              - jt
+              - uClean
             template: "{uClean}"
           dedupe: {}
-          join: "\n"
+          join: |+
+            
         ldJobCountPos:
-          whenVars: [ ldJobLinks ]
+          whenVars:
+            - ldJobLinks
           template: "{ldJobLinks}"
-          steps: [ { op: split, sep: "\n" }, { op: count } ]
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: count
         ldJobCount:
-          coalesceVars: [ ldJobCountPos ]
+          coalesceVars:
+            - ldJobCountPos
           default: "0"
         ldValidCountPos:
           template: "{ldJobCount}"
-          steps: [ { op: when, when: { op: gt, num: 0 } } ]
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
         shownRows:
           template: "{ldJobCount}"
-          steps: [ { op: math, fn: min, args: [ ".", "100" ], decimals: 0 } ]
+          steps:
+            - op: math
+              fn: min
+              args:
+                - .
+                - "100"
+              decimals: 0
         moreThanShown:
           template: "{ldJobCount}"
           steps:
-            - { op: math, fn: sub, args: [ ".", "{shownRows}" ], decimals: 0 }
-            - { op: when, when: { op: gt, num: 0 }, then: "1", else: "" }
+            - op: math
+              fn: sub
+              args:
+                - .
+                - "{shownRows}"
+              decimals: 0
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
         isTruncated:
-          coalesceVars: [ hasMorePages, moreThanShown ]
+          coalesceVars:
+            - hasMorePages
+            - moreThanShown
         prCur:
-          whenVars: [ hasMorePages ]
-          template: "pr={curPage}"
+          whenVars:
+            - hasMorePages
+          template: pr={curPage}
         offCur:
-          whenVars: [ moreThanShown ]
+          whenVars:
+            - moreThanShown
           template: "{shownRows}"
         nextCursor:
-          coalesceVars: [ prCur, offCur ]
+          coalesceVars:
+            - prCur
+            - offCur
         totalWhenKnown:
           steps:
-            - { op: when, when: { var: hasMorePages, not: true, op: truthy }, then: "{ldJobCount}", else: "" }
+            - op: when
+              when:
+                var: hasMorePages
+                not: true
+                op: truthy
+              then: "{ldJobCount}"
+              else: ""
         listTitle:
           steps:
             - op: when
-              when: { var: isMultiPage, op: truthy }
+              when:
+                var: isMultiPage
+                op: truthy
               then: "{companyLabel} — iCIMS Career Portal (Page {curPage} of {totalPages}, {shownRows} shown)"
               else: "{companyLabel} — iCIMS Career Portal ({ldJobCount} open roles)"
       emit:
-        titleTemplate: "{listTitle}"
         sections:
           - arrayPath: ldJobRows
             limit: 100
             recordLimit: 200
             failIfEmptyRows: true
             requireItemVar: rowOk
-            collectLinkVars: [ jUrl ]
+            collectLinkVars:
+              - jUrl
             itemVars:
-              jid: { paths: [ url ], steps: [ { op: regex, mode: capture, pattern: '(?i)/jobs/(\d+)(?:/|\?|$)', group: 1 } ] }
-              jTitle: { paths: [ title ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: trim } ] }
-              jUrl:
-                paths: [ url ]
-                pathTypes: [ string ]
+              jid:
+                paths:
+                  - url
                 steps:
-                  - { op: resolveUrl }
-                  - { op: urlQuery, mode: delete, values: [ in_iframe ] }
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)/jobs/(\d+)(?:/|\?|$)
+                    group: 1
+              jTitle:
+                paths:
+                  - title
+                pathTypes:
+                  - string
+                steps:
+                  - op: stripTags
+                  - op: trim
+              jUrl:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                steps:
+                  - op: resolveUrl
+                  - op: urlQuery
+                    mode: delete
+                    values:
+                      - in_iframe
                 requireHttps: true
               rowOk:
-                whenVars: [ jid, jTitle, jUrl ]
+                whenVars:
+                  - jid
+                  - jTitle
+                  - jUrl
                 literal: "1"
               postedAt:
-                paths: [ datePosted ]
-                pathTypes: [ string ]
-                steps: [ { op: truncate, maxChars: 10, ellipsis: "" } ]
+                paths:
+                  - datePosted
+                pathTypes:
+                  - string
+                steps:
+                  - op: truncate
+                    maxChars: 10
+                    ellipsis: ""
             columns:
-              - { header: Role, template: "[{jTitle}]({jUrl})", strictHttpsLink: true }
-              - { header: "Job ID", template: "{jid}", code: true }
-              - { header: Location, template: "-" }
-              - { header: Salary, template: "-" }
+              - header: Role
+                template: "[{jTitle}]({jUrl})"
+                strictHttpsLink: true
+              - header: Job ID
+                template: "{jid}"
+                code: true
+              - header: Location
+                template: "-"
+              - header: Salary
+                template: "-"
             recordFields:
               id: "{jid}"
               title: "{jTitle}"
@@ -583,47 +1239,57 @@ dslV2:
               url: "{jUrl}"
               source: icims
               postedAt: "{postedAt}"
-        pagination:
-          totalVar: totalWhenKnown
-          returnedVar: shownRows
-          truncatedVar: isTruncated
-          omitFalseTruncated: false
-          nextCursorVar: nextCursor
-
-      # 3. Genuine empty iCIMS inner portal (`0 open roles`), rejecting outer `#icims_content_iframe` wrapper shells
       fallback:
         guard:
-          requireVars: [ host, rawMarker, noIframeShell, matchedEmpty ]
+          requireVars:
+            - host
+            - rawMarker
+            - noIframeShell
+            - matchedEmpty
         vars:
           iframeHit:
             regexExtract:
               source: raw
-              pattern: '(?i)\b(icims_content_iframe)\b'
+              pattern: (?i)\b(icims_content_iframe)\b
           noIframeShell:
             steps:
-              - { op: when, when: { var: iframeHit, not: true, op: truthy }, then: "1", else: "" }
+              - op: when
+                when:
+                  var: iframeHit
+                  not: true
+                  op: truthy
+                then: "1"
+                else: ""
           matchedEmpty:
-            cssText: [ ":scope" ]
+            cssText:
+              - :scope
             steps:
-              - { op: regex, mode: capture, pattern: '(?i)\b(no\s+results\s+found|sorry,\s+no\s+jobs|currently\s+no\s+open\s+positions|there\s+are\s+currently\s+no\s+open|no\s+jobs\s+match(?:\s+your\s+search\s+criteria)?|no\s+open\s+(?:jobs|positions|roles)|0\s+results\s+available)\b', group: 1 }
-              - { op: trim }
+              - op: regex
+                mode: capture
+                pattern: (?i)\b(no\s+results\s+found|sorry,\s+no\s+jobs|currently\s+no\s+open\s+positions|there\s+are\s+currently\s+no\s+open|no\s+jobs\s+match(?:\s+your\s+search\s+criteria)?|no\s+open\s+(?:jobs|positions|roles)|0\s+results\s+available)\b
+                group: 1
+              - op: trim
           alreadyHasZeroSuffix:
             template: "{matchedEmpty}"
-            steps: [ { op: regex, pattern: '(?i)0 open roles' } ]
+            steps:
+              - op: regex
+                pattern: (?i)0 open roles
           emptyBody:
-            whenVars: [ matchedEmpty ]
+            whenVars:
+              - matchedEmpty
             steps:
               - op: when
-                when: { var: alreadyHasZeroSuffix, op: truthy }
-                then: "No open positions currently listed (0 open roles)."
+                when:
+                  var: alreadyHasZeroSuffix
+                  op: truthy
+                then: No open positions currently listed (0 open roles).
                 else: "{matchedEmpty} (0 open roles)."
         emit:
           titleTemplate: "{hostSlug} — iCIMS Career Portal"
           bodyVar: emptyBody
           pagination:
             defaultTotal: 0
-
-# Matches <org>.icims.com/ and <org>.icims.com/jobs/... while rejecting marketing/support subdomains
+      defaults: {}
 routes:
   - match:
       hostSubdomain:
@@ -713,7 +1379,6 @@ routes:
         in_iframe: "1"
       kind: text
       accept: text/html
-
 htmlRoutes:
   - id: icims
     match:

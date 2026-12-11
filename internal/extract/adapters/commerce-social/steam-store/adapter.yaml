@@ -3,75 +3,64 @@
 id: steam-store
 name: Steam Store & App News
 category: commerce-social
-description: "Public Steam Store appdetails, appreviews (with HTML homepage redirect rejection), ISteamNews GetNewsForApp v2 JSON, and store.steampowered.com/app/ HTML fallback."
+description: Public Steam Store appdetails, appreviews (with HTML homepage redirect rejection), ISteamNews GetNewsForApp v2 JSON, and store.steampowered.com/app/ HTML fallback.
 domains:
   - store.steampowered.com
   - api.steampowered.com
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://store.steampowered.com/api/appdetails?appids=620"
-  - "https://store.steampowered.com/app/620/Portal_2/"
-  - "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=620&count=2"
-
+  - https://store.steampowered.com/api/appdetails?appids=620
+  - https://store.steampowered.com/app/620/Portal_2/
+  - https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=620&count=2
 dsl: 2
-# DSL v2 batch 21: the appreviews and ISteamNews routes (was legacy/steam_store_json) share this spec (P35); the
-# appdetails routes keep their own route-level specs. The guard mirrors the wave3 media JSON error check, which
-# legacy ran before every shape (appdetails included).
 dslV2:
-  dsl: 2
   defaults:
-    source: { kind: json }
-    guard:
-      rejectWhen:
-        - any:
-            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-        - all:
-            - { field: success, op: gte, num: 0 }
-            - { field: success, op: lte, num: 0 }
-        - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-        - any:
-            - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
-            - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
     vars:
-      # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
-      gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-      gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-      gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-      gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+      gMsg:
+        paths:
+          - message
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      gStatusMsg:
+        paths:
+          - status_message
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      gDetail:
+        paths:
+          - detail
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
+      gDesc:
+        paths:
+          - description
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: plainField
+            maxChars: 240
       notMsgErrA:
         literal: "-"
         steps:
@@ -79,22 +68,66 @@ dslV2:
             when:
               not: true
               all:
-                - { field: ".", op: lenLte, num: 5 }
+                - field: .
+                  op: lenLte
+                  num: 5
                 - any:
-                    - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                    - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                    - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                    - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                    - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                    - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                    - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                    - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
+                    - var: gMsg
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gMsg
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gStatusMsg
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
             then: "1"
             else: ""
       notMsgErrB:
@@ -104,34 +137,357 @@ dslV2:
             when:
               not: true
               all:
-                - { field: ".", op: lenLte, num: 5 }
+                - field: .
+                  op: lenLte
+                  num: 5
                 - any:
-                    - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                    - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                    - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                    - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                    - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                    - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                    - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                    - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
+                    - var: gDetail
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gDetail
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: not found
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: unauthorized
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: invalid api key
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: authorization header
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: must authenticate
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: forbidden
+                      ignoreCase: true
+                    - var: gDesc
+                      op: contains
+                      value: does not exist
+                      ignoreCase: true
             then: "1"
             else: ""
+      scoreDesc:
+        paths:
+          - query_summary.review_score_desc
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 80
+      totPos:
+        paths:
+          - query_summary.total_positive
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      totNeg:
+        paths:
+          - query_summary.total_negative
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      totRev:
+        paths:
+          - query_summary.total_reviews
+        pathTypes:
+          - string
+          - number
+          - bool
+        format: raw_scalar
+        steps:
+          - op: stripTags
+          - op: plainField
+            maxChars: 24
+      posNeg:
+        coalesceVars:
+          - totPos
+          - totNeg
+      pos0:
+        coalesceVars:
+          - totPos
+        default: "0"
+      neg0:
+        coalesceVars:
+          - totNeg
+        default: "0"
+      rev0:
+        coalesceVars:
+          - totRev
+        default: "0"
+    guard:
+      rejectWhen:
+        - any:
+            - field: error
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errors
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errors
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - any:
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+                - number
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - any:
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - all:
+            - field: success
+              op: gte
+              num: 0
+            - field: success
+              op: lte
+              num: 0
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - any:
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 6
+                - field: status_code
+                  op: lt
+                  num: 8
+            - all:
+                - field: status_code
+                  op: gte
+                  num: 34
+                - field: status_code
+                  op: lt
+                  num: 35
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+      requireVars:
+        - notMsgErrA
+        - notMsgErrB
+    emit:
+      titleTemplate: Steam App Reviews
+  dsl: 2
   variants:
-    # ISteamNews GetNewsForApp v2: `appnews` object; the 25 first titled headlines.
     - when:
-        condition: { field: appnews, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: appnews
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
-        guard: { requireVars: [ notMsgErrA, notMsgErrB ] }
         vars:
-          appid: { paths: [ appnews.appid ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
+          appid:
+            paths:
+              - appnews.appid
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 24
         emit:
-          titleTemplate: "Steam App {appid} News"
+          titleTemplate: Steam App {appid} News
           sections:
             - arrayPath: appnews.newsitems
               limit: 25
@@ -139,260 +495,429 @@ dslV2:
               requireItemVar: t
               failIfEmptyRows: true
               itemVars:
-                t: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-                author: { paths: [ author ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
-                feed: { paths: [ feedlabel ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
-                u: { paths: [ url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim }, { op: resolveUrl } ] }
-                uLink: { coalesceVars: [ u ], steps: [ { op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23' }, { op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23' }, { op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23' }, { op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23' }, { op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23' }, { op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23' } ] }
-                cA: { coalesceVars: [ author ], default: "-" }
-                cF: { coalesceVars: [ feed ], default: "-" }
+                t:
+                  paths:
+                    - title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 200
+                author:
+                  paths:
+                    - author
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 100
+                feed:
+                  paths:
+                    - feedlabel
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 64
+                u:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: trim
+                    - op: resolveUrl
+                uLink:
+                  coalesceVars:
+                    - u
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^#]*#[^#]*)#
+                      to: ${1}%23
+                cA:
+                  coalesceVars:
+                    - author
+                  default: "-"
+                cF:
+                  coalesceVars:
+                    - feed
+                  default: "-"
               columns:
-                - { header: Headline, template: "{t}" }
-                - { header: Author, template: "{cA}" }
-                - { header: Feed, template: "{cF}" }
-              collectLinkVars: [ uLink ]
+                - header: Headline
+                  template: "{t}"
+                - header: Author
+                  template: "{cA}"
+                - header: Feed
+                  template: "{cF}"
+              collectLinkVars:
+                - uLink
               keepEmptyRecordFields: true
               recordFields:
                 title: "{t}"
                 appid: "{appid}"
                 url: "{uLink}"
               recordTypes:
-                url: { type: string, omitEmpty: true }
-    # appreviews: `query_summary` object; review rows, else (no object rows) one summary record.
+                url:
+                  type: string
+                  omitEmpty: true
+        source:
+          kind: json
     - when:
-        condition: { field: query_summary, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: query_summary
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
+        defaults:
+          emit:
+            bullets:
+              - label: Summary
+                template: "{scoreDesc}"
+                whenVar: scoreDesc
+              - label: Positive / Negative
+                template: "{pos0} / {neg0} (Total: {rev0})"
+                whenVar: posNeg
         guard:
-          requireVars: [ notMsgErrA, notMsgErrB ]
-          fallbackUnlessVars: [ anyRev ]
+          fallbackUnlessVars:
+            - anyRev
         vars:
-          scoreDesc: { paths: [ query_summary.review_score_desc ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-          totPos: { paths: [ query_summary.total_positive ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-          totNeg: { paths: [ query_summary.total_negative ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-          totRev: { paths: [ query_summary.total_reviews ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-          posNeg: { coalesceVars: [ totPos, totNeg ] }
-          pos0: { coalesceVars: [ totPos ], default: "0" }
-          neg0: { coalesceVars: [ totNeg ], default: "0" }
-          rev0: { coalesceVars: [ totRev ], default: "0" }
           anyRev:
-            paths: [ reviews ]
-            pathTypes: [ array ]
-            each: { coalesceVars: [ eK ] }
+            paths:
+              - reviews
+            pathTypes:
+              - array
+            each:
+              coalesceVars:
+                - eK
             eachVars:
-              # Scalar elements are wrapped as `{_value: x}`; only real objects (legacy rows) keep a key.
-              eK: { paths: [ "." ], pathTypes: [ object ], format: object_keys, limit: 2, steps: [ { op: regex, mode: replace, pattern: '^_value$', to: "" } ] }
+              eK:
+                paths:
+                  - .
+                pathTypes:
+                  - object
+                format: object_keys
+                limit: 2
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^_value$
+                    to: ""
             limit: 1
         emit:
-          titleTemplate: Steam App Reviews
-          bullets:
-            - { label: Summary, template: "{scoreDesc}", whenVar: scoreDesc }
-            - { label: Positive / Negative, template: "{pos0} / {neg0} (Total: {rev0})", whenVar: posNeg }
           sections:
             - arrayPath: reviews
               limit: 25
               failIfEmptyRows: true
               itemVars:
-                rid: { paths: [ recommendationid ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                vu: { paths: [ voted_up ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 12 } ] }
-                text: { paths: [ review ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-                vb: { coalesceVars: [ vu ], steps: [ { op: lookup, map: { "true": "true" }, default: "false" } ] }
-                cR: { coalesceVars: [ rid ], default: "-" }
-                cV: { coalesceVars: [ vu ], default: "-" }
-                cT: { coalesceVars: [ text ], default: "-" }
+                rid:
+                  paths:
+                    - recommendationid
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 32
+                vu:
+                  paths:
+                    - voted_up
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 12
+                text:
+                  paths:
+                    - review
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 220
+                vb:
+                  coalesceVars:
+                    - vu
+                  steps:
+                    - op: lookup
+                      map:
+                        "true": "true"
+                      default: "false"
+                cR:
+                  coalesceVars:
+                    - rid
+                  default: "-"
+                cV:
+                  coalesceVars:
+                    - vu
+                  default: "-"
+                cT:
+                  coalesceVars:
+                    - text
+                  default: "-"
               columns:
-                - { header: Review ID, template: "{cR}" }
-                - { header: Recommended, template: "{cV}" }
-                - { header: Excerpt, template: "{cT}" }
+                - header: Review ID
+                  template: "{cR}"
+                - header: Recommended
+                  template: "{cV}"
+                - header: Excerpt
+                  template: "{cT}"
               keepEmptyRecordFields: true
               recordFields:
                 recommendationId: "{rid}"
                 votedUp: "{vb}"
                 review: "{text}"
               recordTypes:
-                votedUp: { type: bool }
+                votedUp:
+                  type: bool
         fallback:
-          source: { kind: json }
+          source:
+            kind: json
           guard:
-            rejectWhen:
-              - any:
-                  - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                  - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - any:
-                  - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                  - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-                  - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                  - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-              - any:
-                  - { field: error_code, op: gte, num: 400 }
-                  - { field: statusCode, op: gte, num: 400 }
-                  - { field: status_code, op: gte, num: 400 }
-                  - { field: HTTP_status_code, op: gte, num: 400 }
-                  - { field: status-code, op: gte, num: 400 }
-                  - { field: status, op: gte, num: 400 }
-                  - { field: code, op: gte, num: 400 }
-              - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-              - all:
-                  - { field: success, op: gte, num: 0 }
-                  - { field: success, op: lte, num: 0 }
-              - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-              - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-              - any:
-                  - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
-                  - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-              - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-            requireVars: [ scoreDesc, notMsgErrA, notMsgErrB ]
-          vars:
-            # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
-            gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-            gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-            gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-            gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-            notMsgErrA:
-              literal: "-"
-              steps:
-                - op: when
-                  when:
-                    not: true
-                    all:
-                      - { field: ".", op: lenLte, num: 5 }
-                      - any:
-                          - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                          - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                          - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                          - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                          - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                          - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                          - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                          - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
-                  then: "1"
-                  else: ""
-            notMsgErrB:
-              literal: "-"
-              steps:
-                - op: when
-                  when:
-                    not: true
-                    all:
-                      - { field: ".", op: lenLte, num: 5 }
-                      - any:
-                          - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                          - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                          - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                          - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                          - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                          - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                          - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                          - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
-                  then: "1"
-                  else: ""
-            scoreDesc: { paths: [ query_summary.review_score_desc ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-            totPos: { paths: [ query_summary.total_positive ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-            totNeg: { paths: [ query_summary.total_negative ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-            totRev: { paths: [ query_summary.total_reviews ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
-            posNeg: { coalesceVars: [ totPos, totNeg ] }
-            pos0: { coalesceVars: [ totPos ], default: "0" }
-            neg0: { coalesceVars: [ totNeg ], default: "0" }
-            rev0: { coalesceVars: [ totRev ], default: "0" }
+            requireVars:
+              - scoreDesc
+              - notMsgErrA
+              - notMsgErrB
           emit:
-            titleTemplate: Steam App Reviews
-            bullets:
-              - { label: Summary, template: "{scoreDesc}", whenVar: scoreDesc }
-              - { label: Positive / Negative, template: "{pos0} / {neg0} (Total: {rev0})", whenVar: posNeg }
             keepEmptyRecordFields: true
             recordFields:
               reviewScoreDesc: "{scoreDesc}"
               totalReviews: "{totRev}"
-    # appdetails (`{"620": {"success": true, "data": {...}}}`): the appdetails route's spec.
+        source:
+          kind: json
     - when:
         condition:
           all:
-            - { field: ".", op: lenGte, num: 1, fieldTypes: [ object ] }
-            - { field: appnews, op: lenGte, num: 0, fieldTypes: [ object ], not: true }
-            - { field: query_summary, op: lenGte, num: 0, fieldTypes: [ object ], not: true }
+            - field: .
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
+            - field: appnews
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+              not: true
+            - field: query_summary
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+              not: true
       extract:
         guard:
-          # P5: `*` unwraps the dynamic app-id key of `{"620": {"success": true, "data": {...}}}`.
-          requireWhen: [ { field: "*.success", op: equals, value: "true" } ]
-          requireVars: [ name, notMsgErrA, notMsgErrB ]
+          requireWhen:
+            - field: "*.success"
+              op: equals
+              value: "true"
+          requireVars:
+            - name
+            - notMsgErrA
+            - notMsgErrB
         vars:
-          name: { paths: [ "*.data.name" ], steps: [ { op: stripTags } ], sliceMax: 240 }
-          appidData: { paths: [ "*.data.steam_appid" ], sliceMax: 24 }
-          appKey: { paths: [ "." ], format: object_keys, limit: 1, sliceMax: 24 }
-          appid: { coalesceVars: [ appidData, appKey ] }
-          appType: { paths: [ "*.data.type" ], steps: [ { op: stripTags } ], sliceMax: 32 }
+          name:
+            paths:
+              - "*.data.name"
+            steps:
+              - op: stripTags
+            sliceMax: 240
+          appidData:
+            paths:
+              - "*.data.steam_appid"
+            sliceMax: 24
+          appKey:
+            paths:
+              - .
+            format: object_keys
+            limit: 1
+            sliceMax: 24
+          appid:
+            coalesceVars:
+              - appidData
+              - appKey
+          appType:
+            paths:
+              - "*.data.type"
+            steps:
+              - op: stripTags
+            sliceMax: 32
           devs:
-            paths: [ "*.data.developers" ]
-            each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+            paths:
+              - "*.data.developers"
+            each:
+              paths:
+                - _value
+              steps:
+                - op: stripTags
+              sliceMax: 100
             dedupe: {}
             limit: 6
             join: ", "
           pubs:
-            paths: [ "*.data.publishers" ]
-            each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+            paths:
+              - "*.data.publishers"
+            each:
+              paths:
+                - _value
+              steps:
+                - op: stripTags
+              sliceMax: 100
             dedupe: {}
             limit: 6
             join: ", "
-          # P5: `[*]` fans out over the genre objects; `each` keeps the whole list for dedupe / limit / join.
           genres:
-            paths: [ "*.data.genres[*].description" ]
-            each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+            paths:
+              - "*.data.genres[*].description"
+            each:
+              paths:
+                - _value
+              steps:
+                - op: stripTags
+              sliceMax: 100
             dedupe: {}
             limit: 8
             join: ", "
-          relDate: { paths: [ "*.data.release_date.date" ], steps: [ { op: stripTags } ], sliceMax: 48 }
-          freeLabel: { paths: [ "*.data.is_free" ], steps: [ { op: lookup, map: { "true": Free }, default: "" } ] }
-          priceFormatted: { paths: [ "*.data.price_overview.final_formatted" ], steps: [ { op: stripTags } ], sliceMax: 40 }
-          priceFinal: { paths: [ "*.data.price_overview.final" ], steps: [ { op: math, fn: div, args: [ ".", "100" ], decimals: 2 } ] }
-          priceCur: { paths: [ "*.data.price_overview.currency" ], steps: [ { op: stripTags } ], sliceMax: 8 }
-          priceCalc: { template: "{priceFinal} {priceCur}", whenVars: [ priceFinal ] }
-          price: { coalesceVars: [ freeLabel, priceFormatted, priceCalc ] }
-          metacritic: { paths: [ "*.data.metacritic.score" ], sliceMax: 16 }
-          desc: { paths: [ "*.data.short_description" ], steps: [ { op: stripTags } ], sliceMax: 1200 }
-          descShort: { coalesceVars: [ desc ], sliceMax: 260 }
+          relDate:
+            paths:
+              - "*.data.release_date.date"
+            steps:
+              - op: stripTags
+            sliceMax: 48
+          freeLabel:
+            paths:
+              - "*.data.is_free"
+            steps:
+              - op: lookup
+                map:
+                  "true": Free
+                default: ""
+          priceFormatted:
+            paths:
+              - "*.data.price_overview.final_formatted"
+            steps:
+              - op: stripTags
+            sliceMax: 40
+          priceFinal:
+            paths:
+              - "*.data.price_overview.final"
+            steps:
+              - op: math
+                fn: div
+                args:
+                  - .
+                  - "100"
+                decimals: 2
+          priceCur:
+            paths:
+              - "*.data.price_overview.currency"
+            steps:
+              - op: stripTags
+            sliceMax: 8
+          priceCalc:
+            template: "{priceFinal} {priceCur}"
+            whenVars:
+              - priceFinal
+          price:
+            coalesceVars:
+              - freeLabel
+              - priceFormatted
+              - priceCalc
+          metacritic:
+            paths:
+              - "*.data.metacritic.score"
+            sliceMax: 16
+          desc:
+            paths:
+              - "*.data.short_description"
+            steps:
+              - op: stripTags
+            sliceMax: 1200
+          descShort:
+            coalesceVars:
+              - desc
+            sliceMax: 260
         emit:
           titleTemplate: "{name}"
           authorVar: devs
           publishedTimeVar: relDate
           descriptionVar: descShort
           bullets:
-            - { label: Steam App ID, template: "{appid}" }
-            - { label: Type, template: "{appType}", whenVar: appType }
-            - { label: Developers, template: "{devs}", whenVar: devs }
-            - { label: Publishers, template: "{pubs}", whenVar: pubs }
-            - { label: Release Date, template: "{relDate}", whenVar: relDate }
-            - { label: Price, template: "{price}", whenVar: price }
-            - { label: Genres, template: "{genres}", whenVar: genres }
-            - { label: Metacritic, template: "{metacritic}", whenVar: metacritic }
+            - label: Steam App ID
+              template: "{appid}"
+            - label: Type
+              template: "{appType}"
+              whenVar: appType
+            - label: Developers
+              template: "{devs}"
+              whenVar: devs
+            - label: Publishers
+              template: "{pubs}"
+              whenVar: pubs
+            - label: Release Date
+              template: "{relDate}"
+              whenVar: relDate
+            - label: Price
+              template: "{price}"
+              whenVar: price
+            - label: Genres
+              template: "{genres}"
+              whenVar: genres
+            - label: Metacritic
+              template: "{metacritic}"
+              whenVar: metacritic
           sections:
-            - { heading: Description, textVar: desc, whenVar: desc }
+            - heading: Description
+              textVar: desc
+              whenVar: desc
           recordFields:
             appid: "{appid}"
             title: "{name}"
@@ -400,10 +925,14 @@ dslV2:
             developers: "{devs}"
             genres: "{genres}"
           recordTypes:
-            developers: { type: array, sep: ", " }
-            genres: { type: array, sep: ", " }
-
-
+            developers:
+              type: array
+              sep: ", "
+            genres:
+              type: array
+              sep: ", "
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -416,62 +945,170 @@ routes:
       accept: application/json
       maxBytes: 2097152
     dslV2:
-      source: { kind: json }
+      source:
+        kind: json
       guard:
-        # P5: `*` unwraps the dynamic app-id key of `{"620": {"success": true, "data": {...}}}`.
-        requireWhen: [ { field: "*.success", op: equals, value: "true" } ]
-        requireVars: [ name ]
+        requireWhen:
+          - field: "*.success"
+            op: equals
+            value: "true"
+        requireVars:
+          - name
       vars:
-        name: { paths: [ "*.data.name" ], steps: [ { op: stripTags } ], sliceMax: 240 }
-        appidData: { paths: [ "*.data.steam_appid" ], sliceMax: 24 }
-        appKey: { paths: [ "." ], format: object_keys, limit: 1, sliceMax: 24 }
-        appid: { coalesceVars: [ appidData, appKey ] }
-        appType: { paths: [ "*.data.type" ], steps: [ { op: stripTags } ], sliceMax: 32 }
+        name:
+          paths:
+            - "*.data.name"
+          steps:
+            - op: stripTags
+          sliceMax: 240
+        appidData:
+          paths:
+            - "*.data.steam_appid"
+          sliceMax: 24
+        appKey:
+          paths:
+            - .
+          format: object_keys
+          limit: 1
+          sliceMax: 24
+        appid:
+          coalesceVars:
+            - appidData
+            - appKey
+        appType:
+          paths:
+            - "*.data.type"
+          steps:
+            - op: stripTags
+          sliceMax: 32
         devs:
-          paths: [ "*.data.developers" ]
-          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          paths:
+            - "*.data.developers"
+          each:
+            paths:
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 100
           dedupe: {}
           limit: 6
           join: ", "
         pubs:
-          paths: [ "*.data.publishers" ]
-          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          paths:
+            - "*.data.publishers"
+          each:
+            paths:
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 100
           dedupe: {}
           limit: 6
           join: ", "
-        # P5: `[*]` fans out over the genre objects; `each` keeps the whole list for dedupe / limit / join.
         genres:
-          paths: [ "*.data.genres[*].description" ]
-          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          paths:
+            - "*.data.genres[*].description"
+          each:
+            paths:
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 100
           dedupe: {}
           limit: 8
           join: ", "
-        relDate: { paths: [ "*.data.release_date.date" ], steps: [ { op: stripTags } ], sliceMax: 48 }
-        freeLabel: { paths: [ "*.data.is_free" ], steps: [ { op: lookup, map: { "true": Free }, default: "" } ] }
-        priceFormatted: { paths: [ "*.data.price_overview.final_formatted" ], steps: [ { op: stripTags } ], sliceMax: 40 }
-        priceFinal: { paths: [ "*.data.price_overview.final" ], steps: [ { op: math, fn: div, args: [ ".", "100" ], decimals: 2 } ] }
-        priceCur: { paths: [ "*.data.price_overview.currency" ], steps: [ { op: stripTags } ], sliceMax: 8 }
-        priceCalc: { template: "{priceFinal} {priceCur}", whenVars: [ priceFinal ] }
-        price: { coalesceVars: [ freeLabel, priceFormatted, priceCalc ] }
-        metacritic: { paths: [ "*.data.metacritic.score" ], sliceMax: 16 }
-        desc: { paths: [ "*.data.short_description" ], steps: [ { op: stripTags } ], sliceMax: 1200 }
-        descShort: { coalesceVars: [ desc ], sliceMax: 260 }
+        relDate:
+          paths:
+            - "*.data.release_date.date"
+          steps:
+            - op: stripTags
+          sliceMax: 48
+        freeLabel:
+          paths:
+            - "*.data.is_free"
+          steps:
+            - op: lookup
+              map:
+                "true": Free
+              default: ""
+        priceFormatted:
+          paths:
+            - "*.data.price_overview.final_formatted"
+          steps:
+            - op: stripTags
+          sliceMax: 40
+        priceFinal:
+          paths:
+            - "*.data.price_overview.final"
+          steps:
+            - op: math
+              fn: div
+              args:
+                - .
+                - "100"
+              decimals: 2
+        priceCur:
+          paths:
+            - "*.data.price_overview.currency"
+          steps:
+            - op: stripTags
+          sliceMax: 8
+        priceCalc:
+          template: "{priceFinal} {priceCur}"
+          whenVars:
+            - priceFinal
+        price:
+          coalesceVars:
+            - freeLabel
+            - priceFormatted
+            - priceCalc
+        metacritic:
+          paths:
+            - "*.data.metacritic.score"
+          sliceMax: 16
+        desc:
+          paths:
+            - "*.data.short_description"
+          steps:
+            - op: stripTags
+          sliceMax: 1200
+        descShort:
+          coalesceVars:
+            - desc
+          sliceMax: 260
       emit:
         titleTemplate: "{name}"
         authorVar: devs
         publishedTimeVar: relDate
         descriptionVar: descShort
         bullets:
-          - { label: Steam App ID, template: "{appid}" }
-          - { label: Type, template: "{appType}", whenVar: appType }
-          - { label: Developers, template: "{devs}", whenVar: devs }
-          - { label: Publishers, template: "{pubs}", whenVar: pubs }
-          - { label: Release Date, template: "{relDate}", whenVar: relDate }
-          - { label: Price, template: "{price}", whenVar: price }
-          - { label: Genres, template: "{genres}", whenVar: genres }
-          - { label: Metacritic, template: "{metacritic}", whenVar: metacritic }
+          - label: Steam App ID
+            template: "{appid}"
+          - label: Type
+            template: "{appType}"
+            whenVar: appType
+          - label: Developers
+            template: "{devs}"
+            whenVar: devs
+          - label: Publishers
+            template: "{pubs}"
+            whenVar: pubs
+          - label: Release Date
+            template: "{relDate}"
+            whenVar: relDate
+          - label: Price
+            template: "{price}"
+            whenVar: price
+          - label: Genres
+            template: "{genres}"
+            whenVar: genres
+          - label: Metacritic
+            template: "{metacritic}"
+            whenVar: metacritic
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Description
+            textVar: desc
+            whenVar: desc
         recordFields:
           appid: "{appid}"
           title: "{name}"
@@ -479,9 +1116,12 @@ routes:
           developers: "{devs}"
           genres: "{genres}"
         recordTypes:
-          developers: { type: array, sep: ", " }
-          genres: { type: array, sep: ", " }
-
+          developers:
+            type: array
+            sep: ", "
+          genres:
+            type: array
+            sep: ", "
   - match:
       hosts:
         - store.steampowered.com
@@ -493,67 +1133,175 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: "https://store.steampowered.com/api/appdetails?appids={appId}"
+      fetchUrl: https://store.steampowered.com/api/appdetails?appids={appId}
       kind: json
       accept: application/json
       maxBytes: 2097152
     dslV2:
-      source: { kind: json }
+      source:
+        kind: json
       guard:
-        # P5: `*` unwraps the dynamic app-id key of `{"620": {"success": true, "data": {...}}}`.
-        requireWhen: [ { field: "*.success", op: equals, value: "true" } ]
-        requireVars: [ name ]
+        requireWhen:
+          - field: "*.success"
+            op: equals
+            value: "true"
+        requireVars:
+          - name
       vars:
-        name: { paths: [ "*.data.name" ], steps: [ { op: stripTags } ], sliceMax: 240 }
-        appidData: { paths: [ "*.data.steam_appid" ], sliceMax: 24 }
-        appKey: { paths: [ "." ], format: object_keys, limit: 1, sliceMax: 24 }
-        appid: { coalesceVars: [ appidData, appKey ] }
-        appType: { paths: [ "*.data.type" ], steps: [ { op: stripTags } ], sliceMax: 32 }
+        name:
+          paths:
+            - "*.data.name"
+          steps:
+            - op: stripTags
+          sliceMax: 240
+        appidData:
+          paths:
+            - "*.data.steam_appid"
+          sliceMax: 24
+        appKey:
+          paths:
+            - .
+          format: object_keys
+          limit: 1
+          sliceMax: 24
+        appid:
+          coalesceVars:
+            - appidData
+            - appKey
+        appType:
+          paths:
+            - "*.data.type"
+          steps:
+            - op: stripTags
+          sliceMax: 32
         devs:
-          paths: [ "*.data.developers" ]
-          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          paths:
+            - "*.data.developers"
+          each:
+            paths:
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 100
           dedupe: {}
           limit: 6
           join: ", "
         pubs:
-          paths: [ "*.data.publishers" ]
-          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          paths:
+            - "*.data.publishers"
+          each:
+            paths:
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 100
           dedupe: {}
           limit: 6
           join: ", "
-        # P5: `[*]` fans out over the genre objects; `each` keeps the whole list for dedupe / limit / join.
         genres:
-          paths: [ "*.data.genres[*].description" ]
-          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          paths:
+            - "*.data.genres[*].description"
+          each:
+            paths:
+              - _value
+            steps:
+              - op: stripTags
+            sliceMax: 100
           dedupe: {}
           limit: 8
           join: ", "
-        relDate: { paths: [ "*.data.release_date.date" ], steps: [ { op: stripTags } ], sliceMax: 48 }
-        freeLabel: { paths: [ "*.data.is_free" ], steps: [ { op: lookup, map: { "true": Free }, default: "" } ] }
-        priceFormatted: { paths: [ "*.data.price_overview.final_formatted" ], steps: [ { op: stripTags } ], sliceMax: 40 }
-        priceFinal: { paths: [ "*.data.price_overview.final" ], steps: [ { op: math, fn: div, args: [ ".", "100" ], decimals: 2 } ] }
-        priceCur: { paths: [ "*.data.price_overview.currency" ], steps: [ { op: stripTags } ], sliceMax: 8 }
-        priceCalc: { template: "{priceFinal} {priceCur}", whenVars: [ priceFinal ] }
-        price: { coalesceVars: [ freeLabel, priceFormatted, priceCalc ] }
-        metacritic: { paths: [ "*.data.metacritic.score" ], sliceMax: 16 }
-        desc: { paths: [ "*.data.short_description" ], steps: [ { op: stripTags } ], sliceMax: 1200 }
-        descShort: { coalesceVars: [ desc ], sliceMax: 260 }
+        relDate:
+          paths:
+            - "*.data.release_date.date"
+          steps:
+            - op: stripTags
+          sliceMax: 48
+        freeLabel:
+          paths:
+            - "*.data.is_free"
+          steps:
+            - op: lookup
+              map:
+                "true": Free
+              default: ""
+        priceFormatted:
+          paths:
+            - "*.data.price_overview.final_formatted"
+          steps:
+            - op: stripTags
+          sliceMax: 40
+        priceFinal:
+          paths:
+            - "*.data.price_overview.final"
+          steps:
+            - op: math
+              fn: div
+              args:
+                - .
+                - "100"
+              decimals: 2
+        priceCur:
+          paths:
+            - "*.data.price_overview.currency"
+          steps:
+            - op: stripTags
+          sliceMax: 8
+        priceCalc:
+          template: "{priceFinal} {priceCur}"
+          whenVars:
+            - priceFinal
+        price:
+          coalesceVars:
+            - freeLabel
+            - priceFormatted
+            - priceCalc
+        metacritic:
+          paths:
+            - "*.data.metacritic.score"
+          sliceMax: 16
+        desc:
+          paths:
+            - "*.data.short_description"
+          steps:
+            - op: stripTags
+          sliceMax: 1200
+        descShort:
+          coalesceVars:
+            - desc
+          sliceMax: 260
       emit:
         titleTemplate: "{name}"
         authorVar: devs
         publishedTimeVar: relDate
         descriptionVar: descShort
         bullets:
-          - { label: Steam App ID, template: "{appid}" }
-          - { label: Type, template: "{appType}", whenVar: appType }
-          - { label: Developers, template: "{devs}", whenVar: devs }
-          - { label: Publishers, template: "{pubs}", whenVar: pubs }
-          - { label: Release Date, template: "{relDate}", whenVar: relDate }
-          - { label: Price, template: "{price}", whenVar: price }
-          - { label: Genres, template: "{genres}", whenVar: genres }
-          - { label: Metacritic, template: "{metacritic}", whenVar: metacritic }
+          - label: Steam App ID
+            template: "{appid}"
+          - label: Type
+            template: "{appType}"
+            whenVar: appType
+          - label: Developers
+            template: "{devs}"
+            whenVar: devs
+          - label: Publishers
+            template: "{pubs}"
+            whenVar: pubs
+          - label: Release Date
+            template: "{relDate}"
+            whenVar: relDate
+          - label: Price
+            template: "{price}"
+            whenVar: price
+          - label: Genres
+            template: "{genres}"
+            whenVar: genres
+          - label: Metacritic
+            template: "{metacritic}"
+            whenVar: metacritic
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Description
+            textVar: desc
+            whenVar: desc
         recordFields:
           appid: "{appid}"
           title: "{name}"
@@ -561,9 +1309,12 @@ routes:
           developers: "{devs}"
           genres: "{genres}"
         recordTypes:
-          developers: { type: array, sep: ", " }
-          genres: { type: array, sep: ", " }
-
+          developers:
+            type: array
+            sep: ", "
+          genres:
+            type: array
+            sep: ", "
   - match:
       hosts:
         - store.steampowered.com
@@ -581,7 +1332,6 @@ routes:
       setQueryParams:
         json: "1"
       maxBytes: 2097152
-
   - match:
       hosts:
         - api.steampowered.com
@@ -592,41 +1342,88 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: steam-store
     match:
-      hosts: [store.steampowered.com]
+      hosts:
+        - store.steampowered.com
       exactSegments: false
     mode: dsl_v2
     dslV2:
       guard:
         rejectNegativeShell: true
-        genericTitles: [welcome to steam, steam, login, sign in]
-        requireVars: [title]
-        requireBulletsOrVars: [desc]
+        genericTitles:
+          - welcome to steam
+          - steam
+          - login
+          - sign in
+        requireVars:
+          - title
+        requireBulletsOrVars:
+          - desc
       source:
         kind: html
       vars:
-        appName: { cssText: ["#appHubAppName", ".apphub_AppName"], sliceMax: 240 }
-        h1Title: { cssText: [h1], sliceMax: 240 }
-        metaTitle: { metaKeys: ["og:title", title], sliceMax: 240 }
-        title: { coalesceVars: [appName, h1Title, metaTitle] }
-        snippetDesc: { cssText: [".game_description_snippet"], sliceMax: 1200 }
-        metaDesc: { metaKeys: [description, "og:description"], sliceMax: 1200 }
-        desc: { coalesceVars: [snippetDesc, metaDesc] }
-        descShort: { coalesceVars: [desc], sliceMax: 260 }
-        price: { cssText: [".game_purchase_price", ".discount_final_price"], sliceMax: 48 }
-        relDate: { cssText: [".release_date .date"], sliceMax: 48 }
+        appName:
+          cssText:
+            - "#appHubAppName"
+            - .apphub_AppName
+          sliceMax: 240
+        h1Title:
+          cssText:
+            - h1
+          sliceMax: 240
+        metaTitle:
+          metaKeys:
+            - og:title
+            - title
+          sliceMax: 240
+        title:
+          coalesceVars:
+            - appName
+            - h1Title
+            - metaTitle
+        snippetDesc:
+          cssText:
+            - .game_description_snippet
+          sliceMax: 1200
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          sliceMax: 1200
+        desc:
+          coalesceVars:
+            - snippetDesc
+            - metaDesc
+        descShort:
+          coalesceVars:
+            - desc
+          sliceMax: 260
+        price:
+          cssText:
+            - .game_purchase_price
+            - .discount_final_price
+          sliceMax: 48
+        relDate:
+          cssText:
+            - .release_date .date
+          sliceMax: 48
       emit:
         titleTemplate: "{title}"
         publishedTimeVar: relDate
         descriptionVar: descShort
         bullets:
-          - { label: Price, template: "{price}", whenVar: price }
-          - { label: Release Date, template: "{relDate}", whenVar: relDate }
+          - label: Price
+            template: "{price}"
+            whenVar: price
+          - label: Release Date
+            template: "{relDate}"
+            whenVar: relDate
         sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Description
+            textVar: desc
+            whenVar: desc
         recordFields:
           title: "{title}"
           price: "{price}"

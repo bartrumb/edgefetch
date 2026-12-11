@@ -1,0 +1,28 @@
+{
+  "adapterId": "npr-pbs",
+  "mode": "html",
+  "inputUrl": "https://text.npr.org/1211984320",
+  "mockPayload": "<!doctype html><html><head><title>Text-Only NPR: Watershed Restoration Milestones</title><meta name=\"author\" content=\"Elena Gomez\" /><meta property=\"article:published_time\" content=\"2026-11-09T15:00:00Z\" /></head><body><main><h1>Watershed Restoration Milestones Across the Pacific Northwest</h1><div class=\"paragraphs-container\"><p>Tribal and state fisheries biologists recorded the highest fall chinook return in two decades following dam removal and tributary culvert upgrades.</p></div></main></body></html>",
+  "expectTitleIncludes": "Watershed Restoration Milestones",
+  "expectMarkdownIncludes": [
+    "Elena Gomez",
+    "highest fall chinook return"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

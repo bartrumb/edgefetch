@@ -15,52 +15,120 @@ strict_robots: true
 min_interval_ms: 2000
 max_concurrent: 1
 exampleUrls:
-  - "https://comptroller.texas.gov/taxes/franchise/"
+  - https://comptroller.texas.gov/taxes/franchise/
 dsl: 2
 dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+      rejectIfAnyFieldTruthy:
+        - error
+        - errors.0
+        - fault
+        - exception
+        - error_message
+        - errorMessage
+        - errorMessages.0
+        - errorCode
+        - error_description
   variants:
-    # Business search: `rows` is an object keyed by row id; entries iterate in sorted key order.
     - when:
-        nonEmptyObjectPaths: [ rows ]
+        nonEmptyObjectPaths:
+          - rows
       extract:
-        guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
         source:
           kind: json
         collections:
           ents:
-            objectEntries: { paths: [ rows ], keyField: _rowKey }
+            objectEntries:
+              paths:
+                - rows
+              keyField: _rowKey
             filter:
               any:
-                - { field: "TITLE.0", op: exists }
-                - { field: NAME, op: exists }
+                - field: TITLE.0
+                  op: exists
+                - field: NAME
+                  op: exists
             limit: 25
         emit:
-          titleTemplate: "State SOS Business Search Results"
+          titleTemplate: State SOS Business Search Results
           sections:
             - heading: Entities
               arrayPath: ents
               failIfEmptyRows: true
               requireItemVar: entName
               itemVars:
-                entNumPlain: { paths: [ ENTITY_NUM ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-                # The legacy table writes the entity number unescaped (only the name is bracket-escaped).
-                rowKey: { paths: [ _rowKey ], steps: [ { op: trim } ] }
-                entNum: { coalesceVars: [ entNumPlain, rowKey ], markdownFormatted: true }
-                titleName: { paths: [ "TITLE.0" ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                plainName: { paths: [ NAME ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                entName: { coalesceVars: [ titleName, plainName ] }
-                status: { paths: [ STATUS ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                filingDate: { paths: [ FILING_DATE ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-                jur: { paths: [ JURISDICTION ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                entNumPlain:
+                  paths:
+                    - ENTITY_NUM
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 48
+                rowKey:
+                  paths:
+                    - _rowKey
+                  steps:
+                    - op: trim
+                entNum:
+                  coalesceVars:
+                    - entNumPlain
+                    - rowKey
+                  markdownFormatted: true
+                titleName:
+                  paths:
+                    - TITLE.0
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 240
+                plainName:
+                  paths:
+                    - NAME
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 240
+                entName:
+                  coalesceVars:
+                    - titleName
+                    - plainName
+                status:
+                  paths:
+                    - STATUS
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 80
+                filingDate:
+                  paths:
+                    - FILING_DATE
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                  sliceMax: 64
+                jur:
+                  paths:
+                    - JURISDICTION
+                  steps:
+                    - op: stripTags
+                    - op: trim
+                  sliceMax: 80
               columns:
-                - { header: "Entity #", template: "{entNum}" }
-                - { header: Name, template: "{entName}" }
-                - { header: Status, template: "{status}" }
-                - { header: Filing Date, template: "{filingDate}" }
-                - { header: Jurisdiction, template: "{jur}" }
+                - header: "Entity #"
+                  template: "{entNum}"
+                - header: Name
+                  template: "{entName}"
+                - header: Status
+                  template: "{status}"
+                - header: Filing Date
+                  template: "{filingDate}"
+                - header: Jurisdiction
+                  template: "{jur}"
               recordFields:
                 source: state-sos-business
                 entityNumber: "{entNum}"
@@ -70,23 +138,50 @@ dslV2:
                 jurisdiction: "{jur}"
           pagination:
             totalFromCollection: true
-    # Canonical `{ id, title, summary, updatedAt }` record summary.
     - when:
         hasPath: id
       extract:
         guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-          requireVars: [ id, title ]
+          requireVars:
+            - id
+            - title
         source:
           kind: json
         vars:
-          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-          summaryDesc: { template: "{summary}", sliceMax: 280 }
-          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+          id:
+            paths:
+              - id
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 120
+          title:
+            paths:
+              - title
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 256
+          summary:
+            paths:
+              - summary
+            steps:
+              - op: stripTags
+              - op: trim
+            sliceMax: 1000
+          summaryDesc:
+            template: "{summary}"
+            sliceMax: 280
+          updatedAt:
+            paths:
+              - updatedAt
+            steps:
+              - op: stripTags
+              - op: trim
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+            sliceMax: 64
         emit:
           titleTemplate: "{title}"
           descriptionVar: summaryDesc
@@ -98,7 +193,8 @@ dslV2:
               template: "{updatedAt}"
               whenVar: updatedAt
           bodyVar: summary
-          linkTemplates: [ "{requestUrl}" ]
+          linkTemplates:
+            - "{requestUrl}"
           recordFields:
             source: state-sos-business
             id: "{id}"
@@ -108,7 +204,6 @@ dslV2:
             url: "{requestUrl}"
           pagination:
             defaultTotal: 1
-
 routes:
   - match:
       hosts:
@@ -122,12 +217,11 @@ routes:
           minLen: 1
           maxLen: 64
     twin:
-      fetchUrl: "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/{recordId}"
+      fetchUrl: https://bizfileonline.sos.ca.gov/api/Records/businesssearch/{recordId}
       kind: json
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-
   - match:
       hosts:
         - bizfileonline.sos.ca.gov
@@ -138,7 +232,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-
 htmlRoutes:
   - id: state-sos-business
     match:
@@ -154,53 +247,196 @@ htmlRoutes:
       source:
         kind: html
         html:
-          tables: { tbl: { css: table, hasHeader: false, maxRows: 60, maxCols: 6 } }
-          dlKv: { dl: { css: dl } }
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxRows: 60
+              maxCols: 6
+          dlKv:
+            dl:
+              css: dl
           selectAll:
-            pMain: { css: "main p, #main-content p, article p, form p", maxItems: 12, fields: { text: { cssText: [ ":scope" ] } } }
-            pAll: { css: "p", maxItems: 12, fields: { text: { cssText: [ ":scope" ] } } }
+            pMain:
+              css: "main p, #main-content p, article p, form p"
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
+            pAll:
+              css: p
+              maxItems: 12
+              fields:
+                text:
+                  cssText:
+                    - :scope
       guard:
         rejectWafProbe: true
-        requireVars: [ urlChk, title, titleChk, content ]
+        requireVars:
+          - urlChk
+          - title
+          - titleChk
+          - content
       collections:
-        tblRows: { arrayPath: tbl, filter: { all: [ { field: col0, op: matches, value: "\\S" }, { field: col1, op: matches, value: "\\S" } ] } }
-        dlRows: { objectEntries: { paths: [ dl ], keyField: col0, valueField: col1 } }
-        allKv: { arrayPath: tblRows, concat: [ dlRows ] }
-        paraMain: { arrayPath: pMain, filter: { all: [ { field: text, op: lenGte, num: 24 } ] }, dedupeBy: { keyPaths: [ text ] } }
-        paraAll: { arrayPath: pAll, filter: { all: [ { field: text, op: lenGte, num: 24 } ] }, dedupeBy: { keyPaths: [ text ] } }
-        paraRows: { arrayPaths: [ paraMain, paraAll ] }
+        tblRows:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: matches
+                value: \S
+              - field: col1
+                op: matches
+                value: \S
+        dlRows:
+          objectEntries:
+            paths:
+              - dl
+            keyField: col0
+            valueField: col1
+        allKv:
+          arrayPath: tblRows
+          concat:
+            - dlRows
+        paraMain:
+          arrayPath: pMain
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - text
+        paraAll:
+          arrayPath: pAll
+          filter:
+            all:
+              - field: text
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - text
+        paraRows:
+          arrayPaths:
+            - paraMain
+            - paraAll
       vars:
-        h1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        ogTitle: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
-        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-        titleChk:
-          template: "{title}\n{docTitle}"
+        h1:
+          cssText:
+            - h1
           steps:
-            - { op: rejectNegativeTitle }
-            - { op: when, when: { op: matches, value: "(?i)ezsearch\\s*-\\s*page\\s+not\\s+found", not: true }, else: "" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|/error\\.aspx|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+            - op: plainField
+              maxChars: 240
+        ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - h1
+            - ogTitle
+            - docTitle
+        titleChk:
+          template: |-
+            {title}
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+            - op: when
+              when:
+                op: matches
+                value: (?i)ezsearch\s*-\s*page\s+not\s+found
+                not: true
+              else: ""
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|/error\.aspx|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
         bulletLines:
-          paths: [ allKv ]
+          paths:
+            - allKv
           limit: 20
           eachVars:
-            k: { paths: [ col0 ], steps: [ { op: regex, mode: replace, pattern: ":$", to: "" }, { op: plainField, maxChars: 80 } ] }
-            v: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 300 } ], markdownFormatted: true }
-          each: { template: "**{k}**: {v}", whenVars: [ k, v ], safeMarkdownTpl: true }
-          join: "\n- "
+            k:
+              paths:
+                - col0
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: :$
+                  to: ""
+                - op: plainField
+                  maxChars: 80
+            v:
+              paths:
+                - col1
+              steps:
+                - op: plainField
+                  maxChars: 300
+              markdownFormatted: true
+          each:
+            template: "**{k}**: {v}"
+            whenVars:
+              - k
+              - v
+            safeMarkdownTpl: true
+          join: |-
+            
+            - 
           markdownFormatted: true
-        paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        content: { coalesceVars: [ bulletLines, paraCount ] }
-        one: { literal: "1" }
+        paraCount:
+          paths:
+            - paraRows
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        content:
+          coalesceVars:
+            - bulletLines
+            - paraCount
+        one:
+          literal: "1"
       emit:
         titleTemplate: "{title}"
         bullets:
-          - { template: "{bulletLines}", whenVar: bulletLines }
+          - template: "{bulletLines}"
+            whenVar: bulletLines
         sections:
-          - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], steps: [ { op: plainField, maxChars: 500 } ], markdownFormatted: true } }, itemBlockTemplate: "{para}" }
+          - arrayPath: paraRows
+            itemVars:
+              para:
+                paths:
+                  - text
+                steps:
+                  - op: plainField
+                    maxChars: 500
+                markdownFormatted: true
+            itemBlockTemplate: "{para}"
         recordFields:
           source: state-sos-business
           title: "{title}"
           url: "{requestUrl}"
-        linkTemplates: [ "{requestUrl}" ]
-        pagination: { totalVar: one, returnedVar: one }
+        linkTemplates:
+          - "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

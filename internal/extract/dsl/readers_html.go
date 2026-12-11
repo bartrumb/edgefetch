@@ -71,8 +71,10 @@ func (c *htmlReadContext) getMD() string {
 }
 
 var (
-	regexCacheMu sync.RWMutex
-	regexCache   = make(map[string]*regexp.Regexp)
+	regexCacheMu     sync.RWMutex
+	regexCache       = make(map[string]*regexp.Regexp)
+	fastRegexCacheMu sync.RWMutex
+	fastRegexCache   = make(map[string]*fastLiteralRegexPlan)
 
 	reJSONLDScriptType = sync.OnceValue(func() *regexp.Regexp {
 		return regexp.MustCompile(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
@@ -156,6 +158,237 @@ func getCachedLinearRegex(pattern string) *regexp.Regexp {
 	}
 	regexCacheMu.Unlock()
 	return compiled
+}
+
+type fastLiteralRegexPlan struct {
+	eligible  bool
+	kind      uint8 // 1 = (alt1|alt2|...), 2 = (?s)^(.*?)suffix
+	altsLower []string
+	hasKOrS   bool
+}
+
+func unescapePureASCIIRegexLiteral(raw string) (lower string, hasKOrS bool, ok bool) {
+	if raw == "" {
+		return "", false, false
+	}
+	var sb strings.Builder
+	sb.Grow(len(raw))
+	for i := 0; i < len(raw); i++ {
+		b := raw[i]
+		if b >= 0x80 {
+			return "", false, false
+		}
+		if b == '\\' {
+			i++
+			if i >= len(raw) {
+				return "", false, false
+			}
+			c := raw[i]
+			if c >= 0x80 {
+				return "", false, false
+			}
+			switch c {
+			case 't':
+				b = '\t'
+			case 'n':
+				b = '\n'
+			case 'r':
+				b = '\r'
+			case '.', '+', '*', '?', '(', ')', '[', ']', '{', '}', '^', '$', '\\', '/', '|', '-', ':', '=', '"', '\'', ',', ';', '<', '>', '!', '@', '#', '%', '&', '~', '`':
+				b = c
+			default:
+				return "", false, false
+			}
+		} else {
+			switch b {
+			case '.', '+', '*', '?', '(', ')', '[', ']', '{', '}', '^', '$', '|':
+				return "", false, false
+			}
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 32
+		}
+		if b == 'k' || b == 's' {
+			hasKOrS = true
+		}
+		sb.WriteByte(b)
+	}
+	return sb.String(), hasKOrS, true
+}
+
+func splitUnescapedRegexAlternation(inner string) ([]string, bool) {
+	if inner == "" {
+		return nil, false
+	}
+	var parts []string
+	start := 0
+	for i := 0; i < len(inner); i++ {
+		if inner[i] == '\\' {
+			i++
+			if i >= len(inner) {
+				return nil, false
+			}
+			continue
+		}
+		if inner[i] == '|' {
+			if i == start {
+				return nil, false
+			}
+			parts = append(parts, inner[start:i])
+			start = i + 1
+		}
+	}
+	if start >= len(inner) {
+		return nil, false
+	}
+	parts = append(parts, inner[start:])
+	return parts, true
+}
+
+func buildFastLiteralRegexPlan(pattern string) *fastLiteralRegexPlan {
+	rest := pattern
+	dotAll := false
+	for strings.HasPrefix(rest, "(?") {
+		closeIdx := strings.IndexByte(rest, ')')
+		if closeIdx <= 2 || closeIdx > 8 {
+			break
+		}
+		flags := rest[2:closeIdx]
+		validFlags := true
+		for i := 0; i < len(flags); i++ {
+			switch flags[i] {
+			case 'i', 'm':
+			case 's':
+				dotAll = true
+			default:
+				validFlags = false
+			}
+		}
+		if !validFlags {
+			break
+		}
+		rest = rest[closeIdx+1:]
+	}
+	if dotAll && strings.HasPrefix(rest, "^(.*?)") {
+		suffixRaw := rest[len("^(.*?)"):]
+		if litLower, hasKS, ok := unescapePureASCIIRegexLiteral(suffixRaw); ok {
+			return &fastLiteralRegexPlan{
+				eligible:  true,
+				kind:      2,
+				altsLower: []string{litLower},
+				hasKOrS:   hasKS,
+			}
+		}
+	}
+	if len(rest) >= 3 && rest[0] == '(' && rest[len(rest)-1] == ')' {
+		rawAlts, ok := splitUnescapedRegexAlternation(rest[1 : len(rest)-1])
+		if ok && len(rawAlts) <= 32 {
+			alts := make([]string, 0, len(rawAlts))
+			anyKS := false
+			allOK := true
+			for _, ra := range rawAlts {
+				litLower, hasKS, okLit := unescapePureASCIIRegexLiteral(ra)
+				if !okLit {
+					allOK = false
+					break
+				}
+				if hasKS {
+					anyKS = true
+				}
+				alts = append(alts, litLower)
+			}
+			if allOK && len(alts) > 0 {
+				return &fastLiteralRegexPlan{
+					eligible:  true,
+					kind:      1,
+					altsLower: alts,
+					hasKOrS:   anyKS,
+				}
+			}
+		}
+	}
+	return &fastLiteralRegexPlan{eligible: false}
+}
+
+func getFastLiteralRegexPlan(pattern string) *fastLiteralRegexPlan {
+	if pattern == "" || len(pattern) > 512 {
+		return nil
+	}
+	fastRegexCacheMu.RLock()
+	plan, ok := fastRegexCache[pattern]
+	fastRegexCacheMu.RUnlock()
+	if ok {
+		return plan
+	}
+	plan = buildFastLiteralRegexPlan(pattern)
+	fastRegexCacheMu.Lock()
+	if len(fastRegexCache) < 512 {
+		fastRegexCache[pattern] = plan
+	}
+	fastRegexCacheMu.Unlock()
+	return plan
+}
+
+// evalCachedLinearRegexSubmatch returns group grpIdx (>= 1) of "(?i)"+pattern on corpus, using an O(N) ASCII-fold
+// scan when pattern is a pure ASCII literal alternation `(lit1|lit2|...)` or `(?s)^(.*?)lit` without Unicode
+// SimpleFold edge characters (U+017F `ſ` / U+212A `K`), and falling back to Go's RE2 engine otherwise.
+func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, bool) {
+	if grpIdx <= 0 {
+		grpIdx = 1
+	}
+	re := getCachedLinearRegex(pattern)
+	if re == nil {
+		return "", false
+	}
+	if grpIdx == 1 {
+		if plan := getFastLiteralRegexPlan(pattern); plan != nil && plan.eligible {
+			// Unicode SimpleFold folds only U+017F (UTF-8 C5 BF) -> 's'/'S' and U+212A (UTF-8 E2 84 AA) -> 'k'/'K' into ASCII.
+			canUseASCII := true
+			if plan.hasKOrS && (strings.Contains(corpus, "\xc5\xbf") || strings.Contains(corpus, "\xe2\x84\xaa")) {
+				canUseASCII = false
+			}
+			if canUseASCII {
+				switch plan.kind {
+				case 1:
+					bestPos := -1
+					bestLen := 0
+					limit := len(corpus)
+					for _, altLower := range plan.altsLower {
+						searchSpace := corpus
+						if bestPos >= 0 {
+							end := bestPos + len(altLower)
+							if end < limit {
+								searchSpace = corpus[:end]
+							}
+						}
+						pos := indexFoldASCII(searchSpace, altLower)
+						if pos >= 0 && (bestPos < 0 || pos < bestPos) {
+							bestPos = pos
+							bestLen = len(altLower)
+							if bestPos == 0 {
+								break
+							}
+						}
+					}
+					if bestPos >= 0 {
+						return corpus[bestPos : bestPos+bestLen], true
+					}
+					return "", false
+				case 2:
+					pos := indexFoldASCII(corpus, plan.altsLower[0])
+					if pos > 0 {
+						return corpus[:pos], true
+					}
+					return "", false
+				}
+			}
+		}
+	}
+	m := re.FindStringSubmatch(corpus)
+	if grpIdx < len(m) && m[grpIdx] != "" {
+		return m[grpIdx], true
+	}
+	return "", false
 }
 
 func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
@@ -450,8 +683,13 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 		maxCols = MaxTableCols
 	}
 
-	target := doc.first(css)
-	if target == nil {
+	var targets []*htmlNode
+	if spec.AllTables {
+		targets = doc.selectNodes(css, 100)
+	} else if first := doc.first(css); first != nil {
+		targets = []*htmlNode{first}
+	}
+	if len(targets) == 0 {
 		if spec.Mode == "kv" {
 			return map[string]any{}, nil
 		}
@@ -459,58 +697,70 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 	}
 
 	var parsedRows []rawTableRow
-	rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
+	for _, target := range targets {
+		if target == nil || target.node == nil {
+			continue
+		}
+		rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
 
-	walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
-		if rootIsTable && el != target.node && el.name == "table" {
+		walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
+			if rootIsTable && el != target.node && el.name == "table" {
+				return walkSkipDOM
+			}
+			if el.name != "tr" {
+				return walkContinueDOM
+			}
+			var cells []string
+			hasNonEmpty := false
+			allTH := true
+			sawCell := false
+			for _, child := range el.children {
+				if child.kind != nodeElementDOM {
+					continue
+				}
+				if child.name == "td" || child.name == "th" {
+					if len(cells) >= maxCols {
+						break
+					}
+					sawCell = true
+					if child.name != "th" {
+						allTH = false
+					}
+					txt := extractCleanNodeTextDOM(child, target.budget)
+					if txt != "" {
+						hasNonEmpty = true
+					}
+					cells = append(cells, txt)
+				}
+			}
+			if sawCell && hasNonEmpty {
+				inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
+				parsedRows = append(parsedRows, rawTableRow{
+					cells:   cells,
+					allHead: allTH,
+					inHead:  inHead,
+				})
+				if len(parsedRows) >= maxRows+1 {
+					return walkStopDOM
+				}
+			}
 			return walkSkipDOM
+		})
+		if len(parsedRows) >= maxRows+1 || (target.budget != nil && target.budget.remaining <= 0) {
+			break
 		}
-		if el.name != "tr" {
-			return walkContinueDOM
-		}
-		var cells []string
-		hasNonEmpty := false
-		allTH := true
-		sawCell := false
-		for _, child := range el.children {
-			if child.kind != nodeElementDOM {
-				continue
-			}
-			if child.name == "td" || child.name == "th" {
-				if len(cells) >= maxCols {
-					break
-				}
-				sawCell = true
-				if child.name != "th" {
-					allTH = false
-				}
-				txt := extractCleanNodeTextDOM(child, target.budget)
-				if txt != "" {
-					hasNonEmpty = true
-				}
-				cells = append(cells, txt)
-			}
-		}
-		if sawCell && hasNonEmpty {
-			inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
-			parsedRows = append(parsedRows, rawTableRow{
-				cells:   cells,
-				allHead: allTH,
-				inHead:  inHead,
-			})
-			if len(parsedRows) >= maxRows+1 {
-				return walkStopDOM
-			}
-		}
-		return walkSkipDOM
-	})
+	}
 
 	if spec.Mode == "kv" {
 		kv := make(map[string]any)
 		var ordKeys []string
+		step := 2
+		if spec.SlidingPairs {
+			step = 1
+		}
 		for _, r := range parsedRows {
-			// Support 2-column (K, V) AND 4-column (K1, V1, K2, V2) spec tables cleanly.
-			for c := 0; c+1 < len(r.cells); c += 2 {
+			// Support 2-column (K, V), 4-column (K1, V1, K2, V2), and optional slidingPairs spacer-tolerant KV tables.
+			for c := 0; c+1 < len(r.cells); c += step {
 				k := stripTrailingColonsAndWhitespaceDOM(r.cells[c])
 				if spec.NormalizeKeys {
 					k = strings.ToLower(k)

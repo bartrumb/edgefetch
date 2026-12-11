@@ -3,153 +3,545 @@
 id: eventbrite
 name: Eventbrite Events
 category: commerce-social
-description: "Extracts Eventbrite event details via the official Eventbrite v3 API when configured, with Event/Festival JSON-LD and __NEXT_DATA__ HTML fallback."
+description: Extracts Eventbrite event details via the official Eventbrite v3 API when configured, with Event/Festival JSON-LD and __NEXT_DATA__ HTML fallback.
 domains:
   - eventbrite.com
   - www.eventbrite.com
   - www.eventbriteapi.com
 auth_mode: key
 exampleUrls:
-  - "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909"
-  - "https://www.eventbriteapi.com/v3/events/2004426596909/"
-
-# Was legacy/eventbrite_json across both twin routes (DSL v2 batch 29 — adapter is now 100% pure-data).
+  - https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909
+  - https://www.eventbriteapi.com/v3/events/2004426596909/
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-        - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
-        - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
+        - field: status
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+        - field: code
+          fieldTypes:
+            - string
+          op: matches
+          value: (?i)^\s*(?:not_found|unauthorized)\s*$
         - any:
-            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)' }
-            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
-            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+            - field: title
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: (?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)
+            - field: title
+              fieldTypes:
+                - string
+                - number
+                - bool
+              op: matches
+              value: (?i)(?:(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)|^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$)
         - all:
-            - { field: ".", fieldTypes: [ object ], op: lenLte, num: 3 }
+            - field: .
+              fieldTypes:
+                - object
+              op: lenLte
+              num: 3
             - any:
-                - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
-                - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
-                - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
-
+                - field: message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
+                - field: detail
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
+                - field: Message
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)
   variants:
-    # 1. Event list (`events[]`)
     - when:
-        condition: { field: events, fieldTypes: [ array ], op: truthy }
+        condition:
+          field: events
+          fieldTypes:
+            - array
+          op: truthy
       extract:
         collections:
-          objs: { arrayPath: events }
+          objs:
+            arrayPath: events
         vars:
-          rawLen: { lenOf: events, pathTypes: [ array ] }
+          rawLen:
+            lenOf: events
+            pathTypes:
+              - array
           pgTot:
-            paths: [ pagination.object_count ]
-            pathTypes: [ number, string ]
-            steps: [ { op: trim }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
-          totBase: { coalesceVars: [ pgTot, rawLen ] }
+            paths:
+              - pagination.object_count
+            pathTypes:
+              - number
+              - string
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: gte
+                  num: 0
+              - op: toInt
+                mode: truncate
+          totBase:
+            coalesceVars:
+              - pgTot
+              - rawLen
           totalCount:
-            coalesceVars: [ totBase ]
-            steps: [ { op: math, fn: max, args: [ ".", "{rawLen}" ] }, { op: toInt, mode: truncate } ]
+            coalesceVars:
+              - totBase
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - .
+                  - "{rawLen}"
+              - op: toInt
+                mode: truncate
         emit:
-          titleTemplate: "Eventbrite Events ({_returned} of {_total})"
+          titleTemplate: Eventbrite Events ({_returned} of {_total})
           sections:
             - arrayPath: objs
               limit: 25
               limitAfterRequire: true
               requireItemVar: rowOk
               failIfEmptyRows: true
-              collectLinkVars: [ evUrl ]
+              collectLinkVars:
+                - evUrl
               itemVars:
-                eId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-                hasNameMap: { lenOf: name, pathTypes: [ object ] }
-                nMapTxt: { paths: [ name.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                eId:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                hasNameMap:
+                  lenOf: name
+                  pathTypes:
+                    - object
+                nMapTxt:
+                  paths:
+                    - name.text
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
                 nMapHtmlTag:
-                  paths: [ name.html ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim }, { op: when, when: { op: contains, value: "<" } }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 240, ellipsis: "" } ]
+                  paths:
+                    - name.html
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: contains
+                        value: <
+                    - op: htmlToMd
+                      noImages: true
+                    - op: truncate
+                      maxChars: 240
+                      ellipsis: ""
                 nMapHtmlPlain:
-                  paths: [ name.html ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim }, { op: stripTags }, { op: plainField, maxChars: 240 } ]
+                  paths:
+                    - name.html
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 240
                 nScalar:
-                  paths: [ name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: when, when: { var: hasNameMap, not: true, op: exists } }, { op: plainField, maxChars: 240 } ]
-                eName0: { coalesceVars: [ nMapTxt, nMapHtmlTag, nMapHtmlPlain, nScalar ] }
-                eNameValid:
-                  coalesceVars: [ eName0 ]
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
                     - op: when
                       when:
+                        var: hasNameMap
                         not: true
-                        any:
-                          - { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|access\s+restricted|unauthorized|attention\s+required|just\s+a\s+moment|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-                          - { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|under\s+maintenance|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
-                          - { op: matches, value: '(?i)^\s*(?:(?:(?:400|401|403|404|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
-                eName: { coalesceVars: [ eNameValid ], markdownFormatted: true }
-                rowOk: { template: "1", whenVars: [ eId, eNameValid ] }
-                s1: { paths: [ start.utc ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                s2: { paths: [ start.local ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                sRaw: { coalesceVars: [ s1, s2 ], steps: [ { op: plainField, maxChars: 64 } ] }
-                sHasIso:
-                  coalesceVars: [ sRaw ]
-                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
-                sCalOk:
-                  coalesceVars: [ sRaw ]
-                  steps: [ { op: when, when: { var: sHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-                sIso: { template: "{sRaw}", whenVars: [ sHasIso, sCalOk ] }
-                sUs:
-                  coalesceVars: [ sRaw ]
-                  steps: [ { op: when, when: { var: sHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-                sRfc:
-                  coalesceVars: [ sRaw ]
-                  steps: [ { op: when, when: { var: sHasIso, not: true, op: exists } }, { op: when, when: { not: true, op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ rfc3339, rfc1123, rfc822 ], output: isoDateTime, onInvalid: empty } } ]
-                startDate: { coalesceVars: [ sIso, sUs, sRfc ] }
-                en1: { paths: [ end.utc ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                en2: { paths: [ end.local ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                enRaw: { coalesceVars: [ en1, en2 ], steps: [ { op: plainField, maxChars: 64 } ] }
-                enHasIso:
-                  coalesceVars: [ enRaw ]
-                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
-                enCalOk:
-                  coalesceVars: [ enRaw ]
-                  steps: [ { op: when, when: { var: enHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-                enIso: { template: "{enRaw}", whenVars: [ enHasIso, enCalOk ] }
-                enUs:
-                  coalesceVars: [ enRaw ]
-                  steps: [ { op: when, when: { var: enHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-                enRfc:
-                  coalesceVars: [ enRaw ]
-                  steps: [ { op: when, when: { var: enHasIso, not: true, op: exists } }, { op: when, when: { not: true, op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ rfc3339, rfc1123, rfc822 ], output: isoDateTime, onInvalid: empty } } ]
-                endDate: { coalesceVars: [ enIso, enUs, enRfc ] }
-                dTxt: { paths: [ description.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 800 } ] }
-                dHtmlTag:
-                  paths: [ description.html ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim }, { op: when, when: { op: contains, value: "<" } }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 800, ellipsis: "" } ]
-                dHtmlPlain:
-                  paths: [ description.html ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: trim }, { op: stripTags }, { op: plainField, maxChars: 800 } ]
-                eDesc: { coalesceVars: [ dTxt, dHtmlTag, dHtmlPlain ] }
-                evUrl:
-                  paths: [ url ]
-                  pathTypes: [ string, number, bool ]
+                        op: exists
+                    - op: plainField
+                      maxChars: 240
+                eName0:
+                  coalesceVars:
+                    - nMapTxt
+                    - nMapHtmlTag
+                    - nMapHtmlPlain
+                    - nScalar
+                eNameValid:
+                  coalesceVars:
+                    - eName0
                   steps:
-                    - { op: resolveUrl }
-                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
-                eStatus: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-                eVenue: { paths: [ venue.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                eOrg: { paths: [ organizer.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-                eOnline: { paths: [ online_event ], pathTypes: [ bool ] }
-                eFree: { paths: [ is_free ], pathTypes: [ bool ] }
+                    - op: rejectNegativeTitle
+                    - op: when
+                      when:
+                        op: matches
+                        value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+                        not: true
+                eName:
+                  coalesceVars:
+                    - eNameValid
+                  markdownFormatted: true
+                rowOk:
+                  template: "1"
+                  whenVars:
+                    - eId
+                    - eNameValid
+                s1:
+                  paths:
+                    - start.utc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                s2:
+                  paths:
+                    - start.local
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                sRaw:
+                  coalesceVars:
+                    - s1
+                    - s2
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                sHasIso:
+                  coalesceVars:
+                    - sRaw
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                      then: "1"
+                      else: ""
+                sCalOk:
+                  coalesceVars:
+                    - sRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: sHasIso
+                        op: exists
+                    - op: regex
+                      mode: capture
+                      pattern: ^(\d{4}-\d{2}-\d{2})
+                      group: 1
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                        output: 2006-01-02
+                        onInvalid: empty
+                sIso:
+                  template: "{sRaw}"
+                  whenVars:
+                    - sHasIso
+                    - sCalOk
+                sUs:
+                  coalesceVars:
+                    - sRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: sHasIso
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^\d{1,2}/\d{1,2}/\d{4}$
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - mdy
+                        min: 1900-01-01
+                        max: 2100-12-31
+                        output: isoDate
+                        onInvalid: empty
+                sRfc:
+                  coalesceVars:
+                    - sRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: sHasIso
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        not: true
+                        op: matches
+                        value: ^\d{1,2}/\d{1,2}/\d{4}$
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - rfc3339
+                          - rfc1123
+                          - rfc822
+                        output: isoDateTime
+                        onInvalid: empty
+                startDate:
+                  coalesceVars:
+                    - sIso
+                    - sUs
+                    - sRfc
+                en1:
+                  paths:
+                    - end.utc
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                en2:
+                  paths:
+                    - end.local
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                enRaw:
+                  coalesceVars:
+                    - en1
+                    - en2
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                enHasIso:
+                  coalesceVars:
+                    - enRaw
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+                      then: "1"
+                      else: ""
+                enCalOk:
+                  coalesceVars:
+                    - enRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: enHasIso
+                        op: exists
+                    - op: regex
+                      mode: capture
+                      pattern: ^(\d{4}-\d{2}-\d{2})
+                      group: 1
+                    - op: formatDate
+                      date:
+                        inputLayouts:
+                          - 2006-01-02
+                        output: 2006-01-02
+                        onInvalid: empty
+                enIso:
+                  template: "{enRaw}"
+                  whenVars:
+                    - enHasIso
+                    - enCalOk
+                enUs:
+                  coalesceVars:
+                    - enRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: enHasIso
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^\d{1,2}/\d{1,2}/\d{4}$
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - mdy
+                        min: 1900-01-01
+                        max: 2100-12-31
+                        output: isoDate
+                        onInvalid: empty
+                enRfc:
+                  coalesceVars:
+                    - enRaw
+                  steps:
+                    - op: when
+                      when:
+                        var: enHasIso
+                        not: true
+                        op: exists
+                    - op: when
+                      when:
+                        not: true
+                        op: matches
+                        value: ^\d{1,2}/\d{1,2}/\d{4}$
+                    - op: formatDate
+                      date:
+                        layouts:
+                          - rfc3339
+                          - rfc1123
+                          - rfc822
+                        output: isoDateTime
+                        onInvalid: empty
+                endDate:
+                  coalesceVars:
+                    - enIso
+                    - enUs
+                    - enRfc
+                dTxt:
+                  paths:
+                    - description.text
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 800
+                dHtmlTag:
+                  paths:
+                    - description.html
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: when
+                      when:
+                        op: contains
+                        value: <
+                    - op: htmlToMd
+                      noImages: true
+                    - op: truncate
+                      maxChars: 800
+                      ellipsis: ""
+                dHtmlPlain:
+                  paths:
+                    - description.html
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 800
+                eDesc:
+                  coalesceVars:
+                    - dTxt
+                    - dHtmlTag
+                    - dHtmlPlain
+                evUrl:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: resolveUrl
+                    - op: regex
+                      mode: replace
+                      pattern: ^(https://[^/?#]+)$
+                      to: ${1}/
+                eStatus:
+                  paths:
+                    - status
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                eVenue:
+                  paths:
+                    - venue.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                eOrg:
+                  paths:
+                    - organizer.name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 160
+                eOnline:
+                  paths:
+                    - online_event
+                  pathTypes:
+                    - bool
+                eFree:
+                  paths:
+                    - is_free
+                  pathTypes:
+                    - bool
               columns:
-                - { header: Event, template: "{eName}" }
-                - { header: Start, template: "{startDate}" }
-                - { header: Venue, template: "{eVenue}" }
-                - { header: Status, template: "{eStatus}" }
-                - { header: URL, template: "{evUrl}" }
+                - header: Event
+                  template: "{eName}"
+                - header: Start
+                  template: "{startDate}"
+                - header: Venue
+                  template: "{eVenue}"
+                - header: Status
+                  template: "{eStatus}"
+                - header: URL
+                  template: "{evUrl}"
               recordFields:
                 source: eventbrite
                 id: "{eId}"
@@ -164,123 +556,473 @@ dslV2:
                 url: "{evUrl}"
                 description: "{eDesc}"
               recordTypes:
-                onlineEvent: { type: bool }
-                isFree: { type: bool }
+                onlineEvent:
+                  type: bool
+                isFree:
+                  type: bool
           pagination:
             totalVar: totalCount
             cursorMode: offset
-
-  # 2. Single Eventbrite event object (inherits defaults.guard.rejectWhen)
+        source:
+          kind: json
   fallback:
     guard:
       requireWhen:
-        - { field: events, fieldTypes: [ array ], not: true, op: truthy }
-      requireVars: [ eId, eNameValid ]
+        - field: events
+          fieldTypes:
+            - array
+          not: true
+          op: truthy
+      requireVars:
+        - eId
+        - eNameValid
     vars:
-      oneLit: { literal: "1" }
-      eId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
-      eIdCode: { template: "`{eId}`", safeMarkdownTpl: true, whenVars: [ eId ], markdownFormatted: true }
-      hasNameMap: { lenOf: name, pathTypes: [ object ] }
-      nMapTxt: { paths: [ name.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+      oneLit:
+        literal: "1"
+      eId:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
+      eIdCode:
+        template: "`{eId}`"
+        safeMarkdownTpl: true
+        whenVars:
+          - eId
+        markdownFormatted: true
+      hasNameMap:
+        lenOf: name
+        pathTypes:
+          - object
+      nMapTxt:
+        paths:
+          - name.text
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
       nMapHtmlTag:
-        paths: [ name.html ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: trim }, { op: when, when: { op: contains, value: "<" } }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 240, ellipsis: "" } ]
+        paths:
+          - name.html
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: contains
+              value: <
+          - op: htmlToMd
+            noImages: true
+          - op: truncate
+            maxChars: 240
+            ellipsis: ""
       nMapHtmlPlain:
-        paths: [ name.html ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: trim }, { op: stripTags }, { op: plainField, maxChars: 240 } ]
+        paths:
+          - name.html
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+          - op: stripTags
+          - op: plainField
+            maxChars: 240
       nScalar:
-        paths: [ name ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: when, when: { var: hasNameMap, not: true, op: exists } }, { op: plainField, maxChars: 240 } ]
-      eName0: { coalesceVars: [ nMapTxt, nMapHtmlTag, nMapHtmlPlain, nScalar ] }
-      eNameValid:
-        coalesceVars: [ eName0 ]
+        paths:
+          - name
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
           - op: when
             when:
+              var: hasNameMap
               not: true
-              any:
-                - { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|access\s+restricted|unauthorized|attention\s+required|just\s+a\s+moment|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
-                - { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|under\s+maintenance|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
-                - { op: matches, value: '(?i)^\s*(?:(?:(?:400|401|403|404|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
-      s1: { paths: [ start.utc ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      s2: { paths: [ start.local ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      sRaw: { coalesceVars: [ s1, s2 ], steps: [ { op: plainField, maxChars: 64 } ] }
-      sHasIso:
-        coalesceVars: [ sRaw ]
-        steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
-      sCalOk:
-        coalesceVars: [ sRaw ]
-        steps: [ { op: when, when: { var: sHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-      sIso: { template: "{sRaw}", whenVars: [ sHasIso, sCalOk ] }
-      sUs:
-        coalesceVars: [ sRaw ]
-        steps: [ { op: when, when: { var: sHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-      sRfc:
-        coalesceVars: [ sRaw ]
-        steps: [ { op: when, when: { var: sHasIso, not: true, op: exists } }, { op: when, when: { not: true, op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ rfc3339, rfc1123, rfc822 ], output: isoDateTime, onInvalid: empty } } ]
-      startDate: { coalesceVars: [ sIso, sUs, sRfc ] }
-      en1: { paths: [ end.utc ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      en2: { paths: [ end.local ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-      enRaw: { coalesceVars: [ en1, en2 ], steps: [ { op: plainField, maxChars: 64 } ] }
-      enHasIso:
-        coalesceVars: [ enRaw ]
-        steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
-      enCalOk:
-        coalesceVars: [ enRaw ]
-        steps: [ { op: when, when: { var: enHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
-      enIso: { template: "{enRaw}", whenVars: [ enHasIso, enCalOk ] }
-      enUs:
-        coalesceVars: [ enRaw ]
-        steps: [ { op: when, when: { var: enHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
-      enRfc:
-        coalesceVars: [ enRaw ]
-        steps: [ { op: when, when: { var: enHasIso, not: true, op: exists } }, { op: when, when: { not: true, op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ rfc3339, rfc1123, rfc822 ], output: isoDateTime, onInvalid: empty } } ]
-      endDate: { coalesceVars: [ enIso, enUs, enRfc ] }
-      dTxt: { paths: [ description.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 800 } ] }
-      dHtmlTag:
-        paths: [ description.html ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: trim }, { op: when, when: { op: contains, value: "<" } }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 800, ellipsis: "" } ]
-      dHtmlPlain:
-        paths: [ description.html ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: trim }, { op: stripTags }, { op: plainField, maxChars: 800 } ]
-      eDesc: { coalesceVars: [ dTxt, dHtmlTag, dHtmlPlain ] }
-      evUrl:
-        paths: [ url ]
-        pathTypes: [ string, number, bool ]
+              op: exists
+          - op: plainField
+            maxChars: 240
+      eName0:
+        coalesceVars:
+          - nMapTxt
+          - nMapHtmlTag
+          - nMapHtmlPlain
+          - nScalar
+      eNameValid:
+        coalesceVars:
+          - eName0
         steps:
-          - { op: resolveUrl }
-          - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
-      eStatus: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
-      eVenue: { paths: [ venue.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-      eOrg: { paths: [ organizer.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-      eOnline: { paths: [ online_event ], pathTypes: [ bool ] }
-      eFree: { paths: [ is_free ], pathTypes: [ bool ] }
+          - op: rejectNegativeTitle
+          - op: when
+            when:
+              op: matches
+              value: (?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b
+              not: true
+      s1:
+        paths:
+          - start.utc
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      s2:
+        paths:
+          - start.local
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      sRaw:
+        coalesceVars:
+          - s1
+          - s2
+        steps:
+          - op: plainField
+            maxChars: 64
+      sHasIso:
+        coalesceVars:
+          - sRaw
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+            then: "1"
+            else: ""
+      sCalOk:
+        coalesceVars:
+          - sRaw
+        steps:
+          - op: when
+            when:
+              var: sHasIso
+              op: exists
+          - op: regex
+            mode: capture
+            pattern: ^(\d{4}-\d{2}-\d{2})
+            group: 1
+          - op: formatDate
+            date:
+              inputLayouts:
+                - 2006-01-02
+              output: 2006-01-02
+              onInvalid: empty
+      sIso:
+        template: "{sRaw}"
+        whenVars:
+          - sHasIso
+          - sCalOk
+      sUs:
+        coalesceVars:
+          - sRaw
+        steps:
+          - op: when
+            when:
+              var: sHasIso
+              not: true
+              op: exists
+          - op: when
+            when:
+              op: matches
+              value: ^\d{1,2}/\d{1,2}/\d{4}$
+          - op: formatDate
+            date:
+              layouts:
+                - mdy
+              min: 1900-01-01
+              max: 2100-12-31
+              output: isoDate
+              onInvalid: empty
+      sRfc:
+        coalesceVars:
+          - sRaw
+        steps:
+          - op: when
+            when:
+              var: sHasIso
+              not: true
+              op: exists
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^\d{1,2}/\d{1,2}/\d{4}$
+          - op: formatDate
+            date:
+              layouts:
+                - rfc3339
+                - rfc1123
+                - rfc822
+              output: isoDateTime
+              onInvalid: empty
+      startDate:
+        coalesceVars:
+          - sIso
+          - sUs
+          - sRfc
+      en1:
+        paths:
+          - end.utc
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      en2:
+        paths:
+          - end.local
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+      enRaw:
+        coalesceVars:
+          - en1
+          - en2
+        steps:
+          - op: plainField
+            maxChars: 64
+      enHasIso:
+        coalesceVars:
+          - enRaw
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: ^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)
+            then: "1"
+            else: ""
+      enCalOk:
+        coalesceVars:
+          - enRaw
+        steps:
+          - op: when
+            when:
+              var: enHasIso
+              op: exists
+          - op: regex
+            mode: capture
+            pattern: ^(\d{4}-\d{2}-\d{2})
+            group: 1
+          - op: formatDate
+            date:
+              inputLayouts:
+                - 2006-01-02
+              output: 2006-01-02
+              onInvalid: empty
+      enIso:
+        template: "{enRaw}"
+        whenVars:
+          - enHasIso
+          - enCalOk
+      enUs:
+        coalesceVars:
+          - enRaw
+        steps:
+          - op: when
+            when:
+              var: enHasIso
+              not: true
+              op: exists
+          - op: when
+            when:
+              op: matches
+              value: ^\d{1,2}/\d{1,2}/\d{4}$
+          - op: formatDate
+            date:
+              layouts:
+                - mdy
+              min: 1900-01-01
+              max: 2100-12-31
+              output: isoDate
+              onInvalid: empty
+      enRfc:
+        coalesceVars:
+          - enRaw
+        steps:
+          - op: when
+            when:
+              var: enHasIso
+              not: true
+              op: exists
+          - op: when
+            when:
+              not: true
+              op: matches
+              value: ^\d{1,2}/\d{1,2}/\d{4}$
+          - op: formatDate
+            date:
+              layouts:
+                - rfc3339
+                - rfc1123
+                - rfc822
+              output: isoDateTime
+              onInvalid: empty
+      endDate:
+        coalesceVars:
+          - enIso
+          - enUs
+          - enRfc
+      dTxt:
+        paths:
+          - description.text
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 800
+      dHtmlTag:
+        paths:
+          - description.html
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: contains
+              value: <
+          - op: htmlToMd
+            noImages: true
+          - op: truncate
+            maxChars: 800
+            ellipsis: ""
+      dHtmlPlain:
+        paths:
+          - description.html
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: trim
+          - op: stripTags
+          - op: plainField
+            maxChars: 800
+      eDesc:
+        coalesceVars:
+          - dTxt
+          - dHtmlTag
+          - dHtmlPlain
+      evUrl:
+        paths:
+          - url
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: resolveUrl
+          - op: regex
+            mode: replace
+            pattern: ^(https://[^/?#]+)$
+            to: ${1}/
+      eStatus:
+        paths:
+          - status
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 40
+      eVenue:
+        paths:
+          - venue.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+      eOrg:
+        paths:
+          - organizer.name
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 160
+      eOnline:
+        paths:
+          - online_event
+        pathTypes:
+          - bool
+      eFree:
+        paths:
+          - is_free
+        pathTypes:
+          - bool
       admLabel:
-        paths: [ is_free ]
-        pathTypes: [ bool ]
-        steps: [ { op: lookup, map: { "true": "Free", "false": "Paid" } } ]
+        paths:
+          - is_free
+        pathTypes:
+          - bool
+        steps:
+          - op: lookup
+            map:
+              "true": Free
+              "false": Paid
     emit:
       titleTemplate: "{eNameValid}"
       descriptionVar: eDesc
       publishedTimeVar: startDate
       bullets:
-        - { label: Event ID, template: "{eIdCode}", whenVar: eIdCode }
-        - { label: Start, template: "{startDate}", whenVar: startDate }
-        - { label: End, template: "{endDate}", whenVar: endDate }
-        - { label: Venue, template: "{eVenue}", whenVar: eVenue }
-        - { label: Organizer, template: "{eOrg}", whenVar: eOrg }
-        - { label: Status, template: "{eStatus}", whenVar: eStatus }
-        - { label: Admission, template: "{admLabel}", whenVar: admLabel }
+        - label: Event ID
+          template: "{eIdCode}"
+          whenVar: eIdCode
+        - label: Start
+          template: "{startDate}"
+          whenVar: startDate
+        - label: End
+          template: "{endDate}"
+          whenVar: endDate
+        - label: Venue
+          template: "{eVenue}"
+          whenVar: eVenue
+        - label: Organizer
+          template: "{eOrg}"
+          whenVar: eOrg
+        - label: Status
+          template: "{eStatus}"
+          whenVar: eStatus
+        - label: Admission
+          template: "{admLabel}"
+          whenVar: admLabel
       sections:
         - textVar: eDesc
           whenVar: eDesc
-      linksVars: [ evUrl ]
-      linkTemplates: [ "{requestUrl}" ]
+      linksVars:
+        - evUrl
+      linkTemplates:
+        - "{requestUrl}"
       recordFields:
         source: eventbrite
         id: "{eId}"
@@ -295,12 +1037,15 @@ dslV2:
         url: "{evUrl}"
         description: "{eDesc}"
       recordTypes:
-        onlineEvent: { type: bool }
-        isFree: { type: bool }
+        onlineEvent:
+          type: bool
+        isFree:
+          type: bool
       pagination:
         totalVar: oneLit
         returnedVar: oneLit
-
+    source:
+      kind: json
 routes:
   - match:
       hosts:
@@ -312,7 +1057,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-
   - match:
       hosts:
         - eventbrite.com
@@ -325,99 +1069,216 @@ routes:
           minLen: 6
           maxLen: 20
     twin:
-      fetchUrl: "https://www.eventbriteapi.com/v3/events/{eventId}/"
+      fetchUrl: https://www.eventbriteapi.com/v3/events/{eventId}/
       kind: json
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-
 htmlRoutes:
   - id: eventbrite
     match:
-      hosts: [eventbrite.com, www.eventbrite.com]
+      hosts:
+        - eventbrite.com
+        - www.eventbrite.com
       exactSegments: false
     mode: dsl_v2
     dslV2:
       guard:
         rejectNegativeShell: true
-        genericTitles: [eventbrite]
-        requireVars: [name]
-        requireBulletsOrVars: [desc]
+        genericTitles:
+          - eventbrite
+        requireVars:
+          - name
+        requireBulletsOrVars:
+          - desc
       source:
         kind: html
         html:
-          jsonLdTypes: [Festival, MusicEvent, SocialEvent, EducationEvent, BusinessEvent, SportsEvent, ComedyEvent, TheaterEvent, Event]
+          jsonLdTypes:
+            - Festival
+            - MusicEvent
+            - SocialEvent
+            - EducationEvent
+            - BusinessEvent
+            - SportsEvent
+            - ComedyEvent
+            - TheaterEvent
+            - Event
           embeddedBalancedKey: eventData
       vars:
-        name: { jsonLdPaths: [name], embeddedPaths: [name, title], sliceMax: 240 }
-        rawType: { jsonLdPaths: ["@type"], default: Event }
+        name:
+          jsonLdPaths:
+            - name
+          embeddedPaths:
+            - name
+            - title
+          sliceMax: 240
+        rawType:
+          jsonLdPaths:
+            - "@type"
+          default: Event
         eventType:
-          whenVars: [rawType]
+          whenVars:
+            - rawType
           template: "{rawType}"
-          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
-        startDate: { jsonLdPaths: [startDate], embeddedPaths: [startDate] }
-        endDate: { jsonLdPaths: [endDate], embeddedPaths: [endDate] }
-        venue: { jsonLdPaths: [location.name], sliceMax: 160 }
-        street: { jsonLdPaths: [location.address.streetAddress] }
-        locality: { jsonLdPaths: [location.address.addressLocality] }
-        region: { jsonLdPaths: [location.address.addressRegion] }
-        country: { jsonLdPaths: [location.address.addressCountry.name, location.address.addressCountry] }
+          steps:
+            - op: trimPrefix
+              prefix: https://schema.org/
+            - op: trimPrefix
+              prefix: http://schema.org/
+        startDate:
+          jsonLdPaths:
+            - startDate
+          embeddedPaths:
+            - startDate
+        endDate:
+          jsonLdPaths:
+            - endDate
+          embeddedPaths:
+            - endDate
+        venue:
+          jsonLdPaths:
+            - location.name
+          sliceMax: 160
+        street:
+          jsonLdPaths:
+            - location.address.streetAddress
+        locality:
+          jsonLdPaths:
+            - location.address.addressLocality
+        region:
+          jsonLdPaths:
+            - location.address.addressRegion
+        country:
+          jsonLdPaths:
+            - location.address.addressCountry.name
+            - location.address.addressCountry
         addrParts:
-          whenAnyVars: [street, locality]
+          whenAnyVars:
+            - street
+            - locality
           template: "{street}, {locality}, {region}, {country}"
           steps:
-            - { op: replaceLiteral, from: ", , ", to: ", " }
-            - { op: trimPrefix, prefix: ", " }
-            - { op: trimSuffix, suffix: ", " }
-        addrScalar: { jsonLdPaths: [location.address] }
-        address: { coalesceVars: [addrParts, addrScalar] }
-        organizer: { jsonLdPaths: [organizer.name, organizer], sliceMax: 160 }
-        pricePick: { jsonLdPaths: [offers.price, offers.lowPrice, offers.0.price, offers.0.lowPrice] }
+            - op: replaceLiteral
+              from: ", , "
+              to: ", "
+            - op: trimPrefix
+              prefix: ", "
+            - op: trimSuffix
+              suffix: ", "
+        addrScalar:
+          jsonLdPaths:
+            - location.address
+        address:
+          coalesceVars:
+            - addrParts
+            - addrScalar
+        organizer:
+          jsonLdPaths:
+            - organizer.name
+            - organizer
+          sliceMax: 160
+        pricePick:
+          jsonLdPaths:
+            - offers.price
+            - offers.lowPrice
+            - offers.0.price
+            - offers.0.lowPrice
         price:
-          whenVars: [pricePick]
+          whenVars:
+            - pricePick
           template: "{pricePick}"
-          steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }]
-        currencyRaw: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], default: USD }
+          steps:
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        currencyRaw:
+          jsonLdPaths:
+            - offers.priceCurrency
+            - offers.0.priceCurrency
+          default: USD
         currency:
-          whenVars: [price]
+          whenVars:
+            - price
           template: "{currencyRaw}"
         priceDisplay:
-          whenVars: [price]
+          whenVars:
+            - price
           template: "{price} {currency}"
-        rawStatus: { jsonLdPaths: [eventStatus] }
+        rawStatus:
+          jsonLdPaths:
+            - eventStatus
         status:
-          whenVars: [rawStatus]
+          whenVars:
+            - rawStatus
           template: "{rawStatus}"
-          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
-        desc: { jsonLdPaths: [description], embeddedPaths: [description], format: strip_tags, sliceMax: 1500 }
+          steps:
+            - op: trimPrefix
+              prefix: https://schema.org/
+            - op: trimPrefix
+              prefix: http://schema.org/
+        desc:
+          jsonLdPaths:
+            - description
+          embeddedPaths:
+            - description
+          format: strip_tags
+          sliceMax: 1500
         metaDesc:
-          whenVars: [desc]
+          whenVars:
+            - desc
           template: "{desc}"
           sliceMax: 280
         ldUrl:
-          jsonLdPaths: [url]
-          embeddedPaths: [url]
-          steps: [{ op: resolveUrl }]
+          jsonLdPaths:
+            - url
+          embeddedPaths:
+            - url
+          steps:
+            - op: resolveUrl
           requireHttps: true
         evUrl:
-          steps: [{ op: coalesce, values: ["{ldUrl}", "{requestUrl}"] }]
+          steps:
+            - op: coalesce
+              values:
+                - "{ldUrl}"
+                - "{requestUrl}"
       emit:
         titleTemplate: "{name}"
         descriptionVar: metaDesc
         authorVar: organizer
         publishedTimeVar: startDate
         bullets:
-          - { label: Type, template: "{eventType}", whenVar: eventType }
-          - { label: Start, template: "{startDate}", whenVar: startDate }
-          - { label: End, template: "{endDate}", whenVar: endDate }
-          - { label: Venue, template: "{venue}", whenVar: venue }
-          - { label: Address, template: "{address}", whenVar: address }
-          - { label: Organizer, template: "{organizer}", whenVar: organizer }
-          - { label: Price, template: "{priceDisplay}", whenVar: priceDisplay }
-          - { label: Status, template: "{status}", whenVar: status }
+          - label: Type
+            template: "{eventType}"
+            whenVar: eventType
+          - label: Start
+            template: "{startDate}"
+            whenVar: startDate
+          - label: End
+            template: "{endDate}"
+            whenVar: endDate
+          - label: Venue
+            template: "{venue}"
+            whenVar: venue
+          - label: Address
+            template: "{address}"
+            whenVar: address
+          - label: Organizer
+            template: "{organizer}"
+            whenVar: organizer
+          - label: Price
+            template: "{priceDisplay}"
+            whenVar: priceDisplay
+          - label: Status
+            template: "{status}"
+            whenVar: status
         bodyVar: desc
-        linksVars: [evUrl]
-        linkTemplates: ["{requestUrl}"]
+        linksVars:
+          - evUrl
+        linkTemplates:
+          - "{requestUrl}"
         recordFields:
           address: "{address}"
           currency: "{currency}"

@@ -233,5 +233,155 @@ htmlRoutes:
         - www.recreation.gov
         - recreation.gov
       exactSegments: false
-    uses: legacy/recreation_gov_html
-    justification: Twin-primary adapter (default.json tests RIDB v1 API twin); HTML facility fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    # Was legacy/recreation_gov_html (DSL v2 batch 41 — adapter is now 100% pure-data).
+    dslV2:
+      guard:
+        rejectWafProbe: true
+        rejectAnyProbe: [ "the request could not be satisfied", "all query workers are busy", "invalid api key" ]
+        requireVars: [ hasAngle, urlOk, spaOk, recAppOk, title, titleChk, hasContent ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldAll: { types: [ "*" ], maxNodes: 16 }
+          selectAll:
+            paras: { css: "#rec-sr-content p, main p, p", maxItems: 12, fields: { text: { cssText: [ ":scope" ] } } }
+      collections:
+        paraRows:
+          arrayPath: paras
+          filter:
+            all:
+              - { field: text, op: lenGte, num: 20 }
+          limit: 12
+      vars:
+        hasAngle: { regexExtract: { source: raw, pattern: '(>)' } }
+        urlOk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: '(?i)(?:/404|/not-found|/maintenance|error=true|^https?://[^/?#]*[^?#]*/error(?:/[^?#]*|\.html?)?(?:$|[?#]))', not: true }, else: "" } ] }
+        hasReal: { regexExtract: { source: raw, pattern: '(?i)(<h1|<article|<table|application/ld(?:\+|&#0*43;|&#x0*2b;)json|__next_data__|__nuxt)' } }
+        hasSpa: { regexExtract: { source: raw, pattern: '(?i)(<div id="root"></div>|<div id=''root''></div>|<div id="app"></div>|<div id=''app''></div>|<div id="__next"></div>|<div id="__nuxt"></div>|<app-root></app-root>)' } }
+        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: truthy, not: true }, else: "" } ] }
+        bodyBig: { regexExtract: { source: probe, pattern: '(?s)^(.*)' }, steps: [ { op: when, when: { op: lenGte, num: 8192 }, then: "1", else: "" } ] }
+        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
+        hasRecApp: { regexExtract: { source: raw, pattern: '(?i)(id="recapp")' } }
+        hasSsrOrLd: { regexExtract: { source: raw, pattern: '(?i)(id="rec-sr-content"|application/ld\+json)' } }
+        noRecApp: { literal: "1", steps: [ { op: when, when: { var: hasRecApp, op: truthy, not: true }, else: "" } ] }
+        recAppOk: { coalesceVars: [ noRecApp, hasSsrOrLd, hasReal, bodyBig ] }
+        ldName1:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { any: [ { field: name, op: truthy }, { field: headline, op: truthy } ] }
+          subField: name
+          steps: [ { op: plainField, maxChars: 240 } ]
+        ldName2:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { any: [ { field: name, op: truthy }, { field: headline, op: truthy } ] }
+          subField: headline
+          steps: [ { op: plainField, maxChars: 240 } ]
+        ldName: { coalesceVars: [ ldName1, ldName2 ] }
+        ldDesc:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: description, op: truthy }
+          subField: description
+          steps: [ { op: plainField, maxChars: 1200 } ]
+          markdownFormatted: true
+        ldPr:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: makesOffer.price, op: truthy }
+          subField: makesOffer.price
+          steps: [ { op: plainField, maxChars: 32 } ]
+        ldCurRaw:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: makesOffer.price, op: truthy }
+          subField: makesOffer.priceCurrency
+          steps: [ { op: plainField, maxChars: 8 } ]
+        ldCur: { coalesceVars: [ ldCurRaw ], default: "USD" }
+        ldPrice: { template: "{ldPr} {ldCur}", whenVars: [ ldPr ], markdownFormatted: true }
+        ldRv:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: aggregateRating.ratingValue, op: truthy }
+          subField: aggregateRating.ratingValue
+          steps: [ { op: plainField, maxChars: 16 } ]
+        ldRc:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: aggregateRating.ratingValue, op: truthy }
+          subField: aggregateRating.ratingCount
+          steps: [ { op: plainField, maxChars: 16 } ]
+        ldRatBoth: { template: "{ldRv} ({ldRc} reviews)", whenVars: [ ldRv, ldRc ], markdownFormatted: true }
+        ldRatOnly: { coalesceVars: [ ldRv ], markdownFormatted: true }
+        ldRating: { coalesceVars: [ ldRatBoth, ldRatOnly ], markdownFormatted: true }
+        latRaw:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: geo.latitude, op: exists }
+          subField: geo.latitude
+          steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
+        lonRaw:
+          paths: [ ldAll ]
+          pathTypes: [ array ]
+          preferWhere:
+            when: { field: geo.longitude, op: exists }
+          subField: geo.longitude
+          steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
+        latOk: { template: "{latRaw}", whenVars: [ latRaw, lonRaw ] }
+        lonOk: { template: "{lonRaw}", whenVars: [ latRaw, lonRaw ] }
+        lat4: { coalesceVars: [ latOk ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+        lon4: { coalesceVars: [ lonOk ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+        coordStr: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ], markdownFormatted: true }
+        tSsr: { cssText: [ "#rec-sr-content h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        tH1: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        tOg: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        tDoc: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ ldName, tSsr, tH1, tOg ] }
+        titleChk:
+          template: "{title}\n{tDoc}"
+          steps:
+            - { op: rejectNegativeTitle }
+            - { op: when, when: { op: matches, value: '(?i)(?:all\s+query\s+workers\s+are\s+busy|\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b)', not: true }, else: "" }
+        metaDesc: { metaKeys: [ "description" ], steps: [ { op: plainField, maxChars: 1000 } ], markdownFormatted: true }
+        desc: { coalesceVars: [ ldDesc, metaDesc ], markdownFormatted: true }
+        paraBlock:
+          paths: [ paraRows ]
+          pathTypes: [ array ]
+          join: "\n\n"
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 800 } ] }
+          markdownFormatted: true
+        hasBullets: { coalesceVars: [ ldPrice, ldRating, coordStr ] }
+        hasContent: { coalesceVars: [ desc, hasBullets, paraBlock ] }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: "Fee / Price", template: "{ldPrice}", whenVar: ldPrice }
+          - { label: Rating, template: "{ldRating}", whenVar: ldRating }
+          - { label: Coordinates, template: "{coordStr}", whenVar: coordStr }
+        sections:
+          - { textVar: desc, whenVar: desc }
+          - { textVar: paraBlock, whenVar: paraBlock }
+        linkTemplates: [ "{requestUrl}" ]
+        recordFields:
+          source: recreation-gov-ridb
+          title: "{title}"
+          url: "{requestUrl}"
+          lat: "{latOk}"
+          lon: "{lonOk}"
+        recordTypes:
+          lat: { type: number }
+          lon: { type: number }
+        pagination:
+          totalVar: one
+          returnedVar: one

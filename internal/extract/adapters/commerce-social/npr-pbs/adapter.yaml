@@ -3,7 +3,7 @@
 id: npr-pbs
 name: NPR & PBS NewsHour
 category: commerce-social
-description: "Extracts NPR/PBS RSS XML feeds, text.npr.org stories, and NPR/PBS article HTML."
+description: Extracts NPR/PBS RSS XML feeds, text.npr.org stories, and NPR/PBS article HTML.
 domains:
   - www.npr.org
   - npr.org
@@ -13,30 +13,36 @@ domains:
   - pbs.org
 auth_mode: html
 exampleUrls:
-  - "https://feeds.npr.org/1001/rss.xml"
-  - "https://www.pbs.org/newshour/feeds/rss/headlines"
-  - "https://www.pbs.org/newshour/nation"
-
-# Was legacy/npr_pbs_rss_xml (DSL v2 batch 27). Shared across both twin routes (P35).
+  - https://feeds.npr.org/1001/rss.xml
+  - https://www.pbs.org/newshour/feeds/rss/headlines
+  - https://www.pbs.org/newshour/nation
 dsl: 2
 dslV2:
   source:
     kind: xml
     xml:
-      requireAnyTags: [ rss, feed, channel, "rdf:rdf" ]
+      requireAnyTags:
+        - rss
+        - feed
+        - channel
+        - rdf:rdf
       mode: tree
       tree:
         maxBytes: 4194304
         maxNodes: 50000
         foldCase: true
-        alwaysArray: [ link ]
+        alwaysArray:
+          - link
         select:
           entries:
-            tags: [ item, entry ]
+            tags:
+              - item
+              - entry
             maxItems: 1000
   guard:
     rejectWhen:
-      - { field: html, op: truthy }
+      - field: html
+        op: truthy
   vars:
     chanTitleRaw:
       paths:
@@ -56,16 +62,21 @@ dslV2:
         - channel.title
         - channel.title[*].#text
         - channel.title[*]
-      pathTypes: [ string ]
+      pathTypes:
+        - string
       steps:
-        - { op: stripTags }
-        - { op: plainField, maxChars: 240 }
+        - op: stripTags
+        - op: plainField
+          maxChars: 240
     slugTitle:
       template: "{requestUrl}"
-      steps: [ { op: urlSlugTitle } ]
+      steps:
+        - op: urlSlugTitle
     chanTitle:
-      coalesceVars: [ chanTitleRaw, slugTitle ]
-      default: "npr-pbs Feed"
+      coalesceVars:
+        - chanTitleRaw
+        - slugTitle
+      default: npr-pbs Feed
     chanDesc:
       paths:
         - rss.channel.description.#text
@@ -100,72 +111,209 @@ dslV2:
         - channel.subtitle
         - channel.subtitle[*].#text
         - channel.subtitle[*]
-      pathTypes: [ string ]
+      pathTypes:
+        - string
       steps:
-        - { op: stripTags }
-        - { op: plainField, maxChars: 400 }
+        - op: stripTags
+        - op: plainField
+          maxChars: 400
     chanDescMd:
-      coalesceVars: [ chanDesc ]
-      steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+      coalesceVars:
+        - chanDesc
+      steps:
+        - op: replaceLiteral
+          from: "&gt;"
+          to: ">"
       markdownFormatted: true
     chanLinkRss:
-      paths: [ rss.channel.link ]
-      pathTypes: [ array ]
+      paths:
+        - rss.channel.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
-        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
     chanLinkFeed:
-      paths: [ feed.link ]
-      pathTypes: [ array ]
+      paths:
+        - feed.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
-        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
     chanLinkRdf:
-      paths: [ rdf.channel.link ]
-      pathTypes: [ array ]
+      paths:
+        - rdf.channel.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
-        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
     chanLinkBare:
-      paths: [ channel.link ]
-      pathTypes: [ array ]
+      paths:
+        - channel.link
+      pathTypes:
+        - array
       each:
-        paths: [ "@href", "#text", "_value" ]
-        pathTypes: [ string ]
-        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+        paths:
+          - "@href"
+          - "#text"
+          - _value
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: prefix
+              value: https://
+          - op: resolveUrl
       limit: 1
-    chanLink: { coalesceVars: [ chanLinkRss, chanLinkFeed, chanLinkRdf, chanLinkBare ] }
+    chanLink:
+      coalesceVars:
+        - chanLinkRss
+        - chanLinkFeed
+        - chanLinkRdf
+        - chanLinkBare
     chanLinkNorm:
-      coalesceVars: [ chanLink ]
-      steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+      coalesceVars:
+        - chanLink
+      steps:
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)$
+          to: ${1}/
     itemLinksRaw:
-      paths: [ entries ]
-      pathTypes: [ array ]
-      join: "\n"
+      paths:
+        - entries
+      pathTypes:
+        - array
+      join: |+
+        
       limit: 25
       each:
         template: "{eLinkVal}"
-        whenVars: [ eKeep ]
+        whenVars:
+          - eKeep
       eachVars:
-        eTitle: { paths: [ "title.#text", "title", "title[*].#text", "title[*]" ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ] }
-        eL0: { paths: [ "link.0.@href", "link.0.#text", "link.0" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
-        eL1: { paths: [ "link.1.@href", "link.1.#text", "link.1" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
-        eL2: { paths: [ "link.2.@href", "link.2.#text", "link.2" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
-        eLink: { coalesceVars: [ eL0, eL1, eL2 ] }
-        eKeep: { coalesceVars: [ eTitle, eLink ] }
-        eLinkNorm: { coalesceVars: [ eLink ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-        eLinkVal: { coalesceVars: [ eLinkNorm ], default: "-" }
+        eTitle:
+          paths:
+            - title.#text
+            - title
+            - title[*].#text
+            - title[*]
+          pathTypes:
+            - string
+          steps:
+            - op: stripTags
+            - op: plainField
+              maxChars: 280
+        eL0:
+          paths:
+            - link.0.@href
+            - link.0.#text
+            - link.0
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: https://
+            - op: resolveUrl
+        eL1:
+          paths:
+            - link.1.@href
+            - link.1.#text
+            - link.1
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: https://
+            - op: resolveUrl
+        eL2:
+          paths:
+            - link.2.@href
+            - link.2.#text
+            - link.2
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: https://
+            - op: resolveUrl
+        eLink:
+          coalesceVars:
+            - eL0
+            - eL1
+            - eL2
+        eKeep:
+          coalesceVars:
+            - eTitle
+            - eLink
+        eLinkNorm:
+          coalesceVars:
+            - eLink
+          steps:
+            - op: regex
+              mode: replace
+              pattern: ^(https://[^/?#]+)$
+              to: ${1}/
+        eLinkVal:
+          coalesceVars:
+            - eLinkNorm
+          default: "-"
   emit:
     titleTemplate: "{chanTitle}"
     descriptionVar: chanDesc
     introVar: chanDescMd
-    linksVars: [ chanLinkNorm, itemLinksRaw ]
+    linksVars:
+      - chanLinkNorm
+      - itemLinksRaw
     sections:
       - arrayPath: entries
         limit: 25
@@ -174,19 +322,49 @@ dslV2:
         failIfEmptyRows: true
         itemVars:
           itTitle:
-            paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
-            pathTypes: [ string ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ]
+            paths:
+              - title.#text
+              - title
+              - title[*].#text
+              - title[*]
+            pathTypes:
+              - string
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 280
           itLink:
-            paths: [ link ]
-            pathTypes: [ array ]
+            paths:
+              - link
+            pathTypes:
+              - array
             each:
-              paths: [ "@href", "#text", "_value" ]
-              pathTypes: [ string ]
-              steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+              paths:
+                - "@href"
+                - "#text"
+                - _value
+              pathTypes:
+                - string
+              steps:
+                - op: trim
+                - op: when
+                  when:
+                    op: prefix
+                    value: https://
+                - op: resolveUrl
             limit: 1
-          itTitleOrLink: { coalesceVars: [ itTitle, itLink ] }
-          itTitleCell: { coalesceVars: [ itTitleOrLink ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+          itTitleOrLink:
+            coalesceVars:
+              - itTitle
+              - itLink
+          itTitleCell:
+            coalesceVars:
+              - itTitleOrLink
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            markdownFormatted: true
           itAuth:
             paths:
               - creator.#text
@@ -213,16 +391,92 @@ dslV2:
               - name
               - name[*].#text
               - name[*]
-            pathTypes: [ string ]
-            steps: [ { op: plainField, maxChars: 140 } ]
-          itAuthCell: { coalesceVars: [ itAuth ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
-          pd1: { paths: [ "pubdate.#text", "pubdate", "pubdate[*].#text", "pubdate[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pd2: { paths: [ "published.#text", "published", "published[*].#text", "published[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pd3: { paths: [ "updated.#text", "updated", "updated[*].#text", "updated[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          pd4: { paths: [ "date.#text", "date", "date[*].#text", "date[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
-          itPub: { coalesceVars: [ pd1, pd2, pd3, pd4 ] }
-          itPubCell: { coalesceVars: [ itPub ], default: "-", markdownFormatted: true }
-          itUrlCell: { coalesceVars: [ itLink ], default: "-", markdownFormatted: true }
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 140
+          itAuthCell:
+            coalesceVars:
+              - itAuth
+            steps:
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
+            default: "-"
+            markdownFormatted: true
+          pd1:
+            paths:
+              - pubdate.#text
+              - pubdate
+              - pubdate[*].#text
+              - pubdate[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pd2:
+            paths:
+              - published.#text
+              - published
+              - published[*].#text
+              - published[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pd3:
+            paths:
+              - updated.#text
+              - updated
+              - updated[*].#text
+              - updated[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          pd4:
+            paths:
+              - date.#text
+              - date
+              - date[*].#text
+              - date[*]
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          itPub:
+            coalesceVars:
+              - pd1
+              - pd2
+              - pd3
+              - pd4
+          itPubCell:
+            coalesceVars:
+              - itPub
+            default: "-"
+            markdownFormatted: true
+          itUrlCell:
+            coalesceVars:
+              - itLink
+            default: "-"
+            markdownFormatted: true
           itSum:
             paths:
               - description.#text
@@ -241,13 +495,21 @@ dslV2:
               - content
               - content[*].#text
               - content[*]
-            pathTypes: [ string ]
-            steps: [ { op: stripTags }, { op: plainField, maxChars: 300 } ]
+            pathTypes:
+              - string
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 300
         columns:
-          - { header: Title, template: "{itTitleCell}" }
-          - { header: Author, template: "{itAuthCell}" }
-          - { header: Published, template: "{itPubCell}" }
-          - { header: URL, template: "{itUrlCell}" }
+          - header: Title
+            template: "{itTitleCell}"
+          - header: Author
+            template: "{itAuthCell}"
+          - header: Published
+            template: "{itPubCell}"
+          - header: URL
+            template: "{itUrlCell}"
         recordFields:
           source: npr-pbs
           title: "{itTitleOrLink}"
@@ -258,7 +520,6 @@ dslV2:
     pagination:
       totalFromCollection: true
       cursorMode: offset
-
 routes:
   - match:
       hosts:
@@ -270,7 +531,6 @@ routes:
       kind: text
       accept: application/rss+xml
       auth_mode: pub
-
   - match:
       hosts:
         - www.pbs.org
@@ -282,10 +542,713 @@ routes:
       kind: text
       accept: application/rss+xml
       auth_mode: pub
-
 htmlRoutes:
   - id: npr-pbs
     match:
       exactSegments: false
-    uses: legacy/npr_pbs_html
-    justification: "Combines NewsArticle JSON-LD metadata with Go Readability full-transcript body extraction."
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        collections:
+          validArts:
+            arrayPath: arts
+            filter:
+              any:
+                - field: headline
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
+                - field: name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: truthy
+        vars:
+          hasLt:
+            regexExtract:
+              source: raw
+              pattern: (<)
+          hasGt:
+            regexExtract:
+              source: raw
+              pattern: (>)
+          hasBrackets:
+            template: "1"
+            whenVars:
+              - hasLt
+              - hasGt
+          jsonStart:
+            regexExtract:
+              source: probe
+              pattern: ^[ \t\r\n]*([{\[])
+          notJsonStart:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: jsonStart
+                  op: truthy
+                  not: true
+                else: ""
+          shTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 256
+          shH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 256
+          shTitleH1Ok:
+            template: |-
+              ok
+              {shTitle}
+              {shH1}
+            steps:
+              - op: rejectNegativeTitle
+          hasLdOrSsd:
+            regexExtract:
+              source: probe
+              pattern: (?i)(application/ld\+json|serialized-server-data)
+          bodyTxt:
+            cssText:
+              - body
+            steps:
+              - op: trim
+          body20:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 20
+                then: "1"
+                else: ""
+          body12:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 12
+                then: "1"
+                else: ""
+          body400:
+            coalesceVars:
+              - bodyTxt
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 400
+                then: "1"
+                else: ""
+          hasSpaMark:
+            regexExtract:
+              source: probe
+              pattern: (?i)(id="root"|id="app"|id="__next"|enable javascript)
+          noSpaMark:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: hasSpaMark
+                  op: truthy
+                  not: true
+                else: ""
+          spaBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - noSpaMark
+              - body20
+          isGenDocTitle:
+            coalesceVars:
+              - shTitle
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled|sign\s+in|log\s*in)\s*[:.!]?\s*$
+                then: "1"
+                else: ""
+          notGenDocTitle:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isGenDocTitle
+                  op: truthy
+                  not: true
+                else: ""
+          genBodyOk:
+            coalesceVars:
+              - hasLdOrSsd
+              - notGenDocTitle
+              - body12
+          isErrPath:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^https?://[^/?#]+(/[^?#]*)
+                group: 1
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^/(?:error|404|not-found)$
+                then: "1"
+                else: ""
+          notErrPath:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: isErrPath
+                  op: truthy
+                  not: true
+                else: ""
+          errPathOk:
+            coalesceVars:
+              - notErrPath
+              - body400
+          mvShellOk:
+            template: "1"
+            whenVars:
+              - hasBrackets
+              - notJsonStart
+              - shTitleH1Ok
+              - spaBodyOk
+              - genBodyOk
+              - errPathOk
+          hasLd:
+            lenOf: validArts
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          ldH:
+            paths:
+              - validArts.0.headline
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          ldN:
+            paths:
+              - validArts.0.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          ldTitle:
+            coalesceVars:
+              - ldH
+              - ldN
+          dH1:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 320
+          dOgT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: plainField
+                maxChars: 320
+          dDocT:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 320
+          dSlug:
+            template: "{requestUrl}"
+            steps:
+              - op: urlSlugTitle
+          title:
+            coalesceVars:
+              - ldTitle
+              - dH1
+              - dOgT
+              - dDocT
+              - dSlug
+          titleOk:
+            coalesceVars:
+              - title
+            steps:
+              - op: rejectNegativeTitle
+          ldAuthStr:
+            paths:
+              - validArts.0.author
+            pathTypes:
+              - string
+            steps:
+              - op: plainField
+                maxChars: 160
+          ldAuthObj:
+            paths:
+              - validArts.0.author.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+          ldAuthArr:
+            paths:
+              - validArts.0.author
+            pathTypes:
+              - array
+            limit: 5
+            join: ", "
+            each:
+              coalesceVars:
+                - aN
+                - aS
+            eachVars:
+              aN:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              aS:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 160
+          ldAuthor:
+            coalesceVars:
+              - ldAuthStr
+              - ldAuthObj
+              - ldAuthArr
+          metaAuthor:
+            metaKeys:
+              - author
+            steps:
+              - op: plainField
+                maxChars: 160
+          author:
+            coalesceVars:
+              - ldAuthor
+              - metaAuthor
+          ldPub1:
+            paths:
+              - validArts.0.datePublished
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ldPub2:
+            paths:
+              - validArts.0.dateModified
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+          ldPubRaw:
+            coalesceVars:
+              - ldPub1
+              - ldPub2
+          ldPub:
+            coalesceVars:
+              - ldPubRaw
+            steps:
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 2006-01-02T15:04:05Z07:00
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: isoDateKeepTime
+                  onInvalid: empty
+          metaPubRaw:
+            metaKeys:
+              - article:published_time
+            steps:
+              - op: plainField
+                maxChars: 64
+          metaPub:
+            coalesceVars:
+              - metaPubRaw
+            steps:
+              - op: formatDate
+                date:
+                  inputLayouts:
+                    - 2006-01-02
+                    - 2006-01-02T15:04:05Z07:00
+                    - Mon, 02 Jan 2006 15:04:05 MST
+                    - Mon, 02 Jan 2006 15:04:05 -0700
+                    - 02 Jan 06 15:04 MST
+                    - 02 Jan 06 15:04 -0700
+                  output: isoDateKeepTime
+                  onInvalid: empty
+          pubDate:
+            coalesceVars:
+              - ldPub
+              - metaPub
+          ldDesc:
+            paths:
+              - validArts.0.description
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 600
+            markdownFormatted: true
+          ogDesc:
+            metaKeys:
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          mDesc:
+            metaKeys:
+              - description
+            steps:
+              - op: plainField
+                maxChars: 500
+            markdownFormatted: true
+          desc:
+            coalesceVars:
+              - ldDesc
+              - ogDesc
+              - mDesc
+            markdownFormatted: true
+          ldBody:
+            paths:
+              - validArts.0.articleBody
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 12000
+            markdownFormatted: true
+          ldBody200:
+            coalesceVars:
+              - ldBody
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 200
+            markdownFormatted: true
+          sp120_0:
+            coalesceVars:
+              - sp0
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 120
+          sp120_1:
+            coalesceVars:
+              - sp1
+            steps:
+              - op: when
+                when:
+                  op: lenGte
+                  num: 120
+          ct0NotT:
+            coalesceVars:
+              - ct0
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          ct0Clean:
+            template: "{ct0}"
+            whenVars:
+              - ct0NotT
+          ct1NotT:
+            coalesceVars:
+              - ct1
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          ct1Clean:
+            template: "{ct1}"
+            whenVars:
+              - ct1NotT
+          selPick:
+            coalesceVars:
+              - sp120_0
+              - sp120_1
+              - sp0
+              - sp1
+              - ct0Clean
+              - ct1Clean
+              - ct0
+              - ct1
+          paraFallback:
+            paths:
+              - pNodes
+            pathTypes:
+              - array
+            join: |+
+              
+
+            each:
+              paths:
+                - t
+              steps:
+                - op: plainField
+                  maxChars: 1500
+            steps:
+              - op: when
+                when:
+                  var: selPick
+                  op: truthy
+                  not: true
+              - op: when
+                when:
+                  var: ldBody
+                  op: truthy
+                  not: true
+              - op: truncate
+                maxChars: 12000
+                ellipsis: ""
+          selText:
+            coalesceVars:
+              - selPick
+              - paraFallback
+            markdownFormatted: true
+          selNotTitle:
+            coalesceVars:
+              - selText
+            steps:
+              - op: trimPrefix
+                prefix: "# "
+              - op: trim
+              - op: when
+                when:
+                  op: equals
+                  valueVar: title
+                  ignoreCase: true
+                  not: true
+          selClean:
+            template: "{selText}"
+            whenVars:
+              - selNotTitle
+            markdownFormatted: true
+          body:
+            coalesceVars:
+              - ldBody200
+              - selClean
+              - ldBody
+              - selText
+              - desc
+            markdownFormatted: true
+          ldOrBody:
+            coalesceVars:
+              - hasLd
+              - body
+          one:
+            literal: "1"
+        guard:
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - just a moment...
+            - we're unable to allow access
+            - sign in to your wistia account
+            - geo.captcha-delivery.com
+            - datadome
+            - px-captcha
+            - <title>access restricted</title>
+            - <h1>access restricted</h1>
+          requireVars:
+            - mvShellOk
+            - title
+            - titleOk
+            - ldOrBody
+        source:
+          html:
+            jsonLd:
+              arts:
+                types:
+                  - article
+                  - blogposting
+                  - reportage
+                maxNodes: 50
+            selectAll:
+              pNodes:
+                css: p
+                maxItems: 40
+                fields:
+                  t:
+                    cssText:
+                      - :scope
+          kind: html
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          authorVar: author
+          publishedTimeVar: pubDate
+          bullets:
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Published
+              template: "{pubDate}"
+              whenVar: pubDate
+          sections:
+            - textVar: body
+              whenVar: body
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: npr-pbs
+            title: "{title}"
+            url: "{requestUrl}"
+      variants:
+        - when:
+            urlContains: text.npr.org
+          extract:
+            vars:
+              sp0:
+                cssText:
+                  - .story-text
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+              sp1:
+                cssText:
+                  - .paragraphs-container
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+              ct0:
+                cssText:
+                  - main
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+              ct1:
+                cssText:
+                  - body
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+            emit: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            vars:
+              sp0:
+                cssText:
+                  - .storytext
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+              sp1:
+                cssText:
+                  - .body-text
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+              ct0:
+                cssText:
+                  - article
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+              ct1:
+                cssText:
+                  - main
+                steps:
+                  - op: when
+                    when:
+                      var: ldBody200
+                      op: truthy
+                      not: true
+                  - op: plainField
+                    maxChars: 12000
+            emit: {}

@@ -1,0 +1,36 @@
+{
+  "adapterId": "fmcsa-safer",
+  "mode": "html",
+  "inputUrl": "https://safer.fmcsa.dot.gov/CompanySnapshot.aspx",
+  "mockPayload": "<!doctype html><html><head><title>SAFER Web - Company Snapshot ACME FREIGHT LINES LLC</title></head><body><table class=\"nav\"><tr><td>SAFER Layout Header</td></tr></table><table class=\"querytable\"><tr><td>&nbsp;</td><th>Entity Type:</th><td>CARRIER</td><th>USDOT Status:</th><td>ACTIVE</td></tr><tr><th>USDOT Number:</th><td>44110</td><th>Operating Authority Status:</th><td>AUTHORIZED FOR Property</td></tr><tr><th>Legal Name:</th><td>ACME FREIGHT LINES LLC</td><th>DBA Name:</th><td>ACME EXPRESS</td></tr><tr><th>Physical Address:</th><td>1200 COMMERCE PKWY DALLAS, TX 75201</td><th>Phone:</th><td>(214) 555-0199</td></tr><tr><th>Power Units:</th><td>48</td><th>Drivers:</th><td>52</td></tr><tr><th>Out of Service Date:</th><td>03/15/2025</td><th>MCS-150 Form Date:</th><td>01/10/2026</td></tr></table></body></html>",
+  "expectTitleIncludes": "ACME FREIGHT LINES LLC (USDOT 44110)",
+  "expectMarkdownIncludes": [
+    "44110",
+    "AUTHORIZED FOR Property",
+    "214) 555-0199"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-records-matching",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Company Snapshot</title></head><body><p>No records matching USDOT Number = 999999999</p></body></html>"
+    }
+  ]
+}

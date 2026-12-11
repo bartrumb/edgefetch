@@ -3,7 +3,7 @@
 id: dol-enforcement
 name: U.S. Department of Labor Enforcement & Data
 category: public-records
-description: "Extracts Wage and Hour Division (WHD) and OSHA enforcement records from apiprod.dol.gov v4 APIs (DOL_API_KEY) with HTML fallback for dol.gov and enforcedata/data.dol.gov while rejecting empty data.dol.gov shells."
+description: Extracts Wage and Hour Division (WHD) and OSHA enforcement records from apiprod.dol.gov v4 APIs (DOL_API_KEY) with HTML fallback for dol.gov and enforcedata/data.dol.gov while rejecting empty data.dol.gov shells.
 domains:
   - apiprod.dol.gov
   - enforcedata.dol.gov
@@ -12,10 +12,9 @@ domains:
   - dol.gov
 auth_mode: key
 exampleUrls:
-  - "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2"
-  - "https://apiprod.dol.gov/v4/get/OSHA/inspection/json?limit=2"
-  - "https://www.dol.gov/agencies/whd/data"
-
+  - https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2
+  - https://apiprod.dol.gov/v4/get/OSHA/inspection/json?limit=2
+  - https://www.dol.gov/agencies/whd/data
 routes:
   - match:
       hosts:
@@ -27,162 +26,764 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    # Was legacy/dol_enforcement_json (DSL v2 batch 33).
     dslV2:
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           rejectWhen:
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - field: success
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: code
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
             - any:
-                - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array ] }
-                - { field: Errors.Err, op: truthy, fieldTypes: [ string ] }
-                - { field: Errors.Err, op: lenGte, num: 0, fieldTypes: [ array, object, number, bool ] }
+                - field: Errors
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: Errors
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                - field: Errors.Err
+                  op: truthy
+                  fieldTypes:
+                    - string
+                - field: Errors.Err
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - array
+                    - object
+                    - number
+                    - bool
             - any:
-                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - field: error
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: error
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errors
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errors
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessages
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errorMessages
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: error_message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessage
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errorMessage
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorCode
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errorCode
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error-code
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error-code
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_description
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: error_description
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
             - any:
-                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - field: developer-message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: developer-message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: fault
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: fault
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: exception
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: exception
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
             - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
+                - field: error_code
+                  op: gte
+                  num: 400
+                - field: statusCode
+                  op: gte
+                  num: 400
+                - field: status_code
+                  op: gte
+                  num: 400
+                - field: HTTP_status_code
+                  op: gte
+                  num: 400
+                - field: status-code
+                  op: gte
+                  num: 400
+                - field: status
+                  op: gte
+                  num: 400
+                - field: code
+                  op: gte
+                  num: 400
             - any:
-                - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-                - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
-                - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+                - field: status
+                  op: matches
+                  value: (?i)(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+                - field: code
+                  op: matches
+                  value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
             - all:
-                - { field: ".", op: lenLte, num: 3 }
+                - field: .
+                  op: lenLte
+                  num: 3
                 - any:
-                    - { field: message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                    - { field: message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
-                    - { field: detail, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                    - { field: detail, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
-                    - { field: Message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS][sS] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS][oO][uU][rR][cC][eE]', fieldTypes: [ string, number, bool ] }
-                    - { field: Message, op: matches, value: '[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS][sS][iI\x{130}][nN][gG]', fieldTypes: [ string, number, bool ] }
+                    - field: message
+                      op: matches
+                      value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: detail
+                      op: matches
+                      value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
+                    - field: Message
+                      op: matches
+                      value: (?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+                      fieldTypes:
+                        - string
+                        - number
+                        - bool
         vars:
           tCount:
-            paths: [ count ]
-            pathTypes: [ number, string ]
+            paths:
+              - count
+            pathTypes:
+              - number
+              - string
             steps:
-              - { op: replaceLiteral, from: ",", to: "" }
-              - { op: trim }
-              - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
-              - { op: when, when: { op: gt, num: 0 } }
-              - { op: toInt, mode: truncate }
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: toInt
+                mode: truncate
           tTotal:
-            paths: [ total ]
-            pathTypes: [ number, string ]
+            paths:
+              - total
+            pathTypes:
+              - number
+              - string
             steps:
-              - { op: replaceLiteral, from: ",", to: "" }
-              - { op: trim }
-              - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
-              - { op: when, when: { op: gt, num: 0 } }
-              - { op: toInt, mode: truncate }
-          apiTotal: { coalesceVars: [ tCount, tTotal ] }
+              - op: replaceLiteral
+                from: ","
+                to: ""
+              - op: trim
+              - op: when
+                when:
+                  op: matches
+                  value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+              - op: when
+                when:
+                  op: gt
+                  num: 0
+              - op: toInt
+                mode: truncate
+          apiTotal:
+            coalesceVars:
+              - tCount
+              - tTotal
           latestDate:
-            paths: [ rawItems ]
-            pathTypes: [ array ]
+            paths:
+              - rawItems
+            pathTypes:
+              - array
             eachVars:
-              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
-              d1: { paths: [ findings_end_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              d2: { paths: [ findings_start_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              d3: { paths: [ close_case_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              d4: { paths: [ open_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              d5: { paths: [ load_dt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              dFirst: { coalesceVars: [ d1, d2, d3, d4, d5 ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-\d{2}-\d{2})' } ] }
-            each: { coalesceVars: [ dFirst ] }
-            steps: [ { op: max, type: str } ]
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              d1:
+                paths:
+                  - findings_end_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              d2:
+                paths:
+                  - findings_start_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              d3:
+                paths:
+                  - close_case_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              d4:
+                paths:
+                  - open_date
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              d5:
+                paths:
+                  - load_dt
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              dFirst:
+                coalesceVars:
+                  - d1
+                  - d2
+                  - d3
+                  - d4
+                  - d5
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+            each:
+              coalesceVars:
+                - dFirst
+            steps:
+              - op: max
+                type: str
           validOnes:
-            paths: [ rawItems ]
-            pathTypes: [ array ]
+            paths:
+              - rawItems
+            pathTypes:
+              - array
             join: ","
             eachVars:
-              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
-              c1: { paths: [ case_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              c2: { paths: [ activity_nr ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              c3: { paths: [ inspection_nr ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              c4: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              caseId: { coalesceVars: [ c1, c2, c3, c4 ], steps: [ { op: plainField, maxChars: 48 } ] }
-              e1: { paths: [ trade_nm ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e2: { paths: [ legal_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e3: { paths: [ estab_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e4: { paths: [ establishment_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e5: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              entity: { coalesceVars: [ e1, e2, e3, e4, e5 ], steps: [ { op: plainField, maxChars: 140 } ] }
-              rowOk: { coalesceVars: [ caseId, entity ] }
-            each: { template: "1", whenVars: [ rowOk ] }
-          validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              c1:
+                paths:
+                  - case_id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              c2:
+                paths:
+                  - activity_nr
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              c3:
+                paths:
+                  - inspection_nr
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              c4:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              caseId:
+                coalesceVars:
+                  - c1
+                  - c2
+                  - c3
+                  - c4
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              e1:
+                paths:
+                  - trade_nm
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e2:
+                paths:
+                  - legal_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e3:
+                paths:
+                  - estab_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e4:
+                paths:
+                  - establishment_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e5:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              entity:
+                coalesceVars:
+                  - e1
+                  - e2
+                  - e3
+                  - e4
+                  - e5
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              rowOk:
+                coalesceVars:
+                  - caseId
+                  - entity
+            each:
+              template: "1"
+              whenVars:
+                - rowOk
+          validOnesJson:
+            template: "[{validOnes}]"
+            whenVars:
+              - validOnes
           validCount:
-            coalesceVars: [ validOnesJson ]
-            steps: [ { op: parseJson }, { op: count } ]
+            coalesceVars:
+              - validOnesJson
+            steps:
+              - op: parseJson
+              - op: count
             default: "0"
           isSingleRow:
-            coalesceVars: [ validCount ]
-            steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ]
+            coalesceVars:
+              - validCount
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "1"
+                then: "1"
+                else: ""
           finalTotal:
-            template: "{apiTotal}\n{validCount}"
-            steps: [ { op: split, sep: "\n" }, { op: max, type: num }, { op: toInt, mode: truncate } ]
+            template: |-
+              {apiTotal}
+              {validCount}
+            steps:
+              - op: split
+                sep: |+
+                  
+              - op: max
+                type: num
+              - op: toInt
+                mode: truncate
           singleEntity:
-            paths: [ rawItems ]
-            pathTypes: [ array ]
+            paths:
+              - rawItems
+            pathTypes:
+              - array
             join: ""
             eachVars:
-              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: isSingleRow, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
-              c1: { paths: [ case_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              c2: { paths: [ activity_nr ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              c3: { paths: [ inspection_nr ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              c4: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              caseId: { coalesceVars: [ c1, c2, c3, c4 ], steps: [ { op: plainField, maxChars: 48 } ] }
-              e1: { paths: [ trade_nm ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e2: { paths: [ legal_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e3: { paths: [ estab_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e4: { paths: [ establishment_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              e5: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
-              entity: { coalesceVars: [ e1, e2, e3, e4, e5 ], steps: [ { op: plainField, maxChars: 140 } ] }
-              rowOk: { coalesceVars: [ caseId, entity ] }
-            each: { template: "{entity}", whenVars: [ rowOk ] }
+              isObj:
+                lenOf: .
+                pathTypes:
+                  - object
+                steps:
+                  - op: when
+                    when:
+                      var: isSingleRow
+                      op: exists
+                  - op: when
+                    when:
+                      op: gte
+                      num: 0
+              c1:
+                paths:
+                  - case_id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              c2:
+                paths:
+                  - activity_nr
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              c3:
+                paths:
+                  - inspection_nr
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              c4:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              caseId:
+                coalesceVars:
+                  - c1
+                  - c2
+                  - c3
+                  - c4
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              e1:
+                paths:
+                  - trade_nm
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e2:
+                paths:
+                  - legal_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e3:
+                paths:
+                  - estab_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e4:
+                paths:
+                  - establishment_name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              e5:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: when
+                    when:
+                      var: isObj
+                      op: exists
+                  - op: trim
+              entity:
+                coalesceVars:
+                  - e1
+                  - e2
+                  - e3
+                  - e4
+                  - e5
+                steps:
+                  - op: plainField
+                    maxChars: 140
+              rowOk:
+                coalesceVars:
+                  - caseId
+                  - entity
+            each:
+              template: "{entity}"
+              whenVars:
+                - rowOk
           isOsha:
             template: "{requestUrl}"
-            steps: [ { op: when, when: { op: contains, value: "/osha/", ignoreCase: true }, then: "1", else: "" } ]
+            steps:
+              - op: when
+                when:
+                  op: contains
+                  value: /osha/
+                  ignoreCase: true
+                then: "1"
+                else: ""
           baseTitle:
-            literal: "DOL WHD Enforcement Records"
-            steps: [ { op: when, when: { var: isOsha, op: exists }, then: "DOL OSHA Inspection Records", else: "DOL WHD Enforcement Records" } ]
-          titleWithEnt: { template: "{baseTitle}: {singleEntity}", whenVars: [ isSingleRow, singleEntity ] }
-          title: { coalesceVars: [ titleWithEnt, baseTitle ] }
-          titleMd: { coalesceVars: [ title ], markdownFormatted: true }
+            literal: DOL WHD Enforcement Records
+            steps:
+              - op: when
+                when:
+                  var: isOsha
+                  op: exists
+                then: DOL OSHA Inspection Records
+                else: DOL WHD Enforcement Records
+          titleWithEnt:
+            template: "{baseTitle}: {singleEntity}"
+            whenVars:
+              - isSingleRow
+              - singleEntity
+          title:
+            coalesceVars:
+              - titleWithEnt
+              - baseTitle
+          titleMd:
+            coalesceVars:
+              - title
+            markdownFormatted: true
         emit:
           titleTemplate: "{titleMd}"
-          descriptionTemplate: "U.S. Department of Labor enforcement records ({_returned} shown)."
+          descriptionTemplate: U.S. Department of Labor enforcement records ({_returned} shown).
           publishedTimeVar: latestDate
           bullets:
             - label: Source
-              template: "U.S. Department of Labor Open Data API (`apiprod.dol.gov`)"
+              template: U.S. Department of Labor Open Data API (`apiprod.dol.gov`)
             - label: Latest Record Date
               template: "{latestDate}"
               whenVar: latestDate
@@ -194,96 +795,434 @@ routes:
               failIfEmptyRows: true
               tableSeparator: compact
               itemVars:
-                c1: { paths: [ case_id ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                c2: { paths: [ activity_nr ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                c3: { paths: [ inspection_nr ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                c4: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                caseId: { coalesceVars: [ c1, c2, c3, c4 ], steps: [ { op: plainField, maxChars: 48 } ] }
-                e1: { paths: [ trade_nm ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                e2: { paths: [ legal_name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                e3: { paths: [ estab_name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                e4: { paths: [ establishment_name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                e5: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                entity: { coalesceVars: [ e1, e2, e3, e4, e5 ], steps: [ { op: plainField, maxChars: 140 } ] }
-                rowOk: { coalesceVars: [ caseId, entity ] }
-                ct1: { paths: [ city_nm ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                ct2: { paths: [ site_city ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                ct3: { paths: [ city ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                city: { coalesceVars: [ ct1, ct2, ct3 ], steps: [ { op: plainField, maxChars: 64 } ] }
-                st1: { paths: [ st_cd ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                st2: { paths: [ site_state ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                st3: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                state: { coalesceVars: [ st1, st2, st3 ], steps: [ { op: plainField, maxChars: 16 } ] }
+                c1:
+                  paths:
+                    - case_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                c2:
+                  paths:
+                    - activity_nr
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                c3:
+                  paths:
+                    - inspection_nr
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                c4:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                caseId:
+                  coalesceVars:
+                    - c1
+                    - c2
+                    - c3
+                    - c4
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                e1:
+                  paths:
+                    - trade_nm
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                e2:
+                  paths:
+                    - legal_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                e3:
+                  paths:
+                    - estab_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                e4:
+                  paths:
+                    - establishment_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                e5:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                entity:
+                  coalesceVars:
+                    - e1
+                    - e2
+                    - e3
+                    - e4
+                    - e5
+                  steps:
+                    - op: plainField
+                      maxChars: 140
+                rowOk:
+                  coalesceVars:
+                    - caseId
+                    - entity
+                ct1:
+                  paths:
+                    - city_nm
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                ct2:
+                  paths:
+                    - site_city
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                ct3:
+                  paths:
+                    - city
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                city:
+                  coalesceVars:
+                    - ct1
+                    - ct2
+                    - ct3
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                st1:
+                  paths:
+                    - st_cd
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                st2:
+                  paths:
+                    - site_state
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                st3:
+                  paths:
+                    - state
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                state:
+                  coalesceVars:
+                    - st1
+                    - st2
+                    - st3
+                  steps:
+                    - op: plainField
+                      maxChars: 16
                 location:
                   template: "{city}, {state}"
-                  whenAnyVars: [ city, state ]
-                  steps: [ { op: regex, mode: replace, pattern: '^[, ]+|[, ]+$', to: "" } ]
-                nc1: { paths: [ naics_code_description ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                nc2: { paths: [ naics_cd ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                nc3: { paths: [ naics_code ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                industry: { coalesceVars: [ nc1, nc2, nc3 ], steps: [ { op: plainField, maxChars: 120 } ] }
-                d1: { paths: [ findings_end_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                d2: { paths: [ findings_start_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                d3: { paths: [ close_case_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                d4: { paths: [ open_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                d5: { paths: [ load_dt ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
-                date: { coalesceVars: [ d1, d2, d3, d4, d5 ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-\d{2}-\d{2})' } ] }
+                  whenAnyVars:
+                    - city
+                    - state
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^[, ]+|[, ]+$
+                      to: ""
+                nc1:
+                  paths:
+                    - naics_code_description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                nc2:
+                  paths:
+                    - naics_cd
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                nc3:
+                  paths:
+                    - naics_code
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                industry:
+                  coalesceVars:
+                    - nc1
+                    - nc2
+                    - nc3
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                d1:
+                  paths:
+                    - findings_end_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                d2:
+                  paths:
+                    - findings_start_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                d3:
+                  paths:
+                    - close_case_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                d4:
+                  paths:
+                    - open_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                d5:
+                  paths:
+                    - load_dt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                date:
+                  coalesceVars:
+                    - d1
+                    - d2
+                    - d3
+                    - d4
+                    - d5
+                  steps:
+                    - op: regex
+                      mode: capture
+                      group: 1
+                      pattern: ^(\d{4}-\d{2}-\d{2})
                 bwRaw:
-                  paths: [ bw_atp_amt ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - bw_atp_amt
+                  pathTypes:
+                    - number
+                    - string
                   steps:
-                    - { op: replaceLiteral, from: ",", to: "" }
-                    - { op: trim }
-                    - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
                 cmpRaw:
-                  paths: [ cmp_assd_cnt ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - cmp_assd_cnt
+                  pathTypes:
+                    - number
+                    - string
                   steps:
-                    - { op: replaceLiteral, from: ",", to: "" }
-                    - { op: trim }
-                    - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
                 penRaw:
-                  paths: [ total_current_penalty ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - total_current_penalty
+                  pathTypes:
+                    - number
+                    - string
                   steps:
-                    - { op: replaceLiteral, from: ",", to: "" }
-                    - { op: trim }
-                    - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
                 flsaRaw:
-                  paths: [ flsa_violtn_cnt ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - flsa_violtn_cnt
+                  pathTypes:
+                    - number
+                    - string
                   steps:
-                    - { op: replaceLiteral, from: ",", to: "" }
-                    - { op: trim }
-                    - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
-                    - { op: toInt, mode: truncate }
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+                    - op: toInt
+                      mode: truncate
                 instRaw:
-                  paths: [ nr_instances ]
-                  pathTypes: [ number, string ]
+                  paths:
+                    - nr_instances
+                  pathTypes:
+                    - number
+                    - string
                   steps:
-                    - { op: replaceLiteral, from: ",", to: "" }
-                    - { op: trim }
-                    - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
-                    - { op: toInt, mode: truncate }
-                bwFmt: { coalesceVars: [ bwRaw ], steps: [ { op: math, fn: round, decimals: 2 } ] }
-                penFmt: { coalesceVars: [ penRaw ], steps: [ { op: math, fn: round, decimals: 2 } ] }
-                cmpFmt: { coalesceVars: [ cmpRaw ], steps: [ { op: math, fn: round, decimals: 2 } ] }
-                amtBw: { template: "${bwFmt} back wages", whenVars: [ bwFmt ] }
-                amtPen: { template: "${penFmt} penalty", whenVars: [ penFmt ] }
-                amtCmp: { template: "${cmpFmt} CMP", whenVars: [ cmpFmt ] }
-                amtCell: { coalesceVars: [ amtBw, amtPen, amtCmp ], default: "-", markdownFormatted: true }
-                caseCell: { coalesceVars: [ caseId ], default: "-", markdownFormatted: true }
-                entCell: { coalesceVars: [ entity ], default: "-", markdownFormatted: true }
-                locCell: { coalesceVars: [ location ], default: "-", markdownFormatted: true }
-                dateCell: { coalesceVars: [ date ], default: "-", markdownFormatted: true }
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: trim
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$
+                    - op: toInt
+                      mode: truncate
+                bwFmt:
+                  coalesceVars:
+                    - bwRaw
+                  steps:
+                    - op: math
+                      fn: round
+                      decimals: 2
+                penFmt:
+                  coalesceVars:
+                    - penRaw
+                  steps:
+                    - op: math
+                      fn: round
+                      decimals: 2
+                cmpFmt:
+                  coalesceVars:
+                    - cmpRaw
+                  steps:
+                    - op: math
+                      fn: round
+                      decimals: 2
+                amtBw:
+                  template: ${bwFmt} back wages
+                  whenVars:
+                    - bwFmt
+                amtPen:
+                  template: ${penFmt} penalty
+                  whenVars:
+                    - penFmt
+                amtCmp:
+                  template: ${cmpFmt} CMP
+                  whenVars:
+                    - cmpFmt
+                amtCell:
+                  coalesceVars:
+                    - amtBw
+                    - amtPen
+                    - amtCmp
+                  default: "-"
+                  markdownFormatted: true
+                caseCell:
+                  coalesceVars:
+                    - caseId
+                  default: "-"
+                  markdownFormatted: true
+                entCell:
+                  coalesceVars:
+                    - entity
+                  default: "-"
+                  markdownFormatted: true
+                locCell:
+                  coalesceVars:
+                    - location
+                  default: "-"
+                  markdownFormatted: true
+                dateCell:
+                  coalesceVars:
+                    - date
+                  default: "-"
+                  markdownFormatted: true
               columns:
-                - { header: "Case / Activity", template: "`{caseCell}`" }
-                - { header: Entity, template: "{entCell}" }
-                - { header: Location, template: "{locCell}" }
-                - { header: Date, template: "{dateCell}" }
-                - { header: "Penalty / Back Wages", template: "{amtCell}" }
+                - header: Case / Activity
+                  template: "`{caseCell}`"
+                - header: Entity
+                  template: "{entCell}"
+                - header: Location
+                  template: "{locCell}"
+                - header: Date
+                  template: "{dateCell}"
+                - header: Penalty / Back Wages
+                  template: "{amtCell}"
               recordFields:
-                source: "dol-enforcement"
+                source: dol-enforcement
                 caseId: "{caseId}"
                 entity: "{entity}"
                 location: "{location}"
@@ -295,36 +1234,61 @@ routes:
                 flsaViolations: "{flsaRaw}"
                 instances: "{instRaw}"
               recordTypes:
-                backWagesUsd: { type: number, omitEmpty: true }
-                civilPenaltyUsd: { type: number, omitEmpty: true }
-                currentPenaltyUsd: { type: number, omitEmpty: true }
-                flsaViolations: { type: int, omitEmpty: true }
-                instances: { type: int, omitEmpty: true }
+                backWagesUsd:
+                  type: number
+                  omitEmpty: true
+                civilPenaltyUsd:
+                  type: number
+                  omitEmpty: true
+                currentPenaltyUsd:
+                  type: number
+                  omitEmpty: true
+                flsaViolations:
+                  type: int
+                  omitEmpty: true
+                instances:
+                  type: int
+                  omitEmpty: true
           pagination:
             totalVar: finalTotal
             omitFalseTruncated: true
       variants:
-        - when: { checkRootArray: true }
+        - when:
+            checkRootArray: true
           extract:
-            source: { kind: json, json: { wrapRootArrayAs: rawItems } }
-            guard: { rejectWhen: [] }
+            source:
+              kind: json
+              json:
+                wrapRootArrayAs: rawItems
+            guard:
+              rejectWhen: []
             vars:
-              apiTotal: { literal: "" }
-        - when: { isArray: data }
+              apiTotal:
+                literal: ""
+        - when:
+            isArray: data
           extract:
             collections:
-              rawItems: { arrayPath: data }
-        - when: { isArray: results }
+              rawItems:
+                arrayPath: data
+        - when:
+            isArray: results
           extract:
             collections:
-              rawItems: { arrayPath: results }
+              rawItems:
+                arrayPath: results
       fallback:
         guard:
           requireWhen:
-            - { field: ".", op: lenGte, num: 1, fieldTypes: [ object ] }
+            - field: .
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
         collections:
-          rawItems: { arrayPath: ".", asArray: true }
-
+          rawItems:
+            arrayPath: .
+            asArray: true
 htmlRoutes:
   - id: dol-enforcement
     match:

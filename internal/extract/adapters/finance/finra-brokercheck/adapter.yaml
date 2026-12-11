@@ -3,204 +3,518 @@
 id: finra-brokercheck
 name: FINRA BrokerCheck
 category: finance
-description: "Extracts FINRA BrokerCheck individual broker and firm registration, employment, exam, and disclosure records via same-eTLD+1 api.brokercheck.finra.org."
+description: Extracts FINRA BrokerCheck individual broker and firm registration, employment, exam, and disclosure records via same-eTLD+1 api.brokercheck.finra.org.
 domains:
   - brokercheck.finra.org
   - api.brokercheck.finra.org
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://brokercheck.finra.org/individual/summary/810315"
-  - "https://brokercheck.finra.org/firm/summary/79"
-  - "https://api.brokercheck.finra.org/search/firm/79"
-
-# DSL v2 batch 36: shared top-level dslV2 across all 3 BrokerCheck twin routes using parseJsonFields on
-# hits.hits[0]._source.content (adapter is 100% pure-data).
+  - https://brokercheck.finra.org/individual/summary/810315
+  - https://brokercheck.finra.org/firm/summary/79
+  - https://api.brokercheck.finra.org/search/firm/79
 dsl: 2
 dslV2:
   defaults:
+    vars:
+      validTotal:
+        paths:
+          - hits.total
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: regex
+            mode: capture
+            pattern: "[-+]?\\d+(?:\\.\\d+)?"
+            group: 0
+          - op: toInt
+            mode: truncate
+          - op: when
+            when:
+              op: equals
+              value: "0"
+              not: true
+            else: ""
+      bcScope:
+        paths:
+          - _content.basicInformation.bcScope
+        pathTypes:
+          - string
+          - number
+          - bool
+        trim: true
+      iaScope:
+        paths:
+          - _content.basicInformation.iaScope
+        pathTypes:
+          - string
+          - number
+          - bool
+        trim: true
     guard:
       rejectWhen:
-        - { field: error, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-      requireWhen:
-        - { field: hits.hits, op: lenGte, num: 1, fieldTypes: [ array ] }
-        - { field: "hits.hits[0]._source", op: lenGte, num: 1, fieldTypes: [ object ] }
+        - field: error
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
   variants:
-    # 1. Single-entity summary (`hits.hits[0]._source.content` JSON string): firm detail primary, individual broker fallback.
     - when:
         condition:
           all:
-            - { field: "hits.hits[0]._source.content", op: matches, value: '\S', fieldTypes: [ string ] }
+            - field: hits.hits[0]._source.content
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
       extract:
-        source:
-          kind: json
-          json:
-            parseJsonFields:
-              - { path: "hits.hits[0]._source.content", intoField: _content }
+        defaults:
+          vars:
+            crdParam:
+              template: "{crd}"
+              steps:
+                - op: trim
+          source:
+            json:
+              parseJsonFields:
+                - path: hits.hits[0]._source.content
+                  intoField: _content
+            kind: json
+          emit:
+            keepEmptyRecordFields: true
+            recordFields:
+              bcScope: "{bcScope}"
+              iaScope: "{iaScope}"
+              url: "{requestUrl}"
         guard:
-          rejectWhen:
-            - { field: error, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
           requireWhen:
-            - { field: hits.hits, op: lenGte, num: 1, fieldTypes: [ array ] }
-            - { field: "hits.hits[0]._source", op: lenGte, num: 1, fieldTypes: [ object ] }
-            - { field: _content.basicInformation.firmName, op: lenGte, num: 1, fieldTypes: [ string, number, bool ] }
-          requireVars: [ firmName, validTotal ]
+            - field: hits.hits
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: hits.hits[0]._source
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
+            - field: _content.basicInformation.firmName
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - string
+                - number
+                - bool
+          requireVars:
+            - firmName
+            - validTotal
         vars:
-          validTotal:
-            paths: [ hits.total ]
-            pathTypes: [ number, string ]
-            steps:
-              - { op: regex, mode: capture, pattern: '[-+]?\d+(?:\.\d+)?', group: 0 }
-              - { op: toInt, mode: truncate }
-              - { op: when, when: { op: equals, value: "0", not: true }, else: "" }
-          firmName: { paths: [ _content.basicInformation.firmName ], pathTypes: [ string, number, bool ], trim: true }
-          firmIdParsed: { paths: [ _content.basicInformation.firmId ], pathTypes: [ string, number, bool ], trim: true }
-          crdParam: { template: "{crd}", steps: [ { op: trim } ] }
-          firmId: { coalesceVars: [ firmIdParsed, crdParam ] }
-          status: { paths: [ _content.basicInformation.firmStatus ], pathTypes: [ string, number, bool ], trim: true }
-          bcScope: { paths: [ _content.basicInformation.bcScope ], pathTypes: [ string, number, bool ], trim: true }
-          iaScope: { paths: [ _content.basicInformation.iaScope ], pathTypes: [ string, number, bool ], trim: true }
-          bdSEC: { paths: [ _content.basicInformation.bdSECNumber ], pathTypes: [ string, number, bool ], trim: true }
-          iaSEC: { paths: [ _content.basicInformation.iaSECNumber ], pathTypes: [ string, number, bool ], trim: true }
-          district: { paths: [ _content.basicInformation.districtName ], pathTypes: [ string, number, bool ], trim: true }
-          formedState: { paths: [ _content.basicInformation.formedState ], pathTypes: [ string, number, bool ], trim: true }
-          disclosuresCount: { lenOf: _content.disclosures, pathTypes: [ array ] }
+          firmName:
+            paths:
+              - _content.basicInformation.firmName
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          firmIdParsed:
+            paths:
+              - _content.basicInformation.firmId
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          firmId:
+            coalesceVars:
+              - firmIdParsed
+              - crdParam
+          status:
+            paths:
+              - _content.basicInformation.firmStatus
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          bdSEC:
+            paths:
+              - _content.basicInformation.bdSECNumber
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          iaSEC:
+            paths:
+              - _content.basicInformation.iaSECNumber
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          district:
+            paths:
+              - _content.basicInformation.districtName
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          formedState:
+            paths:
+              - _content.basicInformation.formedState
+            pathTypes:
+              - string
+              - number
+              - bool
+            trim: true
+          disclosuresCount:
+            lenOf: _content.disclosures
+            pathTypes:
+              - array
         emit:
           titleTemplate: "{firmName}"
           bullets:
-            - { label: Firm CRD, template: "{firmId}", whenVar: firmId }
-            - { label: Status, template: "{status}", whenVar: status }
-            - { label: BrokerCheck Scope, template: "{bcScope}", whenVar: bcScope }
-            - { label: IA Scope, template: "{iaScope}", whenVar: iaScope }
-            - { label: BD SEC Number, template: "{bdSEC}", whenVar: bdSEC }
-            - { label: IA SEC Number, template: "{iaSEC}", whenVar: iaSEC }
-            - { label: District, template: "{district}", whenVar: district }
-            - { label: Formed State, template: "{formedState}", whenVar: formedState }
-            - { label: Disclosures, template: "{disclosuresCount}", whenVar: disclosuresCount }
-          keepEmptyRecordFields: true
+            - label: Firm CRD
+              template: "{firmId}"
+              whenVar: firmId
+            - label: Status
+              template: "{status}"
+              whenVar: status
+            - label: BrokerCheck Scope
+              template: "{bcScope}"
+              whenVar: bcScope
+            - label: IA Scope
+              template: "{iaScope}"
+              whenVar: iaScope
+            - label: BD SEC Number
+              template: "{bdSEC}"
+              whenVar: bdSEC
+            - label: IA SEC Number
+              template: "{iaSEC}"
+              whenVar: iaSEC
+            - label: District
+              template: "{district}"
+              whenVar: district
+            - label: Formed State
+              template: "{formedState}"
+              whenVar: formedState
+            - label: Disclosures
+              template: "{disclosuresCount}"
+              whenVar: disclosuresCount
           recordFields:
             type: firm
             firmName: "{firmName}"
             crd: "{firmId}"
-            bcScope: "{bcScope}"
-            iaScope: "{iaScope}"
             status: "{status}"
-            url: "{requestUrl}"
         fallback:
-          source:
-            kind: json
-            json:
-              parseJsonFields:
-                - { path: "hits.hits[0]._source.content", intoField: _content }
           guard:
-            rejectWhen:
-              - { field: error, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
             requireWhen:
-              - { field: hits.hits, op: lenGte, num: 1, fieldTypes: [ array ] }
-              - { field: "hits.hits[0]._source", op: lenGte, num: 1, fieldTypes: [ object ] }
-              - { field: _content.basicInformation, op: lenGte, num: 0, fieldTypes: [ object ] }
-            requireVars: [ fullName, validTotal ]
+              - field: hits.hits
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - array
+              - field: hits.hits[0]._source
+                op: lenGte
+                num: 1
+                fieldTypes:
+                  - object
+              - field: _content.basicInformation
+                op: lenGte
+                num: 0
+                fieldTypes:
+                  - object
+            requireVars:
+              - fullName
+              - validTotal
           collections:
             sortedStates:
               arrayPath: _content.registeredStates
               filter:
                 all:
-                  - { field: state, op: lenGte, num: 1, fieldTypes: [ string, number, bool ] }
+                  - field: state
+                    op: lenGte
+                    num: 1
+                    fieldTypes:
+                      - string
+                      - number
+                      - bool
               sort:
-                - { field: state, dir: asc, type: str }
+                - field: state
+                  dir: asc
+                  type: str
           vars:
-            validTotal:
-              paths: [ hits.total ]
-              pathTypes: [ number, string ]
-              steps:
-                - { op: regex, mode: capture, pattern: '[-+]?\d+(?:\.\d+)?', group: 0 }
-                - { op: toInt, mode: truncate }
-                - { op: when, when: { op: equals, value: "0", not: true }, else: "" }
-            first: { paths: [ _content.basicInformation.firstName ], pathTypes: [ string, number, bool ], trim: true }
-            mid: { paths: [ _content.basicInformation.middleName ], pathTypes: [ string, number, bool ], trim: true }
-            last: { paths: [ _content.basicInformation.lastName ], pathTypes: [ string, number, bool ], trim: true }
+            first:
+              paths:
+                - _content.basicInformation.firstName
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
+            mid:
+              paths:
+                - _content.basicInformation.middleName
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
+            last:
+              paths:
+                - _content.basicInformation.lastName
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
             fullName:
               steps:
-                - { op: joinNonEmpty, values: [ "{first}", "{mid}", "{last}" ], sep: " " }
-                - { op: regex, mode: replace, pattern: '\s+', to: " " }
-                - { op: trim }
-            indIdParsed: { paths: [ _content.basicInformation.individualId ], pathTypes: [ string, number, bool ], trim: true }
-            crdParam: { template: "{crd}", steps: [ { op: trim } ] }
-            indId: { coalesceVars: [ indIdParsed, crdParam ] }
-            bcScope: { paths: [ _content.basicInformation.bcScope ], pathTypes: [ string, number, bool ], trim: true }
-            iaScope: { paths: [ _content.basicInformation.iaScope ], pathTypes: [ string, number, bool ], trim: true }
-            daysInd: { paths: [ _content.basicInformation.daysInIndustry ], pathTypes: [ string, number, bool ], trim: true }
-            disclFlag: { paths: [ _content.disclosureFlag ], pathTypes: [ string, number, bool ], trim: true }
-            examsCount: { paths: [ _content.examsCount ], pathTypes: [ string, number, bool ], trim: true }
+                - op: joinNonEmpty
+                  values:
+                    - "{first}"
+                    - "{mid}"
+                    - "{last}"
+                  sep: " "
+                - op: regex
+                  mode: replace
+                  pattern: \s+
+                  to: " "
+                - op: trim
+            indIdParsed:
+              paths:
+                - _content.basicInformation.individualId
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
+            indId:
+              coalesceVars:
+                - indIdParsed
+                - crdParam
+            daysInd:
+              paths:
+                - _content.basicInformation.daysInIndustry
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
+            disclFlag:
+              paths:
+                - _content.disclosureFlag
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
+            examsCount:
+              paths:
+                - _content.examsCount
+              pathTypes:
+                - string
+                - number
+                - bool
+              trim: true
             firmsLines:
-              paths: [ _content.currentEmployments ]
-              pathTypes: [ array ]
-              join: "\n"
-              each: { coalesceVars: [ fnWithId, fn ] }
+              paths:
+                - _content.currentEmployments
+              pathTypes:
+                - array
+              join: |+
+                
+              each:
+                coalesceVars:
+                  - fnWithId
+                  - fn
               eachVars:
-                fn: { paths: [ firmName ], pathTypes: [ string, number, bool ], trim: true }
-                fid: { paths: [ firmId ], pathTypes: [ string, number, bool ], trim: true }
-                fnWithId: { template: "{fn} (CRD {fid})", whenVars: [ fn, fid ] }
-            firmsDisplay: { coalesceVars: [ firmsLines ], steps: [ { op: replaceLiteral, from: "\n", to: "; " } ] }
+                fn:
+                  paths:
+                    - firmName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                fid:
+                  paths:
+                    - firmId
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                fnWithId:
+                  template: "{fn} (CRD {fid})"
+                  whenVars:
+                    - fn
+                    - fid
+            firmsDisplay:
+              coalesceVars:
+                - firmsLines
+              steps:
+                - op: replaceLiteral
+                  from: |+
+                    
+                  to: "; "
             regStates:
-              paths: [ sortedStates ]
-              pathTypes: [ array ]
+              paths:
+                - sortedStates
+              pathTypes:
+                - array
               join: ", "
-              each: { paths: [ state ], pathTypes: [ string, number, bool ], trim: true }
+              each:
+                paths:
+                  - state
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                trim: true
           emit:
             titleTemplate: "{fullName}"
             bullets:
-              - { label: CRD Number, template: "{indId}", whenVar: indId }
-              - { label: BrokerCheck Scope, template: "{bcScope}", whenVar: bcScope }
-              - { label: IA Scope, template: "{iaScope}", whenVar: iaScope }
-              - { label: Current Registrations, template: "{firmsDisplay}", whenVar: firmsDisplay }
-              - { label: Days in Industry, template: "{daysInd}", whenVar: daysInd }
-              - { label: Disclosure Flag, template: "{disclFlag}", whenVar: disclFlag }
-              - { label: Exams Passed, template: "{examsCount}", whenVar: examsCount }
-              - { label: Registered States, template: "{regStates}", whenVar: regStates }
-            keepEmptyRecordFields: true
+              - label: CRD Number
+                template: "{indId}"
+                whenVar: indId
+              - label: BrokerCheck Scope
+                template: "{bcScope}"
+                whenVar: bcScope
+              - label: IA Scope
+                template: "{iaScope}"
+                whenVar: iaScope
+              - label: Current Registrations
+                template: "{firmsDisplay}"
+                whenVar: firmsDisplay
+              - label: Days in Industry
+                template: "{daysInd}"
+                whenVar: daysInd
+              - label: Disclosure Flag
+                template: "{disclFlag}"
+                whenVar: disclFlag
+              - label: Exams Passed
+                template: "{examsCount}"
+                whenVar: examsCount
+              - label: Registered States
+                template: "{regStates}"
+                whenVar: regStates
             recordFields:
               type: individual
               name: "{fullName}"
               crd: "{indId}"
-              bcScope: "{bcScope}"
-              iaScope: "{iaScope}"
-              url: "{requestUrl}"
               currentEmployments: "{firmsLines}"
               disclosureFlag: "{disclFlag}"
             recordTypes:
-              currentEmployments: { type: array, sep: "\n", omitEmpty: true }
-              disclosureFlag: { type: string, omitEmpty: true }
-
-    # 2. Multi-hit search results (`hits.hits[]._source` with `ind_*` or `firm_*`).
-    - when: { nonEmptyArray: hits.hits }
+              currentEmployments:
+                type: array
+                sep: |+
+                  
+                omitEmpty: true
+              disclosureFlag:
+                type: string
+                omitEmpty: true
+    - when:
+        nonEmptyArray: hits.hits
       extract:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
-          requireVars: [ rawTotal ]
+          requireWhen:
+            - field: hits.hits
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+            - field: hits.hits[0]._source
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - object
+          requireVars:
+            - rawTotal
         collections:
           validHits:
             arrayPath: hits.hits
             filter:
               any:
-                - { field: _source.firm_name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: _source.ind_firstname, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: _source.ind_middlename, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: _source.ind_lastname, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-                - { field: _source.ind_source_id, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - field: _source.firm_name
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+                - field: _source.ind_firstname
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+                - field: _source.ind_middlename
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+                - field: _source.ind_lastname
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
+                - field: _source.ind_source_id
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                  op: matches
+                  value: \S
             limit: 25
         vars:
           rawTotal:
-            paths: [ hits.total ]
-            pathTypes: [ number, string ]
+            paths:
+              - hits.total
+            pathTypes:
+              - number
+              - string
             steps:
-              - { op: regex, mode: capture, pattern: '[-+]?\d+(?:\.\d+)?', group: 0 }
-              - { op: toInt, mode: truncate }
-              - { op: when, when: { op: equals, value: "0", not: true }, else: "" }
-          keptCount: { lenOf: validHits, pathTypes: [ array ], default: "0" }
-          finalTotal: { steps: [ { op: math, fn: max, args: [ "{rawTotal}", "{keptCount}" ] } ] }
+              - op: regex
+                mode: capture
+                pattern: "[-+]?\\d+(?:\\.\\d+)?"
+                group: 0
+              - op: toInt
+                mode: truncate
+              - op: when
+                when:
+                  op: equals
+                  value: "0"
+                  not: true
+                else: ""
+          keptCount:
+            lenOf: validHits
+            pathTypes:
+              - array
+            default: "0"
+          finalTotal:
+            steps:
+              - op: math
+                fn: max
+                args:
+                  - "{rawTotal}"
+                  - "{keptCount}"
         emit:
-          titleTemplate: "FINRA BrokerCheck Search Results"
+          titleTemplate: FINRA BrokerCheck Search Results
           sections:
             - arrayPath: validHits
               limit: 25
@@ -209,49 +523,189 @@ dslV2:
               tableSeparator: compact
               requireItemVar: hasNameOrCrd
               itemVars:
-                firmName: { paths: [ _source.firm_name ], pathTypes: [ string, number, bool ], trim: true }
-                firmCrd: { paths: [ _source.firm_source_id ], pathTypes: [ string, number, bool ], trim: true }
-                firmScope1: { paths: [ _source.firm_scope ], pathTypes: [ string, number, bool ], trim: true }
-                firmScope2: { paths: [ _source.firm_ia_scope ], pathTypes: [ string, number, bool ], trim: true }
-                firmScope: { coalesceVars: [ firmScope1, firmScope2 ] }
-                indFirst: { paths: [ _source.ind_firstname ], pathTypes: [ string, number, bool ], trim: true }
-                indMid: { paths: [ _source.ind_middlename ], pathTypes: [ string, number, bool ], trim: true }
-                indLast: { paths: [ _source.ind_lastname ], pathTypes: [ string, number, bool ], trim: true }
+                firmName:
+                  paths:
+                    - _source.firm_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                firmCrd:
+                  paths:
+                    - _source.firm_source_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                firmScope1:
+                  paths:
+                    - _source.firm_scope
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                firmScope2:
+                  paths:
+                    - _source.firm_ia_scope
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                firmScope:
+                  coalesceVars:
+                    - firmScope1
+                    - firmScope2
+                indFirst:
+                  paths:
+                    - _source.ind_firstname
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                indMid:
+                  paths:
+                    - _source.ind_middlename
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                indLast:
+                  paths:
+                    - _source.ind_lastname
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
                 indName:
                   steps:
-                    - { op: joinNonEmpty, values: [ "{indFirst}", "{indMid}", "{indLast}" ], sep: " " }
-                    - { op: regex, mode: replace, pattern: '\s+', to: " " }
-                    - { op: trim }
-                indCrd: { paths: [ _source.ind_source_id ], pathTypes: [ string, number, bool ], trim: true }
-                indScope1: { paths: [ _source.ind_bc_scope ], pathTypes: [ string, number, bool ], trim: true }
-                indScope2: { paths: [ _source.ind_ia_scope ], pathTypes: [ string, number, bool ], trim: true }
-                indScope: { coalesceVars: [ indScope1, indScope2 ] }
-                name: { coalesceVars: [ firmName, indName ] }
-                crdFirmGate: { template: "{firmCrd}", whenVars: [ firmName ] }
+                    - op: joinNonEmpty
+                      values:
+                        - "{indFirst}"
+                        - "{indMid}"
+                        - "{indLast}"
+                      sep: " "
+                    - op: regex
+                      mode: replace
+                      pattern: \s+
+                      to: " "
+                    - op: trim
+                indCrd:
+                  paths:
+                    - _source.ind_source_id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                indScope1:
+                  paths:
+                    - _source.ind_bc_scope
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                indScope2:
+                  paths:
+                    - _source.ind_ia_scope
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  trim: true
+                indScope:
+                  coalesceVars:
+                    - indScope1
+                    - indScope2
+                name:
+                  coalesceVars:
+                    - firmName
+                    - indName
+                crdFirmGate:
+                  template: "{firmCrd}"
+                  whenVars:
+                    - firmName
                 crdIndGate:
-                  coalesceVars: [ indCrd ]
-                  steps: [ { op: when, when: { var: firmName, op: truthy, not: true }, else: "" } ]
-                crd: { coalesceVars: [ crdFirmGate, crdIndGate ] }
-                scopeFirmGate: { template: "{firmScope}", whenVars: [ firmName ] }
+                  coalesceVars:
+                    - indCrd
+                  steps:
+                    - op: when
+                      when:
+                        var: firmName
+                        op: truthy
+                        not: true
+                      else: ""
+                crd:
+                  coalesceVars:
+                    - crdFirmGate
+                    - crdIndGate
+                scopeFirmGate:
+                  template: "{firmScope}"
+                  whenVars:
+                    - firmName
                 scopeIndGate:
-                  coalesceVars: [ indScope ]
-                  steps: [ { op: when, when: { var: firmName, op: truthy, not: true }, else: "" } ]
-                scope: { coalesceVars: [ scopeFirmGate, scopeIndGate ] }
-                hasNameOrCrd: { coalesceVars: [ name, crd ] }
-                nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "|", to: "/" } ] }
-                crdCell: { coalesceVars: [ crd ], steps: [ { op: replaceLiteral, from: "|", to: "/" } ] }
-                scopeCell: { coalesceVars: [ scope ], steps: [ { op: replaceLiteral, from: "|", to: "/" } ] }
+                  coalesceVars:
+                    - indScope
+                  steps:
+                    - op: when
+                      when:
+                        var: firmName
+                        op: truthy
+                        not: true
+                      else: ""
+                scope:
+                  coalesceVars:
+                    - scopeFirmGate
+                    - scopeIndGate
+                hasNameOrCrd:
+                  coalesceVars:
+                    - name
+                    - crd
+                nameCell:
+                  coalesceVars:
+                    - name
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: /
+                crdCell:
+                  coalesceVars:
+                    - crd
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: /
+                scopeCell:
+                  coalesceVars:
+                    - scope
+                  steps:
+                    - op: replaceLiteral
+                      from: "|"
+                      to: /
               columns:
-                - { header: Name, template: "{nameCell}", emptyValue: "" }
-                - { header: CRD, template: "{crdCell}", emptyValue: "" }
-                - { header: Scope, template: "{scopeCell}", emptyValue: "" }
+                - header: Name
+                  template: "{nameCell}"
+                  emptyValue: ""
+                - header: CRD
+                  template: "{crdCell}"
+                  emptyValue: ""
+                - header: Scope
+                  template: "{scopeCell}"
+                  emptyValue: ""
               keepEmptyRecordFields: true
               recordFields:
                 name: "{name}"
                 crd: "{crd}"
                 scope: "{scope}"
-          pagination: { totalVar: finalTotal }
-
+          pagination:
+            totalVar: finalTotal
 routes:
   - match:
       hosts:
@@ -264,7 +718,7 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: "https://api.brokercheck.finra.org/search/individual/{crd}"
+      fetchUrl: https://api.brokercheck.finra.org/search/individual/{crd}
       kind: json
       accept: application/json
       maxBytes: 2097152
@@ -279,7 +733,7 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: "https://api.brokercheck.finra.org/search/firm/{crd}"
+      fetchUrl: https://api.brokercheck.finra.org/search/firm/{crd}
       kind: json
       accept: application/json
       maxBytes: 2097152
@@ -292,7 +746,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-
 htmlRoutes:
   - id: finra-brokercheck
     match:
@@ -302,15 +755,19 @@ htmlRoutes:
     dslV2:
       guard:
         rejectNegativeShell: true
-        requireVars: [ h1, body ]
+        requireVars:
+          - h1
+          - body
       source:
         kind: html
       vars:
         h1:
-          cssText: [ h1 ]
+          cssText:
+            - h1
           trim: true
         body:
-          cssHtmlToMd: [ main ]
+          cssHtmlToMd:
+            - main
           minLen: 40
       emit:
         titleTemplate: "{h1}"

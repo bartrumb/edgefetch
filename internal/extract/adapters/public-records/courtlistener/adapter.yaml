@@ -3,375 +3,1312 @@
 id: courtlistener
 name: CourtListener Federal & State Case Law
 category: public-records
-description: "Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets, and court metadata with HTML fallback."
+description: Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets, and court metadata with HTML fallback.
 domains:
   - courtlistener.com
   - www.courtlistener.com
 auth_mode: key
 exampleUrls:
-  - "https://www.courtlistener.com/api/rest/v4/courts/scotus/"
-  - "https://www.courtlistener.com/api/rest/v4/clusters/108713/"
-  - "https://www.courtlistener.com/opinion/108713/marbury-v-madison/"
-
-# Was legacy/courtlistener_v4_json (DSL v2 batch 21). One spec shared by the three twin routes (P35). The guard mirrors
-# waveCommonIsJSONError with the wave2c law options; first-match variants reproduce the legacy shape cascade (results
-# list, court, cluster/docket, opinion, person). Relative CourtListener URLs resolve against the site root like legacy.
+  - https://www.courtlistener.com/api/rest/v4/courts/scotus/
+  - https://www.courtlistener.com/api/rest/v4/clusters/108713/
+  - https://www.courtlistener.com/opinion/108713/marbury-v-madison/
 dsl: 2
 dslV2:
   defaults:
-    source: {kind: json}
+    vars:
+      pgTot:
+        paths:
+          - count
+        pathTypes:
+          - string
+          - number
+        steps:
+          - op: when
+            when:
+              op: gte
+              num: 0
+            else: ""
+          - op: toInt
+            mode: truncate
+      more:
+        paths:
+          - next
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 300
+      clAbs:
+        paths:
+          - absolute_url
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: \(
+            to: "%28"
+          - op: regex
+            mode: replace
+            pattern: \)
+            to: "%29"
+          - op: regex
+            mode: replace
+            pattern: \[
+            to: "%5B"
+          - op: regex
+            mode: replace
+            pattern: \]
+            to: "%5D"
+          - op: regex
+            mode: replace
+            pattern: ^/([^/]|$)
+            to: https://www.courtlistener.com/$1
+          - op: regex
+            mode: replace
+            pattern: ^([^/:?#]+([/?#].*)?|[?#].*)$
+            to: https://www.courtlistener.com/$1
+          - op: resolveUrl
+      clRes:
+        paths:
+          - resource_uri
+        pathTypes:
+          - string
+        steps:
+          - op: trim
+          - op: regex
+            mode: replace
+            pattern: \(
+            to: "%28"
+          - op: regex
+            mode: replace
+            pattern: \)
+            to: "%29"
+          - op: regex
+            mode: replace
+            pattern: \[
+            to: "%5B"
+          - op: regex
+            mode: replace
+            pattern: \]
+            to: "%5D"
+          - op: resolveUrl
+      id:
+        paths:
+          - id
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 40
+      idB:
+        coalesceVars:
+          - id
+        markdownFormatted: true
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - any:
-        - {field: alert, op: truthy, fieldTypes: [string, bool]}
-        - {field: alert, op: lenGte, num: 1, fieldTypes: [array, object]}
-      - any:
-        - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-        - all:
-          - {field: detail, op: truthy, fieldTypes: [string]}
-          - {op: lenLte, num: 2}
-      - any:
-        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-    vars:
-      pgTot:
-        paths: [count]
-        pathTypes: [string, number]
-        steps:
-        - {op: when, when: {op: gte, num: 0}, else: ''}
-        - {op: toInt, mode: truncate}
-      more: {paths: [next], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 300}]}
-      clAbs:
-        paths: [absolute_url]
-        pathTypes: [string]
-        steps:
-        - {op: trim}
-        - {op: regex, mode: replace, pattern: '\(', to: '%28'}
-        - {op: regex, mode: replace, pattern: '\)', to: '%29'}
-        - {op: regex, mode: replace, pattern: '\[', to: '%5B'}
-        - {op: regex, mode: replace, pattern: '\]', to: '%5D'}
-        - {op: regex, mode: replace, pattern: '^/([^/]|$)', to: 'https://www.courtlistener.com/$1'}
-        - {op: regex, mode: replace, pattern: '^([^/:?#]+([/?#].*)?|[?#].*)$', to: 'https://www.courtlistener.com/$1'}
-        - {op: resolveUrl}
-      clRes:
-        paths: [resource_uri]
-        pathTypes: [string]
-        steps:
-        - {op: trim}
-        - {op: regex, mode: replace, pattern: '\(', to: '%28'}
-        - {op: regex, mode: replace, pattern: '\)', to: '%29'}
-        - {op: regex, mode: replace, pattern: '\[', to: '%5B'}
-        - {op: regex, mode: replace, pattern: '\]', to: '%5D'}
-        - {op: resolveUrl}
+        - any:
+            - field: alert
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: alert
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - any:
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+            - all:
+                - field: detail
+                  op: truthy
+                  fieldTypes:
+                    - string
+                - op: lenLte
+                  num: 2
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
+    emit:
+      titleTemplate: CourtListener Results
+      bullets:
+        - label: Returned
+          template: "{_returned} of {_total}"
+      pagination:
+        defaultTotal: 1
   variants:
-  - when:
-      condition: {field: results, op: lenEq, num: 0, fieldTypes: [array]}
-    extract:
-      vars:
-        tot: {coalesceVars: [pgTot], default: '0'}
-      emit:
-        titleTemplate: CourtListener Results
-        bullets:
-        - {label: Returned, template: '{_returned} of {_total}'}
-        sections:
-        - {arrayPath: results, emptyText: No records found.}
-        pagination: {totalVar: tot, truncatedVar: more, cursorMode: offset}
-  - when:
-      condition: {field: results, op: lenGte, num: 1, fieldTypes: [array]}
-    extract:
-      vars:
-        nR: {lenOf: results}
-        tot: {coalesceVars: [pgTot, nR]}
-      emit:
-        titleTemplate: CourtListener Results
-        bullets:
-        - {label: Returned, template: '{_returned} of {_total}'}
-        sections:
-        - heading: Records
-          arrayPath: results
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: name
-          failIfEmptyRows: true
-          itemVars:
-            id: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
-            n1: {paths: [case_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            n2: {paths: [caseName], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            n3: {paths: [full_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            n4: {paths: [name_full], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-            n5: {paths: [short_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-            name: {coalesceVars: [n1, n2, n3, n4, n5, id]}
-            c1: {paths: [docket_number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-            c2: {paths: [docketNumber], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-            c3: {paths: [court], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
-            c4: {paths: [citation_string], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
-            cod: {coalesceVars: [c1, c2, c3, c4]}
-            d1: {paths: [date_filed], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-            d2: {paths: [dateFiled], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-            d3: {paths: [start_date], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-            date: {coalesceVars: [d1, d2, d3]}
-            u1:
-              paths: [absolute_url]
-              pathTypes: [string]
-              steps:
-              - {op: trim}
-              - {op: regex, mode: replace, pattern: '\(', to: '%28'}
-              - {op: regex, mode: replace, pattern: '\)', to: '%29'}
-              - {op: regex, mode: replace, pattern: '\[', to: '%5B'}
-              - {op: regex, mode: replace, pattern: '\]', to: '%5D'}
-              - {op: regex, mode: replace, pattern: '^/([^/]|$)', to: 'https://www.courtlistener.com/$1'}
-              - {op: regex, mode: replace, pattern: '^([^/:?#]+([/?#].*)?|[?#].*)$', to: 'https://www.courtlistener.com/$1'}
-              - {op: resolveUrl}
-            u2:
-              paths: [url]
-              pathTypes: [string]
-              steps:
-              - {op: trim}
-              - {op: regex, mode: replace, pattern: '\(', to: '%28'}
-              - {op: regex, mode: replace, pattern: '\)', to: '%29'}
-              - {op: regex, mode: replace, pattern: '\[', to: '%5B'}
-              - {op: regex, mode: replace, pattern: '\]', to: '%5D'}
-              - {op: resolveUrl}
-            url: {coalesceVars: [u1, u2]}
-            cName: {coalesceVars: [name], steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cCod: {coalesceVars: [cod], default: '-', steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cDate: {coalesceVars: [date], default: '-', steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cId: {coalesceVars: [id], default: '-', steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-          columns:
-          - {header: Name / Case, template: '{cName}'}
-          - {header: Court / Docket, template: '{cCod}'}
-          - {header: Date, template: '{cDate}'}
-          - {header: ID, template: '{cId}'}
-          collectLinkVars: [url]
+    - when:
+        condition:
+          field: results
+          op: lenEq
+          num: 0
+          fieldTypes:
+            - array
+      extract:
+        vars:
+          tot:
+            coalesceVars:
+              - pgTot
+            default: "0"
+        emit:
+          sections:
+            - arrayPath: results
+              emptyText: No records found.
+          pagination:
+            totalVar: tot
+            truncatedVar: more
+            cursorMode: offset
+        source:
+          kind: json
+    - when:
+        condition:
+          field: results
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        vars:
+          nR:
+            lenOf: results
+          tot:
+            coalesceVars:
+              - pgTot
+              - nR
+        emit:
+          sections:
+            - heading: Records
+              arrayPath: results
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: name
+              failIfEmptyRows: true
+              itemVars:
+                id:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                n1:
+                  paths:
+                    - case_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                n2:
+                  paths:
+                    - caseName
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                n3:
+                  paths:
+                    - full_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                n4:
+                  paths:
+                    - name_full
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                n5:
+                  paths:
+                    - short_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                name:
+                  coalesceVars:
+                    - n1
+                    - n2
+                    - n3
+                    - n4
+                    - n5
+                    - id
+                c1:
+                  paths:
+                    - docket_number
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                c2:
+                  paths:
+                    - docketNumber
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                c3:
+                  paths:
+                    - court
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 100
+                c4:
+                  paths:
+                    - citation_string
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cod:
+                  coalesceVars:
+                    - c1
+                    - c2
+                    - c3
+                    - c4
+                d1:
+                  paths:
+                    - date_filed
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                d2:
+                  paths:
+                    - dateFiled
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                d3:
+                  paths:
+                    - start_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                date:
+                  coalesceVars:
+                    - d1
+                    - d2
+                    - d3
+                u1:
+                  paths:
+                    - absolute_url
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: \(
+                      to: "%28"
+                    - op: regex
+                      mode: replace
+                      pattern: \)
+                      to: "%29"
+                    - op: regex
+                      mode: replace
+                      pattern: \[
+                      to: "%5B"
+                    - op: regex
+                      mode: replace
+                      pattern: \]
+                      to: "%5D"
+                    - op: regex
+                      mode: replace
+                      pattern: ^/([^/]|$)
+                      to: https://www.courtlistener.com/$1
+                    - op: regex
+                      mode: replace
+                      pattern: ^([^/:?#]+([/?#].*)?|[?#].*)$
+                      to: https://www.courtlistener.com/$1
+                    - op: resolveUrl
+                u2:
+                  paths:
+                    - url
+                  pathTypes:
+                    - string
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: \(
+                      to: "%28"
+                    - op: regex
+                      mode: replace
+                      pattern: \)
+                      to: "%29"
+                    - op: regex
+                      mode: replace
+                      pattern: \[
+                      to: "%5B"
+                    - op: regex
+                      mode: replace
+                      pattern: \]
+                      to: "%5D"
+                    - op: resolveUrl
+                url:
+                  coalesceVars:
+                    - u1
+                    - u2
+                cName:
+                  coalesceVars:
+                    - name
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cCod:
+                  coalesceVars:
+                    - cod
+                  default: "-"
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cDate:
+                  coalesceVars:
+                    - date
+                  default: "-"
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cId:
+                  coalesceVars:
+                    - id
+                  default: "-"
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+              columns:
+                - header: Name / Case
+                  template: "{cName}"
+                - header: Court / Docket
+                  template: "{cCod}"
+                - header: Date
+                  template: "{cDate}"
+                - header: ID
+                  template: "{cId}"
+              collectLinkVars:
+                - url
+              recordFields:
+                source: courtlistener
+                title: "{name}"
+                id: "{id}"
+                docketOrCourt: "{cod}"
+                date: "{date}"
+                url: "{url}"
+          pagination:
+            totalVar: tot
+            truncatedVar: more
+            cursorMode: offset
+        source:
+          kind: json
+    - when:
+        condition:
+          all:
+            - field: full_name
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - any:
+                - field: short_name
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - object
+                    - array
+                - field: citation_string
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - object
+                    - array
+                - field: jurisdiction
+                  op: lenGte
+                  num: 0
+                  fieldTypes:
+                    - string
+                    - number
+                    - bool
+                    - object
+                    - array
+      extract:
+        vars:
+          id:
+            paths:
+              - id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          fullName:
+            paths:
+              - full_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 240
+          shortName:
+            paths:
+              - short_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+            markdownFormatted: true
+          cit:
+            paths:
+              - citation_string
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          jur:
+            paths:
+              - jurisdiction
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+            markdownFormatted: true
+          start:
+            paths:
+              - start_date
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+            markdownFormatted: true
+          web:
+            paths:
+              - url
+            pathTypes:
+              - string
+            steps:
+              - op: trim
+              - op: regex
+                mode: replace
+                pattern: \(
+                to: "%28"
+              - op: regex
+                mode: replace
+                pattern: \)
+                to: "%29"
+              - op: regex
+                mode: replace
+                pattern: \[
+                to: "%5B"
+              - op: regex
+                mode: replace
+                pattern: \]
+                to: "%5D"
+              - op: resolveUrl
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{fullName}"
+          bullets:
+            - label: Court ID
+              template: "`{idB}`"
+              whenVar: id
+            - label: Short Name
+              template: "{shortName}"
+              whenVar: shortName
+            - label: Citation
+              template: "`{cit}`"
+              whenVar: cit
+            - label: Jurisdiction
+              template: "{jur}"
+              whenVar: jur
+            - label: Start Date
+              template: "{start}"
+              whenVar: start
+            - label: Court Website
+              template: "{web}"
+              whenVar: web
+          linksVars:
+            - web
           recordFields:
             source: courtlistener
-            title: '{name}'
-            id: '{id}'
-            docketOrCourt: '{cod}'
-            date: '{date}'
-            url: '{url}'
-        pagination: {totalVar: tot, truncatedVar: more, cursorMode: offset}
-  - when:
-      condition:
-        all:
-        - {field: full_name, op: matches, value: '\S', fieldTypes: [string, number, bool]}
-        - any:
-          - {field: short_name, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-          - {field: citation_string, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-          - {field: jurisdiction, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-    extract:
-      vars:
-        id: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-        idB: {coalesceVars: [id], markdownFormatted: true}
-        fullName: {paths: [full_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
-        shortName: {paths: [short_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}], markdownFormatted: true}
-        cit: {paths: [citation_string], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        jur: {paths: [jurisdiction], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}], markdownFormatted: true}
-        start: {paths: [start_date], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}], markdownFormatted: true}
-        web:
-          paths: [url]
-          pathTypes: [string]
-          steps:
-          - {op: trim}
-          - {op: regex, mode: replace, pattern: '\(', to: '%28'}
-          - {op: regex, mode: replace, pattern: '\)', to: '%29'}
-          - {op: regex, mode: replace, pattern: '\[', to: '%5B'}
-          - {op: regex, mode: replace, pattern: '\]', to: '%5D'}
-          - {op: resolveUrl}
-          markdownFormatted: true
-      emit:
-        titleTemplate: '{fullName}'
-        bullets:
-        - {label: Court ID, template: '`{idB}`', whenVar: id}
-        - {label: Short Name, template: '{shortName}', whenVar: shortName}
-        - {label: Citation, template: '`{cit}`', whenVar: cit}
-        - {label: Jurisdiction, template: '{jur}', whenVar: jur}
-        - {label: Start Date, template: '{start}', whenVar: start}
-        - {label: Court Website, template: '{web}', whenVar: web}
-        linksVars: [web]
-        recordFields:
-          source: courtlistener
-          fullName: '{fullName}'
-          id: '{id}'
-          shortName: '{shortName}'
-          citationString: '{cit}'
-          jurisdiction: '{jur}'
-          startDate: '{start}'
-          url: '{web}'
-        pagination: {defaultTotal: 1}
-  - when:
-      condition:
-        any:
-        - {field: case_name, op: matches, value: '\S', fieldTypes: [string, number, bool]}
-        - {field: case_name_full, op: matches, value: '\S', fieldTypes: [string, number, bool]}
-    extract:
-      vars:
-        cn1: {paths: [case_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 320}]}
-        cn2: {paths: [case_name_full], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}]}
-        caseName: {coalesceVars: [cn1, cn2]}
-        id: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 40}]}
-        idB: {coalesceVars: [id], markdownFormatted: true}
-        dn: {paths: [docket_number], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        dnB: {coalesceVars: [dn], markdownFormatted: true}
-        filed: {paths: [date_filed], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}], markdownFormatted: true}
-        judges: {paths: [judges], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 200}], markdownFormatted: true}
-        assigned: {paths: [assigned_to_str], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 200}], markdownFormatted: true}
-        asgR: {coalesceVars: [assigned], steps: [{op: when, when: {var: judges, op: exists, not: true}, else: ''}]}
-        cause: {paths: [cause], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 200}], markdownFormatted: true}
-        nature: {paths: [nature_of_suit], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 200}], markdownFormatted: true}
-        abs: {coalesceVars: [clAbs, clRes]}
-        citB:
-          paths: [citations]
-          pathTypes: [array]
-          each: {coalesceVars: [t, s]}
-          eachVars:
-            vol: {paths: [volume], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 16}]}
-            rep: {paths: [reporter], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-            pg: {paths: [page], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 16}]}
-            t: {template: '{vol} {rep} {pg}', steps: [{op: trim}]}
-            s: {paths: [_value], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
-          limit: 6
-          join: '; '
-          markdownFormatted: true
-        citR:
-          paths: [citations]
-          pathTypes: [array]
-          each: {coalesceVars: [t, s]}
-          eachVars:
-            vol: {paths: [volume], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 16}]}
-            rep: {paths: [reporter], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-            pg: {paths: [page], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 16}]}
-            t: {template: '{vol} {rep} {pg}', steps: [{op: trim}]}
-            s: {paths: [_value], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
-          limit: 6
-          join: "\n"
-        cnt: {paths: [citation_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 1}, else: ''}, {op: toInt, mode: truncate}]}
-        sylH: {paths: [syllabus], pathTypes: [string, number, bool], steps: [{op: trim}, {op: when, when: {op: contains, value: '<'}, else: ''}, {op: htmlToMd}], markdownFormatted: true}
-        sylT: {paths: [syllabus], pathTypes: [string, number, bool], steps: [{op: trim}, {op: when, when: {op: contains, value: '<', not: true}, else: ''}, {op: plainField, maxChars: 8000}]}
-        syl: {coalesceVars: [sylH, sylT], markdownFormatted: true}
-        desc: {coalesceVars: [syl], steps: [{op: plainField, maxChars: 280}]}
-        author: {coalesceVars: [judges, assigned]}
-      emit:
-        titleTemplate: '{caseName}'
-        descriptionVar: desc
-        authorVar: author
-        publishedTimeVar: filed
-        bullets:
-        - {label: ID, template: '`{idB}`', whenVar: id}
-        - {label: Docket Number, template: '`{dnB}`', whenVar: dn}
-        - {label: Date Filed, template: '{filed}', whenVar: filed}
-        - {label: Citations, template: '{citB}', whenVar: citB}
-        - {label: Citation Count, template: '{cnt}', whenVar: cnt}
-        - {label: Judges, template: '{judges}', whenVar: judges}
-        - {label: Assigned To, template: '{assigned}', whenVar: assigned}
-        - {label: Cause, template: '{cause}', whenVar: cause}
-        - {label: Nature of Suit, template: '{nature}', whenVar: nature}
-        - {label: CourtListener URL, template: '[{caseName}]({abs})', whenVar: abs}
-        sections:
-        - {heading: Syllabus, textVar: syl}
-        linksVars: [abs]
-        recordFields:
-          source: courtlistener
-          caseName: '{caseName}'
-          id: '{id}'
-          docketNumber: '{dn}'
-          dateFiled: '{filed}'
-          citations: '{citR}'
-          judges: '{judges}'
-          assignedTo: '{asgR}'
-          url: '{abs}'
-        recordTypes:
-          citations: {type: array, sep: "\n"}
-        pagination: {defaultTotal: 1}
-  - when:
-      condition:
-        any:
-        - {field: html_with_citations, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-        - {field: plain_text, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-        - {field: author_str, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
-    extract:
-      guard:
-        requireVars: [opNeed]
-      collections:
-        opSelf: {arrayPaths: ['.'], asArray: true}
-      vars:
-        id: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 40}]}
-        idB: {coalesceVars: [id], markdownFormatted: true}
-        author: {paths: [author_str], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}], markdownFormatted: true}
-        opType: {paths: [type], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        created: {paths: [date_created], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}], markdownFormatted: true}
-        opHtmlMd: {paths: [html_with_citations], pathTypes: [string, number, bool], steps: [{op: trim}, {op: when, when: {op: contains, value: '<'}, else: ''}, {op: htmlToMd}], markdownFormatted: true, collectLinks: true}
-        opHtmlT: {paths: [html_with_citations], pathTypes: [string, number, bool], steps: [{op: trim}, {op: when, when: {op: contains, value: '<', not: true}, else: ''}, {op: plainField, maxChars: 8000}]}
-        opPlain: {paths: [plain_text], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 24000}]}
-        opBodyMd: {coalesceVars: [opHtmlMd, opHtmlT, opPlain], markdownFormatted: true}
-        opNeed: {coalesceVars: [opBodyMd, author]}
-        t1: {template: 'CourtListener Opinion #{id} ({author})', whenVars: [id, author]}
-        t2: {template: 'CourtListener Opinion #{id}', whenVars: [id]}
-        t3: {template: 'CourtListener Opinion ({author})', whenVars: [author]}
-        title: {coalesceVars: [t1, t2, t3], default: CourtListener Opinion}
-        abs: {coalesceVars: [clAbs]}
-      emit:
-        titleTemplate: '{title}'
-        authorVar: author
-        publishedTimeVar: created
-        bullets:
-        - {label: Opinion ID, template: '`{idB}`', whenVar: id}
-        - {label: Author, template: '{author}', whenVar: author}
-        - {label: Type, template: '{opType}', whenVar: opType}
-        - {label: Date, template: '{created}', whenVar: created}
-        sections:
-        - arrayPath: opSelf
-          requireItemVar: opBodyMd
-          itemVars:
-            opAbsUrl: {coalesceVars: [abs]}
-          itemBlockTemplate: "## Opinion Text\n\n{opBodyMd}"
-          collectLinkVars: [opAbsUrl]
-        linksVars: [abs]
-        recordFields:
-          source: courtlistener
-          title: '{title}'
-          id: '{id}'
-          author: '{author}'
-          type: '{opType}'
-          dateCreated: '{created}'
-          url: '{abs}'
-        pagination: {defaultTotal: 1}
-  - when:
-      condition:
-        any:
-        - {field: name_full, op: matches, value: '\S', fieldTypes: [string, number, bool]}
-        - {field: name_first, op: matches, value: '\S', fieldTypes: [string, number, bool]}
-        - {field: name_last, op: matches, value: '\S', fieldTypes: [string, number, bool]}
-    extract:
-      vars:
-        nf: {paths: [name_full], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 200}]}
-        nFirst: {paths: [name_first], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        nLast: {paths: [name_last], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        fl: {template: '{nFirst} {nLast}', steps: [{op: trim}]}
-        name: {coalesceVars: [nf, fl]}
-        id: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 40}]}
-        idB: {coalesceVars: [id], markdownFormatted: true}
-        dob: {paths: [date_dob], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}], markdownFormatted: true}
-        abs: {coalesceVars: [clAbs, clRes], markdownFormatted: true}
-      emit:
-        titleTemplate: '{name}'
-        bullets:
-        - {label: Person ID, template: '`{idB}`', whenVar: id}
-        - {label: Born, template: '{dob}', whenVar: dob}
-        - {label: Profile, template: '{abs}', whenVar: abs}
-        linksVars: [abs]
-        recordFields:
-          source: courtlistener
-          name: '{name}'
-          id: '{id}'
-          dateOfBirth: '{dob}'
-          url: '{abs}'
-        pagination: {defaultTotal: 1}
+            fullName: "{fullName}"
+            id: "{id}"
+            shortName: "{shortName}"
+            citationString: "{cit}"
+            jurisdiction: "{jur}"
+            startDate: "{start}"
+            url: "{web}"
+        source:
+          kind: json
+    - when:
+        condition:
+          any:
+            - field: case_name
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: case_name_full
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+      extract:
+        vars:
+          cn1:
+            paths:
+              - case_name
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 320
+          cn2:
+            paths:
+              - case_name_full
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 400
+          caseName:
+            coalesceVars:
+              - cn1
+              - cn2
+          dn:
+            paths:
+              - docket_number
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          dnB:
+            coalesceVars:
+              - dn
+            markdownFormatted: true
+          filed:
+            paths:
+              - date_filed
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+            markdownFormatted: true
+          judges:
+            paths:
+              - judges
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+            markdownFormatted: true
+          assigned:
+            paths:
+              - assigned_to_str
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+            markdownFormatted: true
+          asgR:
+            coalesceVars:
+              - assigned
+            steps:
+              - op: when
+                when:
+                  var: judges
+                  op: exists
+                  not: true
+                else: ""
+          cause:
+            paths:
+              - cause
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+            markdownFormatted: true
+          nature:
+            paths:
+              - nature_of_suit
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+            markdownFormatted: true
+          abs:
+            coalesceVars:
+              - clAbs
+              - clRes
+          citB:
+            paths:
+              - citations
+            pathTypes:
+              - array
+            each:
+              coalesceVars:
+                - t
+                - s
+            eachVars:
+              vol:
+                paths:
+                  - volume
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              rep:
+                paths:
+                  - reporter
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              pg:
+                paths:
+                  - page
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              t:
+                template: "{vol} {rep} {pg}"
+                steps:
+                  - op: trim
+              s:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+            limit: 6
+            join: "; "
+            markdownFormatted: true
+          citR:
+            paths:
+              - citations
+            pathTypes:
+              - array
+            each:
+              coalesceVars:
+                - t
+                - s
+            eachVars:
+              vol:
+                paths:
+                  - volume
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              rep:
+                paths:
+                  - reporter
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              pg:
+                paths:
+                  - page
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              t:
+                template: "{vol} {rep} {pg}"
+                steps:
+                  - op: trim
+              s:
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 64
+            limit: 6
+            join: |+
+              
+          cnt:
+            paths:
+              - citation_count
+            pathTypes:
+              - string
+              - number
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 1
+                else: ""
+              - op: toInt
+                mode: truncate
+          sylH:
+            paths:
+              - syllabus
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: contains
+                  value: <
+                else: ""
+              - op: htmlToMd
+            markdownFormatted: true
+          sylT:
+            paths:
+              - syllabus
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: contains
+                  value: <
+                  not: true
+                else: ""
+              - op: plainField
+                maxChars: 8000
+          syl:
+            coalesceVars:
+              - sylH
+              - sylT
+            markdownFormatted: true
+          desc:
+            coalesceVars:
+              - syl
+            steps:
+              - op: plainField
+                maxChars: 280
+          author:
+            coalesceVars:
+              - judges
+              - assigned
+        emit:
+          titleTemplate: "{caseName}"
+          descriptionVar: desc
+          authorVar: author
+          publishedTimeVar: filed
+          bullets:
+            - label: ID
+              template: "`{idB}`"
+              whenVar: id
+            - label: Docket Number
+              template: "`{dnB}`"
+              whenVar: dn
+            - label: Date Filed
+              template: "{filed}"
+              whenVar: filed
+            - label: Citations
+              template: "{citB}"
+              whenVar: citB
+            - label: Citation Count
+              template: "{cnt}"
+              whenVar: cnt
+            - label: Judges
+              template: "{judges}"
+              whenVar: judges
+            - label: Assigned To
+              template: "{assigned}"
+              whenVar: assigned
+            - label: Cause
+              template: "{cause}"
+              whenVar: cause
+            - label: Nature of Suit
+              template: "{nature}"
+              whenVar: nature
+            - label: CourtListener URL
+              template: "[{caseName}]({abs})"
+              whenVar: abs
+          sections:
+            - heading: Syllabus
+              textVar: syl
+          linksVars:
+            - abs
+          recordFields:
+            source: courtlistener
+            caseName: "{caseName}"
+            id: "{id}"
+            docketNumber: "{dn}"
+            dateFiled: "{filed}"
+            citations: "{citR}"
+            judges: "{judges}"
+            assignedTo: "{asgR}"
+            url: "{abs}"
+          recordTypes:
+            citations:
+              type: array
+              sep: |+
+                
+        source:
+          kind: json
+    - when:
+        condition:
+          any:
+            - field: html_with_citations
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - object
+                - array
+            - field: plain_text
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - object
+                - array
+            - field: author_str
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - object
+                - array
+      extract:
+        guard:
+          requireVars:
+            - opNeed
+        collections:
+          opSelf:
+            arrayPaths:
+              - .
+            asArray: true
+        vars:
+          author:
+            paths:
+              - author_str
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 160
+            markdownFormatted: true
+          opType:
+            paths:
+              - type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          created:
+            paths:
+              - date_created
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+            markdownFormatted: true
+          opHtmlMd:
+            paths:
+              - html_with_citations
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: contains
+                  value: <
+                else: ""
+              - op: htmlToMd
+            markdownFormatted: true
+            collectLinks: true
+          opHtmlT:
+            paths:
+              - html_with_citations
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: when
+                when:
+                  op: contains
+                  value: <
+                  not: true
+                else: ""
+              - op: plainField
+                maxChars: 8000
+          opPlain:
+            paths:
+              - plain_text
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 24000
+          opBodyMd:
+            coalesceVars:
+              - opHtmlMd
+              - opHtmlT
+              - opPlain
+            markdownFormatted: true
+          opNeed:
+            coalesceVars:
+              - opBodyMd
+              - author
+          t1:
+            template: "CourtListener Opinion #{id} ({author})"
+            whenVars:
+              - id
+              - author
+          t2:
+            template: "CourtListener Opinion #{id}"
+            whenVars:
+              - id
+          t3:
+            template: CourtListener Opinion ({author})
+            whenVars:
+              - author
+          title:
+            coalesceVars:
+              - t1
+              - t2
+              - t3
+            default: CourtListener Opinion
+          abs:
+            coalesceVars:
+              - clAbs
+        emit:
+          titleTemplate: "{title}"
+          authorVar: author
+          publishedTimeVar: created
+          bullets:
+            - label: Opinion ID
+              template: "`{idB}`"
+              whenVar: id
+            - label: Author
+              template: "{author}"
+              whenVar: author
+            - label: Type
+              template: "{opType}"
+              whenVar: opType
+            - label: Date
+              template: "{created}"
+              whenVar: created
+          sections:
+            - arrayPath: opSelf
+              requireItemVar: opBodyMd
+              itemVars:
+                opAbsUrl:
+                  coalesceVars:
+                    - abs
+              itemBlockTemplate: |-
+                ## Opinion Text
 
+                {opBodyMd}
+              collectLinkVars:
+                - opAbsUrl
+          linksVars:
+            - abs
+          recordFields:
+            source: courtlistener
+            title: "{title}"
+            id: "{id}"
+            author: "{author}"
+            type: "{opType}"
+            dateCreated: "{created}"
+            url: "{abs}"
+        source:
+          kind: json
+    - when:
+        condition:
+          any:
+            - field: name_full
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: name_first
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+            - field: name_last
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+                - number
+                - bool
+      extract:
+        vars:
+          nf:
+            paths:
+              - name_full
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
+          nFirst:
+            paths:
+              - name_first
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          nLast:
+            paths:
+              - name_last
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          fl:
+            template: "{nFirst} {nLast}"
+            steps:
+              - op: trim
+          name:
+            coalesceVars:
+              - nf
+              - fl
+          dob:
+            paths:
+              - date_dob
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+            markdownFormatted: true
+          abs:
+            coalesceVars:
+              - clAbs
+              - clRes
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{name}"
+          bullets:
+            - label: Person ID
+              template: "`{idB}`"
+              whenVar: id
+            - label: Born
+              template: "{dob}"
+              whenVar: dob
+            - label: Profile
+              template: "{abs}"
+              whenVar: abs
+          linksVars:
+            - abs
+          recordFields:
+            source: courtlistener
+            name: "{name}"
+            id: "{id}"
+            dateOfBirth: "{dob}"
+            url: "{abs}"
+        source:
+          kind: json
 routes:
-  # Direct CourtListener REST API v4 endpoints
   - match:
       pathPrefix: /api/rest/v4/
     twin:
@@ -380,8 +1317,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
-  # Web opinion URL -> API v4 cluster twin
   - match:
       exactSegments: false
       pathSegments:
@@ -391,13 +1326,11 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://www.courtlistener.com/api/rest/v4/clusters/{clusterId}/"
+      fetchUrl: https://www.courtlistener.com/api/rest/v4/clusters/{clusterId}/
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
-  # Web docket URL -> API v4 docket twin
   - match:
       exactSegments: false
       pathSegments:
@@ -407,12 +1340,11 @@ routes:
           minLen: 1
           maxLen: 16
     twin:
-      fetchUrl: "https://www.courtlistener.com/api/rest/v4/dockets/{docketId}/"
+      fetchUrl: https://www.courtlistener.com/api/rest/v4/dockets/{docketId}/
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
 htmlRoutes:
   - id: courtlistener
     match:
@@ -422,41 +1354,205 @@ htmlRoutes:
       source:
         kind: html
         html:
-          dlKv: { dl: { css: dl } }
+          dlKv:
+            dl:
+              css: dl
       guard:
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-        requireVars: [ title, docTitleChk, content, urlChk, spaOk ]
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - just a moment...
+          - the request could not be satisfied
+          - generated by cloudfront
+          - aws-waf-captcha
+          - awswaf
+        requireVars:
+          - title
+          - docTitleChk
+          - content
+          - urlChk
+          - spaOk
       collections:
-        facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 12 }
+        facts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+          limit: 12
       vars:
-        hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-        hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<ui-view></ui-view>)" } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 260 } ] }
-        docTitleChk: { template: "ok\n{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-        t1: { cssText: [ "h1.legDetail" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t2: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t3: { cssText: [ ".bill-title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t4: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t5: { template: "{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-        t6: { template: "{requestUrl}", steps: [ { op: urlSlugTitle }, { op: rejectNegativeTitle } ] }
-        title: { coalesceVars: [ t1, t2, t3, t4, t5, t6 ] }
-        desc: { metaKeys: [ "og:description", "description" ], steps: [ { op: plainField, maxChars: 600 } ], markdownFormatted: true }
-        bodyMd: { cssHtmlToMd: [ "#bill-summary", "#opinion-content", ".document-details", "article", "main" ], markdownFormatted: true }
-        descOnly: { template: "{desc}", whenVars: [ desc ], steps: [ { op: when, when: { var: bodyMd, op: equals, value: "" }, else: "" } ], markdownFormatted: true }
-        factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        content: { coalesceVars: [ bodyMd, factCount, desc ] }
-        one: { literal: "1" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|unblock\\.federalregister\\.gov|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<ui-view></ui-view>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: equals
+                value: ""
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        docTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        docTitleChk:
+          template: |-
+            ok
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+        t1:
+          cssText:
+            - h1.legDetail
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t2:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t3:
+          cssText:
+            - .bill-title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t4:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t5:
+          template: "{docTitle}"
+          steps:
+            - op: rejectNegativeTitle
+        t6:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: rejectNegativeTitle
+        title:
+          coalesceVars:
+            - t1
+            - t2
+            - t3
+            - t4
+            - t5
+            - t6
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        bodyMd:
+          cssHtmlToMd:
+            - "#bill-summary"
+            - "#opinion-content"
+            - .document-details
+            - article
+            - main
+          markdownFormatted: true
+        descOnly:
+          template: "{desc}"
+          whenVars:
+            - desc
+          steps:
+            - op: when
+              when:
+                var: bodyMd
+                op: equals
+                value: ""
+              else: ""
+          markdownFormatted: true
+        factCount:
+          paths:
+            - facts
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        content:
+          coalesceVars:
+            - bodyMd
+            - factCount
+            - desc
+        one:
+          literal: "1"
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|unblock\.federalregister\.gov|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         preserveBodyLinksFromVar: bodyMd
         sections:
-          - { arrayPath: facts, itemVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 240 } ], markdownFormatted: true } }, requireItemVar: v, itemTemplate: "**{key}**: {v}" }
-          - { textVar: bodyMd }
-          - { textVar: descOnly }
-        recordFields: { source: courtlistener.com, title: "{title}", url: "{requestUrl}" }
-        pagination: { totalVar: one, returnedVar: one }
+          - arrayPath: facts
+            itemVars:
+              v:
+                paths:
+                  - value
+                steps:
+                  - op: plainField
+                    maxChars: 240
+                markdownFormatted: true
+            requireItemVar: v
+            itemTemplate: "**{key}**: {v}"
+          - textVar: bodyMd
+          - textVar: descOnly
+        recordFields:
+          source: courtlistener.com
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

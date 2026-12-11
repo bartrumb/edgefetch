@@ -1,0 +1,148 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "California's philanthropic funders give bravely",
+      "description": "Nonprofit newsrooms depend on civic philanthropy.",
+      "author": "Guest Columnist",
+      "publishedTime": "2026-11-24T12:00:00",
+      "markdown": "# California's philanthropic funders give bravely\n\n- **Author**: Guest Columnist\n- **Published**: 2026-11-24T12:00:00\n- **URL**: https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/\n\nCommunity foundations across California expanded public-interest journalism grants this year.",
+      "links": [
+        "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/"
+      ],
+      "records": [
+        {
+          "id": "516249",
+          "publishedAt": "2026-11-24T12:00:00",
+          "slug": "californias-philanthropic-funders-give-bravely",
+          "source": "wordpress-vip-newspack",
+          "title": "California's philanthropic funders give bravely",
+          "url": "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-wp-rest",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-protected-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "California grid resilience enters a new era",
+      "description": "Battery storage capacity surpassed 13 gigawatts across the state grid.",
+      "author": "Nadia Lopez",
+      "publishedTime": "2026-11-12T14:30:00Z",
+      "markdown": "# California grid resilience enters a new era\n\n- **Author**: Nadia Lopez\n- **Published**: 2026-11-12T14:30:00Z\n\nCalifornia added record utility-scale battery storage capacity this autumn, helping balance evening solar ramps without emergency conservation alerts across the state grid.",
+      "records": [
+        {
+          "source": "wordpress-vip-newspack",
+          "title": "California grid resilience enters a new era",
+          "url": "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "route-0.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "WordPress VIP / Newspack Posts",
+      "markdown": "# WordPress VIP / Newspack Posts\n\n| Title | Published | URL |\n| --- | --- | --- |\n| The Big Question: What’s the most important virtue to teach kids? | 2026-12-02T17:00:00 | https://missionlocal.org/2026/12/the-big-question-whats-the-most-important-virtue-to-teach-kids/ |\n| Xmas arriving | 2026-12-02T14:00:00 | https://missionlocal.org/2026/12/xmas-arriving/ |",
+      "links": [
+        "https://missionlocal.org/2026/12/the-big-question-whats-the-most-important-virtue-to-teach-kids/",
+        "https://missionlocal.org/2026/12/xmas-arriving/"
+      ],
+      "records": [
+        {
+          "id": "888716",
+          "publishedAt": "2026-12-02T17:00:00",
+          "slug": "the-big-question-whats-the-most-important-virtue-to-teach-kids",
+          "source": "wordpress-vip-newspack",
+          "title": "The Big Question: What’s the most important virtue to teach kids?",
+          "url": "https://missionlocal.org/2026/12/the-big-question-whats-the-most-important-virtue-to-teach-kids/"
+        },
+        {
+          "id": "889609",
+          "publishedAt": "2026-12-02T14:00:00",
+          "slug": "xmas-arriving",
+          "source": "wordpress-vip-newspack",
+          "title": "Xmas arriving",
+          "url": "https://missionlocal.org/2026/12/xmas-arriving/"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "route-2.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Change Your Giving",
+      "description": "Thank you for supporting Mission Local. Your donation keeps independent, non-profit reporting on San Francisco free for everyone to read. Donor portal If you need to make a change to […]",
+      "publishedTime": "2026-11-20T18:08:23",
+      "markdown": "# Change Your Giving\n\n- **Published**: 2026-11-20T18:08:23\n- **URL**: https://missionlocal.org/change-your-giving/\n\nThank you for supporting Mission Local. Your donation keeps independent, non-profit reporting on San Francisco free for everyone to read.\n\n## Donor portal\n\nIf you need to make a change to your giving, you can do it yourself in our secure [donor portal](https://mission-local.donorsupport.co/). Just enter the email address you used when you donated, and we’ll send you a secure link to sign in. You can log into your donor portal by clicking this button:\n\n[Manage My Donation](https://mission-local.donorsupport.co/)\n\nIn the donor portal you can:\n\n- Update your card or payment details\n\n- Change the amount or frequency of a recurring donation\n\n- Pause or cancel a recurring donation\n\n- Download receipts for your records\n\n**Thinking about giving more?** Even a few dollars more a month helps us put another reporter on the street. You can increase your gift any time in the portal.\n\n## Need help?\n\nIf you can’t find your donation, or just want to talk to a person, email Donor Relations Associate Author One at neil@missionlocal.com and we’ll sort it out. We read every message.",
+      "links": [
+        "https://missionlocal.org/change-your-giving/"
+      ],
+      "records": [
+        {
+          "id": "886370",
+          "publishedAt": "2026-11-20T18:08:23",
+          "slug": "change-your-giving",
+          "source": "wordpress-vip-newspack",
+          "title": "Change Your Giving",
+          "url": "https://missionlocal.org/change-your-giving/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

@@ -12,109 +12,149 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1"
-  - "https://www.fdic.gov/resources/resolutions/bank-failures/"
-  - "https://api.fdic.gov/banks/failures?limit=1"
+  - https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1
+  - https://www.fdic.gov/resources/resolutions/bank-failures/
+  - https://api.fdic.gov/banks/failures?limit=1
 dsl: 2
 dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+    emit:
+      bullets:
+        - label: Returned
+          template: "{_returned} of {_total}"
+      pagination:
+        totalPath: meta.total
+        totalFromCollection: true
+        cursorMode: offset
   variants:
     - when:
         hasPath: data.1
         urlContains: failures
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         emit:
-          titleTemplate: "FDIC Failed Bank List"
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total}"
+          titleTemplate: FDIC Failed Bank List
           sections:
             - heading: Institutions
               arrayPath: data
               limit: 25
               failIfEmptyRows: true
               requireItemVar: hasBank
-              collectLinkVars: [ webAddr ]
+              collectLinkVars:
+                - webAddr
               itemVars:
                 cert:
-                  paths: [ data.CERT, CERT ]
+                  paths:
+                    - data.CERT
+                    - CERT
                   sliceMax: 24
                   trim: true
                 name:
-                  paths: [ data.NAME, NAME ]
+                  paths:
+                    - data.NAME
+                    - NAME
                   sliceMax: 240
                   trim: true
                 hasBank:
-                  coalesceVars: [ cert, name ]
+                  coalesceVars:
+                    - cert
+                    - name
                 city:
-                  paths: [ data.CITY, CITY ]
+                  paths:
+                    - data.CITY
+                    - CITY
                   sliceMax: 80
                   trim: true
                 state:
-                  paths: [ data.STALP, STALP ]
+                  paths:
+                    - data.STALP
+                    - STALP
                   sliceMax: 16
                   trim: true
                 cityOrState:
-                  coalesceVars: [ city, state ]
+                  coalesceVars:
+                    - city
+                    - state
                 cityStateBuilt:
                   template: "{city}, {state}"
-                  whenVars: [ city, state ]
+                  whenVars:
+                    - city
+                    - state
                   fallbackVar: cityOrState
                 cityStateRaw:
-                  paths: [ data.CITYST, CITYST ]
+                  paths:
+                    - data.CITYST
+                    - CITYST
                   sliceMax: 100
                   trim: true
                 cityState:
-                  coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                  coalesceVars:
+                    - cityStateRaw
+                    - cityStateBuilt
                 bkClass:
-                  paths: [ data.BKCLASS, BKCLASS ]
+                  paths:
+                    - data.BKCLASS
+                    - BKCLASS
                   sliceMax: 24
                   trim: true
                 failDate:
-                  paths: [ data.FAILDATE, FAILDATE ]
+                  paths:
+                    - data.FAILDATE
+                    - FAILDATE
                   steps:
                     - op: formatDate
                       date:
                         output: isoDateKeepTime
                 repDate:
-                  paths: [ data.REPDTE, REPDTE ]
+                  paths:
+                    - data.REPDTE
+                    - REPDTE
                   steps:
                     - op: formatDate
                       date:
                         output: isoDateKeepTime
                 classOrFail:
-                  coalesceVars: [ bkClass, failDate ]
+                  coalesceVars:
+                    - bkClass
+                    - failDate
                 assetStr:
-                  paths: [ data.ASSET, ASSET ]
+                  paths:
+                    - data.ASSET
+                    - ASSET
                   steps:
                     - op: formatNumber
                       number:
                         decimals: 0
                         thousandsSep: ","
                 depStr:
-                  paths: [ data.DEP, DEP ]
+                  paths:
+                    - data.DEP
+                    - DEP
                   steps:
                     - op: formatNumber
                       number:
                         decimals: 0
                         thousandsSep: ","
                 webHost:
-                  paths: [ data.WEBADDR, WEBADDR ]
+                  paths:
+                    - data.WEBADDR
+                    - WEBADDR
                   sliceMax: 240
                   steps:
                     - op: trim
                     - op: trimPrefix
-                      prefix: "https://"
+                      prefix: https://
                       ignoreCase: true
                     - op: trimPrefix
-                      prefix: "http://"
+                      prefix: http://
                       ignoreCase: true
                 webAddr:
-                  template: "https://{webHost}"
-                  whenVars: [ webHost ]
+                  template: https://{webHost}
+                  whenVars:
+                    - webHost
                   steps:
                     - op: resolveUrl
               columns:
@@ -139,107 +179,131 @@ dslV2:
                 failDate: "{failDate}"
                 reportDate: "{repDate}"
                 website: "{webAddr}"
-          pagination:
-            totalPath: meta.total
-            totalFromCollection: true
-            cursorMode: offset
-
     - when:
         hasPath: data.1
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         emit:
-          titleTemplate: "FDIC BankFind Institutions"
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total}"
+          titleTemplate: FDIC BankFind Institutions
           sections:
             - heading: Institutions
               arrayPath: data
               limit: 25
               failIfEmptyRows: true
               requireItemVar: hasBank
-              collectLinkVars: [ webAddr ]
+              collectLinkVars:
+                - webAddr
               itemVars:
                 cert:
-                  paths: [ data.CERT, CERT ]
+                  paths:
+                    - data.CERT
+                    - CERT
                   sliceMax: 24
                   trim: true
                 name:
-                  paths: [ data.NAME, NAME ]
+                  paths:
+                    - data.NAME
+                    - NAME
                   sliceMax: 240
                   trim: true
                 hasBank:
-                  coalesceVars: [ cert, name ]
+                  coalesceVars:
+                    - cert
+                    - name
                 city:
-                  paths: [ data.CITY, CITY ]
+                  paths:
+                    - data.CITY
+                    - CITY
                   sliceMax: 80
                   trim: true
                 state:
-                  paths: [ data.STALP, STALP ]
+                  paths:
+                    - data.STALP
+                    - STALP
                   sliceMax: 16
                   trim: true
                 cityOrState:
-                  coalesceVars: [ city, state ]
+                  coalesceVars:
+                    - city
+                    - state
                 cityStateBuilt:
                   template: "{city}, {state}"
-                  whenVars: [ city, state ]
+                  whenVars:
+                    - city
+                    - state
                   fallbackVar: cityOrState
                 cityStateRaw:
-                  paths: [ data.CITYST, CITYST ]
+                  paths:
+                    - data.CITYST
+                    - CITYST
                   sliceMax: 100
                   trim: true
                 cityState:
-                  coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                  coalesceVars:
+                    - cityStateRaw
+                    - cityStateBuilt
                 bkClass:
-                  paths: [ data.BKCLASS, BKCLASS ]
+                  paths:
+                    - data.BKCLASS
+                    - BKCLASS
                   sliceMax: 24
                   trim: true
                 failDate:
-                  paths: [ data.FAILDATE, FAILDATE ]
+                  paths:
+                    - data.FAILDATE
+                    - FAILDATE
                   steps:
                     - op: formatDate
                       date:
                         output: isoDateKeepTime
                 repDate:
-                  paths: [ data.REPDTE, REPDTE ]
+                  paths:
+                    - data.REPDTE
+                    - REPDTE
                   steps:
                     - op: formatDate
                       date:
                         output: isoDateKeepTime
                 classOrFail:
-                  coalesceVars: [ bkClass, failDate ]
+                  coalesceVars:
+                    - bkClass
+                    - failDate
                 assetStr:
-                  paths: [ data.ASSET, ASSET ]
+                  paths:
+                    - data.ASSET
+                    - ASSET
                   steps:
                     - op: formatNumber
                       number:
                         decimals: 0
                         thousandsSep: ","
                 depStr:
-                  paths: [ data.DEP, DEP ]
+                  paths:
+                    - data.DEP
+                    - DEP
                   steps:
                     - op: formatNumber
                       number:
                         decimals: 0
                         thousandsSep: ","
                 webHost:
-                  paths: [ data.WEBADDR, WEBADDR ]
+                  paths:
+                    - data.WEBADDR
+                    - WEBADDR
                   sliceMax: 240
                   steps:
                     - op: trim
                     - op: trimPrefix
-                      prefix: "https://"
+                      prefix: https://
                       ignoreCase: true
                     - op: trimPrefix
-                      prefix: "http://"
+                      prefix: http://
                       ignoreCase: true
                 webAddr:
-                  template: "https://{webHost}"
-                  whenVars: [ webHost ]
+                  template: https://{webHost}
+                  whenVars:
+                    - webHost
                   steps:
                     - op: resolveUrl
               columns:
@@ -264,125 +328,156 @@ dslV2:
                 failDate: "{failDate}"
                 reportDate: "{repDate}"
                 website: "{webAddr}"
-          pagination:
-            totalPath: meta.total
-            totalFromCollection: true
-            cursorMode: offset
-
     - when:
         nonEmptyArray: data
       extract:
-        guard:
-          rejectJsonError: true
         source:
           kind: json
         vars:
           n0:
-            paths: [ data.0.data.NAME, data.0.NAME ]
+            paths:
+              - data.0.data.NAME
+              - data.0.NAME
             sliceMax: 240
             trim: true
           c0:
-            paths: [ data.0.data.CERT, data.0.CERT ]
+            paths:
+              - data.0.data.CERT
+              - data.0.CERT
             sliceMax: 24
             trim: true
           titleNameOnly:
             template: "{n0} — FDIC BankFind"
-            whenVars: [ n0 ]
+            whenVars:
+              - n0
           titleSingle:
             template: "{n0} (CERT #{c0}) — FDIC BankFind"
-            whenVars: [ n0, c0 ]
+            whenVars:
+              - n0
+              - c0
             fallbackVar: titleNameOnly
         emit:
           titleTemplate: "{titleSingle}"
           titleWhenVar: titleSingle
-          titleFallbackTemplate: "FDIC BankFind Institutions"
-          bullets:
-            - label: Returned
-              template: "{_returned} of {_total}"
+          titleFallbackTemplate: FDIC BankFind Institutions
           sections:
             - heading: Institutions
               arrayPath: data
               limit: 25
               failIfEmptyRows: true
               requireItemVar: hasBank
-              collectLinkVars: [ webAddr ]
+              collectLinkVars:
+                - webAddr
               itemVars:
                 cert:
-                  paths: [ data.CERT, CERT ]
+                  paths:
+                    - data.CERT
+                    - CERT
                   sliceMax: 24
                   trim: true
                 name:
-                  paths: [ data.NAME, NAME ]
+                  paths:
+                    - data.NAME
+                    - NAME
                   sliceMax: 240
                   trim: true
                 hasBank:
-                  coalesceVars: [ cert, name ]
+                  coalesceVars:
+                    - cert
+                    - name
                 city:
-                  paths: [ data.CITY, CITY ]
+                  paths:
+                    - data.CITY
+                    - CITY
                   sliceMax: 80
                   trim: true
                 state:
-                  paths: [ data.STALP, STALP ]
+                  paths:
+                    - data.STALP
+                    - STALP
                   sliceMax: 16
                   trim: true
                 cityOrState:
-                  coalesceVars: [ city, state ]
+                  coalesceVars:
+                    - city
+                    - state
                 cityStateBuilt:
                   template: "{city}, {state}"
-                  whenVars: [ city, state ]
+                  whenVars:
+                    - city
+                    - state
                   fallbackVar: cityOrState
                 cityStateRaw:
-                  paths: [ data.CITYST, CITYST ]
+                  paths:
+                    - data.CITYST
+                    - CITYST
                   sliceMax: 100
                   trim: true
                 cityState:
-                  coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                  coalesceVars:
+                    - cityStateRaw
+                    - cityStateBuilt
                 bkClass:
-                  paths: [ data.BKCLASS, BKCLASS ]
+                  paths:
+                    - data.BKCLASS
+                    - BKCLASS
                   sliceMax: 24
                   trim: true
                 failDate:
-                  paths: [ data.FAILDATE, FAILDATE ]
+                  paths:
+                    - data.FAILDATE
+                    - FAILDATE
                   steps:
                     - op: formatDate
                       date:
                         output: isoDateKeepTime
                 repDate:
-                  paths: [ data.REPDTE, REPDTE ]
+                  paths:
+                    - data.REPDTE
+                    - REPDTE
                   steps:
                     - op: formatDate
                       date:
                         output: isoDateKeepTime
                 classOrFail:
-                  coalesceVars: [ bkClass, failDate ]
+                  coalesceVars:
+                    - bkClass
+                    - failDate
                 assetStr:
-                  paths: [ data.ASSET, ASSET ]
+                  paths:
+                    - data.ASSET
+                    - ASSET
                   steps:
                     - op: formatNumber
                       number:
                         decimals: 0
                         thousandsSep: ","
                 depStr:
-                  paths: [ data.DEP, DEP ]
+                  paths:
+                    - data.DEP
+                    - DEP
                   steps:
                     - op: formatNumber
                       number:
                         decimals: 0
                         thousandsSep: ","
                 webHost:
-                  paths: [ data.WEBADDR, WEBADDR ]
+                  paths:
+                    - data.WEBADDR
+                    - WEBADDR
                   sliceMax: 240
                   steps:
                     - op: trim
                     - op: trimPrefix
-                      prefix: "https://"
+                      prefix: https://
                       ignoreCase: true
                     - op: trimPrefix
-                      prefix: "http://"
+                      prefix: http://
                       ignoreCase: true
                 webAddr:
-                  template: "https://{webHost}"
-                  whenVars: [ webHost ]
+                  template: https://{webHost}
+                  whenVars:
+                    - webHost
                   steps:
                     - op: resolveUrl
               columns:
@@ -407,38 +502,39 @@ dslV2:
                 failDate: "{failDate}"
                 reportDate: "{repDate}"
                 website: "{webAddr}"
-          pagination:
-            totalPath: meta.total
-            totalFromCollection: true
-            cursorMode: offset
-
     - when:
         hasPath: id
       extract:
         guard:
-          rejectJsonError: true
-          requireFields: [ id, title ]
+          requireFields:
+            - id
+            - title
         source:
           kind: json
         vars:
           id:
-            paths: [ id ]
+            paths:
+              - id
             sliceMax: 120
             trim: true
           title:
-            paths: [ title ]
+            paths:
+              - title
             sliceMax: 256
             trim: true
           summary:
-            paths: [ summary ]
+            paths:
+              - summary
             sliceMax: 1000
             trim: true
           desc:
-            paths: [ summary ]
+            paths:
+              - summary
             sliceMax: 280
             trim: true
           updatedAt:
-            paths: [ updatedAt ]
+            paths:
+              - updatedAt
             steps:
               - op: formatDate
                 date:
@@ -447,7 +543,8 @@ dslV2:
           titleTemplate: "{title}"
           descriptionVar: desc
           publishedTimeVar: updatedAt
-          linksVars: [ requestUrl ]
+          linksVars:
+            - requestUrl
           bullets:
             - label: Record ID
               template: "`{id}`"
@@ -464,7 +561,6 @@ dslV2:
             url: "{requestUrl}"
           pagination:
             defaultTotal: 1
-
 routes:
   - match:
       hosts:
@@ -476,7 +572,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-
   - match:
       hosts:
         - banks.data.fdic.gov
@@ -488,121 +583,160 @@ routes:
           minLen: 2
           maxLen: 64
     twin:
-      fetchUrl: "https://api.fdic.gov/banks/{endpoint}"
+      fetchUrl: https://api.fdic.gov/banks/{endpoint}
       kind: json
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-
   - match:
       hosts:
         - www.fdic.gov
         - fdic.gov
       pathPrefix: /resources/resolutions/bank-failures
     twin:
-      fetchUrl: "https://api.fdic.gov/banks/failures?sort_by=FAILDATE&sort_order=DESC&limit=25"
+      fetchUrl: https://api.fdic.gov/banks/failures?sort_by=FAILDATE&sort_order=DESC&limit=25
       kind: json
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
     dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+        emit:
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          pagination:
+            totalPath: meta.total
+            totalFromCollection: true
+            cursorMode: offset
       variants:
         - when:
             hasPath: data.1
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             emit:
-              titleTemplate: "FDIC Failed Bank List"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
+              titleTemplate: FDIC Failed Bank List
               sections:
                 - heading: Institutions
                   arrayPath: data
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
+                  collectLinkVars:
+                    - webAddr
                   itemVars:
                     cert:
-                      paths: [ data.CERT, CERT ]
+                      paths:
+                        - data.CERT
+                        - CERT
                       sliceMax: 24
                       trim: true
                     name:
-                      paths: [ data.NAME, NAME ]
+                      paths:
+                        - data.NAME
+                        - NAME
                       sliceMax: 240
                       trim: true
                     hasBank:
-                      coalesceVars: [ cert, name ]
+                      coalesceVars:
+                        - cert
+                        - name
                     city:
-                      paths: [ data.CITY, CITY ]
+                      paths:
+                        - data.CITY
+                        - CITY
                       sliceMax: 80
                       trim: true
                     state:
-                      paths: [ data.STALP, STALP ]
+                      paths:
+                        - data.STALP
+                        - STALP
                       sliceMax: 16
                       trim: true
                     cityOrState:
-                      coalesceVars: [ city, state ]
+                      coalesceVars:
+                        - city
+                        - state
                     cityStateBuilt:
                       template: "{city}, {state}"
-                      whenVars: [ city, state ]
+                      whenVars:
+                        - city
+                        - state
                       fallbackVar: cityOrState
                     cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
+                      paths:
+                        - data.CITYST
+                        - CITYST
                       sliceMax: 100
                       trim: true
                     cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                      coalesceVars:
+                        - cityStateRaw
+                        - cityStateBuilt
                     bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
+                      paths:
+                        - data.BKCLASS
+                        - BKCLASS
                       sliceMax: 24
                       trim: true
                     failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
+                      paths:
+                        - data.FAILDATE
+                        - FAILDATE
                       steps:
                         - op: formatDate
                           date:
                             output: isoDateKeepTime
                     repDate:
-                      paths: [ data.REPDTE, REPDTE ]
+                      paths:
+                        - data.REPDTE
+                        - REPDTE
                       steps:
                         - op: formatDate
                           date:
                             output: isoDateKeepTime
                     classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
+                      coalesceVars:
+                        - bkClass
+                        - failDate
                     assetStr:
-                      paths: [ data.ASSET, ASSET ]
+                      paths:
+                        - data.ASSET
+                        - ASSET
                       steps:
                         - op: formatNumber
                           number:
                             decimals: 0
                             thousandsSep: ","
                     depStr:
-                      paths: [ data.DEP, DEP ]
+                      paths:
+                        - data.DEP
+                        - DEP
                       steps:
                         - op: formatNumber
                           number:
                             decimals: 0
                             thousandsSep: ","
                     webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
+                      paths:
+                        - data.WEBADDR
+                        - WEBADDR
                       sliceMax: 240
                       steps:
                         - op: trim
                         - op: trimPrefix
-                          prefix: "https://"
+                          prefix: https://
                           ignoreCase: true
                         - op: trimPrefix
-                          prefix: "http://"
+                          prefix: http://
                           ignoreCase: true
                     webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
+                      template: https://{webHost}
+                      whenVars:
+                        - webHost
                       steps:
                         - op: resolveUrl
                   columns:
@@ -627,125 +761,156 @@ routes:
                     failDate: "{failDate}"
                     reportDate: "{repDate}"
                     website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             nonEmptyArray: data
           extract:
-            guard:
-              rejectJsonError: true
             source:
               kind: json
             vars:
               n0:
-                paths: [ data.0.data.NAME, data.0.NAME ]
+                paths:
+                  - data.0.data.NAME
+                  - data.0.NAME
                 sliceMax: 240
                 trim: true
               c0:
-                paths: [ data.0.data.CERT, data.0.CERT ]
+                paths:
+                  - data.0.data.CERT
+                  - data.0.CERT
                 sliceMax: 24
                 trim: true
               titleNameOnly:
                 template: "{n0} — FDIC BankFind"
-                whenVars: [ n0 ]
+                whenVars:
+                  - n0
               titleSingle:
                 template: "{n0} (CERT #{c0}) — FDIC BankFind"
-                whenVars: [ n0, c0 ]
+                whenVars:
+                  - n0
+                  - c0
                 fallbackVar: titleNameOnly
             emit:
               titleTemplate: "{titleSingle}"
               titleWhenVar: titleSingle
-              titleFallbackTemplate: "FDIC Failed Bank List"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
+              titleFallbackTemplate: FDIC Failed Bank List
               sections:
                 - heading: Institutions
                   arrayPath: data
                   limit: 25
                   failIfEmptyRows: true
                   requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
+                  collectLinkVars:
+                    - webAddr
                   itemVars:
                     cert:
-                      paths: [ data.CERT, CERT ]
+                      paths:
+                        - data.CERT
+                        - CERT
                       sliceMax: 24
                       trim: true
                     name:
-                      paths: [ data.NAME, NAME ]
+                      paths:
+                        - data.NAME
+                        - NAME
                       sliceMax: 240
                       trim: true
                     hasBank:
-                      coalesceVars: [ cert, name ]
+                      coalesceVars:
+                        - cert
+                        - name
                     city:
-                      paths: [ data.CITY, CITY ]
+                      paths:
+                        - data.CITY
+                        - CITY
                       sliceMax: 80
                       trim: true
                     state:
-                      paths: [ data.STALP, STALP ]
+                      paths:
+                        - data.STALP
+                        - STALP
                       sliceMax: 16
                       trim: true
                     cityOrState:
-                      coalesceVars: [ city, state ]
+                      coalesceVars:
+                        - city
+                        - state
                     cityStateBuilt:
                       template: "{city}, {state}"
-                      whenVars: [ city, state ]
+                      whenVars:
+                        - city
+                        - state
                       fallbackVar: cityOrState
                     cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
+                      paths:
+                        - data.CITYST
+                        - CITYST
                       sliceMax: 100
                       trim: true
                     cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                      coalesceVars:
+                        - cityStateRaw
+                        - cityStateBuilt
                     bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
+                      paths:
+                        - data.BKCLASS
+                        - BKCLASS
                       sliceMax: 24
                       trim: true
                     failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
+                      paths:
+                        - data.FAILDATE
+                        - FAILDATE
                       steps:
                         - op: formatDate
                           date:
                             output: isoDateKeepTime
                     repDate:
-                      paths: [ data.REPDTE, REPDTE ]
+                      paths:
+                        - data.REPDTE
+                        - REPDTE
                       steps:
                         - op: formatDate
                           date:
                             output: isoDateKeepTime
                     classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
+                      coalesceVars:
+                        - bkClass
+                        - failDate
                     assetStr:
-                      paths: [ data.ASSET, ASSET ]
+                      paths:
+                        - data.ASSET
+                        - ASSET
                       steps:
                         - op: formatNumber
                           number:
                             decimals: 0
                             thousandsSep: ","
                     depStr:
-                      paths: [ data.DEP, DEP ]
+                      paths:
+                        - data.DEP
+                        - DEP
                       steps:
                         - op: formatNumber
                           number:
                             decimals: 0
                             thousandsSep: ","
                     webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
+                      paths:
+                        - data.WEBADDR
+                        - WEBADDR
                       sliceMax: 240
                       steps:
                         - op: trim
                         - op: trimPrefix
-                          prefix: "https://"
+                          prefix: https://
                           ignoreCase: true
                         - op: trimPrefix
-                          prefix: "http://"
+                          prefix: http://
                           ignoreCase: true
                     webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
+                      template: https://{webHost}
+                      whenVars:
+                        - webHost
                       steps:
                         - op: resolveUrl
                   columns:
@@ -770,38 +935,39 @@ routes:
                     failDate: "{failDate}"
                     reportDate: "{repDate}"
                     website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
         - when:
             hasPath: id
           extract:
             guard:
-              rejectJsonError: true
-              requireFields: [ id, title ]
+              requireFields:
+                - id
+                - title
             source:
               kind: json
             vars:
               id:
-                paths: [ id ]
+                paths:
+                  - id
                 sliceMax: 120
                 trim: true
               title:
-                paths: [ title ]
+                paths:
+                  - title
                 sliceMax: 256
                 trim: true
               summary:
-                paths: [ summary ]
+                paths:
+                  - summary
                 sliceMax: 1000
                 trim: true
               desc:
-                paths: [ summary ]
+                paths:
+                  - summary
                 sliceMax: 280
                 trim: true
               updatedAt:
-                paths: [ updatedAt ]
+                paths:
+                  - updatedAt
                 steps:
                   - op: formatDate
                     date:
@@ -810,7 +976,8 @@ routes:
               titleTemplate: "{title}"
               descriptionVar: desc
               publishedTimeVar: updatedAt
-              linksVars: [ requestUrl ]
+              linksVars:
+                - requestUrl
               bullets:
                 - label: Record ID
                   template: "`{id}`"
@@ -827,7 +994,6 @@ routes:
                 url: "{requestUrl}"
               pagination:
                 defaultTotal: 1
-
 htmlRoutes:
   - id: fdic-bankfind
     match:
@@ -837,47 +1003,135 @@ htmlRoutes:
         - fdic.gov
       exactSegments: false
     mode: dsl_v2
-    # Was legacy/fdic_bankfind_html (the shared money / gov portal fallback): h1 > og:title > <title> (a negative or
-    # error-separator title rejects), up to 20 sorted <dl> facts, og:description > description and up to
-    # 8 paragraphs of 20+ characters; one record and link for the page.
     dslV2:
       defaults:
-        source:
-          kind: html
-          html:
-            dlKv: { dl: { css: dl } }
-            selectAll: { paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
         collections:
-          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, limit: 8 }
-          facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 20 }
+          paraRows:
+            arrayPath: paras
+            filter:
+              all:
+                - field: text
+                  op: lenGte
+                  num: 20
+            limit: 8
+          facts:
+            objectEntries:
+              paths:
+                - dl
+              valueField: value
+            limit: 20
         vars:
-          h1: { cssText: [ "h1" ], sliceMax: 240 }
-          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
-          docTitle: { cssText: [ "title" ], sliceMax: 240 }
-          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
-          # The chosen title and the <title> element (each line) must not read as an error, block or
-          # maintenance page; a matching line blanks the check and guard.requireVars rejects.
+          h1:
+            cssText:
+              - h1
+            sliceMax: 240
+          ogTitle:
+            metaKeys:
+              - og:title
+            sliceMax: 240
+          docTitle:
+            cssText:
+              - title
+            sliceMax: 240
+          title:
+            coalesceVars:
+              - h1
+              - ogTitle
+              - docTitle
           titleChk:
-            template: "{title}\n{docTitle}"
+            template: |-
+              {title}
+              {docTitle}
             steps:
-              - { op: rejectNegativeTitle }
-          desc: { metaKeys: [ "og:description", "description" ], sliceMax: 800 }
-          paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          content: { coalesceVars: [ factCount, paraCount, desc ] }
-          one: { literal: "1" }
+              - op: rejectNegativeTitle
+          desc:
+            metaKeys:
+              - og:description
+              - description
+            sliceMax: 800
+          paraCount:
+            paths:
+              - paraRows
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          factCount:
+            paths:
+              - facts
+            steps:
+              - op: count
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          content:
+            coalesceVars:
+              - factCount
+              - paraCount
+              - desc
+          one:
+            literal: "1"
+        source:
+          html:
+            dlKv:
+              dl:
+                css: dl
+            selectAll:
+              paras:
+                css: main p, article p, section p, p
+                maxItems: 20
+                fields:
+                  text:
+                    cssText:
+                      - :scope
+          kind: html
         emit:
           titleTemplate: "{title}"
           descriptionVar: desc
           sections:
-            - { arrayPath: facts, itemVars: { v: { paths: [ value ], sliceMax: 300 } }, itemTemplate: "**{key}**: {v}" }
-            - { textVar: desc }
-            - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 800 } }, itemBlockTemplate: "{para}" }
-          recordFields: { source: fdic-bankfind, title: "{title}", url: "{requestUrl}" }
-          linkTemplates: [ "{requestUrl}" ]
-          pagination: { totalVar: one, returnedVar: one }
+            - arrayPath: facts
+              itemVars:
+                v:
+                  paths:
+                    - value
+                  sliceMax: 300
+              itemTemplate: "**{key}**: {v}"
+            - textVar: desc
+            - arrayPath: paraRows
+              itemVars:
+                para:
+                  paths:
+                    - text
+                  sliceMax: 800
+              itemBlockTemplate: "{para}"
+          linkTemplates:
+            - "{requestUrl}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+          recordFields:
+            source: fdic-bankfind
+            title: "{title}"
+            url: "{requestUrl}"
       variants:
-        - { when: { urlContains: "/error.aspx" }, extract: { guard: { never: true } } }
-        - when: { probeContains: [ "<" ] }
+        - when:
+            urlContains: /error.aspx
           extract:
-            guard: { rejectNegativeShell: true, rejectWafProbe: true, requireVars: [ title, titleChk, content ] }
+            guard:
+              never: true
+            emit: {}
+        - when:
+            probeContains:
+              - <
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectWafProbe: true
+              requireVars:
+                - title
+                - titleChk
+                - content
+            emit: {}

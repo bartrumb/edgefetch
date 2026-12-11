@@ -1,0 +1,34 @@
+{
+  "adapterId": "wistia",
+  "mode": "html",
+  "inputUrl": "https://wistia.com/learn/production/lighting-fundamentals",
+  "mockPayload": "<!doctype html><html><head><title>Three-Point Studio Lighting Fundamentals — Wistia</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Three-Point Studio Lighting Fundamentals\",\"description\":\"How to position key, fill, and hair lights for crisp interviews.\",\"author\":{\"name\":\"Wistia Studios\"},\"uploadDate\":\"2026-08-20T12:00:00Z\",\"duration\":\"PT6M15S\",\"contentUrl\":\"https://fast.wistia.net/embed/iframe/29b0fbf547\"}</script></head><body><h1>Three-Point Studio Lighting Fundamentals</h1></body></html>",
+  "expectTitleIncludes": "Three-Point Studio Lighting Fundamentals",
+  "expectMarkdownIncludes": [
+    "Wistia Studios",
+    "PT6M15S",
+    "https://fast.wistia.net/embed/iframe/29b0fbf547"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "wistia-login-gate",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>"
+    }
+  ]
+}

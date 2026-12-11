@@ -3,7 +3,7 @@
 id: substack-notes-beehiiv
 name: Substack Notes & Beehiiv v2 API
 category: commerce-social
-description: "Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) and Substack creator profiles/notes on substack.com (preloads-json), avoiding *.beehiiv.com overlap with newsletter-archives."
+description: Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) and Substack creator profiles/notes on substack.com (preloads-json), avoiding *.beehiiv.com overlap with newsletter-archives.
 domains:
   - api.beehiiv.com
   - substack.com
@@ -12,168 +12,641 @@ auth_mode: key
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://substack.com/@hamish"
-  - "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts"
-
-# Was legacy/beehiiv_api_json on the api.beehiiv.com twin route (DSL v2 batch 31 — adapter is now 100% pure-data).
+  - https://substack.com/@hamish
+  - https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    collections:
+      items:
+        arrayPath: data
+        asArray: true
+    vars:
+      totalResults:
+        paths:
+          - total_results
+        pathTypes:
+          - number
+          - string
+        steps:
+          - op: trim
+          - op: when
+            when:
+              op: matches
+              value: ^-?\d+(?:\.\d+)?$
+          - op: toInt
+            mode: truncate
+          - op: when
+            when:
+              op: gte
+              num: 0
     guard:
       requireWhen:
         - any:
-            - { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
-            - { field: data, fieldTypes: [ object ], op: lenGte, num: 1 }
+            - field: data
+              fieldTypes:
+                - array
+              op: lenGte
+              num: 1
+            - field: data
+              fieldTypes:
+                - object
+              op: lenGte
+              num: 1
       rejectWhen:
-        - { field: ".", op: lenLte, num: 0 }
-        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: status, op: equals, value: 'false', fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
-        - { field: errCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-        - { field: meta.status, op: gte, num: 400 }
+        - field: .
+          op: lenLte
+          num: 0
+        - field: success
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: equals
+          value: "false"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+          fieldTypes:
+            - string
+        - field: code
+          op: matches
+          value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+          fieldTypes:
+            - string
+        - field: errCode
+          fieldTypes:
+            - string
+            - number
+            - bool
+          op: matches
+          value: \S
+        - field: meta.status
+          op: gte
+          num: 400
         - any:
-            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - field: errorMessages
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessages
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorMessage
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorMessage
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: errorCode
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: errorCode
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error-code
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error-code
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_description
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: error_description
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: developer-message
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: developer-message
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: fault
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: fault
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
         - any:
-            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
-    collections:
-      items: { arrayPath: data, asArray: true }
-
-  # 1. Single-post Beehiiv layout (`len(recs) == 1`)
+            - field: exception
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: exception
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+            - field: error_code
+              op: gte
+              num: 400
+            - field: statusCode
+              op: gte
+              num: 400
+            - field: status_code
+              op: gte
+              num: 400
+            - field: HTTP_status_code
+              op: gte
+              num: 400
+            - field: status-code
+              op: gte
+              num: 400
+            - field: status
+              op: gte
+              num: 400
+            - field: code
+              op: gte
+              num: 400
   collections:
     validItems:
       arrayPath: items
       filter:
         any:
-          - { field: id, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-          - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
-          - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - field: id
+            fieldTypes:
+              - string
+              - number
+              - bool
+            op: matches
+            value: \S
+          - field: title
+            fieldTypes:
+              - string
+              - number
+              - bool
+            op: matches
+            value: \S
+          - field: name
+            fieldTypes:
+              - string
+              - number
+              - bool
+            op: matches
+            value: \S
   vars:
-    totalResults:
-      paths: [ total_results ]
-      pathTypes: [ number, string ]
-      steps:
-        - { op: trim }
-        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-        - { op: toInt, mode: truncate }
-        - { op: when, when: { op: gte, num: 0 } }
     onesCsv:
-      paths: [ validItems ]
+      paths:
+        - validItems
       limit: 2
       join: ","
       eachVars:
-        id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-        t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-        t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-        ok: { coalesceVars: [ t1, t2, id ] }
+        id:
+          paths:
+            - id
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: stripTags
+            - op: plainField
+              maxChars: 80
+        t1:
+          paths:
+            - title
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: stripTags
+            - op: plainField
+              maxChars: 220
+        t2:
+          paths:
+            - name
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: stripTags
+            - op: plainField
+              maxChars: 220
+        ok:
+          coalesceVars:
+            - t1
+            - t2
+            - id
       each:
         template: "1"
-        whenVars: [ ok ]
-    onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
-    validCnt: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
-    isSingle: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
-    it0T1: { paths: [ items.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-    it0T2: { paths: [ items.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-    it0Id: { paths: [ items.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-    singleDocTitle: { coalesceVars: [ it0T1, it0T2, it0Id ] }
-    it0Sub: { paths: [ items.0.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ] }
-    hasContObj: { lenOf: items.0.content, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
-    hasFreeObj: { lenOf: items.0.content.free, pathTypes: [ object ], steps: [ { op: when, when: { var: hasContObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
-    fw1: { paths: [ items.0.content.free.web ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFreeObj, op: exists } }, { op: trim } ] }
-    fw2: { paths: [ items.0.content.free.email ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFreeObj, op: exists } }, { op: trim } ] }
-    freeBody: { coalesceVars: [ fw1, fw2 ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 3000 } ] }
-    contentBody: { coalesceVars: [ freeBody, it0Sub ] }
-    descBase: { coalesceVars: [ it0Sub, contentBody ] }
-    descShort: { coalesceVars: [ descBase ], steps: [ { op: truncate, maxChars: 260 } ] }
-    recId: { paths: [ validItems.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-    rT1: { paths: [ validItems.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-    rT2: { paths: [ validItems.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-    recTitle: { coalesceVars: [ rT1, rT2, recId ] }
-    recSub: { paths: [ validItems.0.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ] }
-    recStatus: { paths: [ validItems.0.status ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
-    recUrl: { paths: [ validItems.0.web_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+        whenVars:
+          - ok
+    onesJson:
+      template: "[{onesCsv}]"
+      whenVars:
+        - onesCsv
+    validCnt:
+      coalesceVars:
+        - onesJson
+      steps:
+        - op: parseJson
+        - op: count
+      default: "0"
+    isSingle:
+      coalesceVars:
+        - validCnt
+      steps:
+        - op: when
+          when:
+            op: equals
+            value: "1"
+          then: "1"
+          else: ""
+    it0T1:
+      paths:
+        - items.0.title
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 220
+    it0T2:
+      paths:
+        - items.0.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 220
+    it0Id:
+      paths:
+        - items.0.id
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 80
+    singleDocTitle:
+      coalesceVars:
+        - it0T1
+        - it0T2
+        - it0Id
+    it0Sub:
+      paths:
+        - items.0.subtitle
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 400
+    hasContObj:
+      lenOf: items.0.content
+      pathTypes:
+        - object
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
+    hasFreeObj:
+      lenOf: items.0.content.free
+      pathTypes:
+        - object
+      steps:
+        - op: when
+          when:
+            var: hasContObj
+            op: exists
+        - op: when
+          when:
+            op: gt
+            num: 0
+    fw1:
+      paths:
+        - items.0.content.free.web
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasFreeObj
+            op: exists
+        - op: trim
+    fw2:
+      paths:
+        - items.0.content.free.email
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: when
+          when:
+            var: hasFreeObj
+            op: exists
+        - op: trim
+    freeBody:
+      coalesceVars:
+        - fw1
+        - fw2
+      steps:
+        - op: sanitizeUntrusted
+        - op: truncate
+          maxChars: 3000
+    contentBody:
+      coalesceVars:
+        - freeBody
+        - it0Sub
+    descBase:
+      coalesceVars:
+        - it0Sub
+        - contentBody
+    descShort:
+      coalesceVars:
+        - descBase
+      steps:
+        - op: truncate
+          maxChars: 260
+    recId:
+      paths:
+        - validItems.0.id
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 80
+    rT1:
+      paths:
+        - validItems.0.title
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 220
+    rT2:
+      paths:
+        - validItems.0.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 220
+    recTitle:
+      coalesceVars:
+        - rT1
+        - rT2
+        - recId
+    recSub:
+      paths:
+        - validItems.0.subtitle
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 400
+    recStatus:
+      paths:
+        - validItems.0.status
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: stripTags
+        - op: plainField
+          maxChars: 40
+    recUrl:
+      paths:
+        - validItems.0.web_url
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: resolveUrl
+        - op: regex
+          mode: replace
+          pattern: ^(https://[^/?#]+)(\?|#|$)
+          to: $1/$2
+      requireHttps: true
     hasPdInt:
-      paths: [ validItems.0.publish_date ]
-      pathTypes: [ number, string ]
+      paths:
+        - validItems.0.publish_date
+      pathTypes:
+        - number
+        - string
       steps:
-        - { op: trim }
-        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' }, then: "1", else: "" }
+        - op: trim
+        - op: when
+          when:
+            op: matches
+            value: ^-?\d+(?:\.\d+)?$
+          then: "1"
+          else: ""
     pdFmt:
-      paths: [ validItems.0.publish_date ]
-      pathTypes: [ number, string ]
+      paths:
+        - validItems.0.publish_date
+      pathTypes:
+        - number
+        - string
       steps:
-        - { op: trim }
-        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-        - { op: toInt, mode: truncate }
-        - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
-        - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+        - op: trim
+        - op: when
+          when:
+            op: matches
+            value: ^-?\d+(?:\.\d+)?$
+        - op: toInt
+          mode: truncate
+        - op: when
+          when:
+            all:
+              - op: gt
+                num: 0
+              - op: lte
+                num: 4102444800
+        - op: formatDate
+          date:
+            epochUnit: s
+            output: isoDateTime
+            onInvalid: empty
     cdFmt:
-      paths: [ validItems.0.created ]
-      pathTypes: [ number, string ]
+      paths:
+        - validItems.0.created
+      pathTypes:
+        - number
+        - string
       steps:
-        - { op: when, when: { var: hasPdInt, not: true, op: exists } }
-        - { op: trim }
-        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-        - { op: toInt, mode: truncate }
-        - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
-        - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
-    recPubDate: { coalesceVars: [ pdFmt, cdFmt ] }
-    hasAuthArr: { lenOf: validItems.0.authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+        - op: when
+          when:
+            var: hasPdInt
+            not: true
+            op: exists
+        - op: trim
+        - op: when
+          when:
+            op: matches
+            value: ^-?\d+(?:\.\d+)?$
+        - op: toInt
+          mode: truncate
+        - op: when
+          when:
+            all:
+              - op: gt
+                num: 0
+              - op: lte
+                num: 4102444800
+        - op: formatDate
+          date:
+            epochUnit: s
+            output: isoDateTime
+            onInvalid: empty
+    recPubDate:
+      coalesceVars:
+        - pdFmt
+        - cdFmt
+    hasAuthArr:
+      lenOf: validItems.0.authors
+      pathTypes:
+        - array
+      steps:
+        - op: when
+          when:
+            op: gt
+            num: 0
     authorsNl:
-      paths: [ validItems.0.authors ]
-      join: "\n"
+      paths:
+        - validItems.0.authors
+      join: |+
+        
       each:
-        paths: [ _value ]
-        pathTypes: [ string, number, bool ]
+        paths:
+          - _value
+        pathTypes:
+          - string
+          - number
+          - bool
         steps:
-          - { op: when, when: { var: hasAuthArr, op: exists } }
-          - { op: stripTags }
-          - { op: plainField, maxChars: 80 }
+          - op: when
+            when:
+              var: hasAuthArr
+              op: exists
+          - op: stripTags
+          - op: plainField
+            maxChars: 80
     authorsComma:
-      coalesceVars: [ authorsNl ]
-      steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
-    oneLit: { literal: "1" }
-    singleReady: { template: "1", whenVars: [ isSingle, recTitle, singleDocTitle ] }
+      coalesceVars:
+        - authorsNl
+      steps:
+        - op: replaceLiteral
+          from: |+
+            
+          to: ", "
+    oneLit:
+      literal: "1"
+    singleReady:
+      template: "1"
+      whenVars:
+        - isSingle
+        - recTitle
+        - singleDocTitle
   guard:
-    requireVars: [ validCnt ]
-    fallbackUnlessVars: [ singleReady ]
+    requireVars:
+      - validCnt
+    fallbackUnlessVars:
+      - singleReady
   emit:
     titleTemplate: "{singleDocTitle}"
     descriptionVar: descShort
     authorVar: authorsComma
     publishedTimeVar: recPubDate
     bullets:
-      - { label: ID, template: "{recId}", whenVar: recId }
-      - { label: Authors, template: "{authorsComma}", whenVar: authorsComma }
-      - { label: Published, template: "{recPubDate}", whenVar: recPubDate }
-      - { label: Status, template: "{recStatus}", whenVar: recStatus }
-      - { label: URL, template: "{recUrl}", whenVar: recUrl }
+      - label: ID
+        template: "{recId}"
+        whenVar: recId
+      - label: Authors
+        template: "{authorsComma}"
+        whenVar: authorsComma
+      - label: Published
+        template: "{recPubDate}"
+        whenVar: recPubDate
+      - label: Status
+        template: "{recStatus}"
+        whenVar: recStatus
+      - label: URL
+        template: "{recUrl}"
+        whenVar: recUrl
     bodyVar: contentBody
-    linksVars: [ recUrl ]
+    linksVars:
+      - recUrl
     recordFields:
       title: "{recTitle}"
       id: "{recId}"
@@ -183,86 +656,231 @@ dslV2:
       authors: "{authorsNl}"
       url: "{recUrl}"
     recordTypes:
-      authors: { type: array, sep: "\n" }
+      authors:
+        type: array
+        sep: |+
+          
     pagination:
       totalVar: totalResults
       returnedVar: oneLit
       omitTruncated: true
-
-  # 2. Multi-post Beehiiv table layout (`len(recs) >= 2`)
   fallback:
-    vars:
-      totalResults:
-        paths: [ total_results ]
-        pathTypes: [ number, string ]
-        steps:
-          - { op: trim }
-          - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-          - { op: toInt, mode: truncate }
-          - { op: when, when: { op: gte, num: 0 } }
     emit:
-      titleTemplate: "Beehiiv Publication Posts"
+      titleTemplate: Beehiiv Publication Posts
       sections:
         - arrayPath: items
           limit: 25
           limitAfterRequire: true
           requireItemVar: recTitle
           failIfEmptyRows: true
-          collectLinkVars: [ webUrl ]
+          collectLinkVars:
+            - webUrl
           itemVars:
-            id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
-            t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-            t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
-            recTitle: { coalesceVars: [ t1, t2, id ] }
-            titleCell: { coalesceVars: [ recTitle ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 100 }, { op: replaceLiteral, from: "|", to: "\\|" } ] }
-            subtitle: { paths: [ subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ] }
-            status: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
-            webUrl: { paths: [ web_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+            id:
+              paths:
+                - id
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 80
+            t1:
+              paths:
+                - title
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 220
+            t2:
+              paths:
+                - name
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 220
+            recTitle:
+              coalesceVars:
+                - t1
+                - t2
+                - id
+            titleCell:
+              coalesceVars:
+                - recTitle
+              steps:
+                - op: sanitizeUntrusted
+                - op: truncate
+                  maxChars: 100
+                - op: replaceLiteral
+                  from: "|"
+                  to: \|
+            subtitle:
+              paths:
+                - subtitle
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 400
+            status:
+              paths:
+                - status
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: stripTags
+                - op: plainField
+                  maxChars: 40
+            webUrl:
+              paths:
+                - web_url
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: resolveUrl
+                - op: regex
+                  mode: replace
+                  pattern: ^(https://[^/?#]+)(\?|#|$)
+                  to: $1/$2
+              requireHttps: true
             hasPdInt:
-              paths: [ publish_date ]
-              pathTypes: [ number, string ]
+              paths:
+                - publish_date
+              pathTypes:
+                - number
+                - string
               steps:
-                - { op: trim }
-                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' }, then: "1", else: "" }
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^-?\d+(?:\.\d+)?$
+                  then: "1"
+                  else: ""
             pdFmt:
-              paths: [ publish_date ]
-              pathTypes: [ number, string ]
+              paths:
+                - publish_date
+              pathTypes:
+                - number
+                - string
               steps:
-                - { op: trim }
-                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-                - { op: toInt, mode: truncate }
-                - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
-                - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^-?\d+(?:\.\d+)?$
+                - op: toInt
+                  mode: truncate
+                - op: when
+                  when:
+                    all:
+                      - op: gt
+                        num: 0
+                      - op: lte
+                        num: 4102444800
+                - op: formatDate
+                  date:
+                    epochUnit: s
+                    output: isoDateTime
+                    onInvalid: empty
             cdFmt:
-              paths: [ created ]
-              pathTypes: [ number, string ]
+              paths:
+                - created
+              pathTypes:
+                - number
+                - string
               steps:
-                - { op: when, when: { var: hasPdInt, not: true, op: exists } }
-                - { op: trim }
-                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
-                - { op: toInt, mode: truncate }
-                - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
-                - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
-            pubDate: { coalesceVars: [ pdFmt, cdFmt ] }
-            hasAuthArr: { lenOf: authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                - op: when
+                  when:
+                    var: hasPdInt
+                    not: true
+                    op: exists
+                - op: trim
+                - op: when
+                  when:
+                    op: matches
+                    value: ^-?\d+(?:\.\d+)?$
+                - op: toInt
+                  mode: truncate
+                - op: when
+                  when:
+                    all:
+                      - op: gt
+                        num: 0
+                      - op: lte
+                        num: 4102444800
+                - op: formatDate
+                  date:
+                    epochUnit: s
+                    output: isoDateTime
+                    onInvalid: empty
+            pubDate:
+              coalesceVars:
+                - pdFmt
+                - cdFmt
+            hasAuthArr:
+              lenOf: authors
+              pathTypes:
+                - array
+              steps:
+                - op: when
+                  when:
+                    op: gt
+                    num: 0
             authorsNl:
-              paths: [ authors ]
-              join: "\n"
+              paths:
+                - authors
+              join: |+
+                
               each:
-                paths: [ _value ]
-                pathTypes: [ string, number, bool ]
+                paths:
+                  - _value
+                pathTypes:
+                  - string
+                  - number
+                  - bool
                 steps:
-                  - { op: when, when: { var: hasAuthArr, op: exists } }
-                  - { op: stripTags }
-                  - { op: plainField, maxChars: 80 }
+                  - op: when
+                    when:
+                      var: hasAuthArr
+                      op: exists
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 80
             authorsComma:
-              coalesceVars: [ authorsNl ]
-              steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
+              coalesceVars:
+                - authorsNl
+              steps:
+                - op: replaceLiteral
+                  from: |+
+                    
+                  to: ", "
           columns:
-            - { header: Title, template: "{titleCell}" }
-            - { header: Authors, template: "{authorsComma}" }
-            - { header: Status, template: "{status}" }
-            - { header: Published, template: "{pubDate}" }
+            - header: Title
+              template: "{titleCell}"
+            - header: Authors
+              template: "{authorsComma}"
+            - header: Status
+              template: "{status}"
+            - header: Published
+              template: "{pubDate}"
           recordFields:
             title: "{recTitle}"
             id: "{id}"
@@ -272,11 +890,17 @@ dslV2:
             authors: "{authorsNl}"
             url: "{webUrl}"
           recordTypes:
-            authors: { type: array, sep: "\n" }
+            authors:
+              type: array
+              sep: |+
+                
       pagination:
         totalVar: totalResults
         omitTruncated: true
-
+    source:
+      kind: json
+  source:
+    kind: json
 routes:
   - match:
       hosts:
@@ -288,108 +912,231 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-
 htmlRoutes:
   - id: substack-notes-beehiiv
     match:
-      hosts: [substack.com, www.substack.com]
+      hosts:
+        - substack.com
+        - www.substack.com
       anyOf:
         - exactSegments: true
           pathSegments:
-            - { param: handle, charset: at_handle, minLen: 2, maxLen: 80 }
+            - param: handle
+              charset: at_handle
+              minLen: 2
+              maxLen: 80
         - exactSegments: true
           pathSegments:
-            - { param: handle, charset: at_handle, minLen: 2, maxLen: 80 }
+            - param: handle
+              charset: at_handle
+              minLen: 2
+              maxLen: 80
             - note
-            - { param: noteId, charset: url_seg, minLen: 1, maxLen: 80 }
-        - pathEquals: [/notes, /notes/]
+            - param: noteId
+              charset: url_seg
+              minLen: 1
+              maxLen: 80
+        - pathEquals:
+            - /notes
+            - /notes/
     mode: dsl_v2
     dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          genericTitles:
+            - substack
+        source:
+          hydration:
+            scriptId: preloads-json
+          kind: hydration
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: metaDesc
+          pagination:
+            omitFalseTruncated: true
       variants:
         - when:
-            probeContains: ['"initialcomment"']
+            probeContains:
+              - '"initialcomment"'
           extract:
             guard:
-              rejectNegativeShell: true
-              genericTitles: [substack]
-              requireVars: [title, singleBody]
-            source:
-              kind: hydration
-              hydration:
-                scriptId: preloads-json
+              requireVars:
+                - title
+                - singleBody
             vars:
-              cId: { paths: [initialComment.id], sliceMax: 48 }
-              cAuthor: { paths: [initialComment.name, publicProfile.name], sliceMax: 120 }
-              cHandle: { paths: [initialComment.handle, publicProfile.handle], sliceMax: 80 }
-              cDate: { paths: [initialComment.date], sliceMax: 48 }
-              singleBody: { paths: [initialComment.body, initialComment.body_html], format: strip_tags, sliceMax: 2400 }
-              recBody: { whenVars: [singleBody], template: "{singleBody}", sliceMax: 600 }
-              metaDesc: { whenVars: [singleBody], template: "{singleBody}", sliceMax: 260 }
-              title: { coalesceVars: [cAuthor], default: Substack Notes }
-              atHandle: { whenVars: [cHandle], template: "@{cHandle}" }
+              cId:
+                paths:
+                  - initialComment.id
+                sliceMax: 48
+              cAuthor:
+                paths:
+                  - initialComment.name
+                  - publicProfile.name
+                sliceMax: 120
+              cHandle:
+                paths:
+                  - initialComment.handle
+                  - publicProfile.handle
+                sliceMax: 80
+              cDate:
+                paths:
+                  - initialComment.date
+                sliceMax: 48
+              singleBody:
+                paths:
+                  - initialComment.body
+                  - initialComment.body_html
+                format: strip_tags
+                sliceMax: 2400
+              recBody:
+                whenVars:
+                  - singleBody
+                template: "{singleBody}"
+                sliceMax: 600
+              metaDesc:
+                whenVars:
+                  - singleBody
+                template: "{singleBody}"
+                sliceMax: 260
+              title:
+                coalesceVars:
+                  - cAuthor
+                default: Substack Notes
+              atHandle:
+                whenVars:
+                  - cHandle
+                template: "@{cHandle}"
             emit:
-              titleTemplate: "{title}"
-              descriptionVar: metaDesc
               authorVar: cAuthor
               publishedTimeVar: cDate
               bullets:
-                - { label: Handle, template: "{atHandle}", whenVar: atHandle }
-                - { label: Date, template: "{cDate}", whenVar: cDate }
+                - label: Handle
+                  template: "{atHandle}"
+                  whenVar: atHandle
+                - label: Date
+                  template: "{cDate}"
+                  whenVar: cDate
               sections:
-                - { heading: Note, textVar: singleBody, whenVar: singleBody }
+                - heading: Note
+                  textVar: singleBody
+                  whenVar: singleBody
               recordFields:
                 author: "{cAuthor}"
                 body: "{recBody}"
                 date: "{cDate}"
                 handle: "{cHandle}"
                 id: "{cId}"
-              pagination:
-                omitFalseTruncated: true
         - when:
-            probeContains: [preloads-json]
+            probeContains:
+              - preloads-json
           extract:
             guard:
-              rejectNegativeShell: true
-              genericTitles: [substack]
-              requireVars: [title]
-            source:
-              kind: hydration
-              hydration:
-                scriptId: preloads-json
+              requireVars:
+                - title
             vars:
-              profName: { paths: [publicProfile.name, profile.name, user.name], sliceMax: 140 }
-              profHandle: { paths: [publicProfile.handle, profile.handle, user.handle], sliceMax: 80 }
-              profBio: { paths: [publicProfile.bio, profile.bio, user.bio], sliceMax: 1000 }
-              subCount: { paths: [publicProfile.subscriberCountString, profile.subscriberCountString], sliceMax: 64 }
-              title: { coalesceVars: [profName], default: Substack Notes }
-              author: { coalesceVars: [profName, profHandle] }
-              metaDesc: { whenVars: [profBio], template: "{profBio}", sliceMax: 260 }
-              atHandle: { whenVars: [profHandle], template: "@{profHandle}" }
+              profName:
+                paths:
+                  - publicProfile.name
+                  - profile.name
+                  - user.name
+                sliceMax: 140
+              profHandle:
+                paths:
+                  - publicProfile.handle
+                  - profile.handle
+                  - user.handle
+                sliceMax: 80
+              profBio:
+                paths:
+                  - publicProfile.bio
+                  - profile.bio
+                  - user.bio
+                sliceMax: 1000
+              subCount:
+                paths:
+                  - publicProfile.subscriberCountString
+                  - profile.subscriberCountString
+                sliceMax: 64
+              title:
+                coalesceVars:
+                  - profName
+                default: Substack Notes
+              author:
+                coalesceVars:
+                  - profName
+                  - profHandle
+              metaDesc:
+                whenVars:
+                  - profBio
+                template: "{profBio}"
+                sliceMax: 260
+              atHandle:
+                whenVars:
+                  - profHandle
+                template: "@{profHandle}"
             emit:
-              titleTemplate: "{title}"
-              descriptionVar: metaDesc
               authorVar: author
               bullets:
-                - { label: Handle, template: "{atHandle}", whenVar: atHandle }
-                - { label: Subscribers, template: "{subCount}", whenVar: subCount }
+                - label: Handle
+                  template: "{atHandle}"
+                  whenVar: atHandle
+                - label: Subscribers
+                  template: "{subCount}"
+                  whenVar: subCount
               sections:
-                - { heading: Bio, textVar: profBio, whenVar: profBio }
+                - heading: Bio
+                  textVar: profBio
+                  whenVar: profBio
                 - heading: Notes
                   arrayPath: notes
                   limit: 25
                   itemVars:
-                    nId: { paths: [comment.id, id], sliceMax: 48 }
-                    nAuthor: { paths: [comment.name, name], fallbackVar: profName, sliceMax: 120 }
-                    nHandle: { paths: [comment.handle, handle], fallbackVar: profHandle, sliceMax: 80 }
-                    nDate: { paths: [comment.date, date], sliceMax: 48 }
-                    nBody: { paths: [comment.body, body, comment.body_html], format: strip_tags, sliceMax: 600 }
-                    nUrl: { paths: [url], steps: [{ op: resolveUrl }], requireHttps: true }
+                    nId:
+                      paths:
+                        - comment.id
+                        - id
+                      sliceMax: 48
+                    nAuthor:
+                      paths:
+                        - comment.name
+                        - name
+                      fallbackVar: profName
+                      sliceMax: 120
+                    nHandle:
+                      paths:
+                        - comment.handle
+                        - handle
+                      fallbackVar: profHandle
+                      sliceMax: 80
+                    nDate:
+                      paths:
+                        - comment.date
+                        - date
+                      sliceMax: 48
+                    nBody:
+                      paths:
+                        - comment.body
+                        - body
+                        - comment.body_html
+                      format: strip_tags
+                      sliceMax: 600
+                    nUrl:
+                      paths:
+                        - url
+                      steps:
+                        - op: resolveUrl
+                      requireHttps: true
                   requireItemVar: nBody
-                  collectLinkVars: [nUrl]
+                  collectLinkVars:
+                    - nUrl
                   columns:
-                    - { header: Author, template: "{nAuthor}" }
-                    - { header: Note, template: "{nBody}" }
-                    - { header: Date, template: "{nDate}" }
+                    - header: Author
+                      template: "{nAuthor}"
+                    - header: Note
+                      template: "{nBody}"
+                    - header: Date
+                      template: "{nDate}"
                   recordFields:
                     author: "{nAuthor}"
                     body: "{nBody}"
@@ -397,5 +1144,3 @@ htmlRoutes:
                     handle: "{nHandle}"
                     id: "{nId}"
                     url: "{nUrl}"
-              pagination:
-                omitFalseTruncated: true

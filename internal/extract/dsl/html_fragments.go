@@ -116,6 +116,9 @@ func ValidateHTMLFragments(frags []HTMLFragmentSpec) string {
 			if tb.MaxCols < 0 || tb.MaxCols > MaxTableCols {
 				return fmt.Sprintf("%s.tables.%s.maxCols must be 0..%d", ctx, name, MaxTableCols)
 			}
+			if msg := ValidateHTMLTableExt(tb); msg != "" {
+				return fmt.Sprintf("%s.tables.%s.%s", ctx, name, msg)
+			}
 		}
 		for _, name := range sortedMapKeys(fr.DLKv) {
 			if msg := checkName("dlKv", name); msg != "" {

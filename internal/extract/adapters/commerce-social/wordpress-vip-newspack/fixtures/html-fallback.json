@@ -1,0 +1,29 @@
+{
+  "adapterId": "wordpress-vip-newspack",
+  "mode": "html",
+  "inputUrl": "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/",
+  "mockPayload": "<!doctype html><html><head><title>California grid resilience enters a new era | CalMatters</title><meta name=\"generator\" content=\"Newspack 4.2\" /><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"California grid resilience enters a new era\",\"description\":\"Battery storage capacity surpassed 13 gigawatts across the state grid.\",\"author\":{\"@type\":\"Person\",\"name\":\" Nadia Lopez \"},\"datePublished\":\"2026-11-12T14:30:00Z\"}</script></head><body class=\"newspack-post-template\"><article><h1>California grid resilience enters a new era</h1><div class=\"entry-content\"><p>California added record utility-scale battery storage capacity this autumn, helping balance evening solar ramps without emergency conservation alerts across the state grid.</p></div></article></body></html>",
+  "expectTitleIncludes": "California grid resilience enters a new era",
+  "expectMarkdownIncludes": [
+    "Nadia Lopez",
+    "2026-11-12T14:30:00Z",
+    "utility-scale battery storage capacity"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

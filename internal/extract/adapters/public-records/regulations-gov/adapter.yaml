@@ -3,237 +3,975 @@
 id: regulations-gov
 name: Regulations.gov Federal Rulemaking
 category: public-records
-description: "Official api.regulations.gov v4 JSON:API adapter for federal rulemaking documents, dockets, and public comments with HTML fallback."
+description: Official api.regulations.gov v4 JSON:API adapter for federal rulemaking documents, dockets, and public comments with HTML fallback.
 domains:
   - regulations.gov
   - www.regulations.gov
   - api.regulations.gov
 auth_mode: key
 exampleUrls:
-  - "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001"
-  - "https://api.regulations.gov/v4/dockets/FTC-2023-0007"
-  - "https://www.regulations.gov/document/FTC-2023-0007-0001"
-
-# Was legacy/regulations_gov_json (DSL v2 batch 20). One spec shared by the four twin routes (P35). The guard
-# mirrors waveCommonIsJSONError with the wave2c law options; three variants reproduce the legacy single-resource,
-# empty-list and list shapes. Bullet, cell and record values are re-plained like the Go formatter.
+  - https://api.regulations.gov/v4/documents/FTC-2023-0007-0001
+  - https://api.regulations.gov/v4/dockets/FTC-2023-0007
+  - https://www.regulations.gov/document/FTC-2023-0007-0001
 dsl: 2
 dslV2:
   defaults:
-    source: {kind: json}
+    source:
+      kind: json
     guard:
       rejectStrictJsonError: true
       rejectWhen:
-      - any:
-        - {field: alert, op: truthy, fieldTypes: [string, bool]}
-        - {field: alert, op: lenGte, num: 1, fieldTypes: [array, object]}
-      - any:
-        - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-        - all:
-          - {field: detail, op: truthy, fieldTypes: [string]}
-          - {op: lenLte, num: 2}
-      - any:
-        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
-        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
+        - any:
+            - field: alert
+              op: truthy
+              fieldTypes:
+                - string
+                - bool
+            - field: alert
+              op: lenGte
+              num: 1
+              fieldTypes:
+                - array
+                - object
+        - any:
+            - field: code
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_found|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$
+            - all:
+                - field: detail
+                  op: truthy
+                  fieldTypes:
+                    - string
+                - op: lenLte
+                  num: 2
+        - any:
+            - field: status
+              op: matches
+              value: (?i)(?:(?:^[\s\v\x{85}\x{A0}\p{Z}]*(?:error|err|fail|failed|not_found|permission_denied)[\s\v\x{85}\x{A0}\p{Z}]*$|^[\s\v\x{85}\x{A0}\p{Z}]*(?:unauthenticated|notauthenticated|unauthorized)[\s\v\x{85}\x{A0}\p{Z}]*$)|^[\s\v\x{85}\x{A0}\p{Z}]*(?:not_authorized|invalid_argument|forbidden)[\s\v\x{85}\x{A0}\p{Z}]*$)
     vars:
       metaTot:
-        paths: [meta.totalElements]
-        pathTypes: [string, number]
+        paths:
+          - meta.totalElements
+        pathTypes:
+          - string
+          - number
         steps:
-        - {op: when, when: {op: gte, num: 0}, else: ''}
-        - {op: toInt, mode: truncate}
-      nData: {lenOf: data}
-      tot: {coalesceVars: [metaTot, nData]}
+          - op: when
+            when:
+              op: gte
+              num: 0
+            else: ""
+          - op: toInt
+            mode: truncate
+      nData:
+        lenOf: data
+      tot:
+        coalesceVars:
+          - metaTot
+          - nData
     emit:
       titleTemplate: Regulations.gov Search Results
       bullets:
-      - {label: Returned, template: '{_returned} of {_total}'}
-      pagination: {totalVar: tot, cursorMode: offset}
+        - label: Returned
+          template: "{_returned} of {_total}"
+      pagination:
+        totalVar: tot
+        cursorMode: offset
   variants:
-  - when:
-      condition: {field: data, op: lenGte, num: 1, fieldTypes: [object]}
-    extract:
-      vars:
-        id: {paths: [data.id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        typ: {paths: [data.type], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-        tA: {paths: [data.attributes.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 360}]}
-        title: {coalesceVars: [tA, id]}
-        agency: {paths: [data.attributes.agencyId], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 40}]}
-        docket: {paths: [data.attributes.docketId], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        dt1: {paths: [data.attributes.documentType], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        dt2: {paths: [data.attributes.docketType], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-        docType: {coalesceVars: [dt1, dt2]}
-        p1: {paths: [data.attributes.postedDate], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-        p2: {paths: [data.attributes.modifyDate], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-        posted: {coalesceVars: [p1, p2]}
-        cEnd: {paths: [data.attributes.commentEndDate], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-        frDoc: {paths: [data.attributes.frDocNum], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
-        cfr: {paths: [data.attributes.cfrPart], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-        rin: {paths: [data.attributes.rin], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-        ofc: {paths: [data.attributes.openForComment], pathTypes: [bool]}
-        a1: {paths: [data.attributes.docAbstract], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 1000}]}
-        a2: {paths: [data.attributes.dkAbstract], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 1000}]}
-        a3: {paths: [data.attributes.comment], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 1000}]}
-        abstract: {coalesceVars: [a1, a2, a3]}
-        kind: {template: '{typ}', steps: [{op: case, case: lower}, {op: lookup, map: {dockets: docket, comments: comment}, default: document}]}
-        idEsc: {template: '{id}', steps: [{op: urlEncode, mode: path}]}
-        web: {template: 'https://www.regulations.gov/{kind}/{idEsc}', whenVars: [id]}
-        self: {paths: [data.links.self], pathTypes: [string, number, bool], steps: [{op: trim}, {op: regex, mode: replace, pattern: '\(', to: '%28'}, {op: regex, mode: replace, pattern: '\)', to: '%29'}, {op: regex, mode: replace, pattern: '\[', to: '%5B'}, {op: regex, mode: replace, pattern: '\]', to: '%5D'}, {op: resolveUrl}]}
-        url: {coalesceVars: [web, self]}
-        urlL: {coalesceVars: [url], steps: [{op: plainField, maxChars: 500}]}
-        titleB: {coalesceVars: [title], steps: [{op: plainField, maxChars: 360}]}
-        idB: {coalesceVars: [id], steps: [{op: plainField, maxChars: 80}], markdownFormatted: true}
-        typB: {coalesceVars: [typ], steps: [{op: plainField, maxChars: 32}], markdownFormatted: true}
-        dtB: {coalesceVars: [docType], steps: [{op: plainField, maxChars: 80}], markdownFormatted: true}
-        agB: {coalesceVars: [agency], steps: [{op: plainField, maxChars: 40}], markdownFormatted: true}
-        dkB: {coalesceVars: [docket], steps: [{op: plainField, maxChars: 80}], markdownFormatted: true}
-        postB: {coalesceVars: [posted], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        cEndB: {coalesceVars: [cEnd], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        frB: {coalesceVars: [frDoc], steps: [{op: plainField, maxChars: 64}], markdownFormatted: true}
-        cfrB: {coalesceVars: [cfr], steps: [{op: plainField, maxChars: 120}], markdownFormatted: true}
-        rinB: {coalesceVars: [rin], steps: [{op: plainField, maxChars: 32}], markdownFormatted: true}
-        absB: {coalesceVars: [abstract], steps: [{op: plainField, maxChars: 1000}], markdownFormatted: true}
-        descB: {coalesceVars: [abstract], steps: [{op: plainField, maxChars: 280}]}
-        authB: {coalesceVars: [agency], steps: [{op: plainField, maxChars: 64}]}
-        files:
-          paths: [data.attributes.fileFormats]
-          pathTypes: [array]
-          each: {template: '- [{lbl}]({fu})', whenVars: [fu]}
-          eachVars:
-            fu: {paths: [fileUrl], pathTypes: [string, number, bool], steps: [{op: trim}, {op: regex, mode: replace, pattern: '\(', to: '%28'}, {op: regex, mode: replace, pattern: '\)', to: '%29'}, {op: regex, mode: replace, pattern: '\[', to: '%5B'}, {op: regex, mode: replace, pattern: '\]', to: '%5D'}, {op: resolveUrl}]}
-            fmt: {paths: [format], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}, {op: case, case: upper}]}
-            lbl:
-              coalesceVars: [fmt]
-              default: File
+    - when:
+        condition:
+          field: data
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - object
+      extract:
+        vars:
+          id:
+            paths:
+              - data.id
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          typ:
+            paths:
+              - data.type
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          tA:
+            paths:
+              - data.attributes.title
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 360
+          title:
+            coalesceVars:
+              - tA
+              - id
+          agency:
+            paths:
+              - data.attributes.agencyId
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 40
+          docket:
+            paths:
+              - data.attributes.docketId
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          dt1:
+            paths:
+              - data.attributes.documentType
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          dt2:
+            paths:
+              - data.attributes.docketType
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          docType:
+            coalesceVars:
+              - dt1
+              - dt2
+          p1:
+            paths:
+              - data.attributes.postedDate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          p2:
+            paths:
+              - data.attributes.modifyDate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          posted:
+            coalesceVars:
+              - p1
+              - p2
+          cEnd:
+            paths:
+              - data.attributes.commentEndDate
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+              - op: formatDate
+                date:
+                  output: isoPassThrough
+          frDoc:
+            paths:
+              - data.attributes.frDocNum
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
+          cfr:
+            paths:
+              - data.attributes.cfrPart
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 120
+          rin:
+            paths:
+              - data.attributes.rin
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+          ofc:
+            paths:
+              - data.attributes.openForComment
+            pathTypes:
+              - bool
+          a1:
+            paths:
+              - data.attributes.docAbstract
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          a2:
+            paths:
+              - data.attributes.dkAbstract
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          a3:
+            paths:
+              - data.attributes.comment
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 1000
+          abstract:
+            coalesceVars:
+              - a1
+              - a2
+              - a3
+          kind:
+            template: "{typ}"
+            steps:
+              - op: case
+                case: lower
+              - op: lookup
+                map:
+                  dockets: docket
+                  comments: comment
+                default: document
+          idEsc:
+            template: "{id}"
+            steps:
+              - op: urlEncode
+                mode: path
+          web:
+            template: https://www.regulations.gov/{kind}/{idEsc}
+            whenVars:
+              - id
+          self:
+            paths:
+              - data.links.self
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: trim
+              - op: regex
+                mode: replace
+                pattern: \(
+                to: "%28"
+              - op: regex
+                mode: replace
+                pattern: \)
+                to: "%29"
+              - op: regex
+                mode: replace
+                pattern: \[
+                to: "%5B"
+              - op: regex
+                mode: replace
+                pattern: \]
+                to: "%5D"
+              - op: resolveUrl
+          url:
+            coalesceVars:
+              - web
+              - self
+          urlL:
+            coalesceVars:
+              - url
+            steps:
+              - op: plainField
+                maxChars: 500
+          titleB:
+            coalesceVars:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 360
+          idB:
+            coalesceVars:
+              - id
+            steps:
+              - op: plainField
+                maxChars: 80
+            markdownFormatted: true
+          typB:
+            coalesceVars:
+              - typ
+            steps:
+              - op: plainField
+                maxChars: 32
+            markdownFormatted: true
+          dtB:
+            coalesceVars:
+              - docType
+            steps:
+              - op: plainField
+                maxChars: 80
+            markdownFormatted: true
+          agB:
+            coalesceVars:
+              - agency
+            steps:
+              - op: plainField
+                maxChars: 40
+            markdownFormatted: true
+          dkB:
+            coalesceVars:
+              - docket
+            steps:
+              - op: plainField
+                maxChars: 80
+            markdownFormatted: true
+          postB:
+            coalesceVars:
+              - posted
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          cEndB:
+            coalesceVars:
+              - cEnd
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          frB:
+            coalesceVars:
+              - frDoc
+            steps:
+              - op: plainField
+                maxChars: 64
+            markdownFormatted: true
+          cfrB:
+            coalesceVars:
+              - cfr
+            steps:
+              - op: plainField
+                maxChars: 120
+            markdownFormatted: true
+          rinB:
+            coalesceVars:
+              - rin
+            steps:
+              - op: plainField
+                maxChars: 32
+            markdownFormatted: true
+          absB:
+            coalesceVars:
+              - abstract
+            steps:
+              - op: plainField
+                maxChars: 1000
+            markdownFormatted: true
+          descB:
+            coalesceVars:
+              - abstract
+            steps:
+              - op: plainField
+                maxChars: 280
+          authB:
+            coalesceVars:
+              - agency
+            steps:
+              - op: plainField
+                maxChars: 64
+          files:
+            paths:
+              - data.attributes.fileFormats
+            pathTypes:
+              - array
+            each:
+              template: "- [{lbl}]({fu})"
+              whenVars:
+                - fu
+            eachVars:
+              fu:
+                paths:
+                  - fileUrl
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+                  - op: regex
+                    mode: replace
+                    pattern: \(
+                    to: "%28"
+                  - op: regex
+                    mode: replace
+                    pattern: \)
+                    to: "%29"
+                  - op: regex
+                    mode: replace
+                    pattern: \[
+                    to: "%5B"
+                  - op: regex
+                    mode: replace
+                    pattern: \]
+                    to: "%5D"
+                  - op: resolveUrl
+              fmt:
+                paths:
+                  - format
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 32
+                  - op: case
+                    case: upper
+              lbl:
+                coalesceVars:
+                  - fmt
+                default: File
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \[
+                    to: \[
+                  - op: regex
+                    mode: replace
+                    pattern: \]
+                    to: \]
+                  - op: regex
+                    mode: replace
+                    pattern: \\\]\(
+                    to: \]\(
+            join: |+
+              
+            markdownFormatted: true
+          fileUrls:
+            paths:
+              - data.attributes.fileFormats[*].fileUrl
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
               steps:
-              - {op: regex, mode: replace, pattern: '\[', to: '\['}
-              - {op: regex, mode: replace, pattern: '\]', to: '\]'}
-              - {op: regex, mode: replace, pattern: '\\\]\(', to: '\]\('}
-          join: "\n"
-          markdownFormatted: true
-        fileUrls:
-          paths: ['data.attributes.fileFormats[*].fileUrl']
-          each: {paths: [_value], pathTypes: [string, number, bool], steps: [{op: trim}, {op: regex, mode: replace, pattern: '\(', to: '%28'}, {op: regex, mode: replace, pattern: '\)', to: '%29'}, {op: regex, mode: replace, pattern: '\[', to: '%5B'}, {op: regex, mode: replace, pattern: '\]', to: '%5D'}, {op: resolveUrl}]}
-          join: "\n"
-      emit:
-        titleTemplate: '{titleB}'
-        descriptionVar: descB
-        authorVar: authB
-        publishedTimeVar: postB
-        bullets:
-        - {label: ID, template: '`{idB}`', whenVar: idB}
-        - {label: Resource Type, template: '{typB}', whenVar: typB}
-        - {label: Document Type, template: '{dtB}', whenVar: dtB}
-        - {label: Agency, template: '{agB}', whenVar: agB}
-        - {label: Docket ID, template: '`{dkB}`', whenVar: dkB}
-        - {label: Posted, template: '{postB}', whenVar: postB}
-        - {label: Comment End Date, template: '{cEndB}', whenVar: cEndB}
-        - {label: Open For Comment, template: '{ofc}', whenVar: ofc}
-        - {label: FR Document Number, template: '`{frB}`', whenVar: frB}
-        - {label: CFR Part, template: '{cfrB}', whenVar: cfrB}
-        - {label: RIN, template: '`{rinB}`', whenVar: rinB}
-        sections:
-        - {heading: Summary, textVar: absB}
-        - {heading: Attachments, textVar: files}
-        linksVars: [urlL, self, fileUrls]
-        recordFields:
-          source: regulations-gov
-          id: '{id}'
-          type: '{typ}'
-          title: '{title}'
-          agencyId: '{agency}'
-          docketId: '{docket}'
-          documentType: '{docType}'
-          postedDate: '{posted}'
-          commentEndDate: '{cEnd}'
-          frDocNum: '{frDoc}'
-          cfrPart: '{cfr}'
-          rin: '{rin}'
-          openForComment: '{ofc}'
-          abstract: '{abstract}'
-          url: '{url}'
-        recordTypes: {openForComment: bool}
-        pagination: {defaultTotal: 1}
-  - when:
-      condition: {field: data, op: lenEq, num: 0, fieldTypes: [array]}
-    extract:
-      emit:
-        sections:
-        - {arrayPath: data, emptyText: No rulemaking records matched.}
-  - when:
-      condition: {field: data, op: lenGte, num: 1, fieldTypes: [array]}
-    extract:
-      emit:
-        sections:
-        - heading: Items
-          arrayPath: data
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: keep
-          failIfEmptyRows: true
-          itemVars:
-            id: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-            typ: {paths: [type], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-            tA: {paths: [attributes.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 360}]}
-            title: {coalesceVars: [tA, id]}
-            agency: {paths: [attributes.agencyId], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 40}]}
-            docket: {paths: [attributes.docketId], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-            dt1: {paths: [attributes.documentType], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-            dt2: {paths: [attributes.docketType], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
-            docType: {coalesceVars: [dt1, dt2]}
-            p1: {paths: [attributes.postedDate], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-            p2: {paths: [attributes.modifyDate], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-            posted: {coalesceVars: [p1, p2]}
-            cEnd: {paths: [attributes.commentEndDate], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}, {op: formatDate, date: {output: isoPassThrough}}]}
-            frDoc: {paths: [attributes.frDocNum], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
-            cfr: {paths: [attributes.cfrPart], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
-            rin: {paths: [attributes.rin], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 32}]}
-            ofc: {paths: [attributes.openForComment], pathTypes: [bool]}
-            a1: {paths: [attributes.docAbstract], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 1000}]}
-            a2: {paths: [attributes.dkAbstract], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 1000}]}
-            a3: {paths: [attributes.comment], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 1000}]}
-            abstract: {coalesceVars: [a1, a2, a3]}
-            kind: {template: '{typ}', steps: [{op: case, case: lower}, {op: lookup, map: {dockets: docket, comments: comment}, default: document}]}
-            idEsc: {template: '{id}', steps: [{op: urlEncode, mode: path}]}
-            web: {template: 'https://www.regulations.gov/{kind}/{idEsc}', whenVars: [id]}
-            self: {paths: [links.self], pathTypes: [string, number, bool], steps: [{op: trim}, {op: regex, mode: replace, pattern: '\(', to: '%28'}, {op: regex, mode: replace, pattern: '\)', to: '%29'}, {op: regex, mode: replace, pattern: '\[', to: '%5B'}, {op: regex, mode: replace, pattern: '\]', to: '%5D'}, {op: resolveUrl}]}
-            url: {coalesceVars: [web, self]}
-            urlL: {coalesceVars: [url], steps: [{op: plainField, maxChars: 500}]}
-            keep: {coalesceVars: [id, typ, title, agency, docket, docType, posted, cEnd, frDoc, cfr, rin, ofc, abstract, url]}
-            typeOrDoc: {coalesceVars: [docType, typ]}
-            cId: {coalesceVars: [id], steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cType: {coalesceVars: [typeOrDoc], steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cAg: {coalesceVars: [agency], steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cTitle: {coalesceVars: [title], steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-            cPost: {coalesceVars: [posted], steps: [{op: plainField, maxChars: 220}, {op: regex, mode: replace, pattern: '\|', to: '&#124;'}]}
-          columns:
-          - {header: ID, template: '{cId}'}
-          - {header: Type, template: '{cType}'}
-          - {header: Agency, template: '{cAg}'}
-          - {header: Title, template: '{cTitle}'}
-          - {header: Posted, template: '{cPost}'}
-          collectLinkVars: [urlL]
+                - op: trim
+                - op: regex
+                  mode: replace
+                  pattern: \(
+                  to: "%28"
+                - op: regex
+                  mode: replace
+                  pattern: \)
+                  to: "%29"
+                - op: regex
+                  mode: replace
+                  pattern: \[
+                  to: "%5B"
+                - op: regex
+                  mode: replace
+                  pattern: \]
+                  to: "%5D"
+                - op: resolveUrl
+            join: |+
+              
+        emit:
+          titleTemplate: "{titleB}"
+          descriptionVar: descB
+          authorVar: authB
+          publishedTimeVar: postB
+          bullets:
+            - label: ID
+              template: "`{idB}`"
+              whenVar: idB
+            - label: Resource Type
+              template: "{typB}"
+              whenVar: typB
+            - label: Document Type
+              template: "{dtB}"
+              whenVar: dtB
+            - label: Agency
+              template: "{agB}"
+              whenVar: agB
+            - label: Docket ID
+              template: "`{dkB}`"
+              whenVar: dkB
+            - label: Posted
+              template: "{postB}"
+              whenVar: postB
+            - label: Comment End Date
+              template: "{cEndB}"
+              whenVar: cEndB
+            - label: Open For Comment
+              template: "{ofc}"
+              whenVar: ofc
+            - label: FR Document Number
+              template: "`{frB}`"
+              whenVar: frB
+            - label: CFR Part
+              template: "{cfrB}"
+              whenVar: cfrB
+            - label: RIN
+              template: "`{rinB}`"
+              whenVar: rinB
+          sections:
+            - heading: Summary
+              textVar: absB
+            - heading: Attachments
+              textVar: files
+          linksVars:
+            - urlL
+            - self
+            - fileUrls
           recordFields:
             source: regulations-gov
-            id: '{id}'
-            type: '{typ}'
-            title: '{title}'
-            agencyId: '{agency}'
-            docketId: '{docket}'
-            documentType: '{docType}'
-            postedDate: '{posted}'
-            commentEndDate: '{cEnd}'
-            frDocNum: '{frDoc}'
-            cfrPart: '{cfr}'
-            rin: '{rin}'
-            openForComment: '{ofc}'
-            abstract: '{abstract}'
-            url: '{url}'
-          recordTypes: {openForComment: bool}
-
+            id: "{id}"
+            type: "{typ}"
+            title: "{title}"
+            agencyId: "{agency}"
+            docketId: "{docket}"
+            documentType: "{docType}"
+            postedDate: "{posted}"
+            commentEndDate: "{cEnd}"
+            frDocNum: "{frDoc}"
+            cfrPart: "{cfr}"
+            rin: "{rin}"
+            openForComment: "{ofc}"
+            abstract: "{abstract}"
+            url: "{url}"
+          recordTypes:
+            openForComment: bool
+          pagination:
+            defaultTotal: 1
+    - when:
+        condition:
+          field: data
+          op: lenEq
+          num: 0
+          fieldTypes:
+            - array
+      extract:
+        emit:
+          sections:
+            - arrayPath: data
+              emptyText: No rulemaking records matched.
+    - when:
+        condition:
+          field: data
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+      extract:
+        emit:
+          sections:
+            - heading: Items
+              arrayPath: data
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: keep
+              failIfEmptyRows: true
+              itemVars:
+                id:
+                  paths:
+                    - id
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                typ:
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                tA:
+                  paths:
+                    - attributes.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 360
+                title:
+                  coalesceVars:
+                    - tA
+                    - id
+                agency:
+                  paths:
+                    - attributes.agencyId
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 40
+                docket:
+                  paths:
+                    - attributes.docketId
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                dt1:
+                  paths:
+                    - attributes.documentType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                dt2:
+                  paths:
+                    - attributes.docketType
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 80
+                docType:
+                  coalesceVars:
+                    - dt1
+                    - dt2
+                p1:
+                  paths:
+                    - attributes.postedDate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                p2:
+                  paths:
+                    - attributes.modifyDate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                posted:
+                  coalesceVars:
+                    - p1
+                    - p2
+                cEnd:
+                  paths:
+                    - attributes.commentEndDate
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                frDoc:
+                  paths:
+                    - attributes.frDocNum
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
+                cfr:
+                  paths:
+                    - attributes.cfrPart
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                rin:
+                  paths:
+                    - attributes.rin
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                ofc:
+                  paths:
+                    - attributes.openForComment
+                  pathTypes:
+                    - bool
+                a1:
+                  paths:
+                    - attributes.docAbstract
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 1000
+                a2:
+                  paths:
+                    - attributes.dkAbstract
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 1000
+                a3:
+                  paths:
+                    - attributes.comment
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 1000
+                abstract:
+                  coalesceVars:
+                    - a1
+                    - a2
+                    - a3
+                kind:
+                  template: "{typ}"
+                  steps:
+                    - op: case
+                      case: lower
+                    - op: lookup
+                      map:
+                        dockets: docket
+                        comments: comment
+                      default: document
+                idEsc:
+                  template: "{id}"
+                  steps:
+                    - op: urlEncode
+                      mode: path
+                web:
+                  template: https://www.regulations.gov/{kind}/{idEsc}
+                  whenVars:
+                    - id
+                self:
+                  paths:
+                    - links.self
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: \(
+                      to: "%28"
+                    - op: regex
+                      mode: replace
+                      pattern: \)
+                      to: "%29"
+                    - op: regex
+                      mode: replace
+                      pattern: \[
+                      to: "%5B"
+                    - op: regex
+                      mode: replace
+                      pattern: \]
+                      to: "%5D"
+                    - op: resolveUrl
+                url:
+                  coalesceVars:
+                    - web
+                    - self
+                urlL:
+                  coalesceVars:
+                    - url
+                  steps:
+                    - op: plainField
+                      maxChars: 500
+                keep:
+                  coalesceVars:
+                    - id
+                    - typ
+                    - title
+                    - agency
+                    - docket
+                    - docType
+                    - posted
+                    - cEnd
+                    - frDoc
+                    - cfr
+                    - rin
+                    - ofc
+                    - abstract
+                    - url
+                typeOrDoc:
+                  coalesceVars:
+                    - docType
+                    - typ
+                cId:
+                  coalesceVars:
+                    - id
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cType:
+                  coalesceVars:
+                    - typeOrDoc
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cAg:
+                  coalesceVars:
+                    - agency
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cTitle:
+                  coalesceVars:
+                    - title
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+                cPost:
+                  coalesceVars:
+                    - posted
+                  steps:
+                    - op: plainField
+                      maxChars: 220
+                    - op: regex
+                      mode: replace
+                      pattern: \|
+                      to: "&#124;"
+              columns:
+                - header: ID
+                  template: "{cId}"
+                - header: Type
+                  template: "{cType}"
+                - header: Agency
+                  template: "{cAg}"
+                - header: Title
+                  template: "{cTitle}"
+                - header: Posted
+                  template: "{cPost}"
+              collectLinkVars:
+                - urlL
+              recordFields:
+                source: regulations-gov
+                id: "{id}"
+                type: "{typ}"
+                title: "{title}"
+                agencyId: "{agency}"
+                docketId: "{docket}"
+                documentType: "{docType}"
+                postedDate: "{posted}"
+                commentEndDate: "{cEnd}"
+                frDocNum: "{frDoc}"
+                cfrPart: "{cfr}"
+                rin: "{rin}"
+                openForComment: "{ofc}"
+                abstract: "{abstract}"
+                url: "{url}"
+              recordTypes:
+                openForComment: bool
 routes:
-  # Direct Regulations.gov v4 API endpoints
   - match:
       hosts:
         - api.regulations.gov
@@ -244,8 +982,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
-  # Web document URL -> API v4 document twin
   - match:
       hosts:
         - regulations.gov
@@ -258,13 +994,11 @@ routes:
           minLen: 4
           maxLen: 80
     twin:
-      fetchUrl: "https://api.regulations.gov/v4/documents/{docId}"
+      fetchUrl: https://api.regulations.gov/v4/documents/{docId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
-  # Web docket URL -> API v4 docket twin
   - match:
       hosts:
         - regulations.gov
@@ -277,13 +1011,11 @@ routes:
           minLen: 4
           maxLen: 80
     twin:
-      fetchUrl: "https://api.regulations.gov/v4/dockets/{docketId}"
+      fetchUrl: https://api.regulations.gov/v4/dockets/{docketId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
-  # Web comment URL -> API v4 comment twin
   - match:
       hosts:
         - regulations.gov
@@ -296,12 +1028,11 @@ routes:
           minLen: 4
           maxLen: 80
     twin:
-      fetchUrl: "https://api.regulations.gov/v4/comments/{commentId}"
+      fetchUrl: https://api.regulations.gov/v4/comments/{commentId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-
 htmlRoutes:
   - id: regulations-gov
     match:
@@ -314,41 +1045,205 @@ htmlRoutes:
       source:
         kind: html
         html:
-          dlKv: { dl: { css: dl } }
+          dlKv:
+            dl:
+              css: dl
       guard:
-        rejectAnyProbe: [ "cf-browser-verification", "_cf_chl_opt", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "just a moment...", "the request could not be satisfied", "generated by cloudfront", "aws-waf-captcha", "awswaf" ]
-        requireVars: [ title, docTitleChk, content, urlChk, spaOk ]
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - attention required! | cloudflare
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - just a moment...
+          - the request could not be satisfied
+          - generated by cloudfront
+          - aws-waf-captcha
+          - awswaf
+        requireVars:
+          - title
+          - docTitleChk
+          - content
+          - urlChk
+          - spaOk
       collections:
-        facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 12 }
+        facts:
+          objectEntries:
+            paths:
+              - dl
+            valueField: value
+          limit: 12
       vars:
-        hasReal: { regexExtract: { source: raw, pattern: "(?i)(<h1|<article|<table|application/ld\\+json|__next_data__|__nuxt)" } }
-        hasSpa: { regexExtract: { source: raw, pattern: "(?i)(<div id=[\"'](?:root|app)[\"']></div>|<div id=\"(?:__next|__nuxt)\"></div>|<app-root></app-root>|<ui-view></ui-view>)" } }
-        noSpa: { literal: "1", steps: [ { op: when, when: { var: hasSpa, op: equals, value: "" }, else: "" } ] }
-        bodyBig: { regexExtract: { source: probe, pattern: "(?s)^(.*)" }, steps: [ { op: when, when: { op: lenGte, num: 4096 }, then: "1", else: "" } ] }
-        spaOk: { coalesceVars: [ hasReal, noSpa, bodyBig ] }
-        docTitle: { cssText: [ "title" ], steps: [ { op: plainField, maxChars: 260 } ] }
-        docTitleChk: { template: "ok\n{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-        t1: { cssText: [ "h1.legDetail" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t2: { cssText: [ "h1" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t3: { cssText: [ ".bill-title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t4: { metaKeys: [ "og:title" ], steps: [ { op: plainField, maxChars: 260 }, { op: rejectNegativeTitle } ] }
-        t5: { template: "{docTitle}", steps: [ { op: rejectNegativeTitle } ] }
-        t6: { template: "{requestUrl}", steps: [ { op: urlSlugTitle }, { op: rejectNegativeTitle } ] }
-        title: { coalesceVars: [ t1, t2, t3, t4, t5, t6 ] }
-        desc: { metaKeys: [ "og:description", "description" ], steps: [ { op: plainField, maxChars: 600 } ], markdownFormatted: true }
-        bodyMd: { cssHtmlToMd: [ "#bill-summary", "#opinion-content", ".document-details", "article", "main" ], markdownFormatted: true }
-        descOnly: { template: "{desc}", whenVars: [ desc ], steps: [ { op: when, when: { var: bodyMd, op: equals, value: "" }, else: "" } ], markdownFormatted: true }
-        factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: "^0$", to: "" } ] }
-        content: { coalesceVars: [ bodyMd, factCount, desc ] }
-        one: { literal: "1" }
-        urlChk: { template: "{requestUrl}", steps: [ { op: when, when: { op: matches, value: "(?i)/404|/not-found|/maintenance|error=true|unblock\\.federalregister\\.gov|^[^?#]*/error(?:/|\\.html?(?:[?#]|$)|[?#]|$)", not: true }, else: "" } ] }
+        hasReal:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<h1|<article|<table|application/ld\+json|__next_data__|__nuxt)
+        hasSpa:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id=["'](?:root|app)["']></div>|<div id="(?:__next|__nuxt)"></div>|<app-root></app-root>|<ui-view></ui-view>)
+        noSpa:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: hasSpa
+                op: equals
+                value: ""
+              else: ""
+        bodyBig:
+          regexExtract:
+            source: probe
+            pattern: (?s)^(.*)
+          steps:
+            - op: when
+              when:
+                op: lenGte
+                num: 4096
+              then: "1"
+              else: ""
+        spaOk:
+          coalesceVars:
+            - hasReal
+            - noSpa
+            - bodyBig
+        docTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        docTitleChk:
+          template: |-
+            ok
+            {docTitle}
+          steps:
+            - op: rejectNegativeTitle
+        t1:
+          cssText:
+            - h1.legDetail
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t2:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t3:
+          cssText:
+            - .bill-title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t4:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+            - op: rejectNegativeTitle
+        t5:
+          template: "{docTitle}"
+          steps:
+            - op: rejectNegativeTitle
+        t6:
+          template: "{requestUrl}"
+          steps:
+            - op: urlSlugTitle
+            - op: rejectNegativeTitle
+        title:
+          coalesceVars:
+            - t1
+            - t2
+            - t3
+            - t4
+            - t5
+            - t6
+        desc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+          markdownFormatted: true
+        bodyMd:
+          cssHtmlToMd:
+            - "#bill-summary"
+            - "#opinion-content"
+            - .document-details
+            - article
+            - main
+          markdownFormatted: true
+        descOnly:
+          template: "{desc}"
+          whenVars:
+            - desc
+          steps:
+            - op: when
+              when:
+                var: bodyMd
+                op: equals
+                value: ""
+              else: ""
+          markdownFormatted: true
+        factCount:
+          paths:
+            - facts
+          steps:
+            - op: count
+            - op: regex
+              mode: replace
+              pattern: ^0$
+              to: ""
+        content:
+          coalesceVars:
+            - bodyMd
+            - factCount
+            - desc
+        one:
+          literal: "1"
+        urlChk:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/404|/not-found|/maintenance|error=true|unblock\.federalregister\.gov|^[^?#]*/error(?:/|\.html?(?:[?#]|$)|[?#]|$)
+                not: true
+              else: ""
       emit:
         titleTemplate: "{title}"
         descriptionVar: desc
         preserveBodyLinksFromVar: bodyMd
         sections:
-          - { arrayPath: facts, itemVars: { v: { paths: [ value ], steps: [ { op: plainField, maxChars: 240 } ], markdownFormatted: true } }, requireItemVar: v, itemTemplate: "**{key}**: {v}" }
-          - { textVar: bodyMd }
-          - { textVar: descOnly }
-        recordFields: { source: regulations.gov, title: "{title}", url: "{requestUrl}" }
-        pagination: { totalVar: one, returnedVar: one }
+          - arrayPath: facts
+            itemVars:
+              v:
+                paths:
+                  - value
+                steps:
+                  - op: plainField
+                    maxChars: 240
+                markdownFormatted: true
+            requireItemVar: v
+            itemTemplate: "**{key}**: {v}"
+          - textVar: bodyMd
+          - textVar: descOnly
+        recordFields:
+          source: regulations.gov
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalVar: one
+          returnedVar: one

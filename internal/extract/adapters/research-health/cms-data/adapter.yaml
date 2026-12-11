@@ -202,8 +202,8 @@ htmlRoutes:
         # Legacy SPA guard: an app-root / #app / #root mount without <h1>, <table> or JSON-LD never emits.
         - when: { probeContains: [ "<h1", "<table", "application/ld+json" ] }
           extract:
-            guard: { rejectNegativeShell: true, rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ], requireVars: [ title, titleChk, content ] }
+            guard: { rejectNegativeShell: true, rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ], requireVars: [ title, titleChk, content ] }
         - { when: { probeContains: [ "<app-root", 'id="app"', 'id="root"' ] }, extract: { guard: { never: true } } }
         - when: { probeContains: [ "<" ] }
           extract:
-            guard: { rejectNegativeShell: true, rejectAnyProbe: [ "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "you don't have permission to access", "challenge-platform", "cf-turnstile", "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ], requireVars: [ title, titleChk, content ] }
+            guard: { rejectNegativeShell: true, rejectWafProbe: true, rejectAnyProbe: [ "the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found" ], requireVars: [ title, titleChk, content ] }

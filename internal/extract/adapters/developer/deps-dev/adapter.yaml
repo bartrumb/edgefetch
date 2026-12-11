@@ -3,120 +3,281 @@
 id: deps-dev
 name: Open Source Insights (deps.dev)
 category: developer
-description: "Extracts package versions, default/latest stable release, licenses, advisories, and dependencies via the deps.dev v3 JSON API."
+description: Extracts package versions, default/latest stable release, licenses, advisories, and dependencies via the deps.dev v3 JSON API.
 domains:
   - deps.dev
   - api.deps.dev
 auth_mode: pub
 exampleUrls:
-  - "https://api.deps.dev/v3/systems/npm/packages/express"
-
-# Was legacy/deps_dev_json (DSL v2 batch 26). Shared across the three twin routes (P35).
-# Variant 1 handles the single-version endpoint (`versionKey` object); Variant 2 handles the package
-# endpoint (`packageKey` object + `versions[]`), picking default -> newest non-deprecated stable ->
-# newest non-deprecated -> last valid version, and pinning the chosen version first ahead of the
-# reversed `versions[]` list (capped at 25 rows).
+  - https://api.deps.dev/v3/systems/npm/packages/express
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      pkgDec:
+        coalesceVars:
+          - pkgRaw
+        steps:
+          - op: when
+            when:
+              op: contains
+              value: "%"
+          - op: urlDecode
+            mode: path
+          - op: trim
+      pkgName:
+        coalesceVars:
+          - pkgDec
+          - pkgRaw
+        steps:
+          - op: plainField
+            maxChars: 200
+      pIso:
+        coalesceVars:
+          - pRaw
+        steps:
+          - op: regex
+            pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+      pDay:
+        coalesceVars:
+          - pIso
+        steps:
+          - op: regex
+            mode: capture
+            group: 1
+            pattern: ^(.{10})
+          - op: formatDate
+            date:
+              output: isoPassThrough
+      pIsoOK:
+        template: "{pIso}"
+        whenVars:
+          - pIso
+          - pDay
+      pRfc:
+        coalesceVars:
+          - pRaw
+        steps:
+          - op: when
+            when:
+              op: matches
+              value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+              not: true
+          - op: formatDate
+            date:
+              output: isoPassThrough
+      sysPrefix:
+        template: "{sysName}: "
+        whenVars:
+          - sysName
+      sysMd:
+        template: "`{sysName}`"
+        whenVars:
+          - sysName
+        markdownFormatted: true
     guard:
       rejectStrictJsonError: true
       rejectWhen:
         - any:
-            - { field: data.status, op: gte, num: 400 }
+            - field: data.status
+              op: gte
+              num: 400
         - all:
             - any:
-                - all: [ { field: code, op: gte, num: 3 }, { field: code, op: lt, num: 4 } ]
-                - all: [ { field: code, op: gte, num: 5 }, { field: code, op: lt, num: 6 } ]
-                - all: [ { field: code, op: gte, num: 7 }, { field: code, op: lt, num: 8 } ]
-                - all: [ { field: code, op: gte, num: 16 }, { field: code, op: lt, num: 17 } ]
+                - all:
+                    - field: code
+                      op: gte
+                      num: 3
+                    - field: code
+                      op: lt
+                      num: 4
+                - all:
+                    - field: code
+                      op: gte
+                      num: 5
+                    - field: code
+                      op: lt
+                      num: 6
+                - all:
+                    - field: code
+                      op: gte
+                      num: 7
+                    - field: code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: code
+                      op: gte
+                      num: 16
+                    - field: code
+                      op: lt
+                      num: 17
             - any:
-                - { field: message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-                - { field: message, op: exists, fieldTypes: [ number, bool ] }
+                - field: message
+                  op: matches
+                  value: "[^\\t\\n\\v\\f\\r \\x{85}\\x{A0}\\p{Z}]"
+                  fieldTypes:
+                    - string
+                - field: message
+                  op: exists
+                  fieldTypes:
+                    - number
+                    - bool
+    emit:
+      titleTemplate: "{title}"
   variants:
-    # Case 1: Single version endpoint (`/v3/systems/{sys}/packages/{pkg}/versions/{ver}`).
     - when:
-        condition: { field: versionKey, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: versionKey
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
-        guard: { requireVars: [ pkgName, ver ] }
+        guard:
+          requireVars:
+            - pkgName
+            - ver
         vars:
           sysName:
-            paths: [ versionKey.system ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 32 }, { op: case, case: lower } ]
+            paths:
+              - versionKey.system
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+              - op: case
+                case: lower
           pkgRaw:
-            paths: [ versionKey.name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
-          pkgDec:
-            coalesceVars: [ pkgRaw ]
+            paths:
+              - versionKey.name
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: when, when: { op: contains, value: "%" } }
-              - { op: urlDecode, mode: path }
-              - { op: trim }
-          pkgName:
-            coalesceVars: [ pkgDec, pkgRaw ]
-            steps: [ { op: plainField, maxChars: 200 } ]
+              - op: trim
           ver:
-            paths: [ versionKey.version ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - versionKey.version
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+              - op: plainField
+                maxChars: 64
+              - op: regex
+                pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
           pRaw:
-            paths: [ publishedAt ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ]
-          pIso:
-            coalesceVars: [ pRaw ]
-            steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ]
-          pDay:
-            coalesceVars: [ pIso ]
-            steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ]
-          pIsoOK: { template: "{pIso}", whenVars: [ pIso, pDay ] }
-          pRfc:
-            coalesceVars: [ pRaw ]
+            paths:
+              - publishedAt
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }
-              - { op: formatDate, date: { output: isoPassThrough } }
-          pub: { coalesceVars: [ pIsoOK, pRfc ] }
+              - op: plainField
+                maxChars: 48
+              - op: plainField
+                maxChars: 64
+          pub:
+            coalesceVars:
+              - pIsoOK
+              - pRfc
           licenses:
-            paths: [ licenses ]
-            pathTypes: [ array ]
-            each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            paths:
+              - licenses
+            pathTypes:
+              - array
+            each:
+              paths:
+                - _value
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
             limit: 8
-            join: "\n"
+            join: |+
+              
           licMd:
-            coalesceVars: [ licenses ]
-            steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ]
+            coalesceVars:
+              - licenses
+            steps:
+              - op: replaceLiteral
+                from: |+
+                  
+                to: ", "
+              - op: replaceLiteral
+                from: "&gt;"
+                to: ">"
             markdownFormatted: true
-          advCount: { lenOf: advisoryKeys, pathTypes: [ array ], default: "0" }
+          advCount:
+            lenOf: advisoryKeys
+            pathTypes:
+              - array
+            default: "0"
           isDef:
-            paths: [ isDefault ]
-            pathTypes: [ bool ]
-            steps: [ { op: when, when: { op: equals, value: "true" } } ]
-          isDefRec: { coalesceVars: [ isDef ], default: "false" }
+            paths:
+              - isDefault
+            pathTypes:
+              - bool
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+          isDefRec:
+            coalesceVars:
+              - isDef
+            default: "false"
           isDep:
-            paths: [ isDeprecated ]
-            pathTypes: [ bool ]
-            steps: [ { op: when, when: { op: equals, value: "true" } } ]
-          sysPrefix: { template: "{sysName}: ", whenVars: [ sysName ] }
-          title: { template: "{sysPrefix}{pkgName} {ver}" }
-          sysMd: { template: "`{sysName}`", whenVars: [ sysName ], markdownFormatted: true }
-          verMd: { template: "`{ver}`", markdownFormatted: true }
-          pubMd: { coalesceVars: [ pub ], markdownFormatted: true }
+            paths:
+              - isDeprecated
+            pathTypes:
+              - bool
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+          title:
+            template: "{sysPrefix}{pkgName} {ver}"
+          verMd:
+            template: "`{ver}`"
+            markdownFormatted: true
+          pubMd:
+            coalesceVars:
+              - pub
+            markdownFormatted: true
         emit:
-          titleTemplate: "{title}"
           publishedTimeVar: pub
           bullets:
-            - { label: System, template: "{sysMd}", whenVar: sysMd }
-            - { label: Version, template: "{verMd}" }
-            - { label: Default, template: "true", whenVar: isDef }
-            - { label: Deprecated, template: "true", whenVar: isDep }
-            - { label: Published, template: "{pubMd}", whenVar: pubMd }
-            - { label: Licenses, template: "{licMd}", whenVar: licMd }
-            - { label: Advisories, template: "{advCount}" }
+            - label: System
+              template: "{sysMd}"
+              whenVar: sysMd
+            - label: Version
+              template: "{verMd}"
+            - label: Default
+              template: "true"
+              whenVar: isDef
+            - label: Deprecated
+              template: "true"
+              whenVar: isDep
+            - label: Published
+              template: "{pubMd}"
+              whenVar: pubMd
+            - label: Licenses
+              template: "{licMd}"
+              whenVar: licMd
+            - label: Advisories
+              template: "{advCount}"
           keepEmptyRecordFields: true
           recordFields:
             source: deps-dev
@@ -128,24 +289,47 @@ dslV2:
             publishedAt: "{pub}"
             licenses: "{licenses}"
           recordTypes:
-            isDefault: { type: bool }
-            advisories: { type: int }
-            publishedAt: { omitEmpty: true }
-            licenses: { type: array, sep: "\n", omitEmpty: true }
-          pagination: { defaultTotal: 1 }
-
-    # Case 2: Package endpoint (`/v3/systems/{sys}/packages/{pkg}`).
+            isDefault:
+              type: bool
+            advisories:
+              type: int
+            publishedAt:
+              omitEmpty: true
+            licenses:
+              type: array
+              sep: |+
+                
+              omitEmpty: true
+          pagination:
+            defaultTotal: 1
+        source:
+          kind: json
     - when:
-        condition: { field: packageKey, op: lenGte, num: 0, fieldTypes: [ object ] }
+        condition:
+          field: packageKey
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - object
       extract:
-        guard: { requireVars: [ pkgName, chosenVer ] }
+        guard:
+          requireVars:
+            - pkgName
+            - chosenVer
         collections:
           validVers:
             arrayPath: versions
             filter:
               all:
-                - { field: versionKey.version, op: lenLte, num: 64, fieldTypes: [ string, number ] }
-                - { field: versionKey.version, op: matches, value: '^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$' }
+                - field: versionKey.version
+                  op: lenLte
+                  num: 64
+                  fieldTypes:
+                    - string
+                    - number
+                - field: versionKey.version
+                  op: matches
+                  value: ^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$
           revVers:
             arrayPath: validVers
             reverse: true
@@ -153,27 +337,54 @@ dslV2:
             arrayPath: revVers
             filter:
               all:
-                - { field: isDefault, op: equals, value: "true", fieldTypes: [ bool ] }
+                - field: isDefault
+                  op: equals
+                  value: "true"
+                  fieldTypes:
+                    - bool
             limit: 1
           nonDepStable:
             arrayPath: validVers
             filter:
               all:
-                - { field: isDeprecated, op: equals, value: "true", fieldTypes: [ bool ], not: true }
-                - { field: versionKey.version, op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true }
+                - field: isDeprecated
+                  op: equals
+                  value: "true"
+                  fieldTypes:
+                    - bool
+                  not: true
+                - field: versionKey.version
+                  op: matches
+                  value: (?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)
+                  not: true
             sort:
-              - { field: versionKey.version, dir: desc, type: semverCore, plainMaxChars: 64 }
+              - field: versionKey.version
+                dir: desc
+                type: semverCore
+                plainMaxChars: 64
             limit: 1
           nonDep:
             arrayPath: validVers
             filter:
               all:
-                - { field: isDeprecated, op: equals, value: "true", fieldTypes: [ bool ], not: true }
+                - field: isDeprecated
+                  op: equals
+                  value: "true"
+                  fieldTypes:
+                    - bool
+                  not: true
             sort:
-              - { field: versionKey.version, dir: desc, type: semverCore, plainMaxChars: 64 }
+              - field: versionKey.version
+                dir: desc
+                type: semverCore
+                plainMaxChars: 64
             limit: 1
           chosenCol:
-            arrayPaths: [ defChoice, nonDepStable, nonDep, revVers ]
+            arrayPaths:
+              - defChoice
+              - nonDepStable
+              - nonDep
+              - revVers
             limit: 1
           orderedVers:
             arrayPath: revVers
@@ -183,64 +394,91 @@ dslV2:
             limit: 25
         vars:
           sysName:
-            paths: [ packageKey.system ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 32 }, { op: case, case: lower } ]
+            paths:
+              - packageKey.system
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 32
+              - op: case
+                case: lower
           pkgRaw:
-            paths: [ packageKey.name ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: trim } ]
-          pkgDec:
-            coalesceVars: [ pkgRaw ]
+            paths:
+              - packageKey.name
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: when, when: { op: contains, value: "%" } }
-              - { op: urlDecode, mode: path }
-              - { op: trim }
-          pkgName:
-            coalesceVars: [ pkgDec, pkgRaw ]
-            steps: [ { op: plainField, maxChars: 200 } ]
+              - op: trim
           chosenVer:
-            paths: [ chosenCol.0.versionKey.version ]
-            pathTypes: [ string, number, bool ]
+            paths:
+              - chosenCol.0.versionKey.version
+            pathTypes:
+              - string
+              - number
+              - bool
             steps:
-              - { op: plainField, maxChars: 64 }
-              - { op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+              - op: plainField
+                maxChars: 64
+              - op: regex
+                pattern: ^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$
           chosenDef:
-            paths: [ chosenCol.0.isDefault ]
-            pathTypes: [ bool ]
-            steps: [ { op: when, when: { op: equals, value: "true" } } ]
-          pRaw:
-            paths: [ chosenCol.0.publishedAt ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ]
-          pIso:
-            coalesceVars: [ pRaw ]
-            steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ]
-          pDay:
-            coalesceVars: [ pIso ]
-            steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ]
-          pIsoOK: { template: "{pIso}", whenVars: [ pIso, pDay ] }
-          pRfc:
-            coalesceVars: [ pRaw ]
+            paths:
+              - chosenCol.0.isDefault
+            pathTypes:
+              - bool
             steps:
-              - { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }
-              - { op: formatDate, date: { output: isoPassThrough } }
-          chosenPub: { coalesceVars: [ pIsoOK, pRfc ] }
-          totalVers: { lenOf: validVers }
-          sysPrefix: { template: "{sysName}: ", whenVars: [ sysName ] }
-          title: { template: "{sysPrefix}{pkgName} {chosenVer}" }
-          sysMd: { template: "`{sysName}`", whenVars: [ sysName ], markdownFormatted: true }
-          verMd: { template: "`{chosenVer}`", markdownFormatted: true }
-          pubMd: { coalesceVars: [ chosenPub ], markdownFormatted: true }
+              - op: when
+                when:
+                  op: equals
+                  value: "true"
+          pRaw:
+            paths:
+              - chosenCol.0.publishedAt
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 48
+              - op: plainField
+                maxChars: 64
+          chosenPub:
+            coalesceVars:
+              - pIsoOK
+              - pRfc
+          totalVers:
+            lenOf: validVers
+          title:
+            template: "{sysPrefix}{pkgName} {chosenVer}"
+          verMd:
+            template: "`{chosenVer}`"
+            markdownFormatted: true
+          pubMd:
+            coalesceVars:
+              - chosenPub
+            markdownFormatted: true
         emit:
-          titleTemplate: "{title}"
           publishedTimeVar: chosenPub
           bullets:
-            - { label: System, template: "{sysMd}", whenVar: sysMd }
-            - { label: Selected Version, template: "{verMd}" }
-            - { label: Default Release, template: "true", whenVar: chosenDef }
-            - { label: Published, template: "{pubMd}", whenVar: pubMd }
-            - { label: Total Versions, template: "{totalVers}" }
+            - label: System
+              template: "{sysMd}"
+              whenVar: sysMd
+            - label: Selected Version
+              template: "{verMd}"
+            - label: Default Release
+              template: "true"
+              whenVar: chosenDef
+            - label: Published
+              template: "{pubMd}"
+              whenVar: pubMd
+            - label: Total Versions
+              template: "{totalVers}"
           sections:
             - heading: Versions
               arrayPath: orderedVers
@@ -248,37 +486,98 @@ dslV2:
               failIfEmptyRows: true
               itemVars:
                 iv:
-                  paths: [ versionKey.version ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
-                iDefTrue:
-                  paths: [ isDefault ]
-                  pathTypes: [ bool ]
-                  steps: [ { op: when, when: { op: equals, value: "true" } } ]
-                iDef: { coalesceVars: [ iDefTrue ], default: "false" }
-                iDepTrue:
-                  paths: [ isDeprecated ]
-                  pathTypes: [ bool ]
-                  steps: [ { op: when, when: { op: equals, value: "true" } } ]
-                iDep: { coalesceVars: [ iDepTrue ], default: "false" }
-                ipRaw:
-                  paths: [ publishedAt ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ]
-                ipIso:
-                  coalesceVars: [ ipRaw ]
-                  steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ]
-                ipDay:
-                  coalesceVars: [ ipIso ]
-                  steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ]
-                ipIsoOK: { template: "{ipIso}", whenVars: [ ipIso, ipDay ] }
-                ipRfc:
-                  coalesceVars: [ ipRaw ]
+                  paths:
+                    - versionKey.version
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }
-                    - { op: formatDate, date: { output: isoPassThrough } }
-                ipPub: { coalesceVars: [ ipIsoOK, ipRfc ] }
-                ipCell: { coalesceVars: [ ipPub ], default: "-", markdownFormatted: true }
+                    - op: plainField
+                      maxChars: 64
+                iDefTrue:
+                  paths:
+                    - isDefault
+                  pathTypes:
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        op: equals
+                        value: "true"
+                iDef:
+                  coalesceVars:
+                    - iDefTrue
+                  default: "false"
+                iDepTrue:
+                  paths:
+                    - isDeprecated
+                  pathTypes:
+                    - bool
+                  steps:
+                    - op: when
+                      when:
+                        op: equals
+                        value: "true"
+                iDep:
+                  coalesceVars:
+                    - iDepTrue
+                  default: "false"
+                ipRaw:
+                  paths:
+                    - publishedAt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 48
+                    - op: plainField
+                      maxChars: 64
+                ipIso:
+                  coalesceVars:
+                    - ipRaw
+                  steps:
+                    - op: regex
+                      pattern: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                ipDay:
+                  coalesceVars:
+                    - ipIso
+                  steps:
+                    - op: regex
+                      mode: capture
+                      group: 1
+                      pattern: ^(.{10})
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                ipIsoOK:
+                  template: "{ipIso}"
+                  whenVars:
+                    - ipIso
+                    - ipDay
+                ipRfc:
+                  coalesceVars:
+                    - ipRaw
+                  steps:
+                    - op: when
+                      when:
+                        op: matches
+                        value: ^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)
+                        not: true
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                ipPub:
+                  coalesceVars:
+                    - ipIsoOK
+                    - ipRfc
+                ipCell:
+                  coalesceVars:
+                    - ipPub
+                  default: "-"
+                  markdownFormatted: true
               keepEmptyRecordFields: true
               recordFields:
                 source: deps-dev
@@ -289,17 +588,24 @@ dslV2:
                 isDeprecated: "{iDep}"
                 publishedAt: "{ipPub}"
               recordTypes:
-                isDefault: { type: bool }
-                isDeprecated: { type: bool }
-                publishedAt: { omitEmpty: true }
+                isDefault:
+                  type: bool
+                isDeprecated:
+                  type: bool
+                publishedAt:
+                  omitEmpty: true
               columns:
-                - { header: Version, template: "{iv}" }
-                - { header: Default, template: "{iDef}" }
-                - { header: Published, template: "{ipCell}" }
+                - header: Version
+                  template: "{iv}"
+                - header: Default
+                  template: "{iDef}"
+                - header: Published
+                  template: "{ipCell}"
           pagination:
             totalPath: validVers
             cursorMode: offset
-
+        source:
+          kind: json
 routes:
   - match:
       hosts:
@@ -310,7 +616,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       hosts:
         - deps.dev
@@ -326,11 +631,10 @@ routes:
           minLen: 1
           maxLen: 120
     twin:
-      fetchUrl: "https://api.deps.dev/v3/systems/npm/packages/{scope}%2F{pkg}"
+      fetchUrl: https://api.deps.dev/v3/systems/npm/packages/{scope}%2F{pkg}
       kind: json
       accept: application/json
       maxBytes: 4194304
-
   - match:
       hosts:
         - deps.dev
@@ -349,11 +653,10 @@ routes:
           minLen: 1
           maxLen: 200
     twin:
-      fetchUrl: "https://api.deps.dev/v3/systems/{system}/packages/{pkg}"
+      fetchUrl: https://api.deps.dev/v3/systems/{system}/packages/{pkg}
       kind: json
       accept: application/json
       maxBytes: 4194304
-
 htmlRoutes:
   - id: deps-dev
     match:
@@ -361,4 +664,4 @@ htmlRoutes:
         - deps.dev
       exactSegments: false
     uses: legacy/deps_dev_html
-    justification: "Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate."
+    justification: Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate.

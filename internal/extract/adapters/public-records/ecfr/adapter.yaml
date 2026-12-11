@@ -3,70 +3,208 @@
 id: ecfr
 name: Electronic Code of Federal Regulations (eCFR)
 category: public-records
-description: "Public eCFR Versioner and Search API adapter enforcing strict robots.txt politeness on structure, ancestry, versions, titles, and search endpoints."
+description: Public eCFR Versioner and Search API adapter enforcing strict robots.txt politeness on structure, ancestry, versions, titles, and search endpoints.
 domains:
   - ecfr.gov
   - www.ecfr.gov
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://www.ecfr.gov/api/versioner/v1/titles.json"
-  - "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-16.json?part=1512"
-  - "https://www.ecfr.gov/api/search/v1/results?query=bicycle&per_page=2"
-
-# Was legacy/ecfr_api_json (DSL v2 batch 37): shared P35 spec covering all 6 eCFR Versioner, Search, and Admin API JSON shapes.
+  - https://www.ecfr.gov/api/versioner/v1/titles.json
+  - https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-16.json?part=1512
+  - https://www.ecfr.gov/api/search/v1/results?query=bicycle&per_page=2
 dsl: 2
 dslV2:
   defaults:
-    source: { kind: json }
+    vars:
+      metaTotal:
+        paths:
+          - meta.total_count
+        pathTypes:
+          - number
+        steps:
+          - op: when
+            when:
+              op: gte
+              num: 0
+            else: ""
+          - op: toInt
+            mode: truncate
+      queryDesc:
+        paths:
+          - meta.description
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 200
     guard:
       rejectJsonError: true
       rejectWhen:
-        - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-        - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: errorCode, op: notEquals, value: "0", fieldTypes: [ number ] }
-        - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: alert, op: matches, value: '\S', fieldTypes: [ string ] }
-        - { field: alert, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - { field: alert, op: equals, value: "true", fieldTypes: [ bool ] }
-        - { field: status, op: matches, value: '^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$', fieldTypes: [ string ] }
-        - { field: code, op: matches, value: '^(?i)\s*(?:not_found|unauthorized|rest_)', fieldTypes: [ string ] }
+        - field: error
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: error
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: error
+          op: equals
+          value: "true"
+          fieldTypes:
+            - bool
+        - field: errors
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: errors
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: errorMessages
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: errorMessages
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: error_message
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: error_message
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: errorMessage
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: errorMessage
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: errorCode
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: errorCode
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: errorCode
+          op: notEquals
+          value: "0"
+          fieldTypes:
+            - number
+        - field: fault
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: fault
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: exception
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: exception
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: alert
+          op: matches
+          value: \S
+          fieldTypes:
+            - string
+        - field: alert
+          op: lenGte
+          num: 1
+          fieldTypes:
+            - array
+            - object
+        - field: alert
+          op: equals
+          value: "true"
+          fieldTypes:
+            - bool
+        - field: status
+          op: matches
+          value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+          fieldTypes:
+            - string
+        - field: code
+          op: matches
+          value: ^(?i)\s*(?:not_found|unauthorized|rest_)
+          fieldTypes:
+            - string
         - all:
-            - { field: ".", op: lenLte, num: 2 }
-            - { field: detail, op: matches, value: '\S', fieldTypes: [ string ] }
+            - field: .
+              op: lenLte
+              num: 2
+            - field: detail
+              op: matches
+              value: \S
+              fieldTypes:
+                - string
+    emit:
+      titleTemplate: eCFR Titles Index
+      pagination:
+        totalVar: rawTotal
+        cursorMode: offset
   variants:
-    # 1. /api/versioner/v1/titles.json
-    - when: { isArray: titles }
+    - when:
+        isArray: titles
       extract:
-        defaults: {}
         guard:
-          fallbackUnlessVars: [ hasTitles ]
+          fallbackUnlessVars:
+            - hasTitles
         collections:
           objs:
             arrayPath: titles
         vars:
-          rawTotal: { lenOf: titles }
+          rawTotal:
+            lenOf: titles
           hasTitles:
             lenOf: titles
-            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
         emit:
-          titleTemplate: "eCFR Titles Index"
           bullets:
-            - { label: Returned, template: "{_returned} of {_total}" }
+            - label: Returned
+              template: "{_returned} of {_total}"
           sections:
             - heading: Titles
               arrayPath: objs
@@ -77,86 +215,135 @@ dslV2:
               keepEmptyRecordFields: true
               itemVars:
                 num:
-                  paths: [ number ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 16 } ]
+                  paths:
+                    - number
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
                 name:
-                  paths: [ name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
-                hasKey: { coalesceVars: [ num, name ] }
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                hasKey:
+                  coalesceVars:
+                    - num
+                    - name
                 amended:
-                  paths: [ latest_amended_on ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
+                  paths:
+                    - latest_amended_on
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
                 upToDate:
-                  paths: [ up_to_date_as_of ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
+                  paths:
+                    - up_to_date_as_of
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
                 resBool:
-                  paths: [ reserved ]
-                  pathTypes: [ bool ]
+                  paths:
+                    - reserved
+                  pathTypes:
+                    - bool
                   default: "false"
               columns:
-                - { header: Title, template: "{num}" }
-                - { header: Name, template: "{name}" }
-                - { header: Latest Amended, template: "{amended}" }
-                - { header: Up To Date, template: "{upToDate}" }
+                - header: Title
+                  template: "{num}"
+                - header: Name
+                  template: "{name}"
+                - header: Latest Amended
+                  template: "{amended}"
+                - header: Up To Date
+                  template: "{upToDate}"
               recordFields:
-                source: "ecfr"
+                source: ecfr
                 number: "{num}"
                 name: "{name}"
                 reserved: "{resBool}"
                 latestAmendedOn: "{amended}"
                 upToDateAsOf: "{upToDate}"
               recordTypes:
-                reserved: { type: bool }
-                latestAmendedOn: { omitEmpty: true }
-                upToDateAsOf: { omitEmpty: true }
-          pagination:
-            totalVar: rawTotal
-            cursorMode: offset
+                reserved:
+                  type: bool
+                latestAmendedOn:
+                  omitEmpty: true
+                upToDateAsOf:
+                  omitEmpty: true
         fallback:
           guard:
             requireWhen:
-              - { field: titles, op: lenEq, num: 0, fieldTypes: [ array ] }
+              - field: titles
+                op: lenEq
+                num: 0
+                fieldTypes:
+                  - array
           emit:
-            titleTemplate: "eCFR Titles Index"
             bullets:
-              - { label: Returned, template: "0 of 0" }
+              - label: Returned
+                template: 0 of 0
             pagination:
               defaultTotal: 0
               cursorMode: offset
-    - when: { isArray: results }
-      extract:
+          source:
+            kind: json
+        source:
+          kind: json
         defaults: {}
+    - when:
+        isArray: results
+      extract:
+        defaults:
+          emit:
+            titleWhenVar: queryDesc
+            titleTemplate: "eCFR Search: {queryDesc}"
+            titleFallbackTemplate: eCFR Search Results
+            pagination:
+              totalVar: effTotal
+              cursorMode: offset
         guard:
-          fallbackUnlessVars: [ hasResults ]
+          fallbackUnlessVars:
+            - hasResults
         collections:
           objs:
             arrayPath: results
         vars:
-          rawLen: { lenOf: results }
+          rawLen:
+            lenOf: results
           hasResults:
             lenOf: results
-            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
-          metaTotal:
-            paths: [ meta.total_count ]
-            pathTypes: [ number ]
             steps:
-              - { op: when, when: { op: gte, num: 0 }, else: "" }
-              - { op: toInt, mode: truncate }
-          effTotal: { coalesceVars: [ metaTotal, rawLen ] }
-          queryDesc:
-            paths: [ meta.description ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 200 } ]
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
+          effTotal:
+            coalesceVars:
+              - metaTotal
+              - rawLen
         emit:
-          titleWhenVar: queryDesc
-          titleTemplate: "eCFR Search: {queryDesc}"
-          titleFallbackTemplate: "eCFR Search Results"
           bullets:
-            - { label: Returned, template: "{_returned} of {_total}" }
+            - label: Returned
+              template: "{_returned} of {_total}"
           sections:
             - heading: Results
               arrayPath: objs
@@ -167,129 +354,222 @@ dslV2:
               keepEmptyRecordFields: true
               itemVars:
                 startsOn:
-                  paths: [ starts_on ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
-                typ:
-                  paths: [ type ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 32 } ]
-                cfrTitle:
-                  paths: [ hierarchy.title ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 16 } ]
-                part:
-                  paths: [ hierarchy.part ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 24 } ]
-                section:
-                  paths: [ hierarchy.section ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 32 } ]
-                hSec:
-                  paths: [ headings.section ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
-                hPart:
-                  paths: [ headings.part ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
-                hTit:
-                  paths: [ headings.title ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
-                heading: { coalesceVars: [ hSec, hPart, hTit ] }
-                excerpt:
-                  paths: [ full_text_excerpt ]
-                  pathTypes: [ string, number, bool ]
+                  paths:
+                    - starts_on
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
                   steps:
-                    - { op: htmlToMd }
-                    - { op: plainField, maxChars: 300 }
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                typ:
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                cfrTitle:
+                  paths:
+                    - hierarchy.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 16
+                part:
+                  paths:
+                    - hierarchy.part
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 24
+                section:
+                  paths:
+                    - hierarchy.section
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
+                hSec:
+                  paths:
+                    - headings.section
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                hPart:
+                  paths:
+                    - headings.part
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                hTit:
+                  paths:
+                    - headings.title
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                heading:
+                  coalesceVars:
+                    - hSec
+                    - hPart
+                    - hTit
+                excerpt:
+                  paths:
+                    - full_text_excerpt
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: htmlToMd
+                    - op: plainField
+                      maxChars: 300
                 citeSec:
                   template: "{cfrTitle} CFR {section}"
-                  whenVars: [ section ]
-                  steps: [ { op: trim } ]
+                  whenVars:
+                    - section
+                  steps:
+                    - op: trim
                 citePart:
                   template: "{cfrTitle} CFR Part {part}"
-                  whenVars: [ part ]
-                  steps: [ { op: trim } ]
+                  whenVars:
+                    - part
+                  steps:
+                    - op: trim
                 citeBase:
                   template: "{cfrTitle} CFR"
-                  steps: [ { op: trim } ]
-                cite: { coalesceVars: [ citeSec, citePart, citeBase ] }
+                  steps:
+                    - op: trim
+                cite:
+                  coalesceVars:
+                    - citeSec
+                    - citePart
+                    - citeBase
                 citeNonTrivial:
-                  coalesceVars: [ cite ]
-                  steps: [ { op: regex, mode: replace, pattern: '^CFR$', to: "" } ]
-                hasRow: { coalesceVars: [ heading, citeNonTrivial, excerpt ] }
+                  coalesceVars:
+                    - cite
+                  steps:
+                    - op: regex
+                      mode: replace
+                      pattern: ^CFR$
+                      to: ""
+                hasRow:
+                  coalesceVars:
+                    - heading
+                    - citeNonTrivial
+                    - excerpt
               columns:
-                - { header: Citation, template: "{cite}" }
-                - { header: Heading, template: "{heading}" }
-                - { header: Effective, template: "{startsOn}" }
-                - { header: Excerpt, template: "{excerpt}" }
+                - header: Citation
+                  template: "{cite}"
+                - header: Heading
+                  template: "{heading}"
+                - header: Effective
+                  template: "{startsOn}"
+                - header: Excerpt
+                  template: "{excerpt}"
               recordFields:
-                source: "ecfr"
+                source: ecfr
                 citation: "{cite}"
                 type: "{typ}"
                 heading: "{heading}"
                 startsOn: "{startsOn}"
                 excerpt: "{excerpt}"
               recordTypes:
-                heading: { omitEmpty: true }
-                startsOn: { omitEmpty: true }
-                excerpt: { omitEmpty: true }
-          pagination:
-            totalVar: effTotal
-            cursorMode: offset
+                heading:
+                  omitEmpty: true
+                startsOn:
+                  omitEmpty: true
+                excerpt:
+                  omitEmpty: true
         fallback:
           guard:
             requireWhen:
-              - { field: results, op: lenEq, num: 0, fieldTypes: [ array ] }
+              - field: results
+                op: lenEq
+                num: 0
+                fieldTypes:
+                  - array
           vars:
-            zero: { literal: "0" }
-            metaTotal:
-              paths: [ meta.total_count ]
-              pathTypes: [ number ]
-              steps:
-                - { op: when, when: { op: gte, num: 0 }, else: "" }
-                - { op: toInt, mode: truncate }
-            effTotal: { coalesceVars: [ metaTotal, zero ] }
-            queryDesc:
-              paths: [ meta.description ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: plainField, maxChars: 200 } ]
+            zero:
+              literal: "0"
+            effTotal:
+              coalesceVars:
+                - metaTotal
+                - zero
           emit:
-            titleWhenVar: queryDesc
-            titleTemplate: "eCFR Search: {queryDesc}"
-            titleFallbackTemplate: "eCFR Search Results"
             bullets:
-              - { label: Returned, template: "0 of {_total}" }
+              - label: Returned
+                template: 0 of {_total}
             sections:
               - arrayPath: results
-                emptyText: "No eCFR results found."
-            pagination:
-              totalVar: effTotal
-              cursorMode: offset
-
-    # 3. /api/versioner/v1/ancestry/
-    - when: { isArray: ancestors }
+                emptyText: No eCFR results found.
+          source:
+            kind: json
+        source:
+          kind: json
+    - when:
+        isArray: ancestors
       extract:
         collections:
           ancObjs:
             arrayPath: ancestors
             limit: 25
         vars:
-          rawTotal: { lenOf: ancestors }
+          rawTotal:
+            lenOf: ancestors
           lastLblRaw:
-            paths: [ "ancObjs[-1].label" ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 200 } ]
+            paths:
+              - ancObjs[-1].label
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 200
           lastIdentRaw:
-            paths: [ "ancObjs[-1].identifier" ]
-            pathTypes: [ string, number, bool ]
-            steps: [ { op: plainField, maxChars: 64 } ]
+            paths:
+              - ancObjs[-1].identifier
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 64
           lastLabel:
-            coalesceVars: [ lastLblRaw, lastIdentRaw ]
-            steps: [ { op: plainField, maxChars: 160 } ]
+            coalesceVars:
+              - lastLblRaw
+              - lastIdentRaw
+            steps:
+              - op: plainField
+                maxChars: 160
         emit:
           titleTemplate: "eCFR Ancestry: {lastLabel}"
           sections:
@@ -300,65 +580,117 @@ dslV2:
               keepEmptyRecordFields: true
               itemVars:
                 ident:
-                  paths: [ identifier ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
+                  paths:
+                    - identifier
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 typ:
-                  paths: [ type ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 32 } ]
+                  paths:
+                    - type
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
                 lblRaw:
-                  paths: [ label ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 200 } ]
-                lbl: { coalesceVars: [ lblRaw, ident ] }
+                  paths:
+                    - label
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                lbl:
+                  coalesceVars:
+                    - lblRaw
+                    - ident
                 desc:
-                  paths: [ label_description ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 200 } ]
+                  paths:
+                    - label_description
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
                 descDiff:
-                  coalesceVars: [ desc ]
+                  coalesceVars:
+                    - desc
                   steps:
                     - op: when
-                      when: { var: lbl, op: equals, valueVar: desc, ignoreCase: true, not: true }
+                      when:
+                        var: lbl
+                        op: equals
+                        valueVar: desc
+                        ignoreCase: true
+                        not: true
                       else: ""
                 headBoth:
                   template: "{lbl} — {descDiff}"
-                  whenVars: [ lbl, descDiff ]
-                headingCell: { coalesceVars: [ headBoth, lbl, descDiff ] }
+                  whenVars:
+                    - lbl
+                    - descDiff
+                headingCell:
+                  coalesceVars:
+                    - headBoth
+                    - lbl
+                    - descDiff
               columns:
-                - { header: Type, template: "{typ}" }
-                - { header: Identifier, template: "{ident}" }
-                - { header: Heading, template: "{headingCell}" }
+                - header: Type
+                  template: "{typ}"
+                - header: Identifier
+                  template: "{ident}"
+                - header: Heading
+                  template: "{headingCell}"
               recordFields:
-                source: "ecfr"
+                source: ecfr
                 type: "{typ}"
                 identifier: "{ident}"
                 "label": "{lbl}"
                 description: "{desc}"
               recordTypes:
-                description: { omitEmpty: true }
+                description:
+                  omitEmpty: true
           pagination:
             totalVar: rawTotal
-
-    # 4. /api/versioner/v1/versions/
-    - when: { isArray: content_versions }
+        source:
+          kind: json
+    - when:
+        isArray: content_versions
       extract:
-        defaults: {}
+        defaults:
+          emit:
+            titleTemplate: eCFR Content Versions
         guard:
-          fallbackUnlessVars: [ hasVer ]
+          fallbackUnlessVars:
+            - hasVer
         collections:
           objs:
             arrayPath: content_versions
         vars:
-          rawTotal: { lenOf: content_versions }
+          rawTotal:
+            lenOf: content_versions
           hasVer:
             lenOf: content_versions
-            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
         emit:
-          titleTemplate: "eCFR Content Versions"
           bullets:
-            - { label: Returned, template: "{_returned} of {_total}" }
+            - label: Returned
+              template: "{_returned} of {_total}"
           sections:
             - heading: Versions
               arrayPath: objs
@@ -369,86 +701,156 @@ dslV2:
               keepEmptyRecordFields: true
               itemVars:
                 ident:
-                  paths: [ identifier ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
+                  paths:
+                    - identifier
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 name:
-                  paths: [ name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 240 } ]
-                hasKey: { coalesceVars: [ ident, name ] }
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
+                hasKey:
+                  coalesceVars:
+                    - ident
+                    - name
                 d1:
-                  paths: [ date ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
+                  paths:
+                    - date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
                 d2:
-                  paths: [ amendment_date ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
+                  paths:
+                    - amendment_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
                 d3:
-                  paths: [ issue_date ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: formatDate, date: { output: isoPassThrough } } ]
-                dateVal: { coalesceVars: [ d1, d2, d3 ] }
+                  paths:
+                    - issue_date
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoPassThrough
+                dateVal:
+                  coalesceVars:
+                    - d1
+                    - d2
+                    - d3
                 part:
-                  paths: [ part ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 32 } ]
+                  paths:
+                    - part
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
                 sec:
-                  paths: [ section ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 32 } ]
+                  paths:
+                    - section
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 32
               columns:
-                - { header: Date, template: "{dateVal}" }
-                - { header: Identifier, template: "{ident}" }
-                - { header: Section, template: "{name}" }
+                - header: Date
+                  template: "{dateVal}"
+                - header: Identifier
+                  template: "{ident}"
+                - header: Section
+                  template: "{name}"
               recordFields:
-                source: "ecfr"
+                source: ecfr
                 identifier: "{ident}"
                 name: "{name}"
                 date: "{dateVal}"
                 part: "{part}"
                 section: "{sec}"
               recordTypes:
-                date: { omitEmpty: true }
-                part: { omitEmpty: true }
-                section: { omitEmpty: true }
-          pagination:
-            totalVar: rawTotal
-            cursorMode: offset
+                date:
+                  omitEmpty: true
+                part:
+                  omitEmpty: true
+                section:
+                  omitEmpty: true
         fallback:
           guard:
             requireWhen:
-              - { field: content_versions, op: lenEq, num: 0, fieldTypes: [ array ] }
+              - field: content_versions
+                op: lenEq
+                num: 0
+                fieldTypes:
+                  - array
           emit:
-            titleTemplate: "eCFR Content Versions"
             bullets:
-              - { label: Returned, template: "0 of 0" }
+              - label: Returned
+                template: 0 of 0
             sections:
               - arrayPath: content_versions
-                emptyText: "No versions recorded."
+                emptyText: No versions recorded.
             pagination:
               defaultTotal: 0
               cursorMode: offset
-
-    # 5. /api/admin/v1/agencies.json
-    - when: { isArray: agencies }
+          source:
+            kind: json
+        source:
+          kind: json
+    - when:
+        isArray: agencies
       extract:
-        defaults: {}
+        defaults:
+          emit:
+            titleTemplate: eCFR Federal Agencies
         guard:
-          fallbackUnlessVars: [ hasAgencies ]
+          fallbackUnlessVars:
+            - hasAgencies
         collections:
           objs:
             arrayPath: agencies
         vars:
-          rawTotal: { lenOf: agencies }
+          rawTotal:
+            lenOf: agencies
           hasAgencies:
             lenOf: agencies
-            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+            steps:
+              - op: regex
+                mode: replace
+                pattern: ^0$
+                to: ""
         emit:
-          titleTemplate: "eCFR Federal Agencies"
           bullets:
-            - { label: Returned, template: "{_returned} of {_total}" }
+            - label: Returned
+              template: "{_returned} of {_total}"
           sections:
             - heading: Agencies
               arrayPath: objs
@@ -459,152 +861,303 @@ dslV2:
               keepEmptyRecordFields: true
               itemVars:
                 name:
-                  paths: [ name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 200 } ]
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 200
                 shortName:
-                  paths: [ short_name ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 64 } ]
+                  paths:
+                    - short_name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 64
                 slug:
-                  paths: [ slug ]
-                  pathTypes: [ string, number, bool ]
-                  steps: [ { op: plainField, maxChars: 120 } ]
-                hasKey: { coalesceVars: [ name, slug ] }
+                  paths:
+                    - slug
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                hasKey:
+                  coalesceVars:
+                    - name
+                    - slug
               columns:
-                - { header: Agency, template: "{name}" }
-                - { header: Short Name, template: "{shortName}" }
-                - { header: Slug, template: "{slug}" }
+                - header: Agency
+                  template: "{name}"
+                - header: Short Name
+                  template: "{shortName}"
+                - header: Slug
+                  template: "{slug}"
               recordFields:
-                source: "ecfr"
+                source: ecfr
                 name: "{name}"
                 shortName: "{shortName}"
                 slug: "{slug}"
               recordTypes:
-                shortName: { omitEmpty: true }
-                slug: { omitEmpty: true }
-          pagination:
-            totalVar: rawTotal
-            cursorMode: offset
+                shortName:
+                  omitEmpty: true
+                slug:
+                  omitEmpty: true
         fallback:
           guard:
             requireWhen:
-              - { field: agencies, op: lenEq, num: 0, fieldTypes: [ array ] }
+              - field: agencies
+                op: lenEq
+                num: 0
+                fieldTypes:
+                  - array
           emit:
-            titleTemplate: "eCFR Federal Agencies"
             bullets:
-              - { label: Returned, template: "0 of 0" }
+              - label: Returned
+                template: 0 of 0
             pagination:
               defaultTotal: 0
               cursorMode: offset
-
-  # 6. /api/versioner/v1/structure/
+          source:
+            kind: json
+        source:
+          kind: json
   fallback:
     guard:
       requireWhen:
-        - { field: identifier, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+        - field: identifier
+          op: lenGte
+          num: 0
+          fieldTypes:
+            - string
+            - number
+            - bool
+            - array
+            - object
         - any:
-            - { field: children, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-            - { field: label, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
-      requireVars: [ topLabel ]
+            - field: children
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+            - field: label
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - string
+                - number
+                - bool
+                - array
+                - object
+      requireVars:
+        - topLabel
     collections:
       structNodes:
         arrayPath: children
         unnest:
-          - { childPath: children, includeParent: true }
-          - { childPath: children, includeParent: true }
+          - childPath: children
+            includeParent: true
+          - childPath: children
+            includeParent: true
     vars:
       topLblRaw:
-        paths: [ label ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: plainField, maxChars: 240 } ]
+        paths:
+          - label
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 240
       topLvlRaw:
-        paths: [ label_level ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: plainField, maxChars: 120 } ]
+        paths:
+          - label_level
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 120
       topIdent:
-        paths: [ identifier ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: plainField, maxChars: 64 } ]
+        paths:
+          - identifier
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 64
       topType:
-        paths: [ type ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: plainField, maxChars: 32 } ]
-      topLabel: { coalesceVars: [ topLblRaw, topLvlRaw, topIdent ] }
+        paths:
+          - type
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 32
+      topLabel:
+        coalesceVars:
+          - topLblRaw
+          - topLvlRaw
+          - topIdent
       topDesc:
-        paths: [ label_description ]
-        pathTypes: [ string, number, bool ]
-        steps: [ { op: plainField, maxChars: 300 } ]
+        paths:
+          - label_description
+        pathTypes:
+          - string
+          - number
+          - bool
+        steps:
+          - op: plainField
+            maxChars: 300
       topDescDiff:
-        coalesceVars: [ topDesc ]
+        coalesceVars:
+          - topDesc
         steps:
           - op: when
-            when: { var: topLabel, op: contains, valueVar: topDesc, ignoreCase: true, not: true }
+            when:
+              var: topLabel
+              op: contains
+              valueVar: topDesc
+              ignoreCase: true
+              not: true
             else: ""
       titleWithDesc:
         template: "{topLabel} — {topDescDiff}"
-        whenVars: [ topLabel, topDescDiff ]
-      docTitle: { coalesceVars: [ titleWithDesc, topLabel ] }
+        whenVars:
+          - topLabel
+          - topDescDiff
+      docTitle:
+        coalesceVars:
+          - titleWithDesc
+          - topLabel
       nodeCount:
         lenOf: structNodes
-        steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
-      one: { literal: "1" }
-      effTotal: { coalesceVars: [ nodeCount, one ] }
+        steps:
+          - op: regex
+            mode: replace
+            pattern: ^0$
+            to: ""
+      one:
+        literal: "1"
+      effTotal:
+        coalesceVars:
+          - nodeCount
+          - one
     emit:
       titleTemplate: "{docTitle}"
       bullets:
-        - { label: Returned, template: "{_returned} of {_total}" }
+        - label: Returned
+          template: "{_returned} of {_total}"
       sections:
         - heading: Structure
           arrayPath: structNodes
           limit: 25
           keepEmptyRecordFields: true
           emptyRecordFields:
-            source: "ecfr"
+            source: ecfr
             identifier: "{topIdent}"
             type: "{topType}"
             "label": "{topLabel}"
           itemVars:
             ident:
-              paths: [ identifier ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: plainField, maxChars: 64 } ]
+              paths:
+                - identifier
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 64
             cType:
-              paths: [ type ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: plainField, maxChars: 32 } ]
+              paths:
+                - type
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 32
             cLbl:
-              paths: [ label ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: plainField, maxChars: 200 } ]
+              paths:
+                - label
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
             cLvl:
-              paths: [ label_level ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: plainField, maxChars: 120 } ]
-            lbl: { coalesceVars: [ cLbl, cLvl, ident ] }
+              paths:
+                - label_level
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 120
+            lbl:
+              coalesceVars:
+                - cLbl
+                - cLvl
+                - ident
             cDesc:
-              paths: [ label_description ]
-              pathTypes: [ string, number, bool ]
-              steps: [ { op: plainField, maxChars: 200 } ]
-            headingCell: { coalesceVars: [ cDesc, lbl ] }
+              paths:
+                - label_description
+              pathTypes:
+                - string
+                - number
+                - bool
+              steps:
+                - op: plainField
+                  maxChars: 200
+            headingCell:
+              coalesceVars:
+                - cDesc
+                - lbl
           columns:
-            - { header: Type, template: "{cType}" }
-            - { header: Identifier, template: "{ident}" }
-            - { header: Heading, template: "{headingCell}" }
+            - header: Type
+              template: "{cType}"
+            - header: Identifier
+              template: "{ident}"
+            - header: Heading
+              template: "{headingCell}"
           recordFields:
-            source: "ecfr"
+            source: ecfr
             identifier: "{ident}"
             type: "{cType}"
             "label": "{lbl}"
             description: "{cDesc}"
           recordTypes:
-            description: { omitEmpty: true }
+            description:
+              omitEmpty: true
       pagination:
         totalVar: effTotal
         cursorMode: offset
-
+    source:
+      kind: json
 routes:
-  # Direct allowed eCFR Versioner / Search / Admin API endpoints
   - match:
       anyOf:
         - pathEquals:
@@ -619,8 +1172,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-
-  # Web /current/title-<N> URL -> safe allowed Search API twin
   - match:
       exactSegments: false
       pathSegments:
@@ -631,7 +1182,7 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: "https://www.ecfr.gov/api/search/v1/results?query=title+{title}"
+      fetchUrl: https://www.ecfr.gov/api/search/v1/results?query=title+{title}
       kind: json
       accept: application/json
       maxBytes: 4194304

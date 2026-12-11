@@ -3,7 +3,7 @@
 id: setlist-lastfm
 name: Setlist.fm & Last.fm Music Metadata
 category: commerce-social
-description: "Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus Setlist.fm / Last.fm SSR HTML extraction with Fastly challenge rejection."
+description: Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus Setlist.fm / Last.fm SSR HTML extraction with Fastly challenge rejection.
 domains:
   - api.setlist.fm
   - www.setlist.fm
@@ -14,10 +14,9 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html"
-  - "https://api.setlist.fm/rest/1.0/setlist/3ba45068"
-  - "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json"
-
+  - https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html
+  - https://api.setlist.fm/rest/1.0/setlist/3ba45068
+  - https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json
 routes:
   - match:
       hosts:
@@ -30,63 +29,251 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    # DSL v2 batch 22: was legacy/setlist_fm_json. The guard is the lastfm route's wave3 media JSON error check. A
-    # `setlist` array is the search table; otherwise one setlist whose songs come from `sets.set[].song[]`
-    # (P6 unnest), numbered by the kept-song ordinal (section `rowNumberVar`).
     dslV2:
       dsl: 2
       defaults:
-        source: { kind: json }
+        source:
+          kind: json
         guard:
           rejectWhen:
             - any:
-                - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - field: error
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errors
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errors
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessages
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errorMessages
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error_message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessage
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errorMessage
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorCode
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errorCode
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error-code
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error-code
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_description
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error_description
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
             - any:
-                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - field: developer-message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: developer-message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: fault
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: fault
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: exception
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: exception
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
             - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+                - field: error_code
+                  op: gte
+                  num: 400
+                - field: statusCode
+                  op: gte
+                  num: 400
+                - field: status_code
+                  op: gte
+                  num: 400
+                - field: HTTP_status_code
+                  op: gte
+                  num: 400
+                - field: status-code
+                  op: gte
+                  num: 400
+                - field: status
+                  op: gte
+                  num: 400
+                - field: code
+                  op: gte
+                  num: 400
+            - field: success
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
             - all:
-                - { field: success, op: gte, num: 0 }
-                - { field: success, op: lte, num: 0 }
-            - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+                - field: success
+                  op: gte
+                  num: 0
+                - field: success
+                  op: lte
+                  num: 0
+            - field: status
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: status
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+              fieldTypes:
+                - string
             - any:
-                - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
-                - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 6
+                    - field: status_code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 34
+                    - field: status_code
+                      op: lt
+                      num: 35
+            - field: code
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
         vars:
-          # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
-          gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-          gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-          gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-          gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+          gMsg:
+            paths:
+              - message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gStatusMsg:
+            paths:
+              - status_message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDetail:
+            paths:
+              - detail
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDesc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
           notMsgErrA:
             literal: "-"
             steps:
@@ -94,22 +281,66 @@ routes:
                 when:
                   not: true
                   all:
-                    - { field: ".", op: lenLte, num: 5 }
+                    - field: .
+                      op: lenLte
+                      num: 5
                     - any:
-                        - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
+                        - var: gMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
                 then: "1"
                 else: ""
           notMsgErrB:
@@ -119,32 +350,83 @@ routes:
                 when:
                   not: true
                   all:
-                    - { field: ".", op: lenLte, num: 5 }
+                    - field: .
+                      op: lenLte
+                      num: 5
                     - any:
-                        - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
+                        - var: gDetail
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
                 then: "1"
                 else: ""
       variants:
-        # search/setlists: rows with an artist or venue name, at most 25.
         - when:
-            condition: { field: setlist, op: lenGte, num: 0, fieldTypes: [ array ] }
+            condition:
+              field: setlist
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - array
           extract:
-            guard: { requireVars: [ notMsgErrA, notMsgErrB ] }
+            guard:
+              requireVars:
+                - notMsgErrA
+                - notMsgErrB
             emit:
-              titleTemplate: "Setlist.fm Search Results"
+              titleTemplate: Setlist.fm Search Results
               sections:
                 - arrayPath: setlist
                   limit: 25
@@ -152,46 +434,163 @@ routes:
                   requireItemVar: keep
                   failIfEmptyRows: true
                   itemVars:
-                    art: { paths: [ artist.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 140 } ] }
-                    ven: { paths: [ venue.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 140 } ] }
-                    evDate: { paths: [ eventDate ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                    id: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                    keep: { coalesceVars: [ art, ven ] }
-                    cArt: { coalesceVars: [ art ], default: "-" }
-                    cVen: { coalesceVars: [ ven ], default: "-" }
-                    cDate: { coalesceVars: [ evDate ], default: "-" }
-                    cId: { coalesceVars: [ id ], default: "-" }
+                    art:
+                      paths:
+                        - artist.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 140
+                    ven:
+                      paths:
+                        - venue.name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 140
+                    evDate:
+                      paths:
+                        - eventDate
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 32
+                    id:
+                      paths:
+                        - id
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 32
+                    keep:
+                      coalesceVars:
+                        - art
+                        - ven
+                    cArt:
+                      coalesceVars:
+                        - art
+                      default: "-"
+                    cVen:
+                      coalesceVars:
+                        - ven
+                      default: "-"
+                    cDate:
+                      coalesceVars:
+                        - evDate
+                      default: "-"
+                    cId:
+                      coalesceVars:
+                        - id
+                      default: "-"
                   columns:
-                    - { header: Artist, template: "{cArt}" }
-                    - { header: Venue, template: "{cVen}" }
-                    - { header: Date, template: "{cDate}" }
-                    - { header: ID, template: "{cId}" }
+                    - header: Artist
+                      template: "{cArt}"
+                    - header: Venue
+                      template: "{cVen}"
+                    - header: Date
+                      template: "{cDate}"
+                    - header: ID
+                      template: "{cId}"
                   keepEmptyRecordFields: true
                   recordFields:
                     id: "{id}"
                     artist: "{art}"
                     venue: "{ven}"
                     eventDate: "{evDate}"
-        # setlist/{id}: one setlist object with an id or an artist name.
         - when:
-            condition: { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+            condition:
+              field: .
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
           extract:
-            guard: { requireVars: [ idOrArtist, notMsgErrA, notMsgErrB ] }
+            guard:
+              requireVars:
+                - idOrArtist
+                - notMsgErrA
+                - notMsgErrB
             collections:
-              # Legacy reads `song` only when it is an array (a lone song object is skipped), so filter the sets first.
               setRows:
                 arrayPath: sets.set
-                filter: { all: [ { field: song, op: lenGte, num: 0, fieldTypes: [ array ] } ] }
+                filter:
+                  all:
+                    - field: song
+                      op: lenGte
+                      num: 0
+                      fieldTypes:
+                        - array
               songs:
                 arrayPath: setRows
-                unnest: [ { childPath: song, parentFields: { setName: name } } ]
+                unnest:
+                  - childPath: song
+                    parentFields:
+                      setName: name
             vars:
-              id: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-              artistA: { paths: [ artist.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              artistN: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              artist: { coalesceVars: [ artistA, artistN ] }
-              idOrArtist: { coalesceVars: [ id, artist ] }
-              # The wave3 short-envelope check (<= 5 keys), shifted by the two collection keys this variant adds to the root.
+              id:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              artistA:
+                paths:
+                  - artist.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              artistN:
+                paths:
+                  - name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              artist:
+                coalesceVars:
+                  - artistA
+                  - artistN
+              idOrArtist:
+                coalesceVars:
+                  - id
+                  - artist
               notMsgErrA:
                 literal: "-"
                 steps:
@@ -199,22 +598,66 @@ routes:
                     when:
                       not: true
                       all:
-                        - { field: ".", op: lenLte, num: 7 }
+                        - field: .
+                          op: lenLte
+                          num: 7
                         - any:
-                            - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                            - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                            - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                            - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                            - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                            - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                            - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                            - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
+                            - var: gMsg
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gMsg
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gStatusMsg
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
                     then: "1"
                     else: ""
               notMsgErrB:
@@ -224,51 +667,191 @@ routes:
                     when:
                       not: true
                       all:
-                        - { field: ".", op: lenLte, num: 7 }
+                        - field: .
+                          op: lenLte
+                          num: 7
                         - any:
-                            - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                            - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                            - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                            - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                            - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                            - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                            - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                            - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
+                            - var: gDetail
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gDetail
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: not found
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: unauthorized
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: invalid api key
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: authorization header
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: must authenticate
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: forbidden
+                              ignoreCase: true
+                            - var: gDesc
+                              op: contains
+                              value: does not exist
+                              ignoreCase: true
                     then: "1"
                     else: ""
-              evDate: { paths: [ eventDate ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-              venue: { paths: [ venue.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              city: { paths: [ venue.city.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
-              tour: { paths: [ tour.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              url: { paths: [ url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl } ] }
-              tVenDate: { template: "{artist} at {venue} ({evDate})", whenVars: [ venue, evDate ] }
-              tVen: { template: "{artist} at {venue}", whenVars: [ venue ] }
-              title: { coalesceVars: [ tVenDate, tVen, artist ] }
-              venCity: { template: "{venue}, {city}", whenVars: [ venue, city ] }
-              venLoc: { coalesceVars: [ venCity, venue ] }
+              evDate:
+                paths:
+                  - eventDate
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              venue:
+                paths:
+                  - venue.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              city:
+                paths:
+                  - venue.city.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 100
+              tour:
+                paths:
+                  - tour.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              url:
+                paths:
+                  - url
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: resolveUrl
+              tVenDate:
+                template: "{artist} at {venue} ({evDate})"
+                whenVars:
+                  - venue
+                  - evDate
+              tVen:
+                template: "{artist} at {venue}"
+                whenVars:
+                  - venue
+              title:
+                coalesceVars:
+                  - tVenDate
+                  - tVen
+                  - artist
+              venCity:
+                template: "{venue}, {city}"
+                whenVars:
+                  - venue
+                  - city
+              venLoc:
+                coalesceVars:
+                  - venCity
+                  - venue
               songList:
-                paths: [ songs ]
-                pathTypes: [ array ]
-                each: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
+                paths:
+                  - songs
+                pathTypes:
+                  - array
+                each:
+                  paths:
+                    - name
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  format: raw_scalar
+                  steps:
+                    - op: stripTags
+                    - op: plainField
+                      maxChars: 160
                 limit: 25
-                join: "\n"
+                join: |+
+                  
             emit:
               titleTemplate: "{title}"
               authorVar: artist
               publishedTimeVar: evDate
-              linksVars: [ url ]
+              linksVars:
+                - url
               bullets:
-                - { label: Setlist ID, template: "{id}", whenVar: id }
-                - { label: Artist, template: "{artist}", whenVar: artist }
-                - { label: Venue, template: "{venLoc}", whenVar: venLoc }
-                - { label: Event Date, template: "{evDate}", whenVar: evDate }
-                - { label: Tour, template: "{tour}", whenVar: tour }
+                - label: Setlist ID
+                  template: "{id}"
+                  whenVar: id
+                - label: Artist
+                  template: "{artist}"
+                  whenVar: artist
+                - label: Venue
+                  template: "{venLoc}"
+                  whenVar: venLoc
+                - label: Event Date
+                  template: "{evDate}"
+                  whenVar: evDate
+                - label: Tour
+                  template: "{tour}"
+                  whenVar: tour
               sections:
                 - heading: Setlist
                   arrayPath: songs
@@ -277,13 +860,38 @@ routes:
                   requireItemVar: song
                   rowNumberVar: n
                   itemVars:
-                    song: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-                    setNm: { paths: [ setName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ], default: "Main Set" }
+                    song:
+                      paths:
+                        - name
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 160
+                    setNm:
+                      paths:
+                        - setName
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      format: raw_scalar
+                      steps:
+                        - op: stripTags
+                        - op: plainField
+                          maxChars: 64
+                      default: Main Set
                   columns:
-                    - { header: "#", template: "{n}" }
-                    - { header: Set, template: "{setNm}" }
-                    - { header: Song, template: "{song}" }
-              # Legacy always keeps id and artist (even empty) and omits the other empty fields.
+                    - header: "#"
+                      template: "{n}"
+                    - header: Set
+                      template: "{setNm}"
+                    - header: Song
+                      template: "{song}"
               keepEmptyRecordFields: true
               recordFields:
                 id: "{id}"
@@ -292,10 +900,15 @@ routes:
                 eventDate: "{evDate}"
                 songs: "{songList}"
               recordTypes:
-                venue: { omitEmpty: true }
-                eventDate: { omitEmpty: true }
-                songs: { type: array, sep: "\n", omitEmpty: true }
-
+                venue:
+                  omitEmpty: true
+                eventDate:
+                  omitEmpty: true
+                songs:
+                  type: array
+                  sep: |+
+                    
+                  omitEmpty: true
   - match:
       hosts:
         - ws.audioscrobbler.com
@@ -307,62 +920,53 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    # DSL v2 batch 21: was legacy/lastfm_json. The guard mirrors the wave3 media JSON error check; an `artist`
-    # object wins, else a named `track`, else a named `album`.
     dslV2:
-      dsl: 2
       defaults:
-        source: { kind: json }
-        guard:
-          rejectWhen:
-            - any:
-                - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-            - all:
-                - { field: success, op: gte, num: 0 }
-                - { field: success, op: lte, num: 0 }
-            - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-            - any:
-                - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
-                - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
         vars:
-          # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
-          gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-          gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-          gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-          gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+          gMsg:
+            paths:
+              - message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gStatusMsg:
+            paths:
+              - status_message
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDetail:
+            paths:
+              - detail
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
+          gDesc:
+            paths:
+              - description
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: plainField
+                maxChars: 240
           notMsgErrA:
             literal: "-"
             steps:
@@ -370,22 +974,66 @@ routes:
                 when:
                   not: true
                   all:
-                    - { field: ".", op: lenLte, num: 5 }
+                    - field: .
+                      op: lenLte
+                      num: 5
                     - any:
-                        - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
+                        - var: gMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gStatusMsg
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
                 then: "1"
                 else: ""
           notMsgErrB:
@@ -395,231 +1043,582 @@ routes:
                 when:
                   not: true
                   all:
-                    - { field: ".", op: lenLte, num: 5 }
+                    - field: .
+                      op: lenLte
+                      num: 5
                     - any:
-                        - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                        - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
+                        - var: gDetail
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDetail
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: not found
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: unauthorized
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: invalid api key
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: authorization header
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: must authenticate
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: forbidden
+                          ignoreCase: true
+                        - var: gDesc
+                          op: contains
+                          value: does not exist
+                          ignoreCase: true
                 then: "1"
                 else: ""
+          name:
+            paths:
+              - album.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 200
+          listeners:
+            paths:
+              - album.listeners
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 32
+          playcount:
+            paths:
+              - album.playcount
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 32
+          artistS:
+            paths:
+              - album.artist
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
+          artistO:
+            paths:
+              - album.artist.name
+            pathTypes:
+              - string
+              - number
+              - bool
+            format: raw_scalar
+            steps:
+              - op: stripTags
+              - op: plainField
+                maxChars: 160
+          artist:
+            coalesceVars:
+              - artistS
+              - artistO
+        guard:
+          rejectWhen:
+            - any:
+                - field: error
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errors
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errors
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessages
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: errorMessages
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error_message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorMessage
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errorMessage
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: errorCode
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: errorCode
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error-code
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error-code
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: error_description
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: error_description
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+            - any:
+                - field: developer-message
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: developer-message
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: fault
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                    - number
+                - field: fault
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+                - field: exception
+                  op: truthy
+                  fieldTypes:
+                    - string
+                    - bool
+                - field: exception
+                  op: lenGte
+                  num: 1
+                  fieldTypes:
+                    - array
+                    - object
+            - any:
+                - field: error_code
+                  op: gte
+                  num: 400
+                - field: statusCode
+                  op: gte
+                  num: 400
+                - field: status_code
+                  op: gte
+                  num: 400
+                - field: HTTP_status_code
+                  op: gte
+                  num: 400
+                - field: status-code
+                  op: gte
+                  num: 400
+                - field: status
+                  op: gte
+                  num: 400
+                - field: code
+                  op: gte
+                  num: 400
+            - field: success
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - all:
+                - field: success
+                  op: gte
+                  num: 0
+                - field: success
+                  op: lte
+                  num: 0
+            - field: status
+              op: equals
+              value: "false"
+              fieldTypes:
+                - bool
+            - field: status
+              op: matches
+              value: (?i)^[\s\v\x{85}\x{A0}\p{Z}]*false[\s\v\x{85}\x{A0}\p{Z}]*$
+              fieldTypes:
+                - string
+            - any:
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 6
+                    - field: status_code
+                      op: lt
+                      num: 8
+                - all:
+                    - field: status_code
+                      op: gte
+                      num: 34
+                    - field: status_code
+                      op: lt
+                      num: 35
+            - field: code
+              op: matches
+              value: ^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_
+          requireVars:
+            - name
+            - notMsgErrA
+            - notMsgErrB
+        emit:
+          titleTemplate: "{name}"
+          bullets:
+            - label: Artist
+              template: "{artist}"
+              whenVar: artist
+            - label: Listeners
+              template: "{listeners}"
+              whenVar: listeners
+            - label: Playcount
+              template: "{playcount}"
+              whenVar: playcount
+      dsl: 2
       variants:
-        # artist.getinfo: an `artist` object (legacy never falls through to track / album once it is present).
         - when:
-            condition: { field: artist, op: lenGte, num: 0, fieldTypes: [ object ] }
+            condition:
+              field: artist
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
           extract:
-            guard: { requireVars: [ name, notMsgErrA, notMsgErrB ] }
             vars:
-              name: { paths: [ artist.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-              mbid: { paths: [ artist.mbid ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
-              listeners: { paths: [ artist.stats.listeners ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-              playcount: { paths: [ artist.stats.playcount ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-              bio: { paths: [ artist.bio.summary ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 1600 } ] }
-              bioShort: { coalesceVars: [ bio ], sliceMax: 260 }
-              # Tags: string elements or objects' `name`, deduped, at most eight.
+              name:
+                paths:
+                  - artist.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 200
+              mbid:
+                paths:
+                  - artist.mbid
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 64
+              listeners:
+                paths:
+                  - artist.stats.listeners
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              playcount:
+                paths:
+                  - artist.stats.playcount
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              bio:
+                paths:
+                  - artist.bio.summary
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 1600
+              bioShort:
+                coalesceVars:
+                  - bio
+                sliceMax: 260
               tags:
-                paths: [ artist.tags.tag ]
-                pathTypes: [ array ]
-                each: { coalesceVars: [ tS, tO ] }
+                paths:
+                  - artist.tags.tag
+                pathTypes:
+                  - array
+                each:
+                  coalesceVars:
+                    - tS
+                    - tO
                 eachVars:
-                  tS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
-                  tO: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+                  tS:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                    steps:
+                      - op: stripTags
+                      - op: plainField
+                        maxChars: 100
+                  tO:
+                    paths:
+                      - name
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    format: raw_scalar
+                    steps:
+                      - op: stripTags
+                      - op: plainField
+                        maxChars: 100
                 dedupe: {}
                 limit: 8
                 join: ", "
             emit:
-              titleTemplate: "{name}"
               descriptionVar: bioShort
               bullets:
-                - { label: MBID, template: "{mbid}", whenVar: mbid }
-                - { label: Listeners, template: "{listeners}", whenVar: listeners }
-                - { label: Playcount, template: "{playcount}", whenVar: playcount }
-                - { label: Tags, template: "{tags}", whenVar: tags }
+                - label: MBID
+                  template: "{mbid}"
+                  whenVar: mbid
+                - label: Listeners
+                  template: "{listeners}"
+                  whenVar: listeners
+                - label: Playcount
+                  template: "{playcount}"
+                  whenVar: playcount
+                - label: Tags
+                  template: "{tags}"
+                  whenVar: tags
               sections:
-                - { heading: Biography, textVar: bio, whenVar: bio }
+                - heading: Biography
+                  textVar: bio
+                  whenVar: bio
               recordFields:
                 name: "{name}"
                 listeners: "{listeners}"
                 playcount: "{playcount}"
-        # track.getInfo: a named `track` object; an unnamed one falls through to `album` like legacy.
+            source:
+              kind: json
         - when:
-            condition: { field: track, op: lenGte, num: 0, fieldTypes: [ object ] }
+            condition:
+              field: track
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
           extract:
-            guard:
-              requireVars: [ notMsgErrA, notMsgErrB ]
-              fallbackUnlessVars: [ name ]
-            vars:
-              name: { paths: [ track.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-              artistS: { paths: [ track.artist ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              artistO: { paths: [ track.artist.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              artist: { coalesceVars: [ artistS, artistO ] }
-              listeners: { paths: [ track.listeners ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-              playcount: { paths: [ track.playcount ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-            emit:
-              titleTemplate: "{name}"
-              authorVar: artist
-              bullets:
-                - { label: Artist, template: "{artist}", whenVar: artist }
-                - { label: Listeners, template: "{listeners}", whenVar: listeners }
-                - { label: Playcount, template: "{playcount}", whenVar: playcount }
-              keepEmptyRecordFields: true
-              recordFields:
-                title: "{name}"
-                artist: "{artist}"
-            fallback:
-              source: { kind: json }
-              guard:
-                rejectWhen:
-                  - any:
-                      - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
-                      - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - any:
-                      - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
-                      - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
-                      - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                      - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
-                      - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                  - any:
-                      - { field: error_code, op: gte, num: 400 }
-                      - { field: statusCode, op: gte, num: 400 }
-                      - { field: status_code, op: gte, num: 400 }
-                      - { field: HTTP_status_code, op: gte, num: 400 }
-                      - { field: status-code, op: gte, num: 400 }
-                      - { field: status, op: gte, num: 400 }
-                      - { field: code, op: gte, num: 400 }
-                  - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-                  - all:
-                      - { field: success, op: gte, num: 0 }
-                      - { field: success, op: lte, num: 0 }
-                  - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
-                  - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
-                  - any:
-                      - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
-                      - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
-                  - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
-                requireVars: [ name, notMsgErrA, notMsgErrB ]
-              vars:
-                # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
-                gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-                gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-                gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-                gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
-                notMsgErrA:
-                  literal: "-"
-                  steps:
-                    - op: when
-                      when:
-                        not: true
-                        all:
-                          - { field: ".", op: lenLte, num: 5 }
-                          - any:
-                              - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
-                              - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                              - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                              - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
-                              - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                              - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
-                              - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
-                              - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
-                      then: "1"
-                      else: ""
-                notMsgErrB:
-                  literal: "-"
-                  steps:
-                    - op: when
-                      when:
-                        not: true
-                        all:
-                          - { field: ".", op: lenLte, num: 5 }
-                          - any:
-                              - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
-                              - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
-                              - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
-                              - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
-                              - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
-                              - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
-                              - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
-                              - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
-                      then: "1"
-                      else: ""
-                name: { paths: [ album.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-                artistS: { paths: [ album.artist ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-                artistO: { paths: [ album.artist.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-                artist: { coalesceVars: [ artistS, artistO ] }
-                listeners: { paths: [ album.listeners ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-                playcount: { paths: [ album.playcount ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            defaults:
               emit:
-                titleTemplate: "{name}"
                 authorVar: artist
-                bullets:
-                  - { label: Artist, template: "{artist}", whenVar: artist }
-                  - { label: Listeners, template: "{listeners}", whenVar: listeners }
-                  - { label: Playcount, template: "{playcount}", whenVar: playcount }
                 keepEmptyRecordFields: true
                 recordFields:
                   title: "{name}"
                   artist: "{artist}"
-        # album.getinfo: a named `album` object.
-        - when:
-            condition: { field: album, op: lenGte, num: 0, fieldTypes: [ object ] }
-          extract:
-            guard: { requireVars: [ name, notMsgErrA, notMsgErrB ] }
+            guard:
+              requireVars:
+                - notMsgErrA
+                - notMsgErrB
+              fallbackUnlessVars:
+                - name
             vars:
-              name: { paths: [ album.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
-              artistS: { paths: [ album.artist ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              artistO: { paths: [ album.artist.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
-              artist: { coalesceVars: [ artistS, artistO ] }
-              listeners: { paths: [ album.listeners ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
-              playcount: { paths: [ album.playcount ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+              name:
+                paths:
+                  - track.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 200
+              artistS:
+                paths:
+                  - track.artist
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              artistO:
+                paths:
+                  - track.artist.name
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 160
+              listeners:
+                paths:
+                  - track.listeners
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+              playcount:
+                paths:
+                  - track.playcount
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                format: raw_scalar
+                steps:
+                  - op: stripTags
+                  - op: plainField
+                    maxChars: 32
+            emit: {}
+            fallback:
+              source:
+                kind: json
+              emit: {}
+            source:
+              kind: json
+        - when:
+            condition:
+              field: album
+              op: lenGte
+              num: 0
+              fieldTypes:
+                - object
+          extract:
             emit:
-              titleTemplate: "{name}"
               authorVar: artist
-              bullets:
-                - { label: Artist, template: "{artist}", whenVar: artist }
-                - { label: Listeners, template: "{listeners}", whenVar: listeners }
-                - { label: Playcount, template: "{playcount}", whenVar: playcount }
               keepEmptyRecordFields: true
               recordFields:
                 title: "{name}"
                 artist: "{artist}"
-
+            source:
+              kind: json
 htmlRoutes:
   - id: setlist-lastfm
     match:
@@ -630,4 +1629,4 @@ htmlRoutes:
         - last.fm
       exactSegments: false
     uses: legacy/setlist_lastfm_html
-    justification: "Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture."
+    justification: Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture.

@@ -1,0 +1,30 @@
+{
+  "adapterId": "county-assessor",
+  "mode": "html",
+  "inputUrl": "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=profileall&sIndex=0&idx=1",
+  "mockPayload": "<!doctype html><html><head><title>Fairfax County iasWorld Property Profile</title></head><body><div id=\"divSMaint\" style=\"display:none\">Maintenance</div><div class=\"DataletHeaderTop\">PARID: 0493 01 0012</div><div class=\"DataletHeaderBottom\">Property Address: 4100 CHAIN BRIDGE RD</div><table class=\"DataletData\"><tr><td>Owner Name:</td><td>COMMONWEALTH HOLDINGS LLC</td></tr><tr><td>Total Assessed Value:</td><td>$845,200</td></tr><tr><td>Zoning:</td><td>C-6</td></tr><tr><td>Acres:</td><td>1.25</td></tr><tr><td>Sale Price:</td><td>$790,000</td></tr><tr><td>Sale Date:</td><td>06/14/2023</td></tr></table></body></html>",
+  "expectTitleIncludes": "4100 CHAIN BRIDGE RD",
+  "expectMarkdownIncludes": [
+    "tyler-iasworld",
+    "0493 01 0012",
+    "845200.00 USD",
+    "2023-06-14"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

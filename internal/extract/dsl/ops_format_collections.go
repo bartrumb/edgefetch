@@ -2866,7 +2866,7 @@ func evalStage2Var(
 			}
 			if val == "" && spec.RegexExtract != nil {
 				rx := spec.RegexExtract
-				if re := getCachedLinearRegex(rx.Pattern); re != nil {
+				if getCachedLinearRegex(rx.Pattern) != nil {
 					var corpus string
 					if rx.Source == "doc_text_and_img_alts" {
 						doc := hctx.getDoc()
@@ -2895,13 +2895,7 @@ func evalStage2Var(
 						}
 						corpus = ch
 					}
-					m := re.FindStringSubmatch(corpus)
-					grpIdx := rx.Group
-					if grpIdx <= 0 {
-						grpIdx = 1
-					}
-					if grpIdx < len(m) && m[grpIdx] != "" {
-						grp := m[grpIdx]
+					if grp, okGrp := evalCachedLinearRegexSubmatch(rx.Pattern, corpus, rx.Group); okGrp {
 						switch rx.Transform {
 						case "upper":
 							val = strings.ToUpper(grp)

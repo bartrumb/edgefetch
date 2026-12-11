@@ -17,3 +17,6 @@ e64608d9b0579b3cbe01714d5b6c9839871296d3:internal/extract/wave3_media_lyrics_tes
 0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_media_lyrics_test.go:generic-api-key:102
 0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_gtin_identity_test.go:generic-api-key:132
 0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_gtin_identity_test.go:generic-api-key:135
+# Public client-side read-only page-key exampleUrls in powerreviews and headless-cms-delivery re-quoted in batch 42 commit 4f5d0280 (#447); those lines now carry gitleaks:allow markers.
+4f5d02809d4ae80ac1d506761dc4fa38f3a6846d:internal/extract/adapters/commerce-social/powerreviews/adapter.yaml:generic-api-key:14
+4f5d02809d4ae80ac1d506761dc4fa38f3a6846d:internal/extract/adapters/developer/headless-cms-delivery/adapter.yaml:generic-api-key:24

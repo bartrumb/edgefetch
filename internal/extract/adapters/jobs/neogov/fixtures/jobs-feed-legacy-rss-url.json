@@ -1,0 +1,26 @@
+{
+  "adapterId": "neogov",
+  "mode": "twin",
+  "inputUrl": "https://www.governmentjobs.com/careers/seattle/rss",
+  "expectedFetchUrl": "https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\" xmlns:joblisting=\"http://www.neogov.com/namespaces/JobListing\" xmlns:atom=\"http://www.w3.org/2005/Atom\"><channel><title>City of Seattle, WA</title><link>https://agency.governmentjobs.com/seattle</link><description>Latest Employment Information</description><item xmlns:joblisting=\"http://www.neogov.com/namespaces/JobListing\"><guid isPermaLink=\"true\">https://www.governmentjobs.com/careers/seattle/jobs/5577940-0</guid><link>https://www.governmentjobs.com/careers/seattle/jobs/5577940-0</link><title>Logistics Sr. Capital Projects Coordinator</title><description>&lt;p&gt;Full description omitted.&lt;/p&gt;</description><pubDate>Fri, 11 Dec 2026 21:10:42 GMT</pubDate><joblisting:jobId>5577940</joblisting:jobId><joblisting:department>Seattle Public Utilities</joblisting:department><joblisting:location>SPU Operation Control Center, 2700 Airport Way S., Seattle</joblisting:location><joblisting:categories><joblisting:category><Category>Project Management</Category><CategoryCode>X</CategoryCode></joblisting:category></joblisting:categories></item><item xmlns:joblisting=\"http://www.neogov.com/namespaces/JobListing\"><guid isPermaLink=\"true\">https://www.governmentjobs.com/careers/seattle/jobs/5500001-0</guid><link>https://www.governmentjobs.com/careers/seattle/jobs/5500001-0</link><title>Lifeguard</title><description>&lt;p&gt;Full description omitted.&lt;/p&gt;</description><pubDate>Fri, 11 Dec 2026 18:37:19 GMT</pubDate><joblisting:jobId>5500001</joblisting:jobId><joblisting:department>Seattle Parks and Recreation</joblisting:department><joblisting:location>Various, Seattle</joblisting:location><joblisting:categories><joblisting:category><Category>Recreation</Category><CategoryCode>X</CategoryCode></joblisting:category></joblisting:categories></item></channel></rss>",
+  "expectTitleIncludes": "NeoGov Public Sector Jobs",
+  "expectMarkdownIncludes": [
+    "Logistics Sr. Capital Projects Coordinator",
+    "Seattle Public Utilities",
+    "SPU Operation Control Center",
+    "Seattle Parks and Recreation"
+  ],
+  "negativeCases": [
+    {
+      "name": "invalid-agency",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Error>Invalid agency or RSS feed not enabled, please specify a valid agency key.</Error>"
+    },
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    }
+  ]
+}

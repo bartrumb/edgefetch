@@ -11,11 +11,14 @@ import (
 // one, e.g. `(?i)[{,\s]["']?reach["']?\s*:\s*([0-9]+)` (one anchor) or `(?i)(instructure|class=["']ic-app)` (one per
 // branch). Each anchor sits a bounded distance after the match start and the pattern has no empty-width assertions, so
 // leftmost-first matching on corpus[start:] equals matching on the whole corpus: no match can begin before the
-// smallest firstLiteral-maxPrefixBytes, and nothing in the pattern looks behind the slice point. With no anchor
+// first anchor minus maxPrefixBytes, and nothing in the pattern looks behind the slice point. With no anchor
 // present the pattern cannot match at all.
 type anchorWindowPlan struct {
 	anchors []regexAnchor
-	hasKOrS bool // Unicode SimpleFold maps U+212A/U+017F onto k/s: fall back when the corpus contains them
+	set     *literalSet // the anchors' literals, when there are several
+	hasKOrS bool        // Unicode SimpleFold maps U+212A/U+017F onto k/s: fall back when the corpus contains them
+
+	maxPrefixBytes int
 }
 
 type regexAnchor struct {
@@ -68,6 +71,14 @@ func buildAnchorWindowPlan(pattern string) *anchorWindowPlan {
 	plan := &anchorWindowPlan{anchors: anchors}
 	for _, a := range anchors {
 		plan.hasKOrS = plan.hasKOrS || a.hasKOrS
+		plan.maxPrefixBytes = max(plan.maxPrefixBytes, a.prefixRunes*utf8.UTFMax)
+	}
+	if len(anchors) > 1 {
+		lits, fold := make([]string, len(anchors)), make([]bool, len(anchors))
+		for i, a := range anchors {
+			lits[i], fold[i] = a.lit, a.foldCase
+		}
+		plan.set = newLiteralSet(lits, fold)
 	}
 	return plan
 }
@@ -207,29 +218,20 @@ func (p *anchorWindowPlan) window(corpus string) (sub string, found bool) {
 	if p.hasKOrS && (strings.Contains(corpus, "\xc5\xbf") || strings.Contains(corpus, "\xe2\x84\xaa")) {
 		return corpus, true
 	}
-	start := len(corpus)
-	for _, a := range p.anchors {
-		prefixBytes := a.prefixRunes * utf8.UTFMax
-		// Only an occurrence that would move start further left matters, so later anchors scan less.
-		space := corpus[:min(len(corpus), start+prefixBytes+len(a.lit))]
-		pos := -1
-		if a.foldCase {
-			pos = indexFoldASCII(space, a.lit)
-		} else {
-			pos = strings.Index(space, a.lit)
-		}
-		if pos < 0 {
-			continue
-		}
-		found = true
-		start = min(start, max(0, pos-prefixBytes))
-		if start == 0 {
-			return corpus, true
-		}
+	pos := -1
+	switch {
+	case p.set != nil:
+		pos, _ = p.set.next(corpus, 0)
+	case p.anchors[0].foldCase:
+		pos = indexFoldASCII(corpus, p.anchors[0].lit)
+	default:
+		pos = strings.Index(corpus, p.anchors[0].lit)
 	}
-	if !found {
+	if pos < 0 {
 		return "", false
 	}
+	// No anchor occurs before pos, so no match begins before pos-maxPrefixBytes.
+	start := max(0, pos-p.maxPrefixBytes)
 	for start > 0 && !utf8.RuneStart(corpus[start]) {
 		start--
 	}

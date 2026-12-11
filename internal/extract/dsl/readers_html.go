@@ -165,6 +165,7 @@ type fastLiteralRegexPlan struct {
 	kind      uint8 // 1 = (alt1|alt2|...), 2 = (?s)^(.*?)suffix
 	altsLower []string
 	hasKOrS   bool
+	set       *literalSet // kind 1: all alternatives, searched in one pass
 }
 
 func unescapePureASCIIRegexLiteral(raw string) (lower string, hasKOrS bool, ok bool) {
@@ -298,11 +299,16 @@ func buildFastLiteralRegexPlan(pattern string) *fastLiteralRegexPlan {
 				alts = append(alts, litLower)
 			}
 			if allOK && len(alts) > 0 {
+				fold := make([]bool, len(alts))
+				for i := range fold {
+					fold[i] = true
+				}
 				return &fastLiteralRegexPlan{
 					eligible:  true,
 					kind:      1,
 					altsLower: alts,
 					hasKOrS:   anyKS,
+					set:       newLiteralSet(alts, fold),
 				}
 			}
 		}
@@ -350,28 +356,14 @@ func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, 
 			if canUseASCII {
 				switch plan.kind {
 				case 1:
-					bestPos := -1
-					bestLen := 0
-					limit := len(corpus)
-					for _, altLower := range plan.altsLower {
-						searchSpace := corpus
-						if bestPos >= 0 {
-							end := bestPos + len(altLower)
-							if end < limit {
-								searchSpace = corpus[:end]
-							}
+					if len(plan.altsLower) == 1 {
+						if pos := indexFoldASCII(corpus, plan.altsLower[0]); pos >= 0 {
+							return corpus[pos : pos+len(plan.altsLower[0])], true
 						}
-						pos := indexFoldASCII(searchSpace, altLower)
-						if pos >= 0 && (bestPos < 0 || pos < bestPos) {
-							bestPos = pos
-							bestLen = len(altLower)
-							if bestPos == 0 {
-								break
-							}
-						}
+						return "", false
 					}
-					if bestPos >= 0 {
-						return corpus[bestPos : bestPos+bestLen], true
+					if pos, alt := plan.set.next(corpus, 0); pos >= 0 {
+						return corpus[pos : pos+len(plan.altsLower[alt])], true
 					}
 					return "", false
 				case 2:

@@ -75,6 +75,11 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 	}
 
+	// A route offered someone else's page stops here, before guards, parsing and its other vars.
+	if rawRequiredVarBlank(&spec, input.Body) {
+		return nil, false
+	}
+
 	// 2. Pre-parse guards (64 KiB probe + negative HTML shell guard).
 	if !evalPreParseGuard(input, spec.Guard, spec.Source.Kind, vc) {
 		return nil, false

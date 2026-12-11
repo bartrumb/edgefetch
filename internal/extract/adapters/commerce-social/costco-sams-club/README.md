@@ -18,7 +18,7 @@ Extracts Costco and Sam's Club public product pages from schema.org Product JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `costco-sams-club` | hosts: `costco.com, www.costco.com, costco.ca, www.costco.ca, samsclub.com, www.samsclub.com` | `legacy/costco_sams_club_html` ([wave2UpgradedExtractCostcoSamsClubHTML](../../../wave2_upgraded_extractors.go#L502-L701)) | Migrate me: `needs-primitive:hydration-balanced-json` — Emits typed numeric/GTIN fields with strict GS1 check-digit validation across Costco and Sams Club. |
+| `html` | `costco-sams-club` | hosts: `costco.com, www.costco.com, costco.ca, www.costco.ca, samsclub.com, www.samsclub.com` | `legacy/costco_sams_club_html` ([wave2UpgradedExtractCostcoSamsClubHTML](../../../wave2_upgraded_extractors.go#L487-L686)) | Migrate me: `needs-primitive:hydration-balanced-json` — Emits typed numeric/GTIN fields with strict GS1 check-digit validation across Costco and Sams Club. |
 
 ## Fixtures & Testing
 

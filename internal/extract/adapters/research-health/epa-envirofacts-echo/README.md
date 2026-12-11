@@ -5,7 +5,7 @@ US EPA Envirofacts REST API (data.epa.gov/efservice), ECHO REST services, and ec
 
 - **ID:** `epa-envirofacts-echo`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.epa.gov`, `enviro.epa.gov`, `echo.epa.gov`, `echodata.epa.gov`
 
@@ -18,14 +18,17 @@ US EPA Envirofacts REST API (data.epa.gov/efservice), ECHO REST services, and ec
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `epa-envirofacts-echo#twin-0` | hosts: `data.epa.gov`, prefix: `/efservice/` | `legacy/epa_envirofacts_json` ([wave2cScienceFormatEpaEnvirofactsJSON](../../../wave2c_science.go#L1740-L1947)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint EPA Envirofacts/ECHO facility formatter with unfixtured secondary/HTML routes. |
-| `twin` | `epa-envirofacts-echo#twin-1` | hosts: `enviro.epa.gov`, prefix: `/enviro/efservice/` | `legacy/epa_envirofacts_json` ([wave2cScienceFormatEpaEnvirofactsJSON](../../../wave2c_science.go#L1740-L1947)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint EPA Envirofacts/ECHO facility formatter with unfixtured secondary/HTML routes. |
-| `twin` | `epa-envirofacts-echo#twin-2` | hosts: `echodata.epa.gov`, prefix: `/echo/` | `legacy/epa_envirofacts_json` ([wave2cScienceFormatEpaEnvirofactsJSON](../../../wave2c_science.go#L1740-L1947)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint EPA Envirofacts/ECHO facility formatter with unfixtured secondary/HTML routes. |
+| `twin` | `epa-envirofacts-echo#twin-0` | hosts: `data.epa.gov`, prefix: `/efservice/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `epa-envirofacts-echo#twin-1` | hosts: `enviro.epa.gov`, prefix: `/enviro/efservice/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `epa-envirofacts-echo#twin-2` | hosts: `echodata.epa.gov`, prefix: `/echo/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `epa-envirofacts-echo` | hosts: `echo.epa.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/echo-facilities.json`](./fixtures/echo-facilities.json)
+- [`fixtures/echo-facility-info.json`](./fixtures/echo-facility-info.json)
+- [`fixtures/enviro-efservice.json`](./fixtures/enviro-efservice.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash

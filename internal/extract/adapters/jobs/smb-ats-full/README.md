@@ -18,8 +18,8 @@ Extracts open roles from Manatal career-page JSON API, Homerun JobPosting JSON-L
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `smb-ats-full` | hosts: `api.manatal.com, core.api.manatal.com`, prefix: `/open/v3/career-page/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `smb-ats-full-manatal` | hosts: `jobs.manatal.com`, `/{slug}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `smb-ats-full` | hosts: `api.manatal.com, core.api.manatal.com`, prefix: `/open/v3/career-page/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `smb-ats-full-manatal` | hosts: `jobs.manatal.com`, `/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `smb-ats-full-json` | hosts: `*.freshteam.com`, prefix: `/api/job_postings` \| hosts: `*.zohorecruit.com`, prefix: `/recruit/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `smb-ats-full` | hosts: `*.homerun.co, *.zohorecruit.com, *.freshteam.com, jobs.manatal.com` | `legacy/smb_ats_full_html` ([wave3JobsExtractSMBAtsFullHTML](../../../wave3_jobs_public.go#L1704-L1776)) | Migrate me: `needs-primitive:html-select-all` — Rejects 404.homerun.co soft-404 shells and combines single-vs-multi JobPosting JSON-LD normalization with Zoho Recruit, Freshteam, and Homerun DOM fallbacks. |
 

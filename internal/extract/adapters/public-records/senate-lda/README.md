@@ -18,8 +18,8 @@ Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

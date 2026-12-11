@@ -5,7 +5,7 @@ Extracts Council of the Inspectors General on Integrity and Efficiency (CIGIE) I
 
 - **ID:** `oversight-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.oversight.gov`, `oversight.gov`
 
@@ -17,7 +17,7 @@ Extracts Council of the Inspectors General on Integrity and Efficiency (CIGIE) I
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `oversight-gov` | `*` | `legacy/oversight_gov_html` ([wave3K1ExtractOversightHTML](../../../wave3_regulators.go#L1832-L1919)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `oversight-gov` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

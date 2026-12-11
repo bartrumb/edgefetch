@@ -5,7 +5,7 @@ Extracts structured open roles from Paycom (/v4/ats/web.php/portal/ & /api/ats/j
 
 - **ID:** `midmarket-career-portals`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `pc00.paycomonline.com`, `www.paycomonline.net`, `workforcenow.adp.com`, `recruiting.adp.com`, `www.paycor.com`
@@ -18,15 +18,16 @@ Extracts structured open roles from Paycom (/v4/ats/web.php/portal/ & /api/ats/j
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `midmarket-career-portals#twin-0` | host: `*.paycomonline.net`, prefix: `/api/ats/job-postings/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `midmarket-career-portals#twin-1` | host: `*.paycomonline.com`, prefix: `/api/ats/job-postings/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `midmarket-career-portals#twin-0` | host: `*.paycomonline.net`, prefix: `/api/ats/job-postings/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `midmarket-career-portals#twin-1` | host: `*.paycomonline.com`, prefix: `/api/ats/job-postings/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `midmarket-career-portals#twin-2` | hosts: `workforcenow.adp.com, recruiting.adp.com`, prefix: `/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `midmarket-career-portals` | host: `*.paycomonline.net`, prefix: `/v4/ats/web.php/portal/` \| host: `*.paycomonline.com`, prefix: `/v4/ats/web.php/portal/` \| hosts: `workforcenow.adp.com, recruiting.adp.com` \| hosts: `www.paycor.com`, prefix: `/company/careers` | `legacy/midmarket_career_html` ([wave2dJobsExtractMidmarketHTML](../../../wave2d_jobs.go#L833-L970)) | Migrate me: `needs-primitive:hydration-balanced-json` — Combines single-vs-multi JobPosting JSON-LD dispatch, Paycom/ADP/Paycor portal DOM card extraction, and single-posting total/returned metadata. |
+| `html` | `midmarket-career-portals` | host: `*.paycomonline.net`, prefix: `/v4/ats/web.php/portal/` \| host: `*.paycomonline.com`, prefix: `/v4/ats/web.php/portal/` \| hosts: `workforcenow.adp.com, recruiting.adp.com` \| hosts: `www.paycor.com`, prefix: `/company/careers` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/adp-address-location.json`](./fixtures/adp-address-location.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/paycom-com-root-array.json`](./fixtures/paycom-com-root-array.json)
 - [`fixtures/paycom-net-envelope.json`](./fixtures/paycom-net-envelope.json)
 

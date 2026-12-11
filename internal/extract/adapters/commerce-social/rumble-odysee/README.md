@@ -5,7 +5,7 @@ Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee
 
 - **ID:** `rumble-odysee`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `rumble.com`, `www.rumble.com`, `odysee.com`, `www.odysee.com`, `api.na-backend.odysee.com`
 
@@ -22,7 +22,7 @@ Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee
 | `twin` | `rumble-odysee#twin-0` | hosts: `odysee.com, www.odysee.com`, equals: `/$/oembed` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `rumble-odysee#twin-1` | hosts: `odysee.com, www.odysee.com`, `/{chan}/{claimSlug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `rumble-odysee#twin-2` | hosts: `api.na-backend.odysee.com`, equals: `/api/v1/proxy` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `rumble-odysee` | `*` | `legacy/rumble_odysee_html` ([wave2dRunRumbleOdyseeHTML](../../../wave2d_media_video.go#L1827-L1832)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Twin-first Rumble/Odysee adapter sharing Go video JSON-LD/Readability helper without HTML fixture. |
+| `html` | `rumble-odysee` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -31,6 +31,7 @@ Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee
 - [`fixtures/claim-to-oembed.json`](./fixtures/claim-to-oembed.json)
 - [`fixtures/claim-value.json`](./fixtures/claim-value.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/oembed-full.json`](./fixtures/oembed-full.json)
 - [`fixtures/oembed-sparse.json`](./fixtures/oembed-sparse.json)
 

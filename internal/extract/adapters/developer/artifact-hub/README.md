@@ -18,8 +18,8 @@ Extracts Kubernetes Helm chart, operator, and CNCF package versions, repositorie
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `artifact-hub#twin-0` | hosts: `artifacthub.io`, prefix: `/api/v1/packages/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `artifact-hub#twin-1` | hosts: `artifacthub.io`, `/packages/{kind}/{repo}/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `artifact-hub#twin-0` | hosts: `artifacthub.io`, prefix: `/api/v1/packages/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `artifact-hub#twin-1` | hosts: `artifacthub.io`, `/packages/{kind}/{repo}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `artifact-hub` | hosts: `artifacthub.io` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

@@ -5,7 +5,7 @@ Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & 
 
 - **ID:** `junar-tyler-data`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `data.paloalto.gov`, `*.junar.com`, `data.tylertech.com`
@@ -21,7 +21,7 @@ Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `junar-tyler-data` | prefix: `/api/v2/datastreams/` \| prefix: `/api/catalog/v1` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `junar-tyler-data` | `*` | `legacy/junar_tyler_html` ([wave3GovExtractJunarTylerHTML](../../../wave3_gov.go#L1413-L1473)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `junar-tyler-data` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

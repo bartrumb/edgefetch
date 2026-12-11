@@ -5,7 +5,7 @@ Extracts OS package metadata and newest stable versions from Flathub, Snapcraft 
 
 - **ID:** `os-package-pack`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `flathub.org`, `snapcraft.io`, `api.snapcraft.io`, `aur.archlinux.org`, `winget.run`, `api.winget.run`, `community.chocolatey.org`
 
@@ -22,23 +22,29 @@ Extracts OS package metadata and newest stable versions from Flathub, Snapcraft 
 |---|---|---|---|---|
 | `twin` | `os-package-pack#twin-0` | hosts: `flathub.org`, prefix: `/api/v2/appstream/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `os-package-pack#twin-1` | hosts: `flathub.org`, `/apps/{appId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `os-package-pack#twin-2` | hosts: `api.snapcraft.io`, prefix: `/v2/snaps/info/` | `legacy/snapcraft_json` ([wave2dDevFormatSnapcraftJSON](../../../wave2d_dev.go#L1186-L1354)) | Migrate me: `needs-primitive:array-sort` — Disallowed by api.snapcraft.io/robots.txt for /v2/snaps/info/* so no live fixture can be recorded for routes[2]; kept on Go legacy formatter per fixture gate. |
-| `twin` | `os-package-pack#twin-3` | hosts: `snapcraft.io`, `/{snap}` | `legacy/snapcraft_json` ([wave2dDevFormatSnapcraftJSON](../../../wave2d_dev.go#L1186-L1354)) | Migrate me: `needs-primitive:array-sort` — Shares snapcraft_json formatter with unfixtured api.snapcraft.io route; kept on Go legacy formatter to avoid YAML bloat without Go deletion. |
-| `twin` | `os-package-pack#twin-4` | hosts: `aur.archlinux.org`, prefix: `/rpc/v5/info` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `os-package-pack#twin-5` | hosts: `aur.archlinux.org`, `/packages/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `os-package-pack#twin-2` | hosts: `api.snapcraft.io`, prefix: `/v2/snaps/info/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `os-package-pack#twin-3` | hosts: `snapcraft.io`, `/{snap}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `os-package-pack#twin-4` | hosts: `aur.archlinux.org`, prefix: `/rpc/v5/info` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `os-package-pack#twin-5` | hosts: `aur.archlinux.org`, `/packages/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `os-package-pack#twin-6` | hosts: `api.winget.run`, prefix: `/v2/packages/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `os-package-pack#twin-7` | hosts: `winget.run`, `/pkg/{publisher}/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `os-package-pack#twin-8` | hosts: `community.chocolatey.org`, prefix: `/api/v2/Packages` | `legacy/chocolatey_xml` ([wave2dDevFormatChocolateyODataXML](../../../wave2d_dev.go#L1356-L1530)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Preserves exact OData Atom fractional-second timestamps and lowercased package IDs across IsLatestVersion semver ordering. |
-| `html` | `os-package-pack` | hosts: `snapcraft.io`, `/{snap}` | `legacy/snapcraft_html` ([wave2dDevRunSnapcraftHTML](../../../wave2d_dev.go#L1590-L1715)) | Migrate me: `needs-primitive:hydration-balanced-json` — Normalizes Snapcraft Install-on-Linux headings and collects full-page publisher/store hyperlinks. |
-| `html` | `os-package-pack` | hosts: `community.chocolatey.org`, prefix: `/packages/` | `legacy/chocolatey_html` ([wave2dDevRunChocolateyHTML](../../../wave2d_dev.go#L1532-L1588)) | Migrate me: `needs-primitive:string-split-join` — Parses Chocolatey multi-span package/version h1 headings and collects full-page package hyperlinks. |
+| `twin` | `os-package-pack#twin-8` | hosts: `community.chocolatey.org`, prefix: `/api/v2/Packages` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `os-package-pack` | hosts: `snapcraft.io`, `/{snap}` | Pure Data (DSL v2) | - |
+| `html` | `os-package-pack` | hosts: `community.chocolatey.org`, prefix: `/packages/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/aur-info-multi.json`](./fixtures/aur-info-multi.json)
 - [`fixtures/aur-info-single.json`](./fixtures/aur-info-single.json)
+- [`fixtures/chocolatey-html.json`](./fixtures/chocolatey-html.json)
+- [`fixtures/chocolatey-odata-feed.json`](./fixtures/chocolatey-odata-feed.json)
+- [`fixtures/chocolatey-single-entry-no-id.json`](./fixtures/chocolatey-single-entry-no-id.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/flathub-api.json`](./fixtures/flathub-api.json)
 - [`fixtures/flathub-apps-twin.json`](./fixtures/flathub-apps-twin.json)
+- [`fixtures/snapcraft-api-channels.json`](./fixtures/snapcraft-api-channels.json)
+- [`fixtures/snapcraft-html.json`](./fixtures/snapcraft-html.json)
+- [`fixtures/snapcraft-no-channels.json`](./fixtures/snapcraft-no-channels.json)
 - [`fixtures/winget-api.json`](./fixtures/winget-api.json)
 - [`fixtures/winget-run-prerelease-only.json`](./fixtures/winget-run-prerelease-only.json)
 - [`fixtures/winget-version-field.json`](./fixtures/winget-version-field.json)

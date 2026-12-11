@@ -5,7 +5,7 @@ US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/Feat
 
 - **ID:** `usfs-blm-trails`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `apps.fs.usda.gov`, `gis.blm.gov`
 
@@ -19,12 +19,15 @@ US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/Feat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usfs-blm-trails#twin-0` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | `legacy/usfs_blm_trails_json` ([wave2cScienceFormatUsfsBlmTrailsJSON](../../../wave2c_science.go#L2394-L2636)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Computes geometry-derived trail attributes and typed numeric fields across ArcGIS FeatureServer queries; 1 route lacks fixture. |
-| `twin` | `usfs-blm-trails#twin-1` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | `legacy/usfs_blm_trails_json` ([wave2cScienceFormatUsfsBlmTrailsJSON](../../../wave2c_science.go#L2394-L2636)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Computes geometry-derived trail attributes and typed numeric fields across ArcGIS FeatureServer queries; 1 route lacks fixture. |
+| `twin` | `usfs-blm-trails#twin-0` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `usfs-blm-trails#twin-1` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/blm-query-single.json`](./fixtures/blm-query-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/layer-fields.json`](./fixtures/layer-fields.json)
+- [`fixtures/service-layers.json`](./fixtures/service-layers.json)
 
 ```bash
 npm --prefix hub run adapter:test -- usfs-blm-trails

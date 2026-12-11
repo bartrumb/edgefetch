@@ -5,7 +5,7 @@ Extracts public Google Sheets via same-origin /gviz/tq?tqx=out:csv (avoiding 307
 
 - **ID:** `public-share-links`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `docs.google.com`, `dropbox.com`, `www.dropbox.com`, `box.com`, `app.box.com`, `onedrive.live.com`, `1drv.ms`
 
@@ -19,13 +19,15 @@ Extracts public Google Sheets via same-origin /gviz/tq?tqx=out:csv (avoiding 307
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `public-share-links#twin-0` | `/spreadsheets/d/{sheetId}` \| `/spreadsheets/d/{sheetId}/{view}` | `legacy/public_share_csv` ([wave2dSportsFormatPublicShareCSV](../../../wave2d_sports_misc.go#L1723-L1827)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture. |
-| `twin` | `public-share-links#twin-1` | hosts: `docs.google.com`, `/spreadsheets/d/{sheetId}/gviz/tq`, query: `tqx` | `legacy/public_share_csv` ([wave2dSportsFormatPublicShareCSV](../../../wave2d_sports_misc.go#L1723-L1827)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture. |
-| `html` | `public-share-links` | hosts: `docs.google.com, dropbox.com, www.dropbox.com, box.com, app.box.com, onedrive.live.com, 1drv.ms` | `legacy/public_share_html` ([wave2dSportsExtractPublicShareHTML](../../../wave2d_sports_misc.go#L1860-L1969)) | Migrate me: `needs-primitive:html-table-kv` — Delegates Notion/Dropbox Paper/Coda/HackMD shared document rendering to Go Readability engine. |
+| `twin` | `public-share-links#twin-0` | `/spreadsheets/d/{sheetId}` \| `/spreadsheets/d/{sheetId}/{view}` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `public-share-links#twin-1` | hosts: `docs.google.com`, `/spreadsheets/d/{sheetId}/gviz/tq`, query: `tqx` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `html` | `public-share-links` | hosts: `docs.google.com, dropbox.com, www.dropbox.com, box.com, app.box.com, onedrive.live.com, 1drv.ms` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/gviz-csv-direct.json`](./fixtures/gviz-csv-direct.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- public-share-links

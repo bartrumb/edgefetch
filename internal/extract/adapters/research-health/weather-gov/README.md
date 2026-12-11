@@ -5,7 +5,7 @@ NOAA National Weather Service GeoJSON API (points, gridpoint forecasts, active a
 
 - **ID:** `weather-gov`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `weather.gov`, `www.weather.gov`, `api.weather.gov`, `forecast.weather.gov`
 
@@ -18,12 +18,17 @@ NOAA National Weather Service GeoJSON API (points, gridpoint forecasts, active a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `weather-gov` | prefix: `/points/` \| prefix: `/gridpoints/` \| prefix: `/alerts` \| prefix: `/stations/` \| prefix: `/zones/` | `legacy/weather_gov_json` ([wave2cScienceFormatWeatherGovJSON](../../../wave2c_science.go#L378-L727)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint NWS GeoJSON alerts/forecast/gridpoints formatter with unfixtured secondary/HTML routes. |
-| `html` | `weather-gov` | hosts: `weather.gov, www.weather.gov, forecast.weather.gov` | `legacy/weather_gov_html` ([wave2cScienceExtractWeatherGovHTML](../../../wave2c_science.go#L2867-L2956)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: multi-endpoint NWS GeoJSON alerts/forecast/gridpoints formatter with unfixtured secondary/HTML routes. |
+| `twin` | `weather-gov` | prefix: `/points/` \| prefix: `/gridpoints/` \| prefix: `/alerts` \| prefix: `/stations/` \| prefix: `/zones/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `weather-gov` | hosts: `weather.gov, www.weather.gov, forecast.weather.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/alerts-active.json`](./fixtures/alerts-active.json)
+- [`fixtures/alerts-empty.json`](./fixtures/alerts-empty.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/gridpoint-forecast.json`](./fixtures/gridpoint-forecast.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/station-observation.json`](./fixtures/station-observation.json)
 
 ```bash
 npm --prefix hub run adapter:test -- weather-gov

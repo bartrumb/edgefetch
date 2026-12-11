@@ -5,7 +5,7 @@ Upgrades opencorporates.com company pages to key-authenticated OpenCorporates AP
 
 - **ID:** `opencorporates`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `opencorporates.com`, `www.opencorporates.com`, `api.opencorporates.com`
 
@@ -18,15 +18,16 @@ Upgrades opencorporates.com company pages to key-authenticated OpenCorporates AP
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `opencorporates#twin-0` | hosts: `opencorporates.com, www.opencorporates.com`, `/companies/{jurisdiction}/{companyNumber}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `opencorporates#twin-1` | hosts: `api.opencorporates.com`, prefix: `/v0.4/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `opencorporates` | hosts: `opencorporates.com, www.opencorporates.com`, prefix: `/companies/` | `legacy/opencorporates_html` ([wave2cMoneyRunOpenCorporatesHTML](../../../wave2c_money.go#L611-L673)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenCorporates API twin); HTML company fallback lacks dedicated HTML fixture. |
+| `twin` | `opencorporates#twin-0` | hosts: `opencorporates.com, www.opencorporates.com`, `/companies/{jurisdiction}/{companyNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `opencorporates#twin-1` | hosts: `api.opencorporates.com`, prefix: `/v0.4/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `opencorporates` | hosts: `opencorporates.com, www.opencorporates.com`, prefix: `/companies/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-company.json`](./fixtures/api-company.json)
 - [`fixtures/canonical-summary.json`](./fixtures/canonical-summary.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/minimal-company.json`](./fixtures/minimal-company.json)
 
 ```bash

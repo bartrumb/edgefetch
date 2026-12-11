@@ -19,8 +19,8 @@ Extracts insured institution profiles and failed bank lists directly from api.fd
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fdic-bankfind#twin-0` | hosts: `api.fdic.gov`, prefix: `/banks/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `fdic-bankfind#twin-1` | hosts: `banks.data.fdic.gov`, `/api/{endpoint}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fdic-bankfind#twin-0` | hosts: `api.fdic.gov`, prefix: `/banks/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fdic-bankfind#twin-1` | hosts: `banks.data.fdic.gov`, `/api/{endpoint}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `fdic-bankfind#twin-2` | hosts: `www.fdic.gov, fdic.gov`, prefix: `/resources/resolutions/bank-failures` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `fdic-bankfind` | hosts: `banks.data.fdic.gov, www.fdic.gov, fdic.gov` | Pure Data (DSL v2) | - |
 

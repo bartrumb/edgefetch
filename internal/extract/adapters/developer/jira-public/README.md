@@ -5,7 +5,7 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 
 - **ID:** `jira-public`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `jira.mariadb.org`, `jira.atlassian.com`
@@ -20,13 +20,14 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `jira-public` | prefix: `/rest/api/2/issue/` \| prefix: `/rest/api/3/issue/` \| prefix: `/jira/rest/api/2/issue/` \| prefix: `/jira/rest/api/3/issue/` | `legacy/jira_public_json` ([wave3DevFormatJiraJSON](../../../wave3_dev_infra.go#L694-L815)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Walks recursive Jira v3 Atlassian Document Format (ADF) trees and preserves universal-host issue URLs. |
+| `twin` | `jira-public` | prefix: `/rest/api/2/issue/` \| prefix: `/rest/api/3/issue/` \| prefix: `/jira/rest/api/2/issue/` \| prefix: `/jira/rest/api/3/issue/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `jira-public` | prefix: `/browse/` \| prefix: `/jira/browse/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/jira-browse-html.json`](./fixtures/jira-browse-html.json)
+- [`fixtures/jira-v3-adf.json`](./fixtures/jira-v3-adf.json)
 
 ```bash
 npm --prefix hub run adapter:test -- jira-public

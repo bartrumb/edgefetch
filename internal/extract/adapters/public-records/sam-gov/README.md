@@ -20,10 +20,10 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

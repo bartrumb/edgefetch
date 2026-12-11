@@ -5,7 +5,7 @@ Extracts public Typeform field definitions via api.typeform.com/forms/{formId} o
 
 - **ID:** `public-forms`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `typeform.com`, `www.typeform.com`, `form.typeform.com`, `api.typeform.com`, `jotform.com`, `www.jotform.com`, `form.jotform.com`
@@ -20,11 +20,11 @@ Extracts public Typeform field definitions via api.typeform.com/forms/{formId} o
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `public-forms#twin-0` | host: `*.typeform.com`, `/to/{formId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `public-forms#twin-1` | hosts: `typeform.com, www.typeform.com`, `/to/{formId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `public-forms#twin-2` | hosts: `api.typeform.com`, `/forms/{formId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `public-forms` | host: `*.typeform.com` \| hosts: `typeform.com, www.typeform.com, form.typeform.com` | `legacy/typeform_html` ([wave2dSportsExtractTypeformHTML](../../../wave2d_sports_misc.go#L1973-L2017)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Typeform window.rendererData question schemas and field types; twin-first without HTML fixture. |
-| `html` | `public-forms` | hosts: `jotform.com, www.jotform.com, form.jotform.com` \| host: `*.jotform.com` | `legacy/jotform_html` ([wave2dSportsExtractJotformHTML](../../../wave2d_sports_misc.go#L2019-L2114)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts JotForm form fields and labels from inline JS/DOM; twin-first without HTML fixture. |
+| `twin` | `public-forms#twin-0` | host: `*.typeform.com`, `/to/{formId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `public-forms#twin-1` | hosts: `typeform.com, www.typeform.com`, `/to/{formId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `public-forms#twin-2` | hosts: `api.typeform.com`, `/forms/{formId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `public-forms` | host: `*.typeform.com` \| hosts: `typeform.com, www.typeform.com, form.typeform.com` | Pure Data (DSL v2) | - |
+| `html` | `public-forms` | hosts: `jotform.com, www.jotform.com, form.jotform.com` \| host: `*.jotform.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -32,6 +32,7 @@ Extracts public Typeform field definitions via api.typeform.com/forms/{formId} o
 - [`fixtures/html-meta-fallback.json`](./fixtures/html-meta-fallback.json)
 - [`fixtures/html-renderer-data.json`](./fixtures/html-renderer-data.json)
 - [`fixtures/html-renderer-no-fields.json`](./fixtures/html-renderer-no-fields.json)
+- [`fixtures/jotform-html.json`](./fixtures/jotform-html.json)
 - [`fixtures/twin-api-no-fields.json`](./fixtures/twin-api-no-fields.json)
 - [`fixtures/twin-api-titleless-fields.json`](./fixtures/twin-api-titleless-fields.json)
 - [`fixtures/twin-www-many-fields.json`](./fixtures/twin-www-many-fields.json)

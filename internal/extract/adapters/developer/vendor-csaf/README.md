@@ -5,7 +5,7 @@ Universal parser for OASIS CSAF 2.0 provider-metadata.json discovery files and C
 
 - **ID:** `vendor-csaf`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `security.access.redhat.com`, `cert-portal.siemens.com`
@@ -20,12 +20,14 @@ Universal parser for OASIS CSAF 2.0 provider-metadata.json discovery files and C
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `vendor-csaf#twin-0` | equals: `/.well-known/csaf/provider-metadata.json` \| `*` | `legacy/vendor_csaf_json` ([wave3SecFormatVendorCSAFJSON](../../../wave3_security_intel.go#L1435-L1676)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables. |
-| `twin` | `vendor-csaf#twin-1` | `*` \| prefix: `/data/csaf/` \| prefix: `/cisagov/CSAF/` | `legacy/vendor_csaf_json` ([wave3SecFormatVendorCSAFJSON](../../../wave3_security_intel.go#L1435-L1676)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables. |
+| `twin` | `vendor-csaf#twin-0` | equals: `/.well-known/csaf/provider-metadata.json` \| `*` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `vendor-csaf#twin-1` | `*` \| prefix: `/data/csaf/` \| prefix: `/cisagov/CSAF/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/advisory-no-vulns.json`](./fixtures/advisory-no-vulns.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/provider-metadata.json`](./fixtures/provider-metadata.json)
 
 ```bash
 npm --prefix hub run adapter:test -- vendor-csaf

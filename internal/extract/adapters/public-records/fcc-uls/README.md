@@ -5,7 +5,7 @@ Extracts FCC Universal Licensing System (ULS) Socrata datasets and catalog recor
 
 - **ID:** `fcc-uls`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `opendata.fcc.gov`, `data.fcc.gov`, `wireless2.fcc.gov`
 
@@ -19,17 +19,21 @@ Extracts FCC Universal Licensing System (ULS) Socrata datasets and catalog recor
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fcc-uls#twin-0` | hosts: `opendata.fcc.gov`, prefix: `/resource/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `fcc-uls#twin-1` | hosts: `opendata.fcc.gov`, prefix: `/api/views/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1319-L1553)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
-| `twin` | `fcc-uls#twin-2` | hosts: `opendata.fcc.gov`, prefix: `/api/catalog/v1` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1319-L1553)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
-| `twin` | `fcc-uls#twin-3` | hosts: `data.fcc.gov`, prefix: `/api/license-view/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1319-L1553)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
-| `html` | `fcc-uls` | hosts: `wireless2.fcc.gov, opendata.fcc.gov, data.fcc.gov` | `legacy/fcc_uls_html` ([wave3K1ExtractFCCULSHTML](../../../wave3_regulators.go#L1555-L1625)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FCC ULS JSON twin); HTML license table fallback lacks dedicated HTML fixture. |
+| `twin` | `fcc-uls#twin-0` | hosts: `opendata.fcc.gov`, prefix: `/resource/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fcc-uls#twin-1` | hosts: `opendata.fcc.gov`, prefix: `/api/views/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fcc-uls#twin-2` | hosts: `opendata.fcc.gov`, prefix: `/api/catalog/v1` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fcc-uls#twin-3` | hosts: `data.fcc.gov`, prefix: `/api/license-view/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `fcc-uls` | hosts: `wireless2.fcc.gov, opendata.fcc.gov, data.fcc.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog-v1.json`](./fixtures/catalog-v1.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/license-view.json`](./fixtures/license-view.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 - [`fixtures/plain-fields.json`](./fixtures/plain-fields.json)
+- [`fixtures/view-metadata.json`](./fixtures/view-metadata.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fcc-uls

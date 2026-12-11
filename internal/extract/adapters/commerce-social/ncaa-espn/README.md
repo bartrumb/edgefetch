@@ -24,7 +24,7 @@ Extracts NCAA and ESPN sports articles, scoreboards, standings, and public sport
 | `twin` | `ncaa-espn#twin-1` | hosts: `site.web.api.espn.com`, prefix: `/apis/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `ncaa-espn#twin-2` | hosts: `site.api.espn.com`, prefix: `/apis/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `ncaa-espn#twin-3` | hosts: `data.ncaa.com`, prefix: `/cas/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `ncaa-espn` | hosts: `espn.com, www.espn.com, ncaa.com, www.ncaa.com` | `legacy/ncaa_espn_html` ([wave2UpgradedExtractNcaaEspnHTML](../../../wave2_upgraded_extractors.go#L847-L1041)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state. |
+| `html` | `ncaa-espn` | hosts: `espn.com, www.espn.com, ncaa.com, www.ncaa.com` | `legacy/ncaa_espn_html` ([wave2UpgradedExtractNcaaEspnHTML](../../../wave2_upgraded_extractors.go#L832-L1026)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state. |
 
 ## Fixtures & Testing
 

@@ -17,8 +17,8 @@ Extracts structured open roles from Paylocity (/recruiting/api/feed/jobs & windo
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ukg-paylocity-dover#twin-0` | hosts: `recruiting.paylocity.com`, prefix: `/recruiting/jobs/all/`, scan: `{guid}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `ukg-paylocity-dover#twin-1` | hosts: `recruiting.paylocity.com`, prefix: `/recruiting/api/feed/jobs/`, scan: `{guid}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `ukg-paylocity-dover#twin-0` | hosts: `recruiting.paylocity.com`, prefix: `/recruiting/jobs/all/`, scan: `{guid}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ukg-paylocity-dover#twin-1` | hosts: `recruiting.paylocity.com`, prefix: `/recruiting/api/feed/jobs/`, scan: `{guid}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `ukg-paylocity-dover` | hosts: `recruiting.ultipro.com` | `legacy/ukg_pro_html` ([runUkgProHTMLExtractorDeclHTML](../../../m4_extractors.go#L1479-L1564)) | Migrate me: `needs-primitive:csv-tsv-table` — Extracts UKG Pro window.__PRELOADED_STATE__ opportunities with multi-location string-slice records[].locations and robots-strict JobBoard path validation. |
 | `html` | `ukg-paylocity-dover` | hosts: `recruiting.paylocity.com`, prefix: `/recruiting/jobs/` | `legacy/paylocity_html` ([runPaylocityHTMLExtractorDeclHTML](../../../m4_extractors.go#L1566-L1652)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses Paylocity window.pageData JS assignments and emits string-slice records[].locations matching the JSON feed record schema. |
 | `html` | `ukg-paylocity-dover` | hosts: `app.dover.com`, `/jobs/{org}` \| hosts: `jobs.dover.com` | `legacy/dover_html` ([runDoverHTMLExtractorDeclHTML](../../../m4_extractors.go#L1731-L1858)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Dover __NEXT_DATA__ job boards and detail pages with string-slice records[].locations and dot-segment slug traversal rejection. |

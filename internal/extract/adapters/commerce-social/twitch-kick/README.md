@@ -5,7 +5,7 @@ Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs pl
 
 - **ID:** `twitch-kick`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.twitch.tv`, `www.twitch.tv`, `twitch.tv`, `api.kick.com`, `kick.com`, `www.kick.com`
 
@@ -23,7 +23,7 @@ Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs pl
 | `twin` | `twitch-kick#twin-0` | hosts: `api.twitch.tv`, prefix: `/helix/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `twitch-kick#twin-1` | hosts: `api.kick.com`, prefix: `/public/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `twitch-kick#twin-2` | hosts: `kick.com, www.kick.com`, `/api/v2/channels/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `twitch-kick` | hosts: `www.twitch.tv, twitch.tv, kick.com, www.kick.com` | `legacy/twitch_kick_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1601-L1697)) | Migrate me: `needs-primitive:date-format` — Key-gated Twitch/Kick adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `twitch-kick` | hosts: `www.twitch.tv, twitch.tv, kick.com, www.kick.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -31,6 +31,7 @@ Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs pl
 - [`fixtures/helix-streams.json`](./fixtures/helix-streams.json)
 - [`fixtures/helix-title-only.json`](./fixtures/helix-title-only.json)
 - [`fixtures/helix-user.json`](./fixtures/helix-user.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/kick-bio.json`](./fixtures/kick-bio.json)
 - [`fixtures/kick-public.json`](./fixtures/kick-public.json)
 - [`fixtures/kick-sparse.json`](./fixtures/kick-sparse.json)

@@ -5,7 +5,7 @@ CMS National Plan and Provider Enumeration System (NPPES) NPI Registry v2.1 JSON
 
 - **ID:** `nppes-npi`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `npiregistry.cms.hhs.gov`
 
@@ -18,12 +18,13 @@ CMS National Plan and Provider Enumeration System (NPPES) NPI Registry v2.1 JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nppes-npi#twin-0` | equals: `/api, /api/` | `legacy/nppes_npi_json` ([wave2cHTFormatNPPESJSON](../../../wave2c_health_transport.go#L425-L663)) | Migrate me: `needs-primitive:date-format` — Held on Go: NPPES NPI Registry JSON/HTML provider taxonomy formatter with unfixtured HTML fallback. |
-| `twin` | `nppes-npi#twin-1` | `/provider-view/{npi}` | `legacy/nppes_npi_json` ([wave2cHTFormatNPPESJSON](../../../wave2c_health_transport.go#L425-L663)) | Migrate me: `needs-primitive:date-format` — Held on Go: NPPES NPI Registry JSON/HTML provider taxonomy formatter with unfixtured HTML fallback. |
+| `twin` | `nppes-npi#twin-0` | equals: `/api, /api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nppes-npi#twin-1` | `/provider-view/{npi}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `nppes-npi` | prefix: `/provider-view/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-providers-multi.json`](./fixtures/api-providers-multi.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 

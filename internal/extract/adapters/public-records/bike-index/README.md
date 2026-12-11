@@ -22,7 +22,7 @@ Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports,
 | `twin` | `bike-index#twin-0` | hosts: `bikeindex.org, www.bikeindex.org`, equals: `/api/v3/search, /api/v3/search/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `bike-index#twin-1` | hosts: `bikeindex.org, www.bikeindex.org`, `/api/v3/bikes/{bikeId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `bike-index#twin-2` | hosts: `bikeindex.org, www.bikeindex.org`, `/bikes/{bikeId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `bike-index` | `*` | `legacy/bike_index_html` ([runBikeIndexHTML](../../../wave2b_cycling.go#L192-L269)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Bike Index REST v3 twin); HTML <dl> fallback lacks dedicated HTML fixture. |
+| `html` | `bike-index` | `*` | `legacy/bike_index_html` ([runBikeIndexHTML](../../../wave2b_cycling.go#L183-L260)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Bike Index REST v3 twin); HTML <dl> fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

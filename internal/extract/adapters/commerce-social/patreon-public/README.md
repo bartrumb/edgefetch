@@ -18,7 +18,7 @@ Extracts public Patreon creator profiles, membership tiers, and public posts fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `patreon-public` | prefix: `/cw/` \| prefix: `/c/` \| prefix: `/posts/` \| `/{creator}` | `legacy/patreon_public_html` ([wave3SocialExtractPatreonHTML](../../../wave3_social_creator.go#L2476-L2589)) | Migrate me: `needs-primitive:hydration-balanced-json` — Reassembles chunked Next.js __next_f.push RSC flight streams and structured-data creator posts. |
+| `html` | `patreon-public` | prefix: `/cw/` \| prefix: `/c/` \| prefix: `/posts/` \| `/{creator}` | `legacy/patreon_public_html` ([wave3SocialExtractPatreonHTML](../../../wave3_social_creator.go#L1068-L1181)) | Migrate me: `needs-primitive:hydration-balanced-json` — Reassembles chunked Next.js __next_f.push RSC flight streams and structured-data creator posts. |
 
 ## Fixtures & Testing
 

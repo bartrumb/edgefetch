@@ -19,7 +19,7 @@ Extracts US state electric bicycle and cycling statutes from PeopleForBikes Pris
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ebike-state-laws` | `*` | `legacy/ebike_state_laws_html` ([runEbikeStateLawsHTML](../../../wave2b_cycling.go#L1113-L1334)) | Migrate me: `needs-primitive:hydration-balanced-json` — 3-way BikeLeague #lab-state-content empty-shell check, PeopleForBikes Prismic __NEXT_DATA__ node array, and policy HTML fallback. |
+| `html` | `ebike-state-laws` | `*` | `legacy/ebike_state_laws_html` ([runEbikeStateLawsHTML](../../../wave2b_cycling.go#L911-L1132)) | Migrate me: `needs-primitive:hydration-balanced-json` — 3-way BikeLeague #lab-state-content empty-shell check, PeopleForBikes Prismic __NEXT_DATA__ node array, and policy HTML fallback. |
 
 ## Fixtures & Testing
 

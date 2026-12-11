@@ -338,7 +338,7 @@ export function buildOtlpTracePayload(params: {
   spans: OtlpSpanInput[];
 }): Record<string, unknown> {
   const serviceName = params.serviceName?.trim() || 'edgefetch-hub';
-  const serviceVersion = params.serviceVersion?.trim() || '2.8.49';
+  const serviceVersion = params.serviceVersion?.trim() || '2.8.50';
   return {
     resourceSpans: [
       {

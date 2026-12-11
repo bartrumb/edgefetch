@@ -5,7 +5,7 @@ National Archives and Records Administration (NARA) Catalog API v2 adapter (cata
 
 - **ID:** `national-archives`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `catalog.archives.gov`
 
@@ -18,9 +18,9 @@ National Archives and Records Administration (NARA) Catalog API v2 adapter (cata
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `national-archives#twin-0` | hosts: `catalog.archives.gov`, prefix: `/api/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `national-archives#twin-1` | hosts: `catalog.archives.gov`, `/id/{naId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `national-archives` | hosts: `catalog.archives.gov` | `legacy/national_archives_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests NARA Catalog API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
+| `twin` | `national-archives#twin-0` | hosts: `catalog.archives.gov`, prefix: `/api/v2/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `national-archives#twin-1` | hosts: `catalog.archives.gov`, `/id/{naId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `national-archives` | hosts: `catalog.archives.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -30,6 +30,7 @@ National Archives and Records Administration (NARA) Catalog API v2 adapter (cata
 - [`fixtures/api-single-no-title.json`](./fixtures/api-single-no-title.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/direct-record.json`](./fixtures/direct-record.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/search-multi.json`](./fixtures/search-multi.json)
 - [`fixtures/single-no-title.json`](./fixtures/single-no-title.json)
 

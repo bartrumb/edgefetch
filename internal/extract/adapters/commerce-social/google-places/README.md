@@ -5,7 +5,7 @@ Extracts place details and text/nearby search results from the official Google P
 
 - **ID:** `google-places`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Universal Engine:** `true`
 - **Domains:** `developers.google.com`
@@ -19,12 +19,13 @@ Extracts place details and text/nearby search results from the official Google P
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `google-places#twin-0` | equals: `/v1/places:searchText, /v1/places:searchNearby` | `legacy/google_places_json` ([wave2dLocalFormatGooglePlacesJSON](../../../wave2d_local.go#L872-L986)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Google Places API (GOOGLE_PLACES_API_KEY) missing live fixture on route[0]. |
-| `twin` | `google-places#twin-1` | hosts: `places.googleapis.com`, prefix: `/v1/places/` | `legacy/google_places_json` ([wave2dLocalFormatGooglePlacesJSON](../../../wave2d_local.go#L872-L986)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Google Places API (GOOGLE_PLACES_API_KEY) missing live fixture on route[0]. |
+| `twin` | `google-places#twin-0` | equals: `/v1/places:searchText, /v1/places:searchNearby` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `google-places#twin-1` | hosts: `places.googleapis.com`, prefix: `/v1/places/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/places-search-text.json`](./fixtures/places-search-text.json)
 
 ```bash
 npm --prefix hub run adapter:test -- google-places

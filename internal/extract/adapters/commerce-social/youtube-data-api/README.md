@@ -5,7 +5,7 @@ Extracts video, channel, playlist, and search metadata from official YouTube Dat
 
 - **ID:** `youtube-data-api`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Universal Engine:** `true`
 - **Domains:** `console.cloud.google.com`
@@ -20,11 +20,13 @@ Extracts video, channel, playlist, and search metadata from official YouTube Dat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `youtube-data-api` | hosts: `www.googleapis.com`, `/youtube/v3/{resource}` | `legacy/youtube_data_api_json` ([wave3SocialFormatYouTubeJSON](../../../wave3_social_creator.go#L565-L846)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-entity YouTube Data API v3 formatter synthesizing per-kind watch/channel/playlist URLs and nil truncated pointer on partial pages. |
+| `twin` | `youtube-data-api` | hosts: `www.googleapis.com`, `/youtube/v3/{resource}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/channel-single.json`](./fixtures/channel-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/search-multi.json`](./fixtures/search-multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- youtube-data-api

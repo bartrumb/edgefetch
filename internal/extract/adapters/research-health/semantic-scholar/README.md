@@ -5,7 +5,7 @@ Extracts scholarly papers, citation counts, authors, open-access PDFs, and autho
 
 - **ID:** `semantic-scholar`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.semanticscholar.org`, `www.semanticscholar.org`, `semanticscholar.org`
 
@@ -18,14 +18,18 @@ Extracts scholarly papers, citation counts, authors, open-access PDFs, and autho
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `semantic-scholar#twin-0` | hosts: `api.semanticscholar.org`, prefix: `/graph/v1/` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L756-L1045)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
-| `twin` | `semantic-scholar#twin-1` | `/paper/{slug}/{paperId}` \| `/paper/{paperId}` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L756-L1045)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
-| `twin` | `semantic-scholar#twin-2` | `/author/{slug}/{authorId}` \| `/author/{authorId}` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L756-L1045)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
-| `html` | `semantic-scholar` | hosts: `www.semanticscholar.org, semanticscholar.org` | `legacy/semantic_scholar_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2245-L2390)) | Migrate me: `needs-primitive:date-format` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
+| `twin` | `semantic-scholar#twin-0` | hosts: `api.semanticscholar.org`, prefix: `/graph/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `semantic-scholar#twin-1` | `/paper/{slug}/{paperId}` \| `/paper/{paperId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `semantic-scholar#twin-2` | `/author/{slug}/{authorId}` \| `/author/{authorId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `semantic-scholar` | hosts: `www.semanticscholar.org, semanticscholar.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/paper-search-list.json`](./fixtures/paper-search-list.json)
+- [`fixtures/www-author-profile.json`](./fixtures/www-author-profile.json)
+- [`fixtures/www-paper-detail.json`](./fixtures/www-paper-detail.json)
 
 ```bash
 npm --prefix hub run adapter:test -- semantic-scholar

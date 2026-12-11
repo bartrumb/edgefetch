@@ -22,13 +22,18 @@ Extracts service status, components, and incidents from Instatus, Better Stack, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `status-page-pack#twin-0` | equals: `/summary.json, /v2/components.json, /v2/incidents.json, /index.json, /api/v1/components, /api/v1/incidents, /api/v1/status` | `legacy/status_page_pack` ([formatStatusPagePackJSON](../../../wave2b_status_changelog_cms.go#L57-L98)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform_twins.go and emits typed float availability / integer statusCode across 4 status-page vendor schemas. |
-| `twin` | `status-page-pack#twin-1` | `/1.0/status/{statusId}` | `legacy/status_page_pack` ([formatStatusPagePackJSON](../../../wave2b_status_changelog_cms.go#L57-L98)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform_twins.go and emits typed float availability / integer statusCode across 4 status-page vendor schemas. |
-| `html` | `status-page-pack` | `*` | `legacy/status_page_pack_html` ([runStatusPagePackHTML](../../../wave2b_status_changelog_cms.go#L590-L685)) | Migrate me: `needs-primitive:html-table-kv` — Scans 150 KiB probe for hosted status-platform fingerprints while explicitly deferring Atlassian Statuspage markers. |
+| `twin` | `status-page-pack#twin-0` | equals: `/summary.json, /v2/components.json, /v2/incidents.json, /index.json, /api/v1/components, /api/v1/incidents, /api/v1/status` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `status-page-pack#twin-1` | `/1.0/status/{statusId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `status-page-pack` | `*` | `legacy/status_page_pack_html` ([runStatusPagePackHTML](../../../wave2b_status_changelog_cms.go#L72-L167)) | Migrate me: `needs-primitive:html-table-kv` — Scans 150 KiB probe for hosted status-platform fingerprints while explicitly deferring Atlassian Statuspage markers. |
 
 ## Fixtures & Testing
 
+- [`fixtures/betterstack-index.json`](./fixtures/betterstack-index.json)
+- [`fixtures/cachet-incidents.json`](./fixtures/cachet-incidents.json)
+- [`fixtures/cachet-status.json`](./fixtures/cachet-status.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/instatus-summary.json`](./fixtures/instatus-summary.json)
+- [`fixtures/statusio-status.json`](./fixtures/statusio-status.json)
 
 ```bash
 npm --prefix hub run adapter:test -- status-page-pack

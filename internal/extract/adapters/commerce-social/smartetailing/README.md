@@ -18,7 +18,7 @@ Structurally detects SmartEtailing independent bicycle dealer storefronts and ex
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `smartetailing` | `*` | `legacy/smartetailing_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Shared SmartEtailing bike shop catalog HTML engine with spec table and inventory matrix parsing. |
+| `html` | `smartetailing` | `*` | `legacy/smartetailing_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Shared SmartEtailing bike shop catalog HTML engine with spec table and inventory matrix parsing. |
 
 ## Fixtures & Testing
 

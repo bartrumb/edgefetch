@@ -5,7 +5,7 @@ National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with 
 
 - **ID:** `nps`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `developer.nps.gov`, `www.nps.gov`, `nps.gov`
 
@@ -18,12 +18,13 @@ National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nps#twin-0` | hosts: `developer.nps.gov`, prefix: `/api/v1/` | `legacy/nps_json` ([wave2cScienceFormatNpsJSON](../../../wave2c_science.go#L2129-L2249)) | Migrate me: `needs-primitive:date-format` — Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture. |
-| `twin` | `nps#twin-1` | hosts: `www.nps.gov, nps.gov`, `/{parkCode}/index.htm` | `legacy/nps_json` ([wave2cScienceFormatNpsJSON](../../../wave2c_science.go#L2129-L2249)) | Migrate me: `needs-primitive:date-format` — Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture. |
+| `twin` | `nps#twin-0` | hosts: `developer.nps.gov`, prefix: `/api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nps#twin-1` | hosts: `www.nps.gov, nps.gov`, `/{parkCode}/index.htm` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `nps` | hosts: `www.nps.gov, nps.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-parks-multi.json`](./fixtures/api-parks-multi.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 

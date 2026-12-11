@@ -5,7 +5,7 @@ Extracts data.medicaid.gov NADAC drug pricing DKAN metastore datasets, datastore
 
 - **ID:** `medicaid-nadac`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.medicaid.gov`
 
@@ -19,13 +19,14 @@ Extracts data.medicaid.gov NADAC drug pricing DKAN metastore datasets, datastore
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `medicaid-nadac` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-datastore-nadac.json`](./fixtures/api-datastore-nadac.json)
 - [`fixtures/api-datastore.json`](./fixtures/api-datastore.json)
 - [`fixtures/api-metastore.json`](./fixtures/api-metastore.json)
 - [`fixtures/dataset-page-html.json`](./fixtures/dataset-page-html.json)

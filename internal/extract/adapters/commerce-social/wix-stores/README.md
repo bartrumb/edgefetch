@@ -18,7 +18,7 @@ Extracts Wix Stores product details, pricing, stock, options, and media from wix
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `wix-stores` | `*` | `legacy/wix_stores_html` ([extractWixStoresHTML](../../../../catalog/wave2b_commerce.go#L1841-L1882)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Universal Wix Stores HTML engine decoding warmupData and wix-warmup-data catalog state. |
+| `html` | `wix-stores` | `*` | `legacy/wix_stores_html` ([extractWixStoresHTML](../../../../catalog/wave2b_commerce.go#L392-L433)) | Migrate me: `needs-primitive:html-select-all` — Universal Wix Stores HTML engine decoding warmupData and wix-warmup-data catalog state. |
 
 ## Fixtures & Testing
 

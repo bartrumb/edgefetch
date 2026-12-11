@@ -5,7 +5,7 @@ HTML extractor for General Code eCode360 municipal ordinances, chapters, and sta
 
 - **ID:** `ecode360-general-code`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `ecode360.com`, `www.ecode360.com`
 
@@ -18,7 +18,7 @@ HTML extractor for General Code eCode360 municipal ordinances, chapters, and sta
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ecode360-general-code` | `*` | `legacy/ecode360_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L1815-L1902)) | Migrate me: `needs-primitive:html-select-all` — Shares 88-line wave2cLawExtractMunicipalCodeHTML helper across 3 municipal-code adapters (YAML replacement exceeds Go lines). |
+| `html` | `ecode360-general-code` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

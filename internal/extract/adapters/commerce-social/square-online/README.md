@@ -18,7 +18,7 @@ Extracts Square Online storefront product JSON-LD, Microdata, and __BOOTSTRAP_ST
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `square-online` | `*` | `legacy/square_online_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Square Online storefront HTML engine parsing __BOOTSTRAP_STATE__ commerce payloads. |
+| `html` | `square-online` | `*` | `legacy/square_online_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Square Online storefront HTML engine parsing __BOOTSTRAP_STATE__ commerce payloads. |
 
 ## Fixtures & Testing
 

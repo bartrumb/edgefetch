@@ -5,7 +5,7 @@ Extracts public Stamped, Junip, and Loox storefront API review JSON payloads wit
 
 - **ID:** `stamped-loox-junip`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `stamped.io`, `api.juniphq.com`, `apid.juniphq.com`, `storefront-api.loox.io`
@@ -18,14 +18,19 @@ Extracts public Stamped, Junip, and Loox storefront API review JSON payloads wit
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `stamped-loox-junip#twin-0` | hosts: `stamped.io`, equals: `/api/widget/reviews, /api/widget/reviews/` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L242-L447)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML. |
-| `twin` | `stamped-loox-junip#twin-1` | hosts: `api.juniphq.com, apid.juniphq.com`, equals: `/v1/product_reviews, /v1/display_settings` \| hosts: `api.juniphq.com, apid.juniphq.com`, `/v1/products/{productId}` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L242-L447)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML. |
-| `twin` | `stamped-loox-junip#twin-2` | hosts: `storefront-api.loox.io`, `/storefront/v1/store/{storeId}/{endpoint}` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L242-L447)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML. |
+| `twin` | `stamped-loox-junip#twin-0` | hosts: `stamped.io`, equals: `/api/widget/reviews, /api/widget/reviews/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `stamped-loox-junip#twin-1` | hosts: `api.juniphq.com, apid.juniphq.com`, equals: `/v1/product_reviews, /v1/display_settings` \| hosts: `api.juniphq.com, apid.juniphq.com`, `/v1/products/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `stamped-loox-junip#twin-2` | hosts: `storefront-api.loox.io`, `/storefront/v1/store/{storeId}/{endpoint}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `stamped-loox-junip` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/junip-display-settings.json`](./fixtures/junip-display-settings.json)
+- [`fixtures/junip-product-reviews.json`](./fixtures/junip-product-reviews.json)
+- [`fixtures/junip-product-summary.json`](./fixtures/junip-product-summary.json)
+- [`fixtures/loox-bottomline.json`](./fixtures/loox-bottomline.json)
+- [`fixtures/loox-product-reviews.json`](./fixtures/loox-product-reviews.json)
 
 ```bash
 npm --prefix hub run adapter:test -- stamped-loox-junip

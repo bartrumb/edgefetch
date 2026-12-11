@@ -5,7 +5,7 @@ U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyles
 
 - **ID:** `copyright-office`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `publicrecords.copyright.gov`, `api.publicrecords.copyright.gov`, `cocatalog.loc.gov`
 
@@ -18,13 +18,14 @@ U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyles
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `copyright-office#twin-0` | hosts: `api.publicrecords.copyright.gov`, prefix: `/search_service_external/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `copyright-office#twin-1` | hosts: `publicrecords.copyright.gov`, `/detailed-record/{recordId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `copyright-office` | hosts: `publicrecords.copyright.gov, cocatalog.loc.gov` | `legacy/copyright_office_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Copyright Office API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
+| `twin` | `copyright-office#twin-0` | hosts: `api.publicrecords.copyright.gov`, prefix: `/search_service_external/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `copyright-office#twin-1` | hosts: `publicrecords.copyright.gov`, `/detailed-record/{recordId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `copyright-office` | hosts: `publicrecords.copyright.gov, cocatalog.loc.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/route-0-api-search.json`](./fixtures/route-0-api-search.json)
 
 ```bash

@@ -5,7 +5,7 @@ Extracts JobPosting JSON-LD (including HTML-entity-encoded application/ld&#x2B;j
 
 - **ID:** `tech-job-boards-jsonld`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `builtin.com`, `www.builtin.com`, `wellfound.com`, `www.wellfound.com`, `dice.com`, `www.dice.com`
 
@@ -17,7 +17,7 @@ Extracts JobPosting JSON-LD (including HTML-entity-encoded application/ld&#x2B;j
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `tech-job-boards-jsonld` | hosts: `builtin.com, www.builtin.com, wellfound.com, www.wellfound.com, dice.com, www.dice.com` | `legacy/tech_job_boards_jsonld_html` ([wave2dJobsExtractTechBoardsJSONLDHTML](../../../wave2d_jobs.go#L1129-L1176)) | Migrate me: `needs-primitive:html-select-all` — Decodes HTML-entity-encoded script[type='application/ld&#x2B;json'] @graph JobPosting blocks on BuiltIn while rejecting Cloudflare Turnstile and empty Next.js shells. |
+| `html` | `tech-job-boards-jsonld` | hosts: `builtin.com, www.builtin.com, wellfound.com, www.wellfound.com, dice.com, www.dice.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

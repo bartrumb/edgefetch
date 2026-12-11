@@ -5,7 +5,7 @@ Opt-in page-key adapter pack for Bullseye, Storepoint, MetaLocator, and Where2Ge
 
 - **ID:** `dealer-locator-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `ws.bullseyelocations.com`, `www.bullseyelocations.com`, `api.storepoint.co`, `hosted.where2getit.com`, `api.metalocator.com`
@@ -18,12 +18,14 @@ Opt-in page-key adapter pack for Bullseye, Storepoint, MetaLocator, and Where2Ge
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dealer-locator-pack` | hosts: `ws.bullseyelocations.com, www.bullseyelocations.com`, equals: `/RestSearch.svc/DoSearch2, /RestSearch.svc/DoSearch` \| hosts: `api.storepoint.co`, prefix: `/v1/` \| hosts: `api.storepoint.co`, prefix: `/public/v1/` \| hosts: `api.metalocator.com`, prefix: `/api/` \| hosts: `hosted.where2getit.com`, `/{brand}/responsive/ajax` \| hosts: `hosted.where2getit.com`, `/{brand}/rest/{action}` | `legacy/dealer_locator_pack` ([formatDealerLocatorPackJSON](../../../wave2b_search_reviews_locators.go#L677-L866)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go multi-vendor store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
+| `twin` | `dealer-locator-pack` | hosts: `ws.bullseyelocations.com, www.bullseyelocations.com`, equals: `/RestSearch.svc/DoSearch2, /RestSearch.svc/DoSearch` \| hosts: `api.storepoint.co`, prefix: `/v1/` \| hosts: `api.storepoint.co`, prefix: `/public/v1/` \| hosts: `api.metalocator.com`, prefix: `/api/` \| hosts: `hosted.where2getit.com`, `/{brand}/responsive/ajax` \| hosts: `hosted.where2getit.com`, `/{brand}/rest/{action}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `dealer-locator-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/metalocator-root-array.json`](./fixtures/metalocator-root-array.json)
+- [`fixtures/storepoint-data-locations.json`](./fixtures/storepoint-data-locations.json)
 
 ```bash
 npm --prefix hub run adapter:test -- dealer-locator-pack

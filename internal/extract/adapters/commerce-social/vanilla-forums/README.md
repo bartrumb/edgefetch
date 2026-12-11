@@ -20,14 +20,16 @@ Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/d
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `vanilla-forums#twin-0` | `/discussion/{discussionID}/{slug...}` | `legacy/vanilla_forums` ([formatVanillaForumsJSON](../../../wave2b_communities.go#L207-L227)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Vanilla API v2 formatter missing routes[1..2] fixtures and emitting typed numeric commentsCount in records[]. |
-| `twin` | `vanilla-forums#twin-1` | `/api/v2/discussions` | `legacy/vanilla_forums` ([formatVanillaForumsJSON](../../../wave2b_communities.go#L207-L227)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Vanilla API v2 formatter missing routes[1..2] fixtures and emitting typed numeric commentsCount in records[]. |
-| `twin` | `vanilla-forums#twin-2` | `/api/v2/discussions/{discussionID}` | `legacy/vanilla_forums` ([formatVanillaForumsJSON](../../../wave2b_communities.go#L207-L227)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Vanilla API v2 formatter missing routes[1..2] fixtures and emitting typed numeric commentsCount in records[]. |
-| `html` | `vanilla-forums` | `*` | `legacy/vanilla_forums_html` ([runVanillaForumsHTML](../../../wave2b_communities.go#L435-L587)) | Migrate me: `needs-primitive:html-select-all` — Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing. |
+| `twin` | `vanilla-forums#twin-0` | `/discussion/{discussionID}/{slug...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `vanilla-forums#twin-1` | `/api/v2/discussions` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `vanilla-forums#twin-2` | `/api/v2/discussions/{discussionID}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `vanilla-forums` | `*` | `legacy/vanilla_forums_html` ([runVanillaForumsHTML](../../../wave2b_communities.go#L198-L350)) | Migrate me: `needs-primitive:html-select-all` — Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/discussion-direct-md.json`](./fixtures/discussion-direct-md.json)
+- [`fixtures/discussions-list.json`](./fixtures/discussions-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- vanilla-forums

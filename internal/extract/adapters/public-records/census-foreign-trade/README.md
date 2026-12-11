@@ -5,7 +5,7 @@ Covers USA Trade Online portal pages (usatradeonline.census.gov, usatrade.census
 
 - **ID:** `census-foreign-trade`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `usatradeonline.census.gov`, `usatrade.census.gov`
 
@@ -17,7 +17,7 @@ Covers USA Trade Online portal pages (usatradeonline.census.gov, usatrade.census
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `census-foreign-trade` | hosts: `usatradeonline.census.gov, usatrade.census.gov` | `legacy/census_foreign_trade_html` ([wave3TradeExtractCensusForeignTradeHTML](../../../wave3_trade.go#L919-L956)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `census-foreign-trade` | hosts: `usatradeonline.census.gov, usatrade.census.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

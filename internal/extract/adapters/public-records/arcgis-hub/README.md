@@ -19,8 +19,8 @@ Extracts ArcGIS Hub /api/v3/datasets (with sparse field projection) and /api/sea
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `arcgis-hub#twin-0` | prefix: `/api/v3/datasets` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `arcgis-hub#twin-1` | prefix: `/api/search/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `arcgis-hub#twin-0` | prefix: `/api/v3/datasets` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `arcgis-hub#twin-1` | prefix: `/api/search/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `arcgis-hub` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

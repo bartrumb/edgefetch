@@ -5,7 +5,7 @@ Robots-enforced HTML adapter for Supreme Court slip opinions, public docket file
 
 - **ID:** `supremecourt-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `supremecourt.gov`, `www.supremecourt.gov`
 
@@ -19,11 +19,13 @@ Robots-enforced HTML adapter for Supreme Court slip opinions, public docket file
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `supremecourt-gov` | prefix: `/opinions/` \| prefix: `/docket/` \| prefix: `/orders/` | `legacy/supremecourt_html` ([wave2cLawRunSupremecourtHTML](../../../wave2c_law.go#L1322-L1344)) | Migrate me: `needs-primitive:html-table-kv` — 3-mode dispatcher across docket #proceedings multi-anchor cells, slip-opinion data-bs-content summaries, and .column2 order lists. |
+| `html` | `supremecourt-gov` | prefix: `/opinions/` \| prefix: `/docket/` \| prefix: `/orders/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/opinions.json`](./fixtures/opinions.json)
+- [`fixtures/orders.json`](./fixtures/orders.json)
 
 ```bash
 npm --prefix hub run adapter:test -- supremecourt-gov

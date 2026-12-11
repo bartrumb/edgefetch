@@ -5,7 +5,7 @@ NOAA Center for Operational Oceanographic Products and Services (CO-OPS) DataGet
 
 - **ID:** `noaa-tides-currents`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `tidesandcurrents.noaa.gov`, `api.tidesandcurrents.noaa.gov`
 
@@ -19,15 +19,18 @@ NOAA Center for Operational Oceanographic Products and Services (CO-OPS) DataGet
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `noaa-tides-currents#twin-0` | hosts: `api.tidesandcurrents.noaa.gov`, equals: `/api/prod/datagetter` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L733-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
-| `twin` | `noaa-tides-currents#twin-1` | hosts: `api.tidesandcurrents.noaa.gov`, prefix: `/mdapi/prod/webapi/` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L733-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
-| `twin` | `noaa-tides-currents#twin-2` | hosts: `tidesandcurrents.noaa.gov`, equals: `/stationhome.html`, query: `id` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L733-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
+| `twin` | `noaa-tides-currents#twin-0` | hosts: `api.tidesandcurrents.noaa.gov`, equals: `/api/prod/datagetter` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `noaa-tides-currents#twin-1` | hosts: `api.tidesandcurrents.noaa.gov`, prefix: `/mdapi/prod/webapi/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `noaa-tides-currents#twin-2` | hosts: `tidesandcurrents.noaa.gov`, equals: `/stationhome.html`, query: `id` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `noaa-tides-currents` | hosts: `tidesandcurrents.noaa.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/datagetter-predictions.json`](./fixtures/datagetter-predictions.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/mdapi-station.json`](./fixtures/mdapi-station.json)
+- [`fixtures/stationhome-stations.json`](./fixtures/stationhome-stations.json)
 
 ```bash
 npm --prefix hub run adapter:test -- noaa-tides-currents

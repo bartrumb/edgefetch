@@ -5,7 +5,7 @@ Extracts cross-distribution package versions from Repology API v1 and project HT
 
 - **ID:** `repology`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `repology.org`
 
@@ -18,13 +18,15 @@ Extracts cross-distribution package versions from Repology API v1 and project HT
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `repology#twin-0` | hosts: `repology.org`, prefix: `/api/v1/project/` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L1719-L1854)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
-| `twin` | `repology#twin-1` | hosts: `repology.org`, `/project/{project}` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L1719-L1854)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
-| `html` | `repology` | hosts: `repology.org` | `legacy/repology_html` ([wave2dDevRunRepologyHTML](../../../wave2d_dev.go#L1856-L1904)) | Migrate me: `needs-primitive:html-table-kv` — Disallowed by repology.org/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
+| `twin` | `repology#twin-0` | hosts: `repology.org`, prefix: `/api/v1/project/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `repology#twin-1` | hosts: `repology.org`, `/project/{project}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `repology` | hosts: `repology.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-status-ranks-and-cap.json`](./fixtures/api-status-ranks-and-cap.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- repology

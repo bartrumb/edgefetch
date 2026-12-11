@@ -18,8 +18,8 @@ Extracts public Stockist store/dealer locator JSON payloads and discovers Stocki
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `stockist#twin-0` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `stockist#twin-1` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations/all` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `stockist#twin-0` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `stockist#twin-1` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations/all` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `stockist` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

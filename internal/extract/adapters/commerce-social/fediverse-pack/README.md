@@ -5,7 +5,7 @@ Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via A
 
 - **ID:** `fediverse-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `kbin.earth`, `gehirneimer.de`, `misskey.io`
@@ -19,14 +19,17 @@ Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via A
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fediverse-pack#twin-0` | `/notes/{noteId}` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L1693-L1820)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]. |
-| `twin` | `fediverse-pack#twin-1` | `/api/notes/show` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L1693-L1820)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]. |
-| `twin` | `fediverse-pack#twin-2` | `/m/{mag}/t/{threadId}` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L1693-L1820)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]. |
-| `html` | `fediverse-pack` | `*` | `legacy/fediverse_pack_html` ([wave3CommExtractFediversePackHTML](../../../wave3_community.go#L1822-L1879)) | Migrate me: `needs-primitive:html-table-kv` — Multi-engine Mbin/Kbin/Pleroma/Akkoma SSR thread parser with Anubis PoW guard; twin-first. |
+| `twin` | `fediverse-pack#twin-0` | `/notes/{noteId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fediverse-pack#twin-1` | `/api/notes/show` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fediverse-pack#twin-2` | `/m/{mag}/t/{threadId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `fediverse-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/activitypub-thread.json`](./fixtures/activitypub-thread.json)
+- [`fixtures/api-notes-renote.json`](./fixtures/api-notes-renote.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fediverse-pack

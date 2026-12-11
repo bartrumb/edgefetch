@@ -5,7 +5,7 @@ Extracts PR Newswire, Business Wire, and GlobeNewswire RSS feeds and NewsArticle
 
 - **ID:** `newswire-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.prnewswire.com`, `prnewswire.com`, `www.businesswire.com`, `businesswire.com`, `www.globenewswire.com`, `globenewswire.com`
 
@@ -18,12 +18,13 @@ Extracts PR Newswire, Business Wire, and GlobeNewswire RSS feeds and NewsArticle
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `newswire-pack` | prefix: `/rss/` \| prefix: `/RssFeed/` \| prefix: `/feed/` \| `*` | `legacy/newswire_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml and npr_pbs_rss_xml routes (0 Go LOC removable). |
-| `html` | `newswire-pack` | `*` | `legacy/newswire_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Delegates PR Newswire, Business Wire, and GlobeNewswire release bodies to Go Readability engine. |
+| `twin` | `newswire-pack` | prefix: `/rss/` \| prefix: `/RssFeed/` \| prefix: `/feed/` \| `*` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `html` | `newswire-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- newswire-pack

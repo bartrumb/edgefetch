@@ -5,7 +5,7 @@ Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while reject
 
 - **ID:** `sba-dsbs-loans`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.sba.gov`, `search.certifications.sba.gov`, `dsbs.sba.gov`
 
@@ -18,12 +18,13 @@ Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while reject
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sba-dsbs-loans#twin-0` | hosts: `data.sba.gov`, prefix: `/api/1/metastore/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sba-dsbs-loans#twin-1` | hosts: `data.sba.gov`, prefix: `/api/1/datastore/query/` | `legacy/sba_dkan_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Inspects runtime DKAN datastore schema/row keys dynamically across arbitrary 7(a)/504 loan query result columns. |
+| `twin` | `sba-dsbs-loans#twin-0` | hosts: `data.sba.gov`, prefix: `/api/1/metastore/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sba-dsbs-loans#twin-1` | hosts: `data.sba.gov`, prefix: `/api/1/datastore/query/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `sba-dsbs-loans` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-datastore.json`](./fixtures/api-datastore.json)
 - [`fixtures/dataset-page-html.json`](./fixtures/dataset-page-html.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 

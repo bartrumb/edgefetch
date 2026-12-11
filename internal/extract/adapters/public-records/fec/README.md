@@ -18,9 +18,9 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `fec` | hosts: `www.fec.gov, fec.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

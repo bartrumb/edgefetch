@@ -5,7 +5,7 @@ Universal HTML extractor for Revize and Granicus OpenCities (formerly Vision Int
 
 - **ID:** `municipal-cms-pack`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.maplevalleywa.gov`, `www.reno.gov`, `www.culvercity.gov`, `www.glendaleaz.gov`
@@ -20,7 +20,7 @@ Universal HTML extractor for Revize and Granicus OpenCities (formerly Vision Int
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `municipal-cms-pack` | `*` | `legacy/municipal_cms_html` ([wave3GovExtractMunicipalCMSHTML](../../../wave3_gov.go#L812-L937)) | Migrate me: `needs-primitive:html-select-all` — Linear <script>/<style> stripper + 80 KiB body cap required for <25ms latency on 1.4 MiB OpenCities/Revize portals and generic H1 fallback. |
+| `html` | `municipal-cms-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

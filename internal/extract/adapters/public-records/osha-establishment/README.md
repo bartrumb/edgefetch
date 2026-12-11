@@ -5,7 +5,7 @@ Extracts OSHA IMIS/ORDS establishment inspection records and ITA injury/illness 
 
 - **ID:** `osha-establishment`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.osha.gov`, `osha.gov`
 
@@ -18,7 +18,7 @@ Extracts OSHA IMIS/ORDS establishment inspection records and ITA injury/illness 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `osha-establishment` | `*` | `legacy/osha_establishment_html` ([wave3K1ExtractOSHAHTML](../../../wave3_regulators.go#L878-L945)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `osha-establishment` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

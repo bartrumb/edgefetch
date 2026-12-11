@@ -5,7 +5,7 @@ Extracts U.S. Department of Energy scientific and technical records from www.ost
 
 - **ID:** `doe-osti`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.osti.gov`, `osti.gov`
 
@@ -19,14 +19,16 @@ Extracts U.S. Department of Energy scientific and technical records from www.ost
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `doe-osti#twin-0` | hosts: `www.osti.gov, osti.gov`, prefix: `/api/v1/records` | `legacy/doe_osti_json` ([wave3ScholarlyFormatDOEOSTIJSON](../../../wave3_scholarly.go#L2063-L2241)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing |
-| `twin` | `doe-osti#twin-1` | hosts: `www.osti.gov, osti.gov`, `/biblio/{ostiId}` | `legacy/doe_osti_json` ([wave3ScholarlyFormatDOEOSTIJSON](../../../wave3_scholarly.go#L2063-L2241)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing |
-| `html` | `doe-osti` | hosts: `www.osti.gov, osti.gov`, prefix: `/biblio/` | `legacy/doe_osti_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2245-L2390)) | Migrate me: `needs-primitive:date-format` — custom OSTI citation_meta + dt/dd bibliographic table parser with SPA shell guard |
+| `twin` | `doe-osti#twin-0` | hosts: `www.osti.gov, osti.gov`, prefix: `/api/v1/records` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `doe-osti#twin-1` | hosts: `www.osti.gov, osti.gov`, `/biblio/{ostiId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `doe-osti` | hosts: `www.osti.gov, osti.gov`, prefix: `/biblio/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-record.json`](./fixtures/api-record.json)
+- [`fixtures/api-search-multi.json`](./fixtures/api-search-multi.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- doe-osti

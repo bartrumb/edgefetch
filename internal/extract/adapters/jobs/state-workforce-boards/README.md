@@ -5,7 +5,7 @@ Extracts structured public job postings from state workforce portals (jobs.myflo
 
 - **ID:** `state-workforce-boards`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `statejobs.ny.gov`, `calcareers.ca.gov`, `usnlx.com`
@@ -19,7 +19,7 @@ Extracts structured public job postings from state workforce portals (jobs.myflo
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `state-workforce-boards` | hosts: `jobs.myflorida.com, statejobs.ny.gov, calcareers.ca.gov, www.calcareers.ca.gov, usnlx.com, www.usnlx.com` \| host: `*.usnlx.com` | `legacy/state_workforce_boards_html` ([wave2dJobsExtractStateWorkforceHTML](../../../wave2d_jobs.go#L1180-L1428)) | Migrate me: `needs-primitive:html-table-kv` — Merges StateJobsNY table, dl, and p.row (.leftCol/.rightCol) key-value pairs with dynamic Duties/Qualifications sections, Rule 5 title-suffix stripping, and microdata/JSON-LD. |
+| `html` | `state-workforce-boards` | hosts: `jobs.myflorida.com, statejobs.ny.gov, calcareers.ca.gov, www.calcareers.ca.gov, usnlx.com, www.usnlx.com` \| host: `*.usnlx.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

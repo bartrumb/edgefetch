@@ -5,7 +5,7 @@ Extracts ORCID researcher profiles, affiliations, and works via pub.orcid.org v3
 
 - **ID:** `orcid`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `pub.orcid.org`, `orcid.org`, `www.orcid.org`
 
@@ -18,13 +18,14 @@ Extracts ORCID researcher profiles, affiliations, and works via pub.orcid.org v3
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `orcid#twin-0` | hosts: `pub.orcid.org`, prefix: `/v3.0/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `orcid#twin-1` | hosts: `orcid.org, www.orcid.org`, `/{orcidId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `orcid` | hosts: `orcid.org, www.orcid.org` | `legacy/orcid_html` ([wave3ScholarlyExtractORCIDHTML](../../../wave3_scholarly.go#L2438-L2484)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
+| `twin` | `orcid#twin-0` | hosts: `pub.orcid.org`, prefix: `/v3.0/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `orcid#twin-1` | hosts: `orcid.org, www.orcid.org`, `/{orcidId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `orcid` | hosts: `orcid.org, www.orcid.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/id-only.json`](./fixtures/id-only.json)
 - [`fixtures/person-root.json`](./fixtures/person-root.json)
 - [`fixtures/record-given-family.json`](./fixtures/record-given-family.json)

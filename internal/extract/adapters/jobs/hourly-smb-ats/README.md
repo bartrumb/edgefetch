@@ -5,7 +5,7 @@ Extracts JobPosting JSON-LD, Next.js SSR boards, and structured HTML job posting
 
 - **ID:** `hourly-smb-ats`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.applicantpro.com`, `www.clearcompany.com`, `app.hireology.com`, `harri.com`, `web.fountain.com`, `www.workstream.us`
@@ -19,7 +19,7 @@ Extracts JobPosting JSON-LD, Next.js SSR boards, and structured HTML job posting
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `hourly-smb-ats` | host: `*.applicantpro.com` \| hosts: `www.applicantpro.com`, prefix: `/careers` \| host: `*.clearcompany.com` \| hosts: `careers.hireology.com, app.hireology.com` \| hosts: `harri.com, www.harri.com` \| hosts: `web.fountain.com`, prefix: `/apply/` \| host: `*.workstream.us` | `legacy/hourly_smb_ats_html` ([wave2dJobsExtractHourlySMBHTML](../../../wave2d_jobs.go#L974-L1125)) | Migrate me: `needs-primitive:hydration-balanced-json` — Combines Next.js __NEXT_DATA__ job-vs-board dispatch, polymorphic JobPosting JSON-LD normalization, ApplicantPro disabled-board guards, and multi-vendor DOM fallbacks. |
+| `html` | `hourly-smb-ats` | host: `*.applicantpro.com` \| hosts: `www.applicantpro.com`, prefix: `/careers` \| host: `*.clearcompany.com` \| hosts: `careers.hireology.com, app.hireology.com` \| hosts: `harri.com, www.harri.com` \| hosts: `web.fountain.com`, prefix: `/apply/` \| host: `*.workstream.us` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

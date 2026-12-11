@@ -2303,3 +2303,39 @@ func TestRobotsBypassTraceAndOtelSpansAcrossRedirects(t *testing.T) {
 		t.Fatalf("expected OTLP spans to contain edgefetch.robots.bypassed and bypassed hosts, got: %s", joinedOTLP)
 	}
 }
+
+// TestKindJSONSendsRequestedVendorAccept guards the NIP-11 regression: a relay root answers JSON only for
+// `application/nostr+json` and serves an HTML landing page otherwise, so KindJSON must send the route's vendor Accept.
+func TestKindJSONSendsRequestedVendorAccept(t *testing.T) {
+	var gotAccept atomic.Value
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+			return
+		}
+		gotAccept.Store(r.Header.Get("Accept"))
+		if r.Header.Get("Accept") == "application/nostr+json" {
+			w.Header().Set("Content-Type", "application/nostr+json")
+			_, _ = w.Write([]byte(`{"name":"relay.test","supported_nips":[1,11]}`))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body>Please use a Nostr client to connect.</body></html>"))
+	}))
+
+	out := c.Run(context.Background(), []Request{
+		{ID: "nip11", URL: "http://relay.test/", Kind: classify.KindJSON, Accept: "application/nostr+json"},
+		{ID: "bad-accept", URL: "http://relay.test/", Kind: classify.KindJSON, Accept: "text/html"},
+	}, Options{PauseMs: 1, IncludeBody: true})
+
+	if out[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("expected NIP-11 JSON with vendor Accept, got: %+v", out[0])
+	}
+	if out[1].Outcome == classify.OutcomeOK {
+		t.Fatalf("expected non-JSON Accept to fall back to application/json (HTML here, so not OK), got: %+v", out[1])
+	}
+	if a, _ := gotAccept.Load().(string); a != "application/json" {
+		t.Fatalf("expected fallback Accept application/json on the second request, got %q", a)
+	}
+}

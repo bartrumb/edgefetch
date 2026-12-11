@@ -20,8 +20,12 @@ func TestAnchorWindowPlanEligibility(t *testing.T) {
 		{`(?m)^\s*reach:(\d+)`, false},   // begin-line anchor
 		{`.*reach([0-9]+)`, false},       // unbounded prefix
 		{`(?:foo|bar)?([0-9]+)`, false},  // no mandatory literal of length >= 3
-		{`(?i)(__nuxt__)`, false},        // capture-wrapped single literal: not a concat
-		{`[^x]{2}ré([0-9]+)`, false},     // non-ASCII literal
+		{`(?i)(__nuxt__)`, true},
+		{`(?i)(instructure|class=["']ic-app|lor\.instructure\.com)`, true}, // one anchor per branch
+		{`("selectedVertical"\s*:\s*"restaurant"|"Online Menu")`, true},
+		{`(?i)(instructure|ab)`, false},       // a branch without a long enough literal
+		{`(?i)(instructure|.*course)`, false}, // a branch with an unbounded prefix
+		{`[^x]{2}ré([0-9]+)`, false},          // non-ASCII literal
 		{`[^x]{2}reach([0-9]+)`, true},
 	}
 	for _, c := range cases {
@@ -41,6 +45,9 @@ func TestAnchorWindowDifferential(t *testing.T) {
 		`(?:ab|ü)?Reach=([0-9]+)`,
 		`(?i).{0,3}kelvin([0-9]+)`,
 		`(?s).{0,5}sku:([A-Z0-9-]+)`,
+		`(?i)(reachstack|x["']?stack|kelvin[0-9:]|{[^a-z]{0,4}sku:)`,
+		`(Reach=|"sku\s*:|abcd)(.)`,
+		`(?i)[ux](seatTube|stacked|reach:)`,
 	}
 	pieces := []string{"reach", "REACH", "Reach", "stack", "seatTubeAngle", "kelvin", "\u212aelvin", "sku:", "Reach=",
 		"x", "xx", "{", ",", " ", "\"", "'", ":", "485", "12.5", "ü", "é", "€", "\u017f", "\n", "abc", "SB140-X", "ab"}

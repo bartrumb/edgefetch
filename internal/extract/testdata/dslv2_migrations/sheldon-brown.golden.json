@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sheldon Brown's Bicycle Glossary E - F",
+      "description": "A glossary of bicycle technical terms including ETRTO tire sizing and gearing.",
+      "author": "Sheldon Brown",
+      "markdown": "# Sheldon Brown's Bicycle Glossary E - F\n\n\u003e A glossary of bicycle technical terms including ETRTO tire sizing and gearing.\n\n## Glossary \u0026 Definitions\n\n| Term | Definition |\n| --- | --- |\n| etrto | European Tyre and Rim Technical Organisation sizing such as 37-622 (700x35c). |\n| fixed gear | A drivetrain with no freewheel mechanism so pedals turn whenever the rear wheel turns. |\n\n## Reference \u0026 Crib Table\n\n| ISO / ETRTO | Traditional Size | Bead Seat Diameter |\n| --- | --- | --- |\n| 25-622 | 700 x 25C | 622 mm |\n| 37-622 | 700 x 35C | 622 mm |\n\n## Technical Article\n\n## Sheldon Brown's Bicycle Glossary E - F\n\n**ETRTO**\n\nEuropean Tyre and Rim Technical Organisation sizing such as 37-622 (700x35c).\n\n**Fixed Gear**\n\nA drivetrain with no freewheel mechanism so pedals turn whenever the rear wheel turns.",
+      "records": [
+        {
+          "definition": "European Tyre and Rim Technical Organisation sizing such as 37-622 (700x35c).",
+          "term": "etrto"
+        },
+        {
+          "definition": "A drivetrain with no freewheel mechanism so pedals turn whenever the rear wheel turns.",
+          "term": "fixed gear"
+        },
+        {
+          "Bead Seat Diameter": "622 mm",
+          "ISO / ETRTO": "25-622",
+          "Traditional Size": "700 x 25C"
+        },
+        {
+          "Bead Seat Diameter": "622 mm",
+          "ISO / ETRTO": "37-622",
+          "Traditional Size": "700 x 35C"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

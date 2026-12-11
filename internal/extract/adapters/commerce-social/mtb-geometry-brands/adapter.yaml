@@ -3,6 +3,7 @@
 id: mtb-geometry-brands
 name: "MTB Geometry Brands (Yeti, Ibis, Pivot, Transition, Revel)"
 category: commerce-social
+dsl: 2
 description: "Extracts mountain bike geometry tables, Nuxt hydration data, suspension travel, and build kits from Yeti, Ibis, Pivot, Transition, and Revel."
 domains:
   - yeticycles.com
@@ -28,5 +29,601 @@ htmlRoutes:
   - id: mtb-geometry-brands
     match:
       exactSegments: false
-    uses: legacy/mtb_geometry_brands_html
-    justification: "Parses Nuxt IIFE/devalue hydration arrays (__NUXT_DATA__) and multi-size MTB geometry tables."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-mitigated
+          - sorry, you have been blocked
+          - you have been blocked
+          - <title>just a moment...</title>
+          - "warning: blocked - ul prospector"
+          - cname cross-user banned
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - site is currently under maintenance
+          - no http resource was found
+          - 404 error page
+        extraNotFoundSubstrings:
+          - "403"
+          - "429"
+          - forbidden
+          - uh oh!
+        genericTitles:
+          - search
+          - 99spokes
+          - 99 spokes
+          - geometrygeeks
+          - geometry geeks
+          - ulproductiq
+          - ul productiq
+          - ulproduct iq
+          - ul product iq
+          - saferproducts
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+          - title
+          - _hasContent
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldProd:
+              types:
+                - Product
+                - IndividualProduct
+                - ProductGroup
+                - Vehicle
+              maxNodes: 24
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+          selectAll:
+            pLinks:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 100
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        _selfRow:
+          arrayPath: .
+          asArray: true
+        cleanTbl:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
+        _og404:
+          metaKeys:
+            - og:url
+          lower: true
+          steps:
+            - op: regex
+              pattern: /404(?:$|\?)
+        _h1T:
+          cssText:
+            - main h1
+            - article h1
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        _ogT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _tagT:
+          cssText:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _h2T:
+          cssText:
+            - main h2
+            - article h2
+            - h2
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          coalesceVars:
+            - _h1T
+            - _ogT
+            - _tagT
+            - _h2T
+        _uPref:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:yeticycles\.com|ibiscycles\.com|pivotcycles\.com|transitionbikes\.com|revelbikes\.com)
+        _bPref:
+          regexExtract:
+            source: raw
+            pattern: (?i)(__nuxt|reach|stack|wheelbase|application/ld|<table)
+            group: 1
+        _okPref:
+          coalesceVars:
+            - _uPref
+            - _bPref
+        ldName:
+          paths:
+            - ldProd[0].name
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - docTitle
+            - ldName
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        ldDesc:
+          paths:
+            - ldProd[0].description
+          steps:
+            - op: plainField
+              maxChars: 800
+        desc:
+          coalesceVars:
+            - metaDesc
+            - ldDesc
+        brand:
+          paths:
+            - ldProd[0].brand.name
+            - ldProd[0].brand
+          steps:
+            - op: plainField
+              maxChars: 120
+        price:
+          paths:
+            - ldProd[0].offers[0].price
+            - ldProd[0].offers.price
+            - ldProd[0].offers[0].lowPrice
+            - ldProd[0].offers.lowPrice
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                op: gt
+                num: 0
+            - op: when
+              when:
+                op: lte
+                num: 1000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        currency:
+          paths:
+            - ldProd[0].offers[0].priceCurrency
+            - ldProd[0].offers.priceCurrency
+          steps:
+            - op: plainField
+              maxChars: 8
+            - op: case
+              case: upper
+            - op: regex
+              pattern: ^[A-Z]{3}$
+        priceDisp:
+          whenVars:
+            - price
+            - currency
+          template: "{currency} {price}"
+          fallbackVar: price
+        prodUrl:
+          paths:
+            - ldProd[0].url
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        _yetiU:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: yeticycles\.com
+        _nuxtB:
+          regexExtract:
+            source: raw
+            pattern: (?i)(__nuxt__)
+            group: 1
+        _hasNuxtSrc:
+          coalesceVars:
+            - _yetiU
+            - _nuxtB
+        nuxtSrcLabel:
+          whenVars:
+            - _hasNuxtSrc
+          literal: Nuxt SSR
+        nReach:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?reach["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nReachRow:
+          whenVars:
+            - nReach
+          template: "| Reach | {nReach} |"
+          markdownFormatted: true
+        nStack:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?stack["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nStackRow:
+          whenVars:
+            - nStack
+          template: "| Stack | {nStack} |"
+          markdownFormatted: true
+        nHta:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?headTubeAngle["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nHtaRow:
+          whenVars:
+            - nHta
+          template: "| HeadTubeAngle | {nHta} |"
+          markdownFormatted: true
+        nSta:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?seatTubeAngle["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nStaRow:
+          whenVars:
+            - nSta
+          template: "| SeatTubeAngle | {nSta} |"
+          markdownFormatted: true
+        nCs:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?chainstay(?:Length)?["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nCsRow:
+          whenVars:
+            - nCs
+          template: "| Chainstay | {nCs} |"
+          markdownFormatted: true
+        nWb:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?wheelbase["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nWbRow:
+          whenVars:
+            - nWb
+          template: "| Wheelbase | {nWb} |"
+          markdownFormatted: true
+        nBb:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?bbDrop["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nBbRow:
+          whenVars:
+            - nBb
+          template: "| BbDrop | {nBb} |"
+          markdownFormatted: true
+        nSo:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?standover["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nSoRow:
+          whenVars:
+            - nSo
+          template: "| Standover | {nSo} |"
+          markdownFormatted: true
+        nFt:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?frontTravel["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nFtRow:
+          whenVars:
+            - nFt
+          template: "| FrontTravel | {nFt} |"
+          markdownFormatted: true
+        nRt:
+          regexExtract:
+            source: raw
+            pattern: (?i)[{,\s]["']?rearTravel["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?
+            group: 1
+        nRtRow:
+          whenVars:
+            - nRt
+          template: "| RearTravel | {nRt} |"
+          markdownFormatted: true
+        _nuxtBody:
+          template: |-
+            {nReachRow}
+            {nStackRow}
+            {nHtaRow}
+            {nStaRow}
+            {nCsRow}
+            {nWbRow}
+            {nBbRow}
+            {nSoRow}
+            {nFtRow}
+            {nRtRow}
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: |+
+                
+          markdownFormatted: true
+        nuxtTableMd:
+          whenVars:
+            - _nuxtBody
+          template: |-
+            | Parameter | Value |
+            | --- | --- |
+            {_nuxtBody}
+          markdownFormatted: true
+        _tblRowsCnt:
+          lenOf: cleanTbl
+        _hasTbl:
+          template: "{_tblRowsCnt}"
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _hasTblOrNuxt:
+          coalesceVars:
+            - _hasTbl
+            - nuxtTableMd
+        prose:
+          cssAllText:
+            selector: main p, main li, article p, article li, body p
+            limit: 40
+            dedupe: true
+            join: |+
+              
+
+          sliceMax: 8000
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTblOrNuxt
+                op: truthy
+        proseLinks:
+          paths:
+            - pLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTblOrNuxt
+                op: truthy
+        _hasContent:
+          coalesceVars:
+            - _hasTblOrNuxt
+            - prose
+            - desc
+        overviewWhenSpec:
+          whenVars:
+            - _hasTblOrNuxt
+            - desc
+          coalesceVars:
+            - desc
+        fbRecModel:
+          coalesceVars:
+            - title
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTbl
+                op: truthy
+        fbRecPrice:
+          coalesceVars:
+            - price
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTblOrNuxt
+                op: truthy
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _og404
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        linksVars:
+          - prodUrl
+          - proseLinks
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: Price
+            template: "{priceDisp}"
+            whenVar: price
+          - label: Hydration Source
+            template: "{nuxtSrcLabel}"
+            whenVar: nuxtSrcLabel
+        recordFields:
+          model: "{fbRecModel}"
+          price: "{fbRecPrice}"
+          reach: "{nReach}"
+          stack: "{nStack}"
+          headtubeangle: "{nHta}"
+          seattubeangle: "{nSta}"
+          chainstay: "{nCs}"
+          wheelbase: "{nWb}"
+          bbdrop: "{nBb}"
+          standover: "{nSo}"
+          fronttravel: "{nFt}"
+          reartravel: "{nRt}"
+        sections:
+          - heading: Hydration Geometry Specs
+            textVar: nuxtTableMd
+          - heading: Geometry & Build Kits
+            whenVar: _hasTbl
+            arrayPath: cleanTbl
+            limit: 25
+            autoColumns:
+              from: headerRow
+              maxCols: 10
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Build Kits & Overview
+            unlessVar: _hasTblOrNuxt
+            textVar: prose
+          - heading: Overview
+            textVar: overviewWhenSpec

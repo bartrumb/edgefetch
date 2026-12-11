@@ -3,6 +3,7 @@
 id: specialized-turbo-support
 name: Specialized Turbo E-Bike Support
 category: developer
+dsl: 2
 description: "Extracts rendered Turbo e-bike support and diagnostic KB articles on support.specialized.com while strictly rejecting unhydrated eGain JS launcher shells and 403 gateway responses."
 domains:
   - support.specialized.com
@@ -16,5 +17,348 @@ htmlRoutes:
   - id: specialized-turbo-support
     match:
       exactSegments: false
-    uses: legacy/specialized_turbo_support_html
-    justification: "Rejects empty eGain launcher shells and extracts multi-table Specialized Turbo support specifications."
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsonLd:
+            arts:
+              types:
+                - Article
+                - TechArticle
+                - WebPage
+              expandItemLists: true
+              maxNodes: 24
+            faqs:
+              types:
+                - FAQPage
+              expandItemLists: true
+              maxNodes: 24
+          tables:
+            tbl:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+          selectAll:
+            crumbsRaw:
+              css: nav[aria-label*='breadcrumb'] a, .breadcrumb a, .breadcrumbs a
+              maxItems: 12
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 150
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - just a moment...
+          - sorry, you have been blocked
+          - enable javascript and cookies to continue
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - missing authentication token
+          - whoops, we couldn't find that page
+          - kenda tire | corporate | error
+        extraNotFoundSubstrings:
+          - "406"
+          - "429"
+          - forbidden
+        rejectShellProbe:
+          - salesforce/aura
+        genericTitles:
+          - search
+          - kenda tire | corporate | error
+          - kenda tire|corporate|error
+        requireVars:
+          - zzzz_guardRejectOk
+          - docTitle
+          - hasAnyContent
+      collections:
+        crumbs:
+          arrayPath: crumbsRaw
+          filter:
+            all:
+              - field: txt
+                op: truthy
+        faqQuestions:
+          arrayPath: faqs[0].mainEntity
+          filter:
+            all:
+              - field: name
+                op: truthy
+              - field: acceptedAnswer.text
+                op: truthy
+        manualLinks:
+          arrayPath: anchors
+          filter:
+            any:
+              - field: href
+                op: matches
+                value: (?i)\.pdf|manual|service|datasheet|tech|bleed|turbo|firmware|diagnostic|battery
+              - field: txt
+                op: matches
+                value: (?i)\.pdf|manual|service|datasheet|tech|bleed|turbo|firmware|diagnostic|battery
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 12
+      vars:
+        _isEGain:
+          regexExtract:
+            source: raw
+            pattern: (?i)(loading_container|parselaunchparams|saveparamsandloadpage|egglobal)
+            group: 1
+        _hasKB:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<article|kb-article|article-body)
+            group: 1
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        htmlTitleClean:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        docTitle:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - htmlTitleClean
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 800
+        rawUrl:
+          template: "{requestUrl}"
+        pageUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(https://\S+)$
+              group: 1
+        desc:
+          coalesceVars:
+            - metaDesc
+        breadcrumbs:
+          paths:
+            - crumbs
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 64
+          join: " > "
+        ldAuthor:
+          paths:
+            - arts[0].author.name
+            - arts[0].author[0].name
+            - arts[0].author
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 120
+        ldUpdated:
+          paths:
+            - arts[0].dateModified
+          steps:
+            - op: plainField
+              maxChars: 32
+        ldBody:
+          paths:
+            - arts[0].articleBody
+          steps:
+            - op: plainField
+              maxChars: 2400
+        domMainMd:
+          cssHtmlToMd:
+            - article
+            - .kb-article
+            - .article-body
+            - main
+          cssHtmlToMdNoImages: true
+        mainMd:
+          coalesceVars:
+            - domMainMd
+            - ldBody
+        hasFaq:
+          lenOf: faqQuestions
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasTbl:
+          lenOf: tbl
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 1
+              else: ""
+        hasAnyContent:
+          coalesceVars:
+            - mainMd
+            - hasFaq
+            - hasTbl
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: _isEGain
+                    op: truthy
+                  - not: true
+                    var: _hasKB
+                    op: truthy
+                not: true
+        manualLinksUrls:
+          paths:
+            - manualLinks
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: capture
+                pattern: ^(https://\S+)$
+                group: 1
+          join: |+
+            
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        authorVar: ldAuthor
+        publishedTimeVar: ldUpdated
+        bullets:
+          - label: Breadcrumbs
+            template: "{breadcrumbs}"
+            whenVar: breadcrumbs
+          - label: Author
+            template: "{ldAuthor}"
+            whenVar: ldAuthor
+          - label: Updated
+            template: "{ldUpdated}"
+            whenVar: ldUpdated
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+          - manualLinksUrls
+        sections:
+          - textVar: mainMd
+          - heading: Diagnostic Q&A
+            arrayPath: faqQuestions
+            itemVars:
+              q:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              a:
+                paths:
+                  - acceptedAnswer.text
+                steps:
+                  - op: plainField
+                    maxChars: 800
+            requireItemVar: q
+            itemBlockTemplate: |-
+              ### {q}
+
+              {a}
+          - heading: Diagnostic & Error Code Tables
+            arrayPath: tbl
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - heading: Related Manuals & Support Links
+            arrayPath: manualLinks
+            listStyle: bullet
+            itemVars:
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              rawT:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              lbl:
+                coalesceVars:
+                  - rawT
+                  - u
+            requireItemVar: u
+            itemTemplate: "[{lbl}]({u})"
+        recordFields:
+          source: specialized-turbo-support
+          title: "{docTitle}"
+          url: "{rawUrl}"

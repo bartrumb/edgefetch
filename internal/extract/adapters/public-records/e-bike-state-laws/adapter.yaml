@@ -3,6 +3,7 @@
 id: e-bike-state-laws
 name: "E-Bike State Laws & Legislative Citations (NCSL & State Statutes)"
 category: public-records
+dsl: 2
 description: "Extracts electric-bicycle state legislation and statutory definitions from NCSL and state statute portals with markdown citations to Cornell LII and LegiScan (disjoint from ebike-state-laws)."
 domains:
   - ncsl.org
@@ -25,5 +26,486 @@ htmlRoutes:
   - id: e-bike-state-laws
     match:
       exactSegments: false
-    uses: legacy/e_bike_state_laws_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-mitigated
+          - sorry, you have been blocked
+          - you have been blocked
+          - <title>just a moment...</title>
+          - "warning: blocked - ul prospector"
+          - cname cross-user banned
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - site is currently under maintenance
+          - no http resource was found
+          - 404 error page
+        extraNotFoundSubstrings:
+          - "403"
+          - "429"
+          - forbidden
+          - uh oh!
+        genericTitles:
+          - search
+          - 99spokes
+          - 99 spokes
+          - geometrygeeks
+          - geometry geeks
+          - ulproductiq
+          - ul productiq
+          - ulproduct iq
+          - ul product iq
+          - saferproducts
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+          - docTitle
+          - _hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 8
+          selectAll:
+            pLinks:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 100
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        _selfRow:
+          arrayPath: .
+          asArray: true
+        cleanTbl:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
+        _og404:
+          metaKeys:
+            - og:url
+          lower: true
+          steps:
+            - op: regex
+              pattern: /404(?:$|\?)
+        _h1T:
+          cssText:
+            - main h1
+            - article h1
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        _ogT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _tagT:
+          cssText:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _h2T:
+          cssText:
+            - main h2
+            - article h2
+            - h2
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          coalesceVars:
+            - _h1T
+            - _ogT
+            - _tagT
+            - _h2T
+        _uPref:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:ncsl\.org|revisor\.mn\.gov|app\.leg\.wa\.gov|leg\.colorado\.gov)
+        _bPref:
+          regexExtract:
+            source: raw
+            pattern: (?i)(electric bicycle|e-bike|ncsl)
+            group: 1
+        _okPref:
+          coalesceVars:
+            - _uPref
+            - _bPref
+        desc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        prose:
+          cssAllText:
+            selector: main h2, main h3, main p, main li, article h2, article p, article li, body p
+            limit: 60
+            dedupe: true
+            join: |+
+              
+
+          sliceMax: 8000
+        _tblCnt:
+          lenOf: cleanTbl
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _hasContent:
+          coalesceVars:
+            - prose
+            - _tblCnt
+            - desc
+        _stMn:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: revisor.mn.gov
+                ignoreCase: true
+              then: Minnesota
+              else: ""
+        _stWa:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: app.leg.wa.gov
+                ignoreCase: true
+              then: Washington
+              else: ""
+        _stCo:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: contains
+                value: leg.colorado.gov
+                ignoreCase: true
+              then: Colorado
+              else: ""
+        _stRx:
+          template: |-
+            {docTitle}
+            {desc}
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \b(Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)\b
+              group: 1
+        stateName:
+          coalesceVars:
+            - _stMn
+            - _stWa
+            - _stCo
+            - _stRx
+        stateCode:
+          coalesceVars:
+            - stateName
+          steps:
+            - op: case
+              case: lower
+            - op: lookup
+              map:
+                alabama: AL
+                alaska: AK
+                arizona: AZ
+                arkansas: AR
+                california: CA
+                colorado: CO
+                connecticut: CT
+                delaware: DE
+                florida: FL
+                georgia: GA
+                hawaii: HI
+                idaho: ID
+                illinois: IL
+                indiana: IN
+                iowa: IA
+                kansas: KS
+                kentucky: KY
+                louisiana: LA
+                maine: ME
+                maryland: MD
+                massachusetts: MA
+                michigan: MI
+                minnesota: MN
+                mississippi: MS
+                missouri: MO
+                montana: MT
+                nebraska: NE
+                nevada: NV
+                new hampshire: NH
+                new jersey: NJ
+                new mexico: NM
+                new york: NY
+                north carolina: NC
+                north dakota: ND
+                ohio: OH
+                oklahoma: OK
+                oregon: OR
+                pennsylvania: PA
+                rhode island: RI
+                south carolina: SC
+                south dakota: SD
+                tennessee: TN
+                texas: TX
+                utah: UT
+                vermont: VT
+                virginia: VA
+                washington: WA
+                west virginia: WV
+                wisconsin: WI
+                wyoming: WY
+              default: ""
+        cornellRef:
+          literal: https://www.law.cornell.edu/cfr/text/16/part-1512
+        legiscanState:
+          whenVars:
+            - stateCode
+          template: https://legiscan.com/{stateCode}/legislation
+        legiscanRef:
+          coalesceVars:
+            - legiscanState
+          default: https://legiscan.com/
+        _scanText:
+          template: |-
+            {docTitle}
+            {desc}
+            {prose}
+        citeLines:
+          template: "{_scanText}"
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(Minn\.\s*Stat\.\s*§?\s*\d+\.\d+|RCW\s+\d+\.\d+\.\d+|C\.R\.S\.?\s*§?\s*\d+-\d+-\d+|Cal\.\s*Veh\.\s*Code\s*§?\s*\d+(?:\.\d+)?|\d+\s+U\.S\.C\.\s*§?\s*\d+|16\s+CFR\s+(?:Part\s+)?\d+)\b
+              group: 1
+              dedupe: true
+              maxMatches: 10
+            - op: join
+              sep: |+
+                
+        citeDisp:
+          whenVars:
+            - citeLines
+          template: "{citeLines}"
+          markdownFormatted: true
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: "`, `"
+        classLines:
+          template: "{_scanText}"
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(Class\s*[123](?:\s*/\s*[123])?)\b
+              group: 1
+              dedupe: true
+              maxMatches: 6
+            - op: join
+              sep: |+
+                
+        classDisp:
+          whenVars:
+            - classLines
+          template: "{classLines}"
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: ", "
+        crossRefBullet:
+          template: "[Cornell LII 16 CFR Part 1512]({cornellRef}) · [LegiScan State Legislation]({legiscanRef})"
+          markdownFormatted: true
+        proseLinks:
+          paths:
+            - pLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _og404
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        linksVars:
+          - cornellRef
+          - legiscanRef
+          - proseLinks
+        bullets:
+          - label: Jurisdiction
+            template: "{stateName}"
+            whenVar: stateName
+          - label: Statute Citations
+            template: "`{citeDisp}`"
+            whenVar: citeDisp
+          - label: E-Bike Classes Referenced
+            template: "{classDisp}"
+            whenVar: classDisp
+          - label: Federal & Statutory Cross-References
+            template: "{crossRefBullet}"
+        recordFields:
+          title: "{docTitle}"
+          jurisdiction: "{stateName}"
+        recordTypes:
+          citations:
+            type: array
+            template: "{citeLines}"
+            sep: |+
+              
+          ebikeClasses:
+            type: array
+            template: "{classLines}"
+            sep: |+
+              
+        sections:
+          - heading: State Statute & Legislative Table
+            whenVar: _tblCnt
+            arrayPath: cleanTbl
+            limit: 25
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 8
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+          - heading: Statutory & Legislative Text
+            textVar: prose

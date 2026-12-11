@@ -3,6 +3,7 @@
 id: qbp-frame-brands
 name: "Frame & Touring Bike Brands (Surly, Salsa, All-City)"
 category: commerce-social
+dsl: 2
 description: "Extracts public bicycle frame specifications, axle/tire clearance, and geometry tables from Surly, Salsa, and All-City public brand sites."
 domains:
   - surlybikes.com
@@ -21,5 +22,485 @@ htmlRoutes:
   - id: qbp-frame-brands
     match:
       exactSegments: false
-    uses: legacy/qbp_frame_brands_html
-    justification: "Extracts Surly, Salsa, and All-City frame geometry tables and retired-brand archive notices."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-mitigated
+          - sorry, you have been blocked
+          - you have been blocked
+          - <title>just a moment...</title>
+          - "warning: blocked - ul prospector"
+          - cname cross-user banned
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - site is currently under maintenance
+          - no http resource was found
+          - 404 error page
+        extraNotFoundSubstrings:
+          - "403"
+          - "429"
+          - forbidden
+          - uh oh!
+        genericTitles:
+          - search
+          - 99spokes
+          - 99 spokes
+          - geometrygeeks
+          - geometry geeks
+          - ulproductiq
+          - ul productiq
+          - ulproduct iq
+          - ul product iq
+          - saferproducts
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+          - title
+          - _hasContent
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldProd:
+              types:
+                - Product
+                - IndividualProduct
+                - ProductGroup
+                - Vehicle
+              maxNodes: 24
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+          selectAll:
+            pLinks:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 100
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        _selfRow:
+          arrayPath: .
+          asArray: true
+        cleanTbl:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
+        _og404:
+          metaKeys:
+            - og:url
+          lower: true
+          steps:
+            - op: regex
+              pattern: /404(?:$|\?)
+        _h1T:
+          cssText:
+            - main h1
+            - article h1
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        _ogT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _tagT:
+          cssText:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _h2T:
+          cssText:
+            - main h2
+            - article h2
+            - h2
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          coalesceVars:
+            - _h1T
+            - _ogT
+            - _tagT
+            - _h2T
+        _uPref:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:surlybikes\.com|salsacycles\.com|allcitycycles\.com|retiredbrandresources\.com)
+        _bPref:
+          regexExtract:
+            source: raw
+            pattern: (?i)(surly|salsa|all-city|application/ld|<table)
+            group: 1
+        _okPref:
+          coalesceVars:
+            - _uPref
+            - _bPref
+        _isRetiredU:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: retiredbrandresources
+        _isRetiredB:
+          regexExtract:
+            source: raw
+            pattern: (?i)(retiredbrandresources)
+            group: 1
+        _isRetired:
+          coalesceVars:
+            - _isRetiredU
+            - _isRetiredB
+        ldName:
+          paths:
+            - ldProd[0].name
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - docTitle
+            - ldName
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        ldDesc:
+          paths:
+            - ldProd[0].description
+          steps:
+            - op: plainField
+              maxChars: 800
+        desc:
+          coalesceVars:
+            - metaDesc
+            - ldDesc
+        brand:
+          paths:
+            - ldProd[0].brand.name
+            - ldProd[0].brand
+          steps:
+            - op: plainField
+              maxChars: 120
+        sku:
+          paths:
+            - ldProd[0].sku
+          steps:
+            - op: plainField
+              maxChars: 80
+        price:
+          paths:
+            - ldProd[0].offers[0].price
+            - ldProd[0].offers.price
+            - ldProd[0].offers[0].lowPrice
+            - ldProd[0].offers.lowPrice
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                op: gt
+                num: 0
+            - op: when
+              when:
+                op: lte
+                num: 1000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        currency:
+          paths:
+            - ldProd[0].offers[0].priceCurrency
+            - ldProd[0].offers.priceCurrency
+          steps:
+            - op: plainField
+              maxChars: 8
+            - op: case
+              case: upper
+            - op: regex
+              pattern: ^[A-Z]{3}$
+        priceDisp:
+          whenVars:
+            - price
+            - currency
+          template: "{currency} {price}"
+          fallbackVar: price
+        prodUrl:
+          paths:
+            - ldProd[0].url
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        _tblRowsCnt:
+          lenOf: cleanTbl
+        _hasTbl:
+          template: "{_tblRowsCnt}"
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _hasProd:
+          coalesceVars:
+            - ldName
+            - sku
+            - price
+        _hasTblOrProd:
+          coalesceVars:
+            - _hasTbl
+            - _hasProd
+        _badRetired:
+          whenVars:
+            - _isRetired
+          steps:
+            - op: when
+              when:
+                var: _hasTblOrProd
+                op: truthy
+                not: true
+              then: "1"
+              else: ""
+        prose:
+          cssAllText:
+            selector: main p, main li, article p, article li, body p
+            limit: 40
+            dedupe: true
+            join: |+
+              
+
+          sliceMax: 8000
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTbl
+                op: truthy
+        proseLinks:
+          paths:
+            - pLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTbl
+                op: truthy
+        _hasBullets:
+          coalesceVars:
+            - brand
+            - sku
+            - price
+        _hasContent:
+          coalesceVars:
+            - _hasTbl
+            - prose
+            - desc
+            - _hasBullets
+        overviewWhenTbl:
+          whenVars:
+            - _hasTbl
+            - desc
+          coalesceVars:
+            - desc
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _og404
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _badRetired
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        linksVars:
+          - prodUrl
+          - proseLinks
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: SKU
+            template: "`{sku}`"
+            whenVar: sku
+          - label: Price
+            template: "{priceDisp}"
+            whenVar: price
+        recordFields:
+          model: "{title}"
+          brand: "{brand}"
+          sku: "{sku}"
+          price: "{price}"
+        sections:
+          - whenVar: _hasBullets
+            arrayPath: _selfRow
+            itemVars:
+              empty:
+                template: ""
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              model: "{title}"
+              brand: "{brand}"
+              sku: "{sku}"
+              price: "{price}"
+          - heading: Frame & Geometry Specifications
+            whenVar: _hasTbl
+            arrayPath: cleanTbl
+            limit: 24
+            autoColumns:
+              from: headerRow
+              maxCols: 10
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Frame Details
+            unlessVar: _hasTbl
+            textVar: prose
+          - heading: Frame Overview
+            textVar: overviewWhenTbl

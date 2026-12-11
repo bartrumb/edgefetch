@@ -3,6 +3,7 @@
 id: idx-broker-showcase
 name: "IDX Broker & Showcase IDX Real Estate Portals"
 category: commerce-social
+dsl: 2
 description: "Extracts real estate property listings, MLS numbers, pricing, and RealEstateAgent/RealEstateListing metadata from IDX Broker and Showcase IDX portals while rejecting 403/WAF shells."
 domains:
   - "*.idxbroker.com"
@@ -20,5 +21,601 @@ htmlRoutes:
   - id: idx-broker-showcase
     match:
       exactSegments: false
-    uses: legacy/idx_broker_showcase_html
-    justification: "Dual-engine MLS listing and RealEstateAgent parser for IDX Broker and Showcase IDX portals."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okIdx
+          - _hasOutput
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldAgents:
+              types:
+                - RealEstateAgent
+                - Organization
+              maxNodes: 40
+            ldListings:
+              types:
+                - RealEstateListing
+                - SingleFamilyResidence
+                - Product
+              maxNodes: 40
+          selectAll:
+            cards:
+              css: .IDX-resultsCell, .idx-listing, .sidx-listing, .sidx-card, .property-listing, [data-mls]
+              maxItems: 60
+              fields:
+                rawText:
+                  cssText:
+                    - :scope
+                addr:
+                  cssText:
+                    - .IDX-resultsAddress
+                    - .idx-address
+                    - .sidx-address
+                    - h2
+                    - h3
+                dataAddr:
+                  cssAttr:
+                    selector: :scope
+                    attr: data-address
+                dataMls:
+                  cssAttr:
+                    selector: :scope
+                    attr: data-mls
+                mlsTxt:
+                  cssText:
+                    - .IDX-resultsMLS
+                    - .mls-number
+                href:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
+        _hIdx:
+          template: "{host}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:idxbroker|showcaseidx)
+        _bIdx:
+          regexExtract:
+            source: raw
+            pattern: (?i)(showcaseidx|idxbroker|idx-results|idx-details|idx-listing|idx-main|id="idx-|id='idx-|sidx-|data-mls|\.idx-)
+            group: 1
+        _okIdx:
+          coalesceVars:
+            - _hIdx
+            - _bIdx
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        pageTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+          default: IDX Real Estate Listings
+        siteName:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        agentName:
+          paths:
+            - ldAgents[0].name
+          steps:
+            - op: plainField
+              maxChars: 180
+        agentTel:
+          paths:
+            - ldAgents[0].telephone
+          steps:
+            - op: plainField
+              maxChars: 60
+        agentUrl:
+          paths:
+            - ldAgents[0].url
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        _agentRecName:
+          coalesceVars:
+            - agentName
+            - pageTitle
+        _ldListBlocks:
+          paths:
+            - ldListings
+          join: |+
+            
+
+          eachVars:
+            nm:
+              paths:
+                - name
+              steps:
+                - op: plainField
+                  maxChars: 200
+            pr:
+              paths:
+                - offers.price
+              steps:
+                - op: plainField
+                  maxChars: 40
+            u:
+              paths:
+                - url
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            hPlain:
+              whenVars:
+                - nm
+              template: "### {nm}"
+            hdr:
+              whenVars:
+                - nm
+                - u
+              template: "### [{nm}]({u})"
+              fallbackVar: hPlain
+            pLine:
+              whenVars:
+                - pr
+              template: |-
+                
+                - Price: ${pr}
+          each:
+            whenVars:
+              - nm
+            template: "{hdr}{pLine}"
+        _cardBlocks:
+          paths:
+            - cards
+          join: |+
+            
+
+          eachVars:
+            ad:
+              paths:
+                - addr
+                - dataAddr
+                - rawText
+              steps:
+                - op: plainField
+                  maxChars: 200
+            r1:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                  group: 1
+            r2:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                  group: 2
+            pPrice:
+              coalesceVars:
+                - r1
+              steps:
+                - op: when
+                  when:
+                    all:
+                      - var: r1
+                        op: truthy
+                      - var: r2
+                        op: truthy
+                    not: true
+                  else: "Price: ${r1} - ${r2}"
+                - op: when
+                  when:
+                    all:
+                      - var: r1
+                        op: truthy
+                      - not: true
+                        var: r2
+                        op: truthy
+                    not: true
+                  else: "Price: ${r1}"
+            pBeds:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b
+                  group: 1
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "Beds: $1"
+            pBaths:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b
+                  group: 1
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "Baths: $1"
+            pSqft:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b
+                  group: 1
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "Sq Ft: $1"
+            pMls:
+              paths:
+                - dataMls
+                - mlsTxt
+              steps:
+                - op: plainField
+                  maxChars: 64
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "MLS: $1"
+            u:
+              paths:
+                - href
+              steps:
+                - op: resolveUrl
+              requireHttps: true
+            hasAny:
+              coalesceVars:
+                - pPrice
+                - pBeds
+                - pMls
+                - u
+            hdr:
+              coalesceVars:
+                - ad
+              steps:
+                - op: when
+                  when:
+                    all:
+                      - var: ad
+                        op: truthy
+                      - var: u
+                        op: truthy
+                    not: true
+                  else: "### [{ad}]({u})"
+                - op: when
+                  when:
+                    all:
+                      - var: ad
+                        op: truthy
+                      - not: true
+                        var: u
+                        op: truthy
+                    not: true
+                  else: "### {ad}"
+            meta:
+              literal: "1"
+              steps:
+                - op: joinNonEmpty
+                  sep: " | "
+                  values:
+                    - "{pPrice}"
+                    - "{pBeds}"
+                    - "{pBaths}"
+                    - "{pSqft}"
+                    - "{pMls}"
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: |-
+                    
+                    - $1
+          each:
+            whenVars:
+              - ad
+              - hasAny
+            template: "{hdr}{meta}"
+        _bothBlocks:
+          whenVars:
+            - _ldListBlocks
+            - _cardBlocks
+          template: |-
+            {_ldListBlocks}
+
+            {_cardBlocks}
+          fallbackVar: _cardBlocks
+          markdownFormatted: true
+        allListingBlocks:
+          coalesceVars:
+            - _bothBlocks
+            - _ldListBlocks
+          markdownFormatted: true
+        _hasOutput:
+          coalesceVars:
+            - allListingBlocks
+            - agentName
+            - agentTel
+            - agentUrl
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        linksVars:
+          - agentUrl
+        bullets:
+          - label: Site
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Brokerage / Agent
+            template: "{agentName}"
+            whenVar: agentName
+          - label: Phone
+            template: "{agentTel}"
+            whenVar: agentTel
+        sections:
+          - textVar: pageDesc
+          - heading: Property Listings
+            textVar: allListingBlocks
+          - arrayPath: ldAgents
+            limit: 1
+            requireItemVar: u
+            collectLinkVars:
+              - u
+            keepEmptyRecordFields: true
+            itemVars:
+              empty:
+                template: ""
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              recNm:
+                coalesceVars:
+                  - nm
+                  - pageTitle
+              tel:
+                paths:
+                  - telephone
+                steps:
+                  - op: plainField
+                    maxChars: 60
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              name: "{recNm}"
+              telephone: "{tel}"
+              url: "{u}"
+              kind: brokerage
+          - arrayPath: ldListings
+            limit: 30
+            requireItemVar: nm
+            collectLinkVars:
+              - u
+            itemVars:
+              empty:
+                template: ""
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              pr:
+                paths:
+                  - offers.price
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              title: "{nm}"
+              kind: listing
+              price: "{pr}"
+              url: "{u}"
+          - arrayPath: cards
+            limit: 30
+            limitAfterRequire: true
+            requireItemVar: okCard
+            collectLinkVars:
+              - u
+            itemVars:
+              empty:
+                template: ""
+              a1:
+                paths:
+                  - addr
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              a2:
+                paths:
+                  - dataAddr
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              a3:
+                paths:
+                  - rawText
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              ad:
+                coalesceVars:
+                  - a1
+                  - a2
+                  - a3
+              r1:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 1
+              r2:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 2
+              rSingle:
+                whenVars:
+                  - r1
+                template: ${r1}
+              price:
+                whenVars:
+                  - r1
+                  - r2
+                template: ${r1} - ${r2}
+                fallbackVar: rSingle
+              beds:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b
+                    group: 1
+              baths:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b
+                    group: 1
+              sqft:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b
+                    group: 1
+              m1:
+                paths:
+                  - dataMls
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              m2:
+                paths:
+                  - mlsTxt
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              mls:
+                coalesceVars:
+                  - m1
+                  - m2
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              hasAny:
+                coalesceVars:
+                  - price
+                  - beds
+                  - mls
+                  - u
+              okCard:
+                whenVars:
+                  - ad
+                  - hasAny
+                literal: "1"
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              title: "{ad}"
+              kind: listing
+              price: "{price}"
+              beds: "{beds}"
+              baths: "{baths}"
+              sqft: "{sqft}"
+              mls: "{mls}"
+              url: "{u}"

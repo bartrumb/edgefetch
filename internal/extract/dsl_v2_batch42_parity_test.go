@@ -316,7 +316,10 @@ func batch42AllModes() []batch42ModeSpec {
 }
 
 func TestBatch42DSLV2HTMLDifferentialParity(t *testing.T) {
-	const trialsPerMode = 1000
+	trialsPerMode := 1000
+	if extractRaceSlowdown > 1 {
+		trialsPerMode = max(250, trialsPerMode/extractRaceSlowdown)
+	}
 	modes := batch42AllModes()
 	if len(modes) != 28 {
 		t.Fatalf("expected 28 Batch 42 HTML modes, got %d", len(modes))

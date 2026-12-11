@@ -37,10 +37,12 @@ const cases = JSON.parse(readFileSync(casesPath, 'utf8')) as Case[];
 
 test('page-state primitive case table and schema keys are present', () => {
   assert.ok(cases.length >= 40, `expected the shared case table, got ${cases.length}`);
-  for (const k of ['jsonLd', 'jsObjects']) assert.ok(DSL_V2_SCHEMA_KEYS.htmlSource.has(k), k);
+  for (const k of ['jsonLd', 'jsObjects', 'nuxtData']) assert.ok(DSL_V2_SCHEMA_KEYS.htmlSource.has(k), k);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsonLd].sort(), ['expandItemLists', 'maxNodes', 'scriptContains', 'types']);
-  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsObject].sort(), ['locate', 'maxDepth']);
-  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.jsObjectLocator].sort(), ['anchor', 'assign', 'maxBytes']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsObject].sort(), ['allowArray', 'locate', 'maxDepth']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.jsObjectLocator].sort(), ['anchor', 'assign', 'maxBytes', 'maxOccurrences']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlNuxtData].sort(), ['maxBytes', 'maxObjects', 'scriptId']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlParentHeading].sort(), ['headingCss', 'intoField', 'parentCss']);
   assert.ok(DSL_V2_SCHEMA_KEYS.guard.has('fallbackUnlessVars'));
   for (const k of ['eachVars', 'cssHtmlToMdNoImages', 'pathTypes']) assert.ok(DSL_V2_SCHEMA_KEYS.varSpec.has(k), k);
   assert.ok(DSL_V2_SCHEMA_KEYS.step.has('noImages'));
@@ -67,6 +69,9 @@ test('page-state primitive bounds match the Go constants', () => {
   assert.equal(L.jsObjectAnchorChars, goInt('MaxJSObjectAnchorChars'));
   assert.equal(L.jsObjectBytes, goInt('MaxJSObjectBytes'));
   assert.equal(L.jsObjectDepth, goInt('MaxJSObjectDepth'));
+  assert.equal(L.jsObjectOccurrences, goInt('MaxJSObjectOccurrences'));
+  assert.equal(L.nuxtDataSpecs, goInt('MaxNuxtDataSpecs'));
+  assert.equal(L.nuxtDataObjects, goInt('MaxNuxtDataObjects'));
   assert.equal(DSL_V2_MAX_PLAIN_FIELD_CHARS, goInt('MaxPlainFieldChars'));
   assert.equal(DSL_V2_EACH_MAX_VARS, goInt('MaxEachVars'));
   assert.equal(DSL_V2_PATH_TYPES.length, goInt('MaxPathTypes'));

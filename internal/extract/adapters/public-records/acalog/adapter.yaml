@@ -4,6 +4,7 @@
 id: acalog
 name: "Acalog University Course Catalogs"
 category: public-records
+dsl: 2
 description: "Extracts Acalog university catalog course descriptions and program pages from preview_course_nopop.php and content.php while strictly honoring robots.txt and crawl delays."
 domains:
   - "*.acalog.com"
@@ -23,5 +24,344 @@ htmlRoutes:
   - id: acalog
     match:
       exactSegments: false
-    uses: legacy/acalog_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 150
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            paras:
+              css: p, article
+              maxItems: 30
+              parentHeading:
+                parentCss: td, th
+                headingCss: p, h1, h2, h3, a
+                intoField: inTableCell
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+          - coursedog
+          - courseleaf
+          - invalid catoid
+          - invalid coid
+          - course could not be found
+          - catalog could not be found
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - zzzz_guardRejectOk
+          - _prefilter
+          - finalTitle
+      collections:
+        acalogAnchors:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: href
+                op: matches
+                value: (?i)preview_course|preview_program|content\.php
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 25
+        courseAnchors:
+          arrayPath: acalogAnchors
+          filter:
+            all:
+              - field: href
+                op: matches
+                value: (?i)preview_course
+              - field: txt
+                op: lenGte
+                num: 3
+          limit: 30
+        otherAnchors:
+          arrayPath: acalogAnchors
+          filter:
+            all:
+              - not: true
+                field: href
+                op: matches
+                value: (?i)preview_course
+        cleanParas:
+          arrayPath: paras
+          filter:
+            all:
+              - not: true
+                field: inTableCell
+                op: truthy
+              - field: txt
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - txt
+          limit: 20
+      vars:
+        _badUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/ajax/|/portfolio\.php|/search_advanced\.php)
+        _prefilter:
+          regexExtract:
+            source: raw
+            pattern: (?i)(acalog|preview_course|preview_program|block_content|catoid=)
+            group: 1
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+        coursePreviewTitle:
+          cssText:
+            - "#course_preview_title"
+          steps:
+            - op: plainField
+              maxChars: 240
+        finalTitle:
+          coalesceVars:
+            - coursePreviewTitle
+            - pageTitle
+        courseCode:
+          coalesceVars:
+            - finalTitle
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \b([A-Z]{2,6}[ -]?\d{2,4}[A-Z]{0,2})\b
+              group: 1
+        paraBody:
+          paths:
+            - cleanParas
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 800
+          join: |+
+            
+
+        creditsFromProse:
+          coalesceVars:
+            - paraBody
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)\b(?:credits?|units?|hours?)\s*[:\-]\s*([0-9]+(?:\.[0-9]+)?(?:\s*-\s*[0-9]+(?:\.[0-9]+)?)?)
+              group: 1
+        creditsFromTitle:
+          coalesceVars:
+            - finalTitle
+          steps:
+            - op: regex
+              mode: capture
+              pattern: \(\s*([0-9]+(?:\.[0-9]+)?(?:\s*[-\x{2013}]\s*[0-9]+(?:\.[0-9]+)?)?)\s*(?:credits?|credit\s+hours?|units?|hrs?\.?)?\s*\)
+              group: 1
+        credits:
+          coalesceVars:
+            - creditsFromProse
+            - creditsFromTitle
+        otherLinksSink:
+          paths:
+            - otherAnchors
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: capture
+                pattern: ^(https://\S+)$
+                group: 1
+          join: |+
+            
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _badUrl
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{finalTitle}"
+        bullets:
+          - label: Catalog
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Course Code
+            template: "`{courseCode}`"
+            whenVar: courseCode
+          - label: Credits
+            template: "{credits}"
+            whenVar: credits
+          - label: Platform
+            template: Acalog
+        linksVars:
+          - otherLinksSink
+        sections:
+          - heading: Description
+            textVar: paraBody
+          - heading: Catalog Courses
+            arrayPath: courseAnchors
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              t:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              cc:
+                coalesceVars:
+                  - t
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \b([A-Z]{2,6}[ -]?\d{2,4}[A-Z]{0,2})\b
+                    group: 1
+            requireItemVar: u
+            itemTemplate: "[{t}]({u})"
+            recordFields:
+              kind: course
+              title: "{t}"
+              url: "{u}"
+              courseCode: "{cc}"

@@ -1364,16 +1364,25 @@ export function validateSectionAutoColumnsV2(sec) {
   if (msg) return msg;
   const hasFallback = ac.fallback !== undefined && ac.fallback !== null;
   const headerFallback = String(ac.headerFallback ?? '');
+  const defaultFirstHeader = String(ac.defaultFirstHeader ?? '');
   if (ac.from === 'headerRow') {
     if (hasFallback || String(ac.labelsPath ?? '') !== '' || (Array.isArray(ac.pinFirst) && ac.pinFirst.length > 0) ||
       (ac.exclude !== undefined && ac.exclude !== null)) {
       return 'autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude';
     }
-  } else if (headerFallback !== '') {
-    return 'autoColumns.headerFallback only applies to from headerRow';
+  } else {
+    if (headerFallback !== '') {
+      return 'autoColumns.headerFallback only applies to from headerRow';
+    }
+    if (defaultFirstHeader !== '') {
+      return 'autoColumns.defaultFirstHeader only applies to from headerRow';
+    }
   }
   if (headerFallback.length > DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX) {
     return `autoColumns.headerFallback must be <= ${DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX} chars`;
+  }
+  if (defaultFirstHeader.length > DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX) {
+    return `autoColumns.defaultFirstHeader must be <= ${DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX} chars`;
   }
   if (hasFallback && ac.fallback.from === 'headerRow') {
     return 'autoColumns.fallback.from headerRow is not supported (headerRow is a primary source only)';
@@ -1706,11 +1715,13 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter']),
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
-  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects']),
+  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences']),
-  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss']),
+  htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
+  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading']),
+  htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
   htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
   regexSplit: new Set(['template', 'pattern', 'limit']),
@@ -1744,7 +1755,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   lineBlock: new Set(['start', 'end']),
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectShellProbe', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectStrictJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
@@ -1778,7 +1789,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'mergeLimit', 'orBoolPaths', 'orBoolTargetField',
   ]),
   sortKey: new Set(['field', 'paths', 'when', 'dir', 'type', 'order', 'pattern', 'plainMaxChars']),
-  groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
+  groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate', 'compactHeading']),
   varSpec: new Set([
     'paths', 'caseInsensitive', 'lenOf', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
     'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
@@ -1804,7 +1815,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   step: new Set([
     'op', 'path', 'key', 'ifAbsent', 'maxBytes', 'maxDepth', 'textKey', 'childrenKey', 'sep', 'index', 'limit', 'from', 'to',
     'prefix', 'suffix', 'ignoreCase', 'maxChars', 'ellipsis', 'case',
-    'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
+    'values', 'valuesVar', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
     'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages', 'publicHttpsImagesOnly', 'type',
@@ -1843,7 +1854,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   autoColumns: new Set([
     'from', 'firstN', 'exclude', 'pinFirst', 'fallback',
     'labelsPath', 'labelField', 'maxCols', 'headerMaxChars', 'cellMaxChars', 'emptyValue', 'records',
-    'headerFallback', 'skipEmptyRows', 'order',
+    'defaultFirstHeader', 'headerFallback', 'skipEmptyRows', 'order',
   ]),
   autoColumnsKeySource: new Set(['from', 'firstN', 'exclude', 'pinFirst', 'order']),
   autoColumnsExclude: new Set(['prefixes', 'keys']),
@@ -2334,6 +2345,7 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
             assertKeysFn(fr, DSL_V2_SCHEMA_KEYS.htmlFragment, fctx);
             for (const [sk, sv] of Object.entries(fr?.selectAll ?? {})) {
               assertKeysFn(sv, DSL_V2_SCHEMA_KEYS.htmlSelectAll, `${fctx}.selectAll.${sk}`);
+              if (sv?.parentHeading !== undefined) assertKeysFn(sv.parentHeading, DSL_V2_SCHEMA_KEYS.htmlParentHeading, `${fctx}.selectAll.${sk}.parentHeading`);
               for (const [fk, fv] of Object.entries(sv?.fields ?? {})) {
                 assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${fctx}.selectAll.${sk}.fields.${fk}`);
                 if (fv?.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${fctx}.selectAll.${sk}.fields.${fk}.cssAttr`);
@@ -2375,11 +2387,15 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
           assertKeysFn(lv, DSL_V2_SCHEMA_KEYS.jsObjectLocator, `${ctxPath}.source.html.jsObjects.${ok}.locate[${li}]`);
         }
       }
+      for (const [nk, nv] of Object.entries(spec.source.html.nuxtData ?? {})) {
+        assertKeysFn(nv, DSL_V2_SCHEMA_KEYS.htmlNuxtData, `${ctxPath}.source.html.nuxtData.${nk}`);
+      }
       const scriptStateErr = validateHtmlScriptStateV2(spec.source.html, `${ctxPath}.source.html`);
       if (scriptStateErr) throw new Error(scriptStateErr);
       if (spec.source.html.selectAll !== undefined) {
         for (const [sk, sv] of Object.entries(spec.source.html.selectAll)) {
           assertKeysFn(sv, DSL_V2_SCHEMA_KEYS.htmlSelectAll, `${ctxPath}.source.html.selectAll.${sk}`);
+          if (sv?.parentHeading !== undefined) assertKeysFn(sv.parentHeading, DSL_V2_SCHEMA_KEYS.htmlParentHeading, `${ctxPath}.source.html.selectAll.${sk}.parentHeading`);
           if (sv.maxItems !== undefined && (!Number.isInteger(sv.maxItems) || sv.maxItems < 0 || sv.maxItems > 500)) {
             throw new Error(`${ctxPath}.source.html.selectAll.${sk}.maxItems: must be 0..500`);
           }
@@ -2754,6 +2770,10 @@ export function validateDslV2SpecTemplateLiteralsJs(spec, scope, depth = 0) {
     sc.scanTemplate(`${sScope}.subsectionHeadingTemplate`, sec.subsectionHeadingTemplate);
     sc.scanTemplate(`${sScope}.subsectionAltHeadingTemplate`, sec.subsectionAltHeadingTemplate);
     if (sec.kvTable) scanDslV2KvTableLiteralsJs(sc, `${sScope}.kvTable`, sec.kvTable);
+    if (sec.autoColumns) {
+      sc.scanLiteral(`${sScope}.autoColumns.defaultFirstHeader`, sec.autoColumns.defaultFirstHeader);
+      sc.scanLiteral(`${sScope}.autoColumns.headerFallback`, sec.autoColumns.headerFallback);
+    }
     if (sec.groupBy) {
       sc.scanLiteral(`${sScope}.groupBy.defaultGroup`, sec.groupBy.defaultGroup);
       sc.scanTemplate(`${sScope}.groupBy.headingTemplate`, sec.groupBy.headingTemplate);
@@ -3047,12 +3067,29 @@ export function validateSelectAllStructuredFieldsV2(sa) {
   return '';
 }
 
-// Mirrors dsl.ValidateSelectAllExcludeCSS (`excludeCss` and `withinCss` on `selectAll`).
+// Mirrors dsl.ValidateSelectAllExcludeCSS (`excludeCss`, `withinCss`, and `parentHeading` on `selectAll`).
 export function validateSelectAllExcludeCssV2(sa) {
   if (!sa || typeof sa !== 'object') return '';
   if (sa.withinCss !== undefined) {
     if (typeof sa.withinCss !== 'string' || sa.withinCss.trim() === '' || Buffer.byteLength(sa.withinCss, 'utf8') > 256) {
       return 'withinCss must be 1..256 bytes';
+    }
+  }
+  if (sa.parentHeading !== undefined && sa.parentHeading !== null) {
+    const ph = sa.parentHeading;
+    if (typeof ph !== 'object' || Array.isArray(ph)) return 'parentHeading must be an object';
+    if (typeof ph.parentCss !== 'string' || ph.parentCss.trim() === '' || Buffer.byteLength(ph.parentCss, 'utf8') > 256) {
+      return 'parentHeading.parentCss must be 1..256 bytes';
+    }
+    if (typeof ph.headingCss !== 'string' || ph.headingCss.trim() === '' || Buffer.byteLength(ph.headingCss, 'utf8') > 256) {
+      return 'parentHeading.headingCss must be 1..256 bytes';
+    }
+    if (typeof ph.intoField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(ph.intoField) ||
+      ph.intoField === '__proto__' || ph.intoField === 'constructor' || ph.intoField === 'prototype') {
+      return 'parentHeading.intoField must be a 1..64-char ASCII identifier';
+    }
+    if (sa.fields && typeof sa.fields === 'object' && Object.prototype.hasOwnProperty.call(sa.fields, ph.intoField)) {
+      return `parentHeading.intoField collides with fields.${ph.intoField}`;
     }
   }
   if (sa.excludeCss === undefined) return '';
@@ -3108,7 +3145,16 @@ export function validateHtmlTableExtV2(tb) {
 
 // Mirrors dsl.ValidateTitleStep (`rejectNegativeTitle` and `cleanCompositeTitle`).
 export function validateTitleStepV2(st) {
-  if (!st || (st.op !== 'rejectNegativeTitle' && st.op !== 'cleanCompositeTitle')) return '';
+  if (!st) return '';
+  if (st.op !== 'rejectNegativeTitle' && st.op !== 'cleanCompositeTitle') {
+    return st.valuesVar !== undefined ? 'valuesVar applies only to rejectNegativeTitle and cleanCompositeTitle' : '';
+  }
+  if (st.valuesVar !== undefined) {
+    const vv = st.valuesVar;
+    if (typeof vv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(vv) || vv === '__proto__' || vv === 'constructor' || vv === 'prototype') {
+      return `${st.op}.valuesVar must be a 1..64-char ASCII identifier`;
+    }
+  }
   if (st.values !== undefined) {
     if (!Array.isArray(st.values) || st.values.length > 32) {
       return `${st.op}.values allows at most 32 non-empty entries of <= 128 bytes`;
@@ -3343,6 +3389,7 @@ export function validateFallbackUnlessVarsV2(spec) {
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
   jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 512 * 1024, jsObjectDepth: 64,
+  nuxtDataSpecs: 4, nuxtDataObjects: 200,
 });
 
 function scriptStateNameReason(name, at) {
@@ -3417,9 +3464,27 @@ export function validateHtmlScriptStateV2(hs, scope) {
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;
     if (jo.allowArray !== undefined && typeof jo.allowArray !== 'boolean') return `${at}.allowArray must be a boolean`;
   }
+  const nuxtData = hs.nuxtData ?? {};
+  const ndNames = Object.keys(nuxtData).sort();
+  if (ndNames.length > L.nuxtDataSpecs) return `${scope}.nuxtData allows at most ${L.nuxtDataSpecs} entries`;
+  for (const name of ndNames) {
+    const nd = nuxtData[name] ?? {};
+    const at = `${scope}.nuxtData.${name}`;
+    const nm = scriptStateNameReason(name, at);
+    if (nm) return nm;
+    if (Object.prototype.hasOwnProperty.call(jsonLd, name)) return `${at}: name is also a jsonLd entry`;
+    if (Object.prototype.hasOwnProperty.call(jsObjects, name)) return `${at}: name is also a jsObjects entry`;
+    if (nd.scriptId !== undefined && nd.scriptId !== '') {
+      const r = scriptStateTokenReason(nd.scriptId, `${at}.scriptId`);
+      if (r) return r;
+    }
+    if (!isIntIn(nd.maxBytes, 0, L.jsObjectBytes)) return `${at}.maxBytes must be 0..${L.jsObjectBytes}`;
+    if (!isIntIn(nd.maxObjects, 0, L.nuxtDataObjects)) return `${at}.maxObjects must be 0..${L.nuxtDataObjects}`;
+  }
   for (const name of Object.keys(hs.selectAll ?? {}).sort()) {
     if (Object.prototype.hasOwnProperty.call(jsonLd, name)) return `${scope}.jsonLd.${name}: name is also a selectAll entry`;
     if (Object.prototype.hasOwnProperty.call(jsObjects, name)) return `${scope}.jsObjects.${name}: name is also a selectAll entry`;
+    if (Object.prototype.hasOwnProperty.call(nuxtData, name)) return `${scope}.nuxtData.${name}: name is also a selectAll entry`;
   }
   return '';
 }
@@ -3910,6 +3975,9 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
     assertKeysFn(sec.groupBy, DSL_V2_SCHEMA_KEYS.groupBy, `${secPath}.groupBy`);
     if (sec.groupBy.maxGroups !== undefined && (!Number.isInteger(sec.groupBy.maxGroups) || sec.groupBy.maxGroups < 0 || sec.groupBy.maxGroups > 50)) {
       throw new Error(`${secPath}.groupBy.maxGroups: must be 0..50`);
+    }
+    if (sec.groupBy.compactHeading !== undefined && typeof sec.groupBy.compactHeading !== 'boolean') {
+      throw new Error(`${secPath}.groupBy.compactHeading: must be a boolean`);
     }
   }
   for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
@@ -5565,6 +5633,7 @@ export function generateAdapterSchemaObject({
             headerMaxChars: chars,
             cellMaxChars: chars,
             emptyValue: { type: 'string', maxLength: 64 },
+            defaultFirstHeader: { type: 'string', maxLength: DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX },
             headerFallback: { type: 'string', maxLength: DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX },
             skipEmptyRows: { type: 'boolean' },
             records: {

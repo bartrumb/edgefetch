@@ -305,5 +305,211 @@ htmlRoutes:
         - ifixit.com
         - www.ifixit.com
       exactSegments: false
-    uses: legacy/ifixit_html
-    justification: "Extracts numbered repair step subsections and parts/tools lists from iFixit guide DOM."
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          selectAll:
+            toolsRaw:
+              css: ".tools-list li, #tools li, [itemprop='tool']"
+              maxItems: 25
+              fields:
+                name:
+                  cssText:
+                    - :scope
+            stepsRaw:
+              css: .stepLines li, .step-lines li, ol.steps li, [itemprop='step'] [itemprop='text']
+              maxItems: 40
+              fields:
+                text:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - just a moment...
+          - sorry, you have been blocked
+          - enable javascript and cookies to continue
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - missing authentication token
+          - whoops, we couldn't find that page
+          - kenda tire | corporate | error
+        extraNotFoundSubstrings:
+          - "406"
+          - "429"
+          - forbidden
+        rejectShellProbe:
+          - salesforce/aura
+        genericTitles:
+          - search
+          - kenda tire | corporate | error
+          - kenda tire|corporate|error
+        requireVars:
+          - zzzz_guardRejectOk
+          - docTitle
+          - hasAnyContent
+      collections:
+        tools:
+          arrayPath: toolsRaw
+          filter:
+            all:
+              - field: name
+                op: truthy
+        steps:
+          arrayPath: stepsRaw
+          filter:
+            all:
+              - field: text
+                op: truthy
+          limit: 25
+      vars:
+        _embedUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: /embed/
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        htmlTitleClean:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        docTitle:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - htmlTitleClean
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 800
+        rawUrl:
+          template: "{requestUrl}"
+        pageUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(https://\S+)$
+              group: 1
+        desc:
+          coalesceVars:
+            - metaDesc
+        mainMd:
+          cssHtmlToMd:
+            - main
+            - article
+            - .guide-body
+            - .wiki-content
+          cssHtmlToMdNoImages: true
+        hasSteps:
+          lenOf: steps
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasTools:
+          lenOf: tools
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasAnyContent:
+          coalesceVars:
+            - hasSteps
+            - hasTools
+            - mainMd
+            - desc
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _embedUrl
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+        sections:
+          - heading: Tools
+            arrayPath: tools
+            listStyle: bullet
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 140
+            requireItemVar: nm
+            itemTemplate: "{nm}"
+          - heading: Steps
+            arrayPath: steps
+            listStyle: ordered
+            itemVars:
+              txt:
+                paths:
+                  - text
+                steps:
+                  - op: plainField
+                    maxChars: 500
+            requireItemVar: txt
+            itemTemplate: "{txt}"
+          - unlessVar: hasSteps
+            textVar: mainMd
+        recordFields:
+          source: ifixit
+          title: "{docTitle}"
+          url: "{rawUrl}"

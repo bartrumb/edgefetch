@@ -3,6 +3,7 @@
 id: edlio-thrillshare
 name: "Edlio & Apptegy Thrillshare"
 category: public-records
+dsl: 2
 description: "Extracts K-12 school district news feeds, events, and announcements from Edlio (/apps/news/, /apps/events/) and Apptegy Thrillshare portals."
 domains:
   - "*.edlio.com"
@@ -24,5 +25,506 @@ htmlRoutes:
   - id: edlio-thrillshare
     match:
       exactSegments: false
-    uses: legacy/edlio_thrillshare_html
-    justification: Linear <script>/<style>/<svg> stripper + balanced multi-class card scanner required to meet <25ms latency budget on 1.5 MiB district HTML.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          selectAll:
+            b1:
+              css: div[class*='news-article']
+              maxItems: 15
+              fields:
+                f1:
+                  cssText:
+                    - :scope
+                lt:
+                  cssText:
+                    - a[href]
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b2:
+              css: div[class*='article-card']
+              maxItems: 15
+              fields:
+                f2:
+                  cssText:
+                    - :scope
+                lt:
+                  cssText:
+                    - a[href]
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b3:
+              css: div[class*='live-feed']
+              maxItems: 15
+              fields:
+                f3:
+                  cssText:
+                    - :scope
+                lt:
+                  cssText:
+                    - a[href]
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b4:
+              css: div[class*='event-item']
+              maxItems: 15
+              fields:
+                f4:
+                  cssText:
+                    - :scope
+                lt:
+                  cssText:
+                    - a[href]
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b5:
+              css: div[class*='news-item']
+              maxItems: 15
+              fields:
+                f5:
+                  cssText:
+                    - :scope
+                lt:
+                  cssText:
+                    - a[href]
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            anchors:
+              css: a[href]
+              maxItems: 120
+              fields:
+                aTxt:
+                  cssText:
+                    - :scope
+                aHref:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            paras:
+              css: main p, main article, p, article
+              maxItems: 30
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - _prefilter
+          - pageTitle
+      collections:
+        c1:
+          arrayPath: b1
+          filter:
+            all:
+              - field: f1
+                op: lenGte
+                num: 8
+        c2:
+          arrayPath: b2
+          filter:
+            all:
+              - field: f2
+                op: lenGte
+                num: 8
+        c3:
+          arrayPath: b3
+          filter:
+            all:
+              - field: f3
+                op: lenGte
+                num: 8
+        c4:
+          arrayPath: b4
+          filter:
+            all:
+              - field: f4
+                op: lenGte
+                num: 8
+        c5:
+          arrayPath: b5
+          filter:
+            all:
+              - field: f5
+                op: lenGte
+                num: 8
+        cLinks:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: aHref
+                op: matches
+                value: (?i)/apps/news/|/apps/events/|/o/|/article/|/events
+          dedupeBy:
+            keyPaths:
+              - aHref
+          limit: 20
+        cLinksText:
+          arrayPath: cLinks
+          filter:
+            all:
+              - field: aTxt
+                op: lenGte
+                num: 6
+        allFeed:
+          concat:
+            - c1
+            - c2
+            - c3
+            - c4
+            - c5
+            - cLinksText
+          limit: 20
+        cleanParas:
+          arrayPath: paras
+          filter:
+            all:
+              - field: txt
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - txt
+          limit: 15
+      vars:
+        isEdlio:
+          regexExtract:
+            source: raw
+            pattern: (?i)(edlio|edliocdn|/apps/news/|/apps/events/|school_news_app)
+            group: 1
+        isApptegy:
+          regexExtract:
+            source: raw
+            pattern: (?i)(apptegy|thrillshare|cmsv2-static-cdn-prod\.apptegy\.net)
+            group: 1
+        _prefilter:
+          coalesceVars:
+            - isEdlio
+            - isApptegy
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: rawPageTitleNonGen
+                    op: truthy
+                  - var: bestTitleWithSite
+                    op: truthy
+                  - var: rawPageTitleNonGen
+                    op: contains
+                    valueVar: bestTitleWithSite
+                  - var: rawPageTitleNonGen
+                    op: notEquals
+                    valueVar: bestTitleWithSite
+                not: true
+              else: "{rawPageTitleNonGen}"
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+        desc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        platformLabel:
+          literal: Edlio
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: isApptegy
+                    op: truthy
+                  - not: true
+                    var: isEdlio
+                    op: truthy
+                not: true
+              else: Apptegy Thrillshare
+            - op: when
+              when:
+                all:
+                  - var: isApptegy
+                    op: truthy
+                  - var: isEdlio
+                    op: truthy
+                not: true
+              else: Edlio / Apptegy Thrillshare
+        srcUrl:
+          template: "{requestUrl}"
+        paraBody:
+          paths:
+            - cleanParas
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 800
+          join: |+
+            
+
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: District / School
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Platform
+            template: "{platformLabel}"
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        bodyVar: desc
+        sections:
+          - heading: News & Feed Items
+            arrayPath: allFeed
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              k1:
+                paths:
+                  - f1
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k2:
+                paths:
+                  - f2
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k3:
+                paths:
+                  - f3
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k4:
+                paths:
+                  - f4
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k5:
+                paths:
+                  - f5
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              kl:
+                paths:
+                  - aTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              full:
+                coalesceVars:
+                  - k1
+                  - k2
+                  - k3
+                  - k4
+                  - k5
+                  - kl
+              lt:
+                paths:
+                  - lt
+                  - aTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              u:
+                paths:
+                  - url
+                  - aHref
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              tRec:
+                coalesceVars:
+                  - lt
+                  - full
+              kind:
+                literal: news-article
+                steps:
+                  - op: when
+                    when:
+                      var: k2
+                      op: truthy
+                      not: true
+                    else: article-card
+                  - op: when
+                    when:
+                      var: k3
+                      op: truthy
+                      not: true
+                    else: live-feed
+                  - op: when
+                    when:
+                      var: k4
+                      op: truthy
+                      not: true
+                    else: event-item
+                  - op: when
+                    when:
+                      var: k5
+                      op: truthy
+                      not: true
+                    else: news-item
+                  - op: when
+                    when:
+                      var: kl
+                      op: truthy
+                      not: true
+                    else: link
+              line:
+                coalesceVars:
+                  - full
+                markdownFormatted: true
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - var: kl
+                          op: truthy
+                        - var: u
+                          op: truthy
+                      not: true
+                    else: "[{kl}]({u})"
+            requireItemVar: full
+            itemTemplate: "{line}"
+            recordFields:
+              kind: "{kind}"
+              title: "{tRec}"
+              url: "{u}"
+          - heading: Content
+            textVar: paraBody

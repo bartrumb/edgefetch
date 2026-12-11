@@ -1,0 +1,36 @@
+{
+  "adapterId": "used-bikes-shopify",
+  "mode": "html",
+  "inputUrl": "https://upway.co/products/specialized-turbo-vado-4",
+  "mockPayload": "<!doctype html><html><head><title>2023 Specialized Turbo Vado 4.0 | Upway</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"2023 Specialized Turbo Vado 4.0\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Specialized\"},\"sku\":\"UPW-1001\",\"offers\":{\"@type\":\"Offer\",\"price\":\"2499\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\",\"itemCondition\":\"https://schema.org/UsedCondition\"}}</script></head><body data-upway-hydrogen=\"\"><h1>2023 Specialized Turbo Vado 4.0</h1><dl><dt>Motor</dt><dd>Specialized 2.0 70Nm</dd><dt>Battery</dt><dd>710Wh</dd></dl></body></html>",
+  "expectTitleIncludes": "2023 Specialized Turbo Vado 4.0",
+  "expectMarkdownIncludes": [
+    "2499.00 USD",
+    "Specialized",
+    "710Wh"
+  ],
+  "negativeCases": [
+    {
+      "name": "upway-js-404-path",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>2023 Specialized Turbo Vado 4.0 | Upway</title></head><body data-upway-hydrogen=\"\"><h1>Electric Bikes for Sale</h1></body></html>",
+      "finalUrl": "https://upway.co/products/specialized-turbo-vado-4.js"
+    },
+    {
+      "name": "upway-homepage-fallback",
+      "status": 200,
+      "payload": "<html><head><title>Electric Bikes for Sale | Up to 60% Off</title></head><body data-upway-hydrogen=\"\"><h1>Electric Bikes for Sale</h1></body></html>",
+      "finalUrl": "https://upway.co/products/missing"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"cf-browser-verification\">Checking your browser...</div></body></html>"
+    }
+  ]
+}

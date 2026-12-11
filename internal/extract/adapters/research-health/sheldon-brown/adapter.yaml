@@ -2,6 +2,7 @@
 id: sheldon-brown
 name: Sheldon Brown Bicycle Technical Reference
 category: research-health
+dsl: 2
 description: Extracts bicycle technical reference articles, gear/ISO tire crib tables, and glossary definitions from sheldonbrown.com.
 domains:
   - sheldonbrown.com
@@ -15,5 +16,353 @@ htmlRoutes:
   - id: sheldon-brown
     match:
       exactSegments: false
-    uses: legacy/sheldon_brown_html
-    justification: "Held on Go: bespoke vintage HTML glossary/table extractor on sheldonbrown.com."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-mitigated
+          - sorry, you have been blocked
+          - you have been blocked
+          - <title>just a moment...</title>
+          - "warning: blocked - ul prospector"
+          - cname cross-user banned
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - site is currently under maintenance
+          - no http resource was found
+          - 404 error page
+        extraNotFoundSubstrings:
+          - "403"
+          - "429"
+          - forbidden
+          - uh oh!
+        genericTitles:
+          - search
+          - 99spokes
+          - 99 spokes
+          - geometrygeeks
+          - geometry geeks
+          - ulproductiq
+          - ul productiq
+          - ulproduct iq
+          - ul product iq
+          - saferproducts
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+          - docTitle
+          - _hasContent
+      source:
+        kind: html
+        html:
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 8
+          selectAll:
+            pLinks:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 100
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        dlEntries:
+          objectEntries:
+            paths:
+              - dl
+            keyField: term
+            valueField: defn
+          sort:
+            - field: term
+          limit: 25
+        cleanTbl:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
+        _og404:
+          metaKeys:
+            - og:url
+          lower: true
+          steps:
+            - op: regex
+              pattern: /404(?:$|\?)
+        _h1T:
+          cssText:
+            - main h1
+            - article h1
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        _ogT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _tagT:
+          cssText:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _h2T:
+          cssText:
+            - main h2
+            - article h2
+            - h2
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          coalesceVars:
+            - _h1T
+            - _ogT
+            - _tagT
+            - _h2T
+        _uPref:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: sheldonbrown\.com
+        _bPref:
+          regexExtract:
+            source: raw
+            pattern: (?i)(sheldon brown|<table|<dl)
+            group: 1
+        _okPref:
+          coalesceVars:
+            - _uPref
+            - _bPref
+        desc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        _dlCnt:
+          lenOf: dlEntries
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _tblCnt:
+          lenOf: cleanTbl
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _hasDlOrTbl:
+          coalesceVars:
+            - _dlCnt
+            - _tblCnt
+        prose:
+          cssHtmlToMd:
+            - main
+            - article
+            - "[role='main']"
+            - .article-body
+            - .content
+            - body
+          cssHtmlToMdNoImages: true
+          cssHtmlToMdExclude:
+            - table
+        allLinks:
+          paths:
+            - pLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        _hasContent:
+          coalesceVars:
+            - prose
+            - _hasDlOrTbl
+        fbTitleRec:
+          coalesceVars:
+            - docTitle
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasDlOrTbl
+                op: truthy
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _og404
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        authorTemplate: Sheldon Brown
+        blockquoteTemplate: "> {desc}"
+        blockquoteWhenVar: desc
+        linksVars:
+          - allLinks
+        recordFields:
+          title: "{fbTitleRec}"
+        sections:
+          - heading: Glossary & Definitions
+            arrayPath: dlEntries
+            limit: 25
+            requireItemVar: ct
+            itemVars:
+              ct:
+                paths:
+                  - term
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              cd:
+                paths:
+                  - defn
+                steps:
+                  - op: plainField
+                    maxChars: 220
+            columns:
+              - header: Term
+                template: "{ct}"
+              - header: Definition
+                template: "{cd}"
+            recordFields:
+              term: "{ct}"
+              definition: "{cd}"
+          - heading: Reference & Crib Table
+            whenVar: _tblCnt
+            arrayPath: cleanTbl
+            limit: 25
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 8
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+          - heading: Technical Article
+            textVar: prose

@@ -3,6 +3,7 @@
 id: bicycle-tire-specs
 name: Bicycle Tire Technical Specifications
 category: commerce-social
+dsl: 2
 description: "Extracts ISO 5775 validated ETRTO sizes, imperial/French tire sizes, TPI, compound, bead, weight, and tubeless specs from Maxxis, Schwalbe, Continental, WTB, Kenda, and Teravail."
 domains:
   - maxxis.com
@@ -32,5 +33,828 @@ htmlRoutes:
   - id: bicycle-tire-specs
     match:
       exactSegments: false
-    uses: legacy/bicycle_tire_specs_html
-    justification: "Extracts ETRTO ISO sizing, TPI, compound, tubeless, and PSI/bar pressure tables across tire OEMs."
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+              expandItemLists: true
+              maxNodes: 32
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            tbl:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+          selectAll:
+            dataRows:
+              css: "[data-row]"
+              maxItems: 40
+              fields:
+                dr:
+                  cssAttr:
+                    selector: :scope
+                    attr: data-row
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - just a moment...
+          - sorry, you have been blocked
+          - enable javascript and cookies to continue
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - missing authentication token
+          - whoops, we couldn't find that page
+          - kenda tire | corporate | error
+        extraNotFoundSubstrings:
+          - "406"
+          - "429"
+          - forbidden
+        rejectShellProbe:
+          - salesforce/aura
+        genericTitles:
+          - search
+          - kenda tire | corporate | error
+          - kenda tire|corporate|error
+        requireVars:
+          - docTitle
+          - hasAnyContent
+      collections:
+        dlEntries:
+          objectEntries:
+            paths:
+              - dl
+            keyField: k
+            valueField: v
+          filter:
+            all:
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+          sort:
+            - field: k
+          limit: 25
+      vars:
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        htmlTitleClean:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        docTitle:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - htmlTitleClean
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 800
+        rawUrl:
+          template: "{requestUrl}"
+        pageUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(https://\S+)$
+              group: 1
+        pmName:
+          paths:
+            - prods[0].name
+          steps:
+            - op: plainField
+              maxChars: 220
+        pmDesc:
+          paths:
+            - prods[0].description
+          steps:
+            - op: plainField
+              maxChars: 800
+        desc:
+          coalesceVars:
+            - metaDesc
+            - pmDesc
+        pmBrand:
+          paths:
+            - prods[0].brand.name
+            - prods[0].brand
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 100
+        pmSku:
+          paths:
+            - prods[0].sku
+          steps:
+            - op: plainField
+              maxChars: 80
+        pmMpnRaw:
+          paths:
+            - prods[0].mpn
+          steps:
+            - op: plainField
+              maxChars: 80
+        pmMpnBullet:
+          coalesceVars:
+            - pmMpnRaw
+          steps:
+            - op: when
+              when:
+                var: pmMpnRaw
+                op: equals
+                valueVar: pmSku
+                not: true
+              else: ""
+        pmGtin:
+          paths:
+            - prods[0].gtin14
+            - prods[0].gtin13
+            - prods[0].gtin12
+            - prods[0].gtin8
+            - prods[0].gtin
+          steps:
+            - op: trim
+            - op: regex
+              mode: capture
+              pattern: ^(\d{8}|\d{12}|\d{13}|\d{14})$
+              group: 1
+        pmRawPrice:
+          paths:
+            - prods[0].offers.price
+            - prods[0].offers[0].price
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: $$
+              to: $
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: regex
+              mode: capture
+              pattern: ^(?:[$€£]|USD|EUR|GBP|CAD|AUD)?\s*([0-9]+(?:\.[0-9]+)?)$
+              group: 1
+            - op: formatNumber
+              number:
+                decimals: 2
+        pmPrice:
+          coalesceVars:
+            - pmRawPrice
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: "0.00"
+                not: true
+              else: ""
+        pmCurrency:
+          paths:
+            - prods[0].offers.priceCurrency
+            - prods[0].offers[0].priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: capture
+              pattern: ^([A-Z]{3})$
+              group: 1
+        pmPriceDisplay:
+          coalesceVars:
+            - pmPrice
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: pmPrice
+                    op: truthy
+                  - var: pmCurrency
+                    op: truthy
+                not: true
+              else: "{pmPrice} {pmCurrency}"
+        pmAvail:
+          paths:
+            - prods[0].offers.availability
+            - prods[0].offers[0].availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^.*/([^/]+)$
+              to: $1
+            - op: plainField
+              maxChars: 80
+        bodyText:
+          cssText:
+            - main, article, body
+          steps:
+            - op: plainField
+              maxChars: 32000
+        dataRowText:
+          paths:
+            - dataRows
+          each:
+            paths:
+              - dr
+            steps:
+              - op: plainField
+                maxChars: 160
+          join: " "
+        scanText:
+          template: "{bodyText} {dataRowText}"
+          steps:
+            - op: replaceLiteral
+              from: _
+              to: " "
+        etrtoSizes:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \b0*((?:1[89]|[2-9][0-9]|1[0-2][0-9]|130)\s*-\s*(?:203|254|305|349|355|406|451|507|540|559|571|584|590|622|630|635))\b
+              group: 1
+              maxMatches: 75
+            - op: join
+              sep: |+
+                
+            - op: regex
+              mode: replace
+              pattern: \s*-\s*
+              to: "-"
+            - op: regex
+              mode: findAll
+              pattern: ([0-9]+-[0-9]+)
+              group: 1
+              dedupe: true
+              limit: 25
+            - op: join
+              sep: ", "
+        impSizes:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b((?:700|650)\s*[x×]\s*\d{2,3}(?:\s*[bBcC])?|(?:20|24|26|27\.5|29)\s*[x×]\s*\d+(?:\.\d{1,2})?)\b
+              group: 1
+              dedupe: true
+              limit: 12
+              maxMatches: 36
+            - op: join
+              sep: ", "
+        tpis:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(\d{2,3})\s*TPI\b
+              group: 1
+              dedupe: true
+              limit: 8
+              maxMatches: 24
+            - op: join
+              sep: ", "
+        weights:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(\d{2,4}(?:\.\d+)?)\s*(?:g|grams|kg)\b
+              group: 1
+              dedupe: true
+              limit: 8
+              maxMatches: 24
+            - op: join
+              sep: ", "
+        _compounds_0:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(3C MaxxTerra)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: 3C MaxxTerra
+        _compounds_1:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(3C MaxxGrip)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: 3C MaxxGrip
+        _compounds_2:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(3C MaxxSpeed)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: 3C MaxxSpeed
+        _compounds_3:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(ADDIX Speedgrip)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: ADDIX Speedgrip
+        _compounds_4:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(ADDIX Soft)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: ADDIX Soft
+        _compounds_5:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(ADDIX Ultra Soft)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: ADDIX Ultra Soft
+        _compounds_6:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(ADDIX Race)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: ADDIX Race
+        _compounds_7:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(BlackChili)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: BlackChili
+        _compounds_8:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Light & Supple)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Light & Supple
+        _compounds_9:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Durable)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Durable
+        _compounds_10:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Dual Compound)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Dual Compound
+        _compounds_11:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(SG2)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: SG2
+        compounds:
+          literal: "1"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{_compounds_0}"
+                - "{_compounds_1}"
+                - "{_compounds_2}"
+                - "{_compounds_3}"
+                - "{_compounds_4}"
+                - "{_compounds_5}"
+                - "{_compounds_6}"
+                - "{_compounds_7}"
+                - "{_compounds_8}"
+                - "{_compounds_9}"
+                - "{_compounds_10}"
+                - "{_compounds_11}"
+        _beads_0:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Foldable)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Foldable
+        _beads_1:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Folding)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Folding
+        _beads_2:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Wire)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Wire
+        _beads_3:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Aramid)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Aramid
+        _beads_4:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Kevlar)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Kevlar
+        beads:
+          literal: "1"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{_beads_0}"
+                - "{_beads_1}"
+                - "{_beads_2}"
+                - "{_beads_3}"
+                - "{_beads_4}"
+        _tl0:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Tubeless Ready)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Tubeless Ready
+        _tl1:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(TLR)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: TLR
+        _tl2:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(TLE)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: TLE
+        _tl3:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(TCS)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: TCS
+        _tl4:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ( TR |\(TR\)|/TR)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: TR
+        _tl5:
+          coalesceVars:
+            - scanText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Hookless)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Hookless
+        tubeless:
+          literal: "1"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{_tl0}"
+                - "{_tl1}"
+                - "{_tl2}"
+                - "{_tl3}"
+                - "{_tl4}"
+                - "{_tl5}"
+        hasDl:
+          lenOf: dlEntries
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasTbl:
+          lenOf: tbl
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 1
+              else: ""
+        hasDlOrTbl:
+          coalesceVars:
+            - hasDl
+            - hasTbl
+        rawMainMd:
+          cssHtmlToMd:
+            - main
+            - article
+            - .product__description
+          cssHtmlToMdNoImages: true
+        hasAnyContent:
+          coalesceVars:
+            - etrtoSizes
+            - impSizes
+            - tpis
+            - hasDlOrTbl
+            - desc
+            - rawMainMd
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{pmBrand}"
+            whenVar: pmBrand
+          - label: SKU
+            template: "`{pmSku}`"
+            whenVar: pmSku
+          - label: MPN
+            template: "`{pmMpnBullet}`"
+            whenVar: pmMpnBullet
+          - label: GTIN
+            template: "`{pmGtin}`"
+            whenVar: pmGtin
+          - label: Price
+            template: "{pmPriceDisplay}"
+            whenVar: pmPriceDisplay
+          - label: Availability
+            template: "{pmAvail}"
+            whenVar: pmAvail
+          - label: ETRTO (ISO 5775)
+            template: "{etrtoSizes}"
+            whenVar: etrtoSizes
+          - label: Wheel / Tire Sizes
+            template: "{impSizes}"
+            whenVar: impSizes
+          - label: TPI
+            template: "{tpis}"
+            whenVar: tpis
+          - label: Compound
+            template: "{compounds}"
+            whenVar: compounds
+          - label: Bead
+            template: "{beads}"
+            whenVar: beads
+          - label: Tubeless
+            template: "{tubeless}"
+            whenVar: tubeless
+          - label: Weights
+            template: "{weights}"
+            whenVar: weights
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+        sections:
+          - heading: Tire Specifications
+            arrayPath: dlEntries
+            columns:
+              - header: Specification
+                paths:
+                  - k
+              - header: Value
+                paths:
+                  - v
+          - heading: Size & Spec Tables
+            arrayPath: tbl
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - unlessVar: hasDlOrTbl
+            textVar: rawMainMd
+        recordFields:
+          source: bicycle-tire-specs
+          title: "{docTitle}"
+          url: "{rawUrl}"
+          brand: "{pmBrand}"
+          sku: "{pmSku}"
+          mpn: "{pmMpnRaw}"
+          gtin: "{pmGtin}"
+          price: "{pmPrice}"
+          currency: "{pmCurrency}"
+          availability: "{pmAvail}"
+          etrtoSizes: "{etrtoSizes}"
+          tireSizes: "{impSizes}"
+          tpi: "{tpis}"
+          compounds: "{compounds}"
+          beads: "{beads}"
+          tubeless: "{tubeless}"
+        recordTypes:
+          etrtoSizes:
+            type: array
+            sep: ", "
+          tireSizes:
+            type: array
+            sep: ", "
+          tpi:
+            type: array
+            sep: ", "
+          compounds:
+            type: array
+            sep: ", "
+          beads:
+            type: array
+            sep: ", "
+          tubeless:
+            type: array
+            sep: ", "

@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "X20 System",
+      "description": "Ultra-lightweight 3.2 kg rear hub e-bike drive system with 55 Nm equivalent torque and 236 Wh internal battery.",
+      "markdown": "# X20 System\n\n- **Torque**: 55 Nm\n- **Motor Power**: 250 W\n- **Battery Capacity**: 236, 350 Wh\n- **System Voltage**: 36 V\n\nUltra-lightweight 3.2 kg rear hub e-bike drive system with 55 Nm equivalent torque and 236 Wh internal battery.\n\n## Specification Tables\n\n| Specification | Value |\n| --- | --- |\n| Max Torque | 55 Nm |\n| Rated Power | 250 W |\n| Battery Capacity | 236 Wh / 350 Wh |\n| System Weight | 3.2 kg |\n\n## Manuals \u0026 Datasheets\n\n- [X20 User Manual PDF](https://mahle-smartbike.com/wp-content/uploads/x20-user-manual.pdf)",
+      "links": [
+        "https://mahle-smartbike.com/x20/",
+        "https://mahle-smartbike.com/wp-content/uploads/x20-user-manual.pdf"
+      ],
+      "records": [
+        {
+          "batteryWh": [
+            "236",
+            "350"
+          ],
+          "motorWatts": [
+            "250"
+          ],
+          "source": "ebike-drive-systems",
+          "title": "X20 System",
+          "torqueNm": [
+            "55"
+          ],
+          "url": "https://mahle-smartbike.com/x20/"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-aura-spa-shell",
+    "ok": false
+  }
+]

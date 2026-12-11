@@ -1,0 +1,71 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Minion DHF",
+      "description": "The standard by which all aggressive trail and enduro tires are measured.",
+      "markdown": "# Minion DHF\n\n- **Brand**: Maxxis\n- **SKU**: `TB00090100`\n- **GTIN**: `4717784035123`\n- **Price**: 98.00 USD\n- **Availability**: InStock\n- **ETRTO (ISO 5775)**: 63-622, 63-584\n- **Wheel / Tire Sizes**: 29 x 2.50, 27.5 x 2.50\n- **TPI**: 60, 120\n- **Compound**: 3C MaxxTerra, 3C MaxxGrip\n- **Bead**: Foldable\n- **Tubeless**: Tubeless Ready, TR\n- **Weights**: 1015, 965\n\nThe standard by which all aggressive trail and enduro tires are measured.\n\n## Size \u0026 Spec Tables\n\n| Size | ETRTO | TPI | Bead | Weight | Compound |\n| --- | --- | --- | --- | --- | --- |\n| 29 x 2.50 | 63-622 | 60 TPI | Foldable | 1015 g | 3C MaxxTerra |\n| 27.5 x 2.50 | 63-584 | 120 TPI | Foldable | 965 g | 3C MaxxGrip |",
+      "links": [
+        "https://www.maxxis.com/us/tire/minion-dhf/"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "beads": [
+            "Foldable"
+          ],
+          "brand": "Maxxis",
+          "compounds": [
+            "3C MaxxTerra",
+            "3C MaxxGrip"
+          ],
+          "currency": "USD",
+          "etrtoSizes": [
+            "63-622",
+            "63-584"
+          ],
+          "gtin": "4717784035123",
+          "price": "98.00",
+          "sku": "TB00090100",
+          "source": "bicycle-tire-specs",
+          "tireSizes": [
+            "29 x 2.50",
+            "27.5 x 2.50"
+          ],
+          "title": "Minion DHF",
+          "tpi": [
+            "60",
+            "120"
+          ],
+          "tubeless": [
+            "Tubeless Ready",
+            "TR"
+          ],
+          "url": "https://www.maxxis.com/us/tire/minion-dhf/"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

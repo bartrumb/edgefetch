@@ -1,0 +1,40 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dining Room Menu",
+      "markdown": "# Dining Room Menu\n\n- **Restaurant / Site**: Gramercy Tavern\n\n## Menu \u0026 Details\n\n### First Courses\n- **Roasted Maitake Mushrooms** ($28) — Brioche, egg yolk, smoked bone marrow",
+      "records": [
+        {
+          "description": "Brioche, egg yolk, smoked bone marrow",
+          "name": "Roasted Maitake Mushrooms",
+          "price": "$28",
+          "section": "First Courses",
+          "source": "bentobox"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

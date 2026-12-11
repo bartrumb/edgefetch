@@ -1622,7 +1622,7 @@ func ApplyGroupBy(items []map[string]any, gb *GroupBySpec) []GroupedItems {
 		maxGroups = MaxGroups
 	}
 	defaultGrp := gb.DefaultGroup
-	if defaultGrp == "" {
+	if defaultGrp == "" && !gb.CompactHeading {
 		defaultGrp = "Other"
 	}
 	capLen := minInt(len(items), MaxCollectionItems)
@@ -1945,10 +1945,10 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = EvalURLSlugTitle(ScalarToString(cur), st, opts.Sanitizer)
 
 		case "rejectNegativeTitle":
-			cur = EvalRejectNegativeTitle(ScalarToString(cur), st)
+			cur = EvalRejectNegativeTitle(ScalarToString(cur), ResolveTitleStepValues(st, varLookup))
 
 		case "cleanCompositeTitle":
-			cur = EvalCleanCompositeTitle(ScalarToString(cur), st, opts.Sanitizer)
+			cur = EvalCleanCompositeTitle(ScalarToString(cur), ResolveTitleStepValues(st, varLookup), opts.Sanitizer)
 
 		case "trim":
 			cur = capScalarOutput(strings.TrimSpace(ScalarToString(cur)))

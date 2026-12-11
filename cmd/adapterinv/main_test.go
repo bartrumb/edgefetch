@@ -206,8 +206,12 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// tableSeparator compactTrailingSpace, multi-occurrence locateJSValue) retired all 26 Wave 3 HTML modes across
 	// wave3_regulators (10 modes), wave3_gov (5 remaining modes), wave3_finance (3 modes / 4 htmlRoutes) and
 	// wave3_security_intel (8 modes) — 27 newly pure-data htmlRoutes across 26 retired Go entry points (203 -> 177).
-	if rep1.Summary.DistinctEntryPoints.Total < 177 {
-		t.Fatalf("expected >= 177 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 45 (source.html.nuxtData Nuxt 3 flat-array hydration, selectAll.fields.<k>.parentHeading,
+	// groupBy.compactHeading) retired all 33 Wave 3 HTML modes across wave3_resale (1 mode), wave3_prop_rest_ir
+	// (8 modes), wave3_cycling_oems (7 modes), wave3_edu (8 modes) and wave3_cycling_components (9 modes) —
+	// 33 newly pure-data htmlRoutes across 33 retired Go entry points (177 -> 144).
+	if rep1.Summary.DistinctEntryPoints.Total < 144 {
+		t.Fatalf("expected >= 144 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

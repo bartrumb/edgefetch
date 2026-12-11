@@ -863,7 +863,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
 						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
-						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
+						if grpH == "" {
+							groupBlocks = append(groupBlocks, tbl)
+						} else if sec.GroupBy.CompactHeading {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n"+tbl)
+						} else {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
+						}
 					}
 				} else if sec.ItemTemplate != "" {
 					var gLines []string
@@ -903,7 +909,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						lastEmittedRow = itemObj
 					}
 					if len(gLines) > 0 {
-						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+strings.Join(gLines, "\n"))
+						if grpH == "" {
+							groupBlocks = append(groupBlocks, strings.Join(gLines, "\n"))
+						} else if sec.GroupBy.CompactHeading {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n"+strings.Join(gLines, "\n"))
+						} else {
+							groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+strings.Join(gLines, "\n"))
+						}
 					}
 				}
 			}

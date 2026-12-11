@@ -1,0 +1,35 @@
+{
+  "adapterId": "ir-portal-pack",
+  "mode": "html",
+  "inputUrl": "https://investor.iridium.com/press-releases",
+  "mockPayload": "<!doctype html><html><head><title>Press Releases | Iridium</title></head><body><div class=\"wd_newsfeed_releases\"><div class=\"wd_item\"><div class=\"wd_title\"><a href=\"/2026-11-10-Iridium-Update\">Iridium Expands Direct-to-Device Network</a></div><div class=\"wd_date\">Nov 10, 2026</div><div class=\"wd_subtitle\">New satellite constellation milestones achieved.</div></div></div></body></html>",
+  "expectTitleIncludes": "Press Releases | Iridium",
+  "expectMarkdownIncludes": [
+    "Iridium Expands Direct-to-Device Network",
+    "Nov 10, 2026",
+    "New satellite constellation milestones achieved."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "generic-corp-non-ir",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>About Acme Corporation</title><script type=\"application/ld+json\">{\"@type\":\"Organization\",\"name\":\"Acme Corporation\"}</script></head><body><article><h1>About Acme Corporation</h1></article></body></html>",
+      "finalUrl": "https://www.acme.example.com/about"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

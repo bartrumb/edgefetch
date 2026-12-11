@@ -1,0 +1,34 @@
+{
+  "adapterId": "cpsc-ebike-incidents",
+  "mode": "html",
+  "inputUrl": "https://www.saferproducts.gov/PublicSearch?Term=ebike",
+  "mockPayload": "<!doctype html><html><head><title>Search Result - SaferProducts</title></head><body><main><h1>SaferProducts Search Results</h1><table><thead><tr><th>Report #</th><th>Product</th><th>Hazard</th></tr></thead><tbody><tr><td>20250501-ABC</td><td>48V E-Bike Battery</td><td>Overheating and smoke</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "SaferProducts Search Results",
+  "expectMarkdownIncludes": [
+    "20250501-ABC",
+    "48V E-Bike Battery",
+    "Overheating and smoke"
+  ],
+  "negativeCases": [
+    {
+      "name": "unhydrated-spinner-shell",
+      "status": 200,
+      "payload": "<html><head><title>Search Result - SaferProducts</title></head><body><form id=\"searchResult\"><div id=\"tableResultsRefresh\">Refreshing table results. Please wait.</div></form></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"cf-browser-verification\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Site is currently under maintenance.</p></body></html>"
+    }
+  ]
+}

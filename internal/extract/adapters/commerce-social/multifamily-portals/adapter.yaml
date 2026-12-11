@@ -3,6 +3,7 @@
 id: multifamily-portals
 name: "Multifamily Apartment Portals (RentCafe / Entrata / RealPage / Jonah)"
 category: commerce-social
+dsl: 2
 description: "Extracts apartment floor plans, square footage, and lease pricing from RentCafe, Entrata, RealPage, and Jonah Systems multifamily portals while honoring Disallow: /*.ashx."
 domains:
   - "*.rentcafe.com"
@@ -22,5 +23,483 @@ htmlRoutes:
   - id: multifamily-portals
     match:
       exactSegments: false
-    uses: legacy/multifamily_portals_html
-    justification: "Combines RentCafe, Entrata, and RealPage floorplan DOM cards with ApartmentComplex JSON-LD."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okMarker
+          - _hasAnyRec
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldFp:
+              types:
+                - ApartmentComplex
+                - Apartment
+                - FloorPlan
+                - Residence
+              maxNodes: 40
+          selectAll:
+            fpDom:
+              css: .floorplan-details__toggle, .floorplan-card, .fp-card, .fp-row, [class*="floorplan-item"], .unit-card, .lease-term-wrap__item
+              maxItems: 60
+              fields:
+                rawText:
+                  cssText:
+                    - :scope
+                fpName:
+                  cssText:
+                    - .floorplan-name
+                    - .fp-name
+                    - h2
+                    - h3
+                    - h4
+                    - .title
+                dataName:
+                  cssAttr:
+                    selector: :scope
+                    attr: data-floorplan-name
+                href:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+      collections:
+        ldValid:
+          arrayPath: ldFp
+          filter:
+            all:
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:(?:/page-not-found|error=1|404\.|/error\.aspx)|\.ashx)
+        _mStrong:
+          regexExtract:
+            source: raw
+            pattern: (?i)(floorplan-details|lease-term-wrap|rentcafe|entrata|realpage|activebuilding|jonah systems|apartmentcomplex)
+            group: 1
+        _mFp:
+          regexExtract:
+            source: raw
+            pattern: (?i)(floorplan)
+            group: 1
+        _mSpec:
+          regexExtract:
+            source: raw
+            pattern: (?i)(bed|bath|sq ft|sqft|\$)
+            group: 1
+        _mCombo:
+          whenVars:
+            - _mFp
+            - _mSpec
+          literal: "1"
+        _okMarker:
+          coalesceVars:
+            - _mStrong
+            - _mCombo
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        pageTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+          default: Multifamily Floor Plans & Availability
+        siteName:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        _ldCnt:
+          lenOf: ldValid
+        _domProbe:
+          paths:
+            - fpDom
+          join: |+
+            
+          eachVars:
+            p:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  pattern: (?:\$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?|(?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b|(?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b|(?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b)
+          each:
+            coalesceVars:
+              - p
+        _hasLd:
+          template: "{_ldCnt}"
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasAnyRec:
+          coalesceVars:
+            - _hasLd
+            - _domProbe
+        _ldBlocks:
+          paths:
+            - ldValid
+          join: |+
+            
+
+          eachVars:
+            nm:
+              paths:
+                - name
+              steps:
+                - op: plainField
+                  maxChars: 200
+          each:
+            whenVars:
+              - nm
+            template: "### {nm}"
+        _domBlocks:
+          paths:
+            - fpDom
+          dedupe: {}
+          join: |+
+            
+
+          eachVars:
+            nm:
+              paths:
+                - fpName
+                - dataName
+                - rawText
+              steps:
+                - op: plainField
+                  maxChars: 180
+            r1:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                  group: 1
+            r2:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                  group: 2
+            rent:
+              coalesceVars:
+                - r1
+              steps:
+                - op: when
+                  when:
+                    all:
+                      - var: r1
+                        op: truthy
+                      - var: r2
+                        op: truthy
+                    not: true
+                  else: "Rent: ${r1} - ${r2}"
+                - op: when
+                  when:
+                    all:
+                      - var: r1
+                        op: truthy
+                      - not: true
+                        var: r2
+                        op: truthy
+                    not: true
+                  else: "Rent: ${r1}"
+            beds:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b
+                  group: 1
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "Beds: $1"
+            baths:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b
+                  group: 1
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "Baths: $1"
+            sqft:
+              paths:
+                - rawText
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: (?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b
+                  group: 1
+                - op: regex
+                  mode: replace
+                  pattern: ^(.+)$
+                  to: "Sq Ft: $1"
+            meta:
+              literal: "1"
+              steps:
+                - op: joinNonEmpty
+                  sep: " | "
+                  values:
+                    - "{rent}"
+                    - "{beds}"
+                    - "{baths}"
+                    - "{sqft}"
+          each:
+            whenVars:
+              - nm
+              - meta
+            template: |-
+              ### {nm}
+              - {meta}
+        allFpBlocks:
+          whenVars:
+            - _ldBlocks
+            - _domBlocks
+          template: |-
+            {_ldBlocks}
+
+            {_domBlocks}
+          fallbackVar: _domBlocks
+          markdownFormatted: true
+        fpSectionText:
+          coalesceVars:
+            - allFpBlocks
+            - _ldBlocks
+          markdownFormatted: true
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - label: Community
+            template: "{siteName}"
+            whenVar: siteName
+        sections:
+          - textVar: pageDesc
+          - heading: Floor Plans & Pricing
+            textVar: fpSectionText
+          - arrayPath: ldValid
+            limit: 30
+            requireItemVar: nm
+            collectLinkVars:
+              - u
+            itemVars:
+              empty:
+                template: ""
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              beds:
+                paths:
+                  - numberOfBedrooms
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              baths:
+                paths:
+                  - numberOfBathroomsTotal
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              name: "{nm}"
+              source: schema-multifamily
+              beds: "{beds}"
+              baths: "{baths}"
+              url: "{u}"
+          - arrayPath: fpDom
+            limit: 30
+            dedupeBy:
+              keyPaths:
+                - fpName
+                - dataName
+                - rawText
+            requireItemVar: okRow
+            collectLinkVars:
+              - u
+            itemVars:
+              empty:
+                template: ""
+              n1:
+                paths:
+                  - fpName
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              n2:
+                paths:
+                  - dataName
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              n3:
+                paths:
+                  - rawText
+                steps:
+                  - op: plainField
+                    maxChars: 100
+              nm:
+                coalesceVars:
+                  - n1
+                  - n2
+                  - n3
+              r1:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 1
+              r2:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 2
+              rSingle:
+                whenVars:
+                  - r1
+                template: ${r1}
+              rent:
+                whenVars:
+                  - r1
+                  - r2
+                template: ${r1} - ${r2}
+                fallbackVar: rSingle
+              beds:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b
+                    group: 1
+              baths:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b
+                    group: 1
+              sqft:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b
+                    group: 1
+              hasSpec:
+                coalesceVars:
+                  - rent
+                  - beds
+                  - baths
+                  - sqft
+              okRow:
+                whenVars:
+                  - nm
+                  - hasSpec
+                literal: "1"
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              name: "{nm}"
+              source: multifamily-dom
+              rent: "{rent}"
+              beds: "{beds}"
+              baths: "{baths}"
+              sqft: "{sqft}"
+              url: "{u}"
+        pagination:
+          totalFromCollection: true
+          onlyWhenTruncated: true
+          cursorMode: offset

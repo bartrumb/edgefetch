@@ -3,6 +3,7 @@
 id: finalsite
 name: "Finalsite K-12 & Independent Schools"
 category: public-records
+dsl: 2
 description: "Extracts Finalsite K-12 school and independent school calendar events, news announcements, and resource blocks from /fs/ and fsElement DOM."
 domains:
   - www.finalsite.com
@@ -21,5 +22,566 @@ htmlRoutes:
   - id: finalsite
     match:
       exactSegments: false
-    uses: legacy/finalsite_html
-    justification: Requires >180 KiB post-header Finalsite /fs/ marker scan and multi-element fsCalendar/fsResource card extraction.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsonLd:
+            orgs:
+              types:
+                - School
+                - EducationalOrganization
+                - Organization
+              expandItemLists: true
+              maxNodes: 30
+            ldEvents:
+              types:
+                - Event
+              expandItemLists: true
+              maxNodes: 30
+            ldArticles:
+              types:
+                - Article
+              expandItemLists: true
+              maxNodes: 30
+          selectAll:
+            domCalEvents:
+              css: div[class*='fsCalendarEvent'], div[class*='fscalendarevent']
+              maxItems: 20
+              fields:
+                domLinkTxt:
+                  cssText:
+                    - a[href]
+                domUrl:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+                domFirstTag:
+                  cssText:
+                    - h1, h2, h3, p, li, time
+                    - :scope
+            domPosts:
+              css: div[class*='fsPost'], div[class*='fspost']
+              maxItems: 15
+              fields:
+                postLinkTxt:
+                  cssText:
+                    - a[href]
+                postUrl:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+                postFullTxt:
+                  cssText:
+                    - :scope
+            anchors:
+              css: a[href]
+              maxItems: 150
+              fields:
+                anchorTxt:
+                  cssText:
+                    - :scope
+                anchorHref:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            paras:
+              css: main p, main article, p, article
+              maxItems: 30
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - _prefilter
+          - hasAnySignal
+      collections:
+        evFromLd:
+          arrayPath: ldEvents
+          filter:
+            all:
+              - field: name
+                op: truthy
+        evFromLinks:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: anchorHref
+                op: matches
+                value: (?i)/calendar/event-details/
+          dedupeBy:
+            keyPaths:
+              - anchorHref
+          limit: 15
+        _src_domCalEvents:
+          arrayPath: domCalEvents
+        allEvents:
+          concat:
+            - evFromLd
+            - _src_domCalEvents
+            - evFromLinks
+          limit: 30
+        _src_ldArticles:
+          arrayPath: ldArticles
+        _src_domPosts:
+          arrayPath: domPosts
+        allNews:
+          concat:
+            - _src_ldArticles
+            - _src_domPosts
+          limit: 30
+        resources:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: anchorHref
+                op: matches
+                value: (?i)/fs/resource-manager/view/
+          dedupeBy:
+            keyPaths:
+              - anchorHref
+          limit: 25
+        fsPages:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: anchorHref
+                op: matches
+                value: (?i)/fs/pages/
+          dedupeBy:
+            keyPaths:
+              - anchorHref
+          limit: 25
+        cleanParas:
+          arrayPath: paras
+          filter:
+            all:
+              - field: txt
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - txt
+          limit: 15
+      vars:
+        _prefilter:
+          regexExtract:
+            source: raw
+            pattern: (?i)(finalsite|/fs/|fselement|fscalendar|fsresource|fsnews|resources\.finalsite\.net|fspage)
+            group: 1
+        ldOrgName:
+          paths:
+            - orgs[0].name
+          steps:
+            - op: plainField
+              maxChars: 160
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: rawPageTitleNonGen
+                    op: truthy
+                  - var: bestTitleWithSite
+                    op: truthy
+                  - var: rawPageTitleNonGen
+                    op: contains
+                    valueVar: bestTitleWithSite
+                  - var: rawPageTitleNonGen
+                    op: notEquals
+                    valueVar: bestTitleWithSite
+                not: true
+              else: "{rawPageTitleNonGen}"
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+            - ldOrgName
+        desc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 600
+        srcUrl:
+          template: "{requestUrl}"
+        evCountNonZero:
+          lenOf: allEvents
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        newsCountNonZero:
+          lenOf: allNews
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasEvOrNews:
+          coalesceVars:
+            - evCountNonZero
+            - newsCountNonZero
+        paraBody:
+          paths:
+            - cleanParas
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 800
+          join: |+
+            
+
+        fsPagesLinks:
+          paths:
+            - fsPages
+          each:
+            paths:
+              - anchorHref
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: capture
+                pattern: ^(https://\S+)$
+                group: 1
+          join: |+
+            
+        hasAnySignal:
+          coalesceVars:
+            - pageTitle
+            - desc
+            - paraBody
+            - evCountNonZero
+            - newsCountNonZero
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: Organization
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Platform
+            template: Finalsite
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        bodyVar: desc
+        linksVars:
+          - fsPagesLinks
+        sections:
+          - heading: Calendar Events
+            arrayPath: allEvents
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              ldName:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              domLinkTxt:
+                paths:
+                  - domLinkTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              domFirstTag:
+                paths:
+                  - domFirstTag
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              anchorTxt:
+                paths:
+                  - anchorTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              u:
+                paths:
+                  - url
+                  - domUrl
+                  - anchorHref
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              isAnchor:
+                paths:
+                  - anchorHref
+              isDom:
+                coalesceVars:
+                  - domFirstTag
+                  - domLinkTxt
+              t:
+                coalesceVars:
+                  - ldName
+                  - domLinkTxt
+                  - domFirstTag
+                  - anchorTxt
+                  - u
+              dtIso:
+                paths:
+                  - startDate
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+              dtRaw:
+                paths:
+                  - startDate
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              dt:
+                coalesceVars:
+                  - dtIso
+                  - dtRaw
+              _l1:
+                coalesceVars:
+                  - t
+                markdownFormatted: true
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - var: ldName
+                          op: truthy
+                        - var: dt
+                          op: truthy
+                      not: true
+                    else: "**{t}** ({dt})"
+                  - op: when
+                    when:
+                      all:
+                        - var: ldName
+                          op: truthy
+                        - not: true
+                          var: dt
+                          op: truthy
+                      not: true
+                    else: "**{t}**"
+                  - op: when
+                    when:
+                      all:
+                        - var: isAnchor
+                          op: truthy
+                        - var: u
+                          op: truthy
+                      not: true
+                    else: "[{t}]({u})"
+            requireItemVar: t
+            itemTemplate: "{_l1}"
+            recordFields:
+              kind: event
+              title: "{t}"
+              date: "{dt}"
+              url: "{u}"
+          - heading: News & Announcements
+            arrayPath: allNews
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              h:
+                paths:
+                  - headline
+                  - postLinkTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              n:
+                paths:
+                  - name
+                  - postFullTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              t:
+                coalesceVars:
+                  - h
+                  - n
+              dt:
+                paths:
+                  - datePublished
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+              u:
+                paths:
+                  - postUrl
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+            requireItemVar: t
+            itemTemplate: "{t}"
+            recordFields:
+              kind: news
+              title: "{t}"
+              date: "{dt}"
+              url: "{u}"
+          - heading: Resources
+            arrayPath: resources
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              u:
+                paths:
+                  - anchorHref
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              rawT:
+                paths:
+                  - anchorTxt
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              t:
+                coalesceVars:
+                  - rawT
+                  - u
+            requireItemVar: u
+            itemTemplate: "[{t}]({u})"
+            recordFields:
+              kind: resource
+              title: "{t}"
+              url: "{u}"
+          - heading: Page Content
+            unlessVar: hasEvOrNews
+            textVar: paraBody

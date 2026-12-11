@@ -1,0 +1,137 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "mtr.q4web.com — Investor Relations Press Releases",
+      "markdown": "# mtr.q4web.com — Investor Relations Press Releases\n\n### [Q4 Systems Reports Record Third Quarter Revenue](https://mtr.q4web.com/news/record-q3-2026)\n- Date: 11/12/2026 08:00:00\nRevenue increased 24% year-over-year driven by enterprise IR adoption.",
+      "links": [
+        "https://mtr.q4web.com/news/record-q3-2026"
+      ],
+      "records": [
+        {
+          "date": "11/12/2026 08:00:00",
+          "kind": "press-releases",
+          "source": "q4-ir",
+          "summary": "Revenue increased 24% year-over-year driven by enterprise IR adoption.",
+          "title": "Q4 Systems Reports Record Third Quarter Revenue",
+          "url": "https://mtr.q4web.com/news/record-q3-2026"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-q4-json-shell",
+    "ok": false
+  },
+  {
+    "fixture": "event-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "investors.braze.com — Investor Relations Events",
+      "markdown": "# investors.braze.com — Investor Relations Events\n\n### [Braze Third Quarter Fiscal 2022 Conference Call](https://investors.braze.com/events-and-presentations/event-details/2021/Braze-Third-Quarter-Fiscal-2022-Conference-Call/default.aspx)\n- Date: 12/20/2021 17:00:00\n\n### [Braze to Present at Needham Growth Conference](https://investors.braze.com/events-and-presentations/event-details/2022/Braze-to-Present-at-Needham-Growth-Conference/default.aspx)\n- Date: 01/13/2022 09:15:00\n\n### [Braze Fourth Quarter Fiscal 2022 Conference Call](https://investors.braze.com/events-and-presentations/event-details/2022/Braze-Fourth-Quarter-Fiscal-2022-Conference-Call/default.aspx)\n- Date: 03/30/2022 17:00:00\n\n### [Braze First Quarter Fiscal 2023 Conference Call](https://investors.braze.com/events-and-presentations/event-details/2022/Braze-First-Quarter-Fiscal-2023-Conference-Call/default.aspx)\n- Date: 06/13/2022 17:00:00\n\n### [2022 Annual Meeting of Stockholders of Braze, Inc.](https://investors.braze.com/events-and-presentations/event-details/2022/2022-Annual-Meeting-of-Stockholders-of-Braze-Inc/default.aspx)\n- Date: 06/30/2022 14:00:00",
+      "links": [
+        "https://investors.braze.com/events-and-presentations/event-details/2021/Braze-Third-Quarter-Fiscal-2022-Conference-Call/default.aspx",
+        "https://investors.braze.com/events-and-presentations/event-details/2022/Braze-to-Present-at-Needham-Growth-Conference/default.aspx",
+        "https://investors.braze.com/events-and-presentations/event-details/2022/Braze-Fourth-Quarter-Fiscal-2022-Conference-Call/default.aspx",
+        "https://investors.braze.com/events-and-presentations/event-details/2022/Braze-First-Quarter-Fiscal-2023-Conference-Call/default.aspx",
+        "https://investors.braze.com/events-and-presentations/event-details/2022/2022-Annual-Meeting-of-Stockholders-of-Braze-Inc/default.aspx"
+      ],
+      "records": [
+        {
+          "date": "12/20/2021 17:00:00",
+          "kind": "events",
+          "source": "q4-ir",
+          "title": "Braze Third Quarter Fiscal 2022 Conference Call",
+          "url": "https://investors.braze.com/events-and-presentations/event-details/2021/Braze-Third-Quarter-Fiscal-2022-Conference-Call/default.aspx"
+        },
+        {
+          "date": "01/13/2022 09:15:00",
+          "kind": "events",
+          "source": "q4-ir",
+          "title": "Braze to Present at Needham Growth Conference",
+          "url": "https://investors.braze.com/events-and-presentations/event-details/2022/Braze-to-Present-at-Needham-Growth-Conference/default.aspx"
+        },
+        {
+          "date": "03/30/2022 17:00:00",
+          "kind": "events",
+          "source": "q4-ir",
+          "title": "Braze Fourth Quarter Fiscal 2022 Conference Call",
+          "url": "https://investors.braze.com/events-and-presentations/event-details/2022/Braze-Fourth-Quarter-Fiscal-2022-Conference-Call/default.aspx"
+        },
+        {
+          "date": "06/13/2022 17:00:00",
+          "kind": "events",
+          "source": "q4-ir",
+          "title": "Braze First Quarter Fiscal 2023 Conference Call",
+          "url": "https://investors.braze.com/events-and-presentations/event-details/2022/Braze-First-Quarter-Fiscal-2023-Conference-Call/default.aspx"
+        },
+        {
+          "date": "06/30/2022 14:00:00",
+          "kind": "events",
+          "source": "q4-ir",
+          "title": "2022 Annual Meeting of Stockholders of Braze, Inc.",
+          "url": "https://investors.braze.com/events-and-presentations/event-details/2022/2022-Annual-Meeting-of-Stockholders-of-Braze-Inc/default.aspx"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "News | Braze IR",
+      "markdown": "# News | Braze IR\n\n## Investor Releases \u0026 Events\n\n### [Braze Reports Q3 Fiscal Results](https://investors.braze.com/news/q3-results)\n- Date: 12/04/2026",
+      "links": [
+        "https://investors.braze.com/news/q3-results"
+      ],
+      "records": [
+        {
+          "date": "12/04/2026",
+          "source": "q4-ir",
+          "title": "Braze Reports Q3 Fiscal Results",
+          "url": "https://investors.braze.com/news/q3-results"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:waf-403",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-q4-shell",
+    "ok": false
+  }
+]

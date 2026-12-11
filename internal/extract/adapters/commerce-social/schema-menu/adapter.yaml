@@ -3,6 +3,7 @@
 id: schema-menu
 name: "Schema.org Restaurant Menu (Menu / MenuSection / MenuItem)"
 category: commerce-social
+dsl: 2
 description: "Universal Schema.org Menu extractor that matches only when Menu, MenuSection, MenuItem, or hasMenu JSON-LD entities exist, never hijacking plain Restaurant pages."
 domains:
   - www.chilis.com
@@ -17,5 +18,287 @@ htmlRoutes:
   - id: schema-menu
     match:
       exactSegments: false
-    uses: legacy/schema_menu_html
-    justification: "Recursive Schema.org Menu -> hasMenuSection -> hasMenuItem graph walker with Restaurant non-hijack guard."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okMenuLd
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldAll:
+              types:
+                - "*"
+              maxNodes: 80
+            ldMenus:
+              types:
+                - Menu
+              maxNodes: 40
+            ldSecs:
+              types:
+                - MenuSection
+              maxNodes: 60
+            ldItems:
+              types:
+                - MenuItem
+              maxNodes: 80
+      collections:
+        mSecs1:
+          arrayPath: ldMenus
+          unnest:
+            - childPath: hasMenuSection
+              parentFields:
+                _menuName: name
+        mSecs2:
+          arrayPath: mSecs1
+          unnest:
+            - childPath: hasMenuSection
+              parentFields:
+                _menuName: _menuName
+        mAllSecs:
+          concat:
+            - mSecs1
+            - mSecs2
+        mSecItems:
+          arrayPath: mAllSecs
+          unnest:
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        mDirectItems:
+          arrayPath: ldMenus
+          unnest:
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        hasMenuHosts:
+          arrayPath: ldAll
+          filter:
+            all:
+              - field: "@type"
+                op: contains
+                value: Menu
+                ignoreCase: true
+                not: true
+              - field: hasMenu
+                op: exists
+        hasMenuObjs:
+          arrayPath: hasMenuHosts
+          unnest:
+            - childPath: hasMenu
+        hmSecs:
+          arrayPath: hasMenuObjs
+          unnest:
+            - childPath: hasMenuSection
+              parentFields:
+                _menuName: name
+        hmSecItems:
+          arrayPath: hmSecs
+          unnest:
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        hmDirectItems:
+          arrayPath: hasMenuObjs
+          unnest:
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        topSecItems:
+          arrayPath: ldSecs
+          unnest:
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        _src_ldItems:
+          arrayPath: ldItems
+        allItems:
+          concat:
+            - mSecItems
+            - mDirectItems
+            - hmSecItems
+            - hmDirectItems
+            - topSecItems
+            - _src_ldItems
+          filter:
+            all:
+              - field: name
+                op: matches
+                value: \S
+          dedupeBy:
+            keyPaths:
+              - name
+              - _secName
+          limit: 30
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
+        _hasLdTok:
+          regexExtract:
+            source: raw
+            pattern: (?i)(application/ld)
+            group: 1
+        _hasMenuTok:
+          regexExtract:
+            source: raw
+            pattern: (?i)("menu"|"menusection"|"menuitem"|"hasmenu"|"hasmenusection"|"hasmenuitem")
+            group: 1
+        _okMenuLd:
+          whenVars:
+            - _hasLdTok
+            - _hasMenuTok
+          literal: "1"
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        pageTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+          default: Restaurant Menu
+        siteName:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - label: Restaurant
+            template: "{siteName}"
+            whenVar: siteName
+        sections:
+          - textVar: pageDesc
+          - heading: Menu
+            arrayPath: allItems
+            limit: 30
+            failIfEmptyRows: true
+            listStyle: bullet
+            requireItemVar: nm
+            collectLinkVars:
+              - u
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              sec:
+                paths:
+                  - _secName
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              ds:
+                paths:
+                  - description
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              pr:
+                paths:
+                  - offers.price
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              cur:
+                paths:
+                  - offers.priceCurrency
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              diet:
+                paths:
+                  - suitableForDiet
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              pNoCur:
+                whenVars:
+                  - pr
+                template: " (${pr})"
+              pPart:
+                whenVars:
+                  - pr
+                  - cur
+                template: " ({cur} {pr})"
+                fallbackVar: pNoCur
+              dPart:
+                whenVars:
+                  - ds
+                template: " — {ds}"
+            itemTemplate: "**{nm}**{pPart}{dPart}"
+            recordFields:
+              name: "{nm}"
+              kind: MenuItem
+              section: "{sec}"
+              price: "{pr}"
+              priceCurrency: "{cur}"
+              description: "{ds}"
+              diet: "{diet}"
+              url: "{u}"

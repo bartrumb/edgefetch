@@ -1,0 +1,95 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Residence Newsroom",
+      "markdown": "# Residence Newsroom\n\n## [Residence Launches New Architecture Anthology](https://residence.prowly.com/12345-architecture-anthology)\n\n*Tue, 10 Nov 2026 10:00:00 +0000*\n\nAnnual hardcover volume highlighting Nordic residential design.",
+      "links": [
+        "https://residence.prowly.com/12345-architecture-anthology"
+      ],
+      "records": [
+        {
+          "description": "Annual hardcover volume highlighting Nordic residential design.",
+          "publishedAt": "Tue, 10 Nov 2026 10:00:00 +0000",
+          "source": "company-newsrooms",
+          "title": "Residence Launches New Architecture Anthology",
+          "url": "https://residence.prowly.com/12345-architecture-anthology"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rss-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Residence Newsroom",
+      "markdown": "# Residence Newsroom\n\n## Stories \u0026 Press Releases\n\n### [Residence Launches New Anthology](https://residence.prowly.com/12345-anthology)\n- Published: 2026-11-10\nAnnual Nordic design book.",
+      "links": [
+        "https://residence.prowly.com/rss",
+        "https://residence.prowly.com/12345-anthology"
+      ],
+      "records": [
+        {
+          "description": "Annual Nordic design book.",
+          "publishedAt": "2026-11-10",
+          "source": "company-newsrooms",
+          "title": "Residence Launches New Anthology",
+          "url": "https://residence.prowly.com/12345-anthology"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:unrelated-article",
+    "ok": true,
+    "doc": {
+      "title": "Making a precision tool",
+      "markdown": "# Making a precision tool\n\n## Stories \u0026 Press Releases\n\n### Making a precision tool",
+      "records": [
+        {
+          "source": "company-newsrooms",
+          "title": "Making a precision tool"
+        }
+      ]
+    }
+  }
+]

@@ -484,6 +484,9 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 			rootObj[name] = val
 		}
 	}
+	for _, name := range sortedMapKeys(hs.NuxtData) {
+		rootObj[name] = readNuxtDataObjects(input.Body, hs.NuxtData[name])
+	}
 
 	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
 		doc := hctx.getDoc()
@@ -531,10 +534,22 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 	if len(nodes) == 0 {
 		return []any{}
 	}
+	var parentHeadings map[*domNodeDOM]string
+	if ph := spec.ParentHeading; ph != nil && ph.ParentCSS != "" && ph.HeadingCSS != "" && ph.IntoField != "" {
+		pNodes := scopeNode.selectNodes(ph.ParentCSS, MaxSelectAllItems)
+		if len(pNodes) > 0 {
+			parentHeadings = make(map[*domNodeDOM]string, len(pNodes))
+			for _, pn := range pNodes {
+				if pn != nil && pn.node != nil {
+					parentHeadings[pn.node] = strings.TrimSpace(pn.text(ph.HeadingCSS))
+				}
+			}
+		}
+	}
 	fieldNames := sortedMapKeys(spec.Fields)
 	out := make([]any, 0, len(nodes))
 	for _, nd := range nodes {
-		item := make(map[string]any, len(fieldNames))
+		item := make(map[string]any, len(fieldNames)+1)
 		hasAny := false
 		for _, fn := range fieldNames {
 			fs := spec.Fields[fn]
@@ -559,6 +574,19 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 				hasAny = true
 			}
 			item[fn] = val
+		}
+		if len(parentHeadings) > 0 && nd != nil && nd.node != nil {
+			if _, exists := item[spec.ParentHeading.IntoField]; !exists {
+				for anc := nd.node.parent; anc != nil; anc = anc.parent {
+					if h, ok := parentHeadings[anc]; ok {
+						if h != "" {
+							item[spec.ParentHeading.IntoField] = h
+							hasAny = true
+						}
+						break
+					}
+				}
+			}
 		}
 		// P32 keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
 		// later step can tell "the element exists" from "nothing matched".

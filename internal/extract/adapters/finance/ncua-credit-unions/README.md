@@ -18,8 +18,8 @@ Extracts NCUA credit union details and call report pages with strict robots.txt 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

@@ -20,7 +20,7 @@ Extracts community discussions, authors, and timestamps from Higher Logic, Bette
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `modern-community-pack` | `*` | `legacy/modern_community_pack_html` ([runModernCommunityPackHTML](../../../wave2b_communities.go#L951-L994)) | Migrate me: `needs-primitive:html-select-all` — Multi-platform community thread HTML parser (Circle, Bettermode/Tribe, Khoros, Higher Logic). |
+| `html` | `modern-community-pack` | `*` | `legacy/modern_community_pack_html` ([runModernCommunityPackHTML](../../../wave2b_communities.go#L714-L757)) | Migrate me: `needs-primitive:html-select-all` — Multi-platform community thread HTML parser (Circle, Bettermode/Tribe, Khoros, Higher Logic). |
 
 ## Fixtures & Testing
 

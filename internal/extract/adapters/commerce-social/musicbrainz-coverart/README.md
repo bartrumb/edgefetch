@@ -19,13 +19,15 @@ Polite MusicBrainz WS2 JSON and Cover Art Archive release JSON adapter (1 req/s+
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `musicbrainz-coverart#twin-0` | hosts: `musicbrainz.org`, prefix: `/ws/2/` | `legacy/musicbrainz_json` ([wave3MediaFormatMusicBrainzJSON](../../../wave3_media_lyrics.go#L1428-L1616)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Disallowed by musicbrainz.org/robots.txt (Disallow: /ws/2/) so live fixture cannot be politely recorded; emits typed []string tags in records. |
+| `twin` | `musicbrainz-coverart#twin-0` | hosts: `musicbrainz.org`, prefix: `/ws/2/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `musicbrainz-coverart#twin-1` | `/release/{mbid}` \| `/release-group/{mbid}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `musicbrainz-coverart` | hosts: `musicbrainz.org` | `legacy/musicbrainz_html` ([wave3MediaExtractMusicBrainzHTML](../../../wave3_media_lyrics.go#L1618-L1666)) | Migrate me: `needs-primitive:html-table-kv` — Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge. |
+| `html` | `musicbrainz-coverart` | hosts: `musicbrainz.org` | `legacy/musicbrainz_html` ([wave3MediaExtractMusicBrainzHTML](../../../wave3_media_lyrics.go#L927-L975)) | Migrate me: `needs-primitive:html-table-kv` — Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/mb-release-tracks.json`](./fixtures/mb-release-tracks.json)
+- [`fixtures/mb-search-artists.json`](./fixtures/mb-search-artists.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash

@@ -5,7 +5,7 @@ Official keyed NASA ADS API adapter (NASA_ADS_API_KEY via Authorization: Bearer)
 
 - **ID:** `nasa-ads`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.adsabs.harvard.edu`, `ui.adsabs.harvard.edu`
 
@@ -18,13 +18,16 @@ Official keyed NASA ADS API adapter (NASA_ADS_API_KEY via Authorization: Bearer)
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nasa-ads#twin-0` | hosts: `api.adsabs.harvard.edu`, prefix: `/v1/` | `legacy/nasa_ads_json` ([wave3ScholarlyFormatNASAADSJSON](../../../wave3_scholarly.go#L1707-L1867)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
-| `twin` | `nasa-ads#twin-1` | hosts: `ui.adsabs.harvard.edu`, `/abs/{bibcode}` | `legacy/nasa_ads_json` ([wave3ScholarlyFormatNASAADSJSON](../../../wave3_scholarly.go#L1707-L1867)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
-| `html` | `nasa-ads` | hosts: `ui.adsabs.harvard.edu` | `legacy/nasa_ads_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2245-L2390)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
+| `twin` | `nasa-ads#twin-0` | hosts: `api.adsabs.harvard.edu`, prefix: `/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nasa-ads#twin-1` | hosts: `ui.adsabs.harvard.edu`, `/abs/{bibcode}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `nasa-ads` | hosts: `ui.adsabs.harvard.edu` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/search-multi.json`](./fixtures/search-multi.json)
+- [`fixtures/ui-abs-single.json`](./fixtures/ui-abs-single.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nasa-ads

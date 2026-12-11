@@ -5,7 +5,7 @@ Official Open States v3 API and LegiScan API adapter for state bills, sessions, 
 
 - **ID:** `state-legislatures`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `openstates.org`, `www.openstates.org`, `v3.openstates.org`, `legiscan.com`, `www.legiscan.com`, `api.legiscan.com`
 
@@ -18,14 +18,20 @@ Official Open States v3 API and LegiScan API adapter for state bills, sessions, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `state-legislatures#twin-0` | prefix: `/bills` \| prefix: `/jurisdictions` \| prefix: `/people` \| prefix: `/events` \| prefix: `/committees` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L773-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures. |
-| `twin` | `state-legislatures#twin-1` | hosts: `openstates.org, www.openstates.org`, `/{state}/bills/{session}/{billId}` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L773-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures. |
-| `twin` | `state-legislatures#twin-2` | hosts: `api.legiscan.com`, query: `op` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L773-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures. |
-| `html` | `state-legislatures` | hosts: `openstates.org, www.openstates.org, legiscan.com, www.legiscan.com` | `legacy/state_legislatures_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L1904-L1976)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenStates/LegiScan API twin); multi-state HTML bill fallback lacks dedicated HTML fixture. |
+| `twin` | `state-legislatures#twin-0` | prefix: `/bills` \| prefix: `/jurisdictions` \| prefix: `/people` \| prefix: `/events` \| prefix: `/committees` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `state-legislatures#twin-1` | hosts: `openstates.org, www.openstates.org`, `/{state}/bills/{session}/{billId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `state-legislatures#twin-2` | hosts: `api.legiscan.com`, query: `op` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `state-legislatures` | hosts: `openstates.org, www.openstates.org, legiscan.com, www.legiscan.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/legiscan-bill.json`](./fixtures/legiscan-bill.json)
+- [`fixtures/legiscan-masterlist.json`](./fixtures/legiscan-masterlist.json)
+- [`fixtures/legiscan-search.json`](./fixtures/legiscan-search.json)
+- [`fixtures/openstates-jurisdiction.json`](./fixtures/openstates-jurisdiction.json)
+- [`fixtures/openstates-list.json`](./fixtures/openstates-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- state-legislatures

@@ -19,13 +19,15 @@ Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `spree-solidus#twin-0` | equals: `/api/v2/storefront/products` | `legacy/spree_solidus_json` ([FormatSpreeSolidusJSON](../../../../catalog/wave2b_commerce.go#L897-L1144)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `twin` | `spree-solidus#twin-1` | `/api/v2/storefront/products/{id}` | `legacy/spree_solidus_json` ([FormatSpreeSolidusJSON](../../../../catalog/wave2b_commerce.go#L897-L1144)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `html` | `spree-solidus` | `*` | `legacy/spree_solidus_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Spree and Solidus storefront HTML engine with schema and variant option parsing. |
+| `twin` | `spree-solidus#twin-0` | equals: `/api/v2/storefront/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `spree-solidus#twin-1` | `/api/v2/storefront/products/{id}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `spree-solidus` | `*` | `legacy/spree_solidus_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Spree and Solidus storefront HTML engine with schema and variant option parsing. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/storefront-list.json`](./fixtures/storefront-list.json)
+- [`fixtures/storefront-product.json`](./fixtures/storefront-product.json)
 
 ```bash
 npm --prefix hub run adapter:test -- spree-solidus

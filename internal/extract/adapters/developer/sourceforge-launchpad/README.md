@@ -20,8 +20,8 @@ Extracts open-source project metadata, categories, licenses, and release details
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sourceforge-launchpad#twin-0` | hosts: `sourceforge.net`, prefix: `/rest/p/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sourceforge-launchpad#twin-1` | hosts: `sourceforge.net`, `/projects/{proj}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `sourceforge-launchpad#twin-0` | hosts: `sourceforge.net`, prefix: `/rest/p/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sourceforge-launchpad#twin-1` | hosts: `sourceforge.net`, `/projects/{proj}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `sourceforge-launchpad#twin-2` | hosts: `api.launchpad.net`, prefix: `/1.0/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | Pure Data (DSL v2) | - |
 

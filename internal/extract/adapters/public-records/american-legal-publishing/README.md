@@ -5,7 +5,7 @@ HTML extractor for American Legal Publishing Code Library municipal codes and or
 
 - **ID:** `american-legal-publishing`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `codelibrary.amlegal.com`
 
@@ -18,7 +18,7 @@ HTML extractor for American Legal Publishing Code Library municipal codes and or
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `american-legal-publishing` | `*` | `legacy/amlegal_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L1815-L1902)) | Migrate me: `needs-primitive:html-select-all` — Shares 88-line wave2cLawExtractMunicipalCodeHTML helper across 3 municipal-code adapters (YAML replacement exceeds Go lines). |
+| `html` | `american-legal-publishing` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

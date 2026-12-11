@@ -21,7 +21,7 @@ Formats batavus.com collection listings (models, colours, recommended prices, li
 |---|---|---|---|---|
 | `html` | `batavus` | `/blogs/{blog}/{article}` | Pure Data (DSL v1 `dom`) | - |
 | `html` | `batavus` | `/collections/{handle}` | Pure Data (DSL v1 `dom`) | - |
-| `html` | `batavus` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L3137-L3462)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
+| `html` | `batavus` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L2633-L2958)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
 
 ## Fixtures & Testing
 

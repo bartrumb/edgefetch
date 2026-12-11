@@ -5,7 +5,7 @@ FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer
 
 - **ID:** `fmcsa-safer`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `safer.fmcsa.dot.gov`, `mobile.fmcsa.dot.gov`
 
@@ -18,13 +18,16 @@ FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fmcsa-safer#twin-0` | hosts: `mobile.fmcsa.dot.gov`, prefix: `/qc/services/` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1389-L1558)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]. |
-| `twin` | `fmcsa-safer#twin-1` | hosts: `safer.fmcsa.dot.gov`, equals: `/query.asp`, query: `query_param, query_string` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1389-L1558)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]. |
-| `html` | `fmcsa-safer` | hosts: `safer.fmcsa.dot.gov` | `legacy/fmcsa_safer_html` ([wave2cHTExtractFMCSASaferHTML](../../../wave2c_health_transport.go#L1913-L2023)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FMCSA QCMobile API twin); SAFER snapshot HTML fallback lacks dedicated HTML fixture. |
+| `twin` | `fmcsa-safer#twin-0` | hosts: `mobile.fmcsa.dot.gov`, prefix: `/qc/services/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `fmcsa-safer#twin-1` | hosts: `safer.fmcsa.dot.gov`, equals: `/query.asp`, query: `query_param, query_string` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `fmcsa-safer` | hosts: `safer.fmcsa.dot.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-carriers-list.json`](./fixtures/api-carriers-list.json)
+- [`fixtures/api-direct-carrier.json`](./fixtures/api-direct-carrier.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fmcsa-safer

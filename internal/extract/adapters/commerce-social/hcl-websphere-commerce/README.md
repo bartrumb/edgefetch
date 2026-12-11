@@ -18,12 +18,14 @@ Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/productview REST J
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hcl-websphere-commerce#twin-0` | `/wcs/resources/store/{storeId}/productview/byPartNumber/{partNumber}` | `legacy/hcl_wcs_product` ([FormatHCLWCSProductJSON](../../../../catalog/wave2a_commerce.go#L1029-L1200)) | Migrate me: `needs-primitive:currency-format` — Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `twin` | `hcl-websphere-commerce#twin-1` | `/wcs/resources/store/{storeId}/productview/byId/{productId}` | `legacy/hcl_wcs_product` ([FormatHCLWCSProductJSON](../../../../catalog/wave2a_commerce.go#L1029-L1200)) | Migrate me: `needs-primitive:currency-format` — Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `html` | `hcl-websphere-commerce` | `*` | `legacy/hcl_wcs_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal HCL WebSphere Commerce HTML engine parsing catEntry/entitledItem catalog state. |
+| `twin` | `hcl-websphere-commerce#twin-0` | `/wcs/resources/store/{storeId}/productview/byPartNumber/{partNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `hcl-websphere-commerce#twin-1` | `/wcs/resources/store/{storeId}/productview/byId/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `hcl-websphere-commerce` | `*` | `legacy/hcl_wcs_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal HCL WebSphere Commerce HTML engine parsing catEntry/entitledItem catalog state. |
 
 ## Fixtures & Testing
 
+- [`fixtures/by-id.json`](./fixtures/by-id.json)
+- [`fixtures/by-part-number.json`](./fixtures/by-part-number.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

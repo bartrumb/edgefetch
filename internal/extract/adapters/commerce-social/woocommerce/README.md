@@ -18,9 +18,9 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | `legacy/woocommerce_catalog_page` ([FormatWCStoreAPIListTwinWithOptions](../../../../catalog/woocommerce.go#L668-L775)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog WooCommerce Store API v1 catalog engine (and lacks twin fixture). |
-| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | `legacy/woocommerce_product` ([FormatWCStoreAPIProductTwin](../../../../catalog/woocommerce.go#L778-L828)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog WooCommerce Store API v1 product engine (and lacks twin fixture). |
-| `html` | `woocommerce` | `*` | `legacy/woocommerce_html` ([extractWooCommerceProductHTMLDeclHTML](../../../declarative_html.go#L3487-L3711)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal WooCommerce storefront HTML engine with variation JSON and schema normalization. |
+| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `woocommerce` | `*` | `legacy/woocommerce_html` ([extractWooCommerceProductHTMLDeclHTML](../../../declarative_html.go#L2983-L3207)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal WooCommerce storefront HTML engine with variation JSON and schema normalization. |
 
 ## Fixtures & Testing
 

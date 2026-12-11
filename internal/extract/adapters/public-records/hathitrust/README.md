@@ -5,7 +5,7 @@ HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OC
 
 - **ID:** `hathitrust`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `catalog.hathitrust.org`, `babel.hathitrust.org`
 
@@ -19,12 +19,13 @@ HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OC
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hathitrust#twin-0` | hosts: `catalog.hathitrust.org`, prefix: `/api/volumes/` | `legacy/hathitrust_json` ([wave2cIpFormatHathiTrustJSON](../../../wave2c_ip_archives.go#L1107-L1321)) | Migrate me: `needs-primitive:date-format` — Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture. |
-| `twin` | `hathitrust#twin-1` | hosts: `catalog.hathitrust.org`, `/Record/{recordId}` | `legacy/hathitrust_json` ([wave2cIpFormatHathiTrustJSON](../../../wave2c_ip_archives.go#L1107-L1321)) | Migrate me: `needs-primitive:date-format` — Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture. |
+| `twin` | `hathitrust#twin-0` | hosts: `catalog.hathitrust.org`, prefix: `/api/volumes/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `hathitrust#twin-1` | hosts: `catalog.hathitrust.org`, `/Record/{recordId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/record-page.json`](./fixtures/record-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- hathitrust

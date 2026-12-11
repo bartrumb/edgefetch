@@ -5,7 +5,7 @@ Extracts U.S. Trade Representative Section 301 investigation actions, tariff lis
 
 - **ID:** `ustr-301`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `ustr.gov`, `www.ustr.gov`
 
@@ -20,7 +20,7 @@ Extracts U.S. Trade Representative Section 301 investigation actions, tariff lis
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | `legacy/ustr_301_html` ([wave3TradeExtractUSTR301HTML](../../../wave3_trade.go#L960-L1032)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

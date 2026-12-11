@@ -18,12 +18,13 @@ Bounded Range-streaming XML scanner for OFAC SDN.XML (<= 2 MiB) plus recent-acti
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ofac-sdn` | hosts: `sanctionslistservice.ofac.treas.gov`, equals: `/api/PublicationPreview/exports/SDN.XML, /api/PublicationPreview/exports/CONS_PRIM.XML, /api/PublicationPreview/exports/SDN_ENHANCED.XML` | `legacy/ofac_sdn_xml` ([wave3TradeFormatOFACSDNXML](../../../wave3_trade.go#L1256-L1446)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms. |
-| `html` | `ofac-sdn` | hosts: `ofac.treasury.gov` | `legacy/ofac_html` ([wave3TradeExtractScreeningPortalHTML](../../../wave3_trade.go#L72-L146)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OFAC SLS XML twin); shares wave3TradeExtractScreeningPortalHTML fallback helper. |
+| `twin` | `ofac-sdn` | hosts: `sanctionslistservice.ofac.treas.gov`, equals: `/api/PublicationPreview/exports/SDN.XML, /api/PublicationPreview/exports/CONS_PRIM.XML, /api/PublicationPreview/exports/SDN_ENHANCED.XML` | `legacy/ofac_sdn_xml` ([wave3TradeFormatOFACSDNXML](../../../wave3_trade.go#L299-L489)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms. |
+| `html` | `ofac-sdn` | hosts: `ofac.treasury.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ofac-sdn

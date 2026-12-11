@@ -5,7 +5,7 @@ Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirec
 
 - **ID:** `jwplayer`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `cdn.jwplayer.com`, `content.jwplatform.com`
 
@@ -18,14 +18,15 @@ Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirec
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `jwplayer#twin-0` | hosts: `cdn.jwplayer.com`, `/v2/{kind}/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `jwplayer#twin-1` | hosts: `cdn.jwplayer.com`, `/previews/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `jwplayer#twin-2` | hosts: `content.jwplatform.com`, `/feeds/{mediaFile}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `jwplayer` | `*` | `legacy/jwplayer_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1601-L1697)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
+| `twin` | `jwplayer#twin-0` | hosts: `cdn.jwplayer.com`, `/v2/{kind}/{mediaId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `jwplayer#twin-1` | hosts: `cdn.jwplayer.com`, `/previews/{mediaId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `jwplayer#twin-2` | hosts: `content.jwplatform.com`, `/feeds/{mediaFile}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `jwplayer` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/route-0.json`](./fixtures/route-0.json)
 - [`fixtures/route-2.json`](./fixtures/route-2.json)
 

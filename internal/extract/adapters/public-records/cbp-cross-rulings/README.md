@@ -5,7 +5,7 @@ Extracts U.S. Customs and Border Protection CROSS ruling search and ruling detai
 
 - **ID:** `cbp-cross-rulings`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `rulings.cbp.gov`
 
@@ -18,12 +18,15 @@ Extracts U.S. Customs and Border Protection CROSS ruling search and ruling detai
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov`, prefix: `/api/` | `legacy/cbp_cross_json` ([wave3TradeFormatCBPCrossJSON](../../../wave3_trade.go#L662-L773)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed string-slice tariffs[] and multi-shape ruling search vs single-ruling metadata in wave3TradeFormatCBPCrossJSON. |
-| `html` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov` | `legacy/cbp_cross_html` ([wave3TradeExtractCBPCrossHTML](../../../wave3_trade.go#L882-L915)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests CBP CROSS JSON twin); HTML fallback lacks dedicated HTML fixture. |
+| `twin` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/root-array.json`](./fixtures/root-array.json)
+- [`fixtures/search-rulings-list.json`](./fixtures/search-rulings-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cbp-cross-rulings

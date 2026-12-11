@@ -5,7 +5,7 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 
 - **ID:** `lang-registry-pack`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `pub.dev`, `cran.r-project.org`, `cocoapods.org`, `anaconda.org`, `api.anaconda.org`
 
@@ -21,10 +21,10 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 |---|---|---|---|---|
 | `twin` | `lang-registry-pack#twin-0` | hosts: `pub.dev`, prefix: `/api/packages/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `lang-registry-pack#twin-1` | hosts: `pub.dev`, `/packages/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `lang-registry-pack#twin-2` | hosts: `api.anaconda.org`, prefix: `/package/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `lang-registry-pack#twin-3` | hosts: `anaconda.org`, `/{channel}/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | `legacy/cran_html` ([wave2dDevRunCranHTML](../../../wave2d_dev.go#L1043-L1121)) | Migrate me: `needs-primitive:html-table-kv` — Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata. |
-| `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | `legacy/cocoapods_html` ([wave2dDevRunCocoaPodsHTML](../../../wave2d_dev.go#L1123-L1182)) | Migrate me: `needs-primitive:string-split-join` — Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks. |
+| `twin` | `lang-registry-pack#twin-2` | hosts: `api.anaconda.org`, prefix: `/package/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-3` | hosts: `anaconda.org`, `/{channel}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | Pure Data (DSL v2) | - |
+| `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -32,6 +32,8 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 - [`fixtures/anaconda-no-versions.json`](./fixtures/anaconda-no-versions.json)
 - [`fixtures/anaconda-page.json`](./fixtures/anaconda-page.json)
 - [`fixtures/anaconda-prerelease-only.json`](./fixtures/anaconda-prerelease-only.json)
+- [`fixtures/cocoapods-html.json`](./fixtures/cocoapods-html.json)
+- [`fixtures/cran-html.json`](./fixtures/cran-html.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/pubdev-api.json`](./fixtures/pubdev-api.json)
 

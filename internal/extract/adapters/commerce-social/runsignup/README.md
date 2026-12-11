@@ -5,7 +5,7 @@ Extracts RunSignup race listings and single race event details from public /Rest
 
 - **ID:** `runsignup`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `runsignup.com`, `www.runsignup.com`
 
@@ -19,14 +19,15 @@ Extracts RunSignup race listings and single race event details from public /Rest
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `runsignup#twin-0` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/races` | `legacy/runsignup_json` ([wave3CommFormatRunSignupJSON](../../../wave3_community.go#L899-L1057)) | Migrate me: `needs-primitive:date-format` — Renders per-race nested events[] GFM sub-tables and lacks committed route[0] race-list fixture. |
-| `twin` | `runsignup#twin-1` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/race/{raceId}` | `legacy/runsignup_json` ([wave3CommFormatRunSignupJSON](../../../wave3_community.go#L899-L1057)) | Migrate me: `needs-primitive:date-format` — Renders per-race nested events[] GFM sub-tables and lacks committed route[0] race-list fixture. |
+| `twin` | `runsignup#twin-0` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/races` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `runsignup#twin-1` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/race/{raceId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `runsignup` | hosts: `runsignup.com, www.runsignup.com`, prefix: `/Race/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html.json`](./fixtures/html.json)
+- [`fixtures/races-list.json`](./fixtures/races-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- runsignup

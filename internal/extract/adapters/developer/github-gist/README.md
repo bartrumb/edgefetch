@@ -17,7 +17,7 @@ Extracts multi-file GitHub Gist code blocks with fenced language tags and render
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `github-gist` | `*` | `legacy/gist_files` ([runGistExtractorDeclHTML](../../../declarative_html.go#L1574-L1622)) | Migrate me: `needs-primitive:html-select-all` — Iterates multi-file GitHub Gist .file-box containers with per-filename language fence inference and raw link extraction. |
+| `html` | `github-gist` | `*` | `legacy/gist_files` ([runGistExtractorDeclHTML](../../../declarative_html.go#L1559-L1607)) | Migrate me: `needs-primitive:html-select-all` — Iterates multi-file GitHub Gist .file-box containers with per-filename language fence inference and raw link extraction. |
 
 ## Fixtures & Testing
 

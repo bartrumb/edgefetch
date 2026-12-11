@@ -20,8 +20,8 @@ Extracts Reverb musical instrument listings and catalog search results via api.r
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `reverb#twin-2` | hosts: `api.reverb.com`, equals: `/api/listings` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `reverb#twin-3` | hosts: `reverb.com, www.reverb.com`, equals: `/marketplace`, query: `query` | Pure Data (`DSL v2`, `json` twin) | - |
 

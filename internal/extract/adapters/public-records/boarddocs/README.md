@@ -5,7 +5,7 @@ Extracts public school board and municipal BoardDocs meeting lists, agendas, and
 
 - **ID:** `boarddocs`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `go.boarddocs.com`
 
@@ -18,7 +18,7 @@ Extracts public school board and municipal BoardDocs meeting lists, agendas, and
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `boarddocs` | `/{state}/{org}/Board.nsf/{action}` | `legacy/boarddocs_text` ([wave3GovFormatBoardDocsText](../../../wave3_gov.go#L941-L1077)) | `needs-code:custom-markup-parser` — Parses stateful BoardDocs SEO meta/agenda fragment responses; live endpoint has no committed twin fixture. |
+| `twin` | `boarddocs` | `/{state}/{org}/Board.nsf/{action}` | Pure Data (`DSL v2`, `text` twin) | - |
 | `html` | `boarddocs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
@@ -26,6 +26,9 @@ Extracts public school board and municipal BoardDocs meeting lists, agendas, and
 - [`fixtures/agenda-many-items.json`](./fixtures/agenda-many-items.json)
 - [`fixtures/body-only.json`](./fixtures/body-only.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/twin-html.json`](./fixtures/twin-html.json)
+- [`fixtures/twin-json.json`](./fixtures/twin-json.json)
+- [`fixtures/twin-xml.json`](./fixtures/twin-xml.json)
 
 ```bash
 npm --prefix hub run adapter:test -- boarddocs

@@ -5,7 +5,7 @@ FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public data
 
 - **ID:** `fema-openfema`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.fema.gov`, `fema.gov`
 
@@ -17,11 +17,12 @@ FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public data
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fema-openfema` | hosts: `www.fema.gov, fema.gov`, prefix: `/api/open/` | `legacy/fema_openfema_json` ([wave2cScienceFormatFemaOpenFemaJSON](../../../wave2c_science.go#L1953-L2125)) | Migrate me: `needs-primitive:date-format` — Dynamically resolves metadata.entityname to index arbitrary top-level OpenFEMA dataset array keys in wave2cScienceFormatFemaOpenFemaJSON. |
+| `twin` | `fema-openfema` | hosts: `www.fema.gov, fema.gov`, prefix: `/api/open/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/generic-dataset.json`](./fixtures/generic-dataset.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fema-openfema

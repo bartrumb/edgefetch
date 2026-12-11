@@ -19,13 +19,14 @@ Extracts repair guides, steps, tools, parts, and category wikis from ifixit.com 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ifixit#twin-0` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/guides/{guideId}` | `legacy/ifixit_json` ([wave3CycFormatIFixitJSON](../../../wave3_cycling_components.go#L1089-L1309)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps. |
-| `twin` | `ifixit#twin-1` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/wikis/{ns}/{name...}` | `legacy/ifixit_json` ([wave3CycFormatIFixitJSON](../../../wave3_cycling_components.go#L1089-L1309)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps. |
-| `html` | `ifixit` | hosts: `ifixit.com, www.ifixit.com` | `legacy/ifixit_html` ([wave3CycExtractIFixitHTML](../../../wave3_cycling_components.go#L1311-L1368)) | Migrate me: `needs-primitive:html-select-all` — Extracts numbered repair step subsections and parts/tools lists from iFixit guide DOM. |
+| `twin` | `ifixit#twin-0` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/guides/{guideId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ifixit#twin-1` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/wikis/{ns}/{name...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `ifixit` | hosts: `ifixit.com, www.ifixit.com` | `legacy/ifixit_html` ([wave3CycExtractIFixitHTML](../../../wave3_cycling_components.go#L1092-L1149)) | Migrate me: `needs-primitive:html-select-all` — Extracts numbered repair step subsections and parts/tools lists from iFixit guide DOM. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/wiki-category.json`](./fixtures/wiki-category.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ifixit

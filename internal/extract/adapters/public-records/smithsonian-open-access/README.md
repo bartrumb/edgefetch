@@ -5,7 +5,7 @@ Smithsonian Open Access API v1.0 adapter (api.si.edu/openaccess) via api.data.go
 
 - **ID:** `smithsonian-open-access`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `si.edu`, `www.si.edu`, `api.si.edu`
 
@@ -19,14 +19,15 @@ Smithsonian Open Access API v1.0 adapter (api.si.edu/openaccess) via api.data.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `smithsonian-open-access#twin-0` | hosts: `api.si.edu`, prefix: `/openaccess/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `smithsonian-open-access#twin-1` | hosts: `si.edu, www.si.edu`, `/object/{objectSlug}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `smithsonian-open-access` | hosts: `si.edu, www.si.edu` | `legacy/smithsonian_open_access_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Smithsonian Open Access API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback. |
+| `twin` | `smithsonian-open-access#twin-0` | hosts: `api.si.edu`, prefix: `/openaccess/api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `smithsonian-open-access#twin-1` | hosts: `si.edu, www.si.edu`, `/object/{objectSlug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `smithsonian-open-access` | hosts: `si.edu, www.si.edu` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/content.json`](./fixtures/content.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 - [`fixtures/object-page-content.json`](./fixtures/object-page-content.json)
 - [`fixtures/object-page-default.json`](./fixtures/object-page-default.json)

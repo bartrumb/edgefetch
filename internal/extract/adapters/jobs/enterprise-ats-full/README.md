@@ -22,9 +22,9 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 |---|---|---|---|---|
 | `twin` | `enterprise-ats-full#twin-0` | host: `*.eightfold.ai`, prefix: `/careers/job/`, scan: `{jobId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `enterprise-ats-full#twin-1` | host: `*.eightfold.ai`, equals: `/api/pcsx/position_details`, query: `position_id` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `enterprise-ats-full#twin-2` | host: `*.eightfold.ai`, `/careers`, query: `domain` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `enterprise-ats-full#twin-3` | host: `*.eightfold.ai`, `/careers` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `enterprise-ats-full#twin-4` | host: `*.eightfold.ai`, equals: `/api/pcsx/search` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-2` | host: `*.eightfold.ai`, `/careers`, query: `domain` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-3` | host: `*.eightfold.ai`, `/careers` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-4` | host: `*.eightfold.ai`, equals: `/api/pcsx/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `enterprise-ats-full` | host: `*.eightfold.ai` \| hosts: `careers.phenom.com, www.phenom.com` \| host: `*.avature.net` \| hosts: `www.avature.net` \| host: `*.csod.com`, prefix: `/ux/ats/careersite/` \| hosts: `www.csod.com`, prefix: `/ux/ats/careersite/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

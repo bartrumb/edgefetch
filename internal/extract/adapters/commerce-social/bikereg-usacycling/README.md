@@ -5,7 +5,7 @@ Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps
 
 - **ID:** `bikereg-usacycling`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `bikereg.com`, `www.bikereg.com`, `usacycling.org`, `www.usacycling.org`, `usacycling.sport80.com`
 
@@ -19,12 +19,14 @@ Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com`, `/api/search` | `legacy/bikereg_json` ([wave3CommFormatBikeRegJSON](../../../wave3_community.go#L1061-L1197)) | Migrate me: `needs-primitive:currency-format` — Renders per-event nested Categories[] GFM sub-tables and distance/fee synthesis across BikeReg and USA Cycling payloads. |
-| `html` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com, usacycling.org, www.usacycling.org, usacycling.sport80.com` | `legacy/bikereg_usacycling_html` ([wave3CommExtractSportsEventJSONLD](../../../wave3_community.go#L1378-L1456)) | Migrate me: `needs-primitive:date-format` — Parses escaped Sport80 Inertia FindEventsPage/ResultsPage JSON; bikereg.com returns HTTP 403 WAF. |
+| `twin` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com`, `/api/search` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com, usacycling.org, www.usacycling.org, usacycling.sport80.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/bikereg-jsonld-html.json`](./fixtures/bikereg-jsonld-html.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bikereg-usacycling

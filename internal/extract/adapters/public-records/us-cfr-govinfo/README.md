@@ -5,7 +5,7 @@ Bypasses the empty Angular /app/details/ SPA on govinfo.gov by fetching static /
 
 - **ID:** `us-cfr-govinfo`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.govinfo.gov`, `govinfo.gov`
 
@@ -19,13 +19,14 @@ Bypasses the empty Angular /app/details/ SPA on govinfo.gov by fetching static /
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `us-cfr-govinfo#twin-0` | `/app/details/{pkgId}/{granuleId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5658-L5686)) | `needs-code:complex-graph-or-state-machine` — Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline. |
-| `twin` | `us-cfr-govinfo#twin-1` | `/app/details/{pkgId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5658-L5686)) | `needs-code:complex-graph-or-state-machine` — Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline. |
-| `twin` | `us-cfr-govinfo#twin-2` | equals: `/wssearch/getContentDetail`, query: `packageId, granuleId` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `us-cfr-govinfo#twin-0` | `/app/details/{pkgId}/{granuleId}` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `us-cfr-govinfo#twin-1` | `/app/details/{pkgId}` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `us-cfr-govinfo#twin-2` | equals: `/wssearch/getContentDetail`, query: `packageId, granuleId` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/package-html.json`](./fixtures/package-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- us-cfr-govinfo

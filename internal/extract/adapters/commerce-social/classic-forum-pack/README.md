@@ -20,7 +20,7 @@ Extracts structured posts, authors, timestamps, and quote blocks from Invision C
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `classic-forum-pack` | `*` | `legacy/classic_forum_pack_html` ([runClassicForumPackHTML](../../../wave2b_communities.go#L589-L632)) | Migrate me: `needs-primitive:html-select-all` — Multi-engine classic forum HTML parser (phpBB, vBulletin, SMF, MyBB, Invision, Flarum). |
+| `html` | `classic-forum-pack` | `*` | `legacy/classic_forum_pack_html` ([runClassicForumPackHTML](../../../wave2b_communities.go#L352-L395)) | Migrate me: `needs-primitive:html-select-all` — Multi-engine classic forum HTML parser (phpBB, vBulletin, SMF, MyBB, Invision, Flarum). |
 
 ## Fixtures & Testing
 

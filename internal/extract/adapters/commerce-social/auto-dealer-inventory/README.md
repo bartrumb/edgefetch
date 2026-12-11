@@ -5,7 +5,7 @@ Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extr
 
 - **ID:** `auto-dealer-inventory`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.johneaglehonda.com`
@@ -19,11 +19,12 @@ Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `auto-dealer-inventory` | prefix: `/used-inventory/` \| prefix: `/new-inventory/` \| prefix: `/all-inventory/` \| prefix: `/certified-inventory/` \| prefix: `/inventory/` \| prefix: `/used/` \| prefix: `/new/` \| prefix: `/vehicles/` \| prefix: `/vehicle/` \| prefix: `/vdp/` \| prefix: `/srp/` \| equals: `/searchused.aspx, /searchnew.aspx, /searchall.aspx` | `legacy/auto_dealer_html` ([wave2cHTExtractAutoDealerHTML](../../../wave2c_health_transport.go#L2043-L2342)) | Migrate me: `needs-primitive:html-select-all` — Multi-vendor dealer inventory parser (Dealer.com, DealerOn, CDK, DealerInspire) with VIN validation. |
+| `html` | `auto-dealer-inventory` | prefix: `/used-inventory/` \| prefix: `/new-inventory/` \| prefix: `/all-inventory/` \| prefix: `/certified-inventory/` \| prefix: `/inventory/` \| prefix: `/used/` \| prefix: `/new/` \| prefix: `/vehicles/` \| prefix: `/vehicle/` \| prefix: `/vdp/` \| prefix: `/srp/` \| equals: `/searchused.aspx, /searchnew.aspx, /searchall.aspx` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/dom-cards.json`](./fixtures/dom-cards.json)
 
 ```bash
 npm --prefix hub run adapter:test -- auto-dealer-inventory

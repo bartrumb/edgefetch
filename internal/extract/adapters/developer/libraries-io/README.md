@@ -5,7 +5,7 @@ Extracts cross-ecosystem package metadata, latest stable release, dependents, an
 
 - **ID:** `libraries-io`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `libraries.io`
 
@@ -17,13 +17,19 @@ Extracts cross-ecosystem package metadata, latest stable release, dependents, an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `libraries-io#twin-0` | hosts: `libraries.io`, prefix: `/api/` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L834-L1009)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
-| `twin` | `libraries-io#twin-1` | hosts: `libraries.io`, `/npm/{scope}/{pkg}` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L834-L1009)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
-| `twin` | `libraries-io#twin-2` | hosts: `libraries.io`, `/{platform}/{pkg}` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L834-L1009)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
+| `twin` | `libraries-io#twin-0` | hosts: `libraries.io`, prefix: `/api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `libraries-io#twin-1` | hosts: `libraries.io`, `/npm/{scope}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `libraries-io#twin-2` | hosts: `libraries.io`, `/{platform}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-search.json`](./fixtures/api-search.json)
+- [`fixtures/cargo-versions.json`](./fixtures/cargo-versions.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/hex-ties.json`](./fixtures/hex-ties.json)
+- [`fixtures/npm-scoped.json`](./fixtures/npm-scoped.json)
+- [`fixtures/pypi-pep440.json`](./fixtures/pypi-pep440.json)
+- [`fixtures/search-many.json`](./fixtures/search-many.json)
 
 ```bash
 npm --prefix hub run adapter:test -- libraries-io

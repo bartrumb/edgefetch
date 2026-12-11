@@ -5,7 +5,7 @@ Extracts Strava segments via authenticated API v3 (/api/v3/segments/* with STRAV
 
 - **ID:** `strava-segments`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `www.strava.com`, `strava.com`
 
@@ -18,11 +18,12 @@ Extracts Strava segments via authenticated API v3 (/api/v3/segments/* with STRAV
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `strava-segments` | hosts: `www.strava.com, strava.com`, `/api/v3/segments/{segmentId}` | `legacy/strava_segments_json` ([wave2dSportsFormatStravaJSON](../../../wave2d_sports_misc.go#L1371-L1484)) | Migrate me: `needs-primitive:date-format` — Keyed OAuth Bearer API (STRAVA_ACCESS_TOKEN) without committed live fixture. |
+| `twin` | `strava-segments` | hosts: `www.strava.com, strava.com`, `/api/v3/segments/{segmentId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `strava-segments` | hosts: `www.strava.com, strava.com`, prefix: `/segments/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-segment-detail.json`](./fixtures/api-segment-detail.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

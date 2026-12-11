@@ -5,7 +5,7 @@ Resolves scholarly DOI open-access status, licenses, best OA PDF locations, and 
 
 - **ID:** `unpaywall`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.unpaywall.org`, `unpaywall.org`, `www.unpaywall.org`
 
@@ -17,13 +17,16 @@ Resolves scholarly DOI open-access status, licenses, best OA PDF locations, and 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `unpaywall#twin-0` | hosts: `api.unpaywall.org`, equals: `/v2/search` | `legacy/unpaywall_json` ([wave3ScholarlyFormatUnpaywallJSON](../../../wave3_scholarly.go#L1049-L1282)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
-| `twin` | `unpaywall#twin-1` | hosts: `api.unpaywall.org`, `/v2/{doi...}` | `legacy/unpaywall_json` ([wave3ScholarlyFormatUnpaywallJSON](../../../wave3_scholarly.go#L1049-L1282)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
-| `html` | `unpaywall` | hosts: `unpaywall.org, www.unpaywall.org` | `legacy/unpaywall_html` ([wave3ScholarlyExtractInfoPageHTML](../../../wave3_scholarly.go#L2392-L2436)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
+| `twin` | `unpaywall#twin-0` | hosts: `api.unpaywall.org`, equals: `/v2/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `unpaywall#twin-1` | hosts: `api.unpaywall.org`, `/v2/{doi...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `unpaywall` | hosts: `unpaywall.org, www.unpaywall.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/doi-oa-locations.json`](./fixtures/doi-oa-locations.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/search-results.json`](./fixtures/search-results.json)
 
 ```bash
 npm --prefix hub run adapter:test -- unpaywall

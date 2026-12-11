@@ -5,7 +5,7 @@ U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON
 
 - **ID:** `bls`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `bls.gov`, `www.bls.gov`, `data.bls.gov`, `api.bls.gov`
 
@@ -18,14 +18,15 @@ U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L284-L396)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
-| `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L284-L396)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
+| `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/v2-catalog-multi.json`](./fixtures/v2-catalog-multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bls

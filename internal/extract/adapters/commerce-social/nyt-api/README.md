@@ -5,7 +5,7 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 
 - **ID:** `nyt-api`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.nytimes.com`, `www.nytimes.com`, `nytimes.com`
 
@@ -18,15 +18,16 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
+| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/articlesearch.json`](./fixtures/articlesearch.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/mostpopular.json`](./fixtures/mostpopular.json)
 - [`fixtures/topstories-many.json`](./fixtures/topstories-many.json)
 

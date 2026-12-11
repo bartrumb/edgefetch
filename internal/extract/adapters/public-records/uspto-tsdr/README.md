@@ -5,7 +5,7 @@ USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless
 
 - **ID:** `uspto-tsdr`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `tsdr.uspto.gov`, `tsdrapi.uspto.gov`
 
@@ -18,9 +18,9 @@ USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `uspto-tsdr#twin-0` | hosts: `tsdrapi.uspto.gov`, prefix: `/ts/cd/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `uspto-tsdr#twin-1` | hosts: `tsdr.uspto.gov`, `/statusview/{caseNum}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `uspto-tsdr` | hosts: `tsdr.uspto.gov` | `legacy/uspto_tsdr_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USPTO TSDR XML/JSON twin); HTML status fallback lacks dedicated HTML fixture. |
+| `twin` | `uspto-tsdr#twin-0` | hosts: `tsdrapi.uspto.gov`, prefix: `/ts/cd/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `uspto-tsdr#twin-1` | hosts: `tsdr.uspto.gov`, `/statusview/{caseNum}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `uspto-tsdr` | hosts: `tsdr.uspto.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -28,6 +28,7 @@ USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless
 - [`fixtures/invalid-serial.json`](./fixtures/invalid-serial.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 - [`fixtures/serial-only.json`](./fixtures/serial-only.json)
+- [`fixtures/status-html.json`](./fixtures/status-html.json)
 - [`fixtures/statusview-default.json`](./fixtures/statusview-default.json)
 - [`fixtures/statusview-invalid-serial.json`](./fixtures/statusview-invalid-serial.json)
 - [`fixtures/statusview-multi.json`](./fixtures/statusview-multi.json)

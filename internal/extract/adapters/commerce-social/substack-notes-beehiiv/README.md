@@ -5,7 +5,7 @@ Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) 
 
 - **ID:** `substack-notes-beehiiv`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.beehiiv.com`, `substack.com`, `www.substack.com`
 
@@ -18,7 +18,7 @@ Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `substack-notes-beehiiv` | hosts: `api.beehiiv.com`, prefix: `/v2/publications/` | `legacy/beehiiv_api_json` ([wave3SocialFormatBeehiivJSON](../../../wave3_social_creator.go#L2196-L2350)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Bearer API (BEEHIIV_API_KEY) without committed live fixture. |
+| `twin` | `substack-notes-beehiiv` | hosts: `api.beehiiv.com`, prefix: `/v2/publications/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `substack-notes-beehiiv` | `/{handle}` \| `/{handle}/note/{noteId}` \| equals: `/notes, /notes/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

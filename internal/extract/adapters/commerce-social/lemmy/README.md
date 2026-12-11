@@ -5,7 +5,7 @@ Upgrades Lemmy posts (/post/{id}), communities (/c/{name}), and /api/v3/* endpoi
 
 - **ID:** `lemmy`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `lemmy.world`, `lemmy.ml`, `programming.dev`, `sh.itjust.works`
@@ -21,16 +21,21 @@ Upgrades Lemmy posts (/post/{id}), communities (/c/{name}), and /api/v3/* endpoi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `lemmy#twin-0` | `/api/v3/post` | `legacy/lemmy_json` ([wave3CommFormatLemmyJSON](../../../wave3_community.go#L1460-L1642)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer. |
-| `twin` | `lemmy#twin-1` | `/api/v3/comment/list` | `legacy/lemmy_json` ([wave3CommFormatLemmyJSON](../../../wave3_community.go#L1460-L1642)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer. |
-| `twin` | `lemmy#twin-2` | `/api/v3/community` | `legacy/lemmy_json` ([wave3CommFormatLemmyJSON](../../../wave3_community.go#L1460-L1642)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer. |
-| `twin` | `lemmy#twin-3` | `/post/{postId}` | `legacy/lemmy_json` ([wave3CommFormatLemmyJSON](../../../wave3_community.go#L1460-L1642)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer. |
-| `twin` | `lemmy#twin-4` | `/c/{communityName}` | `legacy/lemmy_json` ([wave3CommFormatLemmyJSON](../../../wave3_community.go#L1460-L1642)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer. |
-| `html` | `lemmy` | `*` | `legacy/lemmy_html` ([wave3CommExtractLemmyHTML](../../../wave3_community.go#L1644-L1687)) | Migrate me: `needs-primitive:html-table-kv` — Twin-first Lemmy ActivityPub adapter; probed HTML post URLs returned HTTP 500 upstream. |
+| `twin` | `lemmy#twin-0` | `/api/v3/post` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lemmy#twin-1` | `/api/v3/comment/list` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lemmy#twin-2` | `/api/v3/community` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lemmy#twin-3` | `/post/{postId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lemmy#twin-4` | `/c/{communityName}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `lemmy` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-community.json`](./fixtures/api-community.json)
+- [`fixtures/api-post.json`](./fixtures/api-post.json)
+- [`fixtures/comments-list.json`](./fixtures/comments-list.json)
+- [`fixtures/community-view.json`](./fixtures/community-view.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- lemmy

@@ -5,7 +5,7 @@ National Library of Medicine RxNav REST JSON API adapter for RxCUI lookups, conc
 
 - **ID:** `rxnorm-rxnav`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `rxnav.nlm.nih.gov`
 
@@ -19,11 +19,14 @@ National Library of Medicine RxNav REST JSON API adapter for RxCUI lookups, conc
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rxnorm-rxnav` | prefix: `/REST/` | `legacy/rxnorm_json` ([wave2cHTFormatRxNormJSON](../../../wave2c_health_transport.go#L983-L1211)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint NLM RxNorm/RxNav concept/interaction JSON formatter with unfixtured secondary routes. |
+| `twin` | `rxnorm-rxnav` | prefix: `/REST/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/approximate-term.json`](./fixtures/approximate-term.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/drugs-group.json`](./fixtures/drugs-group.json)
+- [`fixtures/rxcui-lookup.json`](./fixtures/rxcui-lookup.json)
 
 ```bash
 npm --prefix hub run adapter:test -- rxnorm-rxnav

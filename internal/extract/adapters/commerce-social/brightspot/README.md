@@ -5,7 +5,7 @@ Extracts NewsArticle JSON-LD and Brightspot RichText article bodies across Brigh
 
 - **ID:** `brightspot`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.latimes.com`, `news.byu.edu`
@@ -18,7 +18,7 @@ Extracts NewsArticle JSON-LD and Brightspot RichText article bodies across Brigh
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `brightspot` | `*` | `legacy/brightspot_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Delegates full article body conversion to Go Readability ExtractHTMLDocumentFull engine. |
+| `html` | `brightspot` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

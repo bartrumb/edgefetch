@@ -5,7 +5,7 @@ Extracts public municipal solicitations and RFPs from BidNet Direct, Bonfire, an
 
 - **ID:** `public-bid-portals`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `*.bonfirehub.com`, `www.bidnetdirect.com`, `bidnetdirect.com`, `www.bidsync.com`, `app.periscopeholdings.com`
 
@@ -18,7 +18,7 @@ Extracts public municipal solicitations and RFPs from BidNet Direct, Bonfire, an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `public-bid-portals` | `*` | `legacy/public_bid_html` ([wave3GovExtractPublicBidHTML](../../../wave3_gov.go#L1229-L1407)) | Migrate me: `needs-primitive:html-select-all` — Strips header .loginWindow password forms before login-wall detection and scans nested balanced .mets-field solicitation pairs. |
+| `html` | `public-bid-portals` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -19,11 +19,11 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `shopify-catalog-page` | equals: `/products.json` \| `/collections/{col}/products.json` | `legacy/shopify_catalog_page` ([FormatShopifyProductsFeedTwin](../../../../catalog/shopify_html.go#L21-L227)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog Shopify pagination and variant normalization engine. |
-| `twin` | `shopify` | scan: `{handle}` | `legacy/shopify_product_js` ([EnrichShopifyProductFromJSON](../../../../catalog/shopify.go#L615-L730)) | Migrate me: `needs-primitive:parse-json-in-string` — Shared multi-platform internal/catalog Shopify .js cents-price and variant matrix normalization engine. |
-| `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | `legacy/shopify_product` ([EnrichShopifyProductFromJSON](../../../../catalog/shopify.go#L615-L730)) | Migrate me: `needs-primitive:parse-json-in-string` — Shared multi-platform internal/catalog Shopify product JSON normalization and variant matrix engine. |
-| `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | `legacy/shopify_catalog_page` ([FormatShopifyProductsFeedTwin](../../../../catalog/shopify_html.go#L21-L227)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog Shopify pagination and variant normalization engine. |
-| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L3137-L3462)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
+| `twin` | `shopify-catalog-page` | equals: `/products.json` \| `/collections/{col}/products.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `shopify` | scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L2633-L2958)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
 
 ## Fixtures & Testing
 

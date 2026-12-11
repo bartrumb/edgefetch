@@ -5,7 +5,7 @@ MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and med
 
 - **ID:** `medlineplus`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `medlineplus.gov`, `www.medlineplus.gov`, `wsearch.nlm.nih.gov`, `connect.medlineplus.gov`
 
@@ -20,13 +20,14 @@ MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and med
 |---|---|---|---|---|
 | `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | Pure Data (`DSL v2`, `text` twin) | - |
 | `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L1855-L1911)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
+| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/connect-json.json`](./fixtures/connect-json.json)
 - [`fixtures/connect-single.json`](./fixtures/connect-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/search-many-truncated.json`](./fixtures/search-many-truncated.json)
 - [`fixtures/search-no-term.json`](./fixtures/search-no-term.json)
 

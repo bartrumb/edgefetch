@@ -5,7 +5,7 @@ Extracts FINRA BrokerCheck individual broker and firm registration, employment, 
 
 - **ID:** `finra-brokercheck`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `brokercheck.finra.org`, `api.brokercheck.finra.org`
 
@@ -19,13 +19,14 @@ Extracts FINRA BrokerCheck individual broker and firm registration, employment, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `finra-brokercheck#twin-0` | hosts: `brokercheck.finra.org`, `/individual/summary/{crd}` | `legacy/finra_brokercheck_json` ([FormatWave2UpgradedJSONDoc](../../../wave2_upgraded_extractors.go#L115-L142)) | Migrate me: `needs-primitive:parse-json-in-string` — Parses double-encoded BrokerCheck JSON inside hits.hits[0]._source.content and emits typed []string currentEmployments registration records. |
-| `twin` | `finra-brokercheck#twin-1` | hosts: `brokercheck.finra.org`, `/firm/summary/{crd}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `finra-brokercheck#twin-2` | hosts: `api.brokercheck.finra.org`, prefix: `/search/` | `legacy/finra_brokercheck_json` ([FormatWave2UpgradedJSONDoc](../../../wave2_upgraded_extractors.go#L115-L142)) | Migrate me: `needs-primitive:parse-json-in-string` — Dispatches across BrokerCheck individual detail (typed []string currentEmployments), firm detail, and multi-entity search hits. |
+| `twin` | `finra-brokercheck#twin-0` | hosts: `brokercheck.finra.org`, `/individual/summary/{crd}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `finra-brokercheck#twin-1` | hosts: `brokercheck.finra.org`, `/firm/summary/{crd}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `finra-brokercheck#twin-2` | hosts: `api.brokercheck.finra.org`, prefix: `/search/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `finra-brokercheck` | hosts: `brokercheck.finra.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-search.json`](./fixtures/api-search.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/firm-summary.json`](./fixtures/firm-summary.json)
 

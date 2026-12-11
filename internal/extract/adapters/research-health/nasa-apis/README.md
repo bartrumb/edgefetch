@@ -5,7 +5,7 @@ NASA api.nasa.gov (APOD, NeoWs, EPIC with DEMO_KEY fallback or configured NASA_A
 
 - **ID:** `nasa-apis`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.nasa.gov`, `images-api.nasa.gov`
 
@@ -19,12 +19,16 @@ NASA api.nasa.gov (APOD, NeoWs, EPIC with DEMO_KEY fallback or configured NASA_A
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nasa-apis#twin-0` | prefix: `/planetary/apod` \| prefix: `/neo/` \| prefix: `/EPIC/` | `legacy/nasa_apis_json` ([wave2cScienceFormatNasaApisJSON](../../../wave2c_science.go#L1355-L1736)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes. |
-| `twin` | `nasa-apis#twin-1` | prefix: `/search` \| prefix: `/asset/` \| prefix: `/metadata/` | `legacy/nasa_apis_json` ([wave2cScienceFormatNasaApisJSON](../../../wave2c_science.go#L1355-L1736)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes. |
+| `twin` | `nasa-apis#twin-0` | prefix: `/planetary/apod` \| prefix: `/neo/` \| prefix: `/EPIC/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nasa-apis#twin-1` | prefix: `/search` \| prefix: `/asset/` \| prefix: `/metadata/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/apod-array.json`](./fixtures/apod-array.json)
+- [`fixtures/apod-single.json`](./fixtures/apod-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/epic-array.json`](./fixtures/epic-array.json)
+- [`fixtures/images-search.json`](./fixtures/images-search.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nasa-apis

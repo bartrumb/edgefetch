@@ -5,7 +5,7 @@ Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messa
 
 - **ID:** `khoros-lithium`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `community.qlik.com`
@@ -19,14 +19,16 @@ Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `khoros-lithium#twin-0` | scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L470-L575)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
-| `twin` | `khoros-lithium#twin-1` | `/api/2.0/messages/{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L470-L575)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
+| `twin` | `khoros-lithium#twin-0` | scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `khoros-lithium#twin-1` | `/api/2.0/messages/{msgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `khoros-lithium` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-message-detail.json`](./fixtures/api-message-detail.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/khoros-html.json`](./fixtures/khoros-html.json)
+- [`fixtures/messages-list.json`](./fixtures/messages-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- khoros-lithium

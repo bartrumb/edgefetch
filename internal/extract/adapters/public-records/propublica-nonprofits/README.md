@@ -18,8 +18,8 @@ Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

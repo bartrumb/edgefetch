@@ -18,13 +18,15 @@ Extracts same-origin HubSpot HubDB table rows (/_hcms/api/hubdb/v3/... and /hs/a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hubspot-cms#twin-0` | `/_hcms/api/hubdb/v3/tables/{tableId}/rows` | `legacy/hubspot_hubdb_json` ([formatHubSpotHubDBJSON](../../../wave2b_status_changelog_cms.go#L1410-L1521)) | Migrate me: `needs-primitive:kv-object-table` — Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go. |
-| `twin` | `hubspot-cms#twin-1` | `/hs/api/hubdb/v2/tables/{tableId}/rows` | `legacy/hubspot_hubdb_json` ([formatHubSpotHubDBJSON](../../../wave2b_status_changelog_cms.go#L1410-L1521)) | Migrate me: `needs-primitive:kv-object-table` — Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go. |
-| `html` | `hubspot-cms` | `*` | `legacy/hubspot_cms_html` ([runHubSpotCMSHTML](../../../wave2b_status_changelog_cms.go#L1523-L1617)) | Migrate me: `needs-primitive:date-format` — Scans 512 KiB HTML probe for late hs_cos_wrapper/hsVars markers and rejects hsVars page_id:0 soft-404 shells. |
+| `twin` | `hubspot-cms#twin-0` | `/_hcms/api/hubdb/v3/tables/{tableId}/rows` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `hubspot-cms#twin-1` | `/hs/api/hubdb/v2/tables/{tableId}/rows` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `hubspot-cms` | `*` | `legacy/hubspot_cms_html` ([runHubSpotCMSHTML](../../../wave2b_status_changelog_cms.go#L816-L910)) | Migrate me: `needs-primitive:date-format` — Scans 512 KiB HTML probe for late hs_cos_wrapper/hsVars markers and rejects hsVars page_id:0 soft-404 shells. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/hubdb-rows.json`](./fixtures/hubdb-rows.json)
+- [`fixtures/hubdb-v2-rows.json`](./fixtures/hubdb-v2-rows.json)
 
 ```bash
 npm --prefix hub run adapter:test -- hubspot-cms

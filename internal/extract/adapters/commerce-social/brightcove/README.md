@@ -5,7 +5,7 @@ Opt-in page-key adapter for Brightcove Playback API v1; defaults OFF and falls b
 
 - **ID:** `brightcove`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Domains:** `edge.api.brightcove.com`, `players.brightcove.net`
 
@@ -19,11 +19,12 @@ Opt-in page-key adapter for Brightcove Playback API v1; defaults OFF and falls b
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `brightcove` | hosts: `edge.api.brightcove.com`, `/playback/v1/accounts/{accountId}/videos/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `brightcove` | `*` | `legacy/brightcove_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1601-L1697)) | Migrate me: `needs-primitive:date-format` — Page-key Brightcove adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `brightcove` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- brightcove

@@ -5,7 +5,7 @@ Upgrades public Google My Maps /maps/d/ viewer, embed, and KML links to bounded 
 
 - **ID:** `google-my-maps-kml`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `google.com`, `www.google.com`, `maps.google.com`
 
@@ -17,7 +17,7 @@ Upgrades public Google My Maps /maps/d/ viewer, embed, and KML links to bounded 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `google-my-maps-kml` | hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/{view}`, query: `mid` \| hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/u/{userIdx}/{view}`, query: `mid` | `legacy/kml_placemarks` ([formatKMLPlacemarksGo](../../../wave2b_search_reviews_locators.go#L869-L1325)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Parses KML XML <Placemark>/<Point>/<LineString>/<Polygon> coordinate tuples and emits typed float64 lat/lng in records[]. |
+| `twin` | `google-my-maps-kml` | hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/{view}`, query: `mid` \| hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/u/{userIdx}/{view}`, query: `mid` | Pure Data (`DSL v2`, `text` twin) | - |
 
 ## Fixtures & Testing
 

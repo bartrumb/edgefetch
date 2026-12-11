@@ -19,9 +19,9 @@ Extracts product release cycles, EOL dates, LTS windows, and latest versions fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `endoflife-date#twin-0` | hosts: `endoflife.date`, prefix: `/api/v1/products/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `endoflife-date#twin-0` | hosts: `endoflife.date`, prefix: `/api/v1/products/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `endoflife-date#twin-1` | hosts: `endoflife.date`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `endoflife-date#twin-2` | hosts: `endoflife.date`, `/{product}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `endoflife-date#twin-2` | hosts: `endoflife.date`, `/{product}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `endoflife-date` | hosts: `endoflife.date` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

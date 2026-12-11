@@ -5,7 +5,7 @@ Strips ASCII RFC running page headers/footers ([Page N]) and promotes numbered s
 
 - **ID:** `ietf-rfc`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `datatracker.ietf.org`, `rfc-editor.org`, `www.rfc-editor.org`
 
@@ -18,12 +18,12 @@ Strips ASCII RFC running page headers/footers ([Page N]) and promotes numbered s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ietf-rfc` | hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc`, `/rfc/{rfcId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5658-L5686)) | `needs-code:complex-graph-or-state-machine` — Runs full-document main-content HTML extraction with ietf_rfc cleanPreset post-processing on twin .html responses. |
-| `html` | `ietf-rfc` | hosts: `datatracker.ietf.org`, prefix: `/doc/html/rfc` \| hosts: `datatracker.ietf.org`, prefix: `/doc/html/draft-` \| hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc` | Pure Data (DSL v1 `markdown_clean`) | - |
+| `twin` | `ietf-rfc` | hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc`, `/rfc/{rfcId}` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `ietf-rfc` | hosts: `datatracker.ietf.org`, prefix: `/doc/html/rfc` \| hosts: `datatracker.ietf.org`, prefix: `/doc/html/draft-` \| hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ietf-rfc

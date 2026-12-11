@@ -5,7 +5,7 @@ Extracts bioRxiv and medRxiv preprint metadata, versions, abstracts, and JATS XM
 
 - **ID:** `biorxiv-medrxiv`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.biorxiv.org`, `www.biorxiv.org`, `biorxiv.org`, `www.medrxiv.org`, `medrxiv.org`
 
@@ -20,11 +20,12 @@ Extracts bioRxiv and medRxiv preprint metadata, versions, abstracts, and JATS XM
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `biorxiv-medrxiv` | hosts: `api.biorxiv.org`, prefix: `/details/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `biorxiv-medrxiv` | hosts: `www.biorxiv.org, biorxiv.org, www.medrxiv.org, medrxiv.org` | `legacy/biorxiv_medrxiv_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2245-L2390)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/biorxiv_medrxiv_html) lacks a dedicated HTML fixture. |
+| `html` | `biorxiv-medrxiv` | hosts: `www.biorxiv.org, biorxiv.org, www.medrxiv.org, medrxiv.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- biorxiv-medrxiv

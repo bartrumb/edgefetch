@@ -5,7 +5,7 @@ Extracts Ghost Content API posts, scoped Beehiiv/Ghost/Buttondown RSS feeds, and
 
 - **ID:** `newsletter-archives`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `ghost.org`, `buttondown.com`, `rss.beehiiv.com`, `aibrews.beehiiv.com`
@@ -21,17 +21,24 @@ Extracts Ghost Content API posts, scoped Beehiiv/Ghost/Buttondown RSS feeds, and
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `newsletter-archives#twin-0` | prefix: `/ghost/api/content/posts` | `legacy/newsletter_ghost_json` ([wave2dFormatNewsletterGhostJSON](../../../wave2d_media_video.go#L768-L888)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Page-keyed Ghost Content API (?key=) without committed live fixture on route[0]. |
-| `twin` | `newsletter-archives#twin-1` | hosts: `rss.beehiiv.com` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures. |
-| `twin` | `newsletter-archives#twin-2` | hosts: `buttondown.com`, `/{pub}/rss` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures. |
-| `twin` | `newsletter-archives#twin-3` | hosts: `ghost.org`, equals: `/changelog/rss, /changelog/rss/` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures. |
-| `twin` | `newsletter-archives#twin-4` | host: `*.beehiiv.com`, equals: `/feed, /rss` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures. |
-| `twin` | `newsletter-archives#twin-5` | host: `*.ghost.io`, equals: `/rss, /rss/, /feed, /feed/` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures. |
-| `html` | `newsletter-archives` | `*` | `legacy/newsletter_archives_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Delegates Ghost/Beehiiv/Buttondown/Kit archive post bodies to Go Readability engine. |
+| `twin` | `newsletter-archives#twin-0` | prefix: `/ghost/api/content/posts` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `newsletter-archives#twin-1` | hosts: `rss.beehiiv.com` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `newsletter-archives#twin-2` | hosts: `buttondown.com`, `/{pub}/rss` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `newsletter-archives#twin-3` | hosts: `ghost.org`, equals: `/changelog/rss, /changelog/rss/` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `newsletter-archives#twin-4` | host: `*.beehiiv.com`, equals: `/feed, /rss` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `newsletter-archives#twin-5` | host: `*.ghost.io`, equals: `/rss, /rss/, /feed, /feed/` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `html` | `newsletter-archives` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/beehiiv-rss-host.json`](./fixtures/beehiiv-rss-host.json)
+- [`fixtures/beehiiv-subdomain-feed.json`](./fixtures/beehiiv-subdomain-feed.json)
+- [`fixtures/buttondown-rss.json`](./fixtures/buttondown-rss.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/ghost-api-list.json`](./fixtures/ghost-api-list.json)
+- [`fixtures/ghost-api-single.json`](./fixtures/ghost-api-single.json)
+- [`fixtures/ghost-io-rss.json`](./fixtures/ghost-io-rss.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- newsletter-archives

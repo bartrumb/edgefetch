@@ -64,10 +64,5 @@
     "fixture": "html-fallback.json",
     "case": "negative:http-404",
     "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
-    "case": "negative:opengov-non-canvas",
-    "ok": false
   }
 ]

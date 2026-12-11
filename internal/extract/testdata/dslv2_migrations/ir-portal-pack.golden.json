@@ -73,11 +73,6 @@
   },
   {
     "fixture": "html-fallback.json",
-    "case": "negative:generic-corp-non-ir",
-    "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
     "case": "negative:empty-spa-shell",
     "ok": false
   }

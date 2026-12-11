@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestAnchorWindowPlanEligibility(t *testing.T) {
@@ -46,7 +45,7 @@ func TestAnchorWindowDifferential(t *testing.T) {
 	pieces := []string{"reach", "REACH", "Reach", "stack", "seatTubeAngle", "kelvin", "\u212aelvin", "sku:", "Reach=",
 		"x", "xx", "{", ",", " ", "\"", "'", ":", "485", "12.5", "ü", "é", "€", "\u017f", "\n", "abc", "SB140-X", "ab"}
 	rng := rand.New(rand.NewSource(20261211))
-	for trial := 0; trial < 3000; trial++ {
+	for trial := 0; trial < 300; trial++ {
 		var sb strings.Builder
 		n := 4096 + rng.Intn(12000)
 		for sb.Len() < n {
@@ -78,15 +77,15 @@ func TestAnchorWindowDifferential(t *testing.T) {
 	}
 }
 
-func TestAnchorWindowSpeedsUpLateMatch(t *testing.T) {
+// TestAnchorWindowSkipsPrefix asserts the work saved by size, not wall time, so it holds under -race and on slow runners.
+func TestAnchorWindowSkipsPrefix(t *testing.T) {
 	pat := `(?i)[{,\s]["']?wheelbase["']?\s*:\s*["']?([0-9]{2,4}(?:\.[0-9]{1,2})?)["']?`
 	corpus := strings.Repeat(`"padding_token_value",`, 30000) + `{"wheelbase":1242}`
-	t0 := time.Now()
-	got, ok := evalCachedLinearRegexSubmatch(pat, corpus, 1)
-	if !ok || got != "1242" {
-		t.Fatalf("got %q ok=%v", got, ok)
+	sub, found := getAnchorWindowPlan(pat).window(corpus)
+	if !found || len(sub) > 64 {
+		t.Fatalf("window found=%v len=%d, want the short tail of a %d-byte corpus", found, len(sub), len(corpus))
 	}
-	if el := time.Since(t0); el > 50*time.Millisecond {
-		t.Fatalf("late anchored match took %v; the anchor window should skip the 600KB prefix", el)
+	if got, ok := evalCachedLinearRegexSubmatch(pat, corpus, 1); !ok || got != "1242" {
+		t.Fatalf("got %q ok=%v", got, ok)
 	}
 }

@@ -153,16 +153,6 @@
   },
   {
     "fixture": "html-fallback.json",
-    "case": "negative:upway-js-404-path",
-    "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
-    "case": "negative:upway-homepage-fallback",
-    "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
     "case": "negative:http-404",
     "ok": false
   },

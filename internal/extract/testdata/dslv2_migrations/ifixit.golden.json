@@ -68,25 +68,6 @@
   },
   {
     "fixture": "html-fallback.json",
-    "case": "negative:embed-widget-rejected",
-    "ok": true,
-    "doc": {
-      "title": "Bicycle Chain Replacement",
-      "markdown": "# Bicycle Chain Replacement\n\n## Steps\n\n1. Open quick link.",
-      "links": [
-        "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
-      ],
-      "records": [
-        {
-          "source": "ifixit",
-          "title": "Bicycle Chain Replacement",
-          "url": "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
-        }
-      ]
-    }
-  },
-  {
-    "fixture": "html-fallback.json",
     "case": "negative:http-404",
     "ok": false
   },

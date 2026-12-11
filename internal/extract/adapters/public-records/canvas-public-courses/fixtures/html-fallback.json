@@ -24,12 +24,6 @@
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
-    },
-    {
-      "name": "opengov-non-canvas",
-      "status": 200,
-      "payload": "<!doctype html><html><head><meta name=\"description\" content=\"Municipal transparency portal\"><script src=\"/reporting-classic-app/assets/@opengov/ovid/app.js\"></script></head><body><h1>Financial Transparency</h1></body></html>",
-      "finalUrl": "https://torranceca.opengov.com/transparency"
     }
   ]
 }

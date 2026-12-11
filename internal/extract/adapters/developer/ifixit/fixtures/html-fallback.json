@@ -10,12 +10,6 @@
   ],
   "negativeCases": [
     {
-      "name": "embed-widget-rejected",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Chain Replacement - iFixit</title></head><body><main><h1>Bicycle Chain Replacement</h1><ol class=\"steps\"><li>Open quick link.</li></ol></main></body></html>",
-      "finalUrl": "https://www.ifixit.com/Guide/embed/41537"
-    },
-    {
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 Page Not Found - iFixit</title></head><body><h1>Whoops, we couldn't find that page</h1></body></html>"

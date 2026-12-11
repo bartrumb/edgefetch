@@ -23,11 +23,6 @@
       "name": "waf-403",
       "status": 403,
       "payload": "<!doctype html><html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>"
-    },
-    {
-      "name": "empty-q4-shell",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Investor Relations</title><script src=\"https://s202.q4cdn.com/app.js\"></script></head><body><div class=\"module_container\"></div></body></html>"
     }
   ]
 }

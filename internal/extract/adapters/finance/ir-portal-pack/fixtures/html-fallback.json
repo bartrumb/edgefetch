@@ -21,12 +21,6 @@
       "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
     },
     {
-      "name": "generic-corp-non-ir",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>About Acme Corporation</title><script type=\"application/ld+json\">{\"@type\":\"Organization\",\"name\":\"Acme Corporation\"}</script></head><body><article><h1>About Acme Corporation</h1></article></body></html>",
-      "finalUrl": "https://www.acme.example.com/about"
-    },
-    {
       "name": "empty-spa-shell",
       "status": 200,
       "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"

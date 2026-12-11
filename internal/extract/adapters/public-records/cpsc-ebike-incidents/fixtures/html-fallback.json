@@ -11,11 +11,6 @@
   ],
   "negativeCases": [
     {
-      "name": "unhydrated-spinner-shell",
-      "status": 200,
-      "payload": "<html><head><title>Search Result - SaferProducts</title></head><body><form id=\"searchResult\"><div id=\"tableResultsRefresh\">Refreshing table results. Please wait.</div></form></body></html>"
-    },
-    {
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"

@@ -1162,6 +1162,9 @@ func asciiLowerString(s string) string {
 	return s
 }
 
+// indexFoldASCII returns the first ASCII-case-insensitive index of lowerNeedle in s, or -1. It hops between candidate
+// first bytes with strings.IndexByte (vectorised on amd64/arm64); each case variant's next position is only searched
+// again once passed, so the hops stay linear in len(s).
 func indexFoldASCII(s, lowerNeedle string) int {
 	m := len(lowerNeedle)
 	if m == 0 {
@@ -1171,33 +1174,44 @@ func indexFoldASCII(s, lowerNeedle string) int {
 	if m > n {
 		return -1
 	}
-	c0 := lowerNeedle[0]
-	u0 := c0
-	if c0 >= 'a' && c0 <= 'z' {
-		u0 = c0 - 32
-	}
-	limit := n - m
-	for i := 0; i <= limit; i++ {
-		ch := s[i]
-		if ch != c0 && ch != u0 {
-			continue
+	head := s[:n-m+1] // a match can only start here
+	next := func(c byte, from int) int {
+		if k := strings.IndexByte(head[from:], c); k >= 0 {
+			return from + k
 		}
-		match := true
-		for k := 1; k < m; k++ {
+		return len(head)
+	}
+	c0 := lowerNeedle[0]
+	lo, up := next(c0, 0), len(head)
+	isLetter := c0 >= 'a' && c0 <= 'z'
+	if isLetter {
+		up = next(c0-32, 0)
+	}
+	for {
+		i := min(lo, up)
+		if i >= len(head) {
+			return -1
+		}
+		k := 1
+		for k < m {
 			sc := s[i+k]
 			if sc >= 'A' && sc <= 'Z' {
 				sc += 32
 			}
 			if sc != lowerNeedle[k] {
-				match = false
 				break
 			}
+			k++
 		}
-		if match {
+		if k == m {
 			return i
 		}
+		if i == lo {
+			lo = next(c0, i+1)
+		} else {
+			up = next(c0-32, i+1)
+		}
 	}
-	return -1
 }
 
 func getAttrValueLinear(attrStr, attrName string) (string, bool) {
@@ -1610,15 +1624,15 @@ func findAllElementInnersLinear(htmlSrc, tagName string, pred func(string) bool,
 }
 
 func extractMetaContentLinear(rawHTML, key string) string {
-	if indexFoldASCII(rawHTML, "<meta") < 0 {
-		return ""
-	}
-	targetKey := asciiLowerString(key)
 	limit := len(rawHTML)
 	if limit > 120_000 {
 		limit = 120_000
 	}
 	src := rawHTML[:limit]
+	if indexFoldASCII(src, "<meta") < 0 {
+		return ""
+	}
+	targetKey := asciiLowerString(key)
 	pos := 0
 	var noDbl, noSgl bool
 	for pos < len(src) {
@@ -1649,15 +1663,15 @@ func extractMetaContentLinear(rawHTML, key string) string {
 }
 
 func extractAllMetaContentsLinear(rawHTML, key string) []string {
-	if indexFoldASCII(rawHTML, "<meta") < 0 {
-		return nil
-	}
-	targetKey := asciiLowerString(key)
 	limit := len(rawHTML)
 	if limit > 160_000 {
 		limit = 160_000
 	}
 	src := rawHTML[:limit]
+	if indexFoldASCII(src, "<meta") < 0 {
+		return nil
+	}
+	targetKey := asciiLowerString(key)
 	var out []string
 	seen := make(map[string]bool)
 	pos := 0
@@ -2475,6 +2489,10 @@ func hasMatchingAncestorDOM(el *domNodeDOM, steps []selectorStepDOM, prevStepIdx
 }
 
 func matchesChainAtStepDOM(el *domNodeDOM, steps []selectorStepDOM, stepIdx int, scopeRoot *domNodeDOM, memo *chainMemoDOM) bool {
+	if len(steps) == 1 {
+		// The walk visits each element once, so a single-step chain can never hit the memo: skip the map writes.
+		return matchesCompoundDOM(el, steps[0].compound) && (steps[0].combinatorFromPrev != '>' || el.parent == scopeRoot)
+	}
 	stepMap := memo.step[stepIdx]
 	if existing, ok := stepMap[el]; ok {
 		return existing

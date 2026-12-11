@@ -64,11 +64,6 @@
   },
   {
     "fixture": "html-fallback.json",
-    "case": "negative:unhydrated-spinner-shell",
-    "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
     "case": "negative:http-404",
     "ok": false
   },

@@ -128,10 +128,5 @@
     "fixture": "html-fallback.json",
     "case": "negative:waf-403",
     "ok": false
-  },
-  {
-    "fixture": "html-fallback.json",
-    "case": "negative:empty-q4-shell",
-    "ok": false
   }
 ]

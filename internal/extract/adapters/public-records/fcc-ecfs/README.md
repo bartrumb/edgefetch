@@ -5,7 +5,7 @@ Extracts FCC Electronic Comment Filing System (ECFS) filings, proceedings, filer
 
 - **ID:** `fcc-ecfs`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `publicapi.fcc.gov`, `www.fcc.gov`, `fcc.gov`
 
@@ -19,11 +19,12 @@ Extracts FCC Electronic Comment Filing System (ECFS) filings, proceedings, filer
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `fcc-ecfs` | hosts: `publicapi.fcc.gov`, prefix: `/ecfs/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fcc-ecfs` | hosts: `www.fcc.gov, fcc.gov`, prefix: `/ecfs` | `legacy/fcc_ecfs_html` ([wave3K1ExtractFCCECFSHTML](../../../wave3_regulators.go#L1255-L1315)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FCC ECFS JSON twin); HTML filing table fallback lacks dedicated HTML fixture. |
+| `html` | `fcc-ecfs` | hosts: `www.fcc.gov, fcc.gov`, prefix: `/ecfs` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash

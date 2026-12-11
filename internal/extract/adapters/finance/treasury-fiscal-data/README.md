@@ -18,8 +18,8 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

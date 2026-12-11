@@ -5,7 +5,7 @@ Universal RFC 9083 RDAP JSON extractor for domain, IP, autnum, and entity lookup
 
 - **ID:** `rdap`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `rdap.verisign.com`, `rdap.arin.net`, `rdap.apnic.net`, `rdap.db.ripe.net`, `rdap.ripe.net`, `rdap.lacnic.net`, `rdap.afrinic.net`, `data.iana.org`, `rdap.org`
@@ -22,15 +22,16 @@ Universal RFC 9083 RDAP JSON extractor for domain, IP, autnum, and entity lookup
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rdap#twin-0` | hosts: `data.iana.org`, prefix: `/rdap/` | `legacy/rdap_bootstrap_json` ([wave3SecFormatRDAPBootstrapJSON](../../../wave3_security_intel.go#L1780-L1857)) | Migrate me: `needs-primitive:date-format` — Unpacks 3D IANA RDAP bootstrap services [[[prefixes],[urls]]] tuples into typed string-slice records. |
-| `twin` | `rdap#twin-1` | prefix: `/domain/` \| prefix: `/ip/` \| prefix: `/autnum/` \| prefix: `/entity/` \| `*` \| `*` \| `*` \| `*` | `legacy/rdap_json` ([wave3SecFormatRDAPJSON](../../../wave3_security_intel.go#L1885-L2040)) | Migrate me: `needs-primitive:date-format` — Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records. |
-| `twin` | `rdap#twin-2` | `*` \| `*` \| `*` \| `*` | `legacy/rdap_json` ([wave3SecFormatRDAPJSON](../../../wave3_security_intel.go#L1885-L2040)) | Migrate me: `needs-primitive:date-format` — Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records. |
+| `twin` | `rdap#twin-0` | hosts: `data.iana.org`, prefix: `/rdap/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `rdap#twin-1` | prefix: `/domain/` \| prefix: `/ip/` \| prefix: `/autnum/` \| prefix: `/entity/` \| `*` \| `*` \| `*` \| `*` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `rdap#twin-2` | `*` \| `*` \| `*` \| `*` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/bootstrap-dns.json`](./fixtures/bootstrap-dns.json)
 - [`fixtures/bootstrap-ipv4.json`](./fixtures/bootstrap-ipv4.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/rdap-subpath.json`](./fixtures/rdap-subpath.json)
 
 ```bash
 npm --prefix hub run adapter:test -- rdap

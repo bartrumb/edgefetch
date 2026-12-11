@@ -5,7 +5,7 @@ HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coe
 
 - **ID:** `cdc-wonder-healthdata`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `healthdata.gov`, `www.healthdata.gov`, `wonder.cdc.gov`
@@ -20,14 +20,17 @@ HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coe
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cdc-wonder-healthdata#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1215-L1385)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
-| `twin` | `cdc-wonder-healthdata#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1215-L1385)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
+| `twin` | `cdc-wonder-healthdata#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `cdc-wonder-healthdata#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `cdc-wonder-healthdata` | hosts: `wonder.cdc.gov, healthdata.gov, www.healthdata.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog-v1.json`](./fixtures/catalog-v1.json)
+- [`fixtures/d-view-route.json`](./fixtures/d-view-route.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/resource-rows.json`](./fixtures/resource-rows.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cdc-wonder-healthdata

@@ -19,14 +19,16 @@ Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `used-bikes-shopify#twin-0` | equals: `/products.json` \| `/collections/{col}/products.json` | `legacy/shopify_catalog_page` ([FormatShopifyProductsFeedTwin](../../../../catalog/shopify_html.go#L21-L227)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog Shopify pagination and variant normalization engine. |
-| `twin` | `used-bikes-shopify#twin-1` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | `legacy/shopify_product` ([EnrichShopifyProductFromJSON](../../../../catalog/shopify.go#L615-L730)) | Migrate me: `needs-primitive:parse-json-in-string` — Shared multi-platform internal/catalog Shopify product JSON normalization and variant matrix engine. |
-| `twin` | `used-bikes-shopify#twin-2` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | `legacy/shopify_product_js` ([EnrichShopifyProductFromJSON](../../../../catalog/shopify.go#L615-L730)) | Migrate me: `needs-primitive:parse-json-in-string` — Shared multi-platform internal/catalog Shopify .js cents-price and variant matrix normalization engine. |
+| `twin` | `used-bikes-shopify#twin-0` | equals: `/products.json` \| `/collections/{col}/products.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `used-bikes-shopify#twin-1` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `used-bikes-shopify#twin-2` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `used-bikes-shopify` | prefix: `/products/` \| prefix: `/collections/` | `legacy/used_bikes_shopify_html` ([wave3ResaleExtractUsedBikesHTML](../../../wave3_resale.go#L932-L1068)) | `needs-code:cryptographic-or-checksum` — Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs. |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog.json`](./fixtures/catalog.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-json.json`](./fixtures/product-json.json)
 
 ```bash
 npm --prefix hub run adapter:test -- used-bikes-shopify

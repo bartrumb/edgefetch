@@ -18,8 +18,8 @@ Extracts npm bundle minified/gzip sizes and install size metrics from bundlephob
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bundlephobia-packagephobia#twin-0` | hosts: `bundlephobia.com`, equals: `/api/size`, query: `package` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `bundlephobia-packagephobia#twin-1` | hosts: `bundlephobia.com`, prefix: `/package/`, `/package/{pkg...}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `bundlephobia-packagephobia#twin-0` | hosts: `bundlephobia.com`, equals: `/api/size`, query: `package` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `bundlephobia-packagephobia#twin-1` | hosts: `bundlephobia.com`, prefix: `/package/`, `/package/{pkg...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `bundlephobia-packagephobia#twin-2` | hosts: `packagephobia.com`, equals: `/v2/api.json` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `bundlephobia-packagephobia` | hosts: `bundlephobia.com, packagephobia.com` | Pure Data (DSL v2) | - |
 

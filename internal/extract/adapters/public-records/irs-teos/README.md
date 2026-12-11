@@ -18,8 +18,8 @@ Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

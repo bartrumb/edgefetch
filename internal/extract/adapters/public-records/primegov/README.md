@@ -18,8 +18,8 @@ Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `primegov#twin-0` | prefix: `/api/v2/PublicPortal/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `primegov#twin-1` | equals: `/public/portal, /public/portal/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `primegov#twin-0` | prefix: `/api/v2/PublicPortal/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `primegov#twin-1` | equals: `/public/portal, /public/portal/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `primegov` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

@@ -18,8 +18,8 @@ Opt-in page-key adapter for Yext Live/Search API dealer locators; defaults OFF a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `yext-locator#twin-0` | hosts: `liveapi.yext.com, cdn.yextapis.com`, `/v2/accounts/{accountId}/entities` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `yext-locator#twin-1` | hosts: `liveapi.yext.com, cdn.yextapis.com`, `/v2/accounts/{accountId}/answers/query` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `yext-locator#twin-0` | hosts: `liveapi.yext.com, cdn.yextapis.com`, `/v2/accounts/{accountId}/entities` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `yext-locator#twin-1` | hosts: `liveapi.yext.com, cdn.yextapis.com`, `/v2/accounts/{accountId}/answers/query` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `yext-locator` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

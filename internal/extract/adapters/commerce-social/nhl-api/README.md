@@ -5,7 +5,7 @@ Extracts public NHL standings, schedule, club stats, and gamecenter landing JSON
 
 - **ID:** `nhl-api`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api-web.nhle.com`, `nhl.com`, `www.nhl.com`
 
@@ -20,12 +20,16 @@ Extracts public NHL standings, schedule, club stats, and gamecenter landing JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nhl-api` | prefix: `/v1/standings` \| prefix: `/v1/schedule` \| prefix: `/v1/club-stats/` \| prefix: `/v1/gamecenter/` \| prefix: `/v1/player/` \| prefix: `/v1/roster/` | `legacy/nhl_api_json` ([wave2dSportsFormatNHLJSON](../../../wave2d_sports_misc.go#L1014-L1357)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint NHL API dispatcher flattening nested gameWeek[].games[] and localized {default} objects across schedule/standings/boxscore. |
-| `html` | `nhl-api` | hosts: `nhl.com, www.nhl.com` | `legacy/nhl_api_html` ([wave2dSportsExtractGenericNewsSportsHTML](../../../wave2d_sports_misc.go#L2120-L2200)) | Migrate me: `needs-primitive:date-format` — Twin-first NHL adapter delegating HTML article fallback to Go Readability engine without HTML fixture. |
+| `twin` | `nhl-api` | prefix: `/v1/standings` \| prefix: `/v1/schedule` \| prefix: `/v1/club-stats/` \| prefix: `/v1/gamecenter/` \| prefix: `/v1/player/` \| prefix: `/v1/roster/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `nhl-api` | hosts: `nhl.com, www.nhl.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/club-stats.json`](./fixtures/club-stats.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/gamecenter-landing.json`](./fixtures/gamecenter-landing.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/schedule-week.json`](./fixtures/schedule-week.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nhl-api

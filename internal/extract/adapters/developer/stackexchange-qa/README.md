@@ -18,7 +18,7 @@ Upgrades Stack Overflow / Stack Exchange URLs to keyless API v2.3 native Markdow
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `stackexchange-qa` | `/{qPrefix}/{qid}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `html` | `stackexchange-qa` | `/questions/{qid}` | `legacy/stackexchange_html` ([runStackExchangeExtractorDeclHTML](../../../declarative_html.go#L1624-L1799)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Stack Exchange question + accepted/top-voted answers with vote scores, comment threads, and code-block preservation. |
+| `html` | `stackexchange-qa` | `/questions/{qid}` | `legacy/stackexchange_html` ([runStackExchangeExtractorDeclHTML](../../../declarative_html.go#L1609-L1784)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Stack Exchange question + accepted/top-voted answers with vote scores, comment threads, and code-block preservation. |
 
 ## Fixtures & Testing
 

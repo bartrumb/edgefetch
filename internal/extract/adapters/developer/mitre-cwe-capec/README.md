@@ -5,7 +5,7 @@ Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML
 
 - **ID:** `mitre-cwe-capec`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `cwe-api.mitre.org`, `cwe.mitre.org`, `capec.mitre.org`
 
@@ -19,15 +19,16 @@ Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `mitre-cwe-capec#twin-0` | hosts: `cwe-api.mitre.org`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `mitre-cwe-capec#twin-1` | hosts: `cwe.mitre.org`, `/data/definitions/{cweId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `mitre-cwe-capec` | hosts: `cwe.mitre.org, capec.mitre.org` | `legacy/mitre_cwe_capec_html` ([wave3SecExtractMitreCWECAPECHTML](../../../wave3_security_intel.go#L1104-L1151)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images. |
+| `twin` | `mitre-cwe-capec#twin-0` | hosts: `cwe-api.mitre.org`, prefix: `/api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `mitre-cwe-capec#twin-1` | hosts: `cwe.mitre.org`, `/data/definitions/{cweId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `mitre-cwe-capec` | hosts: `cwe.mitre.org, capec.mitre.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/category-unnamed.json`](./fixtures/category-unnamed.json)
 - [`fixtures/cwe-list-root-array.json`](./fixtures/cwe-list-root-array.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/view-definition-page.json`](./fixtures/view-definition-page.json)
 - [`fixtures/weakness-mitigations.json`](./fixtures/weakness-mitigations.json)
 

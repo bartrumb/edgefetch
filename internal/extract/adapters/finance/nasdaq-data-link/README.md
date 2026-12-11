@@ -5,7 +5,7 @@ Extracts Nasdaq Data Link (v3) time-series datasets and datatables JSON feeds vi
 
 - **ID:** `nasdaq-data-link`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `data.nasdaq.com`
 
@@ -18,10 +18,11 @@ Extracts Nasdaq Data Link (v3) time-series datasets and datatables JSON feeds vi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nasdaq-data-link` | prefix: `/api/v3/datasets/` \| prefix: `/api/v3/datatables/` | `legacy/nasdaq_data_link_json` ([wave3FinFormatNasdaqDataLinkJSON](../../../wave3_finance.go#L881-L1097)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips runtime column_names[] / datatable.columns[] schemas with positional row arrays into dynamically keyed records and GFM tables. |
+| `twin` | `nasdaq-data-link` | prefix: `/api/v3/datasets/` \| prefix: `/api/v3/datatables/` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/datatable.json`](./fixtures/datatable.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

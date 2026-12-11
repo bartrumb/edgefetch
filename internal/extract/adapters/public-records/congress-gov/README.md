@@ -5,7 +5,7 @@ Official api.congress.gov v3 API adapter for federal bills, amendments, nominati
 
 - **ID:** `congress-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `congress.gov`, `www.congress.gov`, `api.congress.gov`
 
@@ -27,7 +27,7 @@ Official api.congress.gov v3 API adapter for federal bills, amendments, nominati
 | `twin` | `congress-gov#twin-6` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-concurrent-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `congress-gov#twin-7` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `congress-gov#twin-8` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `congress-gov` | hosts: `congress.gov, www.congress.gov` | `legacy/congress_gov_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L1904-L1976)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Congress.gov API twin); HTML fallback lacks dedicated HTML fixture. |
+| `html` | `congress-gov` | hosts: `congress.gov, www.congress.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -41,6 +41,7 @@ Official api.congress.gov v3 API adapter for federal bills, amendments, nominati
 - [`fixtures/committee-code-title.json`](./fixtures/committee-code-title.json)
 - [`fixtures/committee.json`](./fixtures/committee.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/member-bioguide-only.json`](./fixtures/member-bioguide-only.json)
 - [`fixtures/member.json`](./fixtures/member.json)
 - [`fixtures/nomination-number-title.json`](./fixtures/nomination-number-title.json)

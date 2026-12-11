@@ -5,7 +5,7 @@ Public eCFR Versioner and Search API adapter enforcing strict robots.txt politen
 
 - **ID:** `ecfr`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `ecfr.gov`, `www.ecfr.gov`
 
@@ -19,12 +19,18 @@ Public eCFR Versioner and Search API adapter enforcing strict robots.txt politen
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ecfr#twin-0` | equals: `/api/versioner/v1/titles.json, /api/search/v1/results, /api/admin/v1/agencies.json` \| prefix: `/api/versioner/v1/structure/` \| prefix: `/api/versioner/v1/ancestry/` \| prefix: `/api/versioner/v1/versions/` | `legacy/ecfr_api_json` ([wave2cLawFormatECFRJSON](../../../wave2c_law.go#L293-L317)) | `needs-code:complex-graph-or-state-machine` — Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON. |
-| `twin` | `ecfr#twin-1` | `/current/{title}` | `legacy/ecfr_api_json` ([wave2cLawFormatECFRJSON](../../../wave2c_law.go#L293-L317)) | `needs-code:complex-graph-or-state-machine` — Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON. |
+| `twin` | `ecfr#twin-0` | equals: `/api/versioner/v1/titles.json, /api/search/v1/results, /api/admin/v1/agencies.json` \| prefix: `/api/versioner/v1/structure/` \| prefix: `/api/versioner/v1/ancestry/` \| prefix: `/api/versioner/v1/versions/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ecfr#twin-1` | `/current/{title}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/agencies.json`](./fixtures/agencies.json)
+- [`fixtures/current-title.json`](./fixtures/current-title.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/search.json`](./fixtures/search.json)
+- [`fixtures/structure.json`](./fixtures/structure.json)
+- [`fixtures/titles.json`](./fixtures/titles.json)
+- [`fixtures/versions.json`](./fixtures/versions.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ecfr

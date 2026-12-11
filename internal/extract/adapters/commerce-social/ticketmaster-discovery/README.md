@@ -5,7 +5,7 @@ Extracts Ticketmaster events, venues, and attractions via the official Ticketmas
 
 - **ID:** `ticketmaster-discovery`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `ticketmaster.com`, `www.ticketmaster.com`, `app.ticketmaster.com`
 
@@ -18,13 +18,17 @@ Extracts Ticketmaster events, venues, and attractions via the official Ticketmas
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ticketmaster-discovery#twin-0` | hosts: `app.ticketmaster.com`, prefix: `/discovery/v2/` | `legacy/ticketmaster_json` ([wave2dLocalFormatTicketmasterJSON](../../../wave2d_local.go#L1490-L1598)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Discovery API (TICKETMASTER_API_KEY) missing live fixture on route[1]. |
-| `twin` | `ticketmaster-discovery#twin-1` | hosts: `ticketmaster.com, www.ticketmaster.com`, scan: `{eventId}` | `legacy/ticketmaster_json` ([wave2dLocalFormatTicketmasterJSON](../../../wave2d_local.go#L1490-L1598)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Discovery API (TICKETMASTER_API_KEY) missing live fixture on route[1]. |
-| `html` | `ticketmaster-discovery` | hosts: `ticketmaster.com, www.ticketmaster.com` | `legacy/ticketmaster_html` ([wave2dLocalRunEventHTML](../../../wave2d_local.go#L2357-L2368)) | Migrate me: `needs-primitive:hydration-balanced-json` — Key-gated Ticketmaster Discovery adapter lacking a recorded HTML fixture for HTML migration. |
+| `twin` | `ticketmaster-discovery#twin-0` | hosts: `app.ticketmaster.com`, prefix: `/discovery/v2/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ticketmaster-discovery#twin-1` | hosts: `ticketmaster.com, www.ticketmaster.com`, scan: `{eventId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `ticketmaster-discovery` | hosts: `ticketmaster.com, www.ticketmaster.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/attractions-list.json`](./fixtures/attractions-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/event-single.json`](./fixtures/event-single.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/venues-list.json`](./fixtures/venues-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ticketmaster-discovery

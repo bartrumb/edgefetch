@@ -5,7 +5,7 @@ U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json 
 
 - **ID:** `census`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `data.census.gov`, `api.census.gov`, `census.gov`, `www.census.gov`
 
@@ -19,16 +19,18 @@ U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `census#twin-0` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L400-L637)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON. |
-| `twin` | `census#twin-1` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L400-L637)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON. |
-| `twin` | `census#twin-2` | hosts: `api.census.gov`, equals: `/data.json` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L400-L637)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON. |
+| `twin` | `census#twin-0` | hosts: `api.census.gov`, prefix: `/data/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `census#twin-1` | hosts: `api.census.gov`, prefix: `/data/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `census#twin-2` | hosts: `api.census.gov`, equals: `/data.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `census` | hosts: `data.census.gov, census.gov, www.census.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog.json`](./fixtures/catalog.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-jsonld.json`](./fixtures/html-jsonld.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/variables.json`](./fixtures/variables.json)
 
 ```bash
 npm --prefix hub run adapter:test -- census

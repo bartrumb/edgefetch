@@ -217,14 +217,28 @@
               "dslV2"
             ],
             "not": {
-              "required": [
-                "routes"
-              ],
-              "properties": {
-                "routes": {
-                  "minItems": 1
+              "anyOf": [
+                {
+                  "required": [
+                    "routes"
+                  ],
+                  "properties": {
+                    "routes": {
+                      "minItems": 1
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "htmlRoutes"
+                  ],
+                  "properties": {
+                    "htmlRoutes": {
+                      "minItems": 1
+                    }
+                  }
                 }
-              }
+              ]
             }
           },
           {
@@ -323,14 +337,30 @@
     {
       "if": {
         "required": [
-          "dslV2",
-          "routes"
+          "dslV2"
         ],
-        "properties": {
-          "routes": {
-            "minItems": 1
+        "anyOf": [
+          {
+            "required": [
+              "routes"
+            ],
+            "properties": {
+              "routes": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "htmlRoutes"
+            ],
+            "properties": {
+              "htmlRoutes": {
+                "minItems": 1
+              }
+            }
           }
-        },
+        ],
         "not": {
           "anyOf": [
             {
@@ -353,7 +383,81 @@
         "properties": {
           "dsl": {
             "const": 2
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "routes"
+            ],
+            "properties": {
+              "routes": {
+                "contains": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "extract"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "dslV2"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "uses"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
           },
+          {
+            "required": [
+              "htmlRoutes"
+            ],
+            "properties": {
+              "htmlRoutes": {
+                "contains": {
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "const": "dsl_v2"
+                    }
+                  },
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "dslV2"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "uses"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "routes"
+        ],
+        "properties": {
           "routes": {
             "contains": {
               "not": {
@@ -378,23 +482,31 @@
             }
           }
         }
+      },
+      "then": {
+        "required": [
+          "dslV2"
+        ]
       }
     },
     {
       "if": {
         "required": [
-          "routes"
+          "htmlRoutes"
         ],
         "properties": {
-          "routes": {
+          "htmlRoutes": {
             "contains": {
+              "required": [
+                "mode"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "dsl_v2"
+                }
+              },
               "not": {
                 "anyOf": [
-                  {
-                    "required": [
-                      "extract"
-                    ]
-                  },
                   {
                     "required": [
                       "dslV2"
@@ -4680,16 +4792,13 @@
             "if": {
               "properties": {
                 "mode": {
-                  "const": "dsl_v2"
+                  "not": {
+                    "const": "dsl_v2"
+                  }
                 }
               }
             },
             "then": {
-              "required": [
-                "dslV2"
-              ]
-            },
-            "else": {
               "not": {
                 "required": [
                   "dslV2"
@@ -5236,6 +5345,46 @@
                   }
                 }
               },
+              "join": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fromCollection",
+                  "keyField",
+                  "foreignField",
+                  "intoField"
+                ],
+                "properties": {
+                  "foreignField": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "fromCollection": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "ignoreCase": {
+                    "type": "boolean"
+                  },
+                  "intoField": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                  },
+                  "keyField": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "keyPattern": {
+                    "type": "string",
+                    "maxLength": 512
+                  }
+                }
+              },
+              "keepLast": {
+                "type": "boolean"
+              },
               "limit": {
                 "type": "integer",
                 "minimum": 0,
@@ -5243,11 +5392,150 @@
               },
               "objectEntries": {},
               "parallelArrays": {},
+              "pinFirst": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fromCollection": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "keyField": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "when": {
+                    "$ref": "#/$defs/DslV2Condition"
+                  }
+                }
+              },
+              "reverse": {
+                "type": "boolean"
+              },
               "scalarRows": {
                 "type": "boolean"
               },
               "sort": {
                 "$ref": "#/$defs/DslV2Sort"
+              },
+              "splitSep": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "stopWhere": {
+                "$ref": "#/$defs/DslV2Condition"
+              },
+              "treeWalk": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "childrenKey": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "includeRoot": {
+                    "type": "boolean"
+                  },
+                  "maxDepth": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                  },
+                  "maxNodes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "orderKey": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "requireKey": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "rootPaths": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "skipKeyPrefixes": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "skipKeys": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "walkArrays": {
+                    "type": "boolean"
+                  },
+                  "walkObjectFields": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "tupleRows": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "columnsPath": {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  "defaultFirstHeader": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "defaultHeaderFallback": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "emptyHeaderFallback": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "headerFromFirstRow": {
+                    "type": "boolean"
+                  },
+                  "headerMaxChars": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "intoField": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                  },
+                  "maxCols": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  },
+                  "minLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  },
+                  "tupleField": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                }
               },
               "unnest": {
                 "type": "array",
@@ -5262,6 +5550,12 @@
                     "childPath": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "includeParent": {
+                      "type": "boolean"
+                    },
+                    "keepParent": {
+                      "type": "boolean"
                     },
                     "keyField": {
                       "type": "string"
@@ -5375,8 +5669,42 @@
                 "defaultTotal": {},
                 "idField": {},
                 "nextCursorPath": {},
+                "nextCursorVar": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
                 "omitFalseTruncated": {},
                 "omitTruncated": {},
+                "onlyWhenTruncated": {
+                  "type": "boolean"
+                },
+                "pageInfo": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2000
+                    },
+                    "limitVar": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                    },
+                    "nextUrlVar": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                    },
+                    "onlyWhenTruncated": {
+                      "type": "boolean"
+                    },
+                    "pageVar": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                    }
+                  }
+                },
                 "pageSize": {
                   "type": "integer",
                   "minimum": 1,
@@ -5450,7 +5778,19 @@
                   "limitAfterRequire": {
                     "type": "boolean"
                   },
+                  "limitVar": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                  },
                   "listArrayPath": {},
+                  "listStyle": {
+                    "type": "string",
+                    "enum": [
+                      "bullet",
+                      "ordered",
+                      "none"
+                    ]
+                  },
                   "maxIndent": {},
                   "minItems": {},
                   "objectEntries": {},
@@ -5465,6 +5805,9 @@
                     }
                   },
                   "requireItemVar": {},
+                  "reverse": {
+                    "type": "boolean"
+                  },
                   "rowNumberVar": {
                     "type": "string",
                     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
@@ -5482,7 +5825,8 @@
                   "tableSeparator": {
                     "type": "string",
                     "enum": [
-                      "compact"
+                      "compact",
+                      "compactTrailingSpace"
                     ]
                   },
                   "textVar": {},
@@ -5507,14 +5851,29 @@
           "properties": {
             "extraNotFoundSubstrings": {},
             "fallbackUnlessVars": {},
+            "gateChallengePlatform": {
+              "type": "boolean"
+            },
             "genericTitles": {},
-            "never": {},
+            "never": {
+              "type": "boolean"
+            },
             "pathExemptions": {},
             "rejectAnyProbe": {},
             "rejectIfAnyFieldTruthy": {},
             "rejectIfFieldTruthy": {},
-            "rejectJsonError": {},
-            "rejectNegativeShell": {},
+            "rejectJsonError": {
+              "type": "boolean"
+            },
+            "rejectNegativeShell": {
+              "type": "boolean"
+            },
+            "rejectStrictJsonError": {
+              "type": "boolean"
+            },
+            "rejectWafProbe": {
+              "type": "boolean"
+            },
             "rejectWhen": {
               "type": "array",
               "items": {
@@ -5549,6 +5908,9 @@
                   "type": "string",
                   "maxLength": 1
                 },
+                "disableQuotes": {
+                  "type": "boolean"
+                },
                 "dropPartialLastLine": {
                   "type": "boolean"
                 },
@@ -5563,6 +5925,8 @@
                     "lower"
                   ]
                 },
+                "headerFallbackKeys": {},
+                "headerFirstCell": {},
                 "intoField": {},
                 "maxBytes": {
                   "type": "integer",
@@ -5579,6 +5943,21 @@
                   "minimum": 0,
                   "maximum": 64
                 },
+                "minNonEmptyCells": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 64
+                },
+                "nullValues": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
+                  }
+                },
+                "preambleField": {},
                 "requireAnyHeaders": {
                   "type": "array",
                   "maxItems": 16,
@@ -5600,6 +5979,9 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 16
+                },
+                "skipShortRows": {
+                  "type": "boolean"
                 },
                 "strictQuotes": {
                   "type": "boolean"
@@ -5685,6 +6067,111 @@
                 },
                 "intoField": {},
                 "parallelArrays": {},
+                "parseJsonFields": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "intoField"
+                    ],
+                    "properties": {
+                      "intoField": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    }
+                  }
+                },
+                "resolveRefs": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "targetFields",
+                      "refKeyFields"
+                    ],
+                    "properties": {
+                      "ignoreCase": {
+                        "type": "boolean"
+                      },
+                      "intoField": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "poolArrayKeyField": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "poolField": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "poolKeyFields": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "poolPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "poolWhere": {
+                        "$ref": "#/$defs/DslV2Condition"
+                      },
+                      "refKeyFields": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "scopePaths": {
+                        "type": "array",
+                        "maxItems": 6,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "targetFields": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 6,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "targetIntoField": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      }
+                    }
+                  }
+                },
                 "rootPath": {},
                 "scriptId": {},
                 "unwrapFirstArrayElement": {},
@@ -5915,6 +6402,28 @@
                           "tags"
                         ],
                         "properties": {
+                          "ancestorFields": {
+                            "type": "object",
+                            "maxProperties": 4,
+                            "additionalProperties": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "tag",
+                                "field"
+                              ],
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "tag": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            }
+                          },
                           "maxItems": {
                             "type": "integer",
                             "minimum": 0,
@@ -5990,9 +6499,6 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "field"
-        ],
         "properties": {
           "dir": {
             "type": "string",
@@ -6005,6 +6511,35 @@
             "type": "string",
             "minLength": 1
           },
+          "order": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "plainMaxChars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -6012,8 +6547,12 @@
               "num",
               "date",
               "bool",
-              "version"
+              "version",
+              "semverCore"
             ]
+          },
+          "when": {
+            "$ref": "#/$defs/DslV2Condition"
           }
         }
       }
@@ -6138,6 +6677,10 @@
           "minimum": 0,
           "maximum": 1000
         },
+        "labelField": {
+          "type": "string",
+          "maxLength": 64
+        },
         "labelsPath": {
           "type": "string",
           "maxLength": 256
@@ -6165,14 +6708,23 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "col0Key": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
             "keepEmpty": {
+              "type": "boolean"
+            },
+            "keepEmptyValues": {
               "type": "boolean"
             },
             "keys": {
               "type": "string",
               "enum": [
                 "columns",
-                "row"
+                "row",
+                "headers",
+                "headersSnake"
               ]
             },
             "maxChars": {
@@ -6216,12 +6768,35 @@
                 "number",
                 "bool",
                 "array",
-                "objects"
+                "objects",
+                "object",
+                "map"
               ]
             },
             "path": {
               "type": "string",
               "maxLength": 256
+            },
+            "paths": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "template": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "steps": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "$ref": "#/$defs/DslV2Var/properties/steps/items"
+              }
             },
             "sep": {
               "type": "string",
@@ -6230,7 +6805,67 @@
             "keepEmpty": {
               "type": "boolean"
             },
+            "defaultEmpty": {
+              "type": "boolean"
+            },
             "omitEmpty": {
+              "type": "boolean"
+            },
+            "preserveNewlines": {
+              "type": "boolean"
+            },
+            "unlessField": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "firstOnly": {
+              "type": "boolean"
+            },
+            "unwrapField": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "whenVar": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "itemVars": {
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/DslV2Var"
+              }
+            },
+            "keyField": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "valuePaths": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "maxLength": 256
+              }
+            },
+            "excludeKeys": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "mergePaths": {
+              "type": "boolean"
+            },
+            "inline": {
               "type": "boolean"
             },
             "fields": {
@@ -6319,6 +6954,16 @@
           "type": "boolean"
         },
         "field": {},
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
         "fieldTypes": {
           "type": "array",
           "maxItems": 5,
@@ -6425,6 +7070,9 @@
         "each": {
           "$ref": "#/$defs/DslV2Var"
         },
+        "eachEntries": {
+          "type": "boolean"
+        },
         "eachVars": {},
         "embeddedPaths": {},
         "equalsVar": {},
@@ -6450,7 +7098,30 @@
         "nestedSubValues": {},
         "paths": {},
         "pathTypes": {},
-        "preferWhere": {},
+        "preferWhere": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "equals": {
+              "type": "string"
+            },
+            "fallbackEquals": {
+              "type": "string"
+            },
+            "fallbackFirst": {
+              "type": "boolean"
+            },
+            "fallbackLast": {
+              "type": "boolean"
+            },
+            "path": {
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/DslV2Condition"
+            }
+          }
+        },
         "queryParams": {},
         "regexExtract": {},
         "regexSplit": {
@@ -6506,6 +7177,7 @@
               },
               "bytes": {},
               "case": {},
+              "childrenKey": {},
               "currency": {},
               "date": {
                 "type": "object",
@@ -6523,12 +7195,14 @@
                         "epoch",
                         "epochSeconds",
                         "epochMillis",
+                        "aspNetDate",
                         "rfc3339",
                         "rfc1123",
                         "rfc822",
                         "isoDate",
                         "isoDateTimeLocal",
                         "mdy",
+                        "mdyTime",
                         "yyyymmdd",
                         "humanDate",
                         "dayMonthYear"
@@ -6583,8 +7257,16 @@
                 "minimum": 0,
                 "maximum": 9
               },
+              "ifAbsent": {
+                "type": "boolean"
+              },
               "ignoreCase": {},
               "index": {},
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
               "limit": {},
               "map": {},
               "maxBytes": {},
@@ -6605,12 +7287,20 @@
                   "findAll",
                   "query",
                   "path",
+                  "component",
+                  "get",
+                  "set",
+                  "delete",
                   "strict",
-                  "truncate"
+                  "truncate",
+                  "editorjs",
+                  "escapeMarkdown"
                 ],
-                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path. toInt: strict|truncate."
+                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown."
               },
-              "noImages": {},
+              "noImages": {
+                "type": "boolean"
+              },
               "normalize": {
                 "type": "string",
                 "enum": [
@@ -6625,6 +7315,7 @@
                   "boolMap",
                   "case",
                   "checkDigit",
+                  "cleanCompositeTitle",
                   "coalesce",
                   "count",
                   "demoteH1",
@@ -6639,10 +7330,13 @@
                   "joinNonEmpty",
                   "lookup",
                   "math",
+                  "max",
+                  "min",
                   "parseJson",
                   "path",
                   "plainField",
                   "regex",
+                  "rejectNegativeTitle",
                   "replaceLiteral",
                   "resolveUrl",
                   "sanitizeUntrusted",
@@ -6653,12 +7347,15 @@
                   "stripTags",
                   "sum",
                   "toInt",
+                  "treeText",
                   "trim",
                   "trimPrefix",
                   "trimSuffix",
                   "truncate",
                   "urlDecode",
                   "urlEncode",
+                  "urlQuery",
+                  "urlSlugTitle",
                   "when"
                 ]
               },
@@ -6670,6 +7367,9 @@
                 "description": "regex: RE2 pattern (no lookaround or backreferences)."
               },
               "prefix": {},
+              "publicHttpsImagesOnly": {
+                "type": "boolean"
+              },
               "scheme": {
                 "type": "string",
                 "enum": [
@@ -6683,9 +7383,21 @@
               },
               "sep": {},
               "suffix": {},
+              "textKey": {},
               "then": {},
               "to": {},
               "trueValue": {},
+              "type": {
+                "type": "string",
+                "enum": [
+                  "str",
+                  "num",
+                  "date",
+                  "version",
+                  "semverCore"
+                ],
+                "description": "max/min: element order (str|num|date|version|semverCore; default str)."
+              },
               "unit": {},
               "values": {},
               "when": {

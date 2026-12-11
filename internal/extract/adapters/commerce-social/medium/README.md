@@ -5,7 +5,7 @@ Extracts Medium ?format=json responses with linear anti-XSSI prefix stripping, M
 
 - **ID:** `medium`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `medium.com`
@@ -20,15 +20,19 @@ Extracts Medium ?format=json responses with linear anti-XSSI prefix stripping, M
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medium#twin-0` | hosts: `medium.com`, query: `format` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L208)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
-| `twin` | `medium#twin-1` | hosts: `medium.com`, `/p/{postId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L208)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
-| `twin` | `medium#twin-2` | hosts: `medium.com`, `/{userHandle}/{slugId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L208)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
-| `twin` | `medium#twin-3` | hosts: `medium.com`, prefix: `/feed/` | `legacy/medium_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks committed route[3] fixture. |
-| `html` | `medium` | `*` | `legacy/medium_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Parses Apollo state paragraph markups and falls back to Go Readability article extraction. |
+| `twin` | `medium#twin-0` | hosts: `medium.com`, query: `format` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `medium#twin-1` | hosts: `medium.com`, `/p/{postId}` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `medium#twin-2` | hosts: `medium.com`, `/{userHandle}/{slugId}` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `medium#twin-3` | hosts: `medium.com`, prefix: `/feed/` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `medium` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/article-slug-xssi.json`](./fixtures/article-slug-xssi.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/feed-rss.json`](./fixtures/feed-rss.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/post-shortlink-xssi.json`](./fixtures/post-shortlink-xssi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- medium

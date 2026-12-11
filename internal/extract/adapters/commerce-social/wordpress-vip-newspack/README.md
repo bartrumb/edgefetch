@@ -5,7 +5,7 @@ Extracts WP REST v2 posts/pages JSON twins and Newspack/WP-VIP article HTML with
 
 - **ID:** `wordpress-vip-newspack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `calmatters.org`, `missionlocal.org`, `www.berkeleyside.org`
@@ -20,13 +20,14 @@ Extracts WP REST v2 posts/pages JSON twins and Newspack/WP-VIP article HTML with
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `wordpress-vip-newspack#twin-0` | `/wp-json/wp/v2/posts` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `wordpress-vip-newspack#twin-1` | `/wp-json/wp/v2/posts/{postId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `wordpress-vip-newspack#twin-2` | `/wp-json/wp/v2/pages/{pageId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `wordpress-vip-newspack` | `*` | `legacy/wp_vip_newspack_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Delegates WordPress VIP/Newspack article body extraction to Go Readability engine. |
+| `twin` | `wordpress-vip-newspack#twin-1` | `/wp-json/wp/v2/posts/{postId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `wordpress-vip-newspack#twin-2` | `/wp-json/wp/v2/pages/{pageId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `wordpress-vip-newspack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/route-0.json`](./fixtures/route-0.json)
 - [`fixtures/route-2.json`](./fixtures/route-2.json)
 

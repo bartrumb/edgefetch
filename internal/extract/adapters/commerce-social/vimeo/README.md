@@ -5,7 +5,7 @@ Extracts Vimeo video and player embed metadata via Vimeo oEmbed JSON and VideoOb
 
 - **ID:** `vimeo`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `vimeo.com`, `www.vimeo.com`, `player.vimeo.com`
 
@@ -19,14 +19,15 @@ Extracts Vimeo video and player embed metadata via Vimeo oEmbed JSON and VideoOb
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `vimeo#twin-0` | hosts: `vimeo.com, www.vimeo.com`, equals: `/api/oembed.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `vimeo#twin-1` | hosts: `vimeo.com, www.vimeo.com`, `/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `vimeo#twin-2` | hosts: `player.vimeo.com`, `/video/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `vimeo` | `*` | `legacy/vimeo_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1601-L1697)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
+| `twin` | `vimeo#twin-0` | hosts: `vimeo.com, www.vimeo.com`, equals: `/api/oembed.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `vimeo#twin-1` | hosts: `vimeo.com, www.vimeo.com`, `/{videoId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `vimeo#twin-2` | hosts: `player.vimeo.com`, `/video/{videoId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `vimeo` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/route-0.json`](./fixtures/route-0.json)
 - [`fixtures/route-2.json`](./fixtures/route-2.json)
 

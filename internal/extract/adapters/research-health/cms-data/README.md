@@ -19,8 +19,8 @@ Centers for Medicare & Medicaid Services (CMS) DKAN metastore, datastore query, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cms-data#twin-0` | prefix: `/provider-data/api/` \| prefix: `/data-api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `cms-data#twin-1` | `/provider-data/dataset/{datasetId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `cms-data#twin-0` | prefix: `/provider-data/api/` \| prefix: `/data-api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `cms-data#twin-1` | `/provider-data/dataset/{datasetId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `cms-data` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

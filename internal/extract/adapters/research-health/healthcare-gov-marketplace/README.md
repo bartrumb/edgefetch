@@ -19,8 +19,8 @@ CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan De
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `healthcare-gov-marketplace#twin-0` | hosts: `marketplace.api.healthcare.gov`, prefix: `/api/v1/plans/search` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `healthcare-gov-marketplace#twin-1` | prefix: `/api/v1/states` \| prefix: `/api/v1/counties/` \| prefix: `/api/v1/plans/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `healthcare-gov-marketplace#twin-0` | hosts: `marketplace.api.healthcare.gov`, prefix: `/api/v1/plans/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `healthcare-gov-marketplace#twin-1` | prefix: `/api/v1/states` \| prefix: `/api/v1/counties/` \| prefix: `/api/v1/plans/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `healthcare-gov-marketplace` | hosts: `www.healthcare.gov, healthcare.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

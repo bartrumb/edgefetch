@@ -5,7 +5,7 @@ Bounded JSON/CSV extractor for CISA's Known Exploited Vulnerabilities (KEV) cata
 
 - **ID:** `cisa-kev`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `cisa.gov`
@@ -21,7 +21,7 @@ Bounded JSON/CSV extractor for CISA's Known Exploited Vulnerabilities (KEV) cata
 |---|---|---|---|---|
 | `twin` | `cisa-kev#twin-0` | hosts: `www.cisa.gov, cisa.gov`, equals: `/sites/default/files/feeds/known_exploited_vulnerabilities.json` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `cisa-kev#twin-1` | hosts: `www.cisa.gov, cisa.gov`, equals: `/sites/default/files/csv/known_exploited_vulnerabilities.csv` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `cisa-kev` | hosts: `www.cisa.gov, cisa.gov`, equals: `/known-exploited-vulnerabilities-catalog` | `legacy/cisa_kev_html` ([wave3SecExtractCISAKEVHTML](../../../wave3_security_intel.go#L589-L660)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts CISA KEV catalog HTML with IncludeImages=false to strip government banner/icon SVGs. |
+| `html` | `cisa-kev` | hosts: `www.cisa.gov, cisa.gov`, equals: `/known-exploited-vulnerabilities-catalog` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -33,6 +33,7 @@ Bounded JSON/CSV extractor for CISA's Known Exploited Vulnerabilities (KEV) cata
 - [`fixtures/cve-filter-miss.json`](./fixtures/cve-filter-miss.json)
 - [`fixtures/cve-filter.json`](./fixtures/cve-filter.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cisa-kev

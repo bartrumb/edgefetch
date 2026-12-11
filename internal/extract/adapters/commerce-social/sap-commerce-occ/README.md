@@ -18,14 +18,17 @@ Extracts SAP Commerce Cloud OCC v2 /rest/v2 product and search JSON endpoints pl
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sap-commerce-occ#twin-0` | `/occ/v2/{site}/products/search` | `legacy/sap_occ_product` ([FormatSAPOCCProductJSON](../../../../catalog/wave2a_commerce.go#L540-L746)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go SAP OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `twin` | `sap-commerce-occ#twin-1` | `/occ/v2/{site}/products/{code}` | `legacy/sap_occ_product` ([FormatSAPOCCProductJSON](../../../../catalog/wave2a_commerce.go#L540-L746)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go SAP OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `twin` | `sap-commerce-occ#twin-2` | `/rest/v2/{site}/products/{code}` | `legacy/sap_occ_product` ([FormatSAPOCCProductJSON](../../../../catalog/wave2a_commerce.go#L540-L746)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go SAP OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures). |
-| `html` | `sap-commerce-occ` | `*` | `legacy/sap_occ_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction. |
+| `twin` | `sap-commerce-occ#twin-0` | `/occ/v2/{site}/products/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sap-commerce-occ#twin-1` | `/occ/v2/{site}/products/{code}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `sap-commerce-occ#twin-2` | `/rest/v2/{site}/products/{code}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `sap-commerce-occ` | `*` | `legacy/sap_occ_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/occ-product.json`](./fixtures/occ-product.json)
+- [`fixtures/occ-search.json`](./fixtures/occ-search.json)
+- [`fixtures/rest-product.json`](./fixtures/rest-product.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sap-commerce-occ

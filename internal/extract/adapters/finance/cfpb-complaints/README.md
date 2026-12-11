@@ -18,8 +18,8 @@ Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Comp
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cfpb-complaints#twin-0` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, `/data-research/consumer-complaints/search/detail/{complaintId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `cfpb-complaints#twin-1` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/search/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `cfpb-complaints#twin-0` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, `/data-research/consumer-complaints/search/detail/{complaintId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `cfpb-complaints#twin-1` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/search/api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `cfpb-complaints` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

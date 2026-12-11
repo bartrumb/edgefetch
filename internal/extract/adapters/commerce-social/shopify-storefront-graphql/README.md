@@ -5,7 +5,7 @@ Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) 
 
 - **ID:** `shopify-storefront-graphql`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.tentree.com`, `www.henryrose.com`
@@ -19,10 +19,11 @@ Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `shopify-storefront-graphql` | `/api/{apiVersion}/graphql.json`, query: `handle` | `legacy/shopify_storefront_graphql_json` ([round2FormatShopifyStorefront](../../../round2_platforms_json.go#L436-L626)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go Storefront GraphQL formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
+| `twin` | `shopify-storefront-graphql` | `/api/{apiVersion}/graphql.json`, query: `handle` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/catalog-collection.json`](./fixtures/catalog-collection.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

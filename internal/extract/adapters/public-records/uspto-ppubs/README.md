@@ -5,7 +5,7 @@ USPTO Patent Public Search (ppubs.uspto.gov) HTML adapter rejecting empty SPA sh
 
 - **ID:** `uspto-ppubs`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `ppubs.uspto.gov`, `patft.uspto.gov`
 
@@ -17,7 +17,7 @@ USPTO Patent Public Search (ppubs.uspto.gov) HTML adapter rejecting empty SPA sh
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `uspto-ppubs` | hosts: `ppubs.uspto.gov, patft.uspto.gov` | `legacy/uspto_ppubs_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Shares wave2cIpExtractSpaGuardedGovHTML helper across 9 IP/archive adapters (2-line switch case vs ~30-line YAML bloat). |
+| `html` | `uspto-ppubs` | hosts: `ppubs.uspto.gov, patft.uspto.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

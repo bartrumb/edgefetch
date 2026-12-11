@@ -5,7 +5,7 @@ Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries vi
 
 - **ID:** `ebay`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `ebay.com`, `www.ebay.com`, `api.ebay.com`
 
@@ -18,11 +18,12 @@ Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries vi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ebay#twin-0` | `/itm/{itemId}` \| `/itm/{slug}/{itemId}` | `legacy/ebay_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth Browse API (EBAY_ACCESS_TOKEN) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
-| `twin` | `ebay#twin-1` | hosts: `api.ebay.com`, prefix: `/buy/browse/v1/` | `legacy/ebay_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth Browse API (EBAY_ACCESS_TOKEN) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
+| `twin` | `ebay#twin-0` | `/itm/{itemId}` \| `/itm/{slug}/{itemId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ebay#twin-1` | hosts: `api.ebay.com`, prefix: `/buy/browse/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-search-summaries.json`](./fixtures/api-search-summaries.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

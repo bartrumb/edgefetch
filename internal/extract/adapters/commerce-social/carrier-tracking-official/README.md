@@ -20,9 +20,9 @@ Keyed OAuth Bearer official tracking APIs for USPS (/tracking/), UPS (/api/track
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `carrier-tracking-official#twin-0` | hosts: `apis.usps.com, apis-tem.usps.com`, prefix: `/tracking/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `carrier-tracking-official#twin-1` | hosts: `onlinetools.ups.com, wwwcie.ups.com`, prefix: `/api/track/v1/details` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `carrier-tracking-official#twin-2` | hosts: `apis.fedex.com, apis-sandbox.fedex.com`, prefix: `/track/v1/trackingnumbers`, query: `trackingNumber` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `carrier-tracking-official#twin-0` | hosts: `apis.usps.com, apis-tem.usps.com`, prefix: `/tracking/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `carrier-tracking-official#twin-1` | hosts: `onlinetools.ups.com, wwwcie.ups.com`, prefix: `/api/track/v1/details` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `carrier-tracking-official#twin-2` | hosts: `apis.fedex.com, apis-sandbox.fedex.com`, prefix: `/track/v1/trackingnumbers`, query: `trackingNumber` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 

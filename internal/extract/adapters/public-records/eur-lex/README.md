@@ -5,7 +5,7 @@ Upgrades eur-lex.europa.eu/legal-content/<LANG>/TXT/?uri=* pages to the static /
 
 - **ID:** `eur-lex`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `eur-lex.europa.eu`
 
@@ -17,7 +17,7 @@ Upgrades eur-lex.europa.eu/legal-content/<LANG>/TXT/?uri=* pages to the static /
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `eur-lex` | `/legal-content/{lang}/TXT`, query: `uri` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5658-L5686)) | `needs-code:complex-graph-or-state-machine` — Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline. |
+| `twin` | `eur-lex` | `/legal-content/{lang}/TXT`, query: `uri` | Pure Data (`DSL v2`, `text` twin) | - |
 
 ## Fixtures & Testing
 

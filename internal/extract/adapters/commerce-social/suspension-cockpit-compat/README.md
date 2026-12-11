@@ -20,7 +20,7 @@ Extracts SHIS headset codes, chainring BCD/mount standards, rear shock sizing, a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `suspension-cockpit-compat` | `*` | `legacy/suspension_cockpit_compat_html` ([wave3CycExtractSuspensionCockpitHTML](../../../wave3_cycling_components.go#L1941-L2066)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts RockShox, Cane Creek, Chris King, and Wolf Tooth headset/SHIS/steerer compatibility tables. |
+| `html` | `suspension-cockpit-compat` | `*` | `legacy/suspension_cockpit_compat_html` ([wave3CycExtractSuspensionCockpitHTML](../../../wave3_cycling_components.go#L1722-L1847)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts RockShox, Cane Creek, Chris King, and Wolf Tooth headset/SHIS/steerer compatibility tables. |
 
 ## Fixtures & Testing
 

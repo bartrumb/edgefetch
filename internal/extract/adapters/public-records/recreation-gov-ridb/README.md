@@ -5,7 +5,7 @@ Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.go
 
 - **ID:** `recreation-gov-ridb`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `ridb.recreation.gov`, `www.recreation.gov`, `recreation.gov`
 
@@ -18,13 +18,15 @@ Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `recreation-gov-ridb#twin-0` | hosts: `ridb.recreation.gov`, prefix: `/api/v1/` | `legacy/ridb_json` ([wave2cScienceFormatRidbJSON](../../../wave2c_science.go#L2253-L2390)) | Migrate me: `needs-primitive:date-format` — Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture. |
-| `twin` | `recreation-gov-ridb#twin-1` | hosts: `www.recreation.gov, recreation.gov`, `/camping/campgrounds/{facilityId}` | `legacy/ridb_json` ([wave2cScienceFormatRidbJSON](../../../wave2c_science.go#L2253-L2390)) | Migrate me: `needs-primitive:date-format` — Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture. |
-| `html` | `recreation-gov-ridb` | hosts: `www.recreation.gov, recreation.gov` | `legacy/recreation_gov_html` ([wave2cScienceExtractRecreationGovHTML](../../../wave2c_science.go#L2958-L3066)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests RIDB v1 API twin); HTML facility fallback lacks dedicated HTML fixture. |
+| `twin` | `recreation-gov-ridb#twin-0` | hosts: `ridb.recreation.gov`, prefix: `/api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `recreation-gov-ridb#twin-1` | hosts: `www.recreation.gov, recreation.gov`, `/camping/campgrounds/{facilityId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `recreation-gov-ridb` | hosts: `www.recreation.gov, recreation.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-facilities-list.json`](./fixtures/api-facilities-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- recreation-gov-ridb

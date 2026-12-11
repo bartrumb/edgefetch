@@ -5,7 +5,7 @@ Extracts enforcement actions, press releases, bulletins, and advisories from CFT
 
 - **ID:** `financial-regulators-enforcement`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.cftc.gov`, `cftc.gov`, `www.occ.gov`, `occ.gov`, `www.fincen.gov`, `fincen.gov`
 
@@ -20,8 +20,8 @@ Extracts enforcement actions, press releases, bulletins, and advisories from CFT
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `financial-regulators-enforcement` | hosts: `www.occ.gov, occ.gov`, equals: `/rss/occ_news.xml` | Pure Data (`DSL v1`, `text` twin) | - |
-| `html` | `financial-regulators-enforcement` | `*` | `legacy/financial_regulators_html` ([wave3K1ExtractFinRegHTML](../../../wave3_regulators.go#L1721-L1821)) | Migrate me: `needs-primitive:html-select-all` — Normalizes agency-specific CFTC Release, OCC Bulletin, and FinCEN Advisory identifiers, dates, and PDF attachments across 6 domains. |
+| `twin` | `financial-regulators-enforcement` | hosts: `www.occ.gov, occ.gov`, equals: `/rss/occ_news.xml` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `financial-regulators-enforcement` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

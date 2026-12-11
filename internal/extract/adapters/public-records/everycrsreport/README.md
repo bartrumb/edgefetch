@@ -19,8 +19,8 @@ Extracts Congressional Research Service reports from EveryCRSReport JSON metadat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | Pure Data (`DSL v2`, `text` twin) | - |
 | `html` | `everycrsreport` | `*` | Pure Data (DSL v2) | - |
 

@@ -5,7 +5,7 @@ Extracts DataCite JSON:API DOI metadata (titles, creators, publisher, resourceTy
 
 - **ID:** `datacite`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.datacite.org`, `commons.datacite.org`
 
@@ -18,14 +18,15 @@ Extracts DataCite JSON:API DOI metadata (titles, creators, publisher, resourceTy
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `datacite#twin-0` | `/dois/{doi...}` \| equals: `/dois` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `datacite#twin-1` | hosts: `commons.datacite.org`, `/doi.org/{doi...}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `datacite` | hosts: `commons.datacite.org` | `legacy/datacite_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2245-L2390)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/datacite_html) lacks a dedicated HTML fixture. |
+| `twin` | `datacite#twin-0` | `/dois/{doi...}` \| equals: `/dois` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `datacite#twin-1` | hosts: `commons.datacite.org`, `/doi.org/{doi...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `datacite` | hosts: `commons.datacite.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/commons-doi.json`](./fixtures/commons-doi.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- datacite

@@ -5,7 +5,7 @@ Extracts Kaggle dataset, model, and competition metadata via Kaggle REST API v1 
 
 - **ID:** `kaggle`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `www.kaggle.com`, `kaggle.com`
 
@@ -18,13 +18,16 @@ Extracts Kaggle dataset, model, and competition metadata via Kaggle REST API v1 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `kaggle#twin-0` | hosts: `www.kaggle.com, kaggle.com`, prefix: `/api/v1/` | `legacy/kaggle_json` ([wave2dDevFormatKaggleJSON](../../../wave2d_dev.go#L2308-L2452)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount. |
-| `twin` | `kaggle#twin-1` | hosts: `www.kaggle.com, kaggle.com`, `/datasets/{owner}/{slug}` | `legacy/kaggle_json` ([wave2dDevFormatKaggleJSON](../../../wave2d_dev.go#L2308-L2452)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount. |
-| `html` | `kaggle` | hosts: `www.kaggle.com, kaggle.com` | `legacy/kaggle_html` ([wave2dDevRunKaggleHTML](../../../wave2d_dev.go#L2454-L2516)) | Migrate me: `needs-primitive:date-format` — Unfixtured Kaggle Dataset JSON-LD/HTML fallback; kept on Go legacy handler per fixture gate. |
+| `twin` | `kaggle#twin-0` | hosts: `www.kaggle.com, kaggle.com`, prefix: `/api/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `kaggle#twin-1` | hosts: `www.kaggle.com, kaggle.com`, `/datasets/{owner}/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `kaggle` | hosts: `www.kaggle.com, kaggle.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/dataset-page-upgrade.json`](./fixtures/dataset-page-upgrade.json)
+- [`fixtures/datasets-list.json`](./fixtures/datasets-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- kaggle

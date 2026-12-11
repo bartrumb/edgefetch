@@ -18,12 +18,13 @@ Extracts PrestaShop storefront JSON-LD, data-product attributes, features tables
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `prestashop` | hosts: `www.esprit-barbecue.fr`, query: `action` \| query: `action, ajax` | `legacy/prestashop_quickview` ([FormatPrestaShopQuickviewJSON](../../../../catalog/wave2b_commerce.go#L1561-L1720)) | Migrate me: `needs-primitive:multi-shape-dispatch` — PrestaShop JSON-wrapping-HTML quickview extractor requiring embedded HTML DOM parsing (and lacks twin fixture). |
-| `html` | `prestashop` | `*` | `legacy/prestashop_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:html-select-all` — Universal PrestaShop HTML engine parsing data-product JSON attributes and prestashop globals. |
+| `twin` | `prestashop` | hosts: `www.esprit-barbecue.fr`, query: `action` \| query: `action, ajax` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `prestashop` | `*` | `legacy/prestashop_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:html-select-all` — Universal PrestaShop HTML engine parsing data-product JSON attributes and prestashop globals. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/quickview.json`](./fixtures/quickview.json)
 
 ```bash
 npm --prefix hub run adapter:test -- prestashop

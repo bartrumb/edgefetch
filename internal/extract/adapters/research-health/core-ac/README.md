@@ -5,7 +5,7 @@ Official keyed CORE v3 API adapter (CORE_AC_API_KEY via Authorization: Bearer) f
 
 - **ID:** `core-ac`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.core.ac.uk`, `core.ac.uk`, `www.core.ac.uk`
 
@@ -19,13 +19,16 @@ Official keyed CORE v3 API adapter (CORE_AC_API_KEY via Authorization: Bearer) f
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `core-ac#twin-0` | hosts: `api.core.ac.uk`, prefix: `/v3/` | `legacy/core_ac_json` ([wave3ScholarlyFormatCoreACJSON](../../../wave3_scholarly.go#L1286-L1470)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
-| `twin` | `core-ac#twin-1` | `/works/{workId}` \| `/reader/{workId}` | `legacy/core_ac_json` ([wave3ScholarlyFormatCoreACJSON](../../../wave3_scholarly.go#L1286-L1470)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
-| `html` | `core-ac` | hosts: `core.ac.uk, www.core.ac.uk` | `legacy/core_ac_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2245-L2390)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
+| `twin` | `core-ac#twin-0` | hosts: `api.core.ac.uk`, prefix: `/v3/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `core-ac#twin-1` | `/works/{workId}` \| `/reader/{workId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `core-ac` | hosts: `core.ac.uk, www.core.ac.uk` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/search-works.json`](./fixtures/search-works.json)
+- [`fixtures/works-page-fulltext.json`](./fixtures/works-page-fulltext.json)
 
 ```bash
 npm --prefix hub run adapter:test -- core-ac

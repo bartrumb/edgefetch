@@ -5,7 +5,7 @@ Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets
 
 - **ID:** `courtlistener`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `courtlistener.com`, `www.courtlistener.com`
 
@@ -22,7 +22,7 @@ Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets
 | `twin` | `courtlistener#twin-0` | prefix: `/api/rest/v4/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `courtlistener#twin-1` | `/opinion/{clusterId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `courtlistener#twin-2` | `/docket/{docketId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `courtlistener` | `*` | `legacy/courtlistener_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L1904-L1976)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests CourtListener REST v4 twin); HTML opinion fallback lacks dedicated HTML fixture. |
+| `html` | `courtlistener` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -32,6 +32,7 @@ Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets
 - [`fixtures/courts-list.json`](./fixtures/courts-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/docket.json`](./fixtures/docket.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/opinion-html.json`](./fixtures/opinion-html.json)
 - [`fixtures/opinion-plain.json`](./fixtures/opinion-plain.json)
 - [`fixtures/person.json`](./fixtures/person.json)

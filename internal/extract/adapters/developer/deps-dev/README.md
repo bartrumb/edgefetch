@@ -5,7 +5,7 @@ Extracts package versions, default/latest stable release, licenses, advisories, 
 
 - **ID:** `deps-dev`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `deps.dev`, `api.deps.dev`
 
@@ -17,14 +17,19 @@ Extracts package versions, default/latest stable release, licenses, advisories, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `deps-dev#twin-0` | hosts: `api.deps.dev`, prefix: `/v3/` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L580-L798)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
-| `twin` | `deps-dev#twin-1` | hosts: `deps.dev`, `/npm/{scope}/{pkg}` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L580-L798)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
-| `twin` | `deps-dev#twin-2` | hosts: `deps.dev`, `/{system}/{pkg}` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L580-L798)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
-| `html` | `deps-dev` | hosts: `deps.dev` | `legacy/deps_dev_html` ([wave2dDevRunDepsDevHTML](../../../wave2d_dev.go#L808-L830)) | Migrate me: `needs-primitive:negative-shell-guard` — Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate. |
+| `twin` | `deps-dev#twin-0` | hosts: `api.deps.dev`, prefix: `/v3/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `deps-dev#twin-1` | hosts: `deps.dev`, `/npm/{scope}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `deps-dev#twin-2` | hosts: `deps.dev`, `/{system}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `deps-dev` | hosts: `deps.dev` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/cargo-all-deprecated.json`](./fixtures/cargo-all-deprecated.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/npm-scoped-fallback-stable.json`](./fixtures/npm-scoped-fallback-stable.json)
+- [`fixtures/pypi-only-prerelease.json`](./fixtures/pypi-only-prerelease.json)
+- [`fixtures/version-detail.json`](./fixtures/version-detail.json)
 
 ```bash
 npm --prefix hub run adapter:test -- deps-dev

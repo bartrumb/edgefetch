@@ -5,7 +5,7 @@ Extracts SpeakerDeck presentations via public oEmbed JSON and slide transcripts 
 
 - **ID:** `slide-decks`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `slideshare.net`, `www.slideshare.net`, `speakerdeck.com`, `www.speakerdeck.com`
 
@@ -18,15 +18,17 @@ Extracts SpeakerDeck presentations via public oEmbed JSON and slide transcripts 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `slide-decks#twin-0` | hosts: `speakerdeck.com, www.speakerdeck.com`, `/{user}/{deck}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `slide-decks#twin-1` | hosts: `speakerdeck.com, www.speakerdeck.com`, equals: `/oembed.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `slide-decks` | hosts: `slideshare.net, www.slideshare.net` | `legacy/slideshare_html` ([wave2dSportsExtractSlideShareHTML](../../../wave2d_sports_misc.go#L1488-L1620)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first SlideShare transcript and slide metadata parser without standalone HTML fixture. |
-| `html` | `slide-decks` | hosts: `speakerdeck.com, www.speakerdeck.com` | `legacy/speakerdeck_html` ([wave2dSportsExtractSpeakerDeckHTML](../../../wave2d_sports_misc.go#L1622-L1719)) | Migrate me: `needs-primitive:html-select-all` — Twin-first Speaker Deck talk slide parser without standalone HTML fixture. |
+| `twin` | `slide-decks#twin-0` | hosts: `speakerdeck.com, www.speakerdeck.com`, `/{user}/{deck}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `slide-decks#twin-1` | hosts: `speakerdeck.com, www.speakerdeck.com`, equals: `/oembed.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `slide-decks` | hosts: `slideshare.net, www.slideshare.net` | Pure Data (DSL v2) | - |
+| `html` | `slide-decks` | hosts: `speakerdeck.com, www.speakerdeck.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/route-1.json`](./fixtures/route-1.json)
+- [`fixtures/slideshare-html.json`](./fixtures/slideshare-html.json)
+- [`fixtures/speakerdeck-html.json`](./fixtures/speakerdeck-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- slide-decks

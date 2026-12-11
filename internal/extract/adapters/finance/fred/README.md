@@ -5,7 +5,7 @@ Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter wit
 
 - **ID:** `fred`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `fred.stlouisfed.org`, `api.stlouisfed.org`
 
@@ -21,7 +21,7 @@ Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter wit
 |---|---|---|---|---|
 | `twin` | `fred#twin-0` | hosts: `api.stlouisfed.org`, prefix: `/fred/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `fred#twin-1` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fred` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | `legacy/fred_html` ([wave2cEconExtractFredHTML](../../../wave2c_econ.go#L1095-L1185)) | Migrate me: `needs-primitive:html-table-kv` — Extracts FRED HTML series metadata tables, latest observation values, and St. Louis Fed missing-key/error shell rejections. |
+| `html` | `fred` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

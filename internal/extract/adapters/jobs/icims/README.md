@@ -5,7 +5,7 @@ Upgrades *.icims.com/jobs/... portals and postings to their server-rendered ?ss=
 
 - **ID:** `icims`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `*.icims.com`
 
@@ -18,14 +18,17 @@ Upgrades *.icims.com/jobs/... portals and postings to their server-rendered ?ss=
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `icims` | host: `*.icims.com` | `legacy/icimsPortal` ([parseIcimsPortalHTMLDeclHTML](../../../declarative_html.go#L1929-L2369)) | Migrate me: `needs-primitive:parse-json-in-string` — Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings. |
-| `twin` | `icims` | `/jobs` \| `/jobs/intro` \| `/jobs/search` | `legacy/icimsPortal` ([parseIcimsPortalHTMLDeclHTML](../../../declarative_html.go#L1929-L2369)) | Migrate me: `needs-primitive:parse-json-in-string` — Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings. |
-| `twin` | `icims` | host: `*.icims.com`, `/jobs` | `legacy/icimsPortal` ([parseIcimsPortalHTMLDeclHTML](../../../declarative_html.go#L1929-L2369)) | Migrate me: `needs-primitive:parse-json-in-string` — Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings. |
-| `html` | `icims` | host: `*.icims.com`, `/jobs` | `legacy/icims_portal` ([parseIcimsPortalHTMLDeclHTML](../../../declarative_html.go#L1929-L2369)) | Migrate me: `needs-primitive:hydration-balanced-json` — Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings. |
+| `twin` | `icims` | host: `*.icims.com` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `icims` | `/jobs` \| `/jobs/intro` \| `/jobs/search` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `icims` | host: `*.icims.com`, `/jobs` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `html` | `icims` | host: `*.icims.com`, `/jobs` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/portal-html.json`](./fixtures/portal-html.json)
+- [`fixtures/root-portal.json`](./fixtures/root-portal.json)
+- [`fixtures/search-listing.json`](./fixtures/search-listing.json)
 
 ```bash
 npm --prefix hub run adapter:test -- icims

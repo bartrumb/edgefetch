@@ -5,7 +5,7 @@ USPTO Open Data Portal (api.uspto.gov) patent application and PatentsView API JS
 
 - **ID:** `uspto-patentsview`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `patentsview.org`, `www.patentsview.org`, `search.patentsview.org`, `api.patentsview.org`, `api.uspto.gov`, `data.uspto.gov`
 
@@ -18,15 +18,16 @@ USPTO Open Data Portal (api.uspto.gov) patent application and PatentsView API JS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `uspto-patentsview#twin-0` | hosts: `api.uspto.gov`, prefix: `/api/v1/patent/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `uspto-patentsview#twin-0` | hosts: `api.uspto.gov`, prefix: `/api/v1/patent/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `uspto-patentsview#twin-1` | hosts: `api.patentsview.org`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `uspto-patentsview#twin-2` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patent/{patentId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `uspto-patentsview#twin-3` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patents/{patentId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `uspto-patentsview` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov` | `legacy/uspto_patentsview_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests PatentsView API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
+| `twin` | `uspto-patentsview#twin-2` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patent/{patentId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `uspto-patentsview#twin-3` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patents/{patentId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `uspto-patentsview` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/multi-application.json`](./fixtures/multi-application.json)
 - [`fixtures/patent-page-default.json`](./fixtures/patent-page-default.json)
 - [`fixtures/patents-page-multi-application.json`](./fixtures/patents-page-multi-application.json)

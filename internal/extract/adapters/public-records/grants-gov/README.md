@@ -18,8 +18,8 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

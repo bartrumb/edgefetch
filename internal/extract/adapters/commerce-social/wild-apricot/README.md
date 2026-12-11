@@ -5,7 +5,7 @@ Extracts public Wild Apricot association event details, upcoming event schedules
 
 - **ID:** `wild-apricot`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.ndshp.org`, `members.mbbi.org`, `*.wildapricot.org`
@@ -20,7 +20,7 @@ Extracts public Wild Apricot association event details, upcoming event schedules
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `wild-apricot` | `*` | `legacy/wild_apricot_html` ([wave3CommExtractWildApricotHTML](../../../wave3_community.go#L693-L799)) | Migrate me: `needs-primitive:html-table-kv` — Skips Wild Apricot Wrong-document-context banner <h1>s and gates member-only WaGadgetLoginButton shells. |
+| `html` | `wild-apricot` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

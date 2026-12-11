@@ -5,7 +5,7 @@ Extracts RSS 2.0 and Atom 1.0 release changelogs from Cloudflare Developers, Ver
 
 - **ID:** `edge-cloud-changelogs`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `developers.cloudflare.com`, `vercel.com`, `www.vercel.com`, `netlify.com`, `www.netlify.com`
 
@@ -19,17 +19,23 @@ Extracts RSS 2.0 and Atom 1.0 release changelogs from Cloudflare Developers, Ver
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `edge-cloud-changelogs#twin-0` | equals: `/changelog/rss/index.xml, /changelog/index.xml` \| prefix: `/changelog/rss/` | `legacy/edge_cloud_changelog_xml` ([wave2dDevFormatChangelogFeedXML](../../../wave2d_dev.go#L2797-L2979)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items. |
-| `twin` | `edge-cloud-changelogs#twin-1` | hosts: `developers.cloudflare.com`, equals: `/changelog, /changelog/` | `legacy/edge_cloud_changelog_xml` ([wave2dDevFormatChangelogFeedXML](../../../wave2d_dev.go#L2797-L2979)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items. |
-| `twin` | `edge-cloud-changelogs#twin-2` | hosts: `vercel.com, www.vercel.com`, equals: `/atom, /changelog/atom` | `legacy/edge_cloud_changelog_xml` ([wave2dDevFormatChangelogFeedXML](../../../wave2d_dev.go#L2797-L2979)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items. |
-| `twin` | `edge-cloud-changelogs#twin-3` | hosts: `vercel.com, www.vercel.com`, equals: `/changelog, /changelog/` | `legacy/edge_cloud_changelog_xml` ([wave2dDevFormatChangelogFeedXML](../../../wave2d_dev.go#L2797-L2979)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items. |
-| `twin` | `edge-cloud-changelogs#twin-4` | hosts: `netlify.com, www.netlify.com`, equals: `/changelog/feed.xml, /changelog/rss.xml` | `legacy/edge_cloud_changelog_xml` ([wave2dDevFormatChangelogFeedXML](../../../wave2d_dev.go#L2797-L2979)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items. |
-| `twin` | `edge-cloud-changelogs#twin-5` | hosts: `netlify.com, www.netlify.com`, equals: `/changelog, /changelog/` | `legacy/edge_cloud_changelog_xml` ([wave2dDevFormatChangelogFeedXML](../../../wave2d_dev.go#L2797-L2979)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items. |
-| `html` | `edge-cloud-changelogs` | hosts: `developers.cloudflare.com, vercel.com, www.vercel.com, netlify.com, www.netlify.com`, prefix: `/changelog` | `legacy/edge_cloud_changelog_html` ([wave2dDevRunChangelogHTML](../../../wave2d_dev.go#L2981-L3037)) | Migrate me: `needs-primitive:date-format` — Preserves trailing-slash canonical URLs across multi-host changelog articles in Markdown and records. |
+| `twin` | `edge-cloud-changelogs#twin-0` | equals: `/changelog/rss/index.xml, /changelog/index.xml` \| prefix: `/changelog/rss/` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `edge-cloud-changelogs#twin-1` | hosts: `developers.cloudflare.com`, equals: `/changelog, /changelog/` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `edge-cloud-changelogs#twin-2` | hosts: `vercel.com, www.vercel.com`, equals: `/atom, /changelog/atom` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `edge-cloud-changelogs#twin-3` | hosts: `vercel.com, www.vercel.com`, equals: `/changelog, /changelog/` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `edge-cloud-changelogs#twin-4` | hosts: `netlify.com, www.netlify.com`, equals: `/changelog/feed.xml, /changelog/rss.xml` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `twin` | `edge-cloud-changelogs#twin-5` | hosts: `netlify.com, www.netlify.com`, equals: `/changelog, /changelog/` | Pure Data (`DSL v2`, shared `dslV2`, `text` twin) | - |
+| `html` | `edge-cloud-changelogs` | hosts: `developers.cloudflare.com, vercel.com, www.vercel.com, netlify.com, www.netlify.com`, prefix: `/changelog` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/cloudflare-changelog-upgrade.json`](./fixtures/cloudflare-changelog-upgrade.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/netlify-changelog-upgrade.json`](./fixtures/netlify-changelog-upgrade.json)
+- [`fixtures/netlify-feed.json`](./fixtures/netlify-feed.json)
+- [`fixtures/vercel-atom.json`](./fixtures/vercel-atom.json)
+- [`fixtures/vercel-changelog-upgrade.json`](./fixtures/vercel-changelog-upgrade.json)
 
 ```bash
 npm --prefix hub run adapter:test -- edge-cloud-changelogs

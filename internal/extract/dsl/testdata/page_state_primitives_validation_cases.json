@@ -461,5 +461,139 @@
       "vars": { "t": { "cssText": ["title"], "steps": [ { "op": "rejectNegativeTitle", "valuesVar": "a.b" } ] } },
       "emit": { "titleTemplate": "{t}" }
     }
+  },
+  {
+    "name": "P25 jsonLd graph options",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset", "*"], "exactTypes": true, "nested": true, "resolveRefs": ["creator", "offers.seller", "a.b.c.d"], "maxNodes": 100}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd nested without exactTypes",
+    "valid": false,
+    "error": "nested requires exactTypes",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "nested": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs without exactTypes",
+    "valid": false,
+    "error": "resolveRefs requires exactTypes",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "resolveRefs": ["creator"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd exactTypes with expandItemLists",
+    "valid": false,
+    "error": "exactTypes cannot be combined with expandItemLists",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "expandItemLists": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd too many resolveRefs",
+    "valid": false,
+    "error": "resolveRefs allows at most 12 paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path with a fan-out",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["offers[*].seller"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path too deep",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["a.b.c.d.e"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs empty path",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": [""]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path with a trailing newline",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["creator\n"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd resolveRefs path over the length cap",
+    "valid": false,
+    "error": "resolveRefs entries must be plain dotted field paths",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "resolveRefs": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage",
+    "valid": true,
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 49152, "anyOf": ["down for maintenance"]}, {"maxBytes": 16384, "anyOf": ["<app-root></app-root>"], "unlessAny": ["<h1"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage without rules",
+    "valid": false,
+    "error": "rejectSmallPage needs 1..4 rules",
+    "spec": {"guard": {"rejectSmallPage": []}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage too many rules",
+    "valid": false,
+    "error": "rejectSmallPage needs 1..4 rules",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}, {"maxBytes": 1, "anyOf": ["x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage maxBytes over the probe",
+    "valid": false,
+    "error": "maxBytes must be 1..65536",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 65537, "anyOf": ["x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage maxBytes missing",
+    "valid": false,
+    "error": "maxBytes must be 1..65536",
+    "spec": {"guard": {"rejectSmallPage": [{"anyOf": ["x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage without anyOf",
+    "valid": false,
+    "error": "needs 1..16 anyOf texts",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": []}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage too many unlessAny",
+    "valid": false,
+    "error": "at most 16 unlessAny texts",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": ["x"], "unlessAny": ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage blank text",
+    "valid": false,
+    "error": "texts must be 1..128 printable ASCII chars",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": [" "]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "guard rejectSmallPage non-ASCII text",
+    "valid": false,
+    "error": "texts must be 1..128 printable ASCII chars",
+    "spec": {"guard": {"rejectSmallPage": [{"maxBytes": 100, "anyOf": ["x"], "unlessAny": ["é"]}]}, "source": {"kind": "html"}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "plainField richMarkdown and resolveUrl encode",
+    "valid": true,
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "richMarkdown", "maxChars": 100}, {"op": "resolveUrl", "mode": "encode"}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "plainField unknown mode",
+    "valid": false,
+    "error": "must be escapeMarkdown or richMarkdown",
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "html", "maxChars": 100}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "resolveUrl unknown mode",
+    "valid": false,
+    "error": "must be encode",
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "resolveUrl", "mode": "query"}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "table column keepLink",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Event"], "exactTypes": true}}}}, "emit": {"titleTemplate": "T", "sections": [{"arrayPath": "p", "columns": [{"header": "Event", "template": "{name}", "keepLink": true}]}]}}
   }
 ]

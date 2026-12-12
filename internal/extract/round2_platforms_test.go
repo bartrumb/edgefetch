@@ -267,7 +267,7 @@ func TestRound2HTMLAdapters(t *testing.T) {
 // schema-localbusiness is exercised at the mode level: its live sample (Chipotle, a Yext page)
 // is owned by yext-locator when routed by host, which correctly takes priority.
 func TestRound2SchemaLocalBusinessMode(t *testing.T) {
-	out := Round2RunHTML("schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"),
+	out := runSchemaHTMLMode(t, "schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"),
 		"https://locations.chipotle.com/co/boulder/1650-28th-st", "")
 	if out == nil {
 		t.Fatal("expected LocalBusiness result")
@@ -278,7 +278,7 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 	round2MustContain(t, "localbusiness", out.Markdown, "**Type**: Restaurant", "1650 28th St, Boulder, CO, 80301, US",
 		"**Phone**: +17204060500", "Mo,Tu,We,Th,Fr,Sa,Su 10:45-23:00", "## Amenities", "Free WiFi")
 	// Universal mode on a custom domain also works.
-	if Round2RunHTML("schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
+	if runSchemaHTMLMode(t, "schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
 		t.Fatal("expected universal match on any host")
 	}
 }
@@ -286,12 +286,17 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
-	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "schema_recipe_html", "schema_event_html", "schema_localbusiness_html", "job_boards_jsonld_html"} {
+	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "schema_recipe_html", "job_boards_jsonld_html"} {
 		if out := Round2RunHTML(mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
 	}
-	if out := Round2RunHTML("schema_localbusiness_html", article, "https://example.com/news/1", ""); out != nil {
+	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html"} {
+		if out := runSchemaHTMLMode(t, mode, plain, "https://example.com/page", ""); out != nil {
+			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
+		}
+	}
+	if out := runSchemaHTMLMode(t, "schema_localbusiness_html", article, "https://example.com/news/1", ""); out != nil {
 		t.Errorf("schema-localbusiness must not take over article pages: %q", out.Markdown)
 	}
 	// WAF/challenge shells never produce output.

@@ -1874,6 +1874,10 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = GetByDotPath(cur, st.Path)
 
 		case "resolveUrl":
+			if h := opts.Sanitizer; st.Mode == "encode" && h != nil && h.ResolveEncodedHTTPSURL != nil {
+				// The resolver's result passes the same public-URL gate as every other resolved link.
+				cur = h.ResolveEncodedHTTPSURL(ScalarToString(cur), origURL)
+			}
 			cur = resolveSafePublicHTTPSURL(ScalarToString(cur), origURL, opts.Sanitizer)
 
 		case "split":
@@ -1976,6 +1980,8 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "plainField":
 			if st.Mode == "escapeMarkdown" {
 				cur = capScalarOutput(evalEscapeMarkdownPlainField(ScalarToString(cur), st.MaxChars))
+			} else if h := opts.Sanitizer; st.Mode == "richMarkdown" && h != nil && h.SanitizeRichField != nil {
+				cur = capScalarOutput(h.SanitizeRichField(ScalarToString(cur), origURL, st.MaxChars))
 			} else {
 				cur = capScalarOutput(evalPlainFieldStep(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
 			}
@@ -2931,7 +2937,7 @@ func evalStage2Var(
 			stepOut := runStepPipeline(stepIn, spec.Steps, activeObj, varLookup, origURL, opts)
 			val = ScalarToString(stepOut)
 			for _, st := range spec.Steps {
-				if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode == "escapeMarkdown") {
+				if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode != "") {
 					composed = true
 				}
 			}
@@ -3015,7 +3021,7 @@ func evalStage2Var(
 	if len(spec.Steps) > 0 && (!whenBlocked || val != "") && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0 || spec.RegexSplit != nil || whenBlocked) {
 		val = ScalarToString(runStepPipeline(val, spec.Steps, activeObj, varLookup, origURL, opts))
 		for _, st := range spec.Steps {
-			if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode == "escapeMarkdown") {
+			if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode != "") {
 				composed = true
 			}
 		}

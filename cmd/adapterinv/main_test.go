@@ -210,8 +210,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// groupBy.compactHeading) retired all 33 Wave 3 HTML modes across wave3_resale (1 mode), wave3_prop_rest_ir
 	// (8 modes), wave3_cycling_oems (7 modes), wave3_edu (8 modes) and wave3_cycling_components (9 modes) —
 	// 33 newly pure-data htmlRoutes across 33 retired Go entry points (177 -> 144).
-	if rep1.Summary.DistinctEntryPoints.Total < 144 {
-		t.Fatalf("expected >= 144 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 46 (jsonLd exactTypes/nested/resolveRefs, guard.rejectSmallPage) retired 5 universal Schema.org HTML
+	// modes (vehicle, dataset, medical, event, localbusiness) — 5 newly pure-data htmlRoutes (144 -> 139).
+	if rep1.Summary.DistinctEntryPoints.Total < 139 {
+		t.Fatalf("expected >= 139 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

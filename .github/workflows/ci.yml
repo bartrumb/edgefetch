@@ -166,7 +166,7 @@ jobs:
 
       - name: Adapter inventory pure-data ratchet
         # Runs on the regenerated inventory, so it checks the ratchet, not whether the branch committed fresh files.
-        run: go run ./cmd/adapterinv --check --min-pure-data-pct=88.6
+        run: go run ./cmd/adapterinv --check --min-pure-data-pct=89.1
 
       - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
         run: |

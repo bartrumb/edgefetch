@@ -2,6 +2,7 @@
 id: schema-dataset
 name: Schema.org Dataset & DataCatalog
 category: research-health
+dsl: 2
 description: Universal Schema.org extractor for Dataset and DataCatalog JSON-LD including DataDownload distributions, license, creator, and temporal/spatial coverage.
 domains:
   - registry.opendata.aws
@@ -14,5 +15,133 @@ htmlRoutes:
   - id: schema-dataset
     match:
       exactSegments: false
-    uses: legacy/schema_dataset_html
-    justification: "Held on Go: universal Schema.org Dataset engine resolving nested distribution[], creator, and license graphs."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - making sure you're not a bot!
+        rejectSmallPage:
+          - maxBytes: 49152
+            anyOf: [ scheduled maintenance, down for maintenance, under maintenance, temporarily unavailable, 503 service unavailable ]
+          - maxBytes: 16384
+            anyOf:
+              - <div id="root"></div>
+              - <div id="app"></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
+              - <ui-view></ui-view>
+            unlessAny: [ <h1, <article, <table ]
+        requireVars: [ _hasLd, _hasType, _notShop, _noProduct, name, _pageOk ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            products: { types: [ Product, ProductGroup ], exactTypes: true, nested: true }
+            datasets: { types: [ Dataset ], exactTypes: true, resolveRefs: [ creator, publisher, sourceOrganization, license, distribution ] }
+            catalogs: { types: [ DataCatalog ], exactTypes: true, resolveRefs: [ creator, publisher, sourceOrganization, license, distribution ] }
+      collections:
+        dsSet: { arrayPath: datasets, limit: 1 }
+        dsCat: { arrayPath: catalogs, limit: 1 }
+        ds: { concat: [ dsSet, dsCat ], limit: 1 }
+        files:
+          arrayPath: ds[0].distribution
+          asArray: true
+      vars:
+        _hasLd:
+          regexExtract: { source: raw, pattern: "(?i)(ld\\+json|ld&#x2b;json|ld&#43;json)", group: 1 }
+        _hasType:
+          regexExtract: { source: raw, pattern: "(?i)(dataset|datacatalog)", group: 1 }
+        _pageTitle: { cssText: [ title ] }
+        _badTitle1: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required)(?:\b|$)' } ] }
+        _badTitle2: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badTitle3: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badTitle4: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle5: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:log\s*in|sign\s+in|login|member\s+login|account\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle6: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:[|:\-\x{2013}\x{2014}]\s*error$|\b(?:406|forbidden)\b)' } ] }
+        _badUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              pattern: '(?i)(?:/404|/not-found|/maintenance|error=true|error=1|404\.|^[^?#]*/error(?:$|[/?#]|\.html?(?:$|[?#])|\.aspx(?:$|[?#])))'
+        _badPage:
+          coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badTitle5, _badTitle6 ]
+        _pageOk:
+          literal: "1"
+          steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ]
+        _shop:
+          regexExtract: { source: raw, pattern: "(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)", group: 1 }
+        _notShop: { literal: "1", steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
+        _products: { lenOf: products }
+        _noProduct: { literal: "1", steps: [ { op: when, when: { var: _products, op: equals, value: "0" } } ] }
+        _setCount: { lenOf: dsSet }
+        schemaType: { literal: Dataset, steps: [ { op: when, when: { var: _setCount, op: equals, value: "1" }, else: DataCatalog } ] }
+        name: { paths: [ 'ds[0].name', 'ds[0].headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 260 } ] }
+        summary: { paths: [ 'ds[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 512 } ] }
+        description: { paths: [ 'ds[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, mode: richMarkdown, maxChars: 8000 } ] }
+        creator:
+          paths: [ 'ds[0].creator', 'ds[0].publisher', 'ds[0].sourceOrganization' ]
+          each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }
+          limit: 5
+          join: ", "
+        license: { paths: [ 'ds[0].license', 'ds[0].license.name', 'ds[0].license.url' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 400 } ] }
+        temporal: { paths: [ 'ds[0].temporalCoverage' ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }, dedupe: {}, limit: 3, join: ", " }
+        spatial: { paths: [ 'ds[0].spatialCoverage' ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }, dedupe: {}, limit: 4, join: ", " }
+        identifier: { coalesceVars: [ identifierOne, identifierList ] }
+        identifierCode: { whenVars: [ identifier ], template: "`{identifier}`", markdownFormatted: true }
+        identifierOne: { paths: [ 'ds[0].identifier', 'ds[0].identifier.value', 'ds[0].identifier.name', 'ds[0].identifier.url' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+        identifierList: { paths: [ 'ds[0].identifier' ], pathTypes: [ array ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }, dedupe: {}, limit: 3, join: ", " }
+        url: { paths: [ 'ds[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: summary
+        authorVar: creator
+        bullets:
+          - { label: Schema Type, template: "{schemaType}" }
+          - { label: Creator, template: "{creator}", whenVar: creator }
+          - { label: Identifier, template: "{identifierCode}", whenVar: identifier }
+          - { label: Temporal Coverage, template: "{temporal}", whenVar: temporal }
+          - { label: Spatial Coverage, template: "{spatial}", whenVar: spatial }
+          - { label: License, template: "{license}", whenVar: license }
+        sections:
+          - { textVar: description }
+          - heading: Distributions
+            arrayPath: files
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: any
+            tableSeparator: compact
+            collectLinkVars: [ href ]
+            itemVars:
+              fileName: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] }
+              format: { paths: [ encodingFormat, fileFormat ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 } ] }
+              size: { paths: [ contentSize ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 48 } ] }
+              href: { paths: [ contentUrl, url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+              any: { coalesceVars: [ fileName, format, href ] }
+              label: { coalesceVars: [ fileName, format ], default: Download }
+              cell: { whenVars: [ href ], template: "[{label}]({href})", safeMarkdownTpl: true, fallbackVar: label }
+            columns:
+              - { header: Distribution, template: "{cell}", keepLink: true }
+              - { header: Format, template: "{format}" }
+              - { header: Size, template: "{size}" }
+            recordFields:
+              kind: DataDownload
+              name: "{fileName}"
+              contentUrl: "{href}"
+              encodingFormat: "{format}"
+              contentSize: "{size}"
+        linksVars: [ url ]

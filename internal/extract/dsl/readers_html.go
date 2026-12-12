@@ -477,8 +477,13 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 	if hctx.embeddedObj != nil {
 		rootObj["$embedded"] = hctx.embeddedObj
 	}
+	ldPage := newJSONLDPageCache(input.Body)
 	for _, name := range sortedMapKeys(hs.JSONLd) {
-		rootObj[name] = readJSONLdNamed(input.Body, hs.JSONLd[name])
+		if js := hs.JSONLd[name]; js.ExactTypes {
+			rootObj[name] = ldPage.readExact(js)
+		} else {
+			rootObj[name] = readJSONLdNamed(input.Body, js)
+		}
 	}
 	for _, name := range sortedMapKeys(hs.JSObjects) {
 		if val := readJSValue(input.Body, hs.JSObjects[name]); val != nil {

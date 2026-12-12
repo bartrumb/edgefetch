@@ -71,27 +71,52 @@ var (
 // registerBuiltinHTMLModesWave3Schema registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3Schema() {
 	for _, mode := range []string{
-		"schema_vehicle_html",
 		"schema_faq_howto_html",
-		"schema_dataset_html",
 		"schema_software_app_html",
-		"schema_medical_html",
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3SchemaRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"schema_localbusiness_html": "schema-localbusiness",
+		"schema_vehicle_html":       "schema-vehicle",
+		"schema_dataset_html":       "schema-dataset",
+		"schema_medical_html":       "schema-medical",
+	})
+	// Ticketing sites have their own adapters. The mode keeps refusing their hosts for packs that still name it.
+	registerExternalHTMLModeLazyBuiltin("schema_event_html", func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+		if builtInHTMLRouteExcludesHost("schema-event", baseURL) {
+			return nil
+		}
+		return dispatchLegacyHTMLModeToDSLV2("schema-event", rawHTML, baseURL, getCurrentMD, extractorID)
+	})
+}
+
+// builtInHTMLRouteExcludesHost reports whether an htmlRoute of the built-in adapter lists baseURL's host in
+// `match.excludeHosts`.
+func builtInHTMLRouteExcludesHost(adapterID, baseURL string) bool {
+	m := LookupBuiltInManifest(adapterID)
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if m == nil || err != nil {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	for _, hr := range m.HTMLRoutes {
+		for _, pattern := range hr.Match.ExcludeHosts {
+			if matchesHostPatternLinearGo(host, pattern) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // IsWave3SchemaHTMLMode reports whether mode is handled by Category D Universal Schema.org extractors (#237-#241).
 func IsWave3SchemaHTMLMode(mode string) bool {
 	switch mode {
-	case "schema_vehicle_html",
-		"schema_faq_howto_html",
-		"schema_dataset_html",
-		"schema_software_app_html",
-		"schema_medical_html":
+	case "schema_faq_howto_html", "schema_software_app_html":
 		return true
 	default:
 		return false
@@ -100,16 +125,10 @@ func IsWave3SchemaHTMLMode(mode string) bool {
 
 func wave3SchemaDefaultExtractorID(mode string) string {
 	switch mode {
-	case "schema_vehicle_html":
-		return "schema-vehicle"
 	case "schema_faq_howto_html":
 		return "schema-faq-howto"
-	case "schema_dataset_html":
-		return "schema-dataset"
 	case "schema_software_app_html":
 		return "schema-software-app"
-	case "schema_medical_html":
-		return "schema-medical"
 	default:
 		return ""
 	}
@@ -148,16 +167,10 @@ func Wave3SchemaRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "schema_vehicle_html":
-		res = wave3SchemaExtractVehicle(graph, rawHTML, baseURL, extractorID)
 	case "schema_faq_howto_html":
 		res = wave3SchemaExtractFAQHowTo(graph, rawHTML, baseURL, extractorID)
-	case "schema_dataset_html":
-		res = wave3SchemaExtractDataset(graph, rawHTML, baseURL, extractorID)
 	case "schema_software_app_html":
 		res = wave3SchemaExtractSoftwareApp(graph, rawHTML, baseURL, extractorID)
-	case "schema_medical_html":
-		res = wave3SchemaExtractMedical(graph, rawHTML, baseURL, extractorID)
 	}
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -167,28 +180,10 @@ func Wave3SchemaRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 
 func wave3SchemaPassesModePrefilter(mode, rawHTML, _ string) bool {
 	switch mode {
-	case "schema_vehicle_html":
-		return wave3SchemaContainsAnyFold(rawHTML,
-			"vehicle",
-			"car",
-			"motorcycle",
-			"motorizedbicycle",
-			"vehicleidentificationnumber",
-		)
 	case "schema_faq_howto_html":
 		return wave3SchemaContainsAnyFold(rawHTML, "faqpage", "howto")
-	case "schema_dataset_html":
-		return wave3SchemaContainsAnyFold(rawHTML, "dataset", "datacatalog")
 	case "schema_software_app_html":
 		return wave3SchemaContainsAnyFold(rawHTML, "softwareapplication", "webapplication", "mobileapplication")
-	case "schema_medical_html":
-		return wave3SchemaContainsAnyFold(rawHTML,
-			"medicalcondition",
-			"medicalwebpage",
-			"medicalclinic",
-			"physician",
-			"drug",
-		)
 	default:
 		return false
 	}
@@ -201,25 +196,6 @@ func wave3SchemaContainsAnyFold(haystack string, needles ...string) bool {
 		}
 	}
 	return false
-}
-
-func wave3SchemaIsExcludedEventHost(baseURL string) bool {
-	u, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil {
-		return false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	switch host {
-	case "eventbrite.com", "www.eventbrite.com",
-		"meetup.com", "www.meetup.com",
-		"lu.ma", "www.lu.ma",
-		"luma.com", "www.luma.com",
-		"ticketmaster.com", "www.ticketmaster.com",
-		"runsignup.com", "www.runsignup.com":
-		return true
-	default:
-		return false
-	}
 }
 
 func wave3SchemaHasCommercePlatformMarkers(rawHTML string) bool {
@@ -530,52 +506,6 @@ func wave3SchemaExtractRating(raw any) string {
 	return out
 }
 
-func (g *wave3SchemaGraph) formatAddress(raw any) string {
-	switch x := raw.(type) {
-	case string:
-		return wave3SchemaPlain(x, 260)
-	case map[string]any:
-		addr := g.resolve(x)
-		if addr == nil {
-			return ""
-		}
-		street := wave3SchemaPlain(addr["streetAddress"], 140)
-		city := wave3SchemaPlain(addr["addressLocality"], 80)
-		region := wave3SchemaPlain(addr["addressRegion"], 80)
-		postal := wave3SchemaPlain(addr["postalCode"], 32)
-		country := ""
-		switch c := addr["addressCountry"].(type) {
-		case string:
-			country = wave3SchemaPlain(c, 64)
-		case map[string]any:
-			country = wave3SchemaPlain(firstNonNilSchemaGo(c["name"], c["alternateName"]), 64)
-		}
-		var parts []string
-		if street != "" {
-			parts = append(parts, street)
-		}
-		cityReg := strings.TrimSpace(strings.Trim(city+", "+region, ", "))
-		if postal != "" {
-			if cityReg != "" {
-				cityReg += " " + postal
-			} else {
-				cityReg = postal
-			}
-		}
-		if cityReg != "" {
-			parts = append(parts, cityReg)
-		}
-		if country != "" {
-			parts = append(parts, country)
-		}
-		if len(parts) > 0 {
-			return strings.Join(parts, ", ")
-		}
-		return wave3SchemaPlain(addr["name"], 200)
-	}
-	return ""
-}
-
 // wave3SchemaDedupeBullets keeps the first `- **Label**: value` bullet per label (case-insensitive) so a structured
 // field never renders twice; non-labelled bullets dedupe on their exact text.
 func wave3SchemaDedupeBullets(bullets []string) []string {
@@ -638,269 +568,6 @@ func wave3SchemaRenderMarkdown(title string, bullets, sections []string) string 
 // ── #234 schema-recipe ──────────────────────────────────────────────────────────────────────────
 
 // ── #237 schema-vehicle ─────────────────────────────────────────────────────────────────────────
-
-var wave3SchemaVehicleTypes = map[string]bool{
-	"vehicle":          true,
-	"car":              true,
-	"motorcycle":       true,
-	"motorizedbicycle": true,
-}
-
-func (g *wave3SchemaGraph) extractMileage(raw any) string {
-	switch x := raw.(type) {
-	case string, json.Number, float64, int:
-		return wave3SchemaPlain(x, 40)
-	case map[string]any:
-		m := g.resolve(x)
-		if m == nil {
-			return ""
-		}
-		val := wave3SchemaPlain(m["value"], 32)
-		if val == "" {
-			return ""
-		}
-		unit := wave3SchemaPlain(firstNonNilSchemaGo(m["unitText"], m["unitCode"]), 16)
-		if strings.EqualFold(unit, "SMI") {
-			unit = "mi"
-		} else if strings.EqualFold(unit, "KMT") {
-			unit = "km"
-		}
-		if unit != "" {
-			return val + " " + unit
-		}
-		return val
-	}
-	return ""
-}
-
-func wave3SchemaExtractVehicle(g *wave3SchemaGraph, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if wave3SchemaHasCommercePlatformMarkers(rawHTML) {
-		return nil
-	}
-	for _, ent := range g.entities {
-		if (wave3SchemaHasEntityType(ent, "product") || wave3SchemaHasEntityType(ent, "productgroup")) &&
-			wave3SchemaFindMatchingType(ent, wave3SchemaVehicleTypes) == "" {
-			return nil
-		}
-	}
-	for _, ent := range g.nestedEntities {
-		if (wave3SchemaHasEntityType(ent, "product") || wave3SchemaHasEntityType(ent, "productgroup")) &&
-			wave3SchemaFindMatchingType(ent, wave3SchemaVehicleTypes) == "" {
-			return nil
-		}
-	}
-
-	type vehItem struct {
-		schemaType string
-		name       string
-		vin        string
-		make       string
-		model      string
-		year       string
-		mileage    string
-		priceText  string
-		color      string
-		trans      string
-		seller     string
-		url        string
-		desc       string
-	}
-
-	var items []vehItem
-	seen := make(map[string]bool)
-
-	scanList := func(list []map[string]any) {
-		for _, ent := range list {
-			matchedType := wave3SchemaFindMatchingType(ent, wave3SchemaVehicleTypes)
-			rawVIN := jsonScalarToString(firstNonNilSchemaGo(ent["vehicleIdentificationNumber"], ent["vin"]))
-			makeVal := g.extractActorName(firstNonNilSchemaGo(ent["brand"], ent["make"]))
-			modelVal := wave3SchemaPlain(ent["model"], 100)
-			if modelVal == "" {
-				if mm, ok := ent["model"].(map[string]any); ok {
-					modelVal = wave3SchemaPlain(mm["name"], 100)
-				}
-			}
-			if matchedType == "" {
-				if rawVIN != "" && (makeVal != "" || modelVal != "") {
-					matchedType = "Vehicle"
-				} else {
-					continue
-				}
-			}
-
-			// Rule 4: strict 17-char VIN validation excluding I/O/Q; invalid VINs MUST be omitted.
-			validVIN := wave2cHTValidateVIN(rawVIN)
-
-			yearStr := ""
-			if yr, okY := wave2cHTValidateYear(firstNonNilSchemaGo(ent["vehicleModelDate"], ent["modelDate"], ent["year"])); okY {
-				yearStr = strconv.Itoa(yr)
-			}
-			name := wave3SchemaPlain(firstNonNilSchemaGo(ent["name"], ent["headline"]), 220)
-			if name == "" {
-				parts := []string{}
-				if yearStr != "" {
-					parts = append(parts, yearStr)
-				}
-				if makeVal != "" {
-					parts = append(parts, makeVal)
-				}
-				if modelVal != "" {
-					parts = append(parts, modelVal)
-				}
-				name = strings.Join(parts, " ")
-			}
-			if name == "" {
-				continue
-			}
-			vURL := SanitizeSchemaHTTPSURL(ent["url"], baseURL)
-			dedupe := wave3SchemaFirstNonEmpty(validVIN, vURL, name)
-			if seen[dedupe] {
-				continue
-			}
-			seen[dedupe] = true
-			if len(items) >= wave3SchemaMaxRecordsCap {
-				break
-			}
-			offer := g.extractOffer(ent["offers"], baseURL)
-			items = append(items, vehItem{
-				schemaType: matchedType,
-				name:       name,
-				vin:        validVIN,
-				make:       makeVal,
-				model:      modelVal,
-				year:       yearStr,
-				mileage:    g.extractMileage(ent["mileageFromOdometer"]),
-				priceText:  offer.PriceText,
-				color:      wave3SchemaPlain(ent["color"], 64),
-				trans:      wave3SchemaPlain(ent["vehicleTransmission"], 64),
-				seller:     wave3SchemaFirstNonEmpty(g.extractActorName(ent["seller"]), offer.Seller),
-				url:        vURL,
-				desc:       wave3SchemaPlain(ent["description"], 800),
-			})
-		}
-	}
-	scanList(g.entities)
-	if len(items) == 0 && len(g.nestedEntities) > 0 {
-		scanList(g.nestedEntities)
-	}
-	if len(items) == 0 {
-		return nil
-	}
-
-	records := make([]map[string]any, 0, len(items))
-	var links []string
-	seenLink := make(map[string]bool)
-	for _, it := range items {
-		rec := map[string]any{
-			"kind":       "Vehicle",
-			"schemaType": it.schemaType,
-			"name":       it.name,
-		}
-		if it.vin != "" {
-			rec["vin"] = it.vin
-		}
-		if it.make != "" {
-			rec["make"] = it.make
-		}
-		if it.model != "" {
-			rec["model"] = it.model
-		}
-		if it.year != "" {
-			rec["year"] = it.year
-		}
-		if it.mileage != "" {
-			rec["mileage"] = it.mileage
-		}
-		if it.priceText != "" {
-			rec["price"] = it.priceText
-		}
-		if it.seller != "" {
-			rec["seller"] = it.seller
-		}
-		if it.url != "" {
-			rec["url"] = it.url
-			if !seenLink[it.url] {
-				seenLink[it.url] = true
-				links = append(links, it.url)
-			}
-		}
-		records = append(records, rec)
-	}
-
-	var title, desc, md string
-	if len(items) == 1 {
-		v := items[0]
-		title = v.name
-		desc = v.desc
-		bullets := []string{"- **Schema Type**: " + v.schemaType}
-		if v.vin != "" {
-			bullets = append(bullets, "- **VIN**: `"+v.vin+"`")
-		}
-		if v.make != "" {
-			bullets = append(bullets, "- **Make**: "+escapeDeclMarkdownBrackets(v.make))
-		}
-		if v.model != "" {
-			bullets = append(bullets, "- **Model**: "+escapeDeclMarkdownBrackets(v.model))
-		}
-		if v.year != "" {
-			bullets = append(bullets, "- **Year**: "+v.year)
-		}
-		if v.mileage != "" {
-			bullets = append(bullets, "- **Mileage**: "+escapeDeclMarkdownBrackets(v.mileage))
-		}
-		if v.priceText != "" {
-			bullets = append(bullets, "- **Price**: "+v.priceText)
-		}
-		if v.color != "" {
-			bullets = append(bullets, "- **Color**: "+escapeDeclMarkdownBrackets(v.color))
-		}
-		if v.trans != "" {
-			bullets = append(bullets, "- **Transmission**: "+escapeDeclMarkdownBrackets(v.trans))
-		}
-		if v.seller != "" {
-			bullets = append(bullets, "- **Seller**: "+escapeDeclMarkdownBrackets(v.seller))
-		}
-		if v.url != "" {
-			bullets = append(bullets, "- **URL**: "+v.url)
-		}
-		var sections []string
-		if v.desc != "" {
-			sections = append(sections, escapeDeclMarkdownBlock(v.desc))
-		}
-		md = wave3SchemaRenderMarkdown(title, bullets, sections)
-	} else {
-		pageTitle := wave3SchemaPlain(extractTitleLinearQuick(rawHTML), 200)
-		title = wave3SchemaFirstNonEmpty(pageTitle, fmt.Sprintf("Vehicles (%d)", len(items)))
-		bullets := []string{
-			"- **Schema Type**: Vehicle",
-			fmt.Sprintf("- **Vehicles Extracted**: %d", len(items)),
-		}
-		var rows []string
-		for _, v := range items {
-			vinCell := "-"
-			if v.vin != "" {
-				vinCell = "`" + v.vin + "`"
-			}
-			rows = append(rows, fmt.Sprintf("| %s | %s | %s | %s |",
-				escapeDeclMarkdownBrackets(v.name),
-				vinCell,
-				wave3SchemaFirstNonEmpty(v.mileage, "-"),
-				wave3SchemaFirstNonEmpty(v.priceText, "-"),
-			))
-		}
-		sec := "## Vehicles\n\n| Vehicle | VIN | Mileage | Price |\n|---|---|---|---|\n" + strings.Join(rows, "\n")
-		md = wave3SchemaRenderMarkdown(title, bullets, []string{sec})
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md,
-		Links:       links,
-		Records:     records,
-	}
-}
 
 // ── #238 schema-faq-howto ───────────────────────────────────────────────────────────────────────
 
@@ -1182,156 +849,6 @@ func wave3SchemaBuildHowToResult(g *wave3SchemaGraph, howto map[string]any, base
 }
 
 // ── #239 schema-dataset ─────────────────────────────────────────────────────────────────────────
-
-func wave3SchemaExtractDataset(g *wave3SchemaGraph, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if wave3SchemaHasCommercePlatformMarkers(rawHTML) || g.hasAnyType("product", "productgroup") {
-		return nil
-	}
-	var ds map[string]any
-	var dsType string
-	for _, ent := range g.entities {
-		if wave3SchemaHasEntityType(ent, "dataset") {
-			ds = ent
-			dsType = "Dataset"
-			break
-		}
-	}
-	if ds == nil {
-		for _, ent := range g.entities {
-			if wave3SchemaHasEntityType(ent, "datacatalog") {
-				ds = ent
-				dsType = "DataCatalog"
-				break
-			}
-		}
-	}
-	if ds == nil {
-		return nil
-	}
-
-	name := wave3SchemaPlain(firstNonNilSchemaGo(ds["name"], ds["headline"]), 260)
-	if name == "" {
-		return nil
-	}
-	desc := SanitizeSchemaRichMarkdown(ds["description"], baseURL, nil, 8000)
-	descPlain := wave3SchemaPlain(ds["description"], 512)
-	creator := g.extractActorName(firstNonNilSchemaGo(ds["creator"], ds["publisher"], ds["sourceOrganization"]))
-	license := ""
-	switch lv := ds["license"].(type) {
-	case string:
-		license = wave3SchemaPlain(lv, 400)
-	case map[string]any:
-		lm := g.resolve(lv)
-		license = wave3SchemaPlain(firstNonNilSchemaGo(lm["name"], lm["url"]), 400)
-	}
-	temporal := wave3SchemaJoinStrings(ds["temporalCoverage"], 3, 120)
-	spatial := wave3SchemaJoinStrings(ds["spatialCoverage"], 4, 120)
-	identifier := ""
-	switch iv := ds["identifier"].(type) {
-	case string, json.Number, float64, int:
-		identifier = wave3SchemaPlain(iv, 160)
-	case map[string]any:
-		identifier = wave3SchemaPlain(firstNonNilSchemaGo(iv["value"], iv["name"], iv["url"]), 160)
-	case []any:
-		identifier = wave3SchemaJoinStrings(iv, 3, 120)
-	}
-
-	bullets := []string{"- **Schema Type**: " + dsType}
-	if creator != "" {
-		bullets = append(bullets, "- **Creator**: "+escapeDeclMarkdownBrackets(creator))
-	}
-	if identifier != "" {
-		bullets = append(bullets, "- **Identifier**: `"+identifier+"`")
-	}
-	if temporal != "" {
-		bullets = append(bullets, "- **Temporal Coverage**: "+escapeDeclMarkdownBrackets(temporal))
-	}
-	if spatial != "" {
-		bullets = append(bullets, "- **Spatial Coverage**: "+escapeDeclMarkdownBrackets(spatial))
-	}
-	if license != "" {
-		bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(license))
-	}
-
-	var distRecords []map[string]any
-	var distRows []string
-	var links []string
-	seenLink := make(map[string]bool)
-	addLink := func(u string) {
-		if u != "" && !seenLink[u] {
-			seenLink[u] = true
-			links = append(links, u)
-		}
-	}
-	if u := SanitizeSchemaHTTPSURL(ds["url"], baseURL); u != "" {
-		addLink(u)
-	}
-
-	for _, dist := range g.resolveList(ds["distribution"]) {
-		if len(distRecords) >= wave3SchemaMaxRecordsCap {
-			break
-		}
-		dURL := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(dist["contentUrl"], dist["url"]), baseURL)
-		fmtStr := wave3SchemaPlain(firstNonNilSchemaGo(dist["encodingFormat"], dist["fileFormat"]), 64)
-		sizeStr := wave3SchemaPlain(dist["contentSize"], 48)
-		dName := wave3SchemaPlain(dist["name"], 140)
-		if dURL == "" && fmtStr == "" && dName == "" {
-			continue
-		}
-		rec := map[string]any{"kind": "DataDownload"}
-		if dName != "" {
-			rec["name"] = dName
-		}
-		if dURL != "" {
-			rec["contentUrl"] = dURL
-			addLink(dURL)
-		}
-		if fmtStr != "" {
-			rec["encodingFormat"] = fmtStr
-		}
-		if sizeStr != "" {
-			rec["contentSize"] = sizeStr
-		}
-		distRecords = append(distRecords, rec)
-		label := wave3SchemaFirstNonEmpty(dName, fmtStr, "Download")
-		urlCell := "-"
-		if dURL != "" {
-			urlCell = fmt.Sprintf("[%s](%s)", escapeMarkdownLinkLabelGo(label), PercentEncodeUnsafeRecordURLChars(dURL))
-		} else {
-			urlCell = escapeDeclMarkdownBrackets(label)
-		}
-		distRows = append(distRows, fmt.Sprintf("| %s | %s | %s |",
-			urlCell,
-			escapeDeclMarkdownBrackets(wave3SchemaFirstNonEmpty(fmtStr, "-")),
-			escapeDeclMarkdownBrackets(wave3SchemaFirstNonEmpty(sizeStr, "-")),
-		))
-	}
-
-	var sections []string
-	if desc != "" {
-		sections = append(sections, desc)
-	}
-	if len(distRows) > 0 {
-		sections = append(sections, "## Distributions\n\n| Distribution | Format | Size |\n|---|---|---|\n"+strings.Join(distRows, "\n"))
-	}
-
-	md := wave3SchemaRenderMarkdown(name, bullets, sections)
-	if md == "" {
-		return nil
-	}
-	out := &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Description: descPlain,
-		Author:      creator,
-		Markdown:    md,
-		Links:       links,
-	}
-	if len(distRecords) > 0 {
-		out.Records = distRecords
-	}
-	return out
-}
 
 // ── #240 schema-software-app ────────────────────────────────────────────────────────────────────
 
@@ -1654,142 +1171,3 @@ func wave3SchemaExtractSoftwareApp(g *wave3SchemaGraph, rawHTML, baseURL, extrac
 }
 
 // ── #241 schema-medical ─────────────────────────────────────────────────────────────────────────
-
-var wave3SchemaMedicalPriority = []string{
-	"medicalcondition",
-	"drug",
-	"physician",
-	"medicalclinic",
-	"medicalwebpage",
-}
-
-func wave3SchemaExtractMedical(g *wave3SchemaGraph, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if g.hasAnyType("product", "productgroup") {
-		return nil
-	}
-
-	var med map[string]any
-	var medType string
-	for _, target := range wave3SchemaMedicalPriority {
-		for _, ent := range g.entities {
-			for _, t := range normalizeSchemaTypesSchemaGo(ent["@type"]) {
-				if strings.ToLower(t) == target {
-					med = ent
-					medType = t
-					break
-				}
-			}
-			if med != nil {
-				break
-			}
-		}
-		if med != nil {
-			break
-		}
-	}
-	if med == nil {
-		return nil
-	}
-
-	name := wave3SchemaPlain(firstNonNilSchemaGo(med["name"], med["headline"]), 240)
-	if name == "" {
-		if about := g.resolve(med["about"]); about != nil {
-			name = wave3SchemaPlain(firstNonNilSchemaGo(about["name"], about["headline"]), 240)
-		}
-	}
-	if name == "" {
-		return nil
-	}
-
-	headline := wave3SchemaPlain(med["headline"], 260)
-	desc := wave3SchemaPlain(med["description"], 1200)
-	specialty := wave3SchemaJoinStrings(med["medicalSpecialty"], 6, 80)
-	symptoms := wave3SchemaJoinStrings(med["signOrSymptom"], 12, 100)
-	treatments := wave3SchemaJoinStrings(med["possibleTreatment"], 12, 100)
-	activeIng := wave3SchemaJoinStrings(med["activeIngredient"], 6, 100)
-	dosageForm := wave3SchemaPlain(med["dosageForm"], 80)
-	nonProp := wave3SchemaPlain(med["nonProprietaryName"], 120)
-	addr := g.formatAddress(med["address"])
-	tel := wave3SchemaPlain(med["telephone"], 60)
-	reviewed := wave3SchemaPlain(firstNonNilSchemaGo(med["lastReviewed"], med["dateModified"], med["datePublished"]), 64)
-	author := g.extractActorName(firstNonNilSchemaGo(med["author"], med["publisher"]))
-	u := SanitizeSchemaHTTPSURL(med["url"], baseURL)
-
-	bullets := []string{"- **Schema Type**: " + medType}
-	if headline != "" && headline != name {
-		bullets = append(bullets, "- **Headline**: "+escapeDeclMarkdownBrackets(headline))
-	}
-	if specialty != "" {
-		bullets = append(bullets, "- **Medical Specialty**: "+escapeDeclMarkdownBrackets(specialty))
-	}
-	if activeIng != "" {
-		bullets = append(bullets, "- **Active Ingredient**: "+escapeDeclMarkdownBrackets(activeIng))
-	}
-	if nonProp != "" {
-		bullets = append(bullets, "- **Non-Proprietary Name**: "+escapeDeclMarkdownBrackets(nonProp))
-	}
-	if dosageForm != "" {
-		bullets = append(bullets, "- **Dosage Form**: "+escapeDeclMarkdownBrackets(dosageForm))
-	}
-	if symptoms != "" {
-		bullets = append(bullets, "- **Signs or Symptoms**: "+escapeDeclMarkdownBrackets(symptoms))
-	}
-	if treatments != "" {
-		bullets = append(bullets, "- **Possible Treatments**: "+escapeDeclMarkdownBrackets(treatments))
-	}
-	if addr != "" {
-		bullets = append(bullets, "- **Address**: "+escapeDeclMarkdownBrackets(addr))
-	}
-	if tel != "" {
-		bullets = append(bullets, "- **Telephone**: "+escapeDeclMarkdownBrackets(tel))
-	}
-	if reviewed != "" {
-		bullets = append(bullets, "- **Last Reviewed / Modified**: "+reviewed)
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(author))
-	}
-
-	var sections []string
-	if desc != "" {
-		sections = append(sections, escapeDeclMarkdownBlock(desc))
-	}
-	var links []string
-	if u != "" {
-		links = append(links, u)
-	}
-	rec := map[string]any{
-		"kind":       "MedicalEntity",
-		"schemaType": medType,
-		"name":       name,
-	}
-	if specialty != "" {
-		rec["medicalSpecialty"] = specialty
-	}
-	if activeIng != "" {
-		rec["activeIngredient"] = activeIng
-	}
-	if dosageForm != "" {
-		rec["dosageForm"] = dosageForm
-	}
-	if addr != "" {
-		rec["address"] = addr
-	}
-	if tel != "" {
-		rec["telephone"] = tel
-	}
-	if reviewed != "" {
-		rec["lastReviewed"] = reviewed
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         name,
-		Description:   desc,
-		Author:        author,
-		PublishedTime: reviewed,
-		Markdown:      wave3SchemaRenderMarkdown(name, bullets, sections),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}
-}

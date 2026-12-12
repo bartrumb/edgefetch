@@ -3,6 +3,7 @@
 id: schema-event
 name: Schema.org Event (Universal)
 category: commerce-social
+dsl: 2
 description: "Universal Schema.org Event JSON-LD extractor for venues, parks departments, clubs, and event calendars: name, start/end, venue and address, organizer, performer, offers/price, status, and attendance mode. Lists every Event on series and calendar pages while yielding on dedicated ticketing/race platforms."
 domains:
   - neworleanscitypark.org
@@ -32,5 +33,209 @@ htmlRoutes:
         - www.ticketmaster.com
         - runsignup.com
         - www.runsignup.com
-    uses: legacy/schema_event_html
-    justification: "Universal Schema.org Event graph walker handling nested Place/VirtualLocation/Offer arrays."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - just a moment...
+          - challenge-platform
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+          - geo.captcha-delivery.com
+          - datadome
+          - px-captcha
+        rejectSmallPage:
+          - { maxBytes: 32768, anyOf: [ cf-turnstile ] }
+        requireVars: [ _hasLd, _hasType, _noProduct, _count, _pageOk ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            products: { types: [ Product, ProductGroup, Recipe ], exactTypes: true }
+            found: { types: [ MusicEvent, SportsEvent, BusinessEvent, EducationEvent, SocialEvent, PublicationEvent, HackathonEvent, Event ], exactTypes: true, resolveRefs: [ location, organizer, performer ] }
+      collections:
+        events:
+          arrayPath: found
+          filter: { all: [ { field: name, fieldTypes: [ string, number ], op: matches, value: '\S' }, { field: startDate, fieldTypes: [ string, number ], op: matches, value: '\S' } ] }
+          limit: 50
+      vars:
+        _hasLd:
+          regexExtract: { source: raw, pattern: "(?i)(ld\\+json|ld&#x2b;json|ld&#43;json)", group: 1 }
+        _hasType:
+          regexExtract: { source: raw, pattern: "(?i)(event)", group: 1 }
+        _pageTitle: { cssText: [ title ] }
+        _pageH1: { cssText: [ h1 ] }
+        _badTitle1: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required)(?:\b|$)' } ] }
+        _badTitle2: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badTitle3: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badTitle4: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badH11: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required)(?:\b|$)' } ] }
+        _badH12: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badH13: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badH14: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/?#]+/(?:error|404|not-found|login|signin)(?:$|[?#])' } ] }
+        _badPage: { coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badH11, _badH12, _badH13, _badH14 ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ] }
+        _products: { lenOf: products }
+        _noProduct: { literal: "1", steps: [ { op: when, when: { var: _products, op: equals, value: "0" } } ] }
+        _count: { lenOf: events, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        _found: { lenOf: found }
+        one: { coalesceVars: [ _count ], steps: [ { op: when, when: { op: equals, value: "1" } } ] }
+        many: { coalesceVars: [ _count ], steps: [ { op: when, when: { op: notEquals, value: "1" } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 300 } ] }
+        listTitle: { coalesceVars: [ pageTitle, name ] }
+        title: { whenVars: [ one ], template: "{name}", fallbackVar: listTitle }
+        summary: { paths: [ 'events[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+        about: { whenVars: [ one ], template: "{description}" }
+        ticketLink: { whenVars: [ ticketUrl ], template: "[Tickets]({ticketUrl})", safeMarkdownTpl: true }
+        cardUrl: { whenVars: [ one ], template: "{url}" }
+        name: { paths: [ 'events[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+        start: { paths: [ 'events[0].startDate' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 60 } ] }
+        end: { paths: [ 'events[0].endDate' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 60 } ] }
+        status: { paths: [ 'events[0].eventStatus' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" } ] }
+        attendance: { paths: [ 'events[0].eventAttendanceMode' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" } ] }
+        venue: { paths: [ 'events[0].location.name', 'events[0].location[0].name', 'events[0].location.url', 'events[0].location[0].url', 'events[0].location', 'events[0].location[0]' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }
+        address:
+          paths: [ 'events[0].location.address', 'events[0].location[0].address' ]
+          each: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{addrText}", "{street}", "{city}", "{region}", "{postal}", "{country}" ], sep: ", " } ] }
+          eachVars:
+            addrText: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+            street: { paths: [ streetAddress, streetAddress.name, streetAddress.@value, streetAddress.value, streetAddress.data, streetAddress.text, 'streetAddress[0]', 'streetAddress[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            city: { paths: [ addressLocality, addressLocality.name, addressLocality.@value, addressLocality.value, addressLocality.data, addressLocality.text, 'addressLocality[0]', 'addressLocality[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            region: { paths: [ addressRegion, addressRegion.name, addressRegion.@value, addressRegion.value, addressRegion.data, addressRegion.text, 'addressRegion[0]', 'addressRegion[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            postal: { paths: [ postalCode, postalCode.name, postalCode.@value, postalCode.value, postalCode.data, postalCode.text, 'postalCode[0]', 'postalCode[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            country: { paths: [ addressCountry, addressCountry.name, addressCountry.@value, addressCountry.value, addressCountry.data, addressCountry.text, 'addressCountry[0]', 'addressCountry[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+          limit: 5
+          join: "; "
+        organizer: { paths: [ 'events[0].organizer' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }, limit: 5, join: ", " }
+        performer: { paths: [ 'events[0].performer' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }, limit: 5, join: ", " }
+        price:
+          paths: [ 'events[0].offers' ]
+          each: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{amount}", "{currency}" ], sep: " " }, { op: when, when: { var: amount, op: truthy } } ] }
+          eachVars:
+            exact: { paths: [ price ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+            low: { paths: [ lowPrice ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+            high: { paths: [ highPrice ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+            higher: { coalesceVars: [ high ], steps: [ { op: when, when: { op: notEquals, valueVar: low } } ] }
+            range: { whenVars: [ low, higher ], template: "{low}–{higher}", fallbackVar: low }
+            amount: { coalesceVars: [ exact, range ] }
+            currency: { paths: [ priceCurrency ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 8 } ] }
+          limit: 4
+          join: "; "
+        ticketUrl: { paths: [ 'events[0].offers' ], each: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }, limit: 1, join: " " }
+        url: { paths: [ 'events[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+        description: { paths: [ 'events[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        type: { paths: [ "events[0].@type" ], each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" }, { op: regex, pattern: '(?i)^(?:musicevent|sportsevent|businessevent|educationevent|socialevent|publicationevent|hackathonevent|event)$' } ] }, limit: 1, join: " " }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: summary
+        publishedTimeVar: start
+        pagination: { totalVar: _found, returnedVar: _count }
+        bullets:
+          - { label: Events, template: "{many}", whenVar: many }
+          - { label: Type, template: "{type}", whenVar: type, unlessVar: many }
+          - { label: Start, template: "{start}", whenVar: start, unlessVar: many }
+          - { label: End, template: "{end}", whenVar: end, unlessVar: many }
+          - { label: Venue, template: "{venue}", whenVar: venue, unlessVar: many }
+          - { label: Address, template: "{address}", whenVar: address, unlessVar: many }
+          - { label: Organizer, template: "{organizer}", whenVar: organizer, unlessVar: many }
+          - { label: Performer, template: "{performer}", whenVar: performer, unlessVar: many }
+          - { label: Price, template: "{price}", whenVar: price, unlessVar: many }
+          - { label: Status, template: "{status}", whenVar: status, unlessVar: many }
+          - { label: Attendance, template: "{attendance}", whenVar: attendance, unlessVar: many }
+          - { label: Tickets, template: "{ticketLink}", whenVar: ticketLink, unlessVar: many }
+        sections:
+          - { textVar: about }
+          - whenVar: many
+            arrayPath: events
+            limit: 50
+            collectLinkVars: [ url ]
+            itemVars:
+              name: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+              start: { paths: [ startDate ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 60 } ] }
+              end: { paths: [ endDate ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 60 } ] }
+              status: { paths: [ eventStatus ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" } ] }
+              attendance: { paths: [ eventAttendanceMode ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" } ] }
+              venue: { paths: [ location.name, 'location[0].name', location.url, 'location[0].url', location, 'location[0]' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }
+              address:
+                paths: [ location.address, 'location[0].address' ]
+                each: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{addrText}", "{street}", "{city}", "{region}", "{postal}", "{country}" ], sep: ", " } ] }
+                eachVars:
+                  addrText: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+                  street: { paths: [ streetAddress, streetAddress.name, streetAddress.@value, streetAddress.value, streetAddress.data, streetAddress.text, 'streetAddress[0]', 'streetAddress[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  city: { paths: [ addressLocality, addressLocality.name, addressLocality.@value, addressLocality.value, addressLocality.data, addressLocality.text, 'addressLocality[0]', 'addressLocality[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  region: { paths: [ addressRegion, addressRegion.name, addressRegion.@value, addressRegion.value, addressRegion.data, addressRegion.text, 'addressRegion[0]', 'addressRegion[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  postal: { paths: [ postalCode, postalCode.name, postalCode.@value, postalCode.value, postalCode.data, postalCode.text, 'postalCode[0]', 'postalCode[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  country: { paths: [ addressCountry, addressCountry.name, addressCountry.@value, addressCountry.value, addressCountry.data, addressCountry.text, 'addressCountry[0]', 'addressCountry[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+                limit: 5
+                join: "; "
+              organizer: { paths: [ organizer ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }, limit: 5, join: ", " }
+              performer: { paths: [ performer ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }, limit: 5, join: ", " }
+              price:
+                paths: [ offers ]
+                each: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{amount}", "{currency}" ], sep: " " }, { op: when, when: { var: amount, op: truthy } } ] }
+                eachVars:
+                  exact: { paths: [ price ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+                  low: { paths: [ lowPrice ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+                  high: { paths: [ highPrice ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+                  higher: { coalesceVars: [ high ], steps: [ { op: when, when: { op: notEquals, valueVar: low } } ] }
+                  range: { whenVars: [ low, higher ], template: "{low}–{higher}", fallbackVar: low }
+                  amount: { coalesceVars: [ exact, range ] }
+                  currency: { paths: [ priceCurrency ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 8 } ] }
+                limit: 4
+                join: "; "
+              ticketUrl: { paths: [ offers ], each: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }, limit: 1, join: " " }
+              url: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+              description: { paths: [ description ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1200 } ] }
+              type: { paths: [ "@type" ], each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" }, { op: regex, pattern: '(?i)^(?:musicevent|sportsevent|businessevent|educationevent|socialevent|publicationevent|hackathonevent|event)$' } ] }, limit: 1, join: " " }
+              # A cell holds 180 characters; the record keeps the whole name.
+              label: { coalesceVars: [ name ], steps: [ { op: plainField, maxChars: 170 } ] }
+              cell: { whenVars: [ url ], template: "[{label}]({url})", safeMarkdownTpl: true, fallbackVar: name }
+            columns:
+              - { header: Event, template: "{cell}", keepLink: true }
+              - { header: Start, template: "{start}" }
+              - { header: End, template: "{end}" }
+              - { header: Venue, template: "{venue}" }
+              - { header: Address, template: "{address}" }
+              - { header: Price, template: "{price}" }
+            recordFields:
+              name: "{name}"
+              type: "{type}"
+              startDate: "{start}"
+              endDate: "{end}"
+              status: "{status}"
+              attendanceMode: "{attendance}"
+              venue: "{venue}"
+              address: "{address}"
+              organizer: "{organizer}"
+              performer: "{performer}"
+              price: "{price}"
+              ticketUrl: "{ticketUrl}"
+              url: "{url}"
+              description: "{description}"
+        linksVars: [ cardUrl ]
+        recordFields:
+          name: "{name}"
+          type: "{type}"
+          startDate: "{start}"
+          endDate: "{end}"
+          status: "{status}"
+          attendanceMode: "{attendance}"
+          venue: "{venue}"
+          address: "{address}"
+          organizer: "{organizer}"
+          performer: "{performer}"
+          price: "{price}"
+          ticketUrl: "{ticketUrl}"
+          url: "{url}"
+          description: "{description}"

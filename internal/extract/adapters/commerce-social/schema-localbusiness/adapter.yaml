@@ -3,6 +3,7 @@
 id: schema-localbusiness
 name: Schema.org LocalBusiness (Universal)
 category: commerce-social
+dsl: 2
 description: "Universal Schema.org LocalBusiness JSON-LD extractor (Restaurant, Store, AutoDealer, BikeStore and every *Business/*Store subtype) for location, dealer, and shop pages: name, address, phone, geo, opening hours, price range, rating, and amenities. Skips pages whose main entity is an article, product, recipe, job, vehicle, medical, or event."
 domains:
   - www.chipotle.com
@@ -18,5 +19,179 @@ htmlRoutes:
   - id: schema-localbusiness
     match:
       exactSegments: false
-    uses: legacy/schema_localbusiness_html
-    justification: "Universal Schema.org LocalBusiness graph walker formatting openingHoursSpecification and geo coords."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - just a moment...
+          - challenge-platform
+          - we're unable to allow access
+          - you must be logged in
+          - sign in to view
+          - please sign in to continue
+          - geo.captcha-delivery.com
+          - datadome
+          - px-captcha
+        rejectSmallPage:
+          - { maxBytes: 32768, anyOf: [ cf-turnstile ] }
+        requireVars: [ _hasLd, _hasType, _notShop, _noProduct, name, _pageOk ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            nodes: { types: [ "*" ], exactTypes: true, resolveRefs: [ address, geo ] }
+      collections:
+        others: { arrayPath: nodes, filter: { all: [ { fields: [ "@type", "@type[0]", "@type[1]", "@type[2]", "@type[3]" ], fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:https?://schema\.org/)?(?:product|productgroup|jobposting|recipe|newsarticle|blogposting|article|reportagenewsarticle|car|vehicle|motorcycle|motorizedbicycle|course|courseinstance|educationaloccupationalprogram|dataset|datacatalog|softwareapplication|webapplication|mobileapplication|medicalcondition|drug|physician|medicalclinic|medicalwebpage|menu|menusection|menuitem|musicevent|sportsevent|businessevent|educationevent|socialevent|publicationevent|hackathonevent|event)\s*$' } ] } }
+        menus:
+          arrayPath: nodes
+          filter: { any: [ { field: hasMenu, fieldTypes: [ object ], op: exists }, { field: "hasMenu[0]", op: exists } ] }
+        lb:
+          arrayPath: nodes
+          filter:
+            all:
+              - { field: name, fieldTypes: [ string, number ], op: matches, value: '\S' }
+              - any:
+                  - { fields: [ "@type", "@type[0]", "@type[1]", "@type[2]", "@type[3]" ], fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:https?://schema\.org/)?(?:restaurant|store|medicalbusiness|lodgingbusiness|automotivebusiness|financialservice|localbusiness|autorepair|foodestablishment|bakery|cafeorcoffeeshop|barorpub|dentist|attorney|legalservice|realestateagent|sportsactivitylocation|professionalservice)\s*$' }
+                  - { fields: [ "@type", "@type[0]", "@type[1]", "@type[2]", "@type[3]" ], fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:https?://schema\.org/)?[a-z0-9_-]*(?:store|business|dealer)\s*$' }
+              - any:
+                  - { field: address, op: exists }
+                  - { field: telephone, op: exists }
+                  - { field: openingHours, op: exists }
+                  - { field: openingHoursSpecification, op: exists }
+                  - { field: geo, op: exists }
+          limit: 1
+        point:
+          arrayPath: lb[0].geo
+          asArray: true
+          filter: { all: [ { field: latitude, fieldTypes: [ string, number ], op: matches, value: '\S' }, { field: longitude, fieldTypes: [ string, number ], op: matches, value: '\S' } ] }
+          limit: 1
+      vars:
+        _hasLd:
+          regexExtract: { source: raw, pattern: "(?i)(ld\\+json|ld&#x2b;json|ld&#43;json)", group: 1 }
+        _hasType:
+          regexExtract: { source: raw, pattern: "(?i)(store|business|dealer|restaurant|financialservice|autorepair|foodestablishment|bakery|cafeorcoffeeshop|barorpub|dentist|attorney|legalservice|realestateagent|sportsactivitylocation|professionalservice)", group: 1 }
+        _pageTitle: { cssText: [ title ] }
+        _pageH1: { cssText: [ h1 ] }
+        _badTitle1: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required)(?:\b|$)' } ] }
+        _badTitle2: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badTitle3: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badTitle4: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badH11: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required)(?:\b|$)' } ] }
+        _badH12: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badH13: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badH14: { coalesceVars: [ _pageH1 ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/?#]+/(?:error|404|not-found|login|signin)(?:$|[?#])' } ] }
+        _badPage: { coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badH11, _badH12, _badH13, _badH14 ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ] }
+        _shop:
+          regexExtract: { source: raw, pattern: "(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)", group: 1 }
+        _notShop: { literal: "1", steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
+        _products: { lenOf: others }
+        _menus: { lenOf: menus }
+        _others: { literal: "1", steps: [ { op: when, when: { var: _products, op: equals, value: "0" } }, { op: when, when: { var: _menus, op: equals, value: "0" } } ] }
+        _noProduct: { coalesceVars: [ _others ] }
+        name: { paths: [ 'lb[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+        mainType: { paths: [ "lb[0].@type" ], each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" }, { op: regex, pattern: '(?i)^(?:restaurant|store|medicalbusiness|lodgingbusiness|automotivebusiness|financialservice|localbusiness)$' } ] }, limit: 1, join: " " }
+        subType: { paths: [ "lb[0].@type" ], each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" }, { op: regex, pattern: '(?i)^(?:autorepair|foodestablishment|bakery|cafeorcoffeeshop|barorpub|dentist|attorney|legalservice|realestateagent|sportsactivitylocation|professionalservice)$' } ] }, limit: 1, join: " " }
+        shopType: { paths: [ "lb[0].@type" ], each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?i)^https?://schema\.org/', to: "" }, { op: regex, pattern: '(?i)^[a-z0-9_-]*(?:store|business|dealer)$' } ] }, limit: 1, join: " " }
+        type: { coalesceVars: [ mainType, subType, shopType ] }
+        address:
+          paths: [ 'lb[0].address' ]
+          each: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{addrText}", "{street}", "{city}", "{region}", "{postal}", "{country}" ], sep: ", " } ] }
+          eachVars:
+            addrText: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+            street: { paths: [ streetAddress, streetAddress.name, streetAddress.@value, streetAddress.value, streetAddress.data, streetAddress.text, 'streetAddress[0]', 'streetAddress[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            city: { paths: [ addressLocality, addressLocality.name, addressLocality.@value, addressLocality.value, addressLocality.data, addressLocality.text, 'addressLocality[0]', 'addressLocality[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            region: { paths: [ addressRegion, addressRegion.name, addressRegion.@value, addressRegion.value, addressRegion.data, addressRegion.text, 'addressRegion[0]', 'addressRegion[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            postal: { paths: [ postalCode, postalCode.name, postalCode.@value, postalCode.value, postalCode.data, postalCode.text, 'postalCode[0]', 'postalCode[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+            country: { paths: [ addressCountry, addressCountry.name, addressCountry.@value, addressCountry.value, addressCountry.data, addressCountry.text, 'addressCountry[0]', 'addressCountry[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 160 } ] }
+          limit: 5
+          join: "; "
+        telephone: { paths: [ 'lb[0].telephone' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 40 } ] }
+        priceRange: { paths: [ 'lb[0].priceRange' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+        description: { paths: [ 'lb[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1500 } ] }
+        summary: { paths: [ 'lb[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+        cuisines: { coalesceVars: [ cuisinesSplit, cuisinesList ] }
+        cuisinesRaw: { paths: [ 'lb[0].servesCuisine' ], pathTypes: [ string ] }
+        cuisinesSplit: { regexSplit: { template: "{cuisinesRaw}", pattern: ",", limit: 64 }, each: { template: "{_value}", steps: [ { op: plainField, maxChars: 200 } ] }, limit: 6, join: "\n" }
+        cuisinesList: { paths: [ 'lb[0].servesCuisine' ], pathTypes: [ array, object, number ], each: { paths: [ _value, name, "@value", value, data, text ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }, limit: 6, join: "\n" }
+        cuisine: { coalesceVars: [ cuisines ], steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
+        amenities: { coalesceVars: [ amenitiesSplit, amenitiesList ] }
+        amenitiesRaw: { paths: [ 'lb[0].makesOffer' ], pathTypes: [ string ] }
+        amenitiesSplit: { regexSplit: { template: "{amenitiesRaw}", pattern: ",", limit: 64 }, each: { template: "{_value}", steps: [ { op: plainField, maxChars: 200 } ] }, limit: 25, join: "\n" }
+        amenitiesList: { paths: [ 'lb[0].makesOffer' ], pathTypes: [ array, object, number ], each: { paths: [ _value, name, "@value", value, data, text ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }, limit: 25, join: "\n" }
+        amenityText: { coalesceVars: [ amenities ], steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
+        ownUrl: { paths: [ 'lb[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+        pageUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl, mode: encode } ] }
+        url: { coalesceVars: [ ownUrl, pageUrl ] }
+        website: { whenVars: [ url ], template: "[{url}]({url})", safeMarkdownTpl: true }
+        latitude: { paths: [ 'point[0].latitude' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+        longitude: { paths: [ 'point[0].longitude' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 } ] }
+        coordinates: { whenVars: [ latitude, longitude ], template: "{latitude}, {longitude}" }
+        ratingValue: { paths: [ 'lb[0].aggregateRating.ratingValue' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 10 } ] }
+        ratingCount: { paths: [ 'lb[0].aggregateRating.ratingCount', 'lb[0].aggregateRating.reviewCount' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 12 } ] }
+        rating: { whenVars: [ ratingValue ], template: "{ratingValue} ({ratingCount} reviews)" }
+        dayHours:
+          paths: [ 'lb[0].openingHoursSpecification' ]
+          pathTypes: [ array ]
+          each: { whenVars: [ days, opens ], template: "{days} {opens}–{closes}" }
+          eachVars:
+            days: { paths: [ dayOfWeek ], pathTypes: [ string, number, array ], join: ", ", steps: [ { op: regex, mode: replace, pattern: '(?i)https?://schema\.org/', to: "" }, { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?:\s*,)+\s*', to: ", " }, { op: regex, mode: replace, pattern: '^[,\s]+|[,\s]+$', to: "" } ] }
+            opens: { paths: [ opens ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 10 } ] }
+            closes: { paths: [ closes ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 10 } ] }
+          limit: 14
+          join: "\n"
+        plainHours: { coalesceVars: [ plainHoursSplit, plainHoursList ] }
+        plainHoursRaw: { paths: [ 'lb[0].openingHours' ], pathTypes: [ string ] }
+        plainHoursSplit: { regexSplit: { template: "{plainHoursRaw}", pattern: ",", limit: 64 }, each: { template: "{_value}", steps: [ { op: plainField, maxChars: 200 } ] }, limit: 14, join: "\n" }
+        plainHoursList: { paths: [ 'lb[0].openingHours' ], pathTypes: [ array, object, number ], each: { paths: [ _value, name, "@value", value, data, text ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }, limit: 14, join: "\n" }
+        hours: { coalesceVars: [ dayHours, plainHours ] }
+        hoursList: { whenVars: [ hours ], template: "{hours}", format: plain_text, steps: [ { op: regex, mode: replace, pattern: '(?m)^', to: "- " } ] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: summary
+        pagination: { defaultTotal: 1, omitTruncated: true }
+        bullets:
+          - { label: Type, template: "{type}", whenVar: type }
+          - { label: Address, template: "{address}", whenVar: address }
+          - { label: Phone, template: "{telephone}", whenVar: telephone }
+          - { label: Coordinates, template: "{coordinates}", whenVar: coordinates }
+          - { label: Price Range, template: "{priceRange}", whenVar: priceRange }
+          - { label: Cuisine, template: "{cuisine}", whenVar: cuisine }
+          - { label: Rating, template: "{rating}", whenVar: rating }
+          - { label: Website, template: "{website}", whenVar: website }
+        sections:
+          - { heading: Hours, textVar: hoursList }
+          - { heading: Amenities, textVar: amenityText }
+          - { heading: About, textVar: description }
+        linksVars: [ url ]
+        recordFields:
+          name: "{name}"
+          type: "{type}"
+          address: "{address}"
+          telephone: "{telephone}"
+          priceRange: "{priceRange}"
+          description: "{description}"
+          servesCuisine: "{cuisine}"
+          url: "{url}"
+          ratingValue: "{ratingValue}"
+          ratingCount: "{ratingCount}"
+          hours: "{hours}"
+          amenities: "{amenities}"
+        recordTypes:
+          hours: { type: array, sep: "\n" }
+          amenities: { type: array, sep: "\n" }
+          geo:
+            type: object
+            path: "point[0]"
+            fields:
+              latitude: { path: latitude, steps: [ { op: plainField, maxChars: 20 } ] }
+              longitude: { path: longitude, steps: [ { op: plainField, maxChars: 20 } ] }

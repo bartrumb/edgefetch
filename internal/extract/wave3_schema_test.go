@@ -64,7 +64,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		"offers":{"@type":"Offer","price":"25","priceCurrency":"USD","url":"https://events.example.edu/tickets/1"},
 		"url":"https://events.example.edu/jazz-night"
 	}</script></head><body><h1>Blue Note Jazz Night</h1></body></html>`
-	evRes := Round2RunHTML("schema_event_html", singleEventHTML, "https://events.example.edu/jazz-night", "")
+	evRes := runSchemaHTMLMode(t, "schema_event_html", singleEventHTML, "https://events.example.edu/jazz-night", "")
 	if evRes == nil || evRes.ExtractorID != "schema-event" {
 		t.Fatalf("schema-event single failed: %+v", evRes)
 	}
@@ -80,7 +80,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		evObjs = append(evObjs, fmt.Sprintf(`{"@type":"Event","name":"Campus Talk %d","startDate":"2026-12-%02dT12:00:00Z","location":{"@type":"VirtualLocation","name":"Zoom","url":"https://events.example.edu/talk/%d"}}`, i, (i%28)+1, i))
 	}
 	multiEventHTML := `<!doctype html><html><head><title>Stanford Calendar</title><script type="application/ld+json">[` + strings.Join(evObjs, ",") + `]</script></head><body><h1>Calendar</h1></body></html>`
-	mEvRes := Round2RunHTML("schema_event_html", multiEventHTML, "https://events.stanford.edu/", "")
+	mEvRes := runSchemaHTMLMode(t, "schema_event_html", multiEventHTML, "https://events.stanford.edu/", "")
 	if mEvRes == nil || len(mEvRes.Records) != 50 || mEvRes.Total == nil || *mEvRes.Total != 55 || mEvRes.Truncated == nil || !*mEvRes.Truncated {
 		t.Fatalf("schema-event multi-event cap failed: records=%d total=%v trunc=%v", len(mEvRes.Records), mEvRes.Total, mEvRes.Truncated)
 	}
@@ -97,7 +97,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		"priceRange":"$$$",
 		"url":"https://www.apple.com/retail/fifthavenue/"
 	}</script></head><body><h1>Apple Fifth Avenue</h1></body></html>`
-	lbRes := Round2RunHTML("schema_localbusiness_html", lbHTML, "https://www.apple.com/retail/fifthavenue/", "")
+	lbRes := runSchemaHTMLMode(t, "schema_localbusiness_html", lbHTML, "https://www.apple.com/retail/fifthavenue/", "")
 	if lbRes == nil || lbRes.ExtractorID != "schema-localbusiness" {
 		t.Fatalf("schema-localbusiness positive failed: %+v", lbRes)
 	}
@@ -124,7 +124,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 			}
 		]
 	}</script></head><body><h1>2022 Dodge Charger</h1></body></html>`
-	vehRes := Wave3SchemaRunHTML("schema_vehicle_html", vehHTML, "https://dealer.example.com/listings/charger-2022", "")
+	vehRes := runSchemaHTMLMode(t, "schema_vehicle_html", vehHTML, "https://dealer.example.com/listings/charger-2022", "")
 	if vehRes == nil || vehRes.ExtractorID != "schema-vehicle" {
 		t.Fatalf("schema-vehicle positive failed: %+v", vehRes)
 	}
@@ -187,7 +187,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		"spatialCoverage":"North America",
 		"distribution":[{"@type":"DataDownload","name":"GOES-19 Bucket","contentUrl":"https://noaa-goes19.s3.amazonaws.com/index.html","encodingFormat":"application/x-netcdf","contentSize":"1.2 TB"}]
 	}</script></head><body><h1>NOAA GOES</h1></body></html>`
-	dsRes := Wave3SchemaRunHTML("schema_dataset_html", dsHTML, "https://registry.opendata.aws/noaa-goes/", "")
+	dsRes := runSchemaHTMLMode(t, "schema_dataset_html", dsHTML, "https://registry.opendata.aws/noaa-goes/", "")
 	if dsRes == nil || dsRes.ExtractorID != "schema-dataset" {
 		t.Fatalf("schema-dataset positive failed: %+v", dsRes)
 	}
@@ -231,7 +231,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		"possibleTreatment":"Inhaled corticosteroids",
 		"dateModified":"2026-03-30"
 	}</script></head><body><h1>Asthma</h1></body></html>`
-	medRes := Wave3SchemaRunHTML("schema_medical_html", medHTML, "https://my.clevelandclinic.org/health/diseases/6424-asthma", "")
+	medRes := runSchemaHTMLMode(t, "schema_medical_html", medHTML, "https://my.clevelandclinic.org/health/diseases/6424-asthma", "")
 	if medRes == nil || medRes.ExtractorID != "schema-medical" {
 		t.Fatalf("schema-medical positive failed: %+v", medRes)
 	}
@@ -249,7 +249,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		"activeIngredient":"Albuterol sulfate",
 		"dosageForm":"Aerosol, metered"
 	}</script></head><body><h1>Albuterol</h1></body></html>`
-	drugRes := Wave3SchemaRunHTML("schema_medical_html", drugHTML, "https://med.example.org/drugs/albuterol", "")
+	drugRes := runSchemaHTMLMode(t, "schema_medical_html", drugHTML, "https://med.example.org/drugs/albuterol", "")
 	if drugRes == nil || !strings.Contains(drugRes.Markdown, "Albuterol sulfate") || !strings.Contains(drugRes.Markdown, "Aerosol, metered") {
 		t.Fatalf("schema-medical Drug failed: %+v", drugRes)
 	}
@@ -281,19 +281,19 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 	// 2. schema-localbusiness MUST yield on Product, ProductGroup, Recipe, Event, Car, Vehicle, and commerce markers
 	for _, blockingType := range []string{"Product", "ProductGroup", "Recipe", "Event", "Car", "Vehicle", "MedicalClinic"} {
 		html := fmt.Sprintf(`<!doctype html><html><head><title>Store</title><script type="application/ld+json">{"@graph":[{"@type":"LocalBusiness","name":"Shop","telephone":"555-0100"},{"@type":%q,"name":"Item"}]}</script></head><body><h1>Shop</h1></body></html>`, blockingType)
-		if got := Round2RunHTML("schema_localbusiness_html", html, "https://shop.example.com/item", ""); got != nil {
+		if got := runSchemaHTMLMode(t, "schema_localbusiness_html", html, "https://shop.example.com/item", ""); got != nil {
 			t.Fatalf("schema-localbusiness MUST yield when %s is present, got %+v", blockingType, got)
 		}
 	}
 	for _, marker := range []string{"Shopify.shop = 'demo.myshopify.com';", `<link rel="stylesheet" href="/wp-content/plugins/woocommerce-blocks/style.css">`, `<!-- Squarespace -->`, `https://static.wixstatic.com/media/1.png`} {
 		html := fmt.Sprintf(`<!doctype html><html><head><title>Store</title><script>%s</script><script type="application/ld+json">{"@type":"LocalBusiness","name":"Shop","telephone":"555-0100"}</script></head><body><h1>Shop</h1></body></html>`, marker)
-		if got := Round2RunHTML("schema_localbusiness_html", html, "https://shop.example.com/", ""); got != nil {
+		if got := runSchemaHTMLMode(t, "schema_localbusiness_html", html, "https://shop.example.com/", ""); got != nil {
 			t.Fatalf("schema-localbusiness MUST yield on commerce marker %q, got %+v", marker, got)
 		}
 	}
 	// Missing all of address/telephone/openingHours/geo -> yield
 	minimalLB := `<!doctype html><html><head><title>Name Only</title><script type="application/ld+json">{"@type":"LocalBusiness","name":"Name Only Inc"}</script></head><body><h1>Name Only</h1></body></html>`
-	if got := Round2RunHTML("schema_localbusiness_html", minimalLB, "https://example.com/", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_localbusiness_html", minimalLB, "https://example.com/", ""); got != nil {
 		t.Fatalf("schema-localbusiness MUST yield without address/telephone/hours/geo, got %+v", got)
 	}
 
@@ -305,14 +305,14 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 
 	// 4. schema-medical yields when Product is present
 	medProduct := `<!doctype html><html><head><title>Supplement</title><script type="application/ld+json">{"@graph":[{"@type":"MedicalWebPage","name":"Vitamin D"},{"@type":"Product","name":"Vitamin D3 Gummies"}]}</script></head><body><h1>Vitamin D3</h1></body></html>`
-	if got := Wave3SchemaRunHTML("schema_medical_html", medProduct, "https://shop.example.com/products/vitd", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_medical_html", medProduct, "https://shop.example.com/products/vitd", ""); got != nil {
 		t.Fatalf("schema-medical MUST yield when Product is present, got %+v", got)
 	}
 
 	// 5. schema-event excludes eventbrite/meetup/lu.ma/luma/ticketmaster/runsignup
 	evHTML := `<!doctype html><html><head><title>Concert</title><script type="application/ld+json">{"@type":"Event","name":"Concert","startDate":"2026-12-20T20:00:00Z"}</script></head><body><h1>Concert</h1></body></html>`
 	for _, host := range []string{"eventbrite.com", "www.meetup.com", "lu.ma", "luma.com", "www.ticketmaster.com", "runsignup.com"} {
-		if got := Round2RunHTML("schema_event_html", evHTML, "https://"+host+"/e/123", ""); got != nil {
+		if got := runSchemaHTMLMode(t, "schema_event_html", evHTML, "https://"+host+"/e/123", ""); got != nil {
 			t.Fatalf("schema-event MUST exclude host %s, got %+v", host, got)
 		}
 	}
@@ -326,7 +326,7 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 		"1HGCM826Q3A004352",  // contains Q
 	} {
 		html := fmt.Sprintf(`<!doctype html><html><head><title>2023 Honda Civic</title><script type="application/ld+json">{"@type":"Car","name":"2023 Honda Civic","vehicleIdentificationNumber":%q,"brand":"Honda","model":"Civic","vehicleModelDate":"2023"}</script></head><body><h1>2023 Honda Civic</h1></body></html>`, badVIN)
-		res := Wave3SchemaRunHTML("schema_vehicle_html", html, "https://cars.example.com/civic", "")
+		res := runSchemaHTMLMode(t, "schema_vehicle_html", html, "https://cars.example.com/civic", "")
 		if res == nil {
 			t.Fatalf("expected vehicle extraction without invalid VIN %q, got nil", badVIN)
 		}
@@ -370,6 +370,17 @@ func TestWave3SchemaManifestRouteExecution(t *testing.T) {
 	}
 }
 
+// runSchemaHTMLMode runs a schema.org HTML mode through the mode registry, so a mode keeps the same checks whether Go
+// or its adapter's DSL v2 spec formats it.
+func runSchemaHTMLMode(t *testing.T, mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	t.Helper()
+	run := getExternalHTMLModeLazy(mode)
+	if run == nil {
+		t.Fatalf("HTML mode %q is not registered", mode)
+	}
+	return run(rawHTML, baseURL, nil, extractorID)
+}
+
 func TestWave3SchemaNegativeShellsAndSafety(t *testing.T) {
 	modes := []string{
 		"schema_vehicle_html",
@@ -395,7 +406,7 @@ func TestWave3SchemaNegativeShellsAndSafety(t *testing.T) {
 
 	for _, m := range modes {
 		for _, ns := range negShells {
-			if res := Wave3SchemaRunHTML(m, ns.html, ns.url, ""); res != nil {
+			if res := runSchemaHTMLMode(t, m, ns.html, ns.url, ""); res != nil {
 				t.Fatalf("mode %s negative %s returned non-nil: %+v", m, ns.name, res)
 			}
 			if ns.checkStateFull {
@@ -423,7 +434,7 @@ func TestWave3SchemaNegativeShellsAndSafety(t *testing.T) {
 			{"@type":"DataDownload","name":"Good","contentUrl":"https://data.example.org/ok.csv"}
 		]
 	}</script></head><body><h1>Dataset</h1></body></html>`
-	xssRes := Wave3SchemaRunHTML("schema_dataset_html", xssHTML, "https://data.example.org/ds", "")
+	xssRes := runSchemaHTMLMode(t, "schema_dataset_html", xssHTML, "https://data.example.org/ds", "")
 	if xssRes == nil {
 		t.Fatalf("expected sanitized dataset result")
 	}
@@ -445,7 +456,7 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 		"address":{"@type":"PostalAddress","streetAddress":"10 Oak St"},
 		"hasMenu":{"@type":"Menu","name":"Dinner","hasMenuSection":[{"@type":"MenuSection","name":"Mains","hasMenuItem":[{"@type":"MenuItem","name":"Steak Frites"}]}]}
 	}</script></head><body><h1>Bistro Foo</h1></body></html>`
-	if got := Round2RunHTML("schema_localbusiness_html", restHasMenu, "https://bistrofoo.example.com/menu", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_localbusiness_html", restHasMenu, "https://bistrofoo.example.com/menu", ""); got != nil {
 		t.Fatalf("schema-localbusiness MUST yield on Restaurant+hasMenu, got %+v", got)
 	}
 	if menuOut := Wave3PropRestIRRunHTML("schema_menu_html", restHasMenu, "https://bistrofoo.example.com/menu", ""); menuOut == nil || menuOut.ExtractorID != "schema-menu" {
@@ -459,13 +470,13 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 			{"@type":"Menu","name":"Lunch Menu","hasMenuSection":[{"@type":"MenuSection","name":"Salads","hasMenuItem":[{"@type":"MenuItem","name":"Caesar Salad"}]}]}
 		]
 	}</script></head><body><h1>Bistro Bar</h1></body></html>`
-	if got := Round2RunHTML("schema_localbusiness_html", restGraphMenu, "https://bistrobar.example.com/menu", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_localbusiness_html", restGraphMenu, "https://bistrobar.example.com/menu", ""); got != nil {
 		t.Fatalf("schema-localbusiness MUST yield on @graph Restaurant+Menu, got %+v", got)
 	}
 
 	// Plain Restaurant with string hasMenu URL (no Menu items) should still resolve to schema-localbusiness
 	restLinkMenu := `<!doctype html><html><head><title>Cafe</title><script type="application/ld+json">{"@type":"Restaurant","name":"Corner Cafe","telephone":"555-0303","hasMenu":"https://cafe.example.com/menu"}</script></head><body><h1>Corner Cafe</h1></body></html>`
-	if got := Round2RunHTML("schema_localbusiness_html", restLinkMenu, "https://cafe.example.com/", ""); got == nil || got.ExtractorID != "schema-localbusiness" {
+	if got := runSchemaHTMLMode(t, "schema_localbusiness_html", restLinkMenu, "https://cafe.example.com/", ""); got == nil || got.ExtractorID != "schema-localbusiness" {
 		t.Fatalf("Restaurant with string hasMenu URL should still resolve to schema-localbusiness, got %+v", got)
 	}
 
@@ -473,18 +484,18 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 	shopifyGraph := func(extraNode string) string {
 		return fmt.Sprintf(`<!doctype html><html><head><title>Store</title><script>Shopify.shop = "demo.myshopify.com";</script><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product","name":"Item","offers":{"@type":"Offer","price":"19.00","priceCurrency":"USD"}},%s]}</script></head><body><h1>Item</h1></body></html>`, extraNode)
 	}
-	if got := Wave3SchemaRunHTML("schema_dataset_html", shopifyGraph(`{"@type":"Dataset","name":"Size Chart Dataset"}`), "https://demo.example.com/products/shirt", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_dataset_html", shopifyGraph(`{"@type":"Dataset","name":"Size Chart Dataset"}`), "https://demo.example.com/products/shirt", ""); got != nil {
 		t.Fatalf("schema-dataset MUST yield on Product + Shopify.shop, got %+v", got)
 	}
 	if got := Wave3SchemaRunHTML("schema_software_app_html", shopifyGraph(`{"@type":"SoftwareApplication","name":"Store App"}`), "https://demo.example.com/products/app", ""); got != nil {
 		t.Fatalf("schema-software-app MUST yield on Product + Shopify.shop, got %+v", got)
 	}
-	if got := Wave3SchemaRunHTML("schema_vehicle_html", shopifyGraph(`{"@type":"Vehicle","name":"Roof Rack Fitment","vehicleIdentificationNumber":"1HGCM82633A004352"}`), "https://demo.example.com/products/rack", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_vehicle_html", shopifyGraph(`{"@type":"Vehicle","name":"Roof Rack Fitment","vehicleIdentificationNumber":"1HGCM82633A004352"}`), "https://demo.example.com/products/rack", ""); got != nil {
 		t.Fatalf("schema-vehicle MUST yield on Product + Shopify.shop, got %+v", got)
 	}
 	// Separate Product + Vehicle without Shopify markers MUST also yield
 	separateProdVeh := `<!doctype html><html><head><title>Roof Rack</title><script type="application/ld+json">{"@graph":[{"@type":"Product","name":"Roof Rack"},{"@type":"Car","name":"2024 Honda CR-V"}]}</script></head><body><h1>Roof Rack</h1></body></html>`
-	if got := Wave3SchemaRunHTML("schema_vehicle_html", separateProdVeh, "https://accessories.example.com/rack", ""); got != nil {
+	if got := runSchemaHTMLMode(t, "schema_vehicle_html", separateProdVeh, "https://accessories.example.com/rack", ""); got != nil {
 		t.Fatalf("schema-vehicle MUST yield when separate Product node lacks Car/Vehicle type, got %+v", got)
 	}
 	// Dealership VDP with @type: ["Product","Car"] and NO Shopify/Woo markers MUST STILL WORK
@@ -492,7 +503,7 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 	if got := Wave3SchemaRunHTML("schema_software_app_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got != nil {
 		t.Fatalf("dealership VDP must not match schema-software-app, got %+v", got)
 	}
-	if got := Wave3SchemaRunHTML("schema_vehicle_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got == nil || got.ExtractorID != "schema-vehicle" {
+	if got := runSchemaHTMLMode(t, "schema_vehicle_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got == nil || got.ExtractorID != "schema-vehicle" {
 		t.Fatalf("dealership VDP with @type: ['Product','Car'] must resolve to schema-vehicle, got %+v", got)
 	}
 }

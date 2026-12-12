@@ -1010,6 +1010,7 @@ vars: { title: { paths: [postings.0.title], caseInsensitive: true } }
 ```
 
 - **Behaviour:** `postings` is the list of JSON-LD nodes whose `@type` contains one of `types` (case-insensitive), in document order. `@graph` is always expanded. `expandItemLists` also expands `itemListElement[]` and its `item`. `scriptContains` keeps only scripts whose text contains the token (case-insensitive). No match gives an empty list, so `lenOf` reads `0`.
+- **`exactTypes: true` (batch 46):** compares whole type names, with or without the schema.org URL prefix, so `Car` does not match `CarWash`. `types` becomes a priority list for nodes with several types, `"*"` matches every node, each node gets its matched name as `_type`, and a `@graph` that holds one object is read too. Two more options need it. `nested: true` also matches objects inside the nodes (depth ≤ 6, ≤ 500 objects, sorted keys). `resolveRefs: [location, offers.seller]` (≤ 12 dotted paths of ≤ 4 segments) replaces each bare `{"@id": X}` on those paths, also inside lists, with the page's node X. References copy at most 100,000 keys per entry. It cannot be combined with `expandItemLists`.
 - **Bounds:** at most 4 entries per source and 8 `types` each. Tokens are 1–64 printable ASCII characters with no surrounding whitespace. `maxNodes` is 0–100 (default 60) nodes visited per entry. Names are 1–64 characters with no `$` prefix, dots, brackets, `*` or spaces, and cannot repeat a `jsObjects` or `selectAll` name.
 - **Fuzz:** `FuzzDSLJSONLdNamed`.
 
@@ -2256,6 +2257,20 @@ Batch 45 migrates `33` Wave 3 `htmlMode` entry points (`33` `htmlRoutes`) across
 - **`sections[].groupBy.compactHeading: true` (`internal/extract/dsl/emitter.go`):** separates `### <group>` headings and grouped items by `\n` instead of `\n\n` (and omits `### ` when the resolved group label is empty).
 - **`autoColumns.defaultFirstHeader` (`internal/extract/dsl/auto_columns.go`):** (`<= 32` chars, `from: "headerRow"` only, matching `tupleRows.defaultFirstHeader`) labels column 0 when its header cell is blank (e.g. `<th>&nbsp;</th>` -> `"Metric"`), while `headerFallback` continues to label blank columns `1..N`. `CheckWAFProbeOpts(..., true)` also mirrors `waveCommonHasNegativeShell`'s `hasRealBody` check (`application/ld+json`, `<h1`, `<article`, `<table`, `__next_data__`, `__nuxt`) for `< 16 KiB` pages carrying passive Cloudflare script tags.
 - **`valuesVar` on `op: "rejectNegativeTitle"` / `op: "cleanCompositeTitle"` (`internal/extract/dsl/batch40_primitives.go`):** names a var (`1..64`-char ASCII identifier) whose non-blank, trimmed lines (`<= 128` B each) are appended to the step's `values`, capped at `32` entries in all. Several title candidates (`<title>`, `og:title`, `<h1>`) can then share one generic-title list, typically a `defaults` `literal` var, instead of repeating it per step; signed packs count that list once per branch rather than once per step (used-bikes-shopify). Rejected on any other op.
+
+### Batch 46: `jsonLd` `exactTypes` / `nested` / `resolveRefs`, `guard.rejectSmallPage`, `resolveUrl` `mode: encode`, and `plainField` `mode: richMarkdown`
+
+Batch 46 migrates five universal Schema.org HTML modes (`schema_vehicle_html`, `schema_dataset_html`, `schema_medical_html`, `schema_event_html`, `schema_localbusiness_html`) from `wave3_schema.go` and `round2_platforms_schema.go`:
+
+- **`source.html.jsonLd.<name>` `exactTypes`, `nested`, `resolveRefs` (`internal/extract/dsl/jsonld_graph.go`):** see P25.
+- **`guard.rejectSmallPage` (`internal/extract/dsl/small_page_guard.go`):** up to 4 rules `{ maxBytes, anyOf, unlessAny? }` (`maxBytes` `1..65536`, ≤ 16 ASCII texts of ≤ 128 chars per list). A page under `maxBytes` with an `anyOf` text and no `unlessAny` text is refused. Outage wording marks a short page, but is ordinary prose in a long article.
+- **`op: resolveUrl` `mode: encode`:** percent-encodes spaces, parentheses and brackets, and returns an `http` link to the page's own host (no port) as `https`. The result still passes the public-URL gate.
+- **`op: plainField` `mode: richMarkdown`:** the multi-line form of `plainField`. HTML becomes Markdown and line breaks stay; raw HTML and unsafe links are neutralized.
+- **`sections[].columns[].keepLink: true`:** for a cell that is one link, the 180-character cell limit counts only the label, so a long target is not cut into a broken link.
+
+`internal/extract/dsl_v2_batch46_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, each challenge marker and size limit, and random edits. The intended differences are listed at the top of `dsl_v2_batch46_frozen_test.go`.
+
+Two schema.org modes stay in Go. `schema_recipe_html` flattens nested `HowToSection` lists, numbering steps again in each section under its heading. `schema_software_app_html` compares the canonical URL with the page URL, counts article words, and can extract the whole article body. `schema_faq_howto_html` was not part of this batch.
 
 ---
 

@@ -871,7 +871,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
-						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
+						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator, sec.Columns...)
 						if grpH == "" {
 							groupBlocks = append(groupBlocks, tbl)
 						} else if sec.GroupBy.CompactHeading {
@@ -953,7 +953,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				continue
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
-			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
+			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator, sec.Columns...)
 			if h != "" {
 				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, tbl))
 			} else {
@@ -1955,7 +1955,7 @@ func checkVarMarkdownFormatted(topVars, itemVars map[string]VarSpec, varName str
 		return true
 	}
 	for _, st := range spec.Steps {
-		if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode == "escapeMarkdown") {
+		if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode != "") {
 			return true
 		}
 	}
@@ -2331,15 +2331,19 @@ func collapseNewlinesWithIndent(s, indent string) string {
 	return out.String()
 }
 
-func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string {
-	if maxLen <= 0 {
-		maxLen = 180
-	}
+func normalizeGFMCell(val string) string {
 	clean := stripInvisibleSmugglingChars(val)
 	clean = strings.ReplaceAll(clean, "\r", " ")
 	clean = strings.ReplaceAll(clean, "\n", " ")
 	clean = strings.ReplaceAll(clean, "|", "\\|")
-	clean = strings.Join(strings.Fields(clean), " ")
+	return strings.Join(strings.Fields(clean), " ")
+}
+
+func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string {
+	if maxLen <= 0 {
+		maxLen = 180
+	}
+	clean := normalizeGFMCell(val)
 	if clean == "" {
 		return emptyFallback
 	}
@@ -2348,6 +2352,24 @@ func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string
 	}
 	return clean
 }
+
+// wholeLinkCell returns a cell that is exactly one `[label](https://...)` link with a label of at most maxLen
+// characters, else "". The target is bounded by the public-URL length limit.
+func wholeLinkCell(val string, maxLen int) string {
+	cell := normalizeGFMCell(val)
+	mid := strings.Index(cell, "](https://")
+	if mid < 1 || cell[0] != '[' || cell[len(cell)-1] != ')' {
+		return ""
+	}
+	label, target := cell[1:mid], cell[mid+2:len(cell)-1]
+	if utf8.RuneCountInString(label) > maxLen || len(target) > maxLinkCellTargetBytes || strings.ContainsAny(target, " ()[]<>") {
+		return ""
+	}
+	return cell
+}
+
+// maxLinkCellTargetBytes equals the length limit of a public https URL.
+const maxLinkCellTargetBytes = 2048
 
 func escapeGFMCell(val string, maxLen int) string {
 	return escapeGFMCellWithEmpty(val, maxLen, "-")
@@ -2369,7 +2391,8 @@ const (
 )
 
 // formatGFMTableSep renders a GFM table; `separator` is "", TableSeparatorCompact, or TableSeparatorCompactTrailingSpace.
-func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string) string {
+// A `keepLink` column keeps a cell that is one link whole when its label fits, because a cut target breaks the link.
+func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string, columns ...TableColumnSpec) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -2401,7 +2424,13 @@ func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, se
 			if colEmpty != nil && i < len(colEmpty) && colEmpty[i] != nil {
 				emptyDef = escapeGFMCellWithEmpty(*colEmpty[i], 180, "")
 			}
-			cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
+			cells[i] = ""
+			if i < len(columns) && columns[i].KeepLink {
+				cells[i] = wholeLinkCell(v, 180)
+			}
+			if cells[i] == "" {
+				cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
+			}
 		}
 		lines = append(lines, "| "+strings.Join(cells, " | ")+rowTail)
 	}

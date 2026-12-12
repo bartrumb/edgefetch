@@ -400,7 +400,8 @@ export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div'
 export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path', 'component']);
 export const DSL_V2_URL_QUERY_MODES = new Set(['get', 'set', 'delete']);
 export const DSL_V2_TREE_TEXT_MODES = new Set(['editorjs']);
-export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown']);
+export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown', 'richMarkdown']);
+export const DSL_V2_RESOLVE_URL_MODES = new Set(['encode']);
 // PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
 export const DSL_V2_CHECK_DIGIT_SCHEMES = new Set(['gtin', 'isbn10', 'isbn13', 'issn', 'luhn']);
 export const DSL_V2_CHECK_DIGIT_NORMALIZE = new Set(['gtin14']);
@@ -1716,7 +1717,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter']),
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
-  htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
+  htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
@@ -1755,10 +1756,11 @@ export const DSL_V2_SCHEMA_KEYS = {
   lineBlock: new Set(['start', 'end']),
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectShellProbe', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectShellProbe', 'rejectSmallPage', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectStrictJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
+  smallPageRule: new Set(['maxBytes', 'anyOf', 'unlessAny']),
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField', 'valueField']),
   collection: new Set([
@@ -1848,7 +1850,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   tableColumn: new Set([
     'header', 'paths', 'template', 'fallbackVar', 'format',
-    'outcomesField', 'pricesField', 'defaultOutcomes', 'stripPrefix', 'code', 'sliceMax', 'strictHttpsLink', 'emptyValue',
+    'outcomesField', 'pricesField', 'defaultOutcomes', 'stripPrefix', 'code', 'sliceMax', 'strictHttpsLink', 'emptyValue', 'keepLink',
   ]),
   treeComments: new Set(['childrenPath', 'authorPath', 'htmlTextPath', 'maxDepth', 'maxItems']),
   autoColumns: new Set([
@@ -2068,6 +2070,11 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
 
   if (spec.guard !== undefined) {
     validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn, meta);
+    for (const [ri, rule] of (Array.isArray(spec.guard.rejectSmallPage) ? spec.guard.rejectSmallPage : []).entries()) {
+      assertKeysFn(rule, DSL_V2_SCHEMA_KEYS.smallPageRule, `${ctxPath}.guard.rejectSmallPage[${ri}]`);
+    }
+    const smallPageErr = rejectSmallPageReason(spec.guard.rejectSmallPage);
+    if (smallPageErr) throw new Error(`${ctxPath}.${smallPageErr}`);
     validateNeverGuardV2(spec, ctxPath);
     if (spec.guard.fallbackUnlessVars !== undefined) {
       if (!Array.isArray(spec.guard.fallbackUnlessVars)) throw new Error(`${ctxPath}.guard.fallbackUnlessVars: must be an array of var names`);
@@ -2984,8 +2991,11 @@ export function validateTextSanitizeStepV2(st) {
       return `plainField requires maxChars 1..${DSL_V2_MAX_PLAIN_FIELD_CHARS}`;
     }
     if (st.mode !== undefined && st.mode !== '' && !DSL_V2_PLAIN_FIELD_MODES.has(st.mode)) {
-      return `plainField.mode ${JSON.stringify(String(st.mode))} must be escapeMarkdown`;
+      return `plainField.mode ${JSON.stringify(String(st.mode))} must be escapeMarkdown or richMarkdown`;
     }
+  }
+  if (st.op === 'resolveUrl' && st.mode !== undefined && st.mode !== '' && !DSL_V2_RESOLVE_URL_MODES.has(st.mode)) {
+    return `resolveUrl.mode ${JSON.stringify(String(st.mode))} must be encode`;
   }
   return '';
 }
@@ -3397,6 +3407,7 @@ export function validateFallbackUnlessVarsV2(spec) {
 // PRIMITIVES-RFC P25/P26 caps; equal to the constants in internal/extract/dsl/script_state.go.
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
+  jsonLdRefPaths: 12, jsonLdRefPathSegments: 4, jsonLdRefPathChars: 128,
   jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 512 * 1024, jsObjectDepth: 64,
   nuxtDataSpecs: 4, nuxtDataObjects: 200,
 });
@@ -3421,6 +3432,51 @@ function scriptStateTokenReason(tok, at) {
 }
 
 const isIntIn = (n, lo, hi) => n === undefined || (Number.isInteger(n) && n >= lo && n <= hi);
+
+// `guard.rejectSmallPage` caps; equal to the constants in internal/extract/dsl/small_page_guard.go.
+export const DSL_V2_SMALL_PAGE_LIMITS = Object.freeze({ rules: 4, needles: 16, needleChars: 128, bytes: 65536 });
+
+// Mirrors dsl.ValidateRejectSmallPage (`guard.rejectSmallPage`): returns a reason string, or ''.
+export function rejectSmallPageReason(rules) {
+  if (rules === undefined || rules === null) return '';
+  const L = DSL_V2_SMALL_PAGE_LIMITS;
+  const at = 'guard.rejectSmallPage';
+  if (!Array.isArray(rules) || rules.length === 0 || rules.length > L.rules) return `${at} needs 1..${L.rules} rules`;
+  for (const [i, r] of rules.entries()) {
+    if (!Number.isInteger(r?.maxBytes) || r.maxBytes < 1 || r.maxBytes > L.bytes) return `${at}[${i}].maxBytes must be 1..${L.bytes}`;
+    const unless = r.unlessAny ?? [];
+    if (!Array.isArray(r.anyOf) || r.anyOf.length === 0 || r.anyOf.length > L.needles || !Array.isArray(unless) || unless.length > L.needles) {
+      return `${at}[${i}] needs 1..${L.needles} anyOf texts and at most ${L.needles} unlessAny texts`;
+    }
+    for (const nd of [...r.anyOf, ...unless]) {
+      if (typeof nd !== 'string' || nd.trim() === '' || nd.length > L.needleChars || !/^[\x20-\x7e]+$/.test(nd)) {
+        return `${at}[${i}] texts must be 1..${L.needleChars} printable ASCII chars`;
+      }
+    }
+  }
+  return '';
+}
+
+const JSON_LD_REF_PATH = /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*$/;
+
+// Mirrors validateJSONLdGraphOptions in internal/extract/dsl/jsonld_graph.go.
+function jsonLdGraphReason(js, at) {
+  const L = DSL_V2_SCRIPT_STATE_LIMITS;
+  const refs = js.resolveRefs ?? [];
+  if (js.exactTypes !== true) {
+    if (js.nested) return `${at}.nested requires exactTypes`;
+    if (refs.length > 0) return `${at}.resolveRefs requires exactTypes`;
+    return '';
+  }
+  if (js.expandItemLists) return `${at}.exactTypes cannot be combined with expandItemLists`;
+  if (!Array.isArray(refs) || refs.length > L.jsonLdRefPaths) return `${at}.resolveRefs allows at most ${L.jsonLdRefPaths} paths`;
+  for (const p of refs) {
+    if (typeof p !== 'string' || p.length > L.jsonLdRefPathChars || !JSON_LD_REF_PATH.test(p) || p.split('.').length > L.jsonLdRefPathSegments) {
+      return `${at}.resolveRefs entries must be plain dotted field paths of 1..${L.jsonLdRefPathSegments} segments and at most ${L.jsonLdRefPathChars} chars`;
+    }
+  }
+  return '';
+}
 
 // Mirrors dsl.ValidateHTMLScriptState (P25 `jsonLd`, P26 `jsObjects`): returns a reason string, or ''.
 export function validateHtmlScriptStateV2(hs, scope) {
@@ -3447,6 +3503,8 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (r) return r;
     }
     if (!isIntIn(js.maxNodes, 0, L.jsonLdNodes)) return `${at}.maxNodes must be 0..${L.jsonLdNodes}`;
+    const graph = jsonLdGraphReason(js, at);
+    if (graph) return graph;
   }
   const joNames = Object.keys(jsObjects).sort();
   if (joNames.length > L.jsObjectSpecs) return `${scope}.jsObjects allows at most ${L.jsObjectSpecs} entries`;
@@ -5818,7 +5876,7 @@ export function generateAdapterSchemaObject({
                 ifAbsent: { type: 'boolean' },
                 noImages: { type: 'boolean' },
                 publicHttpsImagesOnly: { type: 'boolean' },
-                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_URL_QUERY_MODES, ...DSL_V2_TO_INT_MODES, ...DSL_V2_TREE_TEXT_MODES, ...DSL_V2_PLAIN_FIELD_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown.' },
+                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_URL_QUERY_MODES, ...DSL_V2_TO_INT_MODES, ...DSL_V2_TREE_TEXT_MODES, ...DSL_V2_PLAIN_FIELD_MODES, ...DSL_V2_RESOLVE_URL_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown|richMarkdown. resolveUrl: encode.' },
                 group: { type: 'integer', minimum: 0, maximum: 9 },
                 dedupe: { type: 'boolean', description: 'regex findAll: drop repeated matches (after case).' },
                 maxMatches: { type: 'integer', minimum: 0, maximum: DSL_V2_REGEX_FIND_ALL_MAX, description: 'regex findAll: raw matches scanned (default 4096).' },

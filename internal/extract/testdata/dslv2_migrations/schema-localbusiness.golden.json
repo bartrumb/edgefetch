@@ -1,0 +1,60 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Apple Fifth Avenue",
+      "description": "Visit Apple Fifth Avenue on Fifth Avenue in New York for Genius Bar support, Today at Apple sessions, and device pickup.",
+      "markdown": "# Apple Fifth Avenue\n\n- **Type**: Store\n- **Address**: 767 Fifth Avenue, New York, NY, 10153, US\n- **Phone**: (212) 336-1440\n- **Coordinates**: 40.76383, -73.97296\n- **Price Range**: $$$\n- **Website**: [https://www.apple.com/retail/fifthavenue/](https://www.apple.com/retail/fifthavenue/)\n\n## Hours\n\n- Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday 00:00–23:59\n\n## Amenities\n\nGenius Bar, Today at Apple, Apple Pickup\n\n## About\n\nVisit Apple Fifth Avenue on Fifth Avenue in New York for Genius Bar support, Today at Apple sessions, and device pickup.",
+      "links": [
+        "https://www.apple.com/retail/fifthavenue/"
+      ],
+      "records": [
+        {
+          "address": "767 Fifth Avenue, New York, NY, 10153, US",
+          "amenities": [
+            "Genius Bar",
+            "Today at Apple",
+            "Apple Pickup"
+          ],
+          "description": "Visit Apple Fifth Avenue on Fifth Avenue in New York for Genius Bar support, Today at Apple sessions, and device pickup.",
+          "geo": {
+            "latitude": "40.76383",
+            "longitude": "-73.97296"
+          },
+          "hours": [
+            "Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday 00:00–23:59"
+          ],
+          "name": "Apple Fifth Avenue",
+          "priceRange": "$$$",
+          "telephone": "(212) 336-1440",
+          "type": "Store",
+          "url": "https://www.apple.com/retail/fifthavenue/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-locator-shell",
+    "ok": false
+  }
+]

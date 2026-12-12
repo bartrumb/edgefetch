@@ -2,6 +2,7 @@
 id: schema-medical
 name: Schema.org Medical Entities
 category: research-health
+dsl: 2
 description: Universal Schema.org extractor for MedicalCondition, Drug, Physician, MedicalClinic, and MedicalWebPage JSON-LD, yielding when Product is present.
 domains:
   - my.clevelandclinic.org
@@ -16,5 +17,139 @@ htmlRoutes:
   - id: schema-medical
     match:
       exactSegments: false
-    uses: legacy/schema_medical_html
-    justification: "Held on Go: universal Schema.org MedicalWebPage/MedicalCondition/Drug engine across clinical portals."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - making sure you're not a bot!
+        rejectSmallPage:
+          - maxBytes: 49152
+            anyOf: [ scheduled maintenance, down for maintenance, under maintenance, temporarily unavailable, 503 service unavailable ]
+          - maxBytes: 16384
+            anyOf:
+              - <div id="root"></div>
+              - <div id="app"></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
+              - <ui-view></ui-view>
+            unlessAny: [ <h1, <article, <table ]
+        requireVars: [ _hasLd, _hasType, _noProduct, name, _pageOk ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            products: { types: [ Product, ProductGroup ], exactTypes: true, nested: true }
+            entities:
+              types: [ MedicalCondition, Drug, Physician, MedicalClinic, MedicalWebPage ]
+              exactTypes: true
+              resolveRefs: [ about, address, author, publisher ]
+      collections:
+        isMedicalCondition: { arrayPath: entities, filter: { all: [ { field: _type, op: equals, value: MedicalCondition, ignoreCase: true } ] }, limit: 1 }
+        isDrug: { arrayPath: entities, filter: { all: [ { field: _type, op: equals, value: Drug, ignoreCase: true } ] }, limit: 1 }
+        isPhysician: { arrayPath: entities, filter: { all: [ { field: _type, op: equals, value: Physician, ignoreCase: true } ] }, limit: 1 }
+        isMedicalClinic: { arrayPath: entities, filter: { all: [ { field: _type, op: equals, value: MedicalClinic, ignoreCase: true } ] }, limit: 1 }
+        isMedicalWebPage: { arrayPath: entities, filter: { all: [ { field: _type, op: equals, value: MedicalWebPage, ignoreCase: true } ] }, limit: 1 }
+        # The most specific entity describes the page; a bare MedicalWebPage is the last choice.
+        med: { concat: [ isMedicalCondition, isDrug, isPhysician, isMedicalClinic, isMedicalWebPage ], limit: 1 }
+      vars:
+        _hasLd:
+          regexExtract: { source: raw, pattern: "(?i)(ld\\+json|ld&#x2b;json|ld&#43;json)", group: 1 }
+        _hasType:
+          regexExtract: { source: raw, pattern: "(?i)(medicalcondition|medicalwebpage|medicalclinic|physician|drug)", group: 1 }
+        _pageTitle: { cssText: [ title ] }
+        _badTitle1: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required)(?:\b|$)' } ] }
+        _badTitle2: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badTitle3: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badTitle4: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle5: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:log\s*in|sign\s+in|login|member\s+login|account\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle6: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:[|:\-\x{2013}\x{2014}]\s*error$|\b(?:406|forbidden)\b)' } ] }
+        _badUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              pattern: '(?i)(?:/404|/not-found|/maintenance|error=true|error=1|404\.|^[^?#]*/error(?:$|[/?#]|\.html?(?:$|[?#])|\.aspx(?:$|[?#])))'
+        _badPage:
+          coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badTitle5, _badTitle6 ]
+        _pageOk:
+          literal: "1"
+          steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ]
+        _products: { lenOf: products }
+        _noProduct: { literal: "1", steps: [ { op: when, when: { var: _products, op: equals, value: "0" } } ] }
+        schemaType: { paths: [ 'med[0]._type' ] }
+        name: { coalesceVars: [ ownName, aboutName ] }
+        ownName: { paths: [ 'med[0].name', 'med[0].headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        aboutName: { paths: [ 'med[0].about.name', 'med[0].about.headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        headline: { paths: [ 'med[0].headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 260 } ] }
+        subHeadline: { coalesceVars: [ headline ], steps: [ { op: when, when: { var: headline, op: notEquals, valueVar: name } } ] }
+        description: { paths: [ 'med[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        specialty: { paths: [ 'med[0].medicalSpecialty' ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }, dedupe: {}, limit: 6, join: ", " }
+        symptoms: { paths: [ 'med[0].signOrSymptom' ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 100 } ] }, dedupe: {}, limit: 12, join: ", " }
+        treatments: { paths: [ 'med[0].possibleTreatment' ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 100 } ] }, dedupe: {}, limit: 12, join: ", " }
+        activeIngredient: { paths: [ 'med[0].activeIngredient' ], each: { paths: [ _value, name, text, value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 100 } ] }, dedupe: {}, limit: 6, join: ", " }
+        dosageForm: { paths: [ 'med[0].dosageForm' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+        genericName: { paths: [ 'med[0].nonProprietaryName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        telephone: { paths: [ 'med[0].telephone' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 60 } ] }
+        reviewed: { paths: [ 'med[0].lastReviewed', 'med[0].dateModified', 'med[0].datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 } ] }
+        publisher:
+          paths: [ 'med[0].author', 'med[0].publisher' ]
+          each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }
+          limit: 5
+          join: ", "
+        url: { paths: [ 'med[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+        addressStreet: { paths: [ 'med[0].address.streetAddress' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] }
+        addressCity: { paths: [ 'med[0].address.addressLocality' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+        addressRegion: { paths: [ 'med[0].address.addressRegion' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+        addressPostal: { paths: [ 'med[0].address.postalCode' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        addressCountry: { paths: [ 'med[0].address.addressCountry', 'med[0].address.addressCountry.name', 'med[0].address.addressCountry.alternateName' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
+        addressCityRegion: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{addressCity}", "{addressRegion}" ], sep: ", " } ] }
+        addressCityLine: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{addressCityRegion}", "{addressPostal}" ], sep: " " } ] }
+        addressParts: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{addressStreet}", "{addressCityLine}", "{addressCountry}" ], sep: ", " } ] }
+        addressText: { paths: [ 'med[0].address' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 260 } ] }
+        addressName: { paths: [ 'med[0].address.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }
+        address: { coalesceVars: [ addressText, addressParts, addressName ] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: description
+        authorVar: publisher
+        publishedTimeVar: reviewed
+        bullets:
+          - { label: Schema Type, template: "{schemaType}" }
+          - { label: Headline, template: "{subHeadline}", whenVar: subHeadline }
+          - { label: Medical Specialty, template: "{specialty}", whenVar: specialty }
+          - { label: Active Ingredient, template: "{activeIngredient}", whenVar: activeIngredient }
+          - { label: Non-Proprietary Name, template: "{genericName}", whenVar: genericName }
+          - { label: Dosage Form, template: "{dosageForm}", whenVar: dosageForm }
+          - { label: Signs or Symptoms, template: "{symptoms}", whenVar: symptoms }
+          - { label: Possible Treatments, template: "{treatments}", whenVar: treatments }
+          - { label: Address, template: "{address}", whenVar: address }
+          - { label: Telephone, template: "{telephone}", whenVar: telephone }
+          - { label: Last Reviewed / Modified, template: "{reviewed}", whenVar: reviewed }
+          - { label: Publisher, template: "{publisher}", whenVar: publisher }
+        sections:
+          - { textVar: description }
+        linksVars: [ url ]
+        recordFields:
+          kind: MedicalEntity
+          schemaType: "{schemaType}"
+          name: "{name}"
+          medicalSpecialty: "{specialty}"
+          activeIngredient: "{activeIngredient}"
+          dosageForm: "{dosageForm}"
+          address: "{address}"
+          telephone: "{telephone}"
+          lastReviewed: "{reviewed}"

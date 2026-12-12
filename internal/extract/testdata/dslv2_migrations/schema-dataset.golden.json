@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA Geostationary Operational Environmental Satellites (GOES) 16, 17, 18 \u0026 19",
+      "description": "GOES satellites provide continuous weather imagery and meteorological data across North America.",
+      "author": "NOAA National Environmental Satellite, Data, and Information Service",
+      "markdown": "# NOAA Geostationary Operational Environmental Satellites (GOES) 16, 17, 18 \u0026 19\n\n- **Schema Type**: Dataset\n- **Creator**: NOAA National Environmental Satellite, Data, and Information Service\n- **Identifier**: `noaa-goes`\n- **Temporal Coverage**: 2017-05-24/..\n- **Spatial Coverage**: North America\n- **License**: NOAA data disseminated through NODD are open to the public.\n\nGOES satellites provide continuous weather imagery and meteorological data across North America.\n\n## Distributions\n\n| Distribution | Format | Size |\n|---|---|---|\n| [GOES-19 NetCDF Feed](https://noaa-goes19.s3.amazonaws.com/index.html) | application/x-netcdf | 1.2 TB |",
+      "links": [
+        "https://noaa-goes19.s3.amazonaws.com/index.html"
+      ],
+      "records": [
+        {
+          "contentSize": "1.2 TB",
+          "contentUrl": "https://noaa-goes19.s3.amazonaws.com/index.html",
+          "encodingFormat": "application/x-netcdf",
+          "kind": "DataDownload",
+          "name": "GOES-19 NetCDF Feed"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

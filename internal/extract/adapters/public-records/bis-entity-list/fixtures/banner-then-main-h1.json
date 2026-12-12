@@ -1,0 +1,18 @@
+{
+  "adapterId": "bis-entity-list",
+  "mode": "html",
+  "inputUrl": "https://www.bis.gov/about-bis",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>About BIS | Bureau of Industry and Security</title></head><body><header class=\"z-50\"><nav><a href=\"/\"><h1 class=\"inline\">Bureau of Industry and Security</h1><h2>U.S. Department of Commerce</h2></a></nav></header><main id=\"main-content\"><section id=\"hero\"><h1>About BIS</h1></section><p>The Bureau of Industry and Security administers export controls, including the Entity List, for dual-use items.</p></main></body></html>",
+  "expectTitleIncludes": "About BIS",
+  "expectMarkdownIncludes": [
+    "# About BIS",
+    "Entity List"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

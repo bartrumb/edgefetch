@@ -1,5 +1,35 @@
 [
   {
+    "fixture": "article-footer-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gear Theory for Bicyclists",
+      "author": "Sheldon Brown",
+      "markdown": "# Gear Theory for Bicyclists\n\n## Reference \u0026 Crib Table\n\n| Chainring | Sprocket | Gear inches |\n| --- | --- | --- |\n| 52 | 13 | 108 |\n| 42 | 21 | 54 |\n\n## Technical Article\n\nGear Theory for Bicyclists\n\n### Gear Inches\n\nThe gear-inch system multiplies the drive wheel diameter by the size of the front sprocket and divides by the size of the rear sprocket.\n\n# Links:\n\n- [Gear calculator](https://www.sheldonbrown.com/gear-calc.html)",
+      "links": [
+        "https://www.sheldonbrown.com/gear-calc.html"
+      ],
+      "records": [
+        {
+          "Chainring": "52",
+          "Gear inches": "108",
+          "Sprocket": "13"
+        },
+        {
+          "Chainring": "42",
+          "Gear inches": "54",
+          "Sprocket": "21"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "article-footer-h1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

@@ -48,5 +48,20 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "home-element-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Choate Rosemary Hall | Private Boarding \u0026 Day School",
+      "description": "An independent boarding and day school in Wallingford, CT.",
+      "markdown": "# Choate Rosemary Hall | Private Boarding \u0026 Day School\n\n- **Platform**: Finalsite\n- **Source**: https://www.choate.edu/\n\nAn independent boarding and day school in Wallingford, CT.\n\n## Page Content\n\nWe see the Choate experience as the handshake between today's you and the future you.\n\nCampus news and stories."
+    }
+  },
+  {
+    "fixture": "home-element-h1.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

@@ -46,6 +46,33 @@
     "ok": false
   },
   {
+    "fixture": "html-logo-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Copyright and License",
+      "markdown": "# Copyright and License\n\nOpenStreetMap is open data, licensed under the Open Data Commons Open Database License (ODbL).",
+      "links": [
+        "https://www.openstreetmap.org/copyright"
+      ],
+      "records": [
+        {
+          "source": "openstreetmap",
+          "title": "Copyright and License",
+          "url": "https://www.openstreetmap.org/copyright"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-logo-h1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "html-page.json",
     "case": "positive",
     "ok": true,

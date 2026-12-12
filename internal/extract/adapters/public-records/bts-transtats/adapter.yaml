@@ -616,6 +616,29 @@ htmlRoutes:
             cssText:
               - h1
             sliceMax: 256
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: usa banner
+                  ignoreCase: true
+                  not: true
+                else: ""
+          # Every page shares one <title>; the database name is in the first table header.
+          dbName:
+            cssText:
+              - th.libraryTH
+            sliceMax: 256
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: "(?i)^database name:"
+                else: ""
+              - op: regex
+                mode: replace
+                pattern: (?i)^database name:[\s\x{a0}]*
+                to: ""
           ogTitle:
             metaKeys:
               - og:title
@@ -627,6 +650,7 @@ htmlRoutes:
           title:
             coalesceVars:
               - h1
+              - dbName
               - ogTitle
               - docTitle
           titleChk:

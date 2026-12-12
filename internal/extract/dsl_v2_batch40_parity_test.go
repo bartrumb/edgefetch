@@ -2376,6 +2376,9 @@ func loadBatch40Seeds(t *testing.T, adapterDir string) []batch40Seed {
 	}
 	var seeds []batch40Seed
 	for _, f := range files {
+		if isLegacyDefectFixture(f) {
+			continue
+		}
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -2523,6 +2526,9 @@ func TestBatch40DSLV2HTMLDifferentialParity(t *testing.T) {
 				} else {
 					base := seeds[rng.Intn(len(seeds))]
 					rawHTML, targetURL = mutateBatch40Seed(rng, base)
+				}
+				if ms.mode == "supremecourt_html" && strings.Count(rawHTML, "table-bordered") > 1 {
+					continue // the adapter reads every opinions table; legacy read only the first (opinions-two-tables.json)
 				}
 				wantBytes, wantOK := batch40NormalizeResult(ms.legacyRun(rawHTML, targetURL))
 				gotBytes, gotOK := batch40NormalizeResult(dispatchLegacyHTMLModeToDSLV2(ms.adapterID, rawHTML, targetURL, nil, ms.adapterID))

@@ -173,7 +173,7 @@ htmlRoutes:
           selectAll:
             aAll:
               css: a[href]
-              maxItems: 75
+              maxItems: 500
               fields:
                 t:
                   cssText:

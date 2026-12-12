@@ -294,7 +294,7 @@ htmlRoutes:
           selectAll:
             aMain:
               css: main a[href], article a[href], body a[href]
-              maxItems: 60
+              maxItems: 500
               fields:
                 h:
                   cssAttr:

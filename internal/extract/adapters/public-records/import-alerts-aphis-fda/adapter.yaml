@@ -97,7 +97,7 @@ dslV2:
                 - :scope
         anchors:
           css: a[href]
-          maxItems: 100
+          maxItems: 500
           fields:
             text:
               cssText:

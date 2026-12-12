@@ -77,7 +77,7 @@ htmlRoutes:
                     - :scope
             anchors:
               css: a[href]
-              maxItems: 150
+              maxItems: 500
               fields:
                 anchorTxt:
                   cssText:

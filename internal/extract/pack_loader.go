@@ -24,7 +24,7 @@ import (
 
 // DefaultEngineVersion is the current EdgeFetch engine semver (kept in lockstep via scripts/release-version.mjs).
 // IMPORTANT: `internal/extract` MUST remain 100% free of `crypto/*` imports for WASM memory budget compliance.
-const DefaultEngineVersion = "2.8.51"
+const DefaultEngineVersion = "2.8.52"
 
 // Hard size, DSL, and template literal bounds for signed adapter packs (`docs/adapters/PACKS-RFC.md`).
 const (

@@ -2,6 +2,16 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.52] - 2026-12-12
+
+### Fixed
+- **eCFR pages return the regulation they name** (#467). Every `/current/` URL used to search for the words "title N" and return unrelated rules. It now lists the section, part or title in the URL. Results are headings and dates, because eCFR refuses automated reads of the regulation text.
+- `mtb-geometry-brands` keeps the page text beside spec and geometry tables (#466).
+- `idx-broker-showcase` fills the brokerage phone number in its record (#466).
+
+### Added
+- `scanSegment.requirePrefix` lets an adapter route require a path segment such as `part-1512` at any depth (#467).
+
 ## [2.8.51] - 2026-12-12
 
 ### Changed

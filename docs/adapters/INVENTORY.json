@@ -4,8 +4,8 @@
     "totalAdapters": 491,
     "universalEngineAdapters": 160,
     "twinRoutes": {
-      "total": 696,
-      "pureData": 684,
+      "total": 698,
+      "pureData": 686,
       "pureDataPct": 98.28,
       "goBacked": 12,
       "goBackedPct": 1.72
@@ -18,11 +18,11 @@
       "goBackedPct": 27
     },
     "combinedRoutes": {
-      "total": 1122,
-      "pureData": 995,
-      "pureDataPct": 88.68,
+      "total": 1124,
+      "pureData": 997,
+      "pureDataPct": 88.7,
       "goBacked": 127,
-      "goBackedPct": 11.32
+      "goBackedPct": 11.3
     },
     "adaptersPureDataOnly": 371,
     "adaptersPureDataOnlyPct": 75.56,
@@ -101,8 +101,8 @@
       "needsNewPrimitiveEntryPoints": 21,
       "needsNewPrimitiveRoutes": 22
     },
-    "fixturesTotalFiles": 1403,
-    "fixturesVerifiedCases": 1409
+    "fixturesTotalFiles": 1405,
+    "fixturesVerifiedCases": 1411
   },
   "topMissingPrimitives": [
     {
@@ -116,8 +116,8 @@
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 9,
       "cumulativeUnlockedFormatterPct": 6.25,
-      "cumulativeUnlockedRoutes": 1004,
-      "cumulativeUnlockedRoutePct": 89.48,
+      "cumulativeUnlockedRoutes": 1006,
+      "cumulativeUnlockedRoutePct": 89.5,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:bandcamp_html",
@@ -136,8 +136,8 @@
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 12,
       "cumulativeUnlockedFormatterPct": 8.33,
-      "cumulativeUnlockedRoutes": 1007,
-      "cumulativeUnlockedRoutePct": 89.75,
+      "cumulativeUnlockedRoutes": 1009,
+      "cumulativeUnlockedRoutePct": 89.77,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:bandcamp_html",
@@ -156,8 +156,8 @@
       "cumulativeStep": 3,
       "cumulativeUnlockedFormatters": 15,
       "cumulativeUnlockedFormatterPct": 10.42,
-      "cumulativeUnlockedRoutes": 1010,
-      "cumulativeUnlockedRoutePct": 90.02,
+      "cumulativeUnlockedRoutes": 1012,
+      "cumulativeUnlockedRoutePct": 90.04,
       "exampleEntryPoints": [
         "htmlMode:arc_xp_html",
         "htmlMode:bigcommerce_html",
@@ -176,8 +176,8 @@
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 19,
       "cumulativeUnlockedFormatterPct": 13.19,
-      "cumulativeUnlockedRoutes": 1014,
-      "cumulativeUnlockedRoutePct": 90.37,
+      "cumulativeUnlockedRoutes": 1016,
+      "cumulativeUnlockedRoutePct": 90.39,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:arc_xp_html",
@@ -196,8 +196,8 @@
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 24,
       "cumulativeUnlockedFormatterPct": 16.67,
-      "cumulativeUnlockedRoutes": 1019,
-      "cumulativeUnlockedRoutePct": 90.82,
+      "cumulativeUnlockedRoutes": 1021,
+      "cumulativeUnlockedRoutePct": 90.84,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:bigcommerce_html",
@@ -216,8 +216,8 @@
       "cumulativeStep": 6,
       "cumulativeUnlockedFormatters": 41,
       "cumulativeUnlockedFormatterPct": 28.47,
-      "cumulativeUnlockedRoutes": 1036,
-      "cumulativeUnlockedRoutePct": 92.34,
+      "cumulativeUnlockedRoutes": 1038,
+      "cumulativeUnlockedRoutePct": 92.35,
       "exampleEntryPoints": [
         "htmlMode:big_cartel_html",
         "htmlMode:bigcommerce_html",
@@ -236,8 +236,8 @@
       "cumulativeStep": 7,
       "cumulativeUnlockedFormatters": 49,
       "cumulativeUnlockedFormatterPct": 34.03,
-      "cumulativeUnlockedRoutes": 1044,
-      "cumulativeUnlockedRoutePct": 93.05,
+      "cumulativeUnlockedRoutes": 1046,
+      "cumulativeUnlockedRoutePct": 93.06,
       "exampleEntryPoints": [
         "htmlMode:bandcamp_html",
         "htmlMode:chrome_web_store_html",
@@ -256,8 +256,8 @@
       "cumulativeStep": 8,
       "cumulativeUnlockedFormatters": 59,
       "cumulativeUnlockedFormatterPct": 40.97,
-      "cumulativeUnlockedRoutes": 1054,
-      "cumulativeUnlockedRoutePct": 93.94,
+      "cumulativeUnlockedRoutes": 1056,
+      "cumulativeUnlockedRoutePct": 93.95,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:bike_index_html",
@@ -276,8 +276,8 @@
       "cumulativeStep": 9,
       "cumulativeUnlockedFormatters": 67,
       "cumulativeUnlockedFormatterPct": 46.53,
-      "cumulativeUnlockedRoutes": 1062,
-      "cumulativeUnlockedRoutePct": 94.65,
+      "cumulativeUnlockedRoutes": 1064,
+      "cumulativeUnlockedRoutePct": 94.66,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:changelog_roadmap_html",
@@ -296,8 +296,8 @@
       "cumulativeStep": 10,
       "cumulativeUnlockedFormatters": 70,
       "cumulativeUnlockedFormatterPct": 48.61,
-      "cumulativeUnlockedRoutes": 1065,
-      "cumulativeUnlockedRoutePct": 94.92,
+      "cumulativeUnlockedRoutes": 1067,
+      "cumulativeUnlockedRoutePct": 94.93,
       "exampleEntryPoints": [
         "htmlMode:chambermaster_html",
         "htmlMode:civicplus_agenda_html",
@@ -316,8 +316,8 @@
       "cumulativeStep": 11,
       "cumulativeUnlockedFormatters": 73,
       "cumulativeUnlockedFormatterPct": 50.69,
-      "cumulativeUnlockedRoutes": 1068,
-      "cumulativeUnlockedRoutePct": 95.19,
+      "cumulativeUnlockedRoutes": 1070,
+      "cumulativeUnlockedRoutePct": 95.2,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:civicplus_agenda_html",
@@ -336,7 +336,7 @@
       "cumulativeStep": 12,
       "cumulativeUnlockedFormatters": 83,
       "cumulativeUnlockedFormatterPct": 57.64,
-      "cumulativeUnlockedRoutes": 1079,
+      "cumulativeUnlockedRoutes": 1081,
       "cumulativeUnlockedRoutePct": 96.17,
       "exampleEntryPoints": [
         "htmlMode:costco_sams_club_html",
@@ -356,8 +356,8 @@
       "cumulativeStep": 13,
       "cumulativeUnlockedFormatters": 88,
       "cumulativeUnlockedFormatterPct": 61.11,
-      "cumulativeUnlockedRoutes": 1085,
-      "cumulativeUnlockedRoutePct": 96.7,
+      "cumulativeUnlockedRoutes": 1087,
+      "cumulativeUnlockedRoutePct": 96.71,
       "exampleEntryPoints": [
         "htmlMode:changelog_roadmap_html",
         "htmlMode:classic_forum_pack_html",
@@ -376,8 +376,8 @@
       "cumulativeStep": 14,
       "cumulativeUnlockedFormatters": 97,
       "cumulativeUnlockedFormatterPct": 67.36,
-      "cumulativeUnlockedRoutes": 1094,
-      "cumulativeUnlockedRoutePct": 97.5,
+      "cumulativeUnlockedRoutes": 1096,
+      "cumulativeUnlockedRoutePct": 97.51,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
         "htmlMode:changelog_roadmap_html",
@@ -396,8 +396,8 @@
       "cumulativeStep": 15,
       "cumulativeUnlockedFormatters": 100,
       "cumulativeUnlockedFormatterPct": 69.44,
-      "cumulativeUnlockedRoutes": 1097,
-      "cumulativeUnlockedRoutePct": 97.77,
+      "cumulativeUnlockedRoutes": 1099,
+      "cumulativeUnlockedRoutePct": 97.78,
       "exampleEntryPoints": [
         "htmlMode:shopware_magento_html",
         "htmlMode:sram_docs_html",
@@ -415,7 +415,7 @@
       "cumulativeStep": 16,
       "cumulativeUnlockedFormatters": 103,
       "cumulativeUnlockedFormatterPct": 71.53,
-      "cumulativeUnlockedRoutes": 1100,
+      "cumulativeUnlockedRoutes": 1102,
       "cumulativeUnlockedRoutePct": 98.04,
       "exampleEntryPoints": [
         "htmlMode:paylocity_html",
@@ -434,7 +434,7 @@
       "cumulativeStep": 17,
       "cumulativeUnlockedFormatters": 104,
       "cumulativeUnlockedFormatterPct": 72.22,
-      "cumulativeUnlockedRoutes": 1101,
+      "cumulativeUnlockedRoutes": 1103,
       "cumulativeUnlockedRoutePct": 98.13,
       "exampleEntryPoints": [
         "htmlMode:stackexchange_html"
@@ -451,7 +451,7 @@
       "cumulativeStep": 18,
       "cumulativeUnlockedFormatters": 105,
       "cumulativeUnlockedFormatterPct": 72.92,
-      "cumulativeUnlockedRoutes": 1102,
+      "cumulativeUnlockedRoutes": 1104,
       "cumulativeUnlockedRoutePct": 98.22,
       "exampleEntryPoints": [
         "textMode:ofac_sdn_xml"
@@ -468,7 +468,7 @@
       "cumulativeStep": 19,
       "cumulativeUnlockedFormatters": 109,
       "cumulativeUnlockedFormatterPct": 75.69,
-      "cumulativeUnlockedRoutes": 1102,
+      "cumulativeUnlockedRoutes": 1104,
       "cumulativeUnlockedRoutePct": 98.22,
       "exampleEntryPoints": [
         "universalEngine:universal_gatsby_pagedata_twin",
@@ -488,7 +488,7 @@
       "cumulativeStep": 20,
       "cumulativeUnlockedFormatters": 110,
       "cumulativeUnlockedFormatterPct": 76.39,
-      "cumulativeUnlockedRoutes": 1102,
+      "cumulativeUnlockedRoutes": 1104,
       "cumulativeUnlockedRoutePct": 98.22,
       "exampleEntryPoints": [
         "universalEngine:universal_substack_preload_html"
@@ -28375,7 +28375,7 @@
     {
       "adapterId": "ecfr",
       "category": "public-records",
-      "twinRoutes": 2,
+      "twinRoutes": 4,
       "htmlRoutes": 0,
       "modes": [
         "dsl_v2"

@@ -135,7 +135,7 @@ htmlRoutes:
         _prefilter:
           regexExtract:
             source: raw
-            pattern: (?i)(acalog|preview_course|preview_program|block_content|catoid=)
+            pattern: (?i)(acalog|preview_course|preview_program|catoid=)
             group: 1
         siteNameMeta:
           metaKeys:

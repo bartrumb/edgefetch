@@ -292,14 +292,17 @@ htmlRoutes:
             - op: plainField
               maxChars: 500
         prose:
-          cssAllText:
-            selector: main h2, main h3, main p, main li, article h2, article p, article li, body p
-            limit: 60
-            dedupe: true
-            join: |+
-              
-
-          sliceMax: 8000
+          cssHtmlToMd:
+            - main
+            - article
+            - "[role='main']"
+            - .article-body
+            - .content
+            - body
+          cssHtmlToMdNoImages: true
+          cssHtmlToMdExclude:
+            - h1
+          markdownFormatted: true
         _tblCnt:
           lenOf: cleanTbl
           steps:

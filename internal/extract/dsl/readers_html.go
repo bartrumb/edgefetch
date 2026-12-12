@@ -42,6 +42,8 @@ type htmlReadContext struct {
 	currentMDReady   bool
 	bodyLinksByVar   map[string][]string
 	orderedObjKeys   map[string][]string
+	lateMetaReady    bool
+	lateMetaPos      int // first <meta> after maxMetaHeadScanBytes, or -1
 }
 
 func (c *htmlReadContext) getDoc() *htmlDoc {
@@ -1651,12 +1653,16 @@ func findAllElementInnersLinear(htmlSrc, tagName string, pred func(string) bool,
 	return out
 }
 
+const (
+	// maxMetaHeadScanBytes is how much of a page is read tag by tag for <meta>. Past it, extractLateMetaContent looks
+	// only at places that name the key.
+	maxMetaHeadScanBytes = 120_000
+	maxLateMetaTagBytes  = 8 << 10
+	maxLateMetaTries     = 16
+)
+
 func extractMetaContentLinear(rawHTML, key string) string {
-	limit := len(rawHTML)
-	if limit > 120_000 {
-		limit = 120_000
-	}
-	src := rawHTML[:limit]
+	src := rawHTML[:min(len(rawHTML), maxMetaHeadScanBytes)]
 	if indexFoldASCII(src, "<meta") < 0 {
 		return ""
 	}
@@ -1685,6 +1691,74 @@ func extractMetaContentLinear(rawHTML, key string) string {
 			if clean != "" {
 				return clean
 			}
+		}
+	}
+	return ""
+}
+
+// metaContent reads one <meta> value. The search for late tags is skipped when the page has none, which is checked once:
+// specs read many keys per page, and a rescan for each would make large pages slow.
+func (c *htmlReadContext) metaContent(key string) string {
+	if got := extractMetaContentLinear(c.rawHTML, key); got != "" || len(c.rawHTML) <= maxMetaHeadScanBytes {
+		return got
+	}
+	if !c.lateMetaReady {
+		c.lateMetaReady = true
+		from := maxMetaHeadScanBytes - maxLateMetaTagBytes // a tag may cross the limit
+		c.lateMetaPos = indexFoldASCII(c.rawHTML[from:], "<meta")
+		if c.lateMetaPos >= 0 {
+			c.lateMetaPos += from
+		}
+	}
+	if c.lateMetaPos < 0 {
+		return ""
+	}
+	return extractLateMetaContent(c.rawHTML, c.lateMetaPos, key)
+}
+
+// extractLateMetaContent finds a <meta> tag that starts after a very large <head> prefix, such as inlined CSS. It visits
+// at most maxLateMetaTries mentions of the key and parses one bounded tag around each, so the cost stays linear.
+func extractLateMetaContent(rawHTML string, from int, key string) string {
+	if key == "" {
+		return ""
+	}
+	lowerKey := asciiLowerString(key)
+	pos := from
+	for range maxLateMetaTries {
+		rel := indexFoldASCII(rawHTML[pos:], lowerKey)
+		if rel < 0 {
+			return ""
+		}
+		at := pos + rel
+		pos = at + len(key)
+		windowStart := max(0, at-maxLateMetaTagBytes)
+		open := strings.LastIndexByte(rawHTML[windowStart:at], '<')
+		if open < 0 {
+			continue
+		}
+		start := windowStart + open
+		tagSrc := rawHTML[start:min(len(rawHTML), start+maxLateMetaTagBytes)]
+		if len(tagSrc) < 5 || !strings.EqualFold(tagSrc[:5], "<meta") {
+			continue
+		}
+		var noDbl, noSgl bool
+		tag, ok := scanNextHTMLTagQuoteAware(tagSrc, 0, &noDbl, &noSgl)
+		if !ok || tag.isClosing || tag.tagLower != "meta" {
+			continue
+		}
+		attrs := parseHTMLTagAttrs(tag.attrs)
+		name := attrs["name"]
+		if name == "" {
+			name = attrs["property"]
+		}
+		if name == "" {
+			name = attrs["itemprop"]
+		}
+		if !strings.EqualFold(name, key) {
+			continue
+		}
+		if clean := strings.TrimSpace(stdhtml.UnescapeString(attrs["content"])); clean != "" {
+			return clean
 		}
 	}
 	return ""

@@ -2740,7 +2740,7 @@ func evalStage2Var(
 			}
 			if val == "" && len(spec.MetaKeys) > 0 {
 				for _, mk := range spec.MetaKeys {
-					got := extractMetaContentLinear(hctx.rawHTML, mk)
+					got := hctx.metaContent(mk)
 					if got != "" && spec.StripRegexSuffix != "" {
 						if re := getCachedLinearRegex(spec.StripRegexSuffix); re != nil {
 							if loc := re.FindStringIndex(got); loc != nil {

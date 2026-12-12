@@ -449,14 +449,17 @@ htmlRoutes:
               then: "1"
               else: ""
         prose:
-          cssAllText:
-            selector: main p, main li, article p, article li, body p
-            limit: 40
-            dedupe: true
-            join: |+
-              
-
-          sliceMax: 8000
+          cssHtmlToMd:
+            - main
+            - article
+            - "[role='main']"
+            - .article-body
+            - .content
+            - body
+          cssHtmlToMdNoImages: true
+          cssHtmlToMdExclude:
+            - h1
+          markdownFormatted: true
           steps:
             - op: when
               when:

@@ -191,7 +191,7 @@ htmlRoutes:
         _hasFinalsite:
           regexExtract:
             source: raw
-            pattern: (?i)(/fs/|fselement|fscalendar|resources\.finalsite\.net|finalsite)
+            pattern: (?i)(/fs/pages/|/fs/resource-manager/|/fs/elements/|fselement|fscalendar|finalsite)
             group: 1
         _prefilter:
           regexExtract:

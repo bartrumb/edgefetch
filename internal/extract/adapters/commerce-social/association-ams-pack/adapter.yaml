@@ -97,7 +97,7 @@ htmlRoutes:
                     - :scope
             sc1:
               css: .event-list-container a[href]
-              maxItems: 80
+              maxItems: 500
               fields:
                 text:
                   cssText:
@@ -108,7 +108,7 @@ htmlRoutes:
                     attr: href
             sc2:
               css: .novi-content-wrapper a[href]
-              maxItems: 80
+              maxItems: 500
               fields:
                 text:
                   cssText:
@@ -119,7 +119,7 @@ htmlRoutes:
                     attr: href
             sc3:
               css: .wc-EventCalendarSmallBox a[href]
-              maxItems: 80
+              maxItems: 500
               fields:
                 text:
                   cssText:
@@ -130,7 +130,7 @@ htmlRoutes:
                     attr: href
             sc4:
               css: .g-events__content a[href]
-              maxItems: 80
+              maxItems: 500
               fields:
                 text:
                   cssText:
@@ -141,7 +141,7 @@ htmlRoutes:
                     attr: href
             pageAnchors:
               css: a[href]
-              maxItems: 120
+              maxItems: 500
               fields:
                 text:
                   cssText:

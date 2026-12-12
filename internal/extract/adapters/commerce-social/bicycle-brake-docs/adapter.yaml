@@ -91,7 +91,7 @@ htmlRoutes:
           selectAll:
             anchors:
               css: a[href]
-              maxItems: 150
+              maxItems: 500
               fields:
                 txt:
                   cssText:

@@ -9,6 +9,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Fixed
 - `GET /v1/artifacts/{id}` accepts a percent-encoded `md:` ID (`md%3A...`), which is what both SDKs send.
+- **Adapters read every link on long pages.** 32 adapters looked at only the first 60 to 200 links and then kept the relevant ones, so a Finalsite calendar listed 1 event of 18. They now read up to 500.
+- `ftc-cases` takes the date from the page's own date field, not from a promoted article.
 
 ## [2.8.53] - 2026-12-12
 

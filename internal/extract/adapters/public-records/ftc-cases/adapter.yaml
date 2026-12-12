@@ -217,6 +217,7 @@ htmlRoutes:
             group: 1
         _dateDiv:
           cssText:
+            - div.field--name-field-date
             - div[class*='field--name-field-date']
             - div[class*='field--name-field-last-updated']
         _divDate:

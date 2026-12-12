@@ -71,7 +71,10 @@ func TestLiveCourseCatalogListsCourses(t *testing.T) {
 
 func TestLiveAgentPhoneFromSecondEntry(t *testing.T) {
 	page := `<html><head><title>Example Realty</title><script type="application/ld+json">[{"@type":"Organization","name":"Example Realty","url":"https://www.example.com/"},{"@type":"RealEstateAgent","name":"Example Realty","telephone":"+1-555-010-0199"}]</script></head><body><div id="idx-main"></div></body></html>`
-	requireLivePage(t, "idx-broker-showcase", page, "https://www.example.com/", []string{"- **Phone**: +1-555-010-0199"}, nil)
+	res := requireLivePage(t, "idx-broker-showcase", page, "https://www.example.com/", []string{"- **Phone**: +1-555-010-0199"}, nil)
+	if len(res.Records) != 1 || jsonScalarToString(res.Records[0]["telephone"]) != "+1-555-010-0199" {
+		t.Errorf("the brokerage record must carry the phone number, got %v", res.Records)
+	}
 }
 
 func TestLiveMapTotalAtReaderLimit(t *testing.T) {
@@ -96,5 +99,17 @@ func TestLiveMapTotalAtReaderLimit(t *testing.T) {
 		if !strings.Contains(md, want) || strings.Count(md, "Total Placemarks") != 1 {
 			t.Errorf("%d placemarks: want %q in:\n%.300s", n, want, md)
 		}
+	}
+}
+
+func TestLiveBikePageKeepsTextBesideTables(t *testing.T) {
+	page := `<html><head><title>Example Trail Bike</title><meta name="description" content="A long-travel bike."></head><body><main><h1>Example Trail Bike</h1>
+<table><tr><th>Geometry</th><th>S</th><th>M</th></tr><tr><td>Reach</td><td>430</td><td>455</td></tr><tr><td>Stack</td><td>620</td><td>629</td></tr><tr><td>Head Tube Angle</td><td>64</td><td>64</td></tr></table>
+<h2>Warranty</h2><p>The frame is covered by a lifetime warranty to the original owner.</p></main></body></html>`
+	requireLivePage(t, "mtb-geometry-brands", page, "https://revelbikes.com/products/example-trail-bike",
+		[]string{"| Reach | 430 | 455 |", "## Page Details", "## Warranty", "lifetime warranty to the original owner"}, nil)
+	res, _ := ApplyDeclarativeHTMLExtractor(page, "https://revelbikes.com/products/example-trail-bike", "", nil)
+	if n := strings.Count(res.Markdown, "Reach"); n != 1 {
+		t.Errorf("the geometry table must appear once, got %d:\n%s", n, res.Markdown)
 	}
 }

@@ -19,7 +19,7 @@ Universal Schema.org Recipe JSON-LD extractor for any recipe site: ingredients, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-recipe` | `*` | `legacy/schema_recipe_html` ([round2RunSchemaRecipe](../../../round2_platforms_schema.go#L261-L352)) | `needs-code:complex-graph-or-state-machine` — Universal Schema.org Recipe walker normalizing ISO-8601 durations, HowToStep arrays, and nutrition. |
+| `html` | `schema-recipe` | `*` | `legacy/schema_recipe_html` ([round2RunSchemaRecipe](../../../round2_platforms_schema.go#L256-L347)) | `needs-code:complex-graph-or-state-machine` — Universal Schema.org Recipe walker normalizing ISO-8601 durations, HowToStep arrays, and nutrition. |
 
 ## Fixtures & Testing
 

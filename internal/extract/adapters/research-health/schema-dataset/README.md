@@ -5,7 +5,7 @@ Universal Schema.org extractor for Dataset and DataCatalog JSON-LD including Dat
 
 - **ID:** `schema-dataset`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `registry.opendata.aws`
@@ -18,7 +18,7 @@ Universal Schema.org extractor for Dataset and DataCatalog JSON-LD including Dat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-dataset` | `*` | `legacy/schema_dataset_html` ([wave3SchemaExtractDataset](../../../wave3_schema.go#L1186-L1334)) | Migrate me: `needs-primitive:hydration-balanced-json` — Held on Go: universal Schema.org Dataset engine resolving nested distribution[], creator, and license graphs. |
+| `html` | `schema-dataset` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

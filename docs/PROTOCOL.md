@@ -150,6 +150,19 @@ When `artifacts.mode == "r2"` and `call.options.includeBody == true`, the Go age
   * `X-Artifact-Retention: stored | transient`
 * **Deduplication:** Hub writes to R2 using conditional `onlyIf: { etagDoesNotMatch: "*" }` and verifies the SHA-256 digest on stream completion, returning an `ArtifactRef` attached to `Result.Artifact`.
 
+### Artifact Sets (Large Downloads)
+
+With `"storeLarge": true` on a request and `"sets": {"maxBytes": 268435456}` in `artifacts`, a node that advertises `artifact-sets-v1` stores a text body over `maxBytes` whole. The hub sends both only to such nodes. `artifacts.mode` is `"sets"` when the job takes nothing else (a private tenant).
+
+1. The node streams the body to disk and cuts it into blocks of at most 1 MiB that end after a newline where possible and never inside a UTF-8 character.
+2. Each block is a `PUT /agent/artifacts/<blobSha256>` as above plus `X-Artifact-Kind: set-block`. At most 4 run at once.
+3. Last comes the index, with `X-Artifact-Kind: set-index`: JSON `{"type":"edgefetch-artifact-set","v":1,"contentType","sha256","bytes","chars","lines","blocks":[{"blob","content","bytes","chars","lines"}]}`. The hub checks version, block count, sizes, hash format and totals (`422 invalid_artifact_set`) and that this job uploaded every listed block with that content (`422 artifact_set_block_missing`).
+4. The result carries `"artifactSet": {"id": "set:<blobSha256 of the index>", ...}`. The hub keeps only IDs it recorded for this job and replaces the numbers with its own.
+
+Parts use the job's normal quotas: 400 objects, 128 MiB stored, 512 MiB of content. The largest set is 256 MiB of text in 274 blocks plus the index. An index is stored under `tmp|raw/sets/`, apart from other artifacts, so an artifact with index-like content never opens as `set:`. Sets of private tenants, blocks included, are under `private/<user>/`. A repeat upload renews blocks and index together. Every block is checked against its hash and the index when it is read.
+
+If any part fails, the node returns what it would have without storage: `too_large`, or the finished site document alone.
+
 ---
 
 ## 6. Job Completion (`POST /agent/reply`)

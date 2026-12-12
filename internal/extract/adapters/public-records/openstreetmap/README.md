@@ -25,6 +25,7 @@ OpenStreetMap Nominatim geocoding and Overpass API JSON adapter enforcing strict
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-logo-h1.json`](./fixtures/html-logo-h1.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/nominatim-reverse.json`](./fixtures/nominatim-reverse.json)
 - [`fixtures/overpass-elements.json`](./fixtures/overpass-elements.json)

@@ -1718,7 +1718,7 @@ export async function testAndListRemoteMcpTools(params: {
           params: {
             protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
             capabilities: {},
-            clientInfo: { name: 'edgefetch-hub', version: '2.8.54' },
+            clientInfo: { name: 'edgefetch-hub', version: '2.8.55' },
           },
         },
         fetchFn,
@@ -1831,7 +1831,7 @@ export async function testAndListRemoteMcpTools(params: {
           params: {
             protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
             capabilities: {},
-            clientInfo: { name: 'edgefetch-hub', version: '2.8.54' },
+            clientInfo: { name: 'edgefetch-hub', version: '2.8.55' },
           },
         }),
         redirect: 'manual',
@@ -1977,7 +1977,7 @@ export async function testAndListRemoteMcpTools(params: {
       params: {
         protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
         capabilities: {},
-        clientInfo: { name: 'edgefetch-hub', version: '2.8.54' },
+        clientInfo: { name: 'edgefetch-hub', version: '2.8.55' },
       },
     },
     fetchFn,
@@ -3041,7 +3041,7 @@ async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow
               params: {
                 protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
                 capabilities: {},
-                clientInfo: { name: 'edgefetch-hub', version: '2.8.54' },
+                clientInfo: { name: 'edgefetch-hub', version: '2.8.55' },
               },
             },
             transport: serverRow.transport,

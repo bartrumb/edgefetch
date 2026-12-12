@@ -122,5 +122,331 @@ htmlRoutes:
   - id: ir-portal-pack
     match:
       exactSegments: false
-    uses: legacy/ir_portal_pack_html
-    justification: "Probes Notified/Intrado (wd_newsfeed), Nasdaq IR (nir-widget), and Equisolve DOM markers with RSS <link> discovery and JSON-LD Corporation fallback."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okIr
+          - _hasRec
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldCorp:
+              types:
+                - Corporation
+                - Organization
+                - NewsArticle
+                - WebSite
+              maxNodes: 32
+          selectAll:
+            rssLinks:
+              css: link[type="application/rss+xml"], link[type="application/atom+xml"]
+              maxItems: 10
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            domItems:
+              css: .wd_item, .wd_newsfeed_releases .wd_item, .nir-widget--news .nir-widget--list .nir-widget--item, .press-release-item, article
+              maxItems: 60
+              fields:
+                rawText:
+                  cssText:
+                    - :scope
+                t1:
+                  cssText:
+                    - .wd_title
+                    - .nir-widget--news--headline
+                    - h2
+                    - h3
+                t2:
+                  cssText:
+                    - a
+                dateTxt:
+                  cssText:
+                    - .wd_date
+                    - .nir-widget--news--date-time
+                    - time
+                summary:
+                  cssText:
+                    - .wd_subtitle
+                    - .wd_summary
+                    - p
+                h1:
+                  cssAttr:
+                    selector: .wd_title a
+                    attr: href
+                h2:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+      collections:
+        domValid:
+          arrayPath: domItems
+          filter:
+            any:
+              - field: t1
+                op: matches
+                value: \S
+              - field: t2
+                op: matches
+                value: \S
+          limit: 30
+        ldValid:
+          arrayPath: ldCorp
+          filter:
+            any:
+              - field: headline
+                op: matches
+                value: \S
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
+        _okIr:
+          regexExtract:
+            source: raw
+            pattern: (?i)(wd_newsfeed|wd_item_|wd_script_id|equisolve|irwebsites|nir-widget|ir-news)
+            group: 1
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        pageTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+          default: Investor Relations Portal
+        siteName:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        feedUrls:
+          paths:
+            - rssLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        _hasDom:
+          lenOf: domValid
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasLd:
+          lenOf: ldValid
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasRec:
+          coalesceVars:
+            - _hasDom
+            - _hasLd
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        linksVars:
+          - feedUrls
+        bullets:
+          - label: Company
+            template: "{siteName}"
+            whenVar: siteName
+        sections:
+          - textVar: pageDesc
+          - heading: Investor News & Releases
+            whenVar: _hasDom
+            arrayPath: domValid
+            limit: 30
+            requireItemVar: t
+            collectLinkVars:
+              - u
+            itemVars:
+              ta:
+                paths:
+                  - t1
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              tb:
+                paths:
+                  - t2
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              t:
+                coalesceVars:
+                  - ta
+                  - tb
+              d1:
+                paths:
+                  - dateTxt
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              d2:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})
+                    group: 1
+                  - op: plainField
+                    maxChars: 64
+              dt:
+                coalesceVars:
+                  - d1
+                  - d2
+              sm:
+                paths:
+                  - summary
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              u:
+                paths:
+                  - h1
+                  - h2
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              hPlain:
+                template: "### {t}"
+              hdr:
+                whenVars:
+                  - u
+                template: "### [{t}]({u})"
+                fallbackVar: hPlain
+                safeMarkdownTpl: true
+              dPart:
+                whenVars:
+                  - dt
+                template: |-
+                  
+                  - Date: {dt}
+                markdownFormatted: true
+              sPart:
+                whenVars:
+                  - sm
+                template: |-
+                  
+                  {sm}
+                markdownFormatted: true
+            itemBlockTemplate: "{hdr}{dPart}{sPart}"
+            recordFields:
+              title: "{t}"
+              source: ir-portal-pack
+              date: "{dt}"
+              url: "{u}"
+              summary: "{sm}"
+          - heading: Investor News & Releases
+            unlessVar: _hasDom
+            arrayPath: ldValid
+            limit: 30
+            requireItemVar: nm
+            collectLinkVars:
+              - u
+            itemVars:
+              nm:
+                paths:
+                  - headline
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              tk:
+                paths:
+                  - tickerSymbol
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              tPart:
+                whenVars:
+                  - tk
+                template: " (`{tk}`)"
+                markdownFormatted: true
+              uPart:
+                whenVars:
+                  - u
+                template: " — {u}"
+            itemBlockTemplate: "- **{nm}**{tPart}{uPart}"
+            recordFields:
+              name: "{nm}"
+              source: ir-portal-pack
+              ticker: "{tk}"
+              url: "{u}"

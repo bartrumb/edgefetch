@@ -1,0 +1,59 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "UL iQ Micromobility Certifications",
+      "description": "UL iQ certification directory for UL 2849 and UL 2271 e-bike electrical systems.",
+      "markdown": "# UL iQ Micromobility Certifications\n\n- **UL Standards**: UL 2849, UL 2271, ANSI/CAN/UL 2849\n- **UL File Numbers**: `E512345`, `E529876`\n- **Category Control Number (CCN)**: `QGNS`\n\n## Certification Listings\n\n| File Number | Standard | Company | Rating |\n| --- | --- | --- | --- |\n| E512345 | UL 2849 | Acme Drive Systems | 48V E-Bike System |\n| E529876 | UL 2271 | Acme Battery Co | 500 Wh Li-Ion Pack |",
+      "records": [
+        {
+          "ccn": "QGNS",
+          "fileNumbers": [
+            "E512345",
+            "E529876"
+          ],
+          "standards": [
+            "UL 2849",
+            "UL 2271",
+            "ANSI/CAN/UL 2849"
+          ],
+          "title": "UL iQ Micromobility Certifications"
+        },
+        {
+          "Company": "Acme Drive Systems",
+          "File Number": "E512345",
+          "Rating": "48V E-Bike System",
+          "Standard": "UL 2849"
+        },
+        {
+          "Company": "Acme Battery Co",
+          "File Number": "E529876",
+          "Rating": "500 Wh Li-Ion Pack",
+          "Standard": "UL 2271"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:ul-prospector-blocked",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

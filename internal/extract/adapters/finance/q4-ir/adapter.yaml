@@ -442,5 +442,279 @@ htmlRoutes:
   - id: q4-ir
     match:
       exactSegments: false
-    uses: legacy/q4_ir_html
-    justification: Probes Q4 portal DOM markers, JSON-LD NewsArticle/Event graphs, and Q4 module cards with date regex fallback.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okQ4
+          - _hasRec
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldNews:
+              types:
+                - NewsArticle
+                - Article
+                - Event
+                - Report
+              maxNodes: 40
+          selectAll:
+            domItems:
+              css: .module_item, .module-news_item, .module-event_item, .irw-news-item, article
+              maxItems: 60
+              fields:
+                rawText:
+                  cssText:
+                    - :scope
+                title:
+                  cssText:
+                    - .module_headline
+                    - .module-news_title
+                    - .module-event_title
+                    - h2
+                    - h3
+                    - a
+                dateTxt:
+                  cssText:
+                    - .module_date-text
+                    - .module-news_date
+                    - time
+                href:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+      collections:
+        ldValid:
+          arrayPath: ldNews
+          filter:
+            any:
+              - field: headline
+                op: matches
+                value: \S
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+        domValid:
+          arrayPath: domItems
+          filter:
+            all:
+              - field: title
+                op: matches
+                value: \S
+          limit: 30
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
+        _okQ4:
+          regexExtract:
+            source: raw
+            pattern: (?i)(q4cdn\.com|q4web\.com|pressrelease\.svc|event\.svc|q4-ir|module-news|module-event|irw-)
+            group: 1
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        pageTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+          default: Investor Relations
+        siteName:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        _hasLd:
+          lenOf: ldValid
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasDom:
+          lenOf: domValid
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasRec:
+          coalesceVars:
+            - _hasLd
+            - _hasDom
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - label: Company
+            template: "{siteName}"
+            whenVar: siteName
+        sections:
+          - textVar: pageDesc
+          - heading: Investor Releases & Events
+            whenVar: _hasLd
+            arrayPath: ldValid
+            limit: 30
+            requireItemVar: t
+            collectLinkVars:
+              - u
+            itemVars:
+              t:
+                paths:
+                  - headline
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              dt:
+                paths:
+                  - datePublished
+                  - startDate
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              hPlain:
+                template: "### {t}"
+              hdr:
+                whenVars:
+                  - u
+                template: "### [{t}]({u})"
+                fallbackVar: hPlain
+                safeMarkdownTpl: true
+              dPart:
+                whenVars:
+                  - dt
+                template: |-
+                  
+                  - Date: {dt}
+                markdownFormatted: true
+            itemBlockTemplate: "{hdr}{dPart}"
+            recordFields:
+              title: "{t}"
+              source: q4-ir
+              date: "{dt}"
+              url: "{u}"
+          - heading: Investor Releases & Events
+            unlessVar: _hasLd
+            arrayPath: domValid
+            limit: 30
+            requireItemVar: t
+            collectLinkVars:
+              - u
+            itemVars:
+              t:
+                paths:
+                  - title
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              d1:
+                paths:
+                  - dateTxt
+                steps:
+                  - op: plainField
+                    maxChars: 64
+              d2:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})
+                    group: 1
+                  - op: plainField
+                    maxChars: 64
+              dt:
+                coalesceVars:
+                  - d1
+                  - d2
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              hPlain:
+                template: "### {t}"
+              hdr:
+                whenVars:
+                  - u
+                template: "### [{t}]({u})"
+                fallbackVar: hPlain
+                safeMarkdownTpl: true
+              dPart:
+                whenVars:
+                  - dt
+                template: |-
+                  
+                  - Date: {dt}
+                markdownFormatted: true
+            itemBlockTemplate: "{hdr}{dPart}"
+            recordFields:
+              title: "{t}"
+              source: q4-ir
+              date: "{dt}"
+              url: "{u}"

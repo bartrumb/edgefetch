@@ -556,6 +556,14 @@ vars:
 - **`collections.*.splitSep` (`1..16` bytes, requires `scalarRows: true`):** splits a string scalar at `arrayPath` / `arrayPaths` on `splitSep` into non-blank `{"_value": part}` rows (`<= MaxCollectionItems`) while leaving array values on the standard `scalarRows` path.
 - **`ConditionSpec.fields` (`1..16` non-empty dot-paths of `<= 256` bytes, mutually exclusive with `field` and `var`):** multi-field OR shorthand on condition leaves (`guard.rejectWhen`, `requireWhen`, `filter`, `preferWhere`, `stopWhere`, `variants[].when.condition`, `steps[].when`); holds when any listed field satisfies `op` / `fieldTypes` / `caseInsensitive` (before `not` negation).
 
+#### 3.3.12 Header-keyed table records, ancestor headings & Nuxt flat-array script state (batches 44–45)
+
+- **`autoColumns.records.keys: "headers" | "headersSnake"` + `col0Key` & `autoColumns.defaultFirstHeader`:** keys `from: "headerRow"` (or labeled `autoColumns`) records by resolved plain column headers or snake_case header identifiers (with optional `col0Key` override for column 0), and labels blank column-0 header cells via `defaultFirstHeader` (`<= 32` chars).
+- **`source.html.tables.<name>.minCols` & `rowHrefField`, and `sections[].tableSeparator: "compactTrailingSpace"`:** `minCols` (`0..32`) skips narrow layout tables; `rowHrefField` captures the first non-anchor `<a href>` per row; and `"compactTrailingSpace"` emits `|---|---| ` table dividers.
+- **`source.html.jsObjects.<name>.locate[].maxOccurrences`, `source.html.nuxtData.<name>` & `guard.gateChallengePlatform`:** `maxOccurrences` (`0..8`, default `1`) retries multi-occurrence global assignments past empty `{}`/`[]` initializers; `nuxtData` (`<= 4` entries, `maxBytes <= 512 KiB`, `maxObjects <= 200`, depth `<= 4`) hydrates Nuxt 3 / `devalue` flat-indexed `<script id="__NUXT_DATA__">` arrays on `source.html`; and `gateChallengePlatform` exempts passive Cloudflare script tags on `>= 16 KiB` or rich-body content pages.
+- **`guard.rejectShellProbe`:** probe needles that reject only when the page has no rich-body marker (JSON-LD, `<h1`, `<article`, `<table`, Next/Nuxt state): the conditional empty app-shell check, unlike the unconditional `rejectAnyProbe`.
+- **`source.html.selectAll.<name>.parentHeading` & `sections[].groupBy.compactHeading`:** `parentHeading: { parentCss, headingCss, intoField }` attaches the nearest matching ancestor's heading text to each `selectAll` item (also in `htmlFragments`); `compactHeading: true` renders single-newline `### <group>\n` list/table group headers.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

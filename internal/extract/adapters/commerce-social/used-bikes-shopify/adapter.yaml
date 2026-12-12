@@ -2597,5 +2597,616 @@ htmlRoutes:
       anyOf:
         - pathPrefix: /products/
         - pathPrefix: /collections/
-    uses: legacy/used_bikes_shopify_html
-    justification: Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs.
+    mode: dsl_v2
+    dslV2:
+      defaults:
+        vars:
+          _genericTitles:
+            literal: |-
+              search
+              login
+              log in
+              signin
+              sign in
+              facebook
+              marketplace
+              gumroad
+              lemonsqueezy
+              lemon squeezy
+              payhip
+              sellfy
+              backmarket
+              back market
+              swappa
+              mercari
+              poshmark
+              depop
+              grailed
+              pinkbike
+              upway
+              the pro's closet
+              the pros closet
+              bicycle blue book
+              chairish
+              1stdibs
+          _uBad:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                pattern: (?:\.(?:js|json)(?:$|\?)|/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/testchallengepage)
+          _og404:
+            metaKeys:
+              - og:url
+            lower: true
+            steps:
+              - op: regex
+                pattern: /404(?:$|\?)
+          _uPref:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                pattern: (?:upway\.co|theproscloset\.com)
+          _bPref:
+            regexExtract:
+              source: raw
+              pattern: (?i)(data-upway-hydrogen|upway|theproscloset|application/ld\+json)
+              group: 1
+          _okPref:
+            coalesceVars:
+              - _uPref
+              - _bPref
+          _tTag:
+            cssText:
+              - title
+            steps:
+              - op: rejectNegativeTitle
+                valuesVar: _genericTitles
+              - op: cleanCompositeTitle
+                maxChars: 240
+                valuesVar: _genericTitles
+          _ogT:
+            metaKeys:
+              - og:title
+            steps:
+              - op: rejectNegativeTitle
+                valuesVar: _genericTitles
+              - op: cleanCompositeTitle
+                maxChars: 240
+                valuesVar: _genericTitles
+          _h1T:
+            cssText:
+              - h1
+            steps:
+              - op: rejectNegativeTitle
+                valuesVar: _genericTitles
+              - op: plainField
+                maxChars: 240
+          zzzz_guardRejectOk:
+            literal: "1"
+            steps:
+              - op: when
+                when:
+                  var: _uBad
+                  op: truthy
+                  not: true
+              - op: when
+                when:
+                  var: _og404
+                  op: truthy
+                  not: true
+        guard:
+          rejectNegativeShell: true
+          rejectWafProbe: true
+          gateChallengePlatform: true
+          rejectAnyProbe:
+            - cf-mitigated
+            - checking your browser
+            - error from cloudfront
+            - the request could not be satisfied
+            - the requested url was rejected
+            - your support id is
+            - geo.captcha-delivery.com
+            - captcha-delivery.com
+            - vercel security checkpoint
+            - failed to verify your browser
+            - down for maintenance
+            - site maintenance
+            - bot-need-challenge
+            - testchallengepage
+            - forbidden - depop
+            - this posting has been deleted
+            - this posting has expired
+            - listing not found
+            - whoops, we couldn't find that page
+            - log in to facebook
+            - you must log in to continue
+            - id="login_form"
+            - name="login_form"
+          extraNotFoundSubstrings:
+            - forbidden
+            - blocked
+            - listing not found
+            - item not found
+            - item not available
+            - product not found
+            - posting deleted
+            - posting has been deleted
+          genericTitles:
+            - search
+            - login
+            - log in
+            - signin
+            - sign in
+            - facebook
+            - marketplace
+            - gumroad
+            - lemonsqueezy
+            - lemon squeezy
+            - payhip
+            - sellfy
+            - backmarket
+            - back market
+            - swappa
+            - mercari
+            - poshmark
+            - depop
+            - grailed
+            - pinkbike
+            - upway
+            - the pro's closet
+            - the pros closet
+            - bicycle blue book
+            - chairish
+            - 1stdibs
+      guard:
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+        fallbackUnlessVars:
+          - _hasProd
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldP1:
+              types:
+                - Product
+                - IndividualProduct
+                - ProductModel
+              maxNodes: 24
+            ldP2:
+              types:
+                - ProductGroup
+              maxNodes: 24
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            t2:
+              css: table
+              hasHeader: false
+              maxRows: 25
+              maxCols: 4
+      collections:
+        _src_ldP1:
+          arrayPath: ldP1
+        _src_ldP2:
+          arrayPath: ldP2
+        prods:
+          concat:
+            - _src_ldP1
+            - _src_ldP2
+          limit: 1
+        t2Rows:
+          arrayPath: t2
+          filter:
+            all:
+              - field: col0
+                op: matches
+                value: \S
+              - field: col1
+                op: matches
+                value: \S
+              - field: col2
+                op: exists
+                not: true
+          limit: 20
+      vars:
+        _hasProd:
+          lenOf: prods
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        docTitle:
+          coalesceVars:
+            - _tTag
+            - _ogT
+            - _h1T
+        ldName:
+          paths:
+            - prods[0].name
+          steps:
+            - op: plainField
+              maxChars: 240
+        name:
+          coalesceVars:
+            - ldName
+            - docTitle
+        brand:
+          paths:
+            - prods[0].brand.name
+            - prods[0].brand[0].name
+            - prods[0].brand[0]
+            - prods[0].brand
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: plainField
+              maxChars: 120
+        sku:
+          paths:
+            - prods[0].sku
+          steps:
+            - op: plainField
+              maxChars: 80
+        _g1:
+          paths:
+            - prods[0].gtin13
+          steps:
+            - op: trim
+            - op: regex
+              pattern: ^(?:\d{8}|\d{12}|\d{13}|\d{14})$
+        _g2:
+          paths:
+            - prods[0].gtin12
+          steps:
+            - op: trim
+            - op: regex
+              pattern: ^(?:\d{8}|\d{12}|\d{13}|\d{14})$
+        _g3:
+          paths:
+            - prods[0].gtin
+          steps:
+            - op: trim
+            - op: regex
+              pattern: ^(?:\d{8}|\d{12}|\d{13}|\d{14})$
+        gtin:
+          coalesceVars:
+            - _g1
+            - _g2
+            - _g3
+        ldDesc:
+          paths:
+            - prods[0].description
+          steps:
+            - op: plainField
+              maxChars: 1800
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        desc:
+          coalesceVars:
+            - ldDesc
+            - metaDesc
+        descShort:
+          coalesceVars:
+            - desc
+          sliceMax: 260
+        _rawCur:
+          paths:
+            - prods[0].offers.offers[0].priceCurrency
+            - prods[0].offers.offers.priceCurrency
+            - prods[0].offers[0].priceCurrency
+            - prods[0].offers.priceCurrency
+            - prods[0].offers[0].priceSpecification.priceCurrency
+            - prods[0].offers.priceSpecification.priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              pattern: ^[A-Z]{3}$
+        _rawPrice:
+          paths:
+            - prods[0].offers.offers[0].price
+            - prods[0].offers.offers.price
+            - prods[0].offers[0].price
+            - prods[0].offers.price
+            - prods[0].offers[0].priceSpecification.price
+            - prods[0].offers.priceSpecification.price
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: $
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                op: gte
+                num: 0
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        priceDisp:
+          whenVars:
+            - _rawPrice
+            - _rawCur
+          template: "{_rawPrice} {_rawCur}"
+          fallbackVar: _rawPrice
+        recCur:
+          whenVars:
+            - _rawPrice
+          coalesceVars:
+            - _rawCur
+        condition:
+          paths:
+            - prods[0].offers.offers[0].itemCondition
+            - prods[0].offers.offers.itemCondition
+            - prods[0].offers[0].itemCondition
+            - prods[0].offers.itemCondition
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^.*/([^/]+)$
+              to: $1
+            - op: plainField
+              maxChars: 80
+        avail:
+          paths:
+            - prods[0].offers.offers[0].availability
+            - prods[0].offers.offers.availability
+            - prods[0].offers[0].availability
+            - prods[0].offers.availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^.*/([^/]+)$
+              to: $1
+            - op: plainField
+              maxChars: 80
+        _hasDlSpec:
+          paths:
+            - dl.frame material
+            - dl.frame size
+            - dl.drivetrain
+            - dl.motor
+            - dl.battery
+            - dl.mileage
+            - dl.year
+            - dl.wheel size
+            - dl.weight
+            - dl.condition
+          sliceMax: 32
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: descShort
+        authorVar: brand
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: Price
+            template: "{priceDisp}"
+            whenVar: _rawPrice
+          - label: Condition
+            template: "{condition}"
+            whenVar: condition
+          - label: Availability
+            template: "{avail}"
+            whenVar: avail
+          - label: SKU
+            template: "{sku}"
+            whenVar: sku
+          - label: GTIN
+            template: "{gtin}"
+            whenVar: gtin
+        sections:
+          - kvTable:
+              heading: Specifications
+              path: dl
+              keyHeader: Spec
+              valueHeader: Value
+              allowKeys:
+                - frame material
+                - frame size
+                - drivetrain
+                - motor
+                - battery
+                - mileage
+                - year
+                - wheel size
+                - weight
+                - condition
+              labels:
+                frame material: Frame Material
+                frame size: Frame Size
+                drivetrain: Drivetrain
+                motor: Motor
+                battery: Battery
+                mileage: Mileage
+                year: Year
+                wheel size: Wheel Size
+                weight: Weight
+                condition: Condition
+          - heading: Specifications
+            unlessVar: _hasDlSpec
+            arrayPath: t2Rows
+            limit: 20
+            columns:
+              - header: Spec
+                paths:
+                  - col0
+                sliceMax: 64
+              - header: Value
+                paths:
+                  - col1
+                sliceMax: 140
+          - heading: Description
+            textVar: desc
+        recordFields:
+          title: "{name}"
+          brand: "{brand}"
+          currency: "{recCur}"
+          price: "{_rawPrice}"
+          condition: "{condition}"
+          sku: "{sku}"
+          gtin: "{gtin}"
+      fallback:
+        guard:
+          requireVars:
+            - zzzz_guardRejectOk
+            - _okPref
+        source:
+          kind: html
+          html:
+            jsonLd:
+              ldList:
+                types:
+                  - ItemList
+                  - SearchResultsPage
+                  - CollectionPage
+                maxNodes: 24
+        collections:
+          listDirect:
+            arrayPath: ldList
+            unnest:
+              - childPath: itemListElement
+          listMain:
+            arrayPath: ldList
+            unnest:
+              - childPath: mainEntity.itemListElement
+          listItems:
+            concat:
+              - listDirect
+              - listMain
+        vars:
+          docTitle:
+            coalesceVars:
+              - _tTag
+              - _ogT
+              - _h1T
+            default: Certified Pre-Owned Bikes
+        emit:
+          titleTemplate: "{docTitle}"
+          sections:
+            - arrayPath: listItems
+              limit: 25
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              requireItemVar: iTitle
+              collectLinkVars:
+                - iUrl
+              itemVars:
+                iUrl:
+                  paths:
+                    - item.url
+                    - url
+                  steps:
+                    - op: resolveUrl
+                  requireHttps: true
+                iDirect:
+                  paths:
+                    - item.name
+                    - name
+                    - item.alternateName
+                    - alternateName
+                  steps:
+                    - op: plainField
+                      maxChars: 200
+                iSlug:
+                  coalesceVars:
+                    - iUrl
+                  steps:
+                    - op: urlSlugTitle
+                      maxChars: 200
+                iTitle:
+                  coalesceVars:
+                    - iDirect
+                    - iSlug
+                iCur:
+                  paths:
+                    - item.offers[0].priceCurrency
+                    - item.offers.priceCurrency
+                    - offers[0].priceCurrency
+                    - offers.priceCurrency
+                  steps:
+                    - op: trim
+                    - op: case
+                      case: upper
+                    - op: regex
+                      pattern: ^[A-Z]{3}$
+                iPrice:
+                  paths:
+                    - item.offers[0].price
+                    - item.offers.price
+                    - item.offers[0].lowPrice
+                    - item.offers.lowPrice
+                    - offers[0].price
+                    - offers.price
+                    - offers[0].lowPrice
+                    - offers.lowPrice
+                  steps:
+                    - op: trim
+                    - op: trimPrefix
+                      prefix: $
+                    - op: replaceLiteral
+                      from: ","
+                      to: ""
+                    - op: when
+                      when:
+                        op: gte
+                        num: 0
+                    - op: formatNumber
+                      number:
+                        decimals: 2
+                        thousandsSep: ""
+                iPriceCell:
+                  whenVars:
+                    - iPrice
+                    - iCur
+                  template: "{iPrice} {iCur}"
+                  fallbackVar: iPrice
+                iCond:
+                  paths:
+                    - item.offers[0].itemCondition
+                    - item.offers.itemCondition
+                    - offers[0].itemCondition
+                    - offers.itemCondition
+                  steps:
+                    - op: trim
+                    - op: regex
+                      mode: replace
+                      pattern: ^.*/([^/]+)$
+                      to: $1
+                    - op: plainField
+                      maxChars: 80
+              columns:
+                - header: Bike
+                  template: "{iTitle}"
+                - header: Price
+                  template: "{iPriceCell}"
+                - header: Condition
+                  template: "{iCond}"
+              recordFields:
+                title: "{iTitle}"
+                price: "{iPrice}"
+                currency: "{iCur}"
+                condition: "{iCond}"
+                url: "{iUrl}"
+          pagination:
+            totalFromCollection: true
+            omitFalseTruncated: true
+            cursorMode: offset

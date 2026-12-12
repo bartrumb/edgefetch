@@ -5,6 +5,7 @@
 id: square-toast-menu
 name: "Square Online Restaurant & Toast Online Ordering Menus"
 category: commerce-social
+dsl: 2
 description: "Extracts Square Online restaurant __BOOTSTRAP_STATE__ menus and Toast order.toasttab.com online ordering menus while rejecting Cloudflare challenges and empty shells."
 domains:
   - order.toasttab.com
@@ -21,5 +22,532 @@ htmlRoutes:
   - id: square-toast-menu
     match:
       exactSegments: false
-    uses: legacy/square_toast_menu_html
-    justification: "Dual-engine restaurant menu parser across Square __BOOTSTRAP_STATE__ and Toast data-testid DOM."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: false
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okMenuPlat
+          - _hasAnyRec
+      source:
+        kind: html
+        html:
+          jsObjects:
+            boot:
+              locate:
+                - anchor: __BOOTSTRAP_STATE__
+                  assign: true
+                  maxBytes: 512000
+          jsonLd:
+            ldMenus:
+              types:
+                - Menu
+                - MenuSection
+                - MenuItem
+              maxNodes: 80
+          selectAll:
+            toastItems:
+              css: '[data-testid*="menu-item"], .menu-item, .item-card, [class*="menuItem"]'
+              maxItems: 60
+              fields:
+                rawText:
+                  cssText:
+                    - :scope
+                name:
+                  cssText:
+                    - h3
+                    - h4
+                    - .item-name
+                    - '[data-testid*="item-name"]'
+                price:
+                  cssText:
+                    - .price
+                    - '[data-testid*="price"]'
+                desc:
+                  cssText:
+                    - .description
+                    - p
+      collections:
+        sqCatsRaw:
+          objectEntries:
+            paths:
+              - boot.commerceLinks.categories
+            keyField: _k
+        sqCats:
+          arrayPath: sqCatsRaw
+          filter:
+            all:
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+        ldSecItems:
+          arrayPath: ldMenus
+          unnest:
+            - childPath: hasMenuSection
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        ldDirectSecItems:
+          arrayPath: ldMenus
+          filter:
+            all:
+              - field: "@type"
+                op: contains
+                value: MenuSection
+                ignoreCase: true
+          unnest:
+            - childPath: hasMenuItem
+              parentFields:
+                _secName: name
+        ldDirectItems:
+          arrayPath: ldMenus
+          filter:
+            all:
+              - field: "@type"
+                op: contains
+                value: MenuItem
+                ignoreCase: true
+        allLdMenuItems:
+          concat:
+            - ldSecItems
+            - ldDirectSecItems
+            - ldDirectItems
+          filter:
+            all:
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+        validToastItems:
+          arrayPath: toastItems
+          filter:
+            all:
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/404(?:/|$|\?|\.html?)|/error(?:/|$|\?|\.html?|\.aspx)|/not-found(?:/|$|\?)|/page-not-found|error=1|404\.|/login(?:/|$|\?))
+        _badTitle:
+          cssText:
+            - title
+            - h1
+          steps:
+            - op: regex
+              pattern: (?i)(?:404|not found|403|forbidden|loading\.\.\.|just a moment)
+        _sqHost:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: \.square\.site
+        _sqProbe:
+          regexExtract:
+            source: raw
+            pattern: (?i)(__BOOTSTRAP_STATE__|square-online-featureflags)
+            group: 1
+        _sqBase:
+          coalesceVars:
+            - _sqHost
+            - _sqProbe
+        _sqVertUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: /shop/online-menu/
+        _sqVertRaw:
+          regexExtract:
+            source: raw
+            pattern: ("selectedVertical"\s*:\s*"restaurant"|"quick-serve-restaurant"|/shop/online-menu/|"Online Menu")
+            group: 1
+        _sqVert:
+          coalesceVars:
+            - _sqVertUrl
+            - _sqVertRaw
+        isSquare:
+          whenVars:
+            - _sqBase
+            - _sqVert
+          literal: "1"
+        _tsHost:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: order\.toasttab\.com
+        _tsProbe:
+          regexExtract:
+            source: raw
+            pattern: (?i)(toasttab|toast-menu)
+            group: 1
+        _tsBase:
+          coalesceVars:
+            - _tsHost
+            - _tsProbe
+        _tsMenu:
+          regexExtract:
+            source: raw
+            pattern: (?i)(menuitem|menu-item|menugroup|menu-group|ld\+json|__next_data__|data-testid="menu)
+            group: 1
+        isToast:
+          whenVars:
+            - _tsBase
+            - _tsMenu
+          literal: "1"
+        _okMenuPlat:
+          coalesceVars:
+            - isSquare
+            - isToast
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _rawTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+        _metaSite:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        _bootSite:
+          whenVars:
+            - isSquare
+          paths:
+            - boot.storeInfo.name
+          steps:
+            - op: plainField
+              maxChars: 180
+        siteName:
+          coalesceVars:
+            - _metaSite
+            - _bootSite
+        pageTitle:
+          coalesceVars:
+            - _rawTitle
+            - siteName
+          default: Restaurant Online Menu
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        merchantId:
+          whenVars:
+            - isSquare
+          paths:
+            - boot.squareMerchantId
+          steps:
+            - op: plainField
+              maxChars: 120
+        vertical:
+          whenVars:
+            - isSquare
+          paths:
+            - boot.verticalV4
+            - boot.selectedVertical
+          steps:
+            - op: plainField
+              maxChars: 80
+        currency:
+          whenVars:
+            - isSquare
+          paths:
+            - boot.storeInfo.currency
+          steps:
+            - op: plainField
+              maxChars: 16
+        orderMode:
+          whenVars:
+            - isSquare
+          paths:
+            - boot.storeInfo.store_mode
+          steps:
+            - op: plainField
+              maxChars: 64
+        _sqCnt:
+          whenVars:
+            - isSquare
+          lenOf: sqCats
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _ldCnt:
+          lenOf: allLdMenuItems
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _tsCnt:
+          whenVars:
+            - isToast
+          lenOf: validToastItems
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasAnyRec:
+          coalesceVars:
+            - _sqCnt
+            - _ldCnt
+            - _tsCnt
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _badTitle
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        blockquoteTemplate: "- **Restaurant**: {siteName}"
+        blockquoteWhenVar: siteName
+        bullets:
+          - label: Square Merchant ID
+            template: "`{merchantId}`"
+            whenVar: merchantId
+          - label: Vertical
+            template: "`{vertical}`"
+            whenVar: vertical
+          - label: Currency
+            template: "`{currency}`"
+            whenVar: currency
+          - label: Order Mode
+            template: "{orderMode}"
+            whenVar: orderMode
+        sections:
+          - textVar: pageDesc
+          - heading: Menu Categories
+            whenVar: isSquare
+            arrayPath: sqCats
+            limit: 30
+            listStyle: bullet
+            requireItemVar: cn
+            collectLinkVars:
+              - cu
+            itemVars:
+              cn:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              cu:
+                paths:
+                  - site_link
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              line:
+                whenVars:
+                  - cn
+                  - cu
+                template: "[{cn}]({cu})"
+                fallbackVar: cn
+                markdownFormatted: true
+            itemTemplate: "{line}"
+            recordFields:
+              name: "{cn}"
+              platform: square-online-restaurant
+              kind: menu-category
+              url: "{cu}"
+          - heading: Menu Items
+            arrayPath: allLdMenuItems
+            limit: 30
+            listStyle: bullet
+            requireItemVar: nm
+            collectLinkVars:
+              - u
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              sec:
+                paths:
+                  - _secName
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              ds:
+                paths:
+                  - description
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              pr:
+                paths:
+                  - offers.price
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              cur:
+                paths:
+                  - offers.priceCurrency
+                steps:
+                  - op: plainField
+                    maxChars: 16
+              diet:
+                paths:
+                  - suitableForDiet
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              pNoCur:
+                whenVars:
+                  - pr
+                template: " (${pr})"
+              pPart:
+                whenVars:
+                  - pr
+                  - cur
+                template: " ({cur} {pr})"
+                fallbackVar: pNoCur
+              dPart:
+                whenVars:
+                  - ds
+                template: " — {ds}"
+            itemTemplate: "**{nm}**{pPart}{dPart}"
+            recordFields:
+              name: "{nm}"
+              kind: MenuItem
+              section: "{sec}"
+              price: "{pr}"
+              priceCurrency: "{cur}"
+              description: "{ds}"
+              diet: "{diet}"
+              url: "{u}"
+          - heading: Toast Online Menu
+            whenVar: isToast
+            arrayPath: validToastItems
+            limit: 30
+            listStyle: bullet
+            requireItemVar: nm
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              p1:
+                paths:
+                  - price
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              r1:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 1
+              r2:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 2
+              rSingle:
+                whenVars:
+                  - r1
+                template: ${r1}
+              p2:
+                whenVars:
+                  - r1
+                  - r2
+                template: ${r1} - ${r2}
+                fallbackVar: rSingle
+              pr:
+                coalesceVars:
+                  - p1
+                  - p2
+              ds:
+                paths:
+                  - desc
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              pPart:
+                whenVars:
+                  - pr
+                template: " ({pr})"
+              dPart:
+                whenVars:
+                  - ds
+                template: " — {ds}"
+            itemTemplate: "**{nm}**{pPart}{dPart}"
+            recordFields:
+              name: "{nm}"
+              platform: toast
+              kind: menu-item
+              price: "{pr}"
+              description: "{ds}"

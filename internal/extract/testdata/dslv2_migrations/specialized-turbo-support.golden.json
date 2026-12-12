@@ -1,0 +1,50 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Turbo Battery Diagnostics",
+      "description": "Diagnostic LED codes and MasterMind TCU battery troubleshooting for Specialized Turbo e-bikes.",
+      "author": "Specialized Rider Care",
+      "publishedTime": "2026-10-15",
+      "markdown": "# Turbo Battery Diagnostics\n\n- **Breadcrumbs**: Support \u003e Turbo E-Bikes\n- **Author**: Specialized Rider Care\n- **Updated**: 2026-10-15\n\nDiagnostic LED codes and MasterMind TCU battery troubleshooting for Specialized Turbo e-bikes.\n\n# Turbo Battery Diagnostics\n\nCheck the MasterMind TCU display and battery LED bar to identify fault codes on Turbo Levo and Turbo Vado models.\n\n| LED Code | Meaning | Action |\n| --- | --- | --- |\n| Red Flashing (Top) | Communication Fault | Inspect Rosenberger harness connector |\n| Amber Solid | Thermal Protection | Allow battery to reach 10-40C |\n\n## Diagnostic \u0026 Error Code Tables\n\n| LED Code | Meaning | Action |\n| --- | --- | --- |\n| Red Flashing (Top) | Communication Fault | Inspect Rosenberger harness connector |\n| Amber Solid | Thermal Protection | Allow battery to reach 10-40C |\n\n## Related Manuals \u0026 Support Links\n\n- [Turbo E-Bikes](https://support.specialized.com/kb/sp_en-us/turbo)",
+      "links": [
+        "https://support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics",
+        "https://support.specialized.com/kb/sp_en-us/turbo"
+      ],
+      "records": [
+        {
+          "source": "specialized-turbo-support",
+          "title": "Turbo Battery Diagnostics",
+          "url": "https://support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:egain-unhydrated-js-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-gateway-403",
+    "ok": false
+  }
+]

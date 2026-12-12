@@ -39,6 +39,36 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Supervised Machine Learning: Regression and Classification",
+      "description": "Build machine learning models in Python using NumPy and scikit-learn.",
+      "markdown": "# Supervised Machine Learning: Regression and Classification\n\n- **Schema Type**: course\n- **Provider**: DeepLearning.AI\n- **Credential**: Course Certificate\n- **Financial Aid Eligible**: true\n\nBuild machine learning models in Python using NumPy and scikit-learn."
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:error-redirect",
+    "ok": false
+  },
+  {
     "fixture": "results-list.json",
     "case": "positive",
     "ok": true,

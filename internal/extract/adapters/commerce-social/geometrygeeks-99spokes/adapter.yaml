@@ -3,6 +3,7 @@
 id: geometrygeeks-99spokes
 name: "Geometry Geeks & 99 Spokes"
 category: commerce-social
+dsl: 2
 description: "Extracts bicycle geometry tables (reach, stack, HTA, STA, chainstay, wheelbase) and component specs from Geometry Geeks and 99 Spokes while rejecting Cloudflare WAF blocks and empty shells."
 domains:
   - geometrygeeks.bike
@@ -18,5 +19,683 @@ htmlRoutes:
   - id: geometrygeeks-99spokes
     match:
       exactSegments: false
-    uses: legacy/geometrygeeks_99spokes_html
-    justification: "Dual-engine bike geometry matrix parser across GeometryGeeks tables and 99Spokes __NEXT_DATA__."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-mitigated
+          - sorry, you have been blocked
+          - you have been blocked
+          - <title>just a moment...</title>
+          - "warning: blocked - ul prospector"
+          - cname cross-user banned
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - site is currently under maintenance
+          - no http resource was found
+          - 404 error page
+        extraNotFoundSubstrings:
+          - "403"
+          - "429"
+          - forbidden
+          - uh oh!
+        genericTitles:
+          - search
+          - 99spokes
+          - 99 spokes
+          - geometrygeeks
+          - geometry geeks
+          - ulproductiq
+          - ul productiq
+          - ulproduct iq
+          - ul product iq
+          - saferproducts
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+          - title
+          - _hasContent
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldProd:
+              types:
+                - Product
+                - IndividualProduct
+                - ProductGroup
+                - Vehicle
+              maxNodes: 24
+          jsObjects:
+            nextData:
+              locate:
+                - anchor: __NEXT_DATA__
+                  maxBytes: 512000
+          tables:
+            ggTbl:
+              css: table.bike-geometry-table, table
+              hasHeader: false
+              maxRows: 31
+              maxCols: 12
+          selectAll:
+            pLinks:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 100
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        _selfRow:
+          arrayPath: .
+          asArray: true
+        cleanTbl:
+          arrayPath: ggTbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        sizesList:
+          arrayPaths:
+            - nextData.props.pageProps.bike.sizes
+            - nextData.props.pageProps.sizes
+          limit: 25
+        compEntries:
+          objectEntries:
+            paths:
+              - nextData.props.pageProps.bike.components
+              - nextData.props.pageProps.components
+            keyField: compKey
+            valueField: compVal
+          limit: 20
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
+        _og404:
+          metaKeys:
+            - og:url
+          lower: true
+          steps:
+            - op: regex
+              pattern: /404(?:$|\?)
+        _h1T:
+          cssText:
+            - main h1
+            - article h1
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        _ogT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _tagT:
+          cssText:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _h2T:
+          cssText:
+            - main h2
+            - article h2
+            - h2
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          coalesceVars:
+            - _h1T
+            - _ogT
+            - _tagT
+            - _h2T
+        _uPref:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:geometrygeeks\.bike|99spokes\.com)
+        _bPref:
+          regexExtract:
+            source: raw
+            pattern: (?i)(bike-geometry-table|geometry geeks|99 spokes|99spokes|__next_data__)
+            group: 1
+        _okPref:
+          coalesceVars:
+            - _uPref
+            - _bPref
+        _emptyNextDiv:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<div id="__next"></div>)
+            group: 1
+        _geoPayload:
+          regexExtract:
+            source: raw
+            pattern: (?i)(<table|<h1|bike-geometry-table|"reach"|"geometry")
+            group: 1
+        _badEmptyNext:
+          whenVars:
+            - _emptyNextDiv
+          steps:
+            - op: when
+              when:
+                var: _geoPayload
+                op: truthy
+                not: true
+              then: "1"
+              else: ""
+        nbName:
+          paths:
+            - nextData.props.pageProps.bike.name
+            - nextData.props.pageProps.bike.model
+            - nextData.props.pageProps.name
+            - nextData.props.pageProps.model
+          steps:
+            - op: plainField
+              maxChars: 200
+        ldName:
+          paths:
+            - ldProd[0].name
+          steps:
+            - op: plainField
+              maxChars: 240
+        title:
+          coalesceVars:
+            - docTitle
+            - nbName
+            - ldName
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        ldDesc:
+          paths:
+            - ldProd[0].description
+          steps:
+            - op: plainField
+              maxChars: 800
+        desc:
+          coalesceVars:
+            - metaDesc
+            - ldDesc
+        brand:
+          paths:
+            - ldProd[0].brand.name
+            - ldProd[0].brand
+          steps:
+            - op: plainField
+              maxChars: 120
+        maker:
+          paths:
+            - nextData.props.pageProps.bike.maker
+            - nextData.props.pageProps.maker
+          steps:
+            - op: plainField
+              maxChars: 80
+        year:
+          paths:
+            - nextData.props.pageProps.bike.year
+            - nextData.props.pageProps.year
+          steps:
+            - op: plainField
+              maxChars: 16
+        category:
+          paths:
+            - nextData.props.pageProps.bike.category
+            - nextData.props.pageProps.category
+          steps:
+            - op: plainField
+              maxChars: 64
+        nbMsrp:
+          paths:
+            - nextData.props.pageProps.bike.msrp
+            - nextData.props.pageProps.msrp
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                op: gt
+                num: 0
+            - op: when
+              when:
+                op: lte
+                num: 1000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+        ldPrice:
+          paths:
+            - ldProd[0].offers[0].price
+            - ldProd[0].offers.price
+          steps:
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "-"
+                not: true
+            - op: regex
+              mode: capture
+              pattern: (?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)
+              group: 1
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: when
+              when:
+                op: gt
+                num: 0
+            - op: when
+              when:
+                op: lte
+                num: 1000000
+            - op: formatNumber
+              number:
+                decimals: 2
+                thousandsSep: ""
+            - op: when
+              when:
+                not: true
+                var: nbMsrp
+                op: truthy
+        ldCur:
+          paths:
+            - ldProd[0].offers[0].priceCurrency
+            - ldProd[0].offers.priceCurrency
+          steps:
+            - op: plainField
+              maxChars: 8
+            - op: case
+              case: upper
+            - op: regex
+              pattern: ^[A-Z]{3}$
+        ldPriceDisp:
+          whenVars:
+            - ldPrice
+            - ldCur
+          template: "{ldCur} {ldPrice}"
+          fallbackVar: ldPrice
+        prodUrl:
+          paths:
+            - ldProd[0].url
+          steps:
+            - op: resolveUrl
+          requireHttps: true
+        _tblCnt:
+          lenOf: cleanTbl
+        _hasTbl:
+          template: "{_tblCnt}"
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _szCnt:
+          lenOf: sizesList
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        _hasStructured:
+          coalesceVars:
+            - _hasTbl
+            - _szCnt
+        prose:
+          cssAllText:
+            selector: main p, main li, article p, article li, body p
+            limit: 40
+            dedupe: true
+            join: |+
+              
+
+          sliceMax: 8000
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasStructured
+                op: truthy
+        proseLinks:
+          paths:
+            - pLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasStructured
+                op: truthy
+        _is99:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: 99spokes\.com
+        _hasStructOrProse:
+          coalesceVars:
+            - _hasStructured
+            - prose
+        _bad99Empty:
+          whenVars:
+            - _is99
+          steps:
+            - op: when
+              when:
+                var: _hasStructOrProse
+                op: truthy
+                not: true
+              then: "1"
+              else: ""
+        _hasContent:
+          coalesceVars:
+            - _hasStructured
+            - prose
+            - desc
+        fbBikeTitle:
+          coalesceVars:
+            - title
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasStructured
+                op: truthy
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _og404
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _badEmptyNext
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _bad99Empty
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        linksVars:
+          - prodUrl
+          - proseLinks
+        bullets:
+          - label: Brand
+            template: "{brand}"
+            whenVar: brand
+          - label: Maker
+            template: "{maker}"
+            whenVar: maker
+          - label: Model Year
+            template: "{year}"
+            whenVar: year
+          - label: Category
+            template: "{category}"
+            whenVar: category
+          - label: MSRP
+            template: ${nbMsrp}
+            whenVar: nbMsrp
+          - label: MSRP / Price
+            template: "{ldPriceDisp}"
+            whenVar: ldPriceDisp
+        recordFields:
+          bike: "{fbBikeTitle}"
+        sections:
+          - heading: Geometry Table
+            whenVar: _hasTbl
+            arrayPath: cleanTbl
+            limit: 25
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 12
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Geometry by Size
+            arrayPath: sizesList
+            limit: 25
+            itemVars:
+              sz:
+                paths:
+                  - name
+                  - size
+                steps:
+                  - op: plainField
+                    maxChars: 32
+                default: "-"
+              reach:
+                paths:
+                  - reach
+                steps:
+                  - op: plainField
+                    maxChars: 24
+                default: "-"
+              stack:
+                paths:
+                  - stack
+                steps:
+                  - op: plainField
+                    maxChars: 24
+                default: "-"
+              hta:
+                paths:
+                  - headTubeAngle
+                  - hta
+                steps:
+                  - op: plainField
+                    maxChars: 24
+                default: "-"
+              sta:
+                paths:
+                  - seatTubeAngle
+                  - sta
+                steps:
+                  - op: plainField
+                    maxChars: 24
+                default: "-"
+              cs:
+                paths:
+                  - chainstayLength
+                  - chainstay
+                steps:
+                  - op: plainField
+                    maxChars: 24
+                default: "-"
+              wb:
+                paths:
+                  - wheelbase
+                steps:
+                  - op: plainField
+                    maxChars: 24
+                default: "-"
+            columns:
+              - header: Size
+                template: "{sz}"
+              - header: Reach
+                template: "{reach}"
+              - header: Stack
+                template: "{stack}"
+              - header: HTA
+                template: "{hta}"
+              - header: STA
+                template: "{sta}"
+              - header: Chainstay
+                template: "{cs}"
+              - header: Wheelbase
+                template: "{wb}"
+            recordFields:
+              size: "{sz}"
+              reach: "{reach}"
+              stack: "{stack}"
+              headTubeAngle: "{hta}"
+              seatTubeAngle: "{sta}"
+              chainstay: "{cs}"
+              wheelbase: "{wb}"
+          - heading: Components
+            arrayPath: compEntries
+            limit: 20
+            requireItemVar: sv
+            itemVars:
+              ck:
+                paths:
+                  - compKey
+                steps:
+                  - op: plainField
+                    maxChars: 48
+              sv:
+                paths:
+                  - compVal.description
+                  - compVal.model
+                  - compVal.name
+                  - compVal
+                pathTypes:
+                  - string
+                  - number
+                steps:
+                  - op: plainField
+                    maxChars: 120
+            columns:
+              - header: Component
+                template: "{ck}"
+              - header: Specification
+                template: "{sv}"
+          - heading: Specifications
+            unlessVar: _hasStructured
+            textVar: prose

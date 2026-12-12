@@ -281,6 +281,16 @@ type HTMLSourceSpec struct {
 	// JSObjects (PRIMITIVES-RFC P26) writes, under each name, the first balanced JSON object a locator finds in
 	// inline script state (`window.x = {...}`, `"key": {...}`).
 	JSObjects map[string]HTMLJSObjectSpec `json:"jsObjects,omitempty"`
+	// NuxtData decodes Nuxt 3 / devalue flat-array `<script id="__NUXT_DATA__">` JSON payloads into dereferenced objects.
+	NuxtData map[string]HTMLNuxtDataSpec `json:"nuxtData,omitempty"`
+}
+
+// HTMLNuxtDataSpec decodes a Nuxt 3 / devalue flat-indexed `<script id="__NUXT_DATA__">` JSON payload (`[root, ...]`)
+// into a bounded slice of dereferenced object maps (`<= MaxNuxtDataObjects`).
+type HTMLNuxtDataSpec struct {
+	ScriptID   string `json:"scriptId,omitempty"`
+	MaxBytes   int    `json:"maxBytes,omitempty"`
+	MaxObjects int    `json:"maxObjects,omitempty"`
 }
 
 // HTMLJSONLdSpec (P25) collects JSON-LD nodes. Scripts are scanned in document order (body capped at MaxHTMLBytes),
@@ -329,6 +339,16 @@ type HTMLSelectAllSpec struct {
 	ExcludeCSS []string `json:"excludeCss,omitempty"`
 	// WithinCSS scopes selection to the first element matching WithinCSS (`doc.first(*WithinCSS)`).
 	WithinCSS *string `json:"withinCss,omitempty"`
+	// ParentHeading walks each matched element's ancestors to find the nearest element matching ParentCSS and
+	// stores its trimmed HeadingCSS text under IntoField on the item object.
+	ParentHeading *HTMLParentHeadingSpec `json:"parentHeading,omitempty"`
+}
+
+// HTMLParentHeadingSpec attaches the nearest matching ancestor's heading text to each matched selectAll item.
+type HTMLParentHeadingSpec struct {
+	ParentCSS  string `json:"parentCss"`
+	HeadingCSS string `json:"headingCss"`
+	IntoField  string `json:"intoField"`
 }
 
 // HTMLFieldReadSpec reads a child field from a matched DOM node (or document root).
@@ -494,6 +514,11 @@ type GuardSpec struct {
 	// PRIMITIVES-RFC P11: the same 64 KiB ASCII-lowercase probe, rejecting when any needle appears (e.g. an HTML
 	// shell or WAF page served where a plain-text file is expected).
 	RejectAnyProbe []string `json:"rejectAnyProbe,omitempty"`
+	// RejectShellProbe (batch 45) rejects when any needle appears in the same 64 KiB probe and the probe carries no
+	// rich-body marker (ProbeHasRichBody: ld+json, <h1, <article, <table, __next_data__, __nuxt). It is the conditional
+	// empty client-rendered app-shell check (legacy `waveNegativeShellOpts.ExtraSPAShellMarkers`), unlike the
+	// unconditional rejectAnyProbe: a page that carries the marker alongside real content still passes.
+	RejectShellProbe []string `json:"rejectShellProbe,omitempty"`
 	// RejectWAFProbe rejects common Cloudflare / Akamai / Incapsula bot-challenge and site-maintenance 64 KiB probes.
 	RejectWAFProbe bool `json:"rejectWafProbe,omitempty"`
 	// GateChallengePlatform exempts passive `challenge-platform` script embeds on >= 16 KiB content pages when RejectWAFProbe is set.
@@ -749,8 +774,11 @@ type StepSpec struct {
 	CaseMode   string `json:"case,omitempty"` // "lower" | "upper" | "title"
 
 	// Coalesce / Lookup / BoolMap / When options:
-	Values     []string          `json:"values,omitempty"` // literal or `{var}` templates for coalesce / `in`
-	Map        map[string]string `json:"map,omitempty"`    // <= 256 entries for lookup
+	Values []string `json:"values,omitempty"` // literal or `{var}` templates for coalesce / `in`
+	// ValuesVar (rejectNegativeTitle / cleanCompositeTitle) names a var whose newline-separated lines are appended
+	// to `values`, so several title candidates can share one generic-title list instead of repeating it.
+	ValuesVar  string            `json:"valuesVar,omitempty"`
+	Map        map[string]string `json:"map,omitempty"` // <= 256 entries for lookup
 	Default    string            `json:"default,omitempty"`
 	TrueValue  string            `json:"trueValue,omitempty"`
 	FalseValue string            `json:"falseValue,omitempty"`
@@ -1048,6 +1076,7 @@ type GroupBySpec struct {
 	DefaultGroup    string `json:"defaultGroup,omitempty"`
 	MaxGroups       int    `json:"maxGroups,omitempty"`
 	HeadingTemplate string `json:"headingTemplate,omitempty"` // defaults to "{group} ({count})"
+	CompactHeading  bool   `json:"compactHeading,omitempty"`
 }
 
 // ── Stage 3: Sanitized Document & Record Emitter ────────────────────────────────────────────────

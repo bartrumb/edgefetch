@@ -1,0 +1,239 @@
+package dsl
+
+import (
+	"regexp/syntax"
+	"strings"
+	"sync"
+	"unicode/utf8"
+)
+
+// anchorWindowPlan narrows a regex search on a large corpus using literals of which every match must contain at least
+// one, e.g. `(?i)[{,\s]["']?reach["']?\s*:\s*([0-9]+)` (one anchor) or `(?i)(instructure|class=["']ic-app)` (one per
+// branch). Each anchor sits a bounded distance after the match start and the pattern has no empty-width assertions, so
+// leftmost-first matching on corpus[start:] equals matching on the whole corpus: no match can begin before the
+// first anchor minus maxPrefixBytes, and nothing in the pattern looks behind the slice point. With no anchor
+// present the pattern cannot match at all.
+type anchorWindowPlan struct {
+	anchors []regexAnchor
+	set     *literalSet // the anchors' literals, when there are several
+	hasKOrS bool        // Unicode SimpleFold maps U+212A/U+017F onto k/s: fall back when the corpus contains them
+
+	maxPrefixBytes int
+}
+
+type regexAnchor struct {
+	lit         string // ASCII literal (lowercased when foldCase)
+	foldCase    bool
+	hasKOrS     bool
+	prefixRunes int // max runes a match can span before the literal
+}
+
+const (
+	anchorWindowMinLit      = 3
+	anchorWindowMaxPrefixRn = 64
+	anchorWindowMinCorpus   = 4096
+	anchorWindowMaxAnchors  = 16
+)
+
+var (
+	anchorWindowMu    sync.RWMutex
+	anchorWindowCache = make(map[string]*anchorWindowPlan)
+)
+
+func getAnchorWindowPlan(pattern string) *anchorWindowPlan {
+	if pattern == "" || len(pattern) > 512 {
+		return nil
+	}
+	anchorWindowMu.RLock()
+	plan, ok := anchorWindowCache[pattern]
+	anchorWindowMu.RUnlock()
+	if ok {
+		return plan
+	}
+	plan = buildAnchorWindowPlan(pattern)
+	anchorWindowMu.Lock()
+	if len(anchorWindowCache) < 512 {
+		anchorWindowCache[pattern] = plan
+	}
+	anchorWindowMu.Unlock()
+	return plan
+}
+
+func buildAnchorWindowPlan(pattern string) *anchorWindowPlan {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil || hasEmptyWidthOp(re) {
+		return nil
+	}
+	anchors, ok := requiredAnchors(re)
+	if !ok {
+		return nil
+	}
+	plan := &anchorWindowPlan{anchors: anchors}
+	for _, a := range anchors {
+		plan.hasKOrS = plan.hasKOrS || a.hasKOrS
+		plan.maxPrefixBytes = max(plan.maxPrefixBytes, a.prefixRunes*utf8.UTFMax)
+	}
+	if len(anchors) > 1 {
+		lits, fold := make([]string, len(anchors)), make([]bool, len(anchors))
+		for i, a := range anchors {
+			lits[i], fold[i] = a.lit, a.foldCase
+		}
+		plan.set = newLiteralSet(lits, fold)
+	}
+	return plan
+}
+
+// requiredAnchors returns literals of which every match of re must contain at least one, or ok=false when there is no
+// such set within the size and prefix limits.
+func requiredAnchors(re *syntax.Regexp) ([]regexAnchor, bool) {
+	switch re.Op {
+	case syntax.OpCapture:
+		return requiredAnchors(re.Sub[0])
+	case syntax.OpLiteral:
+		if len(re.Rune) < anchorWindowMinLit {
+			return nil, false
+		}
+		fold := re.Flags&syntax.FoldCase != 0
+		lit, kOrS, ok := asciiLiteral(re.Rune, fold)
+		if !ok {
+			return nil, false
+		}
+		return []regexAnchor{{lit: lit, foldCase: fold, hasKOrS: kOrS}}, true
+	case syntax.OpAlternate:
+		var all []regexAnchor
+		for _, sub := range re.Sub {
+			anchors, ok := requiredAnchors(sub)
+			if !ok || len(all)+len(anchors) > anchorWindowMaxAnchors {
+				return nil, false
+			}
+			all = append(all, anchors...)
+		}
+		return all, len(all) > 0
+	case syntax.OpConcat:
+		prefixRunes := 0
+		for _, sub := range re.Sub {
+			if anchors, ok := requiredAnchors(sub); ok {
+				for i := range anchors {
+					anchors[i].prefixRunes += prefixRunes
+					if anchors[i].prefixRunes > anchorWindowMaxPrefixRn {
+						return nil, false
+					}
+				}
+				return anchors, true
+			}
+			w, ok := maxRuneWidth(sub)
+			if !ok {
+				return nil, false
+			}
+			prefixRunes += w
+			if prefixRunes > anchorWindowMaxPrefixRn {
+				return nil, false
+			}
+		}
+	}
+	return nil, false
+}
+
+func asciiLiteral(runes []rune, fold bool) (string, bool, bool) {
+	var sb strings.Builder
+	sb.Grow(len(runes))
+	kOrS := false
+	for _, r := range runes {
+		if r >= utf8.RuneSelf {
+			return "", false, false
+		}
+		b := byte(r)
+		if fold && b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		if fold && (b == 'k' || b == 's') {
+			kOrS = true
+		}
+		sb.WriteByte(b)
+	}
+	return sb.String(), kOrS, true
+}
+
+// maxRuneWidth returns the maximum number of runes re can match, or ok=false when unbounded.
+func maxRuneWidth(re *syntax.Regexp) (int, bool) {
+	switch re.Op {
+	case syntax.OpEmptyMatch:
+		return 0, true
+	case syntax.OpLiteral:
+		return len(re.Rune), true
+	case syntax.OpCharClass, syntax.OpAnyChar, syntax.OpAnyCharNotNL:
+		return 1, true
+	case syntax.OpCapture, syntax.OpQuest:
+		return maxRuneWidth(re.Sub[0])
+	case syntax.OpRepeat:
+		if re.Max < 0 {
+			return 0, false
+		}
+		w, ok := maxRuneWidth(re.Sub[0])
+		return w * re.Max, ok && re.Max <= anchorWindowMaxPrefixRn
+	case syntax.OpConcat:
+		total := 0
+		for _, s := range re.Sub {
+			w, ok := maxRuneWidth(s)
+			if !ok {
+				return 0, false
+			}
+			total += w
+		}
+		return total, true
+	case syntax.OpAlternate:
+		best := 0
+		for _, s := range re.Sub {
+			w, ok := maxRuneWidth(s)
+			if !ok {
+				return 0, false
+			}
+			best = max(best, w)
+		}
+		return best, true
+	}
+	return 0, false
+}
+
+func hasEmptyWidthOp(re *syntax.Regexp) bool {
+	switch re.Op {
+	case syntax.OpBeginLine, syntax.OpEndLine, syntax.OpBeginText, syntax.OpEndText,
+		syntax.OpWordBoundary, syntax.OpNoWordBoundary:
+		return true
+	}
+	for _, s := range re.Sub {
+		if hasEmptyWidthOp(s) {
+			return true
+		}
+	}
+	return false
+}
+
+// window returns the corpus suffix the regex must be run on. found=false means no required literal is present, so the
+// pattern cannot match.
+func (p *anchorWindowPlan) window(corpus string) (sub string, found bool) {
+	if len(corpus) < anchorWindowMinCorpus {
+		return corpus, true
+	}
+	if p.hasKOrS && (strings.Contains(corpus, "\xc5\xbf") || strings.Contains(corpus, "\xe2\x84\xaa")) {
+		return corpus, true
+	}
+	pos := -1
+	switch {
+	case p.set != nil:
+		pos, _ = p.set.next(corpus, 0)
+	case p.anchors[0].foldCase:
+		pos = indexFoldASCII(corpus, p.anchors[0].lit)
+	default:
+		pos = strings.Index(corpus, p.anchors[0].lit)
+	}
+	if pos < 0 {
+		return "", false
+	}
+	// No anchor occurs before pos, so no match begins before pos-maxPrefixBytes.
+	start := max(0, pos-p.maxPrefixBytes)
+	for start > 0 && !utf8.RuneStart(corpus[start]) {
+		start--
+	}
+	return corpus[start:], true
+}

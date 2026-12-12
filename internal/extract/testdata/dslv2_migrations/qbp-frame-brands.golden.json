@@ -1,0 +1,84 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fargo Steel Frameset",
+      "description": "Drop-bar 29er adventure touring steel frame with Alternator dropouts.",
+      "markdown": "# Fargo Steel Frameset\n\n- **Brand**: Salsa\n- **SKU**: `FM8042`\n- **Price**: USD 1199.00\n\n## Frame \u0026 Geometry Specifications\n\n| Geometry | SM | MD | LG |\n| --- | --- | --- | --- |\n| Reach (mm) | 375 | 385 | 395 |\n| Stack (mm) | 610 | 625 | 640 |\n| Head Tube Angle | 69.0 | 69.0 | 69.0 |\n| Chainstay (mm) | 455 | 455 | 455 |\n| Wheelbase (mm) | 1088 | 1101 | 1114 |\n\n## Frame Overview\n\nDrop-bar 29er adventure touring steel frame with Alternator dropouts.",
+      "records": [
+        {
+          "brand": "Salsa",
+          "model": "Fargo Steel Frameset",
+          "price": "1199.00",
+          "sku": "FM8042"
+        },
+        {
+          "LG": "395",
+          "MD": "385",
+          "SM": "375",
+          "metric": "Reach (mm)"
+        },
+        {
+          "LG": "640",
+          "MD": "625",
+          "SM": "610",
+          "metric": "Stack (mm)"
+        },
+        {
+          "LG": "69.0",
+          "MD": "69.0",
+          "SM": "69.0",
+          "metric": "Head Tube Angle"
+        },
+        {
+          "LG": "455",
+          "MD": "455",
+          "SM": "455",
+          "metric": "Chainstay (mm)"
+        },
+        {
+          "LG": "1114",
+          "MD": "1101",
+          "SM": "1088",
+          "metric": "Wheelbase (mm)"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:retired-brand-minimal-notice",
+    "ok": true,
+    "doc": {
+      "title": "All-City Cycles",
+      "markdown": "# All-City Cycles\n\n## Frame Details\n\nThis brand has been retired. Warranty support resources remain available.",
+      "records": [
+        {
+          "model": "All-City Cycles"
+        }
+      ]
+    }
+  }
+]

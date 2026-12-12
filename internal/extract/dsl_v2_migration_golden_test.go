@@ -421,6 +421,38 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/public-bid-portals",
 	"finance/msrb-emma",
 	"developer/mitre-attack",
+	// Batch 45: all 33 Wave 3 resale, prop-rest-ir, cycling-oems, edu, and cycling-components htmlMode routes retiring
+	// wave3_resale.go, wave3_prop_rest_ir.go, wave3_cycling_oems.go, wave3_edu.go, and wave3_cycling_components.go HTML extractors
+	// (4 of the 33 adapters are already listed above).
+	"commerce-social/bentobox",
+	"commerce-social/bicycle-brake-docs",
+	"commerce-social/bicycle-tire-specs",
+	"commerce-social/company-newsrooms",
+	"commerce-social/ebike-drive-systems",
+	"commerce-social/geometrygeeks-99spokes",
+	"commerce-social/idx-broker-showcase",
+	"commerce-social/mtb-geometry-brands",
+	"commerce-social/multifamily-portals",
+	"commerce-social/qbp-frame-brands",
+	"commerce-social/schema-menu",
+	"commerce-social/square-toast-menu",
+	"commerce-social/suspension-cockpit-compat",
+	"commerce-social/wheel-hub-specs",
+	"developer/fox-ridefox",
+	"developer/park-tool",
+	"developer/specialized-turbo-support",
+	"finance/ir-portal-pack",
+	"finance/q4-ir",
+	"public-records/acalog",
+	"public-records/blackboard-wcm",
+	"public-records/canvas-public-courses",
+	"public-records/e-bike-state-laws",
+	"public-records/edlio-thrillshare",
+	"public-records/edx-coursera",
+	"public-records/finalsite",
+	"public-records/schema-course",
+	"public-records/ul-product-iq",
+	"research-health/sheldon-brown",
 }
 
 type dslV2MigrationGoldenCase struct {

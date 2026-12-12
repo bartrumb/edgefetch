@@ -111,6 +111,8 @@ type AutoColumnsSpec struct {
 	HeaderMaxChars int     `json:"headerMaxChars,omitempty"`
 	CellMaxChars   int     `json:"cellMaxChars,omitempty"`
 	EmptyValue     *string `json:"emptyValue,omitempty"`
+	// DefaultFirstHeader (`from: headerRow` only) labels column 0 when its header cell is blank (e.g. `<th>&nbsp;</th>`).
+	DefaultFirstHeader string `json:"defaultFirstHeader,omitempty"`
 	// HeaderFallback (P23, `from: headerRow` only) labels a column whose header cell is blank. `{n}` expands to
 	// the 1-based column number ("Col {n}" -> "Col 2"). Unset, the positional key (`col1`) is the label.
 	HeaderFallback string `json:"headerFallback,omitempty"`
@@ -212,11 +214,19 @@ func ValidateSectionAutoColumns(sec SectionSpec) string {
 		if ac.Fallback != nil || ac.LabelsPath != "" || len(ac.PinFirst) > 0 || ac.Exclude != nil {
 			return "autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude"
 		}
-	} else if ac.HeaderFallback != "" {
-		return "autoColumns.headerFallback only applies to from headerRow"
+	} else {
+		if ac.HeaderFallback != "" {
+			return "autoColumns.headerFallback only applies to from headerRow"
+		}
+		if ac.DefaultFirstHeader != "" {
+			return "autoColumns.defaultFirstHeader only applies to from headerRow"
+		}
 	}
 	if len(ac.HeaderFallback) > MaxAutoColumnsHeaderFallback {
 		return fmt.Sprintf("autoColumns.headerFallback must be <= %d chars", MaxAutoColumnsHeaderFallback)
+	}
+	if len(ac.DefaultFirstHeader) > MaxAutoColumnsHeaderFallback {
+		return fmt.Sprintf("autoColumns.defaultFirstHeader must be <= %d chars", MaxAutoColumnsHeaderFallback)
 	}
 	if ac.Fallback != nil && ac.Fallback.From == AutoColumnsFromHeaderRow {
 		return "autoColumns.fallback.from headerRow is not supported (headerRow is a primary source only)"
@@ -636,7 +646,9 @@ func resolveAutoColumnsHeaderRow(ac *AutoColumnsSpec, header map[string]any) aut
 	for i, k := range keys {
 		h := autoColumnsPlain(header[k], headerMax)
 		if h == "" {
-			if ac.HeaderFallback != "" {
+			if i == 0 && ac.DefaultFirstHeader != "" {
+				h = strings.TrimSpace(stripInvisibleSmugglingChars(ac.DefaultFirstHeader))
+			} else if ac.HeaderFallback != "" {
 				h = strings.TrimSpace(stripInvisibleSmugglingChars(strings.ReplaceAll(ac.HeaderFallback, "{n}", strconv.Itoa(i+1))))
 			} else {
 				h = k

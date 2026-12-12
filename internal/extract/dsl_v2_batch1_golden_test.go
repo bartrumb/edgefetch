@@ -24,8 +24,8 @@ import (
 // civicclerk and primegov moved there in DSL v2 batch 7 for the same reason.
 // municode moved there in DSL v2 batch 40 for the same reason.
 // fcc-ecfs and fcc-uls moved there in DSL v2 batch 44 for the same reason.
+// edx-coursera moved there in DSL v2 batch 45 for the same reason.
 var dslV2Batch1Adapters = []string{
-	"public-records/edx-coursera",
 	"public-records/transitland-gtfs",
 	"public-records/usps-addresses",
 }

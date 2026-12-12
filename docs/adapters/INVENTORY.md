@@ -11,14 +11,14 @@
 | Total Adapters (`compiled.json`) | 491 | 160 with `universalEngine: true` (32.59%) |
 | Adapters — 100% Pure-Data Declarative DSL | 371 | 75.56% of adapters |
 | Adapters — Invoking Go Extractor/Formatter | 120 | 24.44% of adapters |
-| Twin `routes` — Total | 696 | 684 pure-data (98.28%) · 12 Go-backed (1.72%) |
+| Twin `routes` — Total | 698 | 686 pure-data (98.28%) · 12 Go-backed (1.72%) |
 | Post-Fetch `htmlRoutes` — Total | 426 | 311 pure-data (73.00%) · 115 Go-backed (27.00%) |
-| **Combined Routes (`routes` + `htmlRoutes`)** | **1122** | **995 pure-data (88.68%) · 127 Go-backed (11.32%)** |
+| **Combined Routes (`routes` + `htmlRoutes`)** | **1124** | **997 pure-data (88.70%) · 127 Go-backed (11.30%)** |
 | Distinct Go Entry Points | 144 | `htmlMode`: 114 · `jsonMode`: 4 · `textMode`: 5 · `commerceMode`: 0 · `universalEngine`: 21 |
 | Unique Go Extractor/Formatter Functions | 129 | Deduplicated across multi-mode entry points |
 | `wave*` Guard/Regex Copies Audited | 15 | across 15 guard & regex roles |
 | Duplicate Clusters Detected | 19 | 1 removable functions (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1403 | 1409 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1405 | 1411 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -91,30 +91,30 @@
 
 ## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve
 
-> Cumulative columns include the baseline pure-data DSL v1 routes (`995` routes) plus `already-expressible` Go entry points (`1` entry points / `1` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
+> Cumulative columns include the baseline pure-data DSL v1 routes (`997` routes) plus `already-expressible` Go entry points (`1` entry points / `1` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
 
 | Rank | Primitive | Formatters Requiring | Routes Requiring | Solo-Unlock Formatters | Solo-Unlock Routes | Cumulative Formatters Unlocked | Cumulative Routes Unlocked | Description |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | `negative-shell-guard` | 73 | 73 | 8 | 8 | 9 (6.25%) | 1004 (89.48%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
-| 2 | `html-select-all` | 57 | 58 | 2 | 2 | 12 (8.33%) | 1007 (89.75%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
-| 3 | `multi-shape-dispatch` | 39 | 38 | 0 | 0 | 15 (10.42%) | 1010 (90.02%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
-| 4 | `hydration-balanced-json` | 33 | 33 | 0 | 0 | 19 (13.19%) | 1014 (90.37%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
-| 5 | `array-dedupe-merge` | 31 | 31 | 0 | 0 | 24 (16.67%) | 1019 (90.82%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
-| 6 | `currency-format` | 30 | 31 | 6 | 6 | 41 (28.47%) | 1036 (92.34%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
-| 7 | `string-split-join` | 29 | 29 | 0 | 0 | 49 (34.03%) | 1044 (93.05%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
-| 8 | `html-table-kv` | 27 | 25 | 0 | 0 | 59 (40.97%) | 1054 (93.94%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
-| 9 | `date-format` | 22 | 23 | 0 | 0 | 67 (46.53%) | 1062 (94.65%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
-| 10 | `kv-object-table` | 14 | 14 | 0 | 0 | 70 (48.61%) | 1065 (94.92%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
-| 11 | `lookup-switch` | 14 | 14 | 0 | 0 | 73 (50.69%) | 1068 (95.19%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
-| 12 | `number-format` | 10 | 11 | 0 | 0 | 83 (57.64%) | 1079 (96.17%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
-| 13 | `slug-case-format` | 10 | 11 | 0 | 0 | 88 (61.11%) | 1085 (96.70%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
-| 14 | `array-filter` | 9 | 9 | 0 | 0 | 97 (67.36%) | 1094 (97.50%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
-| 15 | `array-group-by` | 3 | 3 | 0 | 0 | 100 (69.44%) | 1097 (97.77%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
-| 16 | `csv-tsv-table` | 3 | 3 | 1 | 1 | 103 (71.53%) | 1100 (98.04%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
-| 17 | `array-sort` | 1 | 1 | 0 | 0 | 104 (72.22%) | 1101 (98.13%) | Multi-key numeric, date, boolean, or priority-rank sorting of array rows prior to truncation |
-| 18 | `xml-feed-namespaces` | 1 | 1 | 0 | 0 | 105 (72.92%) | 1102 (98.22%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
-| 19 | `unit-bytes-duration` | 4 | 0 | 2 | 0 | 109 (75.69%) | 1102 (98.22%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
-| 20 | `parse-json-in-string` | 1 | 0 | 0 | 0 | 110 (76.39%) | 1102 (98.22%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
+| 1 | `negative-shell-guard` | 73 | 73 | 8 | 8 | 9 (6.25%) | 1006 (89.50%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
+| 2 | `html-select-all` | 57 | 58 | 2 | 2 | 12 (8.33%) | 1009 (89.77%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
+| 3 | `multi-shape-dispatch` | 39 | 38 | 0 | 0 | 15 (10.42%) | 1012 (90.04%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
+| 4 | `hydration-balanced-json` | 33 | 33 | 0 | 0 | 19 (13.19%) | 1016 (90.39%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
+| 5 | `array-dedupe-merge` | 31 | 31 | 0 | 0 | 24 (16.67%) | 1021 (90.84%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
+| 6 | `currency-format` | 30 | 31 | 6 | 6 | 41 (28.47%) | 1038 (92.35%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
+| 7 | `string-split-join` | 29 | 29 | 0 | 0 | 49 (34.03%) | 1046 (93.06%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
+| 8 | `html-table-kv` | 27 | 25 | 0 | 0 | 59 (40.97%) | 1056 (93.95%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
+| 9 | `date-format` | 22 | 23 | 0 | 0 | 67 (46.53%) | 1064 (94.66%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
+| 10 | `kv-object-table` | 14 | 14 | 0 | 0 | 70 (48.61%) | 1067 (94.93%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
+| 11 | `lookup-switch` | 14 | 14 | 0 | 0 | 73 (50.69%) | 1070 (95.20%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
+| 12 | `number-format` | 10 | 11 | 0 | 0 | 83 (57.64%) | 1081 (96.17%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
+| 13 | `slug-case-format` | 10 | 11 | 0 | 0 | 88 (61.11%) | 1087 (96.71%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
+| 14 | `array-filter` | 9 | 9 | 0 | 0 | 97 (67.36%) | 1096 (97.51%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
+| 15 | `array-group-by` | 3 | 3 | 0 | 0 | 100 (69.44%) | 1099 (97.78%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
+| 16 | `csv-tsv-table` | 3 | 3 | 1 | 1 | 103 (71.53%) | 1102 (98.04%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
+| 17 | `array-sort` | 1 | 1 | 0 | 0 | 104 (72.22%) | 1103 (98.13%) | Multi-key numeric, date, boolean, or priority-rank sorting of array rows prior to truncation |
+| 18 | `xml-feed-namespaces` | 1 | 1 | 0 | 0 | 105 (72.92%) | 1104 (98.22%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
+| 19 | `unit-bytes-duration` | 4 | 0 | 2 | 0 | 109 (75.69%) | 1104 (98.22%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
+| 20 | `parse-json-in-string` | 1 | 0 | 0 | 0 | 110 (76.39%) | 1104 (98.22%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
 
 ## 4. Phase 1.4 `wave*` Guard & Regex Helper Diff Audit
 
@@ -424,7 +424,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `e-bike-state-laws` | `public-records` | 0 | 1 | `dsl_v2` | no |
 | `ebay` | `commerce-social` | 2 | 0 | `dsl_v2` | no |
 | `ebike-drive-systems` | `commerce-social` | 0 | 1 | `dsl_v2` | no |
-| `ecfr` | `public-records` | 2 | 0 | `dsl_v2` | no |
+| `ecfr` | `public-records` | 4 | 0 | `dsl_v2` | no |
 | `ecode360-general-code` | `public-records` | 0 | 1 | `dsl_v2` | no |
 | `edge-cloud-changelogs` | `developer` | 6 | 1 | `dsl_v2` | no |
 | `edlio-thrillshare` | `public-records` | 0 | 1 | `dsl_v2` | yes |

@@ -161,6 +161,8 @@ htmlRoutes:
         agentTel:
           paths:
             - ldAgents[0].telephone
+            - ldAgents[1].telephone
+            - ldAgents[2].telephone
           steps:
             - op: plainField
               maxChars: 60

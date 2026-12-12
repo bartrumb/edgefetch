@@ -145,13 +145,21 @@ routes:
               when: { field: "@name", op: in, values: [ name, Name, title, Title ] }
             subField: "#text"
             steps: [ { op: stripTags }, { op: plainField, maxChars: 8 } ]
+        # The reader stops at 1,000 placemarks, so a full list has an unknown total.
+        atCap:
+          lenOf: placemarks
+          steps: [ { op: when, when: { op: gte, num: 1000 }, then: "1", else: "" } ]
+        underCap:
+          lenOf: placemarks
+          steps: [ { op: when, when: { op: lt, num: 1000 }, then: "1", else: "" } ]
         hasDocOrRows: { coalesceVars: [ docName, hasPmName, hasValidCoord, hasExtName1, hasExtName2 ] }
       emit:
         titleTemplate: "{docTitle}"
         descriptionVar: docDesc
         introVar: docDesc
         bullets:
-          - { label: Total Placemarks, template: "{_total}" }
+          - { label: Total Placemarks, template: "{_total}", whenVar: underCap }
+          - { label: Total Placemarks, template: "1,000 or more", whenVar: atCap }
         sections:
           - heading: Placemarks
             arrayPath: pms

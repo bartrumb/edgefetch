@@ -249,6 +249,12 @@ htmlRoutes:
           steps:
             - op: plainField
               maxChars: 260
+            - op: when
+              when:
+                op: matches
+                value: (?i)^search$
+                not: true
+              else: ""
         _tagTitle:
           cssText:
             - title

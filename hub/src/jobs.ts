@@ -24,7 +24,7 @@ import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from './wasm-b
 export type PayPeriod = 'year' | 'month' | 'week' | 'day' | 'hour';
 export type PayBasis = 'base' | 'ote' | 'total';
 export type WorkplaceType = 'remote' | 'hybrid' | 'onsite' | 'unknown';
-export type AtsBoardStatus = 'ok' | 'empty_board' | 'wrong_slug' | 'blocked_or_down' | 'not_found' | 'budget_exhausted';
+export type AtsBoardStatus = 'ok' | 'empty_board' | 'wrong_slug' | 'challenged' | 'blocked_or_down' | 'not_found' | 'budget_exhausted';
 
 export interface DiscoveredAtsBoard {
   domain?: string;
@@ -205,8 +205,6 @@ export const PUBLIC_JOB_FEEDS = [
 export const MAX_JOBS_CONCURRENT_SCRAPES = 4;
 export const MAX_JOBS_TOTAL_SCRAPES = 40;
 export const JOBS_CACHE_TTL_MS = 5 * 60 * 1_000;
-/** Concurrent scrapes allowed per host for ATS JSON-API fetches served from the Cloudflare edge (node fetches stay at 1). */
-export const JOBS_ATS_API_HOST_CONCURRENCY = 3;
 /** Cross-call (R2 + META D1 index) cache lifetime for ATS board responses. */
 export const JOBS_BOARD_CACHE_TTL_MS = 10 * 60 * 1_000;
 const JOBS_BOARD_CACHE_MAX_BYTES = 3 * 1024 * 1024;
@@ -578,6 +576,7 @@ export function classifyAtsBoardStatus(params: {
   finalUrl?: string;
   contentState?: string;
   jobCount?: number;
+  outcome?: string;
 }): AtsBoardStatus {
   return callCoreWasm<{ status: AtsBoardStatus }>('jobs_classify_board_status', params).status;
 }
@@ -1072,6 +1071,7 @@ async function executeJobsVerifyMode(params: {
             httpStatus: upstreamStatus,
             requestedUrl: grp.boardUrl,
             finalUrl: typeof sc?.body?.finalUrl === 'string' ? sc.body.finalUrl : undefined,
+            outcome: typeof sc?.body?.outcome === 'string' ? sc.body.outcome : undefined,
           });
       const failureReason = hitBudget
         ? 'budget_exhausted'
@@ -1079,7 +1079,9 @@ async function executeJobsVerifyMode(params: {
           ? 'timeout'
           : bStatus === 'wrong_slug'
             ? 'unresolved_slug'
-            : 'board_blocked_or_down';
+            : bStatus === 'challenged'
+              ? 'bot_challenge'
+              : 'board_blocked_or_down';
       return {
         boardStatus: bStatus,
         failureReason,
@@ -1265,7 +1267,12 @@ async function executeJobsVerifyMode(params: {
 
     const key = `${item.identity.platform}:${item.identity.slug.toLowerCase()}`;
     const snap = boardSnapshots.get(key);
-    if (!snap || snap.boardStatus === 'blocked_or_down' || snap.boardStatus === 'budget_exhausted') {
+    if (
+      !snap ||
+      snap.boardStatus === 'blocked_or_down' ||
+      snap.boardStatus === 'challenged' ||
+      snap.boardStatus === 'budget_exhausted'
+    ) {
       const unknownReason =
         snap?.boardStatus === 'budget_exhausted'
           ? 'budget_exhausted'
@@ -1599,9 +1606,8 @@ export async function executeJobsCall(params: {
     const remainingItemTimeoutMs = (): number =>
       Math.max(500, Math.min(JOBS_PER_ITEM_TIMEOUT_MS, wallDeadlineAt - Date.now()));
     const scrapeWaitQueue: Array<() => void> = [];
-    /** In-flight scrapes per effective host; ATS API hosts served from the edge allow `JOBS_ATS_API_HOST_CONCURRENCY`. */
-    const activeHostScrapes = new Map<string, number>();
-    const hostActive = (h: string): number => activeHostScrapes.get(h) ?? 0;
+    /** Effective hosts with a scrape in flight: each host is fetched one request at a time. */
+    const activeHostScrapes = new Set<string>();
     const hostWaitQueues = new Map<string, Array<() => void>>();
 
     const resolveEffectiveScrapeHost = (args: Record<string, unknown>): string => {
@@ -1668,21 +1674,12 @@ export async function executeJobsCall(params: {
         }
       }
 
-      // ATS JSON APIs (Greenhouse, Lever, Ashby, SmartRecruiters, Workday) are public endpoints that do not block bots:
-      // fetch them from the Cloudflare edge instead of a home node unless the caller pinned a target.
-      // `JOBS_EDGE_ATS_FETCH=off` disables edge routing (operator kill switch).
-      const edgeAtsEnabled = String(env?.JOBS_EDGE_ATS_FETCH ?? '').trim().toLowerCase() !== 'off';
-      const atsSpecForRoute =
-        edgeAtsEnabled && args.target === undefined && !payload.target && typeof args.url === 'string'
-          ? resolveAtsPreFetchSpec(args.url)
-          : null;
-      const edgeRouted = Boolean(atsSpecForRoute);
-      const routedArgs: Record<string, unknown> = edgeRouted ? { ...args, target: 'container' } : args;
-      const hostCap = edgeRouted ? JOBS_ATS_API_HOST_CONCURRENCY : 1;
-
       // Cross-call board cache (public ATS board APIs only; never caller-specific requests).
       const isCacheableBoard =
-        edgeRouted &&
+        args.target === undefined &&
+        !payload.target &&
+        typeof args.url === 'string' &&
+        Boolean(resolveAtsPreFetchSpec(args.url)) &&
         args.noCache !== true &&
         args.headers === undefined &&
         args.cookies === undefined &&
@@ -1692,7 +1689,7 @@ export async function executeJobsCall(params: {
 
       const effectiveHost = resolveEffectiveScrapeHost(args);
       if (effectiveHost) {
-        while (hostActive(effectiveHost) >= hostCap) {
+        while (activeHostScrapes.has(effectiveHost)) {
           if (totalScrapesUsed >= MAX_JOBS_TOTAL_SCRAPES || overWallBudget()) {
             budgetExhausted = true;
             wakeAllWaiters();
@@ -1709,18 +1706,23 @@ export async function executeJobsCall(params: {
           if (cacheKey) {
             const cachedAfterHostWait = readJobsScrapeCache(cachePartition, cacheKey);
             if (cachedAfterHostWait) {
-              if (hostActive(effectiveHost) < hostCap) wakeNextHostWaiter(effectiveHost);
+              if (!activeHostScrapes.has(effectiveHost)) wakeNextHostWaiter(effectiveHost);
               return cachedAfterHostWait;
+            }
+            const missAfterHostWait = definitiveMisses.get(definitiveMissKey(cacheKey, args));
+            if (missAfterHostWait) {
+              if (!activeHostScrapes.has(effectiveHost)) wakeNextHostWaiter(effectiveHost);
+              return cloneJobsScrapeResponse(missAfterHostWait);
             }
             const flightAfterHostWait = cachePartition.inFlight.get(cacheKey);
             if (flightAfterHostWait) {
-              if (hostActive(effectiveHost) < hostCap) wakeNextHostWaiter(effectiveHost);
+              if (!activeHostScrapes.has(effectiveHost)) wakeNextHostWaiter(effectiveHost);
               const sharedRes = await withJobsItemTimeout(flightAfterHostWait);
               return cloneJobsScrapeResponse(sharedRes);
             }
           }
         }
-        activeHostScrapes.set(effectiveHost, hostActive(effectiveHost) + 1);
+        activeHostScrapes.add(effectiveHost);
       }
 
       let acquiredGlobal = false;
@@ -1766,20 +1768,7 @@ export async function executeJobsCall(params: {
               }
               const runRaw = (a: Record<string, unknown>) =>
                 activeTracer ? activeTracer.run(() => rawExecuteScrape(a)) : rawExecuteScrape(a);
-              const first = await runRaw(routedArgs);
-              // Edge fetch failed for a reason another executor could change (transport error, 5xx, 408/425/429):
-              // retry once through the normal route while budget remains, so an edge outage never costs results. A
-              // definitive answer (deterministic 4xx such as Workday's unknown-site 422, not_found, challenge) is
-              // the same on every executor and is never re-run (Go policy: classify.RetryOnAnotherExecutor).
-              if (
-                edgeRouted &&
-                !(first.status === 200 && first.body?.ok === true) &&
-                shouldRetryJobsScrapeOnAnotherExecutor(first) &&
-                wallDeadlineAt - Date.now() > 3_000
-              ) {
-                return runRaw(args);
-              }
-              return first;
+              return runRaw(args);
             }),
             remainingItemTimeoutMs(),
           );
@@ -1805,9 +1794,7 @@ export async function executeJobsCall(params: {
           else scrapeWaitQueue.shift()?.();
         }
         if (effectiveHost) {
-          const left = hostActive(effectiveHost) - 1;
-          if (left > 0) activeHostScrapes.set(effectiveHost, left);
-          else activeHostScrapes.delete(effectiveHost);
+          activeHostScrapes.delete(effectiveHost);
           if (totalScrapesUsed >= MAX_JOBS_TOTAL_SCRAPES || timeBudgetExhausted) wakeAllWaiters();
           else wakeNextHostWaiter(effectiveHost);
         }
@@ -1982,6 +1969,8 @@ export async function executeJobsCall(params: {
         const tried: string[] = [];
         const foundForDom: DiscoveredAtsBoard[] = [];
         let domHitBudgetCap = false;
+        /** Guessed board URLs answered with a bot challenge: neither a board nor proof that there is none. */
+        const challengedGuesses: string[] = [];
         const explicitWdMatch = /^([a-z0-9-]+)\.(wd\d+)\.myworkday(?:jobs|site)\.com$/i.exec(dom);
         if (explicitWdMatch) {
           const wdTenant = explicitWdMatch[1]!.toLowerCase();
@@ -2025,6 +2014,10 @@ export async function executeJobsCall(params: {
               domHitBudgetCap = true;
               break;
             }
+            if (r?.body?.outcome === 'challenge') {
+              challengedGuesses.push(wdBoardUrl);
+              break; // the remaining guesses are on the same host
+            }
             if (r && r.status === 200 && r.body?.ok === true) {
               const jobsArr = Array.isArray(r.body.jobs) ? (r.body.jobs as unknown[]) : [];
               const links = Array.isArray(r.body.links) ? (r.body.links as string[]) : [];
@@ -2053,7 +2046,11 @@ export async function executeJobsCall(params: {
             }
           }
           if (foundForDom.length === 0) {
-            const finalStatus: AtsBoardStatus = domHitBudgetCap ? 'budget_exhausted' : 'not_found';
+            const finalStatus: AtsBoardStatus = domHitBudgetCap
+              ? 'budget_exhausted'
+              : challengedGuesses.length > 0
+                ? 'challenged'
+                : 'not_found';
             discoveredBoards.push({
               domain: dom,
               platform: 'workday',
@@ -2104,6 +2101,7 @@ export async function executeJobsCall(params: {
                 ...(payload.site ? { site: payload.site } : {}),
               }).catch(() => null);
               if (r?.body?.error === 'jobs_scrape_budget_exceeded') domHitBudgetCap = true;
+              if (r?.body?.outcome === 'challenge') challengedGuesses.push(sp.boardUrl);
               return { sp, r };
             }),
           );
@@ -2215,7 +2213,11 @@ export async function executeJobsCall(params: {
         }
 
         if (foundForDom.length === 0) {
-          const finalStatus: AtsBoardStatus = domHitBudgetCap ? 'budget_exhausted' : 'not_found';
+          const finalStatus: AtsBoardStatus = domHitBudgetCap
+            ? 'budget_exhausted'
+            : challengedGuesses.length > 0
+              ? 'challenged'
+              : 'not_found';
           discoveredBoards.push({
             domain: dom,
             platform: 'unknown',
@@ -2230,7 +2232,9 @@ export async function executeJobsCall(params: {
               ? timeBudgetExhausted
                 ? `Time budget (${Math.round(wallBudgetMs / 1_000)} s) reached before completing ATS board discovery for "${dom}".`
                 : `Scrape budget (${MAX_JOBS_TOTAL_SCRAPES}) exhausted before completing ATS board discovery for "${dom}".`
-              : `No ATS job board discovered for "${dom}" after probing ${tried.length} candidates.`,
+              : challengedGuesses.length > 0
+                ? `No ATS job board confirmed for "${dom}": ${challengedGuesses.length} of ${tried.length} candidates answered with a bot challenge, so a board may exist there.`
+                : `No ATS job board discovered for "${dom}" after probing ${tried.length} candidates.`,
           );
         }
       };
@@ -2770,6 +2774,7 @@ export async function executeJobsCall(params: {
                   httpStatus: upstreamStatus,
                   requestedUrl: origU,
                   finalUrl: typeof sc?.body?.finalUrl === 'string' ? sc.body.finalUrl : undefined,
+                  outcome: typeof sc?.body?.outcome === 'string' ? sc.body.outcome : undefined,
                 });
               }
             }

@@ -50,7 +50,7 @@ const (
 	WorkplaceUnknown WorkplaceType = "unknown"
 )
 
-// ATSBoardStatus classifies an ATS board probe into 6 deterministic outcomes.
+// ATSBoardStatus classifies an ATS board probe into 7 deterministic outcomes.
 type ATSBoardStatus string
 
 const (
@@ -58,6 +58,7 @@ const (
 	BoardStatusEmptyBoard      ATSBoardStatus = "empty_board"
 	BoardStatusWrongSlug       ATSBoardStatus = "wrong_slug"
 	BoardStatusBlockedOrDown   ATSBoardStatus = "blocked_or_down"
+	BoardStatusChallenged      ATSBoardStatus = "challenged" // the site answered with a bot challenge; never retried elsewhere
 	BoardStatusNotFound        ATSBoardStatus = "not_found"
 	BoardStatusBudgetExhausted ATSBoardStatus = "budget_exhausted"
 )

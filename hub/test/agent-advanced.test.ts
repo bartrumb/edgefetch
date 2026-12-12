@@ -52,7 +52,6 @@ import {
   detectWorkdayRedirectStub,
   discoverAtsBoardsFromHtml,
   executeJobsCall,
-  JOBS_ATS_API_HOST_CONCURRENCY,
   jobsKnownBoardCompanyKey,
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
@@ -5985,46 +5984,34 @@ test('R21: the known-boards index learns a company board from a successful searc
   }
 });
 
-test('R22: ATS JSON-API fetches go to the Cloudflare edge, fall back to the normal route on failure, and honour a pinned target', async () => {
-  const board = 'https://boards.greenhouse.io/edgeco';
-  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/edgeco/jobs/1', company: 'edgeco', locations: ['Remote'] };
+test('R22: ATS JSON-API fetches are never sent to the hub itself, and a pinned target is honoured', async () => {
+  const board = 'https://boards.greenhouse.io/nodeco';
+  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/nodeco/jobs/1', company: 'nodeco', locations: ['Remote'] };
   const seen: Array<{ url: string; target: unknown }> = [];
-  const mk = (edgeStatus: number) => async (args: Record<string, unknown>) => {
+  const executeScrape = async (args: Record<string, unknown>) => {
     seen.push({ url: String(args.url), target: args.target });
     if (String(args.url).startsWith(board)) {
-      if (args.target === 'container' && edgeStatus !== 200) return { status: edgeStatus, body: { ok: false, error: 'hub_unavailable' } };
       return { status: 200, body: { ok: true, extractorId: 'greenhouse-board', total: 1, jobs: [job], links: [job.url] } };
     }
     return { status: 404, body: { ok: false, status: 404 } };
   };
   const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-  const payload = { query: 'Platform Engineer', company: 'edgeco', includeBuiltIn: false, limit: 5 };
+  const payload = { query: 'Platform Engineer', company: 'nodeco', includeBuiltIn: false, limit: 5 };
 
   resetJobsCacheForTests();
-  seen.length = 0;
-  const ok = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape: mk(200) });
+  const ok = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape });
   assert.equal(ok.status, 200);
-  const boardCalls = seen.filter((c) => c.url.startsWith(board));
-  assert.ok(boardCalls.length >= 1 && boardCalls.every((c) => c.target === 'container'), 'ATS board API is fetched from the edge');
+  assert.ok(seen.some((c) => c.url.startsWith(board)));
+  assert.ok(seen.every((c) => c.target === undefined), 'every jobs fetch takes the normal node route');
   assert.ok(((ok.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === job.url));
 
-  // Edge failure -> one retry through the normal route, and the jobs still come back.
   resetJobsCacheForTests();
   seen.length = 0;
-  const fallback = await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape: mk(503) });
-  assert.equal(fallback.status, 200);
-  const fbCalls = seen.filter((c) => c.url.startsWith(board));
-  assert.deepEqual(fbCalls.map((c) => c.target), ['container', undefined], 'edge 503 retries once via the normal route');
-  assert.ok(((fallback.body.jobs as Array<{ url: string }>) ?? []).some((j) => j.url === job.url));
-
-  // A caller-pinned target is never overridden.
-  resetJobsCacheForTests();
-  seen.length = 0;
-  await executeJobsCall({ payload: { ...payload, target: 'agent' }, env: {} as never, executeSearch, executeScrape: mk(200) });
+  await executeJobsCall({ payload: { ...payload, target: 'agent' }, env: {} as never, executeSearch, executeScrape });
   assert.ok(seen.filter((c) => c.url.startsWith(board)).every((c) => c.target === 'agent'));
 });
 
-test('R22b: a deterministic 4xx (Workday unknown-site 422) is never re-run on another executor, and a guess is fetched once per call', async () => {
+test('R22b: a deterministic 4xx (Workday unknown-site 422) is never re-run, and a guess is fetched once per call', async () => {
   const seen: Array<{ url: string; target: unknown }> = [];
   const executeScrape = async (args: Record<string, unknown>) => {
     const u = String(args.url);
@@ -6047,42 +6034,52 @@ test('R22b: a deterministic 4xx (Workday unknown-site 422) is never re-run on an
   });
   const wdCalls = seen.filter((c) => /\.myworkdayjobs\.com\//.test(c.url));
   assert.ok(wdCalls.length > 0, 'Workday site guesses are probed');
-  assert.ok(
-    wdCalls.every((c) => c.target === 'container'),
-    `a 422 guess is not retried through the normal route: ${JSON.stringify(wdCalls)}`,
-  );
   const perUrl = new Map<string, number>();
   for (const c of wdCalls) perUrl.set(c.url, (perUrl.get(c.url) ?? 0) + 1);
   for (const [u, n] of perUrl) assert.equal(n, 1, `${u} fetched ${n} times in one call`);
 });
 
-test('R22c: edge-routed ATS retry policy comes from Go: origin 5xx and transport failures still fail over, 4xx do not', async () => {
-  const board = 'https://boards.greenhouse.io/retryco';
-  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/retryco/jobs/1', company: 'retryco', locations: ['Remote'] };
-  const payload = { query: 'Platform Engineer', company: 'retryco', includeBuiltIn: false, limit: 5 };
-  const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
-  for (const [label, edgeReply, wantRetry] of [
-    ['origin 500', { status: 422, body: { ok: false, outcome: 'error', status: 500 } }, true],
-    ['transport', { status: 422, body: { ok: false, outcome: 'error', status: 0 } }, true],
-    ['origin 429', { status: 429, body: { ok: false, outcome: 'rate_limited', status: 429 } }, true],
-    ['origin 422', { status: 422, body: { ok: false, outcome: 'error', status: 422 } }, false],
-    ['origin 403', { status: 403, body: { ok: false, outcome: 'stop', status: 403 } }, false],
-    ['definitive not_found', { status: 404, body: { ok: false, outcome: 'not_found', status: 404, upstreamStatus: 422 } }, false],
-    ['challenge', { status: 403, body: { ok: false, outcome: 'challenge', status: 503 } }, false],
-  ] as const) {
-    const targets: unknown[] = [];
-    const executeScrape = async (args: Record<string, unknown>) => {
-      if (String(args.url).startsWith(board)) {
-        targets.push(args.target);
-        if (args.target === 'container') return edgeReply as { status: number; body: Record<string, unknown> };
-        return { status: 200, body: { ok: true, extractorId: 'greenhouse-board', total: 1, jobs: [job], links: [job.url] } };
-      }
-      return { status: 404, body: { ok: false, status: 404 } };
-    };
+test('R22c: a bot challenge is fetched once and reported as challenged, not as down or missing', async () => {
+  const challenge = { status: 429, body: { ok: false, outcome: 'challenge', status: 429 } };
+  const board = 'https://chalco.wd12.myworkdayjobs.com/ChalcoExternal';
+  const run = async (hits: string[], domain: string, isChallenged: (u: string) => boolean) => {
+    const seen: string[] = [];
     resetJobsCacheForTests();
-    await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape });
-    assert.deepEqual(targets.slice(0, 2), wantRetry ? ['container', undefined] : ['container'], label);
-  }
+    const res = await executeJobsCall({
+      payload: { query: 'Engineer', domains: [domain], includeBuiltIn: false, limit: 5 },
+      env: {} as never,
+      executeSearch: async () => ({ status: 200, body: { ok: true, results: hits.map((url) => ({ url, title: 'Careers' })) } }),
+      executeScrape: async (args: Record<string, unknown>) => {
+        seen.push(String(args.url));
+        return isChallenged(String(args.url)) ? challenge : { status: 404, body: { ok: false, outcome: 'not_found', status: 404 } };
+      },
+    });
+    const boards = (res.body.discoveredBoards ?? []) as Array<{ boardStatus?: string; boardUrl: string }>;
+    return { seen, boards, notes: ((res.body.notes ?? []) as string[]).join(' '), coverage: res.body.coverage };
+  };
+
+  // A board found through search.
+  const found = await run([board], 'chalco.com', (u) => u.startsWith(board));
+  assert.equal(found.boards.find((b) => b.boardUrl === board)?.boardStatus, 'challenged', JSON.stringify(found.boards));
+  assert.equal(found.seen.filter((u) => u.startsWith(board)).length, 1, 'a challenge is never retried');
+  assert.match(found.notes, /bot challenge/);
+  assert.equal(found.coverage, 'none');
+
+  // Only guessed URLs, some of them challenged: existence is unknown, so neither not_found nor a board URL.
+  const guessed = await run([], 'chalguess.com', (u) => u.includes('.myworkdayjobs.com/'));
+  assert.deepEqual(guessed.boards.map((b) => [b.boardStatus, b.boardUrl]), [['challenged', '']]);
+  assert.match(guessed.notes, /a board may exist there/);
+
+  // Saved postings on a challenged board are unknown, never closed.
+  resetJobsCacheForTests();
+  const verify = await executeJobsCall({
+    payload: { mode: 'verify', verify: [`${board}/job/Remote/Engineer_R1`] },
+    env: {} as never,
+    executeSearch: async () => ({ status: 200, body: { ok: true, results: [] } }),
+    executeScrape: async () => challenge,
+  });
+  const [v] = verify.body.results as Array<{ status: string; reason?: string }>;
+  assert.deepEqual([v?.status, v?.reason], ['unknown', 'bot_challenge']);
 });
 
 test('R22d: an explicit Workday tenant domain probes known-good boards from jobs_known_boards before guessing site names', async () => {
@@ -6127,7 +6124,7 @@ test('R22d: an explicit Workday tenant domain probes known-good boards from jobs
   }
 });
 
-test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY parallel fetches; other hosts stay serial', async () => {
+test('R23: every host, ATS APIs included, is fetched one request at a time', async () => {
   resetJobsCacheForTests();
   const activeByHost = new Map<string, number>();
   const maxByHost = new Map<string, number>();
@@ -6137,7 +6134,7 @@ test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY paralle
     body: { ok: true, results: postings.map((url) => ({ url, title: 'Platform Engineer at paraco' })) },
   });
   const executeScrape = async (args: Record<string, unknown>) => {
-    const host = args.target === 'container' ? 'edge:' + new URL(String(args.url)).hostname : new URL(String(args.url)).hostname;
+    const host = new URL(String(args.url)).hostname;
     const n = (activeByHost.get(host) ?? 0) + 1;
     activeByHost.set(host, n);
     maxByHost.set(host, Math.max(maxByHost.get(host) ?? 0, n));
@@ -6151,11 +6148,8 @@ test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY paralle
     executeSearch,
     executeScrape,
   });
-  for (const [host, max] of maxByHost) {
-    if (host.startsWith('edge:')) assert.ok(max <= JOBS_ATS_API_HOST_CONCURRENCY, `${host} ran ${max} > cap`);
-    else assert.equal(max, 1, `${host} must stay serial`);
-  }
-  assert.ok([...maxByHost.entries()].some(([h, m]) => h.startsWith('edge:') && m > 1), 'edge ATS host actually runs in parallel');
+  assert.ok(maxByHost.size > 0);
+  for (const [host, max] of maxByHost) assert.equal(max, 1, `${host} must stay serial`);
 });
 
 test('R24: ATS board responses are cached across calls (R2 + META index) and served without refetching', async () => {

@@ -8,6 +8,7 @@ import {
   DSL_V2_PATH_TYPES,
   DSL_V2_SCHEMA_KEYS,
   DSL_V2_SCRIPT_STATE_LIMITS,
+  DSL_V2_SMALL_PAGE_LIMITS,
   DSL_V2_STEP_OPS,
   validateDslV2Spec,
 } from '../scripts/adapter-schema-and-docs.mjs';
@@ -38,7 +39,7 @@ const cases = JSON.parse(readFileSync(casesPath, 'utf8')) as Case[];
 test('page-state primitive case table and schema keys are present', () => {
   assert.ok(cases.length >= 40, `expected the shared case table, got ${cases.length}`);
   for (const k of ['jsonLd', 'jsObjects', 'nuxtData']) assert.ok(DSL_V2_SCHEMA_KEYS.htmlSource.has(k), k);
-  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsonLd].sort(), ['expandItemLists', 'maxNodes', 'scriptContains', 'types']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsonLd].sort(), ['exactTypes', 'expandItemLists', 'maxNodes', 'nested', 'resolveRefs', 'scriptContains', 'types']);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsObject].sort(), ['allowArray', 'locate', 'maxDepth']);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.jsObjectLocator].sort(), ['anchor', 'assign', 'maxBytes', 'maxOccurrences']);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlNuxtData].sort(), ['maxBytes', 'maxObjects', 'scriptId']);
@@ -50,7 +51,7 @@ test('page-state primitive case table and schema keys are present', () => {
 });
 
 test('page-state primitive bounds match the Go constants', () => {
-  const src = ['script_state.go', 'plain_field.go', 'path_types.go', 'each.go']
+  const src = ['script_state.go', 'plain_field.go', 'path_types.go', 'each.go', 'jsonld_graph.go', 'small_page_guard.go']
     .map((f) => readFileSync(resolve(dslDir, f), 'utf8'))
     .join('\n');
   const goInt = (name: string): number => {
@@ -64,6 +65,13 @@ test('page-state primitive bounds match the Go constants', () => {
   assert.equal(L.jsonLdTypes, goInt('MaxJSONLdTypes'));
   assert.equal(L.jsonLdNodes, goInt('MaxJSONLdNodes'));
   assert.equal(L.jsonLdTokenChars, goInt('MaxJSONLdTokenChars'));
+  assert.equal(L.jsonLdRefPaths, goInt('MaxJSONLdRefPaths'));
+  assert.equal(L.jsonLdRefPathSegments, goInt('MaxJSONLdRefPathSegments'));
+  assert.equal(L.jsonLdRefPathChars, goInt('MaxJSONLdRefPathChars'));
+  assert.equal(DSL_V2_SMALL_PAGE_LIMITS.rules, goInt('MaxSmallPageRules'));
+  assert.equal(DSL_V2_SMALL_PAGE_LIMITS.needles, goInt('MaxSmallPageNeedles'));
+  assert.equal(DSL_V2_SMALL_PAGE_LIMITS.needleChars, goInt('MaxSmallPageNeedleChars'));
+  assert.equal(DSL_V2_SMALL_PAGE_LIMITS.bytes, goInt('MaxSmallPageBytes'));
   assert.equal(L.jsObjectSpecs, goInt('MaxJSObjectSpecs'));
   assert.equal(L.jsObjectLocators, goInt('MaxJSObjectLocators'));
   assert.equal(L.jsObjectAnchorChars, goInt('MaxJSObjectAnchorChars'));

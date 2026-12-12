@@ -65,6 +65,12 @@ type SanitizerHooks struct {
 	// (tags stripped, entities decoded, invisible characters dropped, whitespace collapsed, unsafe Markdown links
 	// neutralized, capped at maxChars). Nil falls back to the DSL's own stripTags + collapse + cap.
 	SanitizePlainField func(s string, maxChars int) string
+	// SanitizeRichField is the multi-line Schema.org text sanitizer behind `plainField` `mode: richMarkdown`: HTML
+	// becomes Markdown, line breaks stay, and raw HTML and unsafe links are neutralized. Nil falls back to `plainField`.
+	SanitizeRichField func(s, baseURL string, maxChars int) string
+	// ResolveEncodedHTTPSURL is the Schema.org URL resolver behind `resolveUrl` `mode: encode`: it returns an absolute
+	// public https URL with spaces, parentheses and brackets percent-encoded, or "". Nil falls back to `resolveUrl`.
+	ResolveEncodedHTTPSURL func(raw, baseURL string) string
 }
 
 // Input provides the fetched payload, URL context, and route parameters to Execute.
@@ -302,11 +308,20 @@ type HTMLNuxtDataSpec struct {
 // stops at depth 16. A node matches when its `@type` (an array joins with commas) contains a Types entry, ASCII
 // case-insensitive. ScriptContains skips, before decoding, any script whose text lacks that ASCII case-insensitive
 // literal.
+//
+// ExactTypes (batch 46, jsonld_graph.go) compares whole type names instead, with or without the schema.org URL prefix,
+// visits up to DefaultJSONLdExactNodes nodes when MaxNodes is unset, and adds the matched name to each node as `_type`.
+// It enables two options: Nested also matches objects inside the nodes (MaxJSONLdNestedDepth levels,
+// MaxJSONLdGraphNodes objects), and ResolveRefs replaces each bare `{"@id": X}` reference met along the listed field
+// paths with the page's node X, through arrays too.
 type HTMLJSONLdSpec struct {
 	Types           []string `json:"types"`
 	ScriptContains  string   `json:"scriptContains,omitempty"`
 	ExpandItemLists bool     `json:"expandItemLists,omitempty"`
 	MaxNodes        int      `json:"maxNodes,omitempty"`
+	ExactTypes      bool     `json:"exactTypes,omitempty"`
+	Nested          bool     `json:"nested,omitempty"`
+	ResolveRefs     []string `json:"resolveRefs,omitempty"`
 }
 
 // HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object (or JSON array when
@@ -530,6 +545,9 @@ type GuardSpec struct {
 	// empty client-rendered app-shell check (legacy `waveNegativeShellOpts.ExtraSPAShellMarkers`), unlike the
 	// unconditional rejectAnyProbe: a page that carries the marker alongside real content still passes.
 	RejectShellProbe []string `json:"rejectShellProbe,omitempty"`
+	// RejectSmallPage (batch 46, small_page_guard.go) rejects a page under a size limit that carries an outage or empty
+	// app-shell text, unless it also carries a listed content marker.
+	RejectSmallPage []SmallPageRule `json:"rejectSmallPage,omitempty"`
 	// RejectWAFProbe rejects common Cloudflare / Akamai / Incapsula bot-challenge and site-maintenance 64 KiB probes.
 	RejectWAFProbe bool `json:"rejectWafProbe,omitempty"`
 	// GateChallengePlatform exempts passive `challenge-platform` script embeds on >= 16 KiB content pages when RejectWAFProbe is set.
@@ -1186,6 +1204,8 @@ type TableColumnSpec struct {
 	SliceMax        int      `json:"sliceMax,omitempty"`
 	StrictHTTPSLink bool     `json:"strictHttpsLink,omitempty"` // v1 XML items_table `[{label}]({url})` parity
 	EmptyValue      *string  `json:"emptyValue,omitempty"`
+	// KeepLink (batch 46) measures a cell that is one link by its label, so a long target is not cut into a broken link.
+	KeepLink bool `json:"keepLink,omitempty"`
 }
 
 // TreeCommentsSpec renders bounded nested comment trees.

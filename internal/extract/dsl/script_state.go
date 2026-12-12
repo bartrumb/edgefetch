@@ -275,6 +275,9 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 		if js.MaxNodes < 0 || js.MaxNodes > MaxJSONLdNodes {
 			return fmt.Sprintf("%s.maxNodes must be 0..%d", at, MaxJSONLdNodes)
 		}
+		if msg := validateJSONLdGraphOptions(js, at); msg != "" {
+			return msg
+		}
 	}
 	if len(hs.JSObjects) > MaxJSObjectSpecs {
 		return fmt.Sprintf("%s.jsObjects allows at most %d entries", scope, MaxJSObjectSpecs)

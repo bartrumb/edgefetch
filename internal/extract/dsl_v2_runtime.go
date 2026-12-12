@@ -2,6 +2,7 @@ package extract
 
 import (
 	"fmt"
+	"net/url"
 	"reflect"
 	"regexp"
 	"sort"
@@ -691,6 +692,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.source.kind %q must be one of json, html, hydration, xml, delimited, text", scope, spec.Source.Kind)
 		}
 	}
+	if msg := dsl.ValidateRejectSmallPage(spec.Guard); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	if js := spec.Source.JSON; js != nil {
 		switch js.EmbeddedFrom {
 		case "", "inertia_data_page", "script_id", "data_attr", "xssi":
@@ -934,6 +938,8 @@ func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL s
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
 		SanitizePlainField:        dslPlainFieldHookGo,
+		SanitizeRichField:         dslRichFieldHookGo,
+		ResolveEncodedHTTPSURL:    dslEncodedHTTPSURLHookGo,
 	}
 	v2Doc, ok := dsl.Execute(spec, dsl.Input{
 		Body:     rawBody,
@@ -1010,6 +1016,8 @@ func executeDSLV2HTMLRouteGo(
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
 		SanitizePlainField:        dslPlainFieldHookGo,
+		SanitizeRichField:         dslRichFieldHookGo,
+		ResolveEncodedHTTPSURL:    dslEncodedHTTPSURLHookGo,
 	}
 	if sanitizeMarkdown {
 		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown
@@ -1052,6 +1060,33 @@ func executeDSLV2HTMLRouteGo(
 // removal, whitespace collapse, Markdown-link neutralization and cap.
 func dslPlainFieldHookGo(s string, maxChars int) string {
 	return SanitizeSchemaPlainField(s, maxChars)
+}
+
+// dslRichFieldHookGo backs `plainField` `mode: richMarkdown` with the Schema.org rich-text sanitizer.
+func dslRichFieldHookGo(s, baseURL string, maxChars int) string {
+	return SanitizeSchemaRichMarkdown(s, baseURL, nil, maxChars)
+}
+
+// dslEncodedHTTPSURLHookGo backs `resolveUrl` with `mode: encode`: the schema.org URL rules, which percent-encode
+// characters that would break a Markdown link. An http link to the page's own host is returned as https.
+func dslEncodedHTTPSURLHookGo(raw, baseURL string) string {
+	if u := SanitizeSchemaHTTPSURL(raw, baseURL); u != "" {
+		return u
+	}
+	raw = strings.TrimSpace(decodeBasicEntitiesSchemaGo(raw))
+	if raw == "" {
+		return ""
+	}
+	base, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return ""
+	}
+	ref, err := base.Parse(raw)
+	if err != nil || ref.Scheme != "http" || ref.Port() != "" || !strings.EqualFold(ref.Hostname(), base.Hostname()) {
+		return ""
+	}
+	ref.Scheme = "https"
+	return SanitizeSchemaHTTPSURL(ref.String(), baseURL)
 }
 
 // dslExtractMainHTMLDocumentGo backs `source.html.cleanPreset: "html_document"` with the shared main-content

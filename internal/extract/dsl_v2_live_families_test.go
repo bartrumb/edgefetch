@@ -71,7 +71,10 @@ func TestLiveCourseCatalogListsCourses(t *testing.T) {
 
 func TestLiveAgentPhoneFromSecondEntry(t *testing.T) {
 	page := `<html><head><title>Example Realty</title><script type="application/ld+json">[{"@type":"Organization","name":"Example Realty","url":"https://www.example.com/"},{"@type":"RealEstateAgent","name":"Example Realty","telephone":"+1-555-010-0199"}]</script></head><body><div id="idx-main"></div></body></html>`
-	requireLivePage(t, "idx-broker-showcase", page, "https://www.example.com/", []string{"- **Phone**: +1-555-010-0199"}, nil)
+	res := requireLivePage(t, "idx-broker-showcase", page, "https://www.example.com/", []string{"- **Phone**: +1-555-010-0199"}, nil)
+	if len(res.Records) != 1 || jsonScalarToString(res.Records[0]["telephone"]) != "+1-555-010-0199" {
+		t.Errorf("the brokerage record must carry the phone number, got %v", res.Records)
+	}
 }
 
 func TestLiveMapTotalAtReaderLimit(t *testing.T) {

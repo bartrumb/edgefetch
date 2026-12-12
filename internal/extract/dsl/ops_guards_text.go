@@ -146,13 +146,17 @@ func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound
 		h1 = ""
 	}
 
-	for _, candidate := range []string{title, h1} {
-		if candidate == "" {
-			continue
-		}
-		if isNegativeTitleOrHeading(candidate, genericTitles, extraNotFound) {
-			return true
-		}
+	if title != "" && isNegativeTitleOrHeading(title, genericTitles, extraNotFound) {
+		return true
+	}
+	// An adapter's generic titles are often its site's own name, which is also the first <h1> of good pages. They count
+	// in the heading only when there is no title to go by.
+	headingGenericTitles := genericTitles
+	if title != "" {
+		headingGenericTitles = nil
+	}
+	if h1 != "" && isNegativeTitleOrHeading(h1, headingGenericTitles, extraNotFound) {
+		return true
 	}
 
 	// Check unhydrated empty CSR mount shell (`<div id="root"></div>` / `<div id="app"></div>` with no body text or hydration JSON).
@@ -209,7 +213,7 @@ func isNegativeTitleOrHeading(lowTitle string, genericTitles, extraNotFound []st
 	}
 	for _, nf := range extraNotFound {
 		cleanNF := asciiLowerString(strings.TrimSpace(nf))
-		if cleanNF != "" && strings.Contains(lowTitle, cleanNF) {
+		if containsWholeWords(lowTitle, cleanNF) {
 			return true
 		}
 	}
@@ -230,6 +234,31 @@ func isNegativeTitleOrHeading(lowTitle string, genericTitles, extraNotFound []st
 		}
 	}
 	return false
+}
+
+// containsWholeWords reports whether phrase occurs in s without a letter, digit or underscore directly beside it, so
+// the status "406" does not match the part number "4065". Both arguments must be lowercase.
+func containsWholeWords(s, phrase string) bool {
+	if phrase == "" {
+		return false
+	}
+	isWord := func(b byte) bool {
+		return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_'
+	}
+	for start := 0; ; {
+		idx := strings.Index(s[start:], phrase)
+		if idx < 0 {
+			return false
+		}
+		from := start + idx
+		to := from + len(phrase)
+		leftOK := from == 0 || !isWord(phrase[0]) || !isWord(s[from-1])
+		rightOK := to == len(s) || !isWord(phrase[len(phrase)-1]) || !isWord(s[to])
+		if leftOK && rightOK {
+			return true
+		}
+		start = from + 1
+	}
 }
 
 func hasEmptyCSRMountShell(head string) bool {

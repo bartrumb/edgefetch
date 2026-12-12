@@ -5,7 +5,7 @@ Extracts Square Online restaurant __BOOTSTRAP_STATE__ menus and Toast order.toas
 
 - **ID:** `square-toast-menu`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `order.toasttab.com`
@@ -19,7 +19,7 @@ Extracts Square Online restaurant __BOOTSTRAP_STATE__ menus and Toast order.toas
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `square-toast-menu` | `*` | `legacy/square_toast_menu_html` ([wave3PRIRExtractSquareToastMenuHTML](../../../wave3_prop_rest_ir.go#L849-L1002)) | `needs-code:complex-graph-or-state-machine` — Dual-engine restaurant menu parser across Square __BOOTSTRAP_STATE__ and Toast data-testid DOM. |
+| `html` | `square-toast-menu` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

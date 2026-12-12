@@ -1,3 +1,4 @@
+import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,7 +21,7 @@ import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer, sanitizeErrorMessageForSpan, sanitizeSpanAttributes } from '../src/otel';
-import { resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import {
   executeScrapeCall,
   isTrustedTwinRedirectUrl,

@@ -1388,7 +1388,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
               name: 'target',
               in: 'query',
               required: false,
-              schema: { type: 'string', enum: ['auto', 'agent', 'container'], default: 'auto' },
+              schema: { type: 'string', enum: ['auto', 'agent'], default: 'auto' },
             },
             {
               name: 'site',

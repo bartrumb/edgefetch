@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -13,7 +14,6 @@ import {
   resolveUserAgentProfile,
   USER_AGENT_PROFILES,
 } from '../src/adapter-policy';
-import { routeFetchWithFailover } from '../src/agent-hub';
 import {
   API_KEYS_VAULT_SQLITE_SCHEMA,
   buildKeyRequiredResponse,
@@ -29,11 +29,11 @@ import { executeCatalogCall } from '../src/catalog';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly } from '../src/detect-only';
 import { compileDeclarativeAdapter } from '../src/extractors/declarative';
 import { registerTemporarySiteAdapterForTests } from '../src/extractors/registry';
-import hubWorker from '../src/index';
+import hubWorker from './helpers/worker-with-node';
 import { handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, createMemoryOAuthStore } from '../src/oauth';
 import { sanitizeErrorMessageForSpan, sanitizeSpanAttributes, sanitizeUrlForSpan } from '../src/otel';
-import { cloudflareOverflowFetch, resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { deriveMarkdownDocument, executeScrapeCall } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import {
@@ -566,7 +566,7 @@ test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather
     return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
   };
 
-  await cloudflareOverflowFetch(
+  await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 30,
       options: { includeBody: true, respectRobots: true, pauseMs: 0 },
@@ -598,25 +598,6 @@ test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather
     assert.equal(e.cookie, null);
   }
   assert.ok(sleepDurations.some((ms) => ms >= 900), `Expected >=1000ms OSM pacing wait, got ${JSON.stringify(sleepDurations)}`);
-
-  // DO host window enforcement in routeFetchWithFailover clamps pauseMs: 0 up to 1000ms for openstreetmap
-  let capturedDoPause = 0;
-  await routeFetchWithFailover({
-    target: 'container',
-    body: JSON.stringify({
-      maxSeconds: 30,
-      options: { pauseMs: 0 },
-      requests: [{ id: '1', url: 'https://nominatim.openstreetmap.org/search?q=c' }],
-    }),
-    trace: {},
-    callAgent: async () => ({ ok: false, status: 503, error: 'no_agents', message: 'none' }),
-    callContainer: async () => new Response(JSON.stringify({ results: [] }), { status: 200 }),
-    waitForHostWindow: async (_hosts, p) => {
-      capturedDoPause = p ?? 0;
-      return { ok: true };
-    },
-  });
-  assert.ok(capturedDoPause >= 1000, `Expected DO waitForHostWindow pause >= 1000ms, got ${capturedDoPause}`);
 
   // 3. Yelp 24h TTL cap in scrape.ts (even if caller asks for 7 days, cache older than 24h is NOT served)
   const dataDir = mkdtempSync(join(tmpdir(), 'ef-wave2a-'));

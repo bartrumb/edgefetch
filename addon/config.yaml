@@ -29,6 +29,7 @@ options:
   allowed_hosts: []
   robots_bypass_hosts: []
   allow_no_sandbox_browser: false
+  adapter_diagnostics: false
 
 schema:
   mode: "list(worker|hub)"
@@ -44,3 +45,4 @@ schema:
   robots_bypass_hosts:
     - str?
   allow_no_sandbox_browser: bool?
+  adapter_diagnostics: bool?

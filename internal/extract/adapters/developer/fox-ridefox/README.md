@@ -5,7 +5,7 @@ Extracts FOX fork and shock specifications, service intervals, 4-char Tune ID co
 
 - **ID:** `fox-ridefox`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `tech.ridefox.com`, `ridefox.com`, `www.ridefox.com`
 
@@ -18,7 +18,7 @@ Extracts FOX fork and shock specifications, service intervals, 4-char Tune ID co
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `fox-ridefox` | `*` | `legacy/fox_ridefox_html` ([wave3CycExtractFoxRidefoxHTML](../../../wave3_cycling_components.go#L829-L922)) | Migrate me: `needs-primitive:html-table-kv` — Emits nested specs map[string]string in records from Fox tuning guide specification tables. |
+| `html` | `fox-ridefox` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

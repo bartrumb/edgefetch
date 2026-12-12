@@ -5,7 +5,7 @@ Extracts Notified/Intrado (wd_newsfeed), Equisolve, and Nasdaq IR investor relat
 
 - **ID:** `ir-portal-pack`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `investor.iridium.com`, `ir.bowheadspecialty.com`
@@ -21,11 +21,12 @@ Extracts Notified/Intrado (wd_newsfeed), Equisolve, and Nasdaq IR investor relat
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `ir-portal-pack` | `*` \| `*` \| prefix: `/rss/` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `ir-portal-pack` | `*` | `legacy/ir_portal_pack_html` ([wave3PRIRExtractIRPortalPackHTML](../../../wave3_prop_rest_ir.go#L1315-L1447)) | Migrate me: `needs-primitive:html-select-all` — Probes Notified/Intrado (wd_newsfeed), Nasdaq IR (nir-widget), and Equisolve DOM markers with RSS <link> discovery and JSON-LD Corporation fallback. |
+| `html` | `ir-portal-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ir-portal-pack

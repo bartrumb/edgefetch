@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -10,8 +11,6 @@ import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import {
-  cloudflareOverflowFetch,
-  resetOverflowRobotsCacheForTests,
   validateCallRobotsPolicy,
 } from '../src/overflow';
 import { executeScrapeCall } from '../src/scrape';
@@ -108,9 +107,9 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
     assert.equal(bypassRes.error, 'robots_required');
   }
 
-  // Also test hop-level enforcement inside cloudflareOverflowFetch when respectRobots=false & host is in bypassAllowlist
+  // Also test hop-level enforcement inside fakeNodeFetch when respectRobots=false & host is in bypassAllowlist
   let originHits = 0;
-  const disallowedResp = await cloudflareOverflowFetch(
+  const disallowedResp = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       options: { respectRobots: false },
@@ -136,7 +135,7 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
   assert.equal(originHits, 0);
 
   // Redirect hop onto a strictRobots host must STILL enforce robots.txt even if caller passed respectRobots=false for an allowlisted hop-0 host
-  const hopResp = await cloudflareOverflowFetch(
+  const hopResp = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       options: { respectRobots: false },
@@ -199,13 +198,13 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
     };
 
     const [r1, r2] = await Promise.all([
-      cloudflareOverflowFetch(
+      fakeNodeFetch(
         JSON.stringify({ maxSeconds: 30, requests: [{ id: 'c1', url: 'https://www.rei.com/product/1', kind: 'page' }] }),
         'EdgeFetchTest/1.0',
         'hub.example',
         { fetchFn: fetchMock, sleepFn: sleepMock },
       ),
-      cloudflareOverflowFetch(
+      fakeNodeFetch(
         JSON.stringify({ maxSeconds: 30, requests: [{ id: 'c2', url: 'https://www.rei.com/product/2', kind: 'page' }] }),
         'EdgeFetchTest/1.0',
         'hub.example',

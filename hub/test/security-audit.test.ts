@@ -1,3 +1,4 @@
+import { allowAllRobots, fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -12,7 +13,7 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 
 import metaSchemaSql from '../migrations/meta/0001_tracking.sql';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import {
   LocalAgentHubCoordinator,
   NodeFsR2Bucket,
@@ -41,7 +42,7 @@ import {
   parseFetchTarget,
   parseRetryAfterCooldownMs,
   readAgentReplyBody,
-  routeFetchWithFailover,
+  routeFetchToNodes,
   sanitizePublicIp,
   type AgentAttachment,
   type HubSocketLike,
@@ -130,7 +131,6 @@ import {
 } from '../src/spa-fallback.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import {
-  cloudflareOverflowFetch,
   encodeBodyForWire,
   fetchOverflowRobots,
   isHostInAllowlist,
@@ -142,7 +142,6 @@ import {
   parseHostAllowlist,
   parseOverflowRobotsTxt,
   parseRobotsCacheControlTtlMs,
-  resetOverflowRobotsCacheForTests,
   ROBOTS_MAX_BYTES,
   validateCallRobotsPolicy,
   validateCallTargetUrls,
@@ -1002,7 +1001,7 @@ test('SEC-V255-7 (Agentic Web G1–G3): Markdown for Agents Accept/origin-markdo
     });
   }) as typeof fetch;
 
-  const g1FlowRes = await cloudflareOverflowFetch(
+  const g1FlowRes = await fakeNodeFetch(
     JSON.stringify({ requests: [{ id: '1', url: 'https://docs.example.com/guide', kind: 'page' }], options: { includeBody: true } }),
     'EdgeFetch/2.6.0',
     'hub.example.com',
@@ -1061,7 +1060,7 @@ test('SEC-V255-7 (Agentic Web G1–G3): Markdown for Agents Accept/origin-markdo
   assert.equal(Boolean(robotsEdgefetchAllow.disallowAiInput), false);
   assert.equal(isRobotsAllowed(robotsEdgefetchAllow, '/public-article'), true);
 
-  const g2FlowRes = await cloudflareOverflowFetch(
+  const g2FlowRes = await fakeNodeFetch(
     JSON.stringify({ requests: [{ id: '1', url: 'https://publisher.example.com/story', kind: 'page' }], options: { includeBody: true } }),
     'EdgeFetch/2.6.0',
     'hub.example.com',
@@ -1125,7 +1124,7 @@ test('SEC-V255-7 (Agentic Web G1–G3): Markdown for Agents Accept/origin-markdo
   assert.equal(parsedTerms.terms.asset, 'USDC');
 
   let originCalls402 = 0;
-  const g3FlowRes = await cloudflareOverflowFetch(
+  const g3FlowRes = await fakeNodeFetch(
     JSON.stringify({ requests: [{ id: '1', url: 'https://paywall.example.com/report', kind: 'page' }], options: { includeBody: true } }),
     'EdgeFetch/2.6.0',
     'hub.example.com',
@@ -1553,7 +1552,7 @@ test('SEC-V260-3 (RFC 9309, Content-Signal, 3-strikes 429, kindAuto, safe header
   // 4. 3-strikes `429` adaptive backoff + `kindAuto` JSON/RSS + safe response headers (never exposing `set-cookie`)
   let pageAttempts = 0;
   const sleeps: number[] = [];
-  const adaptiveFlow = await cloudflareOverflowFetch(
+  const adaptiveFlow = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 60,
       options: { includeBody: true, pauseMs: 0 },
@@ -2125,8 +2124,8 @@ test('SEC-V260-5 (Framework Detect, Inertia Unlock, Adapter Bulkhead & Browser S
 test('QA-V260-ROUND4: overflow kindAuto text/html fix, Cloudflare vs Mintlify origin-markdown, WooCommerce /product/<slug> enrichment, PyPI project-header & carousel clone dedup', async () => {
   resetOverflowRobotsCacheForTests();
 
-  // 1. `cloudflareOverflowFetch` with `kindAuto: true` accepts `200 text/html` & `200 text/markdown; charset=utf-8` as `ok`, while skipping `200 image/png`
-  const overflowHtmlRes = await cloudflareOverflowFetch(
+  // 1. `fakeNodeFetch` with `kindAuto: true` accepts `200 text/html` & `200 text/markdown; charset=utf-8` as `ok`, while skipping `200 image/png`
+  const overflowHtmlRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 15,
       options: { includeBody: true, respectRobots: true },
@@ -3470,6 +3469,7 @@ test('SEC-M1C-2: auth, waf, bot-auth, spa-fallback, overflow, safe-input, scrape
   const spaFailover = await tryExternalSpaFallback({
     url: 'https://example.com/spa',
     robotsAlreadyVerified: false,
+      robotsFetchFn: allowAllRobots,
     env: {
       CRAWL4AI_API_URL: 'https://c4.internal',
       CRAWL4AI_API_TOKEN: 'tok',
@@ -3500,7 +3500,7 @@ test('SEC-M1C-2: auth, waf, bot-auth, spa-fallback, overflow, safe-input, scrape
   assert.equal(isRobotsAllowed(parsedRob, '/priv'), false);
   const robFetched = await fetchOverflowRobots('https://rob.example.com', 'EdgeFetch/2.7', async () => new Response('User-agent: *\nDisallow:\n', { status: 200, headers: { 'cache-control': 'max-age=60' } }), Date.now() + 5_000);
   assert.equal(isRobotsAllowed(robFetched, '/anything'), true);
-  const ov429 = await cloudflareOverflowFetch(
+  const ov429 = await fakeNodeFetch(
     JSON.stringify({ requests: [{ id: '1', url: 'https://ov.example.com/p', kind: 'page' }] }),
     'EdgeFetch/2.7',
     'hub.example.com',
@@ -3723,6 +3723,7 @@ test('SEC-R2-B1: adapter-sandbox, auth, spa-fallback, bot-auth, otel & safe-fetc
       url: 'http://example.com/a',
       env: { CRAWL4AI_API_URL: 'https://c4.test' },
       robotsAlreadyVerified: false,
+      robotsFetchFn: allowAllRobots,
       tracer: spaTracer,
     }),
     null,
@@ -3732,6 +3733,7 @@ test('SEC-R2-B1: adapter-sandbox, auth, spa-fallback, bot-auth, otel & safe-fetc
       url: 'not-a-url',
       env: { CRAWL4AI_API_URL: 'https://c4.test' },
       robotsAlreadyVerified: false,
+      robotsFetchFn: allowAllRobots,
       tracer: spaTracer,
     }),
     null,
@@ -3745,6 +3747,7 @@ test('SEC-R2-B1: adapter-sandbox, auth, spa-fallback, bot-auth, otel & safe-fetc
         SPA_FALLBACK_FETCH: async () => new Response('User-agent: *\nDisallow: /private\n', { status: 200 }),
       },
       robotsAlreadyVerified: false,
+      robotsFetchFn: async () => new Response('User-agent: *\nDisallow: /private\n', { status: 200 }),
       tracer: spaTracer,
     }),
     null,
@@ -4952,11 +4955,11 @@ test('SEC-R2-B3: framework-detect.ts and overflow.ts full line and branch closur
   );
   assert.equal(hugeRob.unreachable, false);
 
-  // cloudflareOverflowFetch comprehensive paths
-  assert.equal((await cloudflareOverflowFetch('{bad', 'EdgeFetch', 'hub.example.com')).status, 400);
+  // fakeNodeFetch comprehensive paths
+  assert.equal((await fakeNodeFetch('{bad', 'EdgeFetch', 'hub.example.com')).status, 400);
   assert.equal(
     (
-      await cloudflareOverflowFetch(
+      await fakeNodeFetch(
         JSON.stringify({ options: { respectRobots: false }, requests: [{ url: 'https://blocked.example.com/' }] }),
         'EdgeFetch',
         'hub.example.com',
@@ -4977,14 +4980,14 @@ test('SEC-R2-B3: framework-detect.ts and overflow.ts full line and branch closur
   }) as typeof fetch;
   try {
     resetOverflowRobotsCacheForTests();
-    const c1 = await cloudflareOverflowFetch(
+    const c1 = await fakeNodeFetch(
       JSON.stringify({ requests: [{ id: '1', url: 'https://cache-hit.example.com/a', kind: 'page' }] }),
       'EdgeFetch/2.7',
       'hub.example.com',
       { sleepFn: async () => undefined },
     );
     assert.equal(c1.status, 200);
-    const c2 = await cloudflareOverflowFetch(
+    const c2 = await fakeNodeFetch(
       JSON.stringify({ requests: [{ id: '2', url: 'https://cache-hit.example.com/b', kind: 'page' }] }),
       'EdgeFetch/2.7',
       'hub.example.com',
@@ -5000,7 +5003,7 @@ test('SEC-R2-B3: framework-detect.ts and overflow.ts full line and branch closur
   const kpOv = await generateBotAuthKeyPair();
   let strikeCount = 0;
   let botAuthCount = 0;
-  const ovComplex = await cloudflareOverflowFetch(
+  const ovComplex = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 60,
       options: { includeBody: true, pauseMs: 10, maxBytes: 1024 },
@@ -5087,7 +5090,7 @@ test('SEC-R2-B3: framework-detect.ts and overflow.ts full line and branch closur
   assert.equal(byId['throw-err']?.outcome, 'error');
 
   // Exhausted budget before sleep + bypassAllowlist + invalid botAuth key
-  const ovBudgetOut = await cloudflareOverflowFetch(
+  const ovBudgetOut = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 1,
       options: { respectRobots: false, pauseMs: 5_000 },
@@ -5417,165 +5420,42 @@ test('SEC-R2-B4: agent-hub.ts stores, locks, dispatch lifecycle, artifacts, fail
   assert.equal(rl2.ok, false);
   if (!rl2.ok) assert.equal(rl2.status, 429);
 
-  // 5. parseFetchTarget, routeFetchWithFailover, readAgentReplyBody
+  // 5. parseFetchTarget, routeFetchToNodes, readAgentReplyBody
   assert.equal(parseFetchTarget(new URL('https://hub.example.com/fetch?target=bogus')).ok, false);
   assert.equal(parseFetchTarget(new URL('https://hub.example.com/fetch?target=agent&site=BAD!')).ok, false);
   assert.deepEqual(parseFetchTarget(new URL('https://hub.example.com/fetch?target=agent&site=home')), { ok: true, target: 'agent', site: 'home' });
+  // 'container' used to fetch from the Worker; it is now an alias of 'auto'.
+  assert.deepEqual(parseFetchTarget(new URL('https://hub.example.com/fetch?target=container')), { ok: true, target: 'auto' });
 
   const bodyCall = JSON.stringify({ maxSeconds: 10, options: { pauseMs: 1 }, requests: [{ url: 'https://ex.com/' }] });
-  // container target: gate rejected (429), gate throws, callContainer throws (503)
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'container',
-        body: bodyCall,
-        trace: {},
-        waitForHostWindow: async () => ({ ok: false, retryAfterWaitMs: 5_000 }),
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: false, status: 503, error: 'no_agents', message: '' }),
-      })
-    ).status,
-    429,
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'container',
-        body: bodyCall,
-        trace: {},
-        waitForHostWindow: async () => {
-          throw new Error('do_reset');
-        },
-        callContainer: async () => {
-          throw new Error('cf_down');
-        },
-        callAgent: async () => ({ ok: false, status: 503, error: 'no_agents', message: '' }),
-      })
-    ).status,
-    503,
-  );
-  // agent target: callAgent throws (503), 429 with retryAfterSec, ok
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'agent',
-        body: bodyCall,
-        trace: {},
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => {
-          throw new Error('coord_reset');
-        },
-      })
-    ).status,
-    503,
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'agent',
-        body: bodyCall,
-        trace: {},
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: false, status: 429, error: 'all_agents_rate_limited', message: 'wait', retryAfterSec: 12 }),
-      })
-    ).headers.get('retry-after'),
-    '12',
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'agent',
-        body: bodyCall,
-        trace: {},
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: true, siteId: 's1', bodyText: '{"results":[]}' }),
-      })
-    ).status,
-    200,
-  );
-  // auto target: callAgent throws -> waitForHostWindow fails/throws -> callContainer throws, fat_agent_required passthrough, retryAfterBudgetExceeded passthrough, partial 429 failover merge
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: bodyCall,
-        trace: {},
-        waitForHostWindow: async () => ({ ok: false, retryAfterWaitMs: 3_000 }),
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => {
-          throw new Error('boom');
-        },
-      })
-    ).status,
-    429,
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: bodyCall,
-        trace: {},
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: false, status: 503, error: 'fat_agent_required', message: 'need fat' }),
-      })
-    ).status,
-    503,
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: bodyCall,
-        trace: {},
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: false, status: 429, error: 'rate_limited', message: 'wait', retryAfterBudgetExceeded: true, retryAfterSec: 99 }),
-      })
-    ).status,
-    429,
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: bodyCall,
-        trace: {},
-        waitForHostWindow: async () => {
-          throw new Error('do_err');
-        },
-        callContainer: async () => {
-          throw new Error('cf_err');
-        },
-        callAgent: async () => ({ ok: false, status: 429, error: 'all_agents_rate_limited', message: 'busy' }),
-      })
-    ).status,
-    503,
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: bodyCall,
-        trace: {},
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: true, siteId: 's1', bodyText: '{"results":[]}', retryAfterBudgetExceeded: true }),
-      })
-    ).status,
-    200,
-  );
-  // Partial 429 failover -> merged reply
-  const mergedRes = await routeFetchWithFailover({
-    target: 'auto',
-    body: JSON.stringify({ maxSeconds: 30, requests: [{ url: 'https://a.example.com/1' }, { url: 'https://b.example.com/2' }] }),
-    trace: {},
-    waitForHostWindow: async () => ({ ok: true }),
-    callAgent: async () => ({
-      ok: true,
-      siteId: 's1',
-      bodyText: JSON.stringify({ results: [{ status: 200, outcome: 'ok' }, { status: 429, outcome: 'rate_limited', retryAfter: '0' }] }),
+  const routed = async (callAgent: Parameters<typeof routeFetchToNodes>[0]['callAgent']) => {
+    const res = await routeFetchToNodes({ body: bodyCall, trace: {}, callAgent });
+    const json = (await res.clone().json().catch(() => ({}))) as { error?: string };
+    return { status: res.status, error: json.error, retryAfter: res.headers.get('retry-after'), via: res.headers.get('x-crawler-via') };
+  };
+  assert.deepEqual(
+    await routed(async () => {
+      throw new Error('coord_reset');
     }),
-    callContainer: async () => Response.json({ results: [{ status: 200, outcome: 'ok' }] }),
+    { status: 503, error: 'hub_unavailable', retryAfter: null, via: null },
+  );
+  assert.deepEqual(await routed(async () => ({ ok: false, status: 503, error: 'no_agents', message: '' })), {
+    status: 503,
+    error: 'no_agents',
+    retryAfter: null,
+    via: null,
   });
-  assert.equal(mergedRes.headers.get('x-crawler-via'), 'agent:s1+container');
+  assert.deepEqual(
+    await routed(async () => ({ ok: false, status: 429, error: 'all_agents_rate_limited', message: 'wait', retryAfterSec: 12 })),
+    { status: 429, error: 'all_agents_rate_limited', retryAfter: '12', via: null },
+  );
+  // A node's reply is passed on untouched, including a throttled result and a body that is not JSON.
+  for (const bodyText of ['{"results":[]}', '{bad-json', '{"results":[{"status":429,"retryAfter":"0"}]}']) {
+    const res = await routeFetchToNodes({ body: bodyCall, trace: {}, callAgent: async () => ({ ok: true, siteId: 's1', bodyText }) });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-crawler-via'), 'agent:s1');
+    assert.equal(await res.text(), bodyText);
+  }
 
   // readAgentReplyBody: empty, unsupported encoding, valid gzip, bad gzip, too_large
   assert.equal((await readAgentReplyBody(new Request('https://h.test/r', { method: 'POST' }))).ok, false);
@@ -5895,7 +5775,7 @@ test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', 
   try {
     resetOverflowRobotsCacheForTests();
     const batchHosts = Array.from({ length: 515 }, (_, i) => ({ id: `h${i}`, url: `https://h${i}.example.com/`, kind: 'page' }));
-    const evRes = await cloudflareOverflowFetch(
+    const evRes = await fakeNodeFetch(
       JSON.stringify({ maxSeconds: 60, options: { pauseMs: 0 }, requests: batchHosts }),
       'EdgeFetch/2.7',
       'hub.example.com',
@@ -5908,7 +5788,7 @@ test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', 
 
   // Budget exhausted mid-batch & 18 MiB aggregate batch cap & 429 without retry-after
   let noRa429Count = 0;
-  const ovExtra = await cloudflareOverflowFetch(
+  const ovExtra = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 30,
       options: { pauseMs: 0, maxBytes: 16 << 20 },
@@ -5934,7 +5814,7 @@ test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', 
   assert.equal(ovExtraJson.results[2]?.outcome, 'not_tried');
   assert.match(ovExtraJson.results[2]?.problem ?? '', /batch byte budget/);
 
-  const ovNoRa429 = await cloudflareOverflowFetch(
+  const ovNoRa429 = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 30,
       options: { pauseMs: 0 },
@@ -5960,7 +5840,7 @@ test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', 
   cdExp.setCooldown('exp.test', 's1', 50);
   assert.deepEqual(cdExp.listPins(100), []);
 
-  // Multi-node sticky affinity + same publicIp grouping + failover on error + 429 retry + artifacts + timeout + routeFetchWithFailover edge branches
+  // Multi-node sticky affinity + same publicIp grouping + failover on error + 429 retry + artifacts + timeout edge branches
   let ahNow = 1_700_000_000_000;
   let ahUuid = 0;
   const ahSockets: HubSocketLike[] = [];
@@ -6100,84 +5980,6 @@ test('SEC-R2-B6: final line and branch closure across all 12 assigned modules', 
   const qOut = await qWaiter;
   assert.equal(qOut.ok, false);
   if (!qOut.ok) assert.equal(qOut.status, 504);
-
-  // routeFetchWithFailover remaining branches (1583-1588, 1623, 1647, 1729, 1748-1819)
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'container',
-        body: '{malformed',
-        trace: {},
-        callContainer: async () => new Response('ok', { status: 200 }),
-        callAgent: async () => ({ ok: false, status: 503, error: 'no_agents', message: '' }),
-      })
-    ).headers.get('x-crawler-via'),
-    'container',
-  );
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: JSON.stringify({ requests: [{ url: 'https://ex.com/1' }] }),
-        trace: {},
-        callContainer: async () => new Response('ok', { status: 200 }),
-        callAgent: async () => ({ ok: false, status: 503, error: 'no_agents', message: '' }),
-      })
-    ).headers.get('x-crawler-via'),
-    'agent-unavail+container',
-  );
-  for (const agentBody of ['{bad-json', JSON.stringify({ results: [] }), JSON.stringify({ results: [{ status: 200, outcome: 'ok' }] })]) {
-    const r = await routeFetchWithFailover({
-      target: 'auto',
-      body: JSON.stringify({ requests: [{ url: 'https://ex.com/1' }] }),
-      trace: {},
-      callContainer: async () => new Response('ok'),
-      callAgent: async () => ({ ok: true, siteId: 's1', bodyText: agentBody }),
-    });
-    assert.equal(r.status, 200);
-  }
-  const rlBudgetSkip = await routeFetchWithFailover({
-    target: 'auto',
-    body: JSON.stringify({ maxSeconds: 5, requests: [{ url: 'https://ex.com/1' }] }),
-    trace: {},
-    callContainer: async () => new Response('ok'),
-    callAgent: async () => ({ ok: true, siteId: 's1', bodyText: JSON.stringify({ results: [{ status: 429, retryAfter: '60' }] }) }),
-  });
-  assert.equal(rlBudgetSkip.headers.get('x-crawler-via'), 'agent:s1');
-
-  // Partial 429 failover fallback paths: waitForHostWindow false, timeout wait without waitForHostWindow, container throw/!ok/badJson/lenMismatch
-  const rlBody = JSON.stringify({ maxSeconds: 30, requests: [{ url: 'https://ex.com/1' }] });
-  const rlReply = JSON.stringify({ results: [{ status: 429, retryAfter: new Date(Date.now() + 15).toUTCString() }] });
-  assert.equal(
-    (
-      await routeFetchWithFailover({
-        target: 'auto',
-        body: rlBody,
-        trace: {},
-        waitForHostWindow: async () => ({ ok: false, retryAfterWaitMs: 100 }),
-        callContainer: async () => new Response('ok'),
-        callAgent: async () => ({ ok: true, siteId: 's1', bodyText: rlReply }),
-      })
-    ).headers.get('x-crawler-via'),
-    'agent:s1',
-  );
-  for (const cfAttempt of [
-    async () => {
-      throw new Error('cf_boom');
-    },
-    async () => new Response('err', { status: 500 }),
-    async () => new Response('{bad', { status: 200 }),
-    async () => Response.json({ results: [] }),
-  ]) {
-    const res = await routeFetchWithFailover({
-      target: 'auto',
-      body: rlBody,
-      trace: {},
-      callContainer: cfAttempt,
-      callAgent: async () => ({ ok: true, siteId: 's1', bodyText: rlReply }),
-    });
-    assert.equal(res.headers.get('x-crawler-via'), 'agent:s1');
-  }
 });
 
 test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflow, and agent-hub', async () => {
@@ -6268,6 +6070,7 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
   const c4RawAndV2 = await tryExternalSpaFallback({
     url: 'https://example.com',
     robotsAlreadyVerified: false,
+      robotsFetchFn: allowAllRobots,
     env: {
       CRAWL4AI_API_URL: 'https://c4.test',
       SAFE_FETCH: async (u) => {
@@ -6353,7 +6156,7 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
   }) as typeof fetch;
   try {
     resetOverflowRobotsCacheForTests();
-    const exp1 = await cloudflareOverflowFetch(
+    const exp1 = await fakeNodeFetch(
       JSON.stringify({
         maxSeconds: 2,
         options: { pauseMs: 0 },
@@ -6371,7 +6174,7 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
 
     // Advance fakeNow beyond 60s TTL -> readCachedHubRobots deletes expired entry (lines 634-636)!
     fakeNow += 120_000;
-    const exp2 = await cloudflareOverflowFetch(
+    const exp2 = await fakeNodeFetch(
       JSON.stringify({
         maxSeconds: 10,
         options: { pauseMs: 0 },
@@ -6391,7 +6194,7 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
   let fakeNow2 = 1_700_000_000_000;
   Date.now = () => fakeNow2;
   try {
-    const ovMidExpire = await cloudflareOverflowFetch(
+    const ovMidExpire = await fakeNodeFetch(
       JSON.stringify({
         maxSeconds: 2,
         options: { pauseMs: 0 },
@@ -6411,7 +6214,7 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
     assert.match(midExpJson.results[0]?.problem ?? '', /budget exhausted/);
 
     fakeNow2 = 1_700_000_000_000;
-    const ovStrikeExpire = await cloudflareOverflowFetch(
+    const ovStrikeExpire = await fakeNodeFetch(
       JSON.stringify({
         maxSeconds: 10,
         options: { pauseMs: 0 },
@@ -6499,20 +6302,6 @@ test('SEC-R2-B7: branch polish pass across auth, bot-auth, spa-fallback, overflo
   };
   const lockErrRes = await throwLockEngine.dispatchFetch(JSON.stringify({ requests: [{ id: '1', url: 'https://lk.example.com/' }] }));
   assert.equal(!lockErrRes.ok && lockErrRes.status, 503);
-
-  // routeFetchWithFailover lines 1793-1794 (no waitForHostWindow + maxOverflowWaitMs > 0)
-  const mergedWithSleep = await routeFetchWithFailover({
-    target: 'auto',
-    body: JSON.stringify({ maxSeconds: 30, requests: [{ url: 'https://sl.example.com/' }] }),
-    trace: {},
-    callAgent: async () => ({
-      ok: true,
-      siteId: 's1',
-      bodyText: JSON.stringify({ results: [{ status: 429, retryAfter: new Date(Date.now() + 1_200).toUTCString() }] }),
-    }),
-    callContainer: async () => Response.json({ results: [{ status: 200, outcome: 'ok' }] }),
-  });
-  assert.equal(mergedWithSleep.headers.get('x-crawler-via'), 'agent:s1+container');
 });
 
 test('SEC-R3-B1: bot-auth.ts validity bounds, directory/request verification errors, and fallback branches', async () => {
@@ -7089,8 +6878,8 @@ test('SEC-R3-B5: overflow.ts URI normalization, robots parser/signals/allowlist/
     true,
   );
 
-  // cloudflareOverflowFetch: missing requests, invalid options.maxBytes, robots:false w/ allowlist, kind/headers, POST, 429 3-strikes, cf-mitigated, 402, 304, 404, 503, 500, >5 redirects, non-Error throw
-  const emptyOv = await cloudflareOverflowFetch(
+  // fakeNodeFetch: missing requests, invalid options.maxBytes, robots:false w/ allowlist, kind/headers, POST, 429 3-strikes, cf-mitigated, 402, 304, 404, 503, 500, >5 redirects, non-Error throw
+  const emptyOv = await fakeNodeFetch(
     JSON.stringify({ options: { maxBytes: -5 } }),
     'EdgeFetch',
     'hub.example.com',
@@ -7099,7 +6888,7 @@ test('SEC-R3-B5: overflow.ts URI normalization, robots parser/signals/allowlist/
   assert.equal(emptyOv.status, 200);
 
   let strikeCalls = 0;
-  const ovRes = await cloudflareOverflowFetch(
+  const ovRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 60,
       options: { pauseMs: 0, robots: false },
@@ -7894,7 +7683,7 @@ test('SEC-R3-B8: deep branch closure across framework-detect, scrape-advanced, w
   try {
     resetOverflowRobotsCacheForTests();
     const manyHosts = Array.from({ length: 515 }, (_, idx) => ({ id: String(idx), url: `https://h${idx}.example.com/`, kind: 'page' }));
-    const evRes = await cloudflareOverflowFetch(
+    const evRes = await fakeNodeFetch(
       JSON.stringify({ maxSeconds: 60, options: { pauseMs: 0, maxBytes: 100 }, requests: manyHosts }),
       'EdgeFetch/2.7',
       'hub.example.com',
@@ -7905,7 +7694,7 @@ test('SEC-R3-B8: deep branch closure across framework-detect, scrape-advanced, w
   }
 
   let ovStep = 0;
-  const ovExtra = await cloudflareOverflowFetch(
+  const ovExtra = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 60,
       options: { pauseMs: 0, robots: false },

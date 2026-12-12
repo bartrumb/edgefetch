@@ -900,6 +900,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		deps.runDesktop = runDesktopMode
 	}
 
+	args, diagnosticsFlag := takeFlag(args, adapterDiagnosticsFlag)
+	if diagnosticsFlag || isTruthyEnv(deps.getenv("EDGEFETCH_ADAPTER_DIAGNOSTICS")) || addonWantsAdapterDiagnostics(deps.haPath) {
+		enableAdapterDiagnostics(stderr)
+	}
+
 	var cliArgs []string
 	if len(args) > 1 {
 		cliArgs = args[1:]

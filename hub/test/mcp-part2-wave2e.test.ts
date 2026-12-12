@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import { handleAdminRoute } from '../src/admin.ts';
 import { MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
 import {

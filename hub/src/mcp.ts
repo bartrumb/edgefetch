@@ -501,7 +501,7 @@ export function sanitizeFleetForMcp(fleet: {
   };
 }
 
-export const DEFAULT_ALLOWED_TARGETS: readonly FetchTarget[] = ['auto', 'agent', 'container'];
+export const DEFAULT_ALLOWED_TARGETS: readonly FetchTarget[] = ['auto', 'agent'];
 
 export interface CanonicalMcpToolSchema {
   type: 'object';
@@ -584,7 +584,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             enum: allowedTargets,
             default: defaultTarget,
             description:
-              'Execution route ("auto" uses connected crawler nodes first with automatic overflow, "agent" forces a connected node, "container" forces cloud overflow).',
+              'Execution route (every fetch runs on a connected crawler node: "auto" picks one, "agent" allows pinning one with site).',
           },
           site: {
             type: 'string',
@@ -1981,7 +1981,8 @@ async function handleToolCallInner(
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
     }
 
-    const rawTarget = (typeof args.target === 'string' ? args.target.trim().toLowerCase() : deps.defaultTarget) as FetchTarget;
+    const givenTarget = typeof args.target === 'string' ? args.target.trim().toLowerCase() : deps.defaultTarget;
+    const rawTarget = (givenTarget === 'container' ? 'auto' : givenTarget) as FetchTarget;
     if (!deps.allowedTargets.includes(rawTarget)) {
       return {
         content: [{ type: 'text', text: `Unsupported target '${rawTarget}' (allowed: ${deps.allowedTargets.join(', ')})` }],

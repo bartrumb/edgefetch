@@ -190,6 +190,7 @@ import {
 import {
   isEligibleForExternalSpaFallback,
   normalizeSpaFallbackMode,
+  robotsFetchViaNode,
   tryExternalSpaFallback,
   type SpaFallbackProvider,
   type SpaFallbackSuccess,
@@ -3191,7 +3192,7 @@ async function runPdfOcrFallback(params: {
   maxOcrPages: number;
   redactPii: boolean;
   headers?: unknown;
-  target: 'auto' | 'agent' | 'container';
+  target: 'auto' | 'agent';
   site?: string;
   source: string;
   selfHost?: string;
@@ -3200,7 +3201,7 @@ async function runPdfOcrFallback(params: {
   ephemeral?: boolean;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -3422,7 +3423,7 @@ export async function executeScrapeCall(params: {
   payload: ScrapeRequestPayload;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -3690,10 +3691,8 @@ export async function executeScrapeCall(params: {
     pdfParserOpts.ocrModeOverride ??
     (payload.ocr === 'always' || payload.ocr === 'off' ? payload.ocr : 'auto');
   const hasPdfOcr = Boolean(env.PDF_OCR || (env.PDF_OCR_URL?.trim() && env.PDF_OCR_TOKEN?.trim()));
-  const target: 'auto' | 'agent' | 'container' =
-    payload.target === 'agent' || payload.target === 'container'
-      ? payload.target
-      : inlineActions.length > 0
+  const target: 'auto' | 'agent' =
+    payload.target === 'agent' ? 'agent' : inlineActions.length > 0
         ? 'agent'
         : 'auto';
   const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
@@ -6100,6 +6099,7 @@ export async function executeScrapeCall(params: {
         env,
         mode: spaFallbackMode,
         robotsAlreadyVerified: false,
+        robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
         onlyMainContent,
         waitForMs: waitForMsOpt,
         waitSelector: waitSelectorOpt,
@@ -6319,6 +6319,7 @@ export async function executeScrapeCall(params: {
         env,
         mode: spaFallbackMode,
         robotsAlreadyVerified: false,
+        robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
         onlyMainContent,
         waitForMs: waitForMsOpt,
         waitSelector: waitSelectorOpt,
@@ -6863,8 +6864,7 @@ export async function executeScrapeCall(params: {
   if (
     rawBodyOverBudget &&
     item.extractedOnNode !== true &&
-    !fetchResUsed.via.startsWith('agent') &&
-    target !== 'container'
+    !fetchResUsed.via.startsWith('agent')
   ) {
     try {
       const offloadCall = {
@@ -6960,7 +6960,6 @@ export async function executeScrapeCall(params: {
       !jsonFilterStr &&
       item.extractedOnNode !== true &&
       !fetchResUsed.via.startsWith('agent') &&
-      target !== 'container' &&
       rawBodyStr.length >= 1_048_576
     ) {
       try {
@@ -7308,7 +7307,7 @@ export async function executeScrapeCall(params: {
         // Fall back to browser follow below if CXS stub resolution fails.
       }
     }
-    if (effectiveRenderMode !== 'off' && target !== 'container') {
+    if (effectiveRenderMode !== 'off') {
       try {
         const wdBrowserRes = await executeHubFetch(
           'agent',
@@ -8093,7 +8092,6 @@ export async function executeScrapeCall(params: {
     !isDeadWorkdayJobShell &&
     effectiveRenderMode === 'auto' &&
     item.rendered !== true &&
-    target !== 'container' &&
     (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe) &&
     classifyContentState({
       status: typeof item.status === 'number' ? item.status : 200,
@@ -9129,7 +9127,7 @@ export async function executeScrapeCall(params: {
   let art = !isPrivateScrape ? (item.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
   let markdownArtifactId: string | undefined;
   // K2 (R8): a JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
-  // `markdownArtifactId`). A node's R2 sink already stores one; the hub/container fetch path did not.
+  // `markdownArtifactId`). A node's R2 sink already stores one; a reply without one is stored here.
   // Kept apart from `art` on purpose: `art` means "the ingest workflow owns this body" (it gates hub-side FTS5
   // indexing and cache keys), and a hub-written raw blob has no ingest manifest behind it.
   let hubRawJsonArt: { blobSha256: string; contentSha256: string } | undefined;
@@ -10127,7 +10125,7 @@ export async function executeInteractCall(params: {
   payload: InteractRequestPayload;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,

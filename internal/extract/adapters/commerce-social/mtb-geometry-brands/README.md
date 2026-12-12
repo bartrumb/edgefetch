@@ -5,7 +5,7 @@ Extracts mountain bike geometry tables, Nuxt hydration data, suspension travel, 
 
 - **ID:** `mtb-geometry-brands`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `yeticycles.com`, `www.yeticycles.com`, `ibiscycles.com`, `www.ibiscycles.com`, `pivotcycles.com`, `www.pivotcycles.com`, `transitionbikes.com`, `www.transitionbikes.com`, `revelbikes.com`, `www.revelbikes.com`
 
@@ -21,7 +21,7 @@ Extracts mountain bike geometry tables, Nuxt hydration data, suspension travel, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `mtb-geometry-brands` | `*` | `legacy/mtb_geometry_brands_html` ([wave3CyclingExtractMTBGeometryHTML](../../../wave3_cycling_oems.go#L889-L1003)) | Migrate me: `needs-primitive:hydration-balanced-json` — Parses Nuxt IIFE/devalue hydration arrays (__NUXT_DATA__) and multi-size MTB geometry tables. |
+| `html` | `mtb-geometry-brands` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

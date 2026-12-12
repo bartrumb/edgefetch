@@ -513,8 +513,11 @@ describe('Tier 5 — Iteration 2 Adversarial Hardening (R2-TS-1..R2-TS-8 & R2-GO
 
     // Case B: retry HTML fails with 503 no_agents (agent disconnects after first reply)
     await withFreshHub({ router: createOutboundRouter() }, async (h) => {
+      let replied = false;
       const conn = await h.connectMockAgent({
         onDispatch: async (_msg, helpers) => {
+          if (replied) return;
+          replied = true;
           const req0 = helpers.call.requests?.[0] ?? {};
           await helpers.sendReply({
             results: [

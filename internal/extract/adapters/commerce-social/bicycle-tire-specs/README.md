@@ -5,7 +5,7 @@ Extracts ISO 5775 validated ETRTO sizes, imperial/French tire sizes, TPI, compou
 
 - **ID:** `bicycle-tire-specs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `maxxis.com`, `www.maxxis.com`, `schwalbe.com`, `www.schwalbe.com`, `schwalbetires.com`, `www.schwalbetires.com`, `continental-tires.com`, `www.continental-tires.com`, `wtb.com`, `www.wtb.com`, `kendatire.com`, `bicycle.kendatire.com`, `teravail.com`, `www.teravail.com`
 
@@ -22,7 +22,7 @@ Extracts ISO 5775 validated ETRTO sizes, imperial/French tire sizes, TPI, compou
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bicycle-tire-specs` | `*` | `legacy/bicycle_tire_specs_html` ([wave3CycExtractBicycleTireSpecsHTML](../../../wave3_cycling_components.go#L1411-L1554)) | Migrate me: `needs-primitive:html-table-kv` — Extracts ETRTO ISO sizing, TPI, compound, tubeless, and PSI/bar pressure tables across tire OEMs. |
+| `html` | `bicycle-tire-specs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

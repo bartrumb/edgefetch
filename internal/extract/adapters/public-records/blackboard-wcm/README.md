@@ -5,7 +5,7 @@ Extracts Blackboard Web Community Manager (Schoolwires) and SchoolMessenger Pres
 
 - **ID:** `blackboard-wcm`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.bhusd.org`, `bhusd.org`, `www.neshaminy.org`
@@ -19,7 +19,7 @@ Extracts Blackboard Web Community Manager (Schoolwires) and SchoolMessenger Pres
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `blackboard-wcm` | `*` | `legacy/blackboard_wcm_html` ([wave3EduExtractBlackboardWCMHTML](../../../wave3_edu.go#L857-L983)) | Migrate me: `needs-primitive:array-filter` — Requires full-document >180 KiB Finalsite /fs/ cross-platform negative probe exclusion not supported by 64 KiB GuardSpec. |
+| `html` | `blackboard-wcm` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

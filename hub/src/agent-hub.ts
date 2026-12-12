@@ -1,6 +1,6 @@
 /**
- * Pure coordination engine for outbound Home Assistant OS remote crawler nodes (`AgentHubEngine`) and the remote-first
- * failover router (`routeFetchWithFailover`).
+ * Pure coordination engine for outbound Home Assistant OS remote crawler nodes (`AgentHubEngine`) and the router that
+ * hands every fetch call to them (`routeFetchToNodes`). The hub itself never requests a site.
  *
  * Routing, Public-IP Load Splitting, Sticky Host Affinity & Polite 429 Failover:
  *  - Public-IP-Aware Load Splitting + Host-Sticky Affinity (Tier 1 Primary):
@@ -14,14 +14,13 @@
  *    `hostNextAllowed` (`pauseMs`, 1s default, or `Retry-After`) atomically, so dispatch starts to one host stay spaced
  *    and overlapping calls never sleep together and burst it. A pinned node that is busy overflows the call to an idle
  *    node without moving the pin.
- *  - Polite HTTP `429` Cooldown + Wait Before Failover (Peer & Cloudflare Overflow):
+ *  - Polite HTTP `429` Cooldown + Wait Before Failover To Another Node:
  *    When an origin returns HTTP `429` (`outcome !== 'challenge'`), `AgentHubEngine` cools down both `siteId` and
- *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node or Cloudflare overflow (`callContainer`)
+ *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node
  *    re-attempts that host, the coordinator waits out the origin's full `Retry-After` header (or `15s` default throttle
  *    pause when `Retry-After` is absent). If `Retry-After` exceeds the caller's remaining `maxSeconds` budget, the `429`
  *    is returned directly to the caller without failing over to another IP.
  */
-import { resolveAdapterPolicyForUrl } from './adapter-policy';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
@@ -997,7 +996,7 @@ export class AgentHubEngine {
 
   /**
    * Waits inside the FIFO per-host lock until `hostNextAllowed` is reached and stamps `pauseMs` for the upcoming call.
-   * Used by both remote dispatches AND Cloudflare overflow (`callContainer`) so Retry-After / pauseMs is never bypassed.
+   * Used by remote dispatches so Retry-After / pauseMs is never bypassed.
    */
   async waitForHostWindow(
     hosts: string[],
@@ -2163,25 +2162,27 @@ export class AgentHubEngine {
   }
 }
 
-export type FetchTarget = 'auto' | 'container' | 'agent';
+/** `auto` picks any connected node; `agent` is the same and is kept for callers that pin a `site`. */
+export type FetchTarget = 'auto' | 'agent';
+
+/**
+ * Normalizes a caller's `target`. `container` used to fetch from Cloudflare itself; the hub no longer requests any
+ * site, so it is accepted as an alias of `auto` to keep existing callers working.
+ */
+export function normalizeFetchTarget(raw: unknown): FetchTarget {
+  return raw === 'agent' ? 'agent' : 'auto';
+}
 
 export function parseFetchTarget(url: URL): { ok: true; target: FetchTarget; site?: string } | { ok: false; message: string } {
   const rawTarget = (url.searchParams.get('target') ?? 'auto').trim().toLowerCase();
   if (rawTarget !== 'auto' && rawTarget !== 'container' && rawTarget !== 'agent') {
-    return { ok: false, message: `unsupported target '${rawTarget}' (expected auto, container, or agent)` };
+    return { ok: false, message: `unsupported target '${rawTarget}' (expected auto or agent)` };
   }
   const rawSite = (url.searchParams.get('site') ?? '').trim().toLowerCase();
   if (rawSite && !SITE_ID_PATTERN.test(rawSite)) {
     return { ok: false, message: `invalid site '${rawSite}'` };
   }
-  return { ok: true, target: rawTarget, ...(rawSite ? { site: rawSite } : {}) };
-}
-
-function withViaHeader(res: Response, via: string): Response {
-  const headers = new Headers(res.headers);
-  headers.set('x-crawler-via', via);
-  headers.set('cache-control', 'no-store');
-  return new Response(res.body, { status: res.status, headers });
+  return { ok: true, target: normalizeFetchTarget(rawTarget), ...(rawSite ? { site: rawSite } : {}) };
 }
 
 /** Response header carrying `AgentDispatchResult.queueWaitMs` as `host=<ms>;node=<ms>`. */
@@ -2205,259 +2206,40 @@ function jsonWithVia(bodyText: string, status: number, via: string, agentOut?: A
   });
 }
 
-export async function routeFetchWithFailover(params: {
-  target: FetchTarget;
+/**
+ * Sends a fetch call to the connected nodes and returns the reply as a Response. The coordinator already retries other
+ * nodes and waits out `Retry-After`; when no node can serve the call the caller gets that error. The hub itself never
+ * requests the site.
+ */
+export async function routeFetchToNodes(params: {
   site?: string;
   body: string;
   trace: Record<string, string>;
-  callContainer: (body: string, trace: Record<string, string>) => Promise<Response>;
   callAgent: (body: string, trace: Record<string, string>, site?: string) => Promise<AgentDispatchResult>;
-  waitForHostWindow?: (
-    hosts: string[],
-    pauseMs?: number,
-    budgetDeadlineAt?: number,
-  ) => Promise<{ ok: true } | { ok: false; retryAfterWaitMs: number }>;
-  now?: () => number;
-  onFailover?: (info: { reason: string; siteId: string; count: number }) => void;
 }): Promise<Response> {
-  const { target, site, body, trace, callContainer, callAgent, waitForHostWindow, now = Date.now, onFailover } = params;
-
-  let parsedMeta: {
-    requests?: Array<{ url?: unknown; minIntervalMs?: unknown }>;
-    options?: { pauseMs?: number };
-    maxSeconds?: number;
-  } = {};
+  const { site, body, trace, callAgent } = params;
+  let out: AgentDispatchResult;
   try {
-    parsedMeta = JSON.parse(body) as typeof parsedMeta;
-  } catch {
-    // handled downstream
-  }
-  const maxSeconds = parsedMeta.maxSeconds && parsedMeta.maxSeconds > 0 ? parsedMeta.maxSeconds : 60;
-  const budgetDeadlineAt = now() + maxSeconds * 1_000;
-  let hostPauseFloor = 0;
-  for (const r of parsedMeta.requests ?? []) {
-    if (typeof r?.url === 'string') {
-      const pol = resolveAdapterPolicyForUrl(r.url);
-      if (pol.minIntervalMs && pol.minIntervalMs > hostPauseFloor) {
-        hostPauseFloor = pol.minIntervalMs;
-      }
-    }
-    if (typeof r?.minIntervalMs === 'number' && Number.isFinite(r.minIntervalMs) && r.minIntervalMs > hostPauseFloor) {
-      hostPauseFloor = Math.floor(r.minIntervalMs);
-    }
-  }
-  const rawPauseMs =
-    typeof parsedMeta.options?.pauseMs === 'number' && parsedMeta.options.pauseMs > 0
-      ? Math.min(30_000, Math.floor(parsedMeta.options.pauseMs))
-      : DEFAULT_CROSS_NODE_PAUSE_MS;
-  const pauseMs = Math.max(rawPauseMs, hostPauseFloor);
-
-  if (target === 'container') {
-    if (waitForHostWindow) {
-      try {
-        const gate = await waitForHostWindow(extractDistinctHostsFromBody(body), pauseMs, budgetDeadlineAt);
-        if (!gate.ok) {
-          return Response.json(
-            { error: 'rate_limited', message: `host Retry-After requires waiting ${Math.ceil(gate.retryAfterWaitMs / 1000)}s` },
-            { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': String(Math.ceil(gate.retryAfterWaitMs / 1000)) } },
-          );
-        }
-      } catch {
-        // Proceed if DO window check was interrupted by a DO reset
-      }
-    }
-    try {
-      const res = await callContainer(body, trace);
-      return withViaHeader(res, 'container');
-    } catch (e) {
-      return Response.json(
-        { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'overflow fetch failed' },
-        { status: 503, headers: { 'cache-control': 'no-store' } },
-      );
-    }
-  }
-
-  if (target === 'agent') {
-    let out: AgentDispatchResult;
-    try {
-      out = await callAgent(body, trace, site);
-    } catch (e) {
-      return Response.json(
-        { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'coordinator reset during dispatch' },
-        { status: 503, headers: { 'cache-control': 'no-store' } },
-      );
-    }
-    if (!out.ok) {
-      return Response.json(
-        { error: out.error, message: out.message },
-        {
-          status: out.status,
-          headers: {
-            'cache-control': 'no-store',
-            ...(out.status === 429 && out.retryAfterSec ? { 'retry-after': String(out.retryAfterSec) } : {}),
-          },
-        },
-      );
-    }
-    return jsonWithVia(out.bodyText, 200, `agent:${out.siteId}`, out);
-  }
-
-  let agentOut: AgentDispatchResult;
-  try {
-    agentOut = await callAgent(body, trace, site);
+    out = await callAgent(body, trace, site);
   } catch (e) {
-    agentOut = {
-      ok: false,
-      status: 503,
-      error: 'hub_unavailable',
-      message: e instanceof Error ? e.message : 'coordinator reset during dispatch',
-    };
+    return Response.json(
+      { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'coordinator reset during dispatch' },
+      { status: 503, headers: { 'cache-control': 'no-store' } },
+    );
   }
-  if (!agentOut.ok) {
-    if (
-      agentOut.status === 400 ||
-      agentOut.status === 413 ||
-      agentOut.error === 'browser_worker_required' ||
-      agentOut.error === 'fat_agent_required'
-    ) {
-      return Response.json(
-        { error: agentOut.error, message: agentOut.message },
-        { status: agentOut.status, headers: { 'cache-control': 'no-store' } },
-      );
-    }
-    // Never bypass an origin Retry-After window that exceeds the caller's maxSeconds budget.
-    if (agentOut.status === 429 && agentOut.retryAfterBudgetExceeded) {
-      return Response.json(
-        { error: agentOut.error, message: agentOut.message },
-        {
-          status: 429,
-          headers: {
-            'cache-control': 'no-store',
-            ...(agentOut.retryAfterSec ? { 'retry-after': String(agentOut.retryAfterSec) } : {}),
-          },
+  if (!out.ok) {
+    return Response.json(
+      { error: out.error, message: out.message },
+      {
+        status: out.status,
+        headers: {
+          'cache-control': 'no-store',
+          ...(out.status === 429 && out.retryAfterSec ? { 'retry-after': String(out.retryAfterSec) } : {}),
         },
-      );
-    }
-    if (waitForHostWindow) {
-      try {
-        const gate = await waitForHostWindow(extractDistinctHostsFromBody(body), pauseMs, budgetDeadlineAt);
-        if (!gate.ok) {
-          return Response.json(
-            { error: 'all_agents_rate_limited', message: agentOut.message },
-            { status: 429, headers: { 'cache-control': 'no-store', 'retry-after': String(Math.ceil(gate.retryAfterWaitMs / 1000)) } },
-          );
-        }
-      } catch {
-        // Proceed to container fallback if DO reset interrupted host-window check
-      }
-    }
-    const viaLabel = agentOut.error === 'all_agents_rate_limited' ? 'agent-429+container' : 'agent-unavail+container';
-    onFailover?.({ reason: agentOut.error, siteId: site ?? 'all', count: 1 });
-    try {
-      const cfRes = await callContainer(body, trace);
-      return withViaHeader(cfRes, viaLabel);
-    } catch (e) {
-      return Response.json(
-        { error: 'hub_unavailable', message: e instanceof Error ? e.message : 'overflow fetch failed' },
-        { status: 503, headers: { 'cache-control': 'no-store' } },
-      );
-    }
+      },
+    );
   }
-
-  if (agentOut.retryAfterBudgetExceeded) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  let reply: CrawlReplyShape;
-  let parsedCall: { requests?: Array<{ url?: unknown }>; options?: unknown; maxSeconds?: number };
-  try {
-    reply = JSON.parse(agentOut.bodyText) as CrawlReplyShape;
-    parsedCall = JSON.parse(body) as typeof parsedCall;
-  } catch {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const results = reply.results;
-  const requests = parsedCall.requests;
-  if (!Array.isArray(results) || !Array.isArray(requests) || results.length !== requests.length) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const rateLimitedIndices: number[] = [];
-  let maxOverflowWaitMs = 0;
-  const postAgentNow = now();
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i]!;
-    if (r.status === 429 && r.outcome !== 'challenge') {
-      const exactMs = parseExactRetryAfterMs(r.retryAfter, postAgentNow);
-      const waitNeeded = exactMs !== null ? exactMs : DEFAULT_429_NO_HEADER_WAIT_MS;
-      if (postAgentNow + waitNeeded > budgetDeadlineAt) {
-        // Origin Retry-After exceeds budget — return the 429 honestly without sneaking around via Cloudflare!
-        continue;
-      }
-      maxOverflowWaitMs = Math.max(maxOverflowWaitMs, waitNeeded);
-      rateLimitedIndices.push(i);
-    }
-  }
-
-  if (rateLimitedIndices.length === 0) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const overflowHosts = [
-    ...new Set(
-      rateLimitedIndices
-        .map((idx) => extractPrimaryHost(requests[idx]?.url))
-        .filter((h): h is string => Boolean(h)),
-    ),
-  ];
-
-  // Wait out the full Retry-After (or 15s default 429 pause) BEFORE Cloudflare overflow touches the origin!
-  if (waitForHostWindow) {
-    const gate = await waitForHostWindow(overflowHosts, pauseMs, budgetDeadlineAt);
-    if (!gate.ok) {
-      return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-    }
-  } else if (maxOverflowWaitMs > 0) {
-    await new Promise<void>((resolve) => setTimeout(resolve, maxOverflowWaitMs));
-  }
-
-  const subCall = JSON.stringify({
-    ...parsedCall,
-    requests: rateLimitedIndices.map((idx) => requests[idx]),
-  });
-
-  let cfRes: Response;
-  try {
-    cfRes = await callContainer(subCall, trace);
-  } catch {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-  if (!cfRes.ok) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  let subReply: CrawlReplyShape;
-  try {
-    subReply = (await cfRes.json()) as CrawlReplyShape;
-  } catch {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-  if (!Array.isArray(subReply.results) || subReply.results.length !== rateLimitedIndices.length) {
-    return jsonWithVia(agentOut.bodyText, 200, `agent:${agentOut.siteId}`, agentOut);
-  }
-
-  const merged = [...results];
-  for (let j = 0; j < rateLimitedIndices.length; j++) {
-    merged[rateLimitedIndices[j]!] = subReply.results[j]!;
-  }
-  onFailover?.({ reason: 'agent_http_429', siteId: agentOut.siteId, count: rateLimitedIndices.length });
-  const mergedReply: CrawlReplyShape = {
-    ...reply,
-    results: merged,
-    summary: recomputeSummary(merged),
-  };
-  return jsonWithVia(JSON.stringify(mergedReply), 200, `agent:${agentOut.siteId}+container`, agentOut);
+  return jsonWithVia(out.bodyText, 200, `agent:${out.siteId}`, out);
 }
 
 export async function readAgentReplyBody(

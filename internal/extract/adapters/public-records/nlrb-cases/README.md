@@ -23,6 +23,7 @@ Extracts NLRB unfair labor practice and representation case metadata, docket act
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/search-form-and-two-tables.json`](./fixtures/search-form-and-two-tables.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nlrb-cases

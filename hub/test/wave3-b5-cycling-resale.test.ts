@@ -1,3 +1,4 @@
+import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -11,7 +12,7 @@ import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { checkUnboundedTwinEndpointGuard } from '../src/extractors/twin-companions';
 import { RequestTracer } from '../src/otel';
-import { resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import {
   executeScrapeCall,
   isTrustedTwinRedirectUrl,

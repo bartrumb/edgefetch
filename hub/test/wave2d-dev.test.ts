@@ -1,3 +1,4 @@
+import { resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -13,7 +14,7 @@ import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry
 import { buildMaskedAuthSummary, createMemoryMcpVaultStore, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
 import { RequestTracer } from '../src/otel';
-import { resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';

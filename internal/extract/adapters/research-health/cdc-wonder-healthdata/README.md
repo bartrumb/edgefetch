@@ -12,7 +12,6 @@ HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coe
 
 ## Example URLs
 
-- `https://healthdata.gov/api/views/j8mb-icvb.json`
 - `https://data.cdc.gov/api/views/9bhg-hcku.json`
 - `https://wonder.cdc.gov/ucd-icd10.html`
 
@@ -34,5 +33,5 @@ HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coe
 
 ```bash
 npm --prefix hub run adapter:test -- cdc-wonder-healthdata
-./edgefetch adapter-where https://healthdata.gov/api/views/j8mb-icvb.json
+./edgefetch adapter-where https://data.cdc.gov/api/views/9bhg-hcku.json
 ```

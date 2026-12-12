@@ -3,12 +3,12 @@
  * signed HMAC-SHA256 webhook delivery, and Markdown change-tracking diffs (`PR V2-2`).
  */
 
+import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { parseExactRetryAfterMs, routeFetchWithFailover, type AgentDispatchResult } from './agent-hub';
+import { parseExactRetryAfterMs, routeFetchToNodes, type AgentDispatchResult } from './agent-hub';
 import { getActiveCallerAuthContext } from './oauth';
 import {
-  cloudflareOverflowFetch,
   isSafePublicHostname,
   validateCallRobotsPolicy,
   validatePublicHttpsTargetUrl,
@@ -136,7 +136,7 @@ export function tryAcquireUserExtractSlots(
 }
 
 export type HubFetchExecutor = (
-  target: 'auto' | 'agent' | 'container',
+  target: 'auto' | 'agent',
   body: string,
   site?: string,
   source?: string,
@@ -501,8 +501,8 @@ export async function executeMapCall(params: {
     typeof payload.limit === 'number' && Number.isFinite(payload.limit)
       ? Math.min(5_000, Math.max(1, Math.floor(payload.limit)))
       : 500;
-  const target: 'auto' | 'agent' | 'container' =
-    payload.target === 'agent' || payload.target === 'container' ? payload.target : 'auto';
+  const target: 'auto' | 'agent' =
+    payload.target === 'agent' ? 'agent' : 'auto';
   const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
   const callerRespectRobots =
     typeof payload.respectRobots === 'boolean'
@@ -584,7 +584,7 @@ export async function executeMapCall(params: {
     options: { includeBody: true, respectRobots: callerRespectRobots, pauseMs: 250, pauseJitterMs: 0 },
     requests: seedRequests,
   });
-  const callSeed = (seedTarget: 'auto' | 'agent' | 'container') =>
+  const callSeed = (seedTarget: 'auto' | 'agent') =>
     executeHubFetch(
       seedTarget,
       seedPayloadJson,
@@ -611,13 +611,14 @@ export async function executeMapCall(params: {
     results?: Array<Record<string, unknown>>;
     trace?: unknown;
   };
+  // A node can come back with nothing tried (for example a lost job). Ask the nodes once more before giving up.
   if (
     target === 'auto' &&
     seedRequests.length > 0 &&
     ((parsed.results ?? []).length === 0 ||
       (parsed.results ?? []).every((r) => !r || r.outcome === 'not_tried' || (r.status === 0 && !r.outcome)))
   ) {
-    const retryRes = await (activeTracer ? activeTracer.run(() => callSeed('container')) : callSeed('container')).catch(() => null);
+    const retryRes = await (activeTracer ? activeTracer.run(() => callSeed(target)) : callSeed(target)).catch(() => null);
     if (retryRes && retryRes.status === 200) {
       seedRes = retryRes;
       parsed = JSON.parse(retryRes.bodyText) as { results?: Array<Record<string, unknown>>; trace?: unknown };
@@ -1643,7 +1644,7 @@ export interface CrawlJobOptions {
   collectionId?: string;
   renderMode?: 'off' | 'auto' | 'always';
   webhook?: WebhookConfig;
-  target: 'auto' | 'agent' | 'container';
+  target: 'auto' | 'agent';
   site?: string;
 }
 
@@ -2022,7 +2023,7 @@ export async function createCrawlJob(params: {
       ? { renderMode: payload.renderMode }
       : {}),
     ...(webhook ? { webhook } : {}),
-    target: payload.target === 'agent' || payload.target === 'container' ? payload.target : 'auto',
+    target: payload.target === 'agent' ? 'agent' : 'auto',
     ...(typeof payload.site === 'string' && payload.site.trim() ? { site: payload.site.trim() } : {}),
   };
 
@@ -3057,26 +3058,20 @@ interface CrawlHubNamespace {
 
 /**
  * Builds the crawl Workflow's fetch executor. Crawl waves go through the same router as every other tool: the worker
- * nodes via the AgentHub Durable Object (per-origin pacing, robots cache, the nodes' IPs), with Cloudflare egress only
- * as the documented fallback (no node connected, or 429 failover). Without an `AGENT_HUB` binding (tests, minimal
- * self-hosts) it falls back to Cloudflare egress directly, as before.
+ * nodes via the AgentHub Durable Object (per-origin pacing, robots cache, the nodes' IPs). The hub
+ * never requests the site itself: without a connected node (or an `AGENT_HUB` binding) the fetch fails with `no_agents`.
  */
 export function buildCrawlWorkflowFetchExecutor(params: {
   agentHub?: CrawlHubNamespace;
   hubShards?: string;
-  selfHost: string;
-  userAgent?: string;
-  overflowFetch?: (body: string) => Promise<Response>;
 }): HubFetchExecutor {
-  const userAgent = params.userAgent?.trim() || 'EdgeFetch/2.7 (bot@edgefetch.dev)';
-  const overflow =
-    params.overflowFetch ?? ((body: string) => cloudflareOverflowFetch(body, userAgent, params.selfHost));
   const agentHub = params.agentHub;
   if (!agentHub) {
-    return async (_target, body) => {
-      const res = await overflow(body);
-      return { status: res.status, via: 'cf', bodyText: await res.text() };
-    };
+    return async () => ({
+      status: 503,
+      via: 'hub',
+      bodyText: JSON.stringify({ error: 'no_agents', message: 'No remote worker nodes are currently connected' }),
+    });
   }
   const shardNames = (params.hubShards ?? 'global')
     .split(',')
@@ -3085,8 +3080,7 @@ export function buildCrawlWorkflowFetchExecutor(params: {
   if (shardNames.length === 0) shardNames.push('global');
   const shard = (name: string) => agentHub.get(agentHub.idFromName(name));
   return async (target, body, site) => {
-    const res = await routeFetchWithFailover({
-      target,
+    const res = await routeFetchToNodes({
       ...(site ? { site } : {}),
       body,
       trace: {},
@@ -3105,11 +3099,6 @@ export function buildCrawlWorkflowFetchExecutor(params: {
         if (lastRes) return lastRes;
         throw lastErr instanceof Error ? lastErr : new Error('hub_shard_unavailable');
       },
-      callContainer: (b) => overflow(b),
-      waitForHostWindow: (hosts, pauseMs, deadline) =>
-        shard(shardNames[0]!)
-          .waitForHostWindow(hosts, pauseMs, deadline)
-          .catch(() => ({ ok: true as const })),
     });
     return { status: res.status, via: res.headers.get('x-crawler-via') ?? target, bodyText: await res.text() };
   };
@@ -3117,6 +3106,7 @@ export function buildCrawlWorkflowFetchExecutor(params: {
 
 export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, CrawlWorkflowParams> {
   override async run(event: WorkflowEvent<CrawlWorkflowParams>, step: WorkflowStep): Promise<{ crawlId: string; status: string }> {
+    configureAdapterDiagnostics(this.env);
     const status = await step.do('check-crawl-record', async () => {
       if (!this.env.META) return 'unconfigured';
       const row = await this.env.META
@@ -3139,7 +3129,6 @@ export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, C
           executeHubFetch: buildCrawlWorkflowFetchExecutor({
             agentHub: (this.env as { AGENT_HUB?: CrawlHubNamespace }).AGENT_HUB,
             hubShards: (this.env as { HUB_SHARDS?: string }).HUB_SHARDS,
-            selfHost: event.payload.selfHost ?? 'localhost',
           }),
         });
         return out.status;

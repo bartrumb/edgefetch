@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import meta0001 from '../migrations/meta/0001_tracking.sql';
-import worker from '../src/index';
+import worker from './helpers/worker-with-node';
 import { buildOpenApiSpec } from '../src/openapi';
 import { MCP_TOOL_SCHEMAS } from '../src/mcp';
 import { NodeFsR2Bucket, NodeSqliteD1Database, LocalAgentHubCoordinator } from './stubs/cf-storage-mocks';

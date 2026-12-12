@@ -1,3 +1,4 @@
+import { withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -16,7 +17,7 @@ import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { recoverSsrHydrationContent } from '../src/extractors/framework-hydration';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { checkUnboundedTwinEndpointGuard } from '../src/extractors/twin-companions';
-import hubWorker from '../src/index';
+import hubWorker from './helpers/worker-with-node';
 import { executeIngestPipeline, sha256HexString, writeJobManifestToR2 } from '../src/ingest';
 import {
   createCrawlJob,
@@ -4042,13 +4043,13 @@ test('M4-15: all status 200 body.text paths neutralize HTML/Markdown XSS while p
   const spaRes = await executeScrapeCall({
     payload: { url: spaUrl, formats: ['markdown', 'text'], spaFallback: 'crawl4ai', discoverLlmsTxt: false },
     env: spaEnv,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 200,
       via: 'agent:test',
       bodyText: JSON.stringify({
         results: [{ id: 'r1', url: spaUrl, finalUrl: spaUrl, status: 500, outcome: 'error', problem: 'timeout' }],
       }),
-    }),
+    })),
   });
   assert.equal(spaRes.body.renderedVia, 'crawl4ai');
   assertSafeText('formatExternalSpaResponse', spaRes);
@@ -6514,11 +6515,11 @@ test('R2-TS-1..R2-TS-8: Prompt injection >4 MiB & SPA fallback, /v1/extract twin
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
     },
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'browser_worker_required', message: 'no browser node' }),
-    }),
+    })),
   });
   assert.equal(spaInjectedRes.status, 403, 'SPA fallback with prompt injection must return 403');
   assert.equal((spaInjectedRes.body as { error?: string }).error, 'SCRAPE_PROMPT_INJECTION_DETECTED');
@@ -7948,7 +7949,7 @@ test('M4-26: R6-TS-1..R6-TS-4 owner private crawl/search isolation, external SPA
     payload: { url: 'https://r6spa.example.com/app', renderMode: 'always', spaFallback: 'crawl4ai', discoverLlmsTxt: false },
     env: { CRAWL4AI_API_URL: 'https://crawl4ai.test', SPA_FALLBACK_FETCH: spaFetchMock },
     selfHost: 'hub.example.com',
-    executeHubFetch: async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) }),
+    executeHubFetch: withNodeRobots(async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) })),
   });
   assert.equal(scrapeSpaFail.status, 200);
   assert.equal((scrapeSpaFail.body as { finalUrl?: string }).finalUrl, 'https://r6spa.example.com/app');
@@ -7969,7 +7970,7 @@ test('M4-26: R6-TS-1..R6-TS-4 owner private crawl/search isolation, external SPA
     payload: { urls: ['https://r6spa.example.com/app'], spaFallback: 'crawl4ai' },
     env: { CRAWL4AI_API_URL: 'https://crawl4ai.test', SPA_FALLBACK_FETCH: spaFetchMock },
     selfHost: 'hub.example.com',
-    executeHubFetch: async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) }),
+    executeHubFetch: withNodeRobots(async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'browser_worker_required' }) })),
   });
   assert.equal(extractSpaFail.status, 200);
   const extFailR0 = (extractSpaFail.body as { results?: Array<{ url?: string; finalUrl?: string; redirected?: boolean }> }).results?.[0];

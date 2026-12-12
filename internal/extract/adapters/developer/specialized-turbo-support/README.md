@@ -5,7 +5,7 @@ Extracts rendered Turbo e-bike support and diagnostic KB articles on support.spe
 
 - **ID:** `specialized-turbo-support`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `support.specialized.com`
 
@@ -17,7 +17,7 @@ Extracts rendered Turbo e-bike support and diagnostic KB articles on support.spe
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `specialized-turbo-support` | `*` | `legacy/specialized_turbo_support_html` ([wave3CycExtractSpecializedTurboSupportHTML](../../../wave3_cycling_components.go#L1252-L1364)) | Migrate me: `needs-primitive:html-table-kv` — Rejects empty eGain launcher shells and extracts multi-table Specialized Turbo support specifications. |
+| `html` | `specialized-turbo-support` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

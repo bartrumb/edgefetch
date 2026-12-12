@@ -11,7 +11,6 @@ Extracts local classifieds listings and search feeds from Craigslist, OfferUp, a
 
 ## Example URLs
 
-- `https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk`
 - `https://sfbay.craigslist.org/search/bik`
 - `https://offerup.com/c/bikes-and-cycling`
 - `https://www.facebook.com/marketplace/sanfrancisco/bicycles`
@@ -28,5 +27,5 @@ Extracts local classifieds listings and search feeds from Craigslist, OfferUp, a
 
 ```bash
 npm --prefix hub run adapter:test -- local-classifieds-marketplaces
-./edgefetch adapter-where https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk
+./edgefetch adapter-where https://sfbay.craigslist.org/search/bik
 ```

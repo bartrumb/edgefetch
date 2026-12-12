@@ -11,7 +11,7 @@ import {
 import { extractUniversalSchemaOrg, inspectRawSchemaOrgJsonLdLinear } from '../src/extractors/schema-org';
 import { hasRawOrEncodedUnicodeTagLinear } from '../src/extractors/utils';
 import { queryHostGapRadar } from '../src/gap-radar';
-import hubWorker from '../src/index';
+import hubWorker from './helpers/worker-with-node';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
 import { executeJobsCall, resetJobsCacheForTests, resolveAtsPreFetchSpec } from '../src/jobs';
 import { authorizeMcpRequest, createMemoryOAuthStore, sha256Base64Url } from '../src/oauth';

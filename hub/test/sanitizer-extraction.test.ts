@@ -3,6 +3,7 @@
  * (Consolidated from Round 6 Stream A and Rounds 7–11 sanitizer/extraction suites)
  */
 
+import { fakeNodeFetch } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -52,7 +53,6 @@ import {
 } from '../src/jobs.ts';
 import { executeMapCall, matchesSafeCrawlPattern } from '../src/map-crawl.ts';
 import {
-  cloudflareOverflowFetch,
   fetchOverflowRobots,
   isRobotsAllowed,
   parseOverflowRobotsTxt,
@@ -1669,7 +1669,7 @@ test('R7-JOBS-X402-ROBOTS: Jobs impostor filter & caps, x402 asset allowlist & o
     '5000 atomic units (WETH)',
   );
 
-  const overCapResp = await cloudflareOverflowFetch(
+  const overCapResp = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 10,
       options: { includeBody: false, respectRobots: false, maxBytes: 4_096 },

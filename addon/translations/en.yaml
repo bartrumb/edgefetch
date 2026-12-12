@@ -32,3 +32,6 @@ configuration:
   allow_no_sandbox_browser:
     name: Enable Headless Chromium under HAOS AppArmor
     description: Enables Headless Chromium (browser-v1 and interact) on Home Assistant OS with Protection Mode ON (where HAOS Supervisor blocks inner user namespaces while confining the container via AppArmor, UID 65532, and SSRFProxy). Leave off to keep Chromium disabled.
+  adapter_diagnostics:
+    name: Log Adapter Diagnostics
+    description: Logs when a site adapter refuses a page, falls back to generic extraction, or returns no records. Entries contain the adapter and the site's host name, not the full address. Restart the add-on to apply. Leave off for normal use.

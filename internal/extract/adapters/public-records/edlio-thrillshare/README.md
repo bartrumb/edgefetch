@@ -5,7 +5,7 @@ Extracts K-12 school district news feeds, events, and announcements from Edlio (
 
 - **ID:** `edlio-thrillshare`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.edlio.com`, `*.apptegy.us`, `*.sites.thrillshare.com`, `www.worldcompassacademy.com`, `www.windsorc1.com`, `www.eupschools.org`
@@ -20,7 +20,7 @@ Extracts K-12 school district news feeds, events, and announcements from Edlio (
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `edlio-thrillshare` | `*` | `legacy/edlio_thrillshare_html` ([wave3EduExtractEdlioThrillshareHTML](../../../wave3_edu.go#L987-L1106)) | Migrate me: `needs-primitive:array-filter` — Linear <script>/<style>/<svg> stripper + balanced multi-class card scanner required to meet <25ms latency budget on 1.5 MiB district HTML. |
+| `html` | `edlio-thrillshare` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

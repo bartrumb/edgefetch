@@ -47,8 +47,8 @@ sequenceDiagram
 
 ### Public-IP Load Splitting, Host-Sticky Affinity & Polite `429` Failover
 - **Public-IP Egress Grouping + 30m Host-Sticky Affinity (Tier 1 Primary):** `AgentHubDO` captures each node's verified public IP (`cf-connecting-ip`) and EdgeFetch/Go version on connect. Unpinned origin hosts are assigned to the Least-Recently-Used `publicIp` group (so two VMs sharing one WAN router receive 1 combined share, not 2) and stay **sticky to that node for 30 minutes** (`HOST_STICKY_TTL_MS`) so single origins never rotate IPs across sequential calls. At most 5 calls to one origin run at once across all nodes (`DEFAULT_MAX_HOST_CONCURRENCY`, FIFO `withHostSlots`), and their dispatch starts stay at least `pauseMs` (1 s default) or `Retry-After` apart via a race-free pacing lock (`withHostLocks`). When the pinned node is busy, an overlapping call overflows to an idle node while the pin stays put. Each tool result reports the wait in `stageTimingsMs.hostQueueMs` / `nodeQueueMs`.
-- **Polite 3-Strikes `429` Adaptive Backoff + Full `Retry-After` Wait:** On HTTP `429` (`outcome !== "challenge"`), each node executes up to **3 adaptive attempts ("3 strikes and you're out")**, honoring `Retry-After` (or `4 s` → `10 s` exponential backoff + jitter when `Retry-After` is absent) whenever within the call's remaining deadline. If all 3 strikes return `429` (or `Retry-After` exceeds the call budget), `AgentHubDO` cools down both `siteId` and `ip:<publicIp>` in SQLite (`site_cooldowns`) and waits out `Retry-After` (`15 s` default) before dispatching failover to a distinct-IP node or Cloudflare overflow.
-- **Cloudflare Overflow ONLY on `429` (Tier 2 Fallback):** Cloudflare egress (`cloudflareOverflowFetch`, enforcing `pauseMs` and `/robots.txt` by default) stays asleep during normal operation and runs **only** after waiting out `Retry-After` / `15 s` when remote nodes hit `429` (or when zero remote nodes are connected). Responses like `200`, `304`, `403`, `404`, `503`, and `cf-mitigated` challenges never wake Cloudflare.
+- **Polite 3-Strikes `429` Adaptive Backoff + Full `Retry-After` Wait:** On HTTP `429` (`outcome !== "challenge"`), each node executes up to **3 adaptive attempts ("3 strikes and you're out")**, honoring `Retry-After` (or `4 s` → `10 s` exponential backoff + jitter when `Retry-After` is absent) whenever within the call's remaining deadline. If all 3 strikes return `429` (or `Retry-After` exceeds the call budget), `AgentHubDO` cools down both `siteId` and `ip:<publicIp>` in SQLite (`site_cooldowns`) and waits out `Retry-After` (`15 s` default) before dispatching failover to a distinct-IP node.
+- **The Hub never fetches pages:** Every page, `robots.txt` and site-map request runs on a connected node. With no node connected, calls fail with `503 no_agents`; when every node is rate-limited they fail with `429` and `Retry-After`. `target: "container"`, which used to fetch from Cloudflare, is accepted as an alias of `auto`. The one exception is a call to an official API with a key stored on the Hub, which the Hub still makes itself so the key never leaves it.
 
 ---
 
@@ -268,6 +268,27 @@ Spans flush via `ctx.waitUntil(...)` on Edge runtimes and a bounded non-blocking
 1. Open **Cloudflare Dashboard -> Workers & Pages -> `edgefetch-hub` -> Observability**.
 2. **Traces tab:** Inspect end-to-end `edgefetch.dispatch` spans tagged with `edgefetch.via` and HTTP status codes.
 3. **Logs tab:** Query structured JSON events (`agent_ready`, `agent_reconnected`, `fetch_forwarded`, `agent_failover`) across every connected edge site in one place.
+
+### C. Adapter Diagnostics
+
+Off by default. Turn it on at startup, with no rebuild, to see when a site adapter does not deliver:
+
+| Where | Switch |
+|---|---|
+| `edgefetch` binary, any mode | `--adapter-diagnostics` or `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` |
+| Home Assistant add-on | **Log Adapter Diagnostics** (`adapter_diagnostics: true`), then restart |
+| Cloudflare Worker hub | Worker variable `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` |
+
+The binary writes `adapter_diagnostic` JSON lines to stderr. The Worker writes them to its logs, and puts `edgefetch.adapter_diagnostics` (`<adapter>:<outcome>`) on the active span. Each entry has the adapter, route, stage, outcome and host name. It never has the path, query or page content.
+
+| Outcome | Meaning |
+|---|---|
+| `twin_rejected` | The adapter's API response was fetched, but the adapter refused it or could not read it. |
+| `guard_rejected` | An adapter's page route matched the address but refused the page, and another adapter took it. |
+| `generic_fallback` | Every matching page route refused the page, so it gets generic extraction. |
+| `empty_records` | The adapter accepted the document but returned none of the records it declares. |
+
+A page fetched through a node is extracted by that node or by the hub, depending on the call, so turn the switch on in both places to see everything.
 
 ---
 

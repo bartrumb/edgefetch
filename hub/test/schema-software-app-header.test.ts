@@ -1,7 +1,8 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cloudflareOverflowFetch, resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { executeScrapeCall } from '../src/scrape';
 
 // v2.8.44 live-bench finding #6: a thin page whose Markdown already came from the schema-software-app adapter got
@@ -29,7 +30,7 @@ test('schema-software-app card is not prefixed with a duplicate universal Schema
     payload: { url: 'https://northstar-mesh.example/', noCache: true, ephemeral: true },
     env: {},
     executeHubFetch: async (_t: string, body: string) => {
-      const r = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', { fetchFn, useSharedRobotsCache: false });
+      const r = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', { fetchFn, useSharedRobotsCache: false });
       return { status: r.status, via: 'hub:overflow', bodyText: await r.text() };
     },
     selfHost: 'hub.test.local',

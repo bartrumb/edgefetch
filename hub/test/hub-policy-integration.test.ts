@@ -4,10 +4,11 @@ import { resetLegacyCallerTokenUsageBufferForTests } from '../src/caller-keys.ts
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValidatedKeyMemoForTests } from '../src/hub-secrets.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import prodWorker from '../src/index.ts';
 import { resetBuiltinManifestRegistryViewForTests } from '../src/manifest-view.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 
@@ -822,4 +823,57 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
     countWasmCallsForTests(false);
     h.coordinator.close();
   }
+});
+
+test('the hub never requests a site itself: without a connected node every fetch route fails and no site is contacted', async () => {
+  const requested: string[] = [];
+  const record = (async (input: RequestInfo | URL) => {
+    requested.push(input instanceof Request ? input.url : String(input));
+    return new Response('<html><body><main><p>from the hub</p></main></body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  }) as typeof fetch;
+  const env = {
+    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    CALLER_TOKEN: OWNER_SECRET,
+    EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
+    CRAWL4AI_API_URL: 'https://renderer.example.net',
+    SAFE_FETCH: record,
+    SAFE_PUBLIC_FETCH: record,
+  };
+  const pending: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => void pending.push(Promise.resolve(p).catch(() => undefined)),
+    passThroughOnException() {},
+  } as unknown as ExecutionContext;
+  const url = 'https://site.example.com/page';
+  const fetchBody = { requests: [{ id: '1', url, kind: 'page' }] };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = record;
+  try {
+    for (const [path, body] of [
+      ['/fetch?target=auto', fetchBody],
+      ['/fetch?target=agent', fetchBody],
+      ['/fetch?target=container', fetchBody],
+      ['/v1/scrape', { url }],
+      ['/v1/scrape', { url, target: 'container', renderMode: 'always' }],
+      ['/v1/extract', { urls: [url], query: 'page' }],
+      ['/v1/map', { url: 'https://site.example.com/' }],
+    ] as const) {
+      const res = await prodWorker.fetch(
+        new Request(`${ORIGIN}${path}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+        env as never,
+        ctx,
+      );
+      const text = await res.text();
+      await Promise.all(pending.splice(0));
+      assert.ok(res.status === 503 || /no_agents|No remote worker nodes/.test(text), `${path}: ${res.status} ${text.slice(0, 200)}`);
+      assert.equal(text.includes('from the hub'), false, path);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(requested, []);
 });

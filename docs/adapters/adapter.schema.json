@@ -3838,6 +3838,9 @@
             "param": {
               "type": "string"
             },
+            "requirePrefix": {
+              "type": "boolean"
+            },
             "scanLast": {
               "type": "boolean"
             },

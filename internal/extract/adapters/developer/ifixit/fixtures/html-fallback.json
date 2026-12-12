@@ -1,0 +1,28 @@
+{
+  "adapterId": "ifixit",
+  "mode": "html",
+  "inputUrl": "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537",
+  "mockPayload": "<!doctype html><html><head><title>Chain Replacement - iFixit</title><meta name=\"description\" content=\"Step-by-step bicycle chain replacement guide.\"></head><body><main><h1>Bicycle Chain Replacement</h1><ul class=\"tools-list\"><li>Chain Tool</li></ul><ol class=\"steps\"><li>Open quick link.</li><li>Thread new chain through derailleur cage.</li></ol></main></body></html>",
+  "expectTitleIncludes": "Bicycle Chain Replacement",
+  "expectMarkdownIncludes": [
+    "Chain Tool",
+    "Open quick link."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found - iFixit</title></head><body><h1>Whoops, we couldn't find that page</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"cf-browser-verification\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

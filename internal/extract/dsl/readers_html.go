@@ -165,6 +165,7 @@ type fastLiteralRegexPlan struct {
 	kind      uint8 // 1 = (alt1|alt2|...), 2 = (?s)^(.*?)suffix
 	altsLower []string
 	hasKOrS   bool
+	set       *literalSet // kind 1: all alternatives, searched in one pass
 }
 
 func unescapePureASCIIRegexLiteral(raw string) (lower string, hasKOrS bool, ok bool) {
@@ -298,11 +299,16 @@ func buildFastLiteralRegexPlan(pattern string) *fastLiteralRegexPlan {
 				alts = append(alts, litLower)
 			}
 			if allOK && len(alts) > 0 {
+				fold := make([]bool, len(alts))
+				for i := range fold {
+					fold[i] = true
+				}
 				return &fastLiteralRegexPlan{
 					eligible:  true,
 					kind:      1,
 					altsLower: alts,
 					hasKOrS:   anyKS,
+					set:       newLiteralSet(alts, fold),
 				}
 			}
 		}
@@ -350,28 +356,14 @@ func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, 
 			if canUseASCII {
 				switch plan.kind {
 				case 1:
-					bestPos := -1
-					bestLen := 0
-					limit := len(corpus)
-					for _, altLower := range plan.altsLower {
-						searchSpace := corpus
-						if bestPos >= 0 {
-							end := bestPos + len(altLower)
-							if end < limit {
-								searchSpace = corpus[:end]
-							}
+					if len(plan.altsLower) == 1 {
+						if pos := indexFoldASCII(corpus, plan.altsLower[0]); pos >= 0 {
+							return corpus[pos : pos+len(plan.altsLower[0])], true
 						}
-						pos := indexFoldASCII(searchSpace, altLower)
-						if pos >= 0 && (bestPos < 0 || pos < bestPos) {
-							bestPos = pos
-							bestLen = len(altLower)
-							if bestPos == 0 {
-								break
-							}
-						}
+						return "", false
 					}
-					if bestPos >= 0 {
-						return corpus[bestPos : bestPos+bestLen], true
+					if pos, alt := plan.set.next(corpus, 0); pos >= 0 {
+						return corpus[pos : pos+len(plan.altsLower[alt])], true
 					}
 					return "", false
 				case 2:
@@ -383,6 +375,13 @@ func evalCachedLinearRegexSubmatch(pattern, corpus string, grpIdx int) (string, 
 				}
 			}
 		}
+	}
+	if plan := getAnchorWindowPlan(pattern); plan != nil {
+		sub, found := plan.window(corpus)
+		if !found {
+			return "", false
+		}
+		corpus = sub
 	}
 	m := re.FindStringSubmatch(corpus)
 	if grpIdx < len(m) && m[grpIdx] != "" {
@@ -484,6 +483,9 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 			rootObj[name] = val
 		}
 	}
+	for _, name := range sortedMapKeys(hs.NuxtData) {
+		rootObj[name] = readNuxtDataObjects(input.Body, hs.NuxtData[name])
+	}
 
 	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
 		doc := hctx.getDoc()
@@ -531,10 +533,22 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 	if len(nodes) == 0 {
 		return []any{}
 	}
+	var parentHeadings map[*domNodeDOM]string
+	if ph := spec.ParentHeading; ph != nil && ph.ParentCSS != "" && ph.HeadingCSS != "" && ph.IntoField != "" {
+		pNodes := scopeNode.selectNodes(ph.ParentCSS, MaxSelectAllItems)
+		if len(pNodes) > 0 {
+			parentHeadings = make(map[*domNodeDOM]string, len(pNodes))
+			for _, pn := range pNodes {
+				if pn != nil && pn.node != nil {
+					parentHeadings[pn.node] = strings.TrimSpace(pn.text(ph.HeadingCSS))
+				}
+			}
+		}
+	}
 	fieldNames := sortedMapKeys(spec.Fields)
 	out := make([]any, 0, len(nodes))
 	for _, nd := range nodes {
-		item := make(map[string]any, len(fieldNames))
+		item := make(map[string]any, len(fieldNames)+1)
 		hasAny := false
 		for _, fn := range fieldNames {
 			fs := spec.Fields[fn]
@@ -559,6 +573,19 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 				hasAny = true
 			}
 			item[fn] = val
+		}
+		if len(parentHeadings) > 0 && nd != nil && nd.node != nil {
+			if _, exists := item[spec.ParentHeading.IntoField]; !exists {
+				for anc := nd.node.parent; anc != nil; anc = anc.parent {
+					if h, ok := parentHeadings[anc]; ok {
+						if h != "" {
+							item[spec.ParentHeading.IntoField] = h
+							hasAny = true
+						}
+						break
+					}
+				}
+			}
 		}
 		// P32 keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
 		// later step can tell "the element exists" from "nothing matched".
@@ -1127,6 +1154,9 @@ func asciiLowerString(s string) string {
 	return s
 }
 
+// indexFoldASCII returns the first ASCII-case-insensitive index of lowerNeedle in s, or -1. It hops between candidate
+// first bytes with strings.IndexByte (vectorised on amd64/arm64); each case variant's next position is only searched
+// again once passed, so the hops stay linear in len(s).
 func indexFoldASCII(s, lowerNeedle string) int {
 	m := len(lowerNeedle)
 	if m == 0 {
@@ -1136,33 +1166,44 @@ func indexFoldASCII(s, lowerNeedle string) int {
 	if m > n {
 		return -1
 	}
-	c0 := lowerNeedle[0]
-	u0 := c0
-	if c0 >= 'a' && c0 <= 'z' {
-		u0 = c0 - 32
-	}
-	limit := n - m
-	for i := 0; i <= limit; i++ {
-		ch := s[i]
-		if ch != c0 && ch != u0 {
-			continue
+	head := s[:n-m+1] // a match can only start here
+	next := func(c byte, from int) int {
+		if k := strings.IndexByte(head[from:], c); k >= 0 {
+			return from + k
 		}
-		match := true
-		for k := 1; k < m; k++ {
+		return len(head)
+	}
+	c0 := lowerNeedle[0]
+	lo, up := next(c0, 0), len(head)
+	isLetter := c0 >= 'a' && c0 <= 'z'
+	if isLetter {
+		up = next(c0-32, 0)
+	}
+	for {
+		i := min(lo, up)
+		if i >= len(head) {
+			return -1
+		}
+		k := 1
+		for k < m {
 			sc := s[i+k]
 			if sc >= 'A' && sc <= 'Z' {
 				sc += 32
 			}
 			if sc != lowerNeedle[k] {
-				match = false
 				break
 			}
+			k++
 		}
-		if match {
+		if k == m {
 			return i
 		}
+		if i == lo {
+			lo = next(c0, i+1)
+		} else {
+			up = next(c0-32, i+1)
+		}
 	}
-	return -1
 }
 
 func getAttrValueLinear(attrStr, attrName string) (string, bool) {
@@ -1575,15 +1616,15 @@ func findAllElementInnersLinear(htmlSrc, tagName string, pred func(string) bool,
 }
 
 func extractMetaContentLinear(rawHTML, key string) string {
-	if indexFoldASCII(rawHTML, "<meta") < 0 {
-		return ""
-	}
-	targetKey := asciiLowerString(key)
 	limit := len(rawHTML)
 	if limit > 120_000 {
 		limit = 120_000
 	}
 	src := rawHTML[:limit]
+	if indexFoldASCII(src, "<meta") < 0 {
+		return ""
+	}
+	targetKey := asciiLowerString(key)
 	pos := 0
 	var noDbl, noSgl bool
 	for pos < len(src) {
@@ -1614,15 +1655,15 @@ func extractMetaContentLinear(rawHTML, key string) string {
 }
 
 func extractAllMetaContentsLinear(rawHTML, key string) []string {
-	if indexFoldASCII(rawHTML, "<meta") < 0 {
-		return nil
-	}
-	targetKey := asciiLowerString(key)
 	limit := len(rawHTML)
 	if limit > 160_000 {
 		limit = 160_000
 	}
 	src := rawHTML[:limit]
+	if indexFoldASCII(src, "<meta") < 0 {
+		return nil
+	}
+	targetKey := asciiLowerString(key)
 	var out []string
 	seen := make(map[string]bool)
 	pos := 0
@@ -2440,6 +2481,10 @@ func hasMatchingAncestorDOM(el *domNodeDOM, steps []selectorStepDOM, prevStepIdx
 }
 
 func matchesChainAtStepDOM(el *domNodeDOM, steps []selectorStepDOM, stepIdx int, scopeRoot *domNodeDOM, memo *chainMemoDOM) bool {
+	if len(steps) == 1 {
+		// The walk visits each element once, so a single-step chain can never hit the memo: skip the map writes.
+		return matchesCompoundDOM(el, steps[0].compound) && (steps[0].combinatorFromPrev != '>' || el.parent == scopeRoot)
+	}
 	stepMap := memo.step[stepIdx]
 	if existing, ok := stepMap[el]; ok {
 		return existing

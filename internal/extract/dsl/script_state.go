@@ -1,7 +1,10 @@
 package dsl
 
 import (
+	"encoding/json"
 	"fmt"
+	stdhtml "html"
+	"strconv"
 	"strings"
 )
 
@@ -30,6 +33,12 @@ const (
 	// DefaultJSObjectDepth / MaxJSObjectDepth bound the decoded nesting.
 	DefaultJSObjectDepth = 32
 	MaxJSObjectDepth     = 64
+
+	// MaxNuxtDataSpecs / DefaultNuxtDataObjects / MaxNuxtDataObjects / MaxNuxtDataDerefDepth bound `source.html.nuxtData`.
+	MaxNuxtDataSpecs       = 4
+	DefaultNuxtDataObjects = 60
+	MaxNuxtDataObjects     = 200
+	MaxNuxtDataDerefDepth  = 4
 )
 
 // readJSONLdNamed evaluates one P25 entry: every visited node whose `@type` contains a wanted type, in visit order.
@@ -304,6 +313,33 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 			return fmt.Sprintf("%s.maxDepth must be 0..%d", at, MaxJSObjectDepth)
 		}
 	}
+	if len(hs.NuxtData) > MaxNuxtDataSpecs {
+		return fmt.Sprintf("%s.nuxtData allows at most %d entries", scope, MaxNuxtDataSpecs)
+	}
+	for _, name := range sortedMapKeys(hs.NuxtData) {
+		nd := hs.NuxtData[name]
+		at := scope + ".nuxtData." + name
+		if msg := validateScriptStateName(name, at); msg != "" {
+			return msg
+		}
+		if _, clash := hs.JSONLd[name]; clash {
+			return fmt.Sprintf("%s: name is also a jsonLd entry", at)
+		}
+		if _, clash := hs.JSObjects[name]; clash {
+			return fmt.Sprintf("%s: name is also a jsObjects entry", at)
+		}
+		if nd.ScriptID != "" {
+			if msg := validateScriptStateToken(nd.ScriptID, at+".scriptId"); msg != "" {
+				return msg
+			}
+		}
+		if nd.MaxBytes < 0 || nd.MaxBytes > MaxJSObjectBytes {
+			return fmt.Sprintf("%s.maxBytes must be 0..%d", at, MaxJSObjectBytes)
+		}
+		if nd.MaxObjects < 0 || nd.MaxObjects > MaxNuxtDataObjects {
+			return fmt.Sprintf("%s.maxObjects must be 0..%d", at, MaxNuxtDataObjects)
+		}
+	}
 	for _, name := range sortedMapKeys(hs.SelectAll) {
 		if _, clash := hs.JSONLd[name]; clash {
 			return fmt.Sprintf("%s.jsonLd.%s: name is also a selectAll entry", scope, name)
@@ -311,8 +347,179 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 		if _, clash := hs.JSObjects[name]; clash {
 			return fmt.Sprintf("%s.jsObjects.%s: name is also a selectAll entry", scope, name)
 		}
+		if _, clash := hs.NuxtData[name]; clash {
+			return fmt.Sprintf("%s.nuxtData.%s: name is also a selectAll entry", scope, name)
+		}
 	}
 	return ""
+}
+
+// readNuxtDataObjects decodes a Nuxt 3 / devalue flat-indexed JSON array inside `<script id="...">` into a slice of
+// dereferenced object maps (`<= MaxNuxtDataObjects`).
+func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
+	out := make([]any, 0)
+	scriptID := strings.TrimSpace(spec.ScriptID)
+	if scriptID == "" {
+		scriptID = "__NUXT_DATA__"
+	}
+	targetID := asciiLowerString(scriptID)
+	maxBytes := spec.MaxBytes
+	if maxBytes <= 0 {
+		maxBytes = DefaultJSObjectBytes
+	}
+	if maxBytes > MaxJSObjectBytes {
+		maxBytes = MaxJSObjectBytes
+	}
+	maxObjs := spec.MaxObjects
+	if maxObjs <= 0 {
+		maxObjs = DefaultNuxtDataObjects
+	}
+	if maxObjs > MaxNuxtDataObjects {
+		maxObjs = MaxNuxtDataObjects
+	}
+	src := body
+	if len(src) > MaxHTMLBytes {
+		src = src[:MaxHTMLBytes]
+	}
+	if indexFoldASCII(src, targetID) < 0 {
+		return out
+	}
+	var rawJSON string
+	pos := 0
+	for pos < len(src) {
+		open, ok := findOpenTagLinear(src, "script", func(attrStr string) bool {
+			attrs := parseHTMLTagAttrs(attrStr)
+			return asciiLowerString(attrs["id"]) == targetID
+		}, pos)
+		if !ok {
+			break
+		}
+		if open.selfClosing {
+			pos = open.openEnd
+			continue
+		}
+		closeStart, closeEnd, okClose := findCloseTagLinear(src, "script", open.openEnd)
+		if !okClose {
+			break
+		}
+		rawJSON = strings.TrimSpace(src[open.openEnd:closeStart])
+		pos = closeEnd
+		if rawJSON != "" {
+			break
+		}
+	}
+	if rawJSON == "" || len(rawJSON) > maxBytes {
+		return out
+	}
+	parsed, okP := decodeBoundedJSONWithArrayCap([]byte(rawJSON), maxBytes, DefaultJSObjectDepth, 0, MaxCollectionItems)
+	if !okP && strings.IndexByte(rawJSON, '&') >= 0 {
+		parsed, okP = decodeBoundedJSONWithArrayCap([]byte(stdhtml.UnescapeString(rawJSON)), maxBytes, DefaultJSObjectDepth, 0, MaxCollectionItems)
+	}
+	if !okP {
+		return out
+	}
+	arr, isArr := parsed.([]any)
+	if !isArr || len(arr) == 0 {
+		return out
+	}
+	idxOf := func(v any) (int, bool) {
+		switch tv := v.(type) {
+		case json.Number:
+			s := tv.String()
+			if strings.ContainsAny(s, ".eE") {
+				return 0, false
+			}
+			n, err := strconv.Atoi(s)
+			if err != nil || n < 0 || n >= len(arr) {
+				return 0, false
+			}
+			return n, true
+		case int:
+			return tv, tv >= 0 && tv < len(arr)
+		case int64:
+			return int(tv), tv >= 0 && int(tv) < len(arr)
+		case float64:
+			n := int(tv)
+			return n, float64(n) == tv && n >= 0 && n < len(arr)
+		default:
+			return 0, false
+		}
+	}
+	isWrapperTag := func(s string) bool {
+		switch s {
+		case "Reactive", "ShallowReactive", "Ref", "ShallowRef", "EmptyRef":
+			return true
+		default:
+			return false
+		}
+	}
+	var resolveAt func(idx int, depth int) any
+	var hydrateValue func(val any, depth int) any
+	resolveAt = func(idx int, depth int) any {
+		if idx < 0 || idx >= len(arr) || depth > MaxNuxtDataDerefDepth {
+			return nil
+		}
+		return hydrateValue(arr[idx], depth)
+	}
+	hydrateValue = func(val any, depth int) any {
+		if val == nil || depth > MaxNuxtDataDerefDepth {
+			return nil
+		}
+		switch tv := val.(type) {
+		case string, bool, json.Number, float64, int, int64:
+			return tv
+		case []any:
+			if len(tv) == 2 {
+				if tag, okTag := tv[0].(string); okTag && isWrapperTag(tag) {
+					if innerIdx, okIdx := idxOf(tv[1]); okIdx {
+						return resolveAt(innerIdx, depth+1)
+					}
+				}
+			}
+			if depth == MaxNuxtDataDerefDepth {
+				return nil
+			}
+			capElems := minInt(len(tv), 32)
+			res := make([]any, 0, capElems)
+			for i := 0; i < capElems; i++ {
+				if elemIdx, okIdx := idxOf(tv[i]); okIdx {
+					res = append(res, resolveAt(elemIdx, depth+1))
+				} else {
+					res = append(res, hydrateValue(tv[i], depth+1))
+				}
+			}
+			return res
+		case map[string]any:
+			if depth == MaxNuxtDataDerefDepth {
+				return nil
+			}
+			res := make(map[string]any, len(tv))
+			for _, k := range sortedMapKeys(tv) {
+				fv := tv[k]
+				if elemIdx, okIdx := idxOf(fv); okIdx {
+					res[k] = resolveAt(elemIdx, depth+1)
+				} else {
+					res[k] = hydrateValue(fv, depth+1)
+				}
+			}
+			return res
+		default:
+			return nil
+		}
+	}
+	for _, entry := range arr {
+		if len(out) >= maxObjs {
+			break
+		}
+		m, isMap := entry.(map[string]any)
+		if !isMap || len(m) == 0 {
+			continue
+		}
+		if hydrated, okM := hydrateValue(m, 0).(map[string]any); okM && len(hydrated) > 0 {
+			out = append(out, hydrated)
+		}
+	}
+	return out
 }
 
 func validateScriptStateName(name, at string) string {

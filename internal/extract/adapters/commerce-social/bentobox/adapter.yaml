@@ -3,6 +3,7 @@
 id: bentobox
 name: "BentoBox Restaurant Menus & Venues"
 category: commerce-social
+dsl: 2
 description: "Extracts restaurant menus, sections, items, prices, and FoodEstablishment metadata from BentoBox (getbento.com) sites and custom restaurant domains."
 domains:
   - getbento.com
@@ -21,5 +22,346 @@ htmlRoutes:
   - id: bentobox
     match:
       exactSegments: false
-    uses: legacy/bentobox_html
-    justification: "Iterates nested .menu-item rows inside each .menu-section container to preserve multi-item restaurant menu categories plus FoodEstablishment JSON-LD fallback."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - challenges.cloudflare.com/turnstile
+          - <title>just a moment
+          - page not found | appfolio
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - listing not found
+          - property not found
+          - menu not found
+          - press release not found
+          - resident portal login
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okBento
+          - _hasRec
+      source:
+        kind: html
+        html:
+          jsonLd:
+            ldVenue:
+              types:
+                - FoodEstablishment
+                - Restaurant
+                - Organization
+              maxNodes: 32
+          selectAll:
+            menuItems:
+              css: .menu-item
+              maxItems: 60
+              parentHeading:
+                parentCss: .menu-section
+                headingCss: .menu-section__header, h2, h3
+                intoField: secName
+              fields:
+                rawText:
+                  cssText:
+                    - :scope
+                name:
+                  cssText:
+                    - .menu-item__heading--name
+                    - .menu-item__heading
+                    - h3
+                    - h4
+                desc:
+                  cssText:
+                    - .menu-item__details--description
+                    - .menu-description
+                price:
+                  cssText:
+                    - .menu-item__details--price
+      collections:
+        validMenuItems:
+          arrayPath: menuItems
+          filter:
+            all:
+              - field: name
+                op: matches
+                value: \S
+          limit: 30
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
+        _mB1:
+          regexExtract:
+            source: raw
+            pattern: (?i)(getbento\.com|bentobox|bento-analytics|bento-menu)
+            group: 1
+        _mBSec:
+          regexExtract:
+            source: raw
+            pattern: (?i)(menu-section__header)
+            group: 1
+        _mBItm:
+          regexExtract:
+            source: raw
+            pattern: (?i)(menu-item__heading)
+            group: 1
+        _mB2:
+          whenVars:
+            - _mBSec
+            - _mBItm
+          literal: "1"
+        _okBento:
+          coalesceVars:
+            - _mB1
+            - _mB2
+        _ogTitle:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 260
+        _h1Title:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 260
+        _tagTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 260
+        pageTitle:
+          coalesceVars:
+            - _ogTitle
+            - _h1Title
+            - _tagTitle
+          default: BentoBox Restaurant Menu
+        siteName:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 180
+        pageDesc:
+          metaKeys:
+            - og:description
+            - description
+          steps:
+            - op: plainField
+              maxChars: 500
+        _itemCnt:
+          lenOf: validMenuItems
+        _hasItems:
+          template: "{_itemCnt}"
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+        venueName:
+          paths:
+            - ldVenue[0].name
+          steps:
+            - op: plainField
+              maxChars: 180
+            - op: when
+              when:
+                not: true
+                var: _hasItems
+                op: truthy
+        _isGetBento:
+          regexExtract:
+            source: raw
+            pattern: (?i)(getbento\.com)
+            group: 1
+        mainFallback:
+          whenVars:
+            - _isGetBento
+          cssText:
+            - main
+            - h1
+            - h2
+          minLen: 40
+          steps:
+            - op: when
+              when:
+                var: _hasItems
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: venueName
+                op: truthy
+                not: true
+            - op: plainField
+              maxChars: 800
+        _hasRec:
+          coalesceVars:
+            - _hasItems
+            - venueName
+            - mainFallback
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+        mainFallbackName:
+          whenVars:
+            - mainFallback
+          coalesceVars:
+            - pageTitle
+        mainFallbackSrc:
+          whenVars:
+            - mainFallback
+          literal: bentobox
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - label: Restaurant / Site
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Venue
+            template: "{venueName}"
+            whenVar: venueName
+        sections:
+          - textVar: pageDesc
+          - heading: Menu & Details
+            whenVar: _hasItems
+            arrayPath: validMenuItems
+            limit: 30
+            listStyle: bullet
+            groupBy:
+              field: secName
+              headingTemplate: "{group}"
+              compactHeading: true
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              ds:
+                paths:
+                  - desc
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              p1:
+                paths:
+                  - price
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              r1:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 1
+              r2:
+                paths:
+                  - rawText
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?
+                    group: 2
+              rSingle:
+                whenVars:
+                  - r1
+                template: ${r1}
+              p2:
+                whenVars:
+                  - r1
+                  - r2
+                template: ${r1} - ${r2}
+                fallbackVar: rSingle
+              pr:
+                coalesceVars:
+                  - p1
+                  - p2
+              sec:
+                paths:
+                  - secName
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              prPart:
+                whenVars:
+                  - pr
+                template: " ({pr})"
+              dsPart:
+                whenVars:
+                  - ds
+                template: " — {ds}"
+            requireItemVar: nm
+            itemTemplate: "**{nm}**{prPart}{dsPart}"
+            recordFields:
+              name: "{nm}"
+              source: bentobox
+              section: "{sec}"
+              price: "{pr}"
+              description: "{ds}"
+          - heading: Menu & Details
+            whenVar: mainFallback
+            textVar: mainFallback
+          - unlessVar: _hasItems
+            arrayPath: ldVenue
+            limit: 30
+            requireItemVar: vName
+            collectLinkVars:
+              - u
+            itemVars:
+              empty:
+                template: ""
+              vName:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              vType:
+                paths:
+                  - "@type[0]"
+                  - "@type"
+                steps:
+                  - op: trim
+                  - op: regex
+                    mode: replace
+                    pattern: ^.*/([^/]+)$
+                    to: $1
+                  - op: case
+                    case: lower
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              name: "{vName}"
+              type: "{vType}"
+              url: "{u}"
+              source: bentobox
+        recordFields:
+          name: "{mainFallbackName}"
+          source: "{mainFallbackSrc}"

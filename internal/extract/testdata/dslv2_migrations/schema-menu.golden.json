@@ -1,0 +1,41 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Chili's Menu",
+      "markdown": "# Chili's Menu\n\n- **Restaurant**: Chili's Grill \u0026 Bar\n\n## Menu\n\n- **Skillet Queso** (USD 11.29) — Warm beef queso with tortilla chips",
+      "records": [
+        {
+          "description": "Warm beef queso with tortilla chips",
+          "kind": "MenuItem",
+          "name": "Skillet Queso",
+          "price": "11.29",
+          "priceCurrency": "USD",
+          "section": "Appetizers"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

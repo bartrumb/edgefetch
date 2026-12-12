@@ -3,6 +3,7 @@
 id: edx-coursera
 name: edX & Coursera Course Catalog
 category: public-records
+dsl: 2
 description: Extracts edX course catalog API JSON and Coursera / edX public course landing pages via Course JSON-LD and DOM metadata.
 domains:
   - courses.edx.org
@@ -393,5 +394,932 @@ htmlRoutes:
         - www.coursera.org
         - coursera.org
       exactSegments: false
-    uses: legacy/edx_coursera_html
-    justification: Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsonLd:
+            progs:
+              types:
+                - EducationalOccupationalProgram
+              expandItemLists: true
+              maxNodes: 60
+            courses:
+              types:
+                - Course
+              expandItemLists: true
+              maxNodes: 60
+            instNodes:
+              types:
+                - CourseInstance
+              expandItemLists: true
+              maxNodes: 60
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - _moocPrefilter
+        fallbackUnlessVars:
+          - courseTitle
+      collections:
+        coursesOnly:
+          arrayPath: courses
+          filter:
+            all:
+              - not: true
+                field: "@type"
+                op: matches
+                value: (?i)CourseInstance
+        primaryProgs:
+          arrayPath: progs
+          limit: 1
+        primaryCourses:
+          arrayPath: coursesOnly
+          limit: 1
+        primaryInsts:
+          arrayPath: instNodes
+          limit: 1
+        primaryList:
+          concat:
+            - primaryProgs
+            - primaryCourses
+            - primaryInsts
+          limit: 1
+        nestedInsts:
+          arrayPath: primaryList[0].hasCourseInstance
+          asArray: true
+        _src_instNodes:
+          arrayPath: instNodes
+        allInstances:
+          concat:
+            - _src_instNodes
+            - nestedInsts
+          filter:
+            any:
+              - field: courseMode
+                op: truthy
+              - field: startDate
+                op: truthy
+              - field: endDate
+                op: truthy
+              - field: instructor
+                op: truthy
+              - field: instructor.name
+                op: truthy
+              - field: instructor[0].name
+                op: truthy
+          dedupeBy:
+            keyPaths:
+              - courseMode
+              - startDate
+              - endDate
+              - instructor.name
+          limit: 30
+        allProgCourses:
+          arrayPath: primaryList[0].hasCourse
+          asArray: true
+          filter:
+            all:
+              - field: name
+                op: truthy
+          limit: 30
+      vars:
+        _uCoursera:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: coursera\.org
+        _hCoursera:
+          regexExtract:
+            source: raw
+            pattern: (?i)(coursera)
+            group: 1
+        isCoursera:
+          coalesceVars:
+            - _uCoursera
+            - _hCoursera
+        _uEdx:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: edx\.org
+        _hEdx:
+          regexExtract:
+            source: raw
+            pattern: (?i)(edx)
+            group: 1
+        isEdx:
+          coalesceVars:
+            - _uEdx
+            - _hEdx
+        _moocPrefilter:
+          coalesceVars:
+            - isCoursera
+            - isEdx
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+        hasProg:
+          lenOf: primaryProgs
+        hasCourse:
+          lenOf: primaryCourses
+        hasInst:
+          lenOf: primaryInsts
+        _sk1:
+          literal: course
+          steps:
+            - op: when
+              when:
+                var: hasInst
+                op: notEquals
+                value: "0"
+                not: true
+              else: courseinstance
+        _sk2:
+          coalesceVars:
+            - _sk1
+          steps:
+            - op: when
+              when:
+                var: hasCourse
+                op: notEquals
+                value: "0"
+                not: true
+              else: course
+        schemaKind:
+          coalesceVars:
+            - _sk2
+          steps:
+            - op: when
+              when:
+                var: hasProg
+                op: notEquals
+                value: "0"
+                not: true
+              else: educationaloccupationalprogram
+        rawPrimaryName:
+          paths:
+            - primaryList[0].name
+          steps:
+            - op: plainField
+              maxChars: 220
+        primaryMode:
+          paths:
+            - primaryList[0].courseMode
+          steps:
+            - op: plainField
+              maxChars: 80
+        instModeTitle:
+          coalesceVars:
+            - primaryMode
+          steps:
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Course Instance ({primaryMode})
+        instFallbackTitle:
+          coalesceVars:
+            - pageTitle
+            - instModeTitle
+        courseTitle:
+          coalesceVars:
+            - rawPrimaryName
+          steps:
+            - op: when
+              when:
+                all:
+                  - not: true
+                    var: rawPrimaryName
+                    op: truthy
+                  - var: schemaKind
+                    op: equals
+                    value: courseinstance
+                  - var: primaryMode
+                    op: truthy
+                not: true
+              else: "{instFallbackTitle}"
+        desc:
+          paths:
+            - primaryList[0].description
+          steps:
+            - op: plainField
+              maxChars: 1200
+        provider:
+          paths:
+            - primaryList[0].provider.name
+            - primaryList[0].provider[0].name
+            - primaryList[0].provider
+            - primaryList[0].publisher.name
+            - primaryList[0].publisher
+            - primaryList[0].creator.name
+            - primaryList[0].creator
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 160
+        courseCode:
+          paths:
+            - primaryList[0].courseCode
+          steps:
+            - op: plainField
+              maxChars: 60
+        eduLevel:
+          paths:
+            - primaryList[0].educationalLevel
+          steps:
+            - op: plainField
+              maxChars: 120
+        credential:
+          paths:
+            - primaryList[0].educationalCredentialAwarded
+            - primaryList[0].occupationalCredentialAwarded
+          steps:
+            - op: plainField
+              maxChars: 160
+        programType:
+          paths:
+            - primaryList[0].programType
+          steps:
+            - op: plainField
+              maxChars: 80
+        occCategory:
+          paths:
+            - primaryList[0].occupationalCategory
+          steps:
+            - op: plainField
+              maxChars: 120
+        credits:
+          paths:
+            - primaryList[0].numberOfCredits
+            - primaryList[0].numberOfCredits.value
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: plainField
+              maxChars: 40
+        workload:
+          paths:
+            - primaryList[0].courseWorkload
+            - primaryList[0].timeRequired
+            - primaryList[0].timeToComplete
+          steps:
+            - op: plainField
+              maxChars: 80
+        inLang:
+          paths:
+            - primaryList[0].inLanguage
+            - primaryList[0].inLanguage.name
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 40
+        finAid:
+          paths:
+            - primaryList[0].financialAidEligible
+          pathTypes:
+            - string
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 40
+        rawPrice:
+          paths:
+            - primaryList[0].offers.price
+            - primaryList[0].offers[0].price
+          pathTypes:
+            - string
+            - number
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: $
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: regex
+              mode: capture
+              pattern: ^([0-9]+(?:\.[0-9]+)?)$
+              group: 1
+        normPrice:
+          coalesceVars:
+            - rawPrice
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: ^0+(?:\.0+)?$
+                not: true
+              else: "0"
+            - op: regex
+              mode: replace
+              pattern: \.0+$
+              to: ""
+            - op: regex
+              mode: replace
+              pattern: (\.[0-9]*?[1-9])0+$
+              to: $1
+        currency:
+          paths:
+            - primaryList[0].offers.priceCurrency
+            - primaryList[0].offers[0].priceCurrency
+          pathTypes:
+            - string
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: capture
+              pattern: ^([A-Z]{3})$
+              group: 1
+        priceDisplay:
+          coalesceVars:
+            - normPrice
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: normPrice
+                    op: truthy
+                  - var: currency
+                    op: truthy
+                not: true
+              else: "{normPrice} {currency}"
+        standaloneMode:
+          coalesceVars:
+            - primaryMode
+          steps:
+            - op: when
+              when:
+                var: schemaKind
+                op: notEquals
+                value: courseinstance
+                not: true
+              else: ""
+        standaloneStart:
+          paths:
+            - primaryList[0].startDate
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(\d{4}-\d{2}-\d{2})
+              group: 1
+            - op: when
+              when:
+                var: schemaKind
+                op: notEquals
+                value: courseinstance
+                not: true
+              else: ""
+        primaryUrl:
+          paths:
+            - primaryList[0].url
+          pathTypes:
+            - string
+          steps:
+            - op: resolveUrl
+            - op: regex
+              mode: capture
+              pattern: ^(https://\S+)$
+              group: 1
+      emit:
+        titleTemplate: "{courseTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: Schema Type
+            template: "{schemaKind}"
+            whenVar: schemaKind
+          - label: Provider
+            template: "{provider}"
+            whenVar: provider
+          - label: Course Code
+            template: "`{courseCode}`"
+            whenVar: courseCode
+          - label: Level
+            template: "{eduLevel}"
+            whenVar: eduLevel
+          - label: Credential
+            template: "{credential}"
+            whenVar: credential
+          - label: Program Type
+            template: "{programType}"
+            whenVar: programType
+          - label: Occupational Category
+            template: "{occCategory}"
+            whenVar: occCategory
+          - label: Credits
+            template: "{credits}"
+            whenVar: credits
+          - label: Workload / Duration
+            template: "{workload}"
+            whenVar: workload
+          - label: Language
+            template: "{inLang}"
+            whenVar: inLang
+          - label: Financial Aid Eligible
+            template: "{finAid}"
+            whenVar: finAid
+          - label: Price
+            template: "{priceDisplay}"
+            whenVar: priceDisplay
+          - label: Course Mode
+            template: "{standaloneMode}"
+            whenVar: standaloneMode
+          - label: Start Date
+            template: "{standaloneStart}"
+            whenVar: standaloneStart
+        bodyVar: desc
+        linksVars:
+          - primaryUrl
+        sections:
+          - heading: Course Instances
+            arrayPath: allInstances
+            tableSeparator: compact
+            itemVars:
+              mode:
+                paths:
+                  - courseMode
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              start:
+                paths:
+                  - startDate
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+              end:
+                paths:
+                  - endDate
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+              inst:
+                paths:
+                  - instructor.name
+                  - instructor[0].name
+                  - instructor
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              modeCell:
+                coalesceVars:
+                  - mode
+                steps:
+                  - op: coalesce
+                    values:
+                      - "{mode}"
+                      - "-"
+              startCell:
+                coalesceVars:
+                  - start
+                steps:
+                  - op: coalesce
+                    values:
+                      - "{start}"
+                      - "-"
+              endCell:
+                coalesceVars:
+                  - end
+                steps:
+                  - op: coalesce
+                    values:
+                      - "{end}"
+                      - "-"
+              instCell:
+                coalesceVars:
+                  - inst
+                steps:
+                  - op: coalesce
+                    values:
+                      - "{inst}"
+                      - "-"
+              anyVal:
+                coalesceVars:
+                  - mode
+                  - start
+                  - end
+                  - inst
+            requireItemVar: anyVal
+            columns:
+              - header: Mode
+                template: "{modeCell}"
+              - header: Start
+                template: "{startCell}"
+              - header: End
+                template: "{endCell}"
+              - header: Instructor
+                template: "{instCell}"
+            recordFields:
+              kind: CourseInstance
+              courseMode: "{mode}"
+              startDate: "{start}"
+              endDate: "{end}"
+              instructor: "{inst}"
+          - heading: Program Courses
+            arrayPath: allProgCourses
+            tableSeparator: compact
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              cd:
+                paths:
+                  - courseCode
+                steps:
+                  - op: plainField
+                    maxChars: 40
+              cdCell:
+                coalesceVars:
+                  - cd
+                steps:
+                  - op: coalesce
+                    values:
+                      - "{cd}"
+                      - "-"
+            requireItemVar: nm
+            columns:
+              - header: Code
+                template: "`{cdCell}`"
+              - header: Course
+                template: "{nm}"
+            recordFields:
+              kind: Course
+              name: "{nm}"
+              courseCode: "{cd}"
+      fallback:
+        source:
+          kind: html
+          html:
+            selectAll:
+              paras:
+                css: main p, main article, p, article
+                maxItems: 30
+                fields:
+                  txt:
+                    cssText:
+                      - :scope
+        guard:
+          rejectNegativeShell: true
+          rejectWafProbe: true
+          rejectAnyProbe:
+            - window.kpsdk
+            - kp_uidz
+            - _incapsula_resource
+            - incapsula incident
+            - free-for-teacher platform
+            - <ui-view></ui-view>
+          extraNotFoundSubstrings:
+            - forbidden
+            - course not found
+            - catalog not found
+          genericTitles:
+            - search
+            - menu
+            - navigation
+          requireVars:
+            - _moocPrefilter
+            - pageTitle
+        collections:
+          cleanParas:
+            arrayPath: paras
+            filter:
+              all:
+                - field: txt
+                  op: lenGte
+                  num: 24
+            dedupeBy:
+              keyPaths:
+                - txt
+            limit: 15
+        vars:
+          _uCoursera:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                pattern: coursera\.org
+          _hCoursera:
+            regexExtract:
+              source: raw
+              pattern: (?i)(coursera)
+              group: 1
+          isCoursera:
+            coalesceVars:
+              - _uCoursera
+              - _hCoursera
+          _uEdx:
+            template: "{requestUrl}"
+            lower: true
+            steps:
+              - op: regex
+                pattern: edx\.org
+          _hEdx:
+            regexExtract:
+              source: raw
+              pattern: (?i)(edx)
+              group: 1
+          isEdx:
+            coalesceVars:
+              - _uEdx
+              - _hEdx
+          _moocPrefilter:
+            coalesceVars:
+              - isCoursera
+              - isEdx
+          siteNameMeta:
+            metaKeys:
+              - og:site_name
+            steps:
+              - op: plainField
+                maxChars: 160
+          h1Clean:
+            cssText:
+              - h1
+            steps:
+              - op: plainField
+                maxChars: 220
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - courses
+                  - catalog
+                  - menu
+                  - navigation
+          ogTitleClean:
+            metaKeys:
+              - og:title
+            steps:
+              - op: plainField
+                maxChars: 220
+          rawPageTitle:
+            cssText:
+              - title
+            steps:
+              - op: plainField
+                maxChars: 220
+          rawPageTitleNonGen:
+            coalesceVars:
+              - rawPageTitle
+            steps:
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - courses
+                  - catalog
+                  - menu
+                  - navigation
+          cleanedPageTitle:
+            coalesceVars:
+              - rawPageTitle
+            steps:
+              - op: cleanCompositeTitle
+                maxChars: 220
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - courses
+                  - catalog
+                  - menu
+                  - navigation
+          bestTitleCore:
+            coalesceVars:
+              - h1Clean
+              - ogTitleClean
+              - cleanedPageTitle
+              - rawPageTitle
+          bestTitleIsNonGen:
+            coalesceVars:
+              - bestTitleCore
+            steps:
+              - op: rejectNegativeTitle
+                values:
+                  - search
+                  - calendar
+                  - news
+                  - courses
+                  - catalog
+                  - menu
+                  - navigation
+          bestTitleWithSite:
+            coalesceVars:
+              - bestTitleCore
+            steps:
+              - op: when
+                when:
+                  all:
+                    - var: bestTitleCore
+                      op: truthy
+                    - not: true
+                      var: bestTitleIsNonGen
+                      op: truthy
+                    - var: siteName
+                      op: truthy
+                  not: true
+                else: "{siteName} — {bestTitleCore}"
+          pageTitle:
+            coalesceVars:
+              - bestTitleWithSite
+            steps:
+              - op: when
+                when:
+                  all:
+                    - var: rawPageTitleNonGen
+                      op: truthy
+                    - var: bestTitleWithSite
+                      op: truthy
+                    - var: rawPageTitleNonGen
+                      op: contains
+                      valueVar: bestTitleWithSite
+                    - var: rawPageTitleNonGen
+                      op: notEquals
+                      valueVar: bestTitleWithSite
+                  not: true
+                else: "{rawPageTitleNonGen}"
+          siteName:
+            coalesceVars:
+              - siteNameMeta
+          desc:
+            metaKeys:
+              - description
+            steps:
+              - op: plainField
+                maxChars: 600
+          defaultPlat:
+            literal: edX
+            steps:
+              - op: when
+                when:
+                  all:
+                    - var: isCoursera
+                      op: truthy
+                    - not: true
+                      var: isEdx
+                      op: truthy
+                  not: true
+                else: Coursera
+          platformLabel:
+            coalesceVars:
+              - siteName
+              - defaultPlat
+          srcUrl:
+            template: "{requestUrl}"
+          paraBody:
+            paths:
+              - cleanParas
+            each:
+              paths:
+                - txt
+              steps:
+                - op: plainField
+                  maxChars: 800
+            join: |+
+              
+
+        emit:
+          titleTemplate: "{pageTitle}"
+          descriptionVar: desc
+          bullets:
+            - label: Platform
+              template: "{platformLabel}"
+            - label: Source
+              template: "{srcUrl}"
+              whenVar: srcUrl
+          bodyVar: desc
+          sections:
+            - heading: Overview
+              textVar: paraBody

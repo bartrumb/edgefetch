@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Online Menu",
+      "markdown": "# Online Menu\n\n- **Restaurant**: Rincon MX Restaurant\n\n- **Square Merchant ID**: `MLR998877`\n- **Vertical**: `quick-serve-restaurant`\n- **Currency**: `USD`\n- **Order Mode**: pickup\n\n## Menu Categories\n\n- [Online Menu](https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR)\n- [Tacos \u0026 Bowls](https://rinconmx-restaurant.square.site/shop/tacos-bowls/2)",
+      "links": [
+        "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR",
+        "https://rinconmx-restaurant.square.site/shop/tacos-bowls/2"
+      ],
+      "records": [
+        {
+          "kind": "menu-category",
+          "name": "Online Menu",
+          "platform": "square-online-restaurant",
+          "url": "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Tacos \u0026 Bowls",
+          "platform": "square-online-restaurant",
+          "url": "https://rinconmx-restaurant.square.site/shop/tacos-bowls/2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

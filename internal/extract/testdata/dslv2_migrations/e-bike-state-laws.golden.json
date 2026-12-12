@@ -1,0 +1,50 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "169.222 OPERATION OF BICYCLES AND ELECTRIC-ASSISTED BICYCLES",
+      "description": "Minnesota Statutes section 169.222 governing electric-assisted bicycles (Class 1, Class 2, Class 3).",
+      "markdown": "# 169.222 OPERATION OF BICYCLES AND ELECTRIC-ASSISTED BICYCLES\n\n- **Jurisdiction**: Minnesota\n- **Statute Citations**: `Minn. Stat. § 169.222`\n- **E-Bike Classes Referenced**: Class 1, Class 2, Class 3\n- **Federal \u0026 Statutory Cross-References**: [Cornell LII 16 CFR Part 1512](https://www.law.cornell.edu/cfr/text/16/part-1512) · [LegiScan State Legislation](https://legiscan.com/MN/legislation)\n\n## Statutory \u0026 Legislative Text\n\nUnder Minn. Stat. § 169.222, a Class 1 electric-assisted bicycle provides assistance only when the rider is pedaling up to 20 mph; a Class 2 provides throttle-actuated assistance up to 20 mph; a Class 3 provides assistance up to 28 mph with a 750W maximum motor.",
+      "links": [
+        "https://www.law.cornell.edu/cfr/text/16/part-1512",
+        "https://legiscan.com/MN/legislation"
+      ],
+      "records": [
+        {
+          "citations": [
+            "Minn. Stat. § 169.222"
+          ],
+          "ebikeClasses": [
+            "Class 1",
+            "Class 2",
+            "Class 3"
+          ],
+          "jurisdiction": "Minnesota",
+          "title": "169.222 OPERATION OF BICYCLES AND ELECTRIC-ASSISTED BICYCLES"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

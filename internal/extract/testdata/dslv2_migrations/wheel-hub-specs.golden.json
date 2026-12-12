@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DT Swiss 350 Rear Hub",
+      "description": "DT Swiss 350 MTB hub with 36T Ratchet SL engagement, 148mm Boost O.L.D., and Center Lock rotor mount.",
+      "markdown": "# DT Swiss 350 Rear Hub\n\n- **Axle Spacing (O.L.D.)**: 148 mm\n- **Spoke Drilling**: 28, 32H\n- **Engagement**: 36T Ratchet\n- **Freehub Bodies**: XD, Micro Spline\n- **Rotor Mount**: Center Lock\n\nDT Swiss 350 MTB hub with 36T Ratchet SL engagement, 148mm Boost O.L.D., and Center Lock rotor mount.\n\n## Technical Tables\n\n| Attribute | Spec |\n| --- | --- |\n| Axle System | 12 mm Thru Axle 148 mm Boost |\n| Freehub | SRAM XD / Shimano Micro Spline |\n| Brake Interface | Center Lock |\n| Holes | 28H / 32H |\n\n## Service Manuals \u0026 Exploded Views\n\n- [DT Swiss 350 Technical Manual PDF](https://www.dtswiss.com/pmt/00/00/00/00/00/00/00/10/00/00/00/85/8/MAN_WXD10000000858S_WEB_EN_001.pdf)",
+      "links": [
+        "https://www.dtswiss.com/en/components/hubs-and-rws/hubs-mtb/350",
+        "https://www.dtswiss.com/pmt/00/00/00/00/00/00/00/10/00/00/00/85/8/MAN_WXD10000000858S_WEB_EN_001.pdf"
+      ],
+      "records": [
+        {
+          "axleSpacingMm": [
+            "148"
+          ],
+          "engagement": [
+            "36T Ratchet"
+          ],
+          "freehubs": [
+            "XD",
+            "Micro Spline"
+          ],
+          "source": "wheel-hub-specs",
+          "title": "DT Swiss 350 Rear Hub",
+          "url": "https://www.dtswiss.com/en/components/hubs-and-rws/hubs-mtb/350"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-shell",
+    "ok": false
+  }
+]

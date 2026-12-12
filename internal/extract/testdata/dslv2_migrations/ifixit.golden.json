@@ -47,6 +47,41 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bicycle Chain Replacement",
+      "description": "Step-by-step bicycle chain replacement guide.",
+      "markdown": "# Bicycle Chain Replacement\n\nStep-by-step bicycle chain replacement guide.\n\n## Tools\n\n- Chain Tool\n\n## Steps\n\n1. Open quick link.\n2. Thread new chain through derailleur cage.",
+      "links": [
+        "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
+      ],
+      "records": [
+        {
+          "source": "ifixit",
+          "title": "Bicycle Chain Replacement",
+          "url": "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "wiki-category.json",
     "case": "positive",
     "ok": true,

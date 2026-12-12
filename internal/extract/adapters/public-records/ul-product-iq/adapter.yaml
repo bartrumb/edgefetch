@@ -3,6 +3,7 @@
 id: ul-product-iq
 name: "UL Product iQ & UL iQ Certifications"
 category: public-records
+dsl: 2
 description: "Extracts UL 2849 / UL 2271 e-bike and battery certification listings from iq.ul.com and UL Product iQ (disjoint from ul.com owned by cpsc-ebike-battery) while rejecting blocked/WAF shells."
 domains:
   - iq.ul.com
@@ -17,5 +18,557 @@ htmlRoutes:
   - id: ul-product-iq
     match:
       exactSegments: false
-    uses: legacy/ul_product_iq_html
-    justification: Extracts multi-match UL standard/file/CCN arrays, submit-button database names, and dynamic multi-table certification listings.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - cf-mitigated
+          - sorry, you have been blocked
+          - you have been blocked
+          - <title>just a moment...</title>
+          - "warning: blocked - ul prospector"
+          - cname cross-user banned
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - down for maintenance
+          - site is currently under maintenance
+          - no http resource was found
+          - 404 error page
+        extraNotFoundSubstrings:
+          - "403"
+          - "429"
+          - forbidden
+          - uh oh!
+        genericTitles:
+          - search
+          - 99spokes
+          - 99 spokes
+          - geometrygeeks
+          - geometry geeks
+          - ulproductiq
+          - ul productiq
+          - ulproduct iq
+          - ul product iq
+          - saferproducts
+        requireVars:
+          - zzzz_guardRejectOk
+          - _okPref
+          - docTitle
+          - _hasContent
+      source:
+        kind: html
+        html:
+          tables:
+            tbl:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 8
+          selectAll:
+            btns:
+              css: input[type="submit"], button
+              maxItems: 20
+              fields:
+                val:
+                  cssAttr:
+                    selector: :scope
+                    attr: value
+                txt:
+                  cssText:
+                    - :scope
+            pLinks:
+              css: main a[href], article a[href], body a[href]
+              maxItems: 100
+              fields:
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      collections:
+        _selfRow:
+          arrayPath: .
+          asArray: true
+        cleanTbl:
+          arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        dbBtns:
+          arrayPath: btns
+          filter:
+            all:
+              - fields:
+                  - val
+                  - txt
+                op: matches
+                value: \S
+              - fields:
+                  - val
+                  - txt
+                op: equals
+                value: search
+                ignoreCase: true
+                not: true
+              - fields:
+                  - val
+                  - txt
+                op: equals
+                value: submit
+                ignoreCase: true
+                not: true
+      vars:
+        _uBad:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
+        _og404:
+          metaKeys:
+            - og:url
+          lower: true
+          steps:
+            - op: regex
+              pattern: /404(?:$|\?)
+        _h1T:
+          cssText:
+            - main h1
+            - article h1
+            - h1
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        _ogT:
+          metaKeys:
+            - og:title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _tagT:
+          cssText:
+            - title
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: cleanCompositeTitle
+              maxChars: 240
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+        _h2T:
+          cssText:
+            - main h2
+            - article h2
+            - h2
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        docTitle:
+          coalesceVars:
+            - _h1T
+            - _ogT
+            - _tagT
+            - _h2T
+        _uPref:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:iq\.ul\.com|productiq\.ulprospector\.com|iq\.ulprospector\.com)
+        _bPref:
+          regexExtract:
+            source: raw
+            pattern: (?i)(ul iq|product iq|ul 2849|ul 2271)
+            group: 1
+        _okPref:
+          coalesceVars:
+            - _uPref
+            - _bPref
+        desc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 500
+        bodyText:
+          cssText:
+            - body
+          sliceMax: 32000
+        _scanText:
+          template: |-
+            {docTitle}
+            {desc}
+            {bodyText}
+        stdLines:
+          template: "{_scanText}"
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b((?:ANSI/CAN/)?UL\s*(?:2849|2271|2272|2580|1642|2054|94))\b
+              group: 1
+              maxMatches: 12
+            - op: join
+              sep: |+
+                
+            - op: case
+              case: upper
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: |+
+                
+        stdDedupe:
+          regexSplit:
+            template: "{stdLines}"
+            pattern: \n
+            limit: 12
+          dedupe: {}
+          join: |+
+            
+          each:
+            paths:
+              - _value
+            steps:
+              - op: plainField
+                maxChars: 64
+        stdDisp:
+          whenVars:
+            - stdDedupe
+          template: "{stdDedupe}"
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: ", "
+        fileLines:
+          template: "{_scanText}"
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: \b(E\d{5,7})\b
+              group: 1
+              dedupe: true
+              maxMatches: 12
+            - op: join
+              sep: |+
+                
+        fileDisp:
+          whenVars:
+            - fileLines
+          template: "{fileLines}"
+          markdownFormatted: true
+          steps:
+            - op: split
+              sep: |+
+                
+            - op: join
+              sep: "`, `"
+        ccn:
+          template: "{_scanText}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)\b(?:CCN|Category\s*Control\s*Number)\s*[:\-]?\s*([A-Z]{4}\d?)\b
+              group: 1
+        dbLines:
+          paths:
+            - dbBtns
+          join: |+
+            
+          eachVars:
+            v1:
+              paths:
+                - val
+              steps:
+                - op: plainField
+                  maxChars: 80
+            v2:
+              paths:
+                - txt
+              steps:
+                - op: plainField
+                  maxChars: 80
+            nm:
+              coalesceVars:
+                - v1
+                - v2
+          each:
+            coalesceVars:
+              - nm
+            steps:
+              - op: when
+                when:
+                  op: equals
+                  value: search
+                  ignoreCase: true
+                  not: true
+              - op: when
+                when:
+                  op: equals
+                  value: submit
+                  ignoreCase: true
+                  not: true
+        _tblCnt:
+          lenOf: cleanTbl
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _hasTblOrDb:
+          coalesceVars:
+            - _tblCnt
+            - dbLines
+        prose:
+          cssAllText:
+            selector: main p, main li, article p, body p
+            limit: 40
+            dedupe: true
+            join: |+
+              
+
+          sliceMax: 8000
+          steps:
+            - op: when
+              when:
+                not: true
+                var: _hasTblOrDb
+                op: truthy
+        allLinks:
+          paths:
+            - pLinks
+          join: |+
+            
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+            requireHttps: true
+        _hasSummaryRec:
+          coalesceVars:
+            - stdDedupe
+            - fileLines
+            - ccn
+            - dbLines
+        _hasContent:
+          coalesceVars:
+            - stdDedupe
+            - fileLines
+            - _tblCnt
+            - dbLines
+            - bodyText
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _uBad
+                op: truthy
+                not: true
+            - op: when
+              when:
+                var: _og404
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        linksVars:
+          - allLinks
+        bullets:
+          - label: UL Standards
+            template: "{stdDisp}"
+            whenVar: stdDisp
+          - label: UL File Numbers
+            template: "`{fileDisp}`"
+            whenVar: fileDisp
+          - label: Category Control Number (CCN)
+            template: "`{ccn}`"
+            whenVar: ccn
+        recordFields:
+          title: "{docTitle}"
+          ccn: "{ccn}"
+        recordTypes:
+          standards:
+            type: array
+            template: "{stdDedupe}"
+            sep: |+
+              
+          fileNumbers:
+            type: array
+            template: "{fileLines}"
+            sep: |+
+              
+          databases:
+            type: array
+            template: "{dbLines}"
+            sep: |+
+              
+        sections:
+          - whenVar: _hasSummaryRec
+            arrayPath: _selfRow
+            itemVars:
+              empty:
+                template: ""
+            itemBlockTemplate: "{empty}"
+            recordFields:
+              title: "{docTitle}"
+              ccn: "{ccn}"
+            recordTypes:
+              standards:
+                type: array
+                template: "{stdDedupe}"
+                sep: |+
+                  
+              fileNumbers:
+                type: array
+                template: "{fileLines}"
+                sep: |+
+                  
+              databases:
+                type: array
+                template: "{dbLines}"
+                sep: |+
+                  
+          - heading: UL iQ Certification Databases
+            arrayPath: dbBtns
+            limit: 20
+            requireItemVar: nm
+            itemVars:
+              v1:
+                paths:
+                  - val
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              v2:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 80
+              nm:
+                coalesceVars:
+                  - v1
+                  - v2
+                steps:
+                  - op: when
+                    when:
+                      op: equals
+                      value: search
+                      ignoreCase: true
+                      not: true
+                  - op: when
+                    when:
+                      op: equals
+                      value: submit
+                      ignoreCase: true
+                      not: true
+            columns:
+              - header: Database
+                template: "{nm}"
+          - heading: Certification Listings
+            whenVar: _tblCnt
+            arrayPath: cleanTbl
+            limit: 24
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 8
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+          - heading: Details
+            unlessVar: _hasTblOrDb
+            textVar: prose

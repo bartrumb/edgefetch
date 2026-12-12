@@ -47,6 +47,37 @@
     "ok": false
   },
   {
+    "fixture": "html-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SaferProducts Search Results",
+      "markdown": "# SaferProducts Search Results\n\n## SaferProducts Incident Results\n\n| Report # | Product | Hazard |\n| --- | --- | --- |\n| 20250501-ABC | 48V E-Bike Battery | Overheating and smoke |",
+      "records": [
+        {
+          "Hazard": "Overheating and smoke",
+          "Product": "48V E-Bike Battery",
+          "Report #": "20250501-ABC"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
     "fixture": "product-description.json",
     "case": "positive",
     "ok": true,

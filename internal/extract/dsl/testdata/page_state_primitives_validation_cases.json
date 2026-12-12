@@ -391,5 +391,64 @@
       "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 9 } ] } } } },
       "emit": { "titleTemplate": "T" }
     }
+  },
+  {
+    "name": "B45 nuxtData valid entry",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html", "html": { "nuxtData": { "nuxt": { "scriptId": "__NUXT_DATA__", "maxBytes": 250000, "maxObjects": 60 } } } },
+      "vars": { "t": { "paths": ["nuxt.0.title"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "B45 nuxtData name collision with jsonLd",
+    "valid": false,
+    "error": "name is also a jsonLd entry",
+    "spec": {
+      "source": { "kind": "html", "html": { "jsonLd": { "shared": { "types": ["Course"] } }, "nuxtData": { "shared": {} } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "B45 nuxtData maxObjects out of range",
+    "valid": false,
+    "error": "maxObjects must be 0..200",
+    "spec": {
+      "source": { "kind": "html", "html": { "nuxtData": { "nuxt": { "maxObjects": 201 } } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "B45 title steps share a generic-title list through valuesVar",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": {
+        "_generic": { "literal": "search\nlog in" },
+        "t": { "cssText": ["title"], "steps": [ { "op": "rejectNegativeTitle", "valuesVar": "_generic" }, { "op": "cleanCompositeTitle", "maxChars": 240, "valuesVar": "_generic" } ] }
+      },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "B45 valuesVar on a non-title step",
+    "valid": false,
+    "error": "valuesVar applies only to rejectNegativeTitle and cleanCompositeTitle",
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["title"], "steps": [ { "op": "trim", "valuesVar": "x" } ] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "B45 valuesVar is not an identifier",
+    "valid": false,
+    "error": "valuesVar must be a 1..64-char ASCII identifier",
+    "spec": {
+      "source": { "kind": "html" },
+      "vars": { "t": { "cssText": ["title"], "steps": [ { "op": "rejectNegativeTitle", "valuesVar": "a.b" } ] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
   }
 ]

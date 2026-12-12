@@ -3,6 +3,7 @@
 id: blackboard-wcm
 name: "Blackboard WCM & SchoolMessenger Presence"
 category: public-records
+dsl: 2
 description: "Extracts Blackboard Web Community Manager (Schoolwires) and SchoolMessenger Presence K-12 district news, calendars, and staff directories while excluding Finalsite /fs/ sites."
 domains:
   - www.bhusd.org
@@ -25,5 +26,474 @@ htmlRoutes:
         - www.greenwichschools.org
         - www.choate.edu
       exactSegments: false
-    uses: legacy/blackboard_wcm_html
-    justification: Requires full-document >180 KiB Finalsite /fs/ cross-platform negative probe exclusion not supported by 64 KiB GuardSpec.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsonLd:
+            orgs:
+              types:
+                - EducationalOrganization
+                - School
+              expandItemLists: true
+              maxNodes: 30
+            ldItems:
+              types:
+                - Event
+                - Article
+              expandItemLists: true
+              maxNodes: 30
+          selectAll:
+            b1:
+              css: div[class*='ui-article']
+              maxItems: 12
+              fields:
+                txt1:
+                  cssText:
+                    - :scope
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b2:
+              css: div[class*='sw-calendar-block']
+              maxItems: 12
+              fields:
+                txt2:
+                  cssText:
+                    - :scope
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b3:
+              css: div[class*='cs-calendar']
+              maxItems: 12
+              fields:
+                txt3:
+                  cssText:
+                    - :scope
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b4:
+              css: div[class*='news-item']
+              maxItems: 12
+              fields:
+                txt4:
+                  cssText:
+                    - :scope
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            b5:
+              css: div[class*='staff-member']
+              maxItems: 12
+              fields:
+                txt5:
+                  cssText:
+                    - :scope
+                url:
+                  cssAttr:
+                    selector: a[href]
+                    attr: href
+            paras:
+              css: main p, main article, p, article
+              maxItems: 30
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - zzzz_guardRejectOk
+          - _prefilter
+          - pageTitle
+      collections:
+        c1:
+          arrayPath: b1
+          filter:
+            all:
+              - field: txt1
+                op: lenGte
+                num: 8
+        c2:
+          arrayPath: b2
+          filter:
+            all:
+              - field: txt2
+                op: lenGte
+                num: 8
+        c3:
+          arrayPath: b3
+          filter:
+            all:
+              - field: txt3
+                op: lenGte
+                num: 8
+        c4:
+          arrayPath: b4
+          filter:
+            all:
+              - field: txt4
+                op: lenGte
+                num: 8
+        c5:
+          arrayPath: b5
+          filter:
+            all:
+              - field: txt5
+                op: lenGte
+                num: 8
+        _src_ldItems:
+          arrayPath: ldItems
+        allItems:
+          concat:
+            - _src_ldItems
+            - c1
+            - c2
+            - c3
+            - c4
+            - c5
+          limit: 30
+        cleanParas:
+          arrayPath: paras
+          filter:
+            all:
+              - field: txt
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - txt
+          limit: 15
+      vars:
+        _hasFinalsite:
+          regexExtract:
+            source: raw
+            pattern: (?i)(/fs/|fselement|fscalendar|resources\.finalsite\.net|finalsite)
+            group: 1
+        _prefilter:
+          regexExtract:
+            source: raw
+            pattern: (?i)(sw-content-layout|schoolwires|cs-calendar|schoolmessenger|sw-calendar|sw-module|ui-article|/media/filter/news|blackboard)
+            group: 1
+        ldOrgName:
+          paths:
+            - orgs[0].name
+          steps:
+            - op: plainField
+              maxChars: 160
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: rawPageTitleNonGen
+                    op: truthy
+                  - var: bestTitleWithSite
+                    op: truthy
+                  - var: rawPageTitleNonGen
+                    op: contains
+                    valueVar: bestTitleWithSite
+                  - var: rawPageTitleNonGen
+                    op: notEquals
+                    valueVar: bestTitleWithSite
+                not: true
+              else: "{rawPageTitleNonGen}"
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+            - ldOrgName
+        desc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        isSmPresence:
+          regexExtract:
+            source: raw
+            pattern: (?i)(schoolmessenger|cs-calendar|/media/filter/news)
+            group: 1
+        platformLabel:
+          literal: Blackboard WCM
+          steps:
+            - op: when
+              when:
+                var: isSmPresence
+                op: truthy
+                not: true
+              else: SchoolMessenger Presence
+        srcUrl:
+          template: "{requestUrl}"
+        hasItems:
+          lenOf: allItems
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        paraBody:
+          paths:
+            - cleanParas
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 800
+          join: |+
+            
+
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _hasFinalsite
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: District / School
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Platform
+            template: "{platformLabel}"
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        bodyVar: desc
+        sections:
+          - heading: Announcements & Events
+            arrayPath: allItems
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              ldT:
+                paths:
+                  - name
+                  - headline
+                steps:
+                  - op: plainField
+                    maxChars: 180
+              k1:
+                paths:
+                  - txt1
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k2:
+                paths:
+                  - txt2
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k3:
+                paths:
+                  - txt3
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k4:
+                paths:
+                  - txt4
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              k5:
+                paths:
+                  - txt5
+                steps:
+                  - op: plainField
+                    maxChars: 220
+              t:
+                coalesceVars:
+                  - ldT
+                  - k1
+                  - k2
+                  - k3
+                  - k4
+                  - k5
+              dt:
+                paths:
+                  - startDate
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^(\d{4}-\d{2}-\d{2})
+                    group: 1
+              u:
+                paths:
+                  - url
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              kind:
+                literal: ""
+                steps:
+                  - op: when
+                    when:
+                      var: k1
+                      op: truthy
+                      not: true
+                    else: ui-article
+                  - op: when
+                    when:
+                      var: k2
+                      op: truthy
+                      not: true
+                    else: sw-calendar-block
+                  - op: when
+                    when:
+                      var: k3
+                      op: truthy
+                      not: true
+                    else: cs-calendar
+                  - op: when
+                    when:
+                      var: k4
+                      op: truthy
+                      not: true
+                    else: news-item
+                  - op: when
+                    when:
+                      var: k5
+                      op: truthy
+                      not: true
+                    else: staff-member
+            requireItemVar: t
+            itemTemplate: "{t}"
+            recordFields:
+              kind: "{kind}"
+              title: "{t}"
+              date: "{dt}"
+              url: "{u}"
+          - heading: Page Content
+            unlessVar: hasItems
+            textVar: paraBody

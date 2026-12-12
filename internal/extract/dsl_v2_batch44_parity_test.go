@@ -249,7 +249,11 @@ func TestBatch44HTMLParityAndDiffFuzz26000(t *testing.T) {
 			}
 			// 2. 1,000 deterministic differential HTML mutation trials (panic-freedom + security rejection parity)
 			rng := rand.New(rand.NewSource(seedVal))
-			for trial := 0; trial < 1000; trial++ {
+			trials := 1000
+			if extractRaceSlowdown > 1 {
+				trials = max(250, trials/extractRaceSlowdown)
+			}
+			for trial := 0; trial < trials; trial++ {
 				base := seeds[trial%len(seeds)]
 				mutHTML, mutURL := mutateBatch44Seed(rng, base)
 				_, legOK := batch44NormalizeResult(sp.legacyRun(mutHTML, mutURL))

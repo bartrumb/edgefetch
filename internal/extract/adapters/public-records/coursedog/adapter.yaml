@@ -3,6 +3,7 @@
 id: coursedog
 name: Coursedog University Catalogs
 category: public-records
+dsl: 2
 description: Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendered catalog DOM alongside public Coursedog JSON API routes.
 domains:
   - "*.coursedog.com"
@@ -209,5 +210,391 @@ htmlRoutes:
   - id: coursedog
     match:
       exactSegments: false
-    uses: legacy/coursedog_html
-    justification: Dereferences Nuxt 3 flat index-pointer array (#__NUXT_DATA__) via wave3EduScanNuxtDataForCoursedog alongside DOM course cards.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          nuxtData:
+            nuxt:
+              scriptId: __NUXT_DATA__
+              maxBytes: 524288
+              maxObjects: 120
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 120
+              fields:
+                aTxt:
+                  cssText:
+                    - :scope
+                aHref:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+            paras:
+              css: main p, main article, p, article
+              maxItems: 30
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - _prefilter
+          - hasContent
+      collections:
+        nuxtCourses:
+          arrayPath: nuxt
+          filter:
+            all:
+              - fields:
+                  - code
+                  - courseNumber
+                op: matches
+                value: "[0-9]"
+              - fields:
+                  - longName
+                  - name
+                  - title
+                op: truthy
+          dedupeBy:
+            keyPaths:
+              - code
+              - courseNumber
+              - longName
+              - name
+          limit: 30
+        domCatalogLinks:
+          arrayPath: anchors
+          filter:
+            all:
+              - field: aHref
+                op: matches
+                value: (?i)/courses/|/programs/|/departments/|/course/
+              - field: aTxt
+                op: lenGte
+                num: 4
+          dedupeBy:
+            keyPaths:
+              - aHref
+          limit: 25
+        allCatalogEntries:
+          concat:
+            - nuxtCourses
+            - domCatalogLinks
+          limit: 30
+        cleanParas:
+          arrayPath: paras
+          filter:
+            all:
+              - field: txt
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - txt
+          limit: 20
+      vars:
+        _prefilter:
+          regexExtract:
+            source: raw
+            pattern: (?i)(coursedog)
+            group: 1
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: rawPageTitleNonGen
+                    op: truthy
+                  - var: bestTitleWithSite
+                    op: truthy
+                  - var: rawPageTitleNonGen
+                    op: contains
+                    valueVar: bestTitleWithSite
+                  - var: rawPageTitleNonGen
+                    op: notEquals
+                    valueVar: bestTitleWithSite
+                not: true
+              else: "{rawPageTitleNonGen}"
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+        fallbackCatTitle:
+          literal: Coursedog Catalog
+        finalTitle:
+          coalesceVars:
+            - pageTitle
+            - siteName
+            - fallbackCatTitle
+        desc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        srcUrl:
+          template: "{requestUrl}"
+        paraBody:
+          paths:
+            - cleanParas
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 800
+          join: |+
+            
+
+        entryCountNonZero:
+          lenOf: allCatalogEntries
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasContent:
+          coalesceVars:
+            - entryCountNonZero
+            - paraBody
+      emit:
+        titleTemplate: "{finalTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: Institution
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Platform
+            template: Coursedog
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        bodyVar: desc
+        sections:
+          - heading: Catalog Entries
+            arrayPath: allCatalogEntries
+            listStyle: bullet
+            collectLinkVars:
+              - u
+            itemVars:
+              isLink:
+                paths:
+                  - aHref
+              codeNuxt:
+                paths:
+                  - code
+                  - courseNumber
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              nmNuxt:
+                paths:
+                  - longName
+                  - name
+                  - title
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              nmLink:
+                paths:
+                  - aTxt
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              nm:
+                coalesceVars:
+                  - nmNuxt
+                  - nmLink
+              u:
+                paths:
+                  - aHref
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              codeFromTxt:
+                coalesceVars:
+                  - nm
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: \b([A-Z]{2,6}[ -]?\d{2,4}[A-Z]{0,2})\b
+                    group: 1
+              cc:
+                coalesceVars:
+                  - codeNuxt
+                  - codeFromTxt
+              d:
+                paths:
+                  - description
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 600
+              kind:
+                literal: course
+                steps:
+                  - op: when
+                    when:
+                      var: isLink
+                      op: truthy
+                      not: true
+                    else: catalog_item
+              line:
+                coalesceVars:
+                  - nm
+                markdownFormatted: true
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - var: isLink
+                          op: truthy
+                        - var: u
+                          op: truthy
+                      not: true
+                    else: "[{nm}]({u})"
+                  - op: when
+                    when:
+                      all:
+                        - not: true
+                          var: isLink
+                          op: truthy
+                        - var: codeNuxt
+                          op: truthy
+                      not: true
+                    else: "**{codeNuxt}** — {nm}"
+            requireItemVar: nm
+            itemTemplate: "{line}"
+            recordFields:
+              kind: "{kind}"
+              courseCode: "{cc}"
+              title: "{nm}"
+              description: "{d}"
+              url: "{u}"
+          - heading: Overview
+            textVar: paraBody

@@ -1,0 +1,35 @@
+{
+  "adapterId": "edx-coursera",
+  "mode": "html",
+  "inputUrl": "https://www.coursera.org/learn/machine-learning",
+  "mockPayload": "<!doctype html><html><head><title>Machine Learning | Coursera</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Course\",\"name\":\"Supervised Machine Learning: Regression and Classification\",\"description\":\"Build machine learning models in Python using NumPy and scikit-learn.\",\"provider\":{\"@type\":\"Organization\",\"name\":\"DeepLearning.AI\"},\"educationalCredentialAwarded\":\"Course Certificate\",\"financialAidEligible\":true}</script></head><body><h1>Supervised Machine Learning</h1></body></html>",
+  "expectTitleIncludes": "Supervised Machine Learning",
+  "expectMarkdownIncludes": [
+    "DeepLearning.AI",
+    "Course Certificate",
+    "Build machine learning models in Python"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Course Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Site is down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    },
+    {
+      "name": "error-redirect",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Coursera</title></head><body><h1>Error</h1></body></html>",
+      "finalUrl": "https://www.coursera.org/error"
+    }
+  ]
+}

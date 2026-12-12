@@ -16,6 +16,8 @@ const (
 	TitleStepErrValues   = "values allows at most 32 non-empty entries of <= 128 bytes"
 	TitleStepErrMaxChars = "maxChars must be 0..32000"
 	TitleStepErrNoMax    = "maxChars is not valid on rejectNegativeTitle"
+	TitleStepErrVarOp    = "valuesVar applies only to rejectNegativeTitle and cleanCompositeTitle"
+	TitleStepErrVarName  = "valuesVar must be a 1..64-char ASCII identifier"
 )
 
 var standardWAFProbeNeedles = []string{
@@ -38,6 +40,32 @@ var standardWAFProbeNeedles = []string{
 	"server error in '/' application",
 }
 
+// ProbeHasRichBody reports whether an already-lowercased 64 KiB body prefix carries a rich-content marker
+// (JSON-LD, <h1>, <article>, <table>, Next.js or Nuxt hydration state), matching `waveCommonHasNegativeShell`'s
+// hasRealBody. guard.gateChallengePlatform and guard.rejectShellProbe use it to tell a content page from an empty shell.
+func ProbeHasRichBody(lowProbe64K string) bool {
+	return strings.Contains(lowProbe64K, "application/ld+json") ||
+		strings.Contains(lowProbe64K, "<h1") ||
+		strings.Contains(lowProbe64K, "<article") ||
+		strings.Contains(lowProbe64K, "<table") ||
+		strings.Contains(lowProbe64K, "__next_data__") ||
+		strings.Contains(lowProbe64K, "__nuxt")
+}
+
+// CheckRejectShellProbe evaluates guard.rejectShellProbe: true (reject) when any needle appears in the lowercased
+// 64 KiB probe and the probe has no rich-body marker.
+func CheckRejectShellProbe(lowProbe64K string, needles []string) bool {
+	if len(needles) == 0 || ProbeHasRichBody(lowProbe64K) {
+		return false
+	}
+	for _, nd := range needles {
+		if nd != "" && strings.Contains(lowProbe64K, asciiLowerString(nd)) {
+			return true
+		}
+	}
+	return false
+}
+
 // CheckWAFProbe evaluates `guard.rejectWafProbe` against an already-lowercased 64 KiB body prefix.
 // Embedded `cf-turnstile` form widgets on >= 32 KiB content pages (e.g. report/feedback modals) are exempted
 // unless another challenge marker is present, matching Wave 2D's `GateTurnstileBodyMaxB = 32768`.
@@ -45,22 +73,30 @@ func CheckWAFProbe(lowProbe64K string) bool {
 	return CheckWAFProbeOpts(lowProbe64K, false)
 }
 
-// CheckWAFProbeOpts evaluates `guard.rejectWafProbe`, additionally exempting passive `challenge-platform` script
-// embeds on >= 16 KiB pages when `gateChallengePlatform` is true (`waveCommonHasNegativeShell` `GateChallengePlatform`).
+// CheckWAFProbeOpts evaluates `guard.rejectWafProbe`, additionally exempting passive `challenge-platform` / `cf-turnstile`
+// script embeds on >= 16 KiB pages or pages with rich content markers when `gateChallengePlatform` is true
+// (`waveCommonHasNegativeShell` `GateChallengePlatform`).
 func CheckWAFProbeOpts(lowProbe64K string, gateChallengePlatform bool) bool {
 	if lowProbe64K == "" {
 		return false
 	}
+	hasRealBody := false
+	if gateChallengePlatform {
+		hasRealBody = ProbeHasRichBody(lowProbe64K)
+	}
 	for _, nd := range standardWAFProbeNeedles {
-		if nd == "cf-turnstile" && len(lowProbe64K) >= 32768 {
+		if nd == "cf-turnstile" && (len(lowProbe64K) >= 32768 || (gateChallengePlatform && (len(lowProbe64K) >= 16384 || hasRealBody))) {
 			continue
 		}
-		if gateChallengePlatform && nd == "challenge-platform" && len(lowProbe64K) >= 16384 {
+		if gateChallengePlatform && nd == "challenge-platform" && (len(lowProbe64K) >= 16384 || hasRealBody) {
 			continue
 		}
 		if strings.Contains(lowProbe64K, nd) {
 			return true
 		}
+	}
+	if gateChallengePlatform && strings.Contains(lowProbe64K, "challenges.cloudflare.com") && len(lowProbe64K) < 16384 && !hasRealBody {
+		return true
 	}
 	return false
 }
@@ -90,7 +126,13 @@ var (
 // Mirrored by validateTitleStepV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateTitleStep(st StepSpec) string {
 	if st.Op != "rejectNegativeTitle" && st.Op != "cleanCompositeTitle" {
+		if st.ValuesVar != "" {
+			return TitleStepErrVarOp
+		}
 		return ""
+	}
+	if st.ValuesVar != "" && !isValidSelectAllIdent(st.ValuesVar) {
+		return st.Op + "." + TitleStepErrVarName
 	}
 	if len(st.Values) > MaxTitleStepValues {
 		return st.Op + "." + TitleStepErrValues
@@ -110,6 +152,36 @@ func ValidateTitleStep(st StepSpec) string {
 		return st.Op + "." + TitleStepErrMaxChars
 	}
 	return ""
+}
+
+// ResolveTitleStepValues returns st with `valuesVar` applied: every non-blank line of that var's value (trimmed,
+// at most MaxTitleStepValueBytes) is appended to `values`, up to MaxTitleStepValues entries in all. A step without
+// `valuesVar` is returned unchanged.
+func ResolveTitleStepValues(st StepSpec, varLookup func(string) string) StepSpec {
+	if st.ValuesVar == "" || varLookup == nil {
+		return st
+	}
+	raw := varLookup(st.ValuesVar)
+	if strings.TrimSpace(raw) == "" {
+		return st
+	}
+	vals := make([]string, 0, MaxTitleStepValues)
+	for _, v := range st.Values {
+		if len(vals) >= MaxTitleStepValues {
+			break
+		}
+		vals = append(vals, v)
+	}
+	for _, line := range strings.Split(raw, "\n") {
+		if len(vals) >= MaxTitleStepValues {
+			break
+		}
+		if v := strings.TrimSpace(line); v != "" && len(v) <= MaxTitleStepValueBytes {
+			vals = append(vals, v)
+		}
+	}
+	st.Values = vals
+	return st
 }
 
 // EvalRejectNegativeTitle blanks s when it (or any line of s) matches standard HTTP error, WAF challenge,
@@ -214,7 +286,24 @@ func EvalCleanCompositeTitle(raw string, st StepSpec, hooks *SanitizerHooks) str
 	return ""
 }
 
-// ValidateSelectAllExcludeCSS checks `excludeCss` and `withinCss` on a `selectAll` spec (`""` when valid or absent).
+func isValidSelectAllIdent(s string) bool {
+	if s == "" || len(s) > 64 || s == "__proto__" || s == "constructor" || s == "prototype" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if i == 0 {
+			if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_') {
+				return false
+			}
+		} else if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidateSelectAllExcludeCSS checks `excludeCss`, `withinCss`, and `parentHeading` on a `selectAll` spec (`""` when valid or absent).
 // Mirrored by validateSelectAllExcludeCssV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateSelectAllExcludeCSS(sa HTMLSelectAllSpec) string {
 	if sa.WithinCSS != nil {
@@ -224,6 +313,26 @@ func ValidateSelectAllExcludeCSS(sa HTMLSelectAllSpec) string {
 		}
 		if _, ok := parseSelectorDOM(w); !ok {
 			return "withinCss is not a supported CSS selector"
+		}
+	}
+	if ph := sa.ParentHeading; ph != nil {
+		if strings.TrimSpace(ph.ParentCSS) == "" || len(ph.ParentCSS) > MaxCSSHTMLToMdExcludeSelectorBytes {
+			return "parentHeading.parentCss must be 1.." + strconv.Itoa(MaxCSSHTMLToMdExcludeSelectorBytes) + " bytes"
+		}
+		if _, ok := parseSelectorDOM(ph.ParentCSS); !ok {
+			return "parentHeading.parentCss is not a supported CSS selector"
+		}
+		if strings.TrimSpace(ph.HeadingCSS) == "" || len(ph.HeadingCSS) > MaxCSSHTMLToMdExcludeSelectorBytes {
+			return "parentHeading.headingCss must be 1.." + strconv.Itoa(MaxCSSHTMLToMdExcludeSelectorBytes) + " bytes"
+		}
+		if _, ok := parseSelectorDOM(ph.HeadingCSS); !ok {
+			return "parentHeading.headingCss is not a supported CSS selector"
+		}
+		if !isValidSelectAllIdent(ph.IntoField) {
+			return "parentHeading.intoField must be a 1..64-char ASCII identifier"
+		}
+		if _, exists := sa.Fields[ph.IntoField]; exists {
+			return "parentHeading.intoField collides with fields." + ph.IntoField
 		}
 	}
 	if sa.ExcludeCSS == nil {

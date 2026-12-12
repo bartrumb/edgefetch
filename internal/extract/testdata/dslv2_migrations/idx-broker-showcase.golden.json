@@ -1,0 +1,53 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Featured Properties",
+      "markdown": "# Featured Properties\n\n- **Brokerage / Agent**: Entity Realty\n- **Phone**: (512) 555-0199\n\n## Property Listings\n\n### [410 Barton Springs Rd, Austin, TX 78704](https://entityrealty.com/homes/410-barton-springs)\n- Price: $685,000 | Beds: 3 | Baths: 2.5 | Sq Ft: 2,140 | MLS: ATX99812",
+      "links": [
+        "https://entityrealty.com/",
+        "https://entityrealty.com/homes/410-barton-springs"
+      ],
+      "records": [
+        {
+          "kind": "brokerage",
+          "name": "Entity Realty",
+          "telephone": "(512) 555-0199",
+          "url": "https://entityrealty.com/"
+        },
+        {
+          "baths": "2.5",
+          "beds": "3",
+          "kind": "listing",
+          "mls": "ATX99812",
+          "price": "$685,000",
+          "sqft": "2,140",
+          "title": "410 Barton Springs Rd, Austin, TX 78704",
+          "url": "https://entityrealty.com/homes/410-barton-springs"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:waf-403-forbidden",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

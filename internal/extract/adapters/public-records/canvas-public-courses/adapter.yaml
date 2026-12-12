@@ -168,5 +168,237 @@ htmlRoutes:
   - id: canvas-public-courses
     match:
       exactSegments: false
-    uses: legacy/canvas_public_html
-    justification: Twin-primary adapter (default.json tests Canvas REST API twin); SAML/syllabus HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          selectAll:
+            paras:
+              css: main p, main article, p, article
+              maxItems: 30
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        rejectAnyProbe:
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - free-for-teacher platform
+          - <ui-view></ui-view>
+          - samlrequest
+          - samlresponse
+          - log in to canvas
+          - free-for-teacher platform
+        extraNotFoundSubstrings:
+          - forbidden
+          - course not found
+          - catalog not found
+        genericTitles:
+          - search
+          - menu
+          - navigation
+        requireVars:
+          - zzzz_guardRejectOk
+          - _prefilter
+          - pageTitle
+      collections:
+        cleanParas:
+          arrayPath: paras
+          filter:
+            all:
+              - field: txt
+                op: lenGte
+                num: 24
+          dedupeBy:
+            keyPaths:
+              - txt
+          limit: 15
+      vars:
+        _badUrl:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:/login/saml|/login/canvas|/login/ldap|/idp/|/shibboleth|/adfs/|/saml2/)
+        _prefilter:
+          regexExtract:
+            source: raw
+            pattern: (?i)(instructure|ic-app-main|class=["']ic-app|course_syllabus|env\.course|canvas commons|lor\.instructure\.com)
+            group: 1
+        siteNameMeta:
+          metaKeys:
+            - og:site_name
+          steps:
+            - op: plainField
+              maxChars: 160
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 220
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitle:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 220
+        rawPageTitleNonGen:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        cleanedPageTitle:
+          coalesceVars:
+            - rawPageTitle
+          steps:
+            - op: cleanCompositeTitle
+              maxChars: 220
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleCore:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - cleanedPageTitle
+            - rawPageTitle
+        bestTitleIsNonGen:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - calendar
+                - news
+                - courses
+                - catalog
+                - menu
+                - navigation
+        bestTitleWithSite:
+          coalesceVars:
+            - bestTitleCore
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: bestTitleCore
+                    op: truthy
+                  - not: true
+                    var: bestTitleIsNonGen
+                    op: truthy
+                  - var: siteName
+                    op: truthy
+                not: true
+              else: "{siteName} — {bestTitleCore}"
+        pageTitle:
+          coalesceVars:
+            - bestTitleWithSite
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: rawPageTitleNonGen
+                    op: truthy
+                  - var: bestTitleWithSite
+                    op: truthy
+                  - var: rawPageTitleNonGen
+                    op: contains
+                    valueVar: bestTitleWithSite
+                  - var: rawPageTitleNonGen
+                    op: notEquals
+                    valueVar: bestTitleWithSite
+                not: true
+              else: "{rawPageTitleNonGen}"
+        siteName:
+          coalesceVars:
+            - siteNameMeta
+        desc:
+          metaKeys:
+            - description
+          steps:
+            - op: plainField
+              maxChars: 600
+        srcUrl:
+          template: "{requestUrl}"
+        syllabus:
+          cssText:
+            - "#course_syllabus"
+            - .show-content
+          steps:
+            - op: plainField
+              maxChars: 8000
+        paraBody:
+          paths:
+            - cleanParas
+          each:
+            paths:
+              - txt
+            steps:
+              - op: plainField
+                maxChars: 800
+          join: |+
+            
+
+        zzzz_guardRejectOk:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _badUrl
+                op: truthy
+                not: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: Institution / Portal
+            template: "{siteName}"
+            whenVar: siteName
+          - label: Platform
+            template: Canvas LMS
+          - label: Source
+            template: "{srcUrl}"
+            whenVar: srcUrl
+        bodyVar: desc
+        sections:
+          - heading: Syllabus
+            textVar: syllabus
+          - heading: Course Overview
+            unlessVar: syllabus
+            textVar: paraBody

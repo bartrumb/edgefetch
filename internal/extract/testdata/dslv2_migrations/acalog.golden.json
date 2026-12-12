@@ -1,0 +1,47 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CECS 328 - Data Structures and Algorithms",
+      "markdown": "# CECS 328 - Data Structures and Algorithms\n\n- **Catalog**: CSULB Academic Catalog\n- **Course Code**: `CECS 328`\n- **Platform**: Acalog\n\n## Catalog Courses\n\n- [CECS 329](https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12\u0026coid=8888)",
+      "links": [
+        "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12\u0026coid=8888"
+      ],
+      "records": [
+        {
+          "courseCode": "CECS 329",
+          "kind": "course",
+          "title": "CECS 329",
+          "url": "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12\u0026coid=8888"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:robots-disallowed-ajax-route",
+    "ok": false
+  }
+]

@@ -3,6 +3,7 @@
 id: wheel-hub-specs
 name: Bicycle Wheel & Hub Technical Specs
 category: commerce-social
+dsl: 2
 description: "Extracts hub axle spacing (O.L.D.), freehub compatibility, engagement, spoke counts, and service manuals from DT Swiss, Industry Nine, Chris King, and Hope Technology."
 domains:
   - dtswiss.com
@@ -24,5 +25,658 @@ htmlRoutes:
   - id: wheel-hub-specs
     match:
       exactSegments: false
-    uses: legacy/wheel_hub_specs_html
-    justification: "Extracts DT Swiss, Zipp, ENVE, and Industry Nine freehub, axle, spoke, and ERD wheelset tables."
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsonLd:
+            prods:
+              types:
+                - Product
+                - ProductGroup
+              expandItemLists: true
+              maxNodes: 32
+          dlKv:
+            dl:
+              css: dl
+          tables:
+            tbl:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+          selectAll:
+            anchors:
+              css: a[href]
+              maxItems: 150
+              fields:
+                txt:
+                  cssText:
+                    - :scope
+                href:
+                  cssAttr:
+                    selector: :scope
+                    attr: href
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - just a moment...
+          - sorry, you have been blocked
+          - enable javascript and cookies to continue
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - your support id is
+          - geo.captcha-delivery.com
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - failed to verify your browser
+          - scheduled maintenance
+          - down for maintenance
+          - temporarily unavailable
+          - missing authentication token
+          - whoops, we couldn't find that page
+          - kenda tire | corporate | error
+        extraNotFoundSubstrings:
+          - "406"
+          - "429"
+          - forbidden
+        rejectShellProbe:
+          - salesforce/aura
+        genericTitles:
+          - search
+          - kenda tire | corporate | error
+          - kenda tire|corporate|error
+        requireVars:
+          - docTitle
+          - hasAnyContent
+      collections:
+        dlEntries:
+          objectEntries:
+            paths:
+              - dl
+            keyField: k
+            valueField: v
+          filter:
+            all:
+              - field: k
+                op: truthy
+              - field: v
+                op: truthy
+          sort:
+            - field: k
+          limit: 25
+        manualLinks:
+          arrayPath: anchors
+          filter:
+            any:
+              - field: href
+                op: matches
+                value: (?i)\.pdf|manual|service|datasheet|tech|bleed|hub|wheel|ratchet|bearing
+              - field: txt
+                op: matches
+                value: (?i)\.pdf|manual|service|datasheet|tech|bleed|hub|wheel|ratchet|bearing
+          dedupeBy:
+            keyPaths:
+              - href
+          limit: 12
+      vars:
+        h1Clean:
+          cssText:
+            - h1
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        ogTitleClean:
+          metaKeys:
+            - og:title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        htmlTitleClean:
+          cssText:
+            - title
+          steps:
+            - op: plainField
+              maxChars: 240
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - kenda tire | corporate | error
+                - kenda tire|corporate|error
+        docTitle:
+          coalesceVars:
+            - h1Clean
+            - ogTitleClean
+            - htmlTitleClean
+        metaDesc:
+          metaKeys:
+            - description
+            - og:description
+          steps:
+            - op: plainField
+              maxChars: 800
+        rawUrl:
+          template: "{requestUrl}"
+        pageUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: ^(https://\S+)$
+              group: 1
+        pmName:
+          paths:
+            - prods[0].name
+          steps:
+            - op: plainField
+              maxChars: 220
+        pmDesc:
+          paths:
+            - prods[0].description
+          steps:
+            - op: plainField
+              maxChars: 800
+        desc:
+          coalesceVars:
+            - metaDesc
+            - pmDesc
+        pmBrand:
+          paths:
+            - prods[0].brand.name
+            - prods[0].brand
+          pathTypes:
+            - string
+          steps:
+            - op: plainField
+              maxChars: 100
+        pmSku:
+          paths:
+            - prods[0].sku
+          steps:
+            - op: plainField
+              maxChars: 80
+        pmMpnRaw:
+          paths:
+            - prods[0].mpn
+          steps:
+            - op: plainField
+              maxChars: 80
+        pmMpnBullet:
+          coalesceVars:
+            - pmMpnRaw
+          steps:
+            - op: when
+              when:
+                var: pmMpnRaw
+                op: equals
+                valueVar: pmSku
+                not: true
+              else: ""
+        pmGtin:
+          paths:
+            - prods[0].gtin14
+            - prods[0].gtin13
+            - prods[0].gtin12
+            - prods[0].gtin8
+            - prods[0].gtin
+          steps:
+            - op: trim
+            - op: regex
+              mode: capture
+              pattern: ^(\d{8}|\d{12}|\d{13}|\d{14})$
+              group: 1
+        pmRawPrice:
+          paths:
+            - prods[0].offers.price
+            - prods[0].offers[0].price
+          steps:
+            - op: trim
+            - op: replaceLiteral
+              from: $$
+              to: $
+            - op: replaceLiteral
+              from: ","
+              to: ""
+            - op: regex
+              mode: capture
+              pattern: ^(?:[$€£]|USD|EUR|GBP|CAD|AUD)?\s*([0-9]+(?:\.[0-9]+)?)$
+              group: 1
+            - op: formatNumber
+              number:
+                decimals: 2
+        pmPrice:
+          coalesceVars:
+            - pmRawPrice
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: "0.00"
+                not: true
+              else: ""
+        pmCurrency:
+          paths:
+            - prods[0].offers.priceCurrency
+            - prods[0].offers[0].priceCurrency
+          steps:
+            - op: trim
+            - op: case
+              case: upper
+            - op: regex
+              mode: capture
+              pattern: ^([A-Z]{3})$
+              group: 1
+        pmPriceDisplay:
+          coalesceVars:
+            - pmPrice
+          steps:
+            - op: when
+              when:
+                all:
+                  - var: pmPrice
+                    op: truthy
+                  - var: pmCurrency
+                    op: truthy
+                not: true
+              else: "{pmPrice} {pmCurrency}"
+        pmAvail:
+          paths:
+            - prods[0].offers.availability
+            - prods[0].offers[0].availability
+          steps:
+            - op: trim
+            - op: regex
+              mode: replace
+              pattern: ^.*/([^/]+)$
+              to: $1
+            - op: plainField
+              maxChars: 80
+        bodyText:
+          cssText:
+            - main, article, body
+          steps:
+            - op: plainField
+              maxChars: 32000
+        olds:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(100|110|130|135|142|148|150|157|177|197)\s*mm\b
+              group: 1
+              dedupe: true
+              limit: 8
+              maxMatches: 24
+            - op: join
+              sep: ", "
+        holes:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(16|20|24|28|32|36)\s*(?:H|hole|holes|spoke)\b
+              group: 1
+              dedupe: true
+              limit: 6
+              maxMatches: 18
+            - op: join
+              sep: ", "
+        engagements:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: findAll
+              pattern: (?i)\b(\d{2,3}\s*(?:T\s*ratchet|POE|points?\s+of\s+engagement)|[0-9]+(?:\.[0-9]+)?\s*(?:deg|degree|°)\s*engagement)\b
+              group: 1
+              dedupe: true
+              limit: 6
+              maxMatches: 18
+            - op: join
+              sep: ", "
+        _freehubs_0:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(XD)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: XD
+        _freehubs_1:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(XDR)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: XDR
+        _freehubs_2:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Micro Spline)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Micro Spline
+        _freehubs_3:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(HG)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: HG
+        _freehubs_4:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Shimano HG)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Shimano HG
+        _freehubs_5:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Campagnolo)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Campagnolo
+        _freehubs_6:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(N3W)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: N3W
+        freehubs:
+          literal: "1"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{_freehubs_0}"
+                - "{_freehubs_1}"
+                - "{_freehubs_2}"
+                - "{_freehubs_3}"
+                - "{_freehubs_4}"
+                - "{_freehubs_5}"
+                - "{_freehubs_6}"
+        _mounts_0:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Center Lock)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Center Lock
+        _mounts_1:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(Centerlock)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: Centerlock
+        _mounts_2:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(6-Bolt)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: 6-Bolt
+        _mounts_3:
+          coalesceVars:
+            - bodyText
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)(IS 6-Bolt)
+              group: 1
+            - op: when
+              when:
+                op: truthy
+                not: true
+              else: IS 6-Bolt
+        mounts:
+          literal: "1"
+          steps:
+            - op: joinNonEmpty
+              sep: ", "
+              values:
+                - "{_mounts_0}"
+                - "{_mounts_1}"
+                - "{_mounts_2}"
+                - "{_mounts_3}"
+        mainMd:
+          cssHtmlToMd:
+            - main
+            - article
+            - .product__description
+            - .collection-products
+          cssHtmlToMdNoImages: true
+        hasDl:
+          lenOf: dlEntries
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        hasTbl:
+          lenOf: tbl
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 1
+              else: ""
+        hasDlOrTbl:
+          coalesceVars:
+            - hasDl
+            - hasTbl
+        hasAnyContent:
+          coalesceVars:
+            - olds
+            - holes
+            - engagements
+            - freehubs
+            - hasDlOrTbl
+            - mainMd
+            - desc
+        manualLinksUrls:
+          paths:
+            - manualLinks
+          each:
+            paths:
+              - href
+            steps:
+              - op: resolveUrl
+              - op: regex
+                mode: capture
+                pattern: ^(https://\S+)$
+                group: 1
+          join: |+
+            
+      emit:
+        titleTemplate: "{docTitle}"
+        descriptionVar: desc
+        bullets:
+          - label: Brand
+            template: "{pmBrand}"
+            whenVar: pmBrand
+          - label: SKU
+            template: "`{pmSku}`"
+            whenVar: pmSku
+          - label: MPN
+            template: "`{pmMpnBullet}`"
+            whenVar: pmMpnBullet
+          - label: GTIN
+            template: "`{pmGtin}`"
+            whenVar: pmGtin
+          - label: Price
+            template: "{pmPriceDisplay}"
+            whenVar: pmPriceDisplay
+          - label: Availability
+            template: "{pmAvail}"
+            whenVar: pmAvail
+          - label: Axle Spacing (O.L.D.)
+            template: "{olds} mm"
+            whenVar: olds
+          - label: Spoke Drilling
+            template: "{holes}H"
+            whenVar: holes
+          - label: Engagement
+            template: "{engagements}"
+            whenVar: engagements
+          - label: Freehub Bodies
+            template: "{freehubs}"
+            whenVar: freehubs
+          - label: Rotor Mount
+            template: "{mounts}"
+            whenVar: mounts
+        bodyVar: desc
+        linksVars:
+          - pageUrl
+          - manualLinksUrls
+        sections:
+          - heading: Hub & Wheel Specifications
+            arrayPath: dlEntries
+            columns:
+              - header: Specification
+                paths:
+                  - k
+              - header: Value
+                paths:
+                  - v
+          - heading: Technical Tables
+            arrayPath: tbl
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - heading: Service Manuals & Exploded Views
+            arrayPath: manualLinks
+            listStyle: bullet
+            itemVars:
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                  - op: regex
+                    mode: capture
+                    pattern: ^(https://\S+)$
+                    group: 1
+              rawT:
+                paths:
+                  - txt
+                steps:
+                  - op: plainField
+                    maxChars: 120
+              lbl:
+                coalesceVars:
+                  - rawT
+                  - u
+            requireItemVar: u
+            itemTemplate: "[{lbl}]({u})"
+          - unlessVar: hasDlOrTbl
+            textVar: mainMd
+        recordFields:
+          source: wheel-hub-specs
+          title: "{docTitle}"
+          url: "{rawUrl}"
+          brand: "{pmBrand}"
+          sku: "{pmSku}"
+          mpn: "{pmMpnRaw}"
+          gtin: "{pmGtin}"
+          price: "{pmPrice}"
+          currency: "{pmCurrency}"
+          availability: "{pmAvail}"
+          axleSpacingMm: "{olds}"
+          engagement: "{engagements}"
+          freehubs: "{freehubs}"
+        recordTypes:
+          axleSpacingMm:
+            type: array
+            sep: ", "
+          engagement:
+            type: array
+            sep: ", "
+          freehubs:
+            type: array
+            sep: ", "
+          specs:
+            type: map
+            path: dl

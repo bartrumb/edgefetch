@@ -31,6 +31,7 @@ import {
 import {
   buildTwinHubRequestSpec,
   classifyWireErrorItemWaf,
+  isFinalTwinChallenge,
   decodeWireItemBodyText,
   evaluateTwinResponseRedirect,
   executeKeyedTwinOfficialFetch,
@@ -2200,6 +2201,8 @@ export async function executeExtractCall(params: {
       const hadTwinOrComp = Boolean(atsSpec || twinSpec || compUrl);
       if (!hadTwinOrComp) return false;
       const r = resMap.get(`ext-${item.idx + 1}`);
+      const adapterFetchUrl = atsSpec?.fetchUrl ?? twinSpec?.fetchUrl ?? compUrl;
+      if (adapterFetchUrl && isFinalTwinChallenge(r, adapterFetchUrl, item.url)) return false;
       if (!r || r.outcome !== 'ok') {
         if (twinSpec && twinSpec.fetchUrl === item.url && r && explicitRenderMode !== 'always') {
           return false;
@@ -2964,7 +2967,19 @@ export async function executeExtractCall(params: {
           effectiveRenderMode === 'auto' &&
           r.rendered !== true &&
           isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') &&
-          hasBudgetFor(6)
+          hasBudgetFor(6) &&
+          !['closed_posting', 'temporarily_unavailable'].includes(
+            classifyContentState({
+              status: typeof r.status === 'number' ? r.status : 200,
+              url: item.url,
+              finalUrl,
+              title: extracted?.title,
+              markdown: extracted?.markdown ?? '',
+              rawHtml: rawBodyStr,
+              rendered: false,
+              nowMs: params.now ?? Date.now(),
+            }).state,
+          )
         ) {
           try {
             const autoRes = await executeHubFetch(

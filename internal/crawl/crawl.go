@@ -1670,7 +1670,7 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 			}
 			break
 		}
-		if retriableStatus(status) && header.Get("cf-mitigated") == "" && attempt <= opts.Retries {
+		if retriableStatus(status) && header.Get("cf-mitigated") == "" && attempt <= opts.Retries && classify.ClassifyWAF(status, header, body) == nil {
 			c.backoff(ctx, attempt)
 			continue
 		}

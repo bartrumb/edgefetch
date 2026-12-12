@@ -209,7 +209,16 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	}
 
 	if respectRobots && kind == classify.KindScrape && revalETag == "" {
-		if twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID); twinOK {
+		twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID)
+		if !twinOK && twinOut != nil { // the adapter's endpoint on the page's own host answered with a bot challenge
+			statusOut = http.StatusForbidden
+			errMsg = "challenge"
+			if span != nil {
+				span.SetAttribute("crawler.outcome", "challenge")
+			}
+			return twinOut, twinVia, statusOut
+		}
+		if twinOK {
 			if span != nil {
 				span.SetAttribute("edgefetch.adapter_id", fmt.Sprint(twinOut["extractorId"]))
 				span.SetAttribute("crawler.outcome", "ok")
@@ -253,6 +262,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		errMsg = "empty_reply"
 		return map[string]any{"ok": false, "error": "empty_reply"}, via, statusOut
 	}
+	markChallengeResults(&reply)
 	res := reply.Results[0]
 	if bypassHost := crawl.RobotsBypassHostFromTrace(res.Trace); bypassHost != "" && span != nil {
 		span.SetAttribute("edgefetch.robots.bypassed", true)
@@ -356,6 +366,8 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	return out, finalVia, statusOut
 }
 
+// tryPreFetchTwin serves u from its adapter's twin. A non-nil body with ok=false is the final answer for a twin that met
+// a bot challenge on the page's own host.
 func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, bool) {
 	if h.deps.DispatchFetch == nil {
 		return nil, "", false
@@ -366,6 +378,12 @@ func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req Scrape
 	}
 	doc, ok := ResolvePreFetchTwin(ctx, u, h.allowURL, dispatch, h.deps.OtelExporter)
 	if !ok {
+		if doc != nil && doc.Result.Outcome == classify.OutcomeChallenge {
+			body, _ := originErrorResponse(u, doc.Result, decodeReplyBodyString(doc.Result), time.Now())
+			body["via"] = doc.Via
+			body["extractorId"] = doc.AdapterID
+			return body, doc.Via, false
+		}
 		return nil, "", false
 	}
 	out := map[string]any{
@@ -413,7 +431,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		if so := extract.ExtractUniversalSchemaOrg(rawBody, finalURL, htmlToMD); so != nil && (so.PrimaryType != "" || len(so.Records) > 0 || len(so.Structured) > 0) {
 			schemaOrgOut = so
 		}
-		if md == "" {
+		if md == "" && res.Outcome != classify.OutcomeChallenge {
 			if wpURL := extract.DiscoverWordPressRestTwinURL(rawBody, finalURL, ""); wpURL != "" {
 				if cmsMD, cmsTitle, ok := h.tryFetchCMSTwin(ctx, wpURL, finalURL, htmlToMD, req, hdr, "wordpress-rest"); ok {
 					md, txt, title, extractorID = cmsMD, cmsMD, firstNonEmpty(cmsTitle, title), "wordpress-rest"

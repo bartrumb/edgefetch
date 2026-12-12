@@ -3,6 +3,7 @@ package jobs
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -317,6 +318,70 @@ func extractGreenhouseLocations(job map[string]any) []string {
 		}
 	}
 	return out
+}
+
+// joinDistinctPlaces joins up to limit location labels with ", ", naming each place once. Greenhouse boards list a
+// job's location, then its offices, and these overlap: the location may hold several places ("San Francisco, CA |
+// Seattle, WA"), and an office may be a shorter or longer form of one ("IE" or "Dublin, County Dublin, IE").
+func joinDistinctPlaces(labels []string, limit int) string {
+	type place struct {
+		label int
+		shown string
+		parts []string // lower-cased, split on commas
+	}
+	contains := func(have, parts []string) bool {
+		for i := 0; i+len(parts) <= len(have); i++ {
+			if slices.Equal(have[i:i+len(parts)], parts) {
+				return true
+			}
+		}
+		return false
+	}
+	var places []place
+	count := 0 // labels that added a place
+	for li, label := range labels {
+		added := false
+		for _, raw := range strings.FieldsFunc(label, func(r rune) bool { return r == '|' || r == ';' }) {
+			var shown, parts []string
+			for _, p := range strings.Split(raw, ",") {
+				if p = strings.Join(strings.Fields(p), " "); p != "" {
+					shown, parts = append(shown, p), append(parts, strings.ToLower(p))
+				}
+			}
+			// One label can repeat itself: "New York City, NY, New York City, NY".
+			if h := len(parts) / 2; h > 1 && len(parts)%2 == 0 && slices.Equal(parts[:h], parts[h:]) {
+				shown, parts = shown[:h], parts[:h]
+			}
+			if len(parts) == 0 || slices.ContainsFunc(places, func(p place) bool { return contains(p.parts, parts) }) {
+				continue
+			}
+			next := place{li, strings.Join(shown, ", "), parts}
+			if i := slices.IndexFunc(places, func(p place) bool { return contains(parts, p.parts) }); i >= 0 {
+				next.label = places[i].label // a fuller form of a place already listed takes its position
+				places[i] = next
+				continue
+			}
+			if !added && count >= limit {
+				break
+			}
+			if !added {
+				added, count = true, count+1
+			}
+			places = append(places, next)
+		}
+	}
+	var sb strings.Builder
+	for i, p := range places {
+		if i > 0 {
+			if places[i-1].label == p.label {
+				sb.WriteString(" | ")
+			} else {
+				sb.WriteString(", ")
+			}
+		}
+		sb.WriteString(p.shown)
+	}
+	return sb.String()
 }
 
 func parseCentsValue(v any) *float64 {

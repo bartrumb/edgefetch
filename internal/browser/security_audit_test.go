@@ -280,8 +280,8 @@ func TestFailedKeepSessionDisposesSlotAndExtraHeadersClearedAfterNavigate(t *tes
 				setExtraHeaders.Add(1)
 				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{}})
 			case "Fetch.enable":
-				connFetchEnabled = true
-				fetchEnabled.Store(true)
+				connFetchEnabled = pausesRequests(rpc.Params)
+				fetchEnabled.Store(pausesRequests(rpc.Params))
 				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{}})
 			case "Fetch.continueRequest":
 				var p struct {

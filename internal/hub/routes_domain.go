@@ -86,6 +86,12 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 					MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
 					Requests: []crawl.Request{{ID: "ats-1", URL: spec.FetchURL, Kind: classify.Kind(spec.Kind), Accept: spec.Accept}},
 				}, strField(payload["target"]), strField(payload["site"]), hdr)
+				if dErr == nil && len(rep.Results) > 0 {
+					markChallengeResults(&rep)
+					if rep.Results[0].Outcome == classify.OutcomeChallenge && sameSiteHost(spec.FetchURL, targetURL) {
+						return rep.Results[0], "", false
+					}
+				}
 				if dErr == nil && len(rep.Results) > 0 && rep.Results[0].Status == http.StatusOK {
 					bodyStr := decodeReplyBodyString(rep.Results[0])
 					if fmtRes := jobs.FormatATSResponse(targetURL, bodyStr, targetURL, jobs.DefaultHTMLToMD, time.Now()); fmtRes != nil {

@@ -964,7 +964,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		t.Fatalf("expected expired peer cooldown cleanup & peer success, got via=%q err=%v", viaCooldownExpired, errCooldownExpired)
 	}
 
-	// Connect 2 agents over WS: agent-1 returns OutcomeChallenge -> fails over to agent-2!
+	// Connect 2 agents over WS: agent-1 returns Stop -> fails over to agent-2. A challenge stays with agent-1.
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/agent/ws"
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -1010,12 +1010,14 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		}
 	}
 
-	var mode atomic.Int32 // 0: challenge->ok failover, 1: stop->peer, 2: stop->lastAgentReply, 3: timeout
+	var mode atomic.Int32 // 4: challenge is final, 0: stop->ok failover, 1: stop->peer, 2: stop->lastAgentReply, 3: timeout
 	c1 := dialAgent("site-1", func(jid, jn string) {
 		switch mode.Load() {
-		case 0:
+		case 4:
 			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeChallenge}}})
-		case 1, 2:
+		case 5: // a node older than the hub reports the challenge page as a rate limit
+			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 429, Outcome: classify.OutcomeRateLimited, Body: browserCheckPage}}})
+		case 0, 1, 2:
 			sendAgentReply("site-1", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop}}})
 		case 3:
 			// do not reply -> dispatchToSession times out!
@@ -1023,9 +1025,11 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	})
 	defer c1.CloseNow()
 
+	var site2Jobs atomic.Int32
 	c2 := dialAgent("site-2", func(jid, jn string) {
+		site2Jobs.Add(1)
 		switch mode.Load() {
-		case 0:
+		case 0, 4, 5:
 			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Status: 200, Outcome: classify.OutcomeOK, Markdown: "failover-ok"}}})
 		case 1, 2:
 			sendAgentReply("site-2", jid, jn, crawl.FetchReply{Results: []crawl.Result{{ID: "r1", URL: "https://ex.example/", Outcome: classify.OutcomeStop}}})
@@ -1041,7 +1045,27 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	// Case 0: site-1 returns Challenge -> automatic failover to site-2
+	// Cases 4 and 5: a challenge is final. No other agent and no peer hub is asked, even when the node did not name it.
+	for _, m := range []int32{4, 5} {
+		s.mu.Lock()
+		s.affinities["ex.example"] = affinityEntry{siteID: "site-1", expiresAt: time.Now().Add(time.Minute)}
+		s.mu.Unlock()
+		mode.Store(m)
+		peerAccepts.Store(true)
+		repC, viaC, _, errC := s.DispatchOrFallback(ctx, crawl.FetchCall{
+			MaxSeconds: 5,
+			Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},
+		}, "auto", "", nil)
+		if errC != nil || viaC != "agent:site-1" || len(repC.Results) != 1 || repC.Results[0].Outcome != classify.OutcomeChallenge || site2Jobs.Load() != 0 {
+			t.Fatalf("mode %d: a challenge must be final, got via=%q rep=%+v site2Jobs=%d err=%v", m, viaC, repC, site2Jobs.Load(), errC)
+		}
+		s.mu.Lock()
+		s.cooldowns = map[string]time.Time{}
+		s.mu.Unlock()
+	}
+	mode.Store(0)
+
+	// Case 0: site-1 returns Stop -> automatic failover to site-2
 	rep0, via0, _, err0 := s.DispatchOrFallback(ctx, crawl.FetchCall{
 		MaxSeconds: 5,
 		Requests:   []crawl.Request{{ID: "r1", URL: "https://ex.example/", Kind: classify.KindScrape}},

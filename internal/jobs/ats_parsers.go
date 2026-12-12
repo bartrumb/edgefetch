@@ -894,7 +894,7 @@ func (s *ATSPreFetchSpec) formatGreenhouseBoard(rawBody string) *ATSFormattedRes
 			Snippet:       snippet,
 		})
 		if len(bulletLines) < maxMarkdownBullets {
-			locMeta := strings.Join(ghLocs[:min(len(ghLocs), 2)], ", ")
+			locMeta := joinDistinctPlaces(ghLocs, 2)
 			wpMeta := ""
 			if wp != WorkplaceUnknown {
 				wpMeta = string(wp)

@@ -25,6 +25,7 @@ import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
+import { isChallengeWireItem } from './twin-transport';
 import { callCoreWasm } from './wasm-bridge';
 
 export interface FleetPlanResult {
@@ -1873,7 +1874,7 @@ export class AgentHubEngine {
                 );
                 this.recordHostPacing(itemHost, replyNow + effectiveHostPause);
 
-                if (item.status === 429 && item.outcome !== 'challenge') {
+                if (item.status === 429 && !isChallengeWireItem(item as Record<string, unknown>)) {
                   if (att.publicIp) triedIps[origIdx]!.add(att.publicIp);
                   const exactRetryMs = parseExactRetryAfterMs(item.retryAfter, replyNow);
                   const rawRequiredWaitMs = exactRetryMs !== null ? exactRetryMs : DEFAULT_429_NO_HEADER_WAIT_MS;

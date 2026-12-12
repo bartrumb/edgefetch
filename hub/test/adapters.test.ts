@@ -4652,7 +4652,7 @@ test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure'
       env: {},
       executeHubFetch: async (_t, body) => {
         if (body.includes('"kind":"render"')) {
-          return { status: 200, via: 'agent:s1', bodyText: JSON.stringify({ results: [{ outcome: 'challenge', status: 401, problem: 'blocked' }] }) };
+          return { status: 200, via: 'agent:s1', bodyText: JSON.stringify({ results: [{ outcome: 'stop', status: 401, problem: 'HTTP 401' }] }) };
         }
         return okRes({ body: '<html><head><title>YT Video</title></head><body><script>var ytInitialPlayerResponse={"videoDetails":{"title":"YT Title","author":"Chan","lengthSeconds":"60","shortDescription":"Hello"}};</script></body></html>' });
       },

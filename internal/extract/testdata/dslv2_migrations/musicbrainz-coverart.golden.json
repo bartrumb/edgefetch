@@ -1,5 +1,19 @@
 [
   {
+    "fixture": "artist-discography-synthetic.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Portishead",
+      "markdown": "# Portishead\n\n- **Details**: Group\n\n## Discography\n\n### Album\n\n| Year | Title | Artist | Rating | Releases |\n| --- | --- | --- | --- | --- |\n| 1994 | Dummy | Portishead | 4.5 | 31 |\n| 2008 | Third | Portishead | - | 18 |\n\n### Single\n\n| Year | Title | Artist | Rating | Releases |\n| --- | --- | --- | --- | --- |\n| 1994 | Sour Times | Portishead | 4.7 | 9 |",
+      "records": [
+        {
+          "title": "Portishead"
+        }
+      ]
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -159,6 +173,20 @@
           "id": "333",
           "release": "https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002",
           "types": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "release-tracklist-synthetic.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dummy",
+      "markdown": "# Dummy\n\n- **Details**: Release by Portishead\n\n## Tracklist\n\n| # | Title | Length |\n| --- | --- | --- |\n| 1 | Mysterons | 5:02 |\n| 2 | Sour Times | 4:11 |",
+      "records": [
+        {
+          "title": "Dummy"
         }
       ]
     }

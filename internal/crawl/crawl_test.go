@@ -610,11 +610,23 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 	}))
 	defer cdpSrv.Close()
 
+	browserCheckPage, err := os.ReadFile("../classify/testdata/browser_check_meb_verify.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checkHits atomic.Int32
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/robots.txt":
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = w.Write([]byte("User-agent: *\nDisallow: /blocked-render\n"))
+		case "/check", "/check-503":
+			checkHits.Add(1)
+			w.Header().Set("Content-Type", "text/html")
+			if r.URL.Path == "/check-503" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+			_, _ = w.Write([]byte(strings.Replace(string(browserCheckPage), "<body>", `<body><div id="root"></div>`, 1)))
 		case "/app":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<!doctype html><html><head><script type="module" src="/main.js"></script></head><body><div id="root"></div></body></html>`))
@@ -633,7 +645,19 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 		{ID: "blocked", URL: "http://spa.test/blocked-render", Kind: classify.KindRender, WaitForMs: 10},
 		{ID: "spa", URL: "http://spa.test/app", Kind: classify.KindScrape, RenderMode: "auto", WaitForMs: 10, DiscoverLlms: Bool(false)},
 		{ID: "pdf", URL: "http://spa.test/manual.pdf", Kind: classify.KindPDF},
-	}, Options{PauseMs: 5})
+		// A browser-check page looks like an empty app shell, but it is a challenge: no render and no retry.
+		{ID: "check", URL: "http://check.test/check", Kind: classify.KindScrape, RenderMode: "auto", WaitForMs: 10, DiscoverLlms: Bool(false)},
+		{ID: "check-503", URL: "http://check503.test/check-503", Kind: classify.KindScrape, RenderMode: "auto", WaitForMs: 10, DiscoverLlms: Bool(false)},
+	}, Options{PauseMs: 5, Retries: 2})
+
+	for _, res := range out[3:] {
+		if res.Outcome != classify.OutcomeChallenge || res.WAF == nil || res.Rendered {
+			t.Fatalf("expected a final challenge for %s, got: %+v", res.ID, res)
+		}
+	}
+	if checkHits.Load() != 2 {
+		t.Fatalf("expected one request per challenged URL, got %d for 2 URLs", checkHits.Load())
+	}
 
 	if out[0].Outcome != classify.OutcomeError || !strings.Contains(out[0].Problem, "robots.txt disallowed") {
 		t.Fatalf("expected robots.txt to block KindRender before launching browser, got: %+v", out[0])

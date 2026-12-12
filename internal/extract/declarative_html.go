@@ -4537,6 +4537,7 @@ func applyDeclarativeHTMLExtractorLazy(
 		htmlToMD:       htmlToMD,
 	}
 
+	rec := newHTMLOutcomeRecorder(ctx, rawParts)
 	for idx, adapter := range candidates {
 		if idx == hostMatchedCount && len(rawHTML) > 128*1024 {
 			if slimHTML := stripOversizedScriptsForUniversalScanDeclHTML(rawHTML); slimHTML != rawHTML {
@@ -4554,10 +4555,16 @@ func applyDeclarativeHTMLExtractorLazy(
 		for _, hr := range adapter.HTMLRoutes {
 			out := executeDeclarativeHTMLRouteDeclHTMLWithOpts(adapter, hr, ctx, rawParts, !skipFinalMDSanitize)
 			if out != nil && strings.TrimSpace(out.Markdown) != "" {
+				rec.accept(adapter, hr, out)
 				return out, true
+			}
+			// Universal engines probe every unclaimed page, so only a refusal by the host's own adapter says anything.
+			if idx < hostMatchedCount {
+				rec.refuse(adapter, hr)
 			}
 		}
 	}
+	rec.fallback()
 	return nil, false
 }
 
@@ -4822,12 +4829,16 @@ func ExtractHTMLOnValidatedManifest(cp *DeclarativeAdapterManifest, rawHTML, bas
 		currentMD: currentMD,
 		htmlToMD:  htmlToMD,
 	}
+	rec := newHTMLOutcomeRecorder(ctx, rawParts)
 	for _, hr := range cp.HTMLRoutes {
 		out := executeDeclarativeHTMLRouteDeclHTML(cp, hr, ctx, rawParts)
 		if out != nil && strings.TrimSpace(out.Markdown) != "" {
+			rec.accept(cp, hr, out)
 			return out, true
 		}
+		rec.refuse(cp, hr)
 	}
+	rec.fallback()
 	return nil, false
 }
 

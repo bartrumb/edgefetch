@@ -269,6 +269,27 @@ Spans flush via `ctx.waitUntil(...)` on Edge runtimes and a bounded non-blocking
 2. **Traces tab:** Inspect end-to-end `edgefetch.dispatch` spans tagged with `edgefetch.via` and HTTP status codes.
 3. **Logs tab:** Query structured JSON events (`agent_ready`, `agent_reconnected`, `fetch_forwarded`, `agent_failover`) across every connected edge site in one place.
 
+### C. Adapter Diagnostics
+
+Off by default. Turn it on at startup, with no rebuild, to see when a site adapter does not deliver:
+
+| Where | Switch |
+|---|---|
+| `edgefetch` binary, any mode | `--adapter-diagnostics` or `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` |
+| Home Assistant add-on | **Log Adapter Diagnostics** (`adapter_diagnostics: true`), then restart |
+| Cloudflare Worker hub | Worker variable `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` |
+
+The binary writes `adapter_diagnostic` JSON lines to stderr. The Worker writes them to its logs, and puts `edgefetch.adapter_diagnostics` (`<adapter>:<outcome>`) on the active span. Each entry has the adapter, route, stage, outcome and host name. It never has the path, query or page content.
+
+| Outcome | Meaning |
+|---|---|
+| `twin_rejected` | The adapter's API response was fetched, but the adapter refused it or could not read it. |
+| `guard_rejected` | An adapter's page route matched the address but refused the page, and another adapter took it. |
+| `generic_fallback` | Every matching page route refused the page, so it gets generic extraction. |
+| `empty_records` | The adapter accepted the document but returned none of the records it declares. |
+
+A page fetched through a node is extracted by that node or by the hub, depending on the call, so turn the switch on in both places to see everything.
+
 ---
 
 ## 8. High Availability (HA), Multi-Controller Fan-Out & Self-Hosted Go Mesh

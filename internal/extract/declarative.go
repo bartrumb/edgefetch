@@ -4970,6 +4970,12 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 	if m == nil {
 		return nil, false
 	}
+	doc, ok := m.format(rawBody)
+	observeTwinOutcome(m, doc, ok)
+	return doc, ok
+}
+
+func (m *DeclarativeTwinMatch) format(rawBody string) (*DeclarativeFormattedDoc, bool) {
 	body := strings.TrimPrefix(rawBody, "\ufeff")
 	if m.route.DSLV2 != nil {
 		spec := m.route.DSLV2.Spec()

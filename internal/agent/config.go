@@ -38,6 +38,7 @@ type AddonOptions struct {
 	AllowedHosts          []string `json:"allowed_hosts"`
 	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
+	AdapterDiagnostics    bool     `json:"adapter_diagnostics,omitempty"`
 }
 
 // NormalizeAddonUserAgent trims a configured User-Agent and upgrades empty or legacy `EdgeFetch/2.7` defaults

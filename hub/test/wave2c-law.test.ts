@@ -220,9 +220,9 @@ test('Wave 2C Category I: #67 eCFR enforces robots.txt disallow on /full/* & /co
     null,
     'disallowed /api/versioner/v1/full/* must never resolve a twin',
   );
-  const currentTwin = resolveSiteExtractorTwin('https://www.ecfr.gov/current/title-16/chapter-II');
+  const currentTwin = resolveSiteExtractorTwin('https://www.ecfr.gov/current/title-16/chapter-II/subchapter-C/part-1512');
   assert.ok(currentTwin);
-  assert.equal(currentTwin.fetchUrl, 'https://www.ecfr.gov/api/search/v1/results?query=title+16');
+  assert.equal(currentTwin.fetchUrl, 'https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16&hierarchy%5Bpart%5D=1512&date=current&order=hierarchy&per_page=100');
   assert.equal(
     isTrustedTwinRedirectUrl('ecfr', 'https://www.ecfr.gov/api/versioner/v1/titles.json', {
       finalUrl: 'https://unblock.federalregister.gov/',

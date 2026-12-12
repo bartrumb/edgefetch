@@ -804,7 +804,7 @@ const SCHEMA_KEYS = {
   hostMap: new Set(['param', 'exact', 'stripWww', 'suffixSubdomain']),
   scanSegment: new Set([
     'afterLiteral', 'lastOrBeforeLiteral', 'scanLast', 'param', 'charset',
-    'stripPrefix', 'stripSuffix', 'minLen', 'maxLen', 'transform',
+    'stripPrefix', 'requirePrefix', 'stripSuffix', 'minLen', 'maxLen', 'transform',
   ]),
   splitOnSegment: new Set(['delimiter', 'leftParam', 'leftMinSegs', 'afterLiteral', 'rightParam', 'tailParam']),
   derivedParam: new Set(['fromParam', 'transform']),

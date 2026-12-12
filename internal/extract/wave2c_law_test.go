@@ -125,9 +125,23 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	if badEcfr, okBad := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/api/versioner/v1/full/2025-01-01/title-16.xml"); okBad || badEcfr != nil {
 		t.Fatalf("ecfr must never resolve disallowed full path, got %+v", badEcfr)
 	}
-	ecfrCur, okCur := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/current/title-16/chapter-II")
-	if !okCur || ecfrCur.FetchURL != "https://www.ecfr.gov/api/search/v1/results?query=title+16" {
-		t.Fatalf("ecfr current twin mismatch: ok=%v tm=%+v", okCur, ecfrCur)
+	// /current/ pages search the section, part or title the URL names, never the words "title 16".
+	const ecfrSearch = "https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16"
+	const ecfrTail = "&date=current&order=hierarchy&per_page=100"
+	for path, filter := range map[string]string{
+		"title-16":            "",
+		"title-16/chapter-II": "",
+		"title-16/chapter-II/subchapter-B/part-1512":                          "&hierarchy%5Bpart%5D=1512",
+		"title-16/part-1512/subpart-A":                                        "&hierarchy%5Bpart%5D=1512",
+		"title-16/chapter-II/subchapter-C/part-1512/subpart-A/section-1512.2": "&hierarchy%5Bsection%5D=1512.2",
+		"title-16/section-1512.2":                                             "&hierarchy%5Bsection%5D=1512.2",
+		"title-16/subpart-B":                                                  "",
+		"title-16/part-":                                                      "",
+	} {
+		tm, ok := ResolveTwinOnManifest(manifests["ecfr"], "https://www.ecfr.gov/current/"+path)
+		if want := ecfrSearch + filter + ecfrTail; !ok || tm.FetchURL != want {
+			t.Errorf("ecfr /current/%s: ok=%v tm=%+v, want %s", path, ok, tm, want)
+		}
 	}
 
 	// #68 state-legislatures routes

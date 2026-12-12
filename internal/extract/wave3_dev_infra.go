@@ -591,12 +591,24 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 
 // ── #330 Bugzilla JSON & HTML ────────────────────────────────────────────────────────────────────
 
+// wave3DevBugzillaSummary returns the bug summary. bugzilla.mozilla.org puts a "Bugzilla" banner h1 before it and
+// repeats the summary as an h1 split by <wbr>, so the unsplit span is read first and the banner is never the title.
+func wave3DevBugzillaSummary(doc *HTMLDoc) string {
+	for _, sel := range []string{"#short_desc_nonedit_display, #summary-val", "span#field-value-short_desc", "#field-value-short_desc", "h1"} {
+		txt := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(sel)), 240)
+		if txt != "" && !strings.EqualFold(txt, "Bugzilla") {
+			return txt
+		}
+	}
+	return ""
+}
+
 func wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
 	if doc == nil {
 		return nil
 	}
-	shortDesc := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#short_desc_nonedit_display, #summary-val, h1")), 240)
+	shortDesc := wave3DevBugzillaSummary(doc)
 	title := wave3DevFirstNonEmpty(shortDesc, waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false))
 	if title == "" {
 		return nil

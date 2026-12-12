@@ -16,7 +16,7 @@ import (
 
 // scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts. The parity test compares the two
 // on every run.
-const scrapePipelineVersion = 44
+const scrapePipelineVersion = 45
 
 var reWord = regexp.MustCompile(`[\p{L}\p{N}_'-]+`)
 

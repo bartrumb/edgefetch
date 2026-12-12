@@ -471,10 +471,19 @@ dslV2:
         coalesceVars:
           - _pfUrl
           - _pfProbe
+      # The only h1 on a live page is the agency banner.
       _h1:
         cssText:
           - h1
         sliceMax: 200
+        steps:
+          - op: when
+            when:
+              op: equals
+              value: board of governors of the federal reserve system
+              ignoreCase: true
+              not: true
+            else: ""
       _pgT:
         cssText:
           - title

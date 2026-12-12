@@ -461,8 +461,7 @@ htmlRoutes:
               html:
                 selectAll:
                   trs:
-                    withinCss: table.table-bordered
-                    css: tr
+                    css: table.table-bordered tr
                     maxItems: 200
                     keepEmpty: true
                     fields:
@@ -514,7 +513,7 @@ htmlRoutes:
               sections:
                 - heading: Slip Opinions
                   arrayPath: namedRows
-                  limit: 25
+                  limit: 100
                   failIfEmptyRows: true
                   keepEmptyRecordFields: true
                   itemVars:

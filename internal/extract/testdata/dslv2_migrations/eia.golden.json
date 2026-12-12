@@ -105,6 +105,33 @@
     "ok": false
   },
   {
+    "fixture": "gasdiesel-price-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gasoline and Diesel Fuel Update",
+      "markdown": "# Gasoline and Diesel Fuel Update\n\nThe \"ago\" columns show the change from that date, not a price.\n\n## U.S. Regular Gasoline Prices (dollars per gallon)\n\n| Region | 11/23/26 | 11/30/26 | 12/07/26 | 2 year ago | year ago | week ago |\n| --- | --- | --- | --- | --- | --- | --- |\n| U.S. | 3.642 | 3.505 | 3.464 | 0.456 | 0.524 | -0.041 |\n| East Coast (PADD1) | 3.582 | 3.449 | 3.425 | 0.426 | 0.533 | -0.024 |\n| New England (PADD1A) | 3.778 | 3.633 | 3.511 | 0.521 | 0.567 | -0.122 |\n| Central Atlantic (PADD1B) | 3.950 | 3.814 | 3.704 | 0.588 | 0.669 | -0.110 |\n| Lower Atlantic (PADD1C) | 3.305 | 3.177 | 3.232 | 0.307 | 0.443 | 0.055 |\n| Midwest (PADD2) | 3.380 | 3.187 | 3.166 | 0.358 | 0.446 | -0.021 |\n| Gulf Coast (PADD3) | 3.125 | 3.065 | 3.003 | 0.400 | 0.510 | -0.062 |\n| Rocky Mountain (PADD4) | 3.502 | 3.362 | 3.260 | 0.474 | 0.616 | -0.102 |\n| West Coast (PADD5) | 4.805 | 4.693 | 4.614 | 0.787 | 0.658 | -0.079 |\n| West Coast less California | 4.272 | 4.131 | 4.037 | 0.553 | 0.429 | -0.094 |\n\n## U.S. Regular Gasoline Prices (dollars per gallon): States\n\n| Region | 11/23/26 | 11/30/26 | 12/07/26 | 2 year ago | year ago | week ago |\n| --- | --- | --- | --- | --- | --- | --- |\n| California | 5.274 | 5.187 | 5.132 | 0.991 | 0.859 | -0.055 |\n| Colorado | 3.275 | 3.135 | 3.104 | 0.372 | 0.785 | -0.031 |\n| Florida | 3.391 | 3.281 | 3.358 | 0.270 | 0.501 | 0.077 |\n| Massachusetts | 3.724 | 3.585 | 3.449 | 0.466 | 0.507 | -0.136 |\n| Minnesota | 3.423 | 3.252 | 3.181 | 0.329 | 0.323 | -0.071 |\n| New York | 3.972 | 3.795 | 3.677 | 0.590 | 0.661 | -0.118 |\n| Ohio | 3.032 | 2.764 | 2.824 | 0.033 | 0.169 | 0.060 |\n| Texas | 3.033 | 3.007 | 2.948 | 0.388 | 0.493 | -0.059 |\n| Washington | 4.603 | 4.466 | 4.281 | 0.456 | 0.301 | -0.185 |\n| Boston | 3.741 | 3.614 | 3.493 | 0.510 | 0.560 | -0.121 |\n| Chicago | 3.953 | 3.712 | 3.692 | 0.473 | 0.597 | -0.020 |\n| Cleveland | 3.124 | 2.834 | 2.886 | 0.043 | 0.165 | 0.052 |\n| Denver | 3.117 | 2.968 | 2.986 | 0.316 | 0.735 | 0.018 |\n| Houston | 3.112 | 3.035 | 2.969 | 0.419 | 0.554 | -0.066 |\n| Los Angeles | 5.208 | 5.124 | 5.085 | 0.986 | 0.805 | -0.039 |\n| Miami | 3.463 | 3.386 | 3.397 | 0.298 | 0.493 | 0.011 |\n| New York City | 3.847 | 3.678 | 3.573 | 0.635 | 0.655 | -0.105 |\n| San Francisco | 5.264 | 5.228 | 5.162 | 1.004 | 0.923 | -0.066 |\n| Seattle | 4.768 | 4.651 | 4.526 | 0.468 | 0.264 | -0.125 |\n\n## U.S. On-Highway Diesel Fuel Prices (dollars per gallon)\n\n| Region | 11/23/26 | 11/30/26 | 12/07/26 | 2 year ago | year ago | week ago |\n| --- | --- | --- | --- | --- | --- | --- |\n| U.S. | 5.695 | 5.474 | 5.286 | 1.828 | 1.621 | -0.188 |\n| East Coast (PADD1) | 5.619 | 5.449 | 5.327 | 1.792 | 1.598 | -0.122 |\n| New England (PADD1A) | 6.064 | 5.868 | 5.774 | 2.019 | 1.734 | -0.094 |\n| Central Atlantic (PADD1B) | 6.146 | 5.945 | 5.831 | 2.081 | 1.883 | -0.114 |\n| Lower Atlantic (PADD1C) | 5.378 | 5.223 | 5.094 | 1.662 | 1.477 | -0.129 |\n| Midwest (PADD2) | 5.671 | 5.388 | 5.161 | 1.736 | 1.526 | -0.227 |\n| Gulf Coast (PADD3) | 5.294 | 5.104 | 4.943 | 1.813 | 1.616 | -0.161 |\n| Rocky Mountain (PADD4) | 5.772 | 5.528 | 5.247 | 1.918 | 1.749 | -0.281 |\n| West Coast (PADD5) | 6.709 | 6.501 | 6.258 | 2.139 | 1.888 | -0.243 |\n| West Coast less California | 6.079 | 5.910 | 5.666 | 1.984 | 1.722 | -0.244 |\n| California | 7.436 | 7.184 | 6.942 | 2.319 | 2.080 | -0.242 |\n\nRegular gasoline and on-highway diesel fuel prices are collected each week from retail outlets.",
+      "links": [
+        "https://www.eia.gov/petroleum/gasdiesel/"
+      ],
+      "records": [
+        {
+          "source": "eia",
+          "title": "Gasoline and Diesel Fuel Update",
+          "url": "https://www.eia.gov/petroleum/gasdiesel/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "gasdiesel-price-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "html-page.json",
     "case": "positive",
     "ok": true,
@@ -140,6 +167,33 @@
   {
     "fixture": "html-page.json",
     "case": "negative:missing-key-title",
+    "ok": false
+  },
+  {
+    "fixture": "opendata-logo-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Data",
+      "markdown": "# Open Data\n\nThe EIA API gives developers free access to energy data series and their metadata.",
+      "links": [
+        "https://www.eia.gov/opendata/"
+      ],
+      "records": [
+        {
+          "source": "eia",
+          "title": "Open Data",
+          "url": "https://www.eia.gov/opendata/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opendata-logo-h1.json",
+    "case": "negative:http-404",
     "ok": false
   },
   {

@@ -1,0 +1,17 @@
+{
+  "adapterId": "eia",
+  "mode": "html",
+  "inputUrl": "https://www.eia.gov/opendata/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Opendata - U.S. Energy Information Administration (EIA)</title></head><body><header><nav class=\"primary-navigation\"><a class=\"logo\" href=\"/\"><h1>U.S. Energy Information Administration - EIA - Independent Statistics and Analysis</h1></a></nav></header><div class=\"l-report-header-opendata\"><h1>Open Data</h1></div><p>The EIA API gives developers free access to energy data series and their metadata.</p></body></html>",
+  "expectTitleIncludes": "Open Data",
+  "expectMarkdownIncludes": [
+    "# Open Data"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

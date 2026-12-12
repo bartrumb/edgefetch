@@ -2805,6 +2805,8 @@ htmlRoutes:
               selectAll:
                 hA:
                   css: h1
+                  excludeCss:
+                    - .logo
                   maxItems: 5
                   fields:
                     t:
@@ -2817,6 +2819,14 @@ htmlRoutes:
                     t:
                       cssText:
                         - :scope
+                hOg:
+                  css: meta[property="og:title"]
+                  maxItems: 1
+                  fields:
+                    t:
+                      cssAttr:
+                        selector: :scope
+                        attr: content
                 hC:
                   css: .article__header__text__title
                   maxItems: 5
@@ -2892,12 +2902,15 @@ htmlRoutes:
           collections:
             cB:
               arrayPath: hB
+            cOg:
+              arrayPath: hOg
             cC:
               arrayPath: hC
             avHeads:
               arrayPath: hA
               concat:
                 - cB
+                - cOg
                 - cC
             gcB:
               arrayPath: gB

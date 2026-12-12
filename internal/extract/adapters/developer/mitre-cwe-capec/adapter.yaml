@@ -502,6 +502,17 @@ htmlRoutes:
           coalesceVars:
             - _pfUrl
             - _pfProbe
+        # The only h1 on a live page is the masthead; the entry name is an h2 in the content pane.
+        _defH2:
+          cssText:
+            - "#Contentpane h2"
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)^(?:CWE|CAPEC)[- ]
+              else: ""
         _h1:
           cssText:
             - h1
@@ -517,6 +528,8 @@ htmlRoutes:
                   - crt.sh
                   - bgp.he.net
                   - cve record
+                  - common weakness enumeration
+                  - common attack pattern enumeration and classification
                 not: true
               else: ""
         _ogT:
@@ -556,6 +569,7 @@ htmlRoutes:
               else: ""
         title:
           coalesceVars:
+            - _defH2
             - _h1
             - _ogT
             - _pgT

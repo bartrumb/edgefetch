@@ -53,6 +53,9 @@ func loadBatch45Seeds(t *testing.T, adapterDir string) []batch45HTMLSeed {
 	sort.Strings(files)
 	var seeds []batch45HTMLSeed
 	for _, f := range files {
+		if isLegacyDefectFixture(f) {
+			continue
+		}
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", f, err)

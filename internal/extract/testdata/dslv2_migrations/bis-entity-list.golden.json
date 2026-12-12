@@ -1,5 +1,32 @@
 [
   {
+    "fixture": "banner-then-main-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "About BIS",
+      "markdown": "# About BIS\n\n# About BIS\n\nThe Bureau of Industry and Security administers export controls, including the Entity List, for dual-use items.",
+      "links": [
+        "https://www.bis.gov/about-bis"
+      ],
+      "records": [
+        {
+          "source": "bis-entity-list",
+          "title": "About BIS",
+          "url": "https://www.bis.gov/about-bis"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "banner-then-main-h1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -41,6 +68,33 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-nextjs-shell",
+    "ok": false
+  },
+  {
+    "fixture": "press-release-h2.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology",
+      "markdown": "# BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology\n\n## Bureau of Industry \u0026 Security\n\n## BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology\n\n**WASHINGTON, D.C**. – Today, the U.S. Commerce Department’s Bureau of Industry and Security (BIS) released an interim final rule (IFR)—written by and at the direction of the Department of Treasury and the National Security Council—to address remote access to advanced super intelligence (SI) chips and servers. The rule is designed to ensure that existing restrictions on access to sensitive American technology cannot be circumvented through remote computing arrangements involving data centers in third countries.\n\nThe United States is the global leader in advanced computing and super intelligence technology and is committed to promoting the global adoption of American technology for legitimate commercial purposes while ensuring that sensitive technologies are not exploited in ways that threaten U.S. national security.",
+      "links": [
+        "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
+      ],
+      "records": [
+        {
+          "source": "bis-entity-list",
+          "title": "BIS Issues Rule Addressing Remote Access to American Super Intelligence Technology",
+          "url": "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "press-release-h2.json",
+    "case": "negative:http-404",
     "ok": false
   }
 ]

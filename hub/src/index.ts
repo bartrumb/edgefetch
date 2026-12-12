@@ -10,6 +10,7 @@
  *  - ONLY this Cloudflare Hub hosts inbound HTTP routes (`/admin`, `/mcp`, `/oauth/*`, `/fetch`, `/agents`). Edge nodes
  *    host ZERO inbound endpoints.
  */
+import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { DurableObject, tracing } from 'cloudflare:workers';
 
 import { cloudflareNativeSpanSink } from './cf-native-spans';
@@ -315,6 +316,8 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   EDGEFETCH_PUBLIC_ORIGIN?: string;
   EDGEFETCH_DISABLE_UPDATE_CHECK?: string;
   EDGEFETCH_TRACKER_LIST?: string;
+  /** `1` logs adapter outcomes worth looking at (see adapter-diagnostics.ts). Off by default. */
+  EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
   TRACKER_BUCKET?: TrackerBucketLike;
   EDGEFETCH_ENABLE_REMOTE_PACKS?: string;
   EDGEFETCH_DISABLE_REMOTE_PACKS?: string;
@@ -1556,6 +1559,7 @@ export default {
     // secrets (CALLER_TOKEN, VAULT_MASTER_KEY, ...) can never be overridden, so auth is unaffected. No-op without
     // VAULT_MASTER_KEY; cached 30 s per isolate; never throws.
     const deploymentEnv: Env = env;
+    configureAdapterDiagnostics(env);
     env = await applyHubSecretOverlayFromBinding(env);
     const url = new URL(request.url);
     if (typeof env.EDGEFETCH_PUBLIC_ORIGIN === 'string' && env.EDGEFETCH_PUBLIC_ORIGIN.trim() !== '') {

@@ -32,6 +32,7 @@ export interface IngestWorkflowParams {
 
 export interface Wave2EnvBindings {
   EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string;
+  EDGEFETCH_ADAPTER_DIAGNOSTICS?: string;
   DATA_GOV_API_KEY?: string;
   COURTLISTENER_API_KEY?: string;
   SAM_GOV_API_KEY?: string;

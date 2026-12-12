@@ -143,6 +143,7 @@ const suiteSpecs = [
   ['test/admin-robots-bypass.test.ts', 'admin-robots-bypass.test.mjs'],
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
   ['test/favicon.test.ts', 'favicon.test.mjs'],
+  ['test/adapter-diagnostics.test.ts', 'adapter-diagnostics.test.mjs'],
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
   ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],

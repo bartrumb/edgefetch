@@ -3,6 +3,7 @@
  * signed HMAC-SHA256 webhook delivery, and Markdown change-tracking diffs (`PR V2-2`).
  */
 
+import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { parseExactRetryAfterMs, routeFetchWithFailover, type AgentDispatchResult } from './agent-hub';
@@ -3117,6 +3118,7 @@ export function buildCrawlWorkflowFetchExecutor(params: {
 
 export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, CrawlWorkflowParams> {
   override async run(event: WorkflowEvent<CrawlWorkflowParams>, step: WorkflowStep): Promise<{ crawlId: string; status: string }> {
+    configureAdapterDiagnostics(this.env);
     const status = await step.do('check-crawl-record', async () => {
       if (!this.env.META) return 'unconfigured';
       const row = await this.env.META

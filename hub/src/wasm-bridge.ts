@@ -7,6 +7,7 @@
  * classification, and RE2 linear regex evaluation to the single Go implementation.
  */
 
+import type { AdapterDiagnostic } from './adapter-diagnostics';
 import coreWasmModule from './edgefetch-core.wasm';
 
 interface CoreReactorExports extends WebAssembly.Exports {
@@ -363,6 +364,13 @@ function createMinimalWasiImports(getMemory: () => WebAssembly.Memory): WebAssem
   };
 }
 
+let adapterDiagnosticsSink: ((entries: AdapterDiagnostic[]) => void) | null = null;
+
+/** Asks Go for adapter diagnostics on every raw call and hands them to `fn`; `null` turns it off (the default). */
+export function setAdapterDiagnosticsSink(fn: ((entries: AdapterDiagnostic[]) => void) | null): void {
+  adapterDiagnosticsSink = fn;
+}
+
 let onReactorInitHook: (() => void) | null = null;
 let inReactorInitHook = false;
 
@@ -616,7 +624,8 @@ function writeMetaAndRawStrings(
 export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: unknown, rawStr: string): T {
   noteWasmCallForTests(op);
   let reactor = getReactor();
-  const metaBytes = utf8Encoder.encode(JSON.stringify({ op, meta }));
+  const sink = adapterDiagnosticsSink;
+  const metaBytes = utf8Encoder.encode(JSON.stringify(sink ? { op, meta, diagnostics: true } : { op, meta }));
   let usedTotalLen = 0;
   let outLen = 0;
   let jsonText = '{}';
@@ -645,6 +654,8 @@ export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: u
   if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
     throw new Error(parsed.error);
   }
+  const found = sink ? (parsed as { adapterDiagnostics?: AdapterDiagnostic[] }).adapterDiagnostics : undefined;
+  if (sink && Array.isArray(found) && found.length > 0) sink(found);
   return parsed;
 }
 

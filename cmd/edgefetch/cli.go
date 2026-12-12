@@ -214,6 +214,10 @@ Environment Variables (Agent & MCP Modes):
   EDGEFETCH_CHECK_UPDATES Opt-in (=1) 24h background update notice on stderr in 'edgefetch mcp' (default: off)
   EDGEFETCH_PROXY_URL     Optional SOCKS5 egress proxy for crawl fetches: socks5://[user:pass@]host:port
                           (local DNS, SSRF-checked) or socks5h://... (proxy resolves DNS). Also --proxy=<url>.
+
+Diagnostics (any mode):
+  --adapter-diagnostics   Log when a site adapter refuses a page or returns no records (JSON lines on stderr).
+                          Also EDGEFETCH_ADAPTER_DIAGNOSTICS=1. Default: off.
 `, agent.Version)
 }
 

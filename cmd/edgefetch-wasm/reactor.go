@@ -350,7 +350,7 @@ func efCallRaw(metaLen uint32, totalLen uint32) (outLen uint32) {
 	if totalLen > metaLen {
 		rawStr = unsafe.String(&wasmInBuf[metaLen], int(totalLen-metaLen))
 	}
-	resp, err := dispatchWasmRawRPC(wasmInBuf[:metaLen], rawStr)
+	resp, err := dispatchWasmRawRPCWithDiagnostics(wasmInBuf[:metaLen], rawStr)
 	if err != nil {
 		writeWasmJSON(map[string]any{"error": err.Error()})
 		return uint32(len(wasmOutBuf))
@@ -512,6 +512,26 @@ func dispatchWasmRawStrRPC(metaBytes []byte, rawStr string) (string, bool, error
 	default:
 		return "", false, fmt.Errorf("unknown raw_str op %q", env.Op)
 	}
+}
+
+// dispatchWasmRawRPCWithDiagnostics adds `adapterDiagnostics` to the reply when the caller asks for it with
+// `"diagnostics":true`. Asking per call keeps the reactor stateless, so a replaced instance needs no setup. The reactor
+// is single-threaded, so the observer only sees this call.
+func dispatchWasmRawRPCWithDiagnostics(metaBytes []byte, rawStr string) (any, error) {
+	var req struct {
+		Diagnostics bool `json:"diagnostics"`
+	}
+	if !bytes.Contains(metaBytes, []byte(`"diagnostics":true`)) || json.Unmarshal(metaBytes, &req) != nil || !req.Diagnostics {
+		return dispatchWasmRawRPC(metaBytes, rawStr)
+	}
+	var found []extract.AdapterDiagnostic
+	extract.SetAdapterDiagnosticsObserver(func(d extract.AdapterDiagnostic) { found = append(found, d) })
+	defer extract.SetAdapterDiagnosticsObserver(nil)
+	resp, err := dispatchWasmRawRPC(metaBytes, rawStr)
+	if out, ok := resp.(map[string]any); ok && err == nil && len(found) > 0 {
+		out["adapterDiagnostics"] = found
+	}
+	return resp, err
 }
 
 func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {

@@ -140,6 +140,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	req := crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept}
 	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
 		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL}
+		req.StoreLarge = true
 	}
 	rep, via, err := fetch(twinCtx, crawl.FetchCall{
 		MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},

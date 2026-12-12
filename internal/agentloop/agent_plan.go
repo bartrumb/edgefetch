@@ -249,11 +249,11 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 		},
 		LLMToolDefinition{
 			Name:        "read_artifact",
-			Description: "Read a slice of a stored response artifact by artifactId (a 64-character hex SHA-256 or md:<sha256>) using offset and limit paging, e.g. to follow a [truncated: ...] marker.",
+			Description: "Read a slice of a stored response artifact by artifactId (a 64-character hex SHA-256, md:<sha256> or set:<sha256>) using offset and limit paging, e.g. to follow a [truncated: ...] marker.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID or md:<sha256> markdownArtifactId."},
+					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID, md:<sha256> markdownArtifactId, or set:<sha256> large download."},
 					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Optional output format (\"raw\" or \"markdown\")."},
 					"offset":     map[string]any{"type": "integer", "minimum": 0, "description": "Character/byte offset to start reading from (default 0)."},
 					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": 262144, "description": "Maximum characters to return in this page."},
@@ -267,7 +267,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID or md:<sha256> markdownArtifactId."},
+					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID, md:<sha256> markdownArtifactId, or set:<sha256> large download."},
 					"text":       map[string]any{"type": "string", "description": "Literal text to find (case-insensitive)."},
 					"pattern":    map[string]any{"type": "string", "description": "RE2 regular expression applied to each line; use (?i) to ignore case."},
 					"filter":     map[string]any{"type": "string", "description": "JSON record filter such as \"status=open, title~engineer\" for JSON arrays and NDJSON."},

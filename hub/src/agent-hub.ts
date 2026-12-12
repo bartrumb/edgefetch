@@ -25,6 +25,8 @@ import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
+import type { ArtifactSetSummary } from './artifact-set';
+import type { ArtifactSetPartAuthorization } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
 export interface FleetPlanResult {
@@ -92,9 +94,14 @@ export interface AgentAttachment {
 }
 
 export interface ArtifactDispatchPolicy {
-  mode: 'r2';
+  /** `sets` allows only artifact sets; nodes that do not know them ignore the policy. */
+  mode: 'r2' | 'sets';
   retention: 'transient' | 'stored';
   maxContentBytes: number;
+  /** Bodies over the byte cap may be stored as artifact sets. Sent only to nodes with `artifact-sets-v1`. */
+  sets?: { maxBytes: number };
+  /** Store sets in this user's private namespace. Never sent to the node. */
+  setUserId?: string;
 }
 
 export interface AuthorizeArtifactUploadParams {
@@ -107,10 +114,13 @@ export interface AuthorizeArtifactUploadParams {
   retention: string;
   storedBytes: number;
   contentBytes: number;
+  setPart?: ArtifactSetPartAuthorization['setPart'];
+  setContent?: string;
+  setIndex?: ArtifactSetPartAuthorization['setIndex'];
 }
 
 export type AuthorizeArtifactUploadResult =
-  | { ok: true }
+  | { ok: true; setUserId?: string }
   | { ok: false; status: number; error: string };
 
 const MAX_JOB_ARTIFACT_OBJECTS = 400;
@@ -460,6 +470,12 @@ export function parseRetryAfterCooldownMs(rawRetryAfter: unknown, now: number): 
   return DEFAULT_429_COOLDOWN_MS;
 }
 
+interface JobReply {
+  bodyText: string;
+  authorizedBlobs: Set<string>;
+  sets: Map<string, ArtifactSetSummary>;
+}
+
 interface PendingJob {
   jobId: string;
   jobNonce: string;
@@ -468,11 +484,14 @@ interface PendingJob {
   timer: ReturnType<typeof setTimeout>;
   requestIds: Set<string>;
   authorizedBlobs: Set<string>;
+  /** Verified set blocks (blob -> `<contentSha256>:<bytes>`) and accepted indexes (set ID -> hub-computed summary). */
+  setBlocks: Map<string, string>;
+  sets: Map<string, ArtifactSetSummary>;
   artifactPolicy?: ArtifactDispatchPolicy;
   uploadedObjects: number;
   uploadedStoredBytes: number;
   uploadedContentBytes: number;
-  resolve: (res: { bodyText: string; authorizedBlobs: Set<string> }) => void;
+  resolve: (res: JobReply) => void;
   reject: (err: Error) => void;
 }
 
@@ -1669,7 +1688,12 @@ export class AgentHubEngine {
                 Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, remainingSecs * 1_000 + 10_000));
 
               const agentSupportsArtifacts = Boolean(currentAtt.capabilities?.includes('artifacts-v1'));
-              const effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
+              const agentSupportsSets = Boolean(currentAtt.capabilities?.includes('artifact-sets-v1'));
+              let effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
+              if (effectiveArtifactPolicy?.sets && !agentSupportsSets) {
+                const { sets: _sets, setUserId: _setUserId, ...plain } = effectiveArtifactPolicy;
+                effectiveArtifactPolicy = plain.mode === 'r2' ? plain : undefined;
+              }
               const reqIds = new Set(
                 subRequests
                   .map((r) => (typeof (r as { id?: unknown })?.id === 'string' ? (r as { id: string }).id : ''))
@@ -1767,7 +1791,7 @@ export class AgentHubEngine {
               roundPaceWaitMs = Math.max(roundPaceWaitMs, bucketPaceWaitMs);
               if (jobResult === null) return; // this host's pause / Retry-After window outlasts the call budget
 
-              const { bodyText, authorizedBlobs } = jobResult;
+              const { bodyText, authorizedBlobs, sets } = jobResult;
               this.recordSocketJob(ws, att, 'ok');
               sitesUsed.push(att.siteId);
 
@@ -1850,6 +1874,15 @@ export class AgentHubEngine {
                   if (!bsha || !authorizedBlobs.has(bsha)) {
                     delete item.artifact;
                   }
+                }
+                if (item.artifactSet !== undefined) {
+                  // Only a set this job stored, described by what the hub itself read from the index.
+                  const recorded = sets.get(String((item.artifactSet as { id?: unknown } | null)?.id ?? ''));
+                  if (recorded) {
+                    const isPrivateSet = opts.artifactPolicy?.setUserId !== undefined;
+                    item.artifactSet = isPrivateSet ? { ...recorded, visibility: 'private' } : recorded;
+                  }
+                  else delete item.artifactSet;
                 }
                 finalResults[origIdx] = item;
                 const itemHost = extractPrimaryHost(dispatchedReq?.url);
@@ -2035,13 +2068,14 @@ export class AgentHubEngine {
     requestIds: Set<string> = new Set(),
     artifactPolicy?: ArtifactDispatchPolicy,
     robotsBypassHosts?: string[],
-  ): Promise<{ bodyText: string; authorizedBlobs: Set<string> }> {
+  ): Promise<JobReply> {
+    const { setUserId: _setUserId, ...framePolicy } = artifactPolicy ?? {};
     const frameText = JSON.stringify({
       type: 'dispatch',
       jobId,
       jobNonce,
       trace,
-      ...(artifactPolicy ? { artifacts: artifactPolicy } : {}),
+      ...(artifactPolicy ? { artifacts: framePolicy } : {}),
       ...(robotsBypassHosts && robotsBypassHosts.length > 0 ? { robotsBypassHosts } : {}),
       call,
     });
@@ -2052,7 +2086,7 @@ export class AgentHubEngine {
       );
     }
 
-    return new Promise<{ bodyText: string; authorizedBlobs: Set<string> }>((resolve, reject) => {
+    return new Promise<JobReply>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(jobId);
         reject(new Error(`agent ${siteId} timed out after ${timeoutMs}ms`));
@@ -2066,6 +2100,8 @@ export class AgentHubEngine {
         timer,
         requestIds,
         authorizedBlobs: new Set<string>(),
+        setBlocks: new Map(),
+        sets: new Map(),
         ...(artifactPolicy ? { artifactPolicy } : {}),
         uploadedObjects: 0,
         uploadedStoredBytes: 0,
@@ -2103,7 +2139,7 @@ export class AgentHubEngine {
     if (!nonceOk || !siteOk) {
       return { ok: false, status: 403, error: 'invalid_job_credentials' };
     }
-    if (!job.artifactPolicy || job.artifactPolicy.mode !== 'r2') {
+    if (!job.artifactPolicy || (params.setPart ? !job.artifactPolicy.sets : job.artifactPolicy.mode !== 'r2')) {
       return { ok: false, status: 400, error: 'artifacts_not_enabled_for_job' };
     }
     if (params.retention !== job.artifactPolicy.retention) {
@@ -2126,6 +2162,20 @@ export class AgentHubEngine {
       job.uploadedObjects += 1;
       job.uploadedStoredBytes += params.storedBytes;
       job.uploadedContentBytes += params.contentBytes;
+    }
+    if (params.setPart) {
+      // Set parts never count as artifacts of the reply. An index is accepted only when this job uploaded every block
+      // it lists with that content, so a node cannot point a set at objects it has not shown.
+      const { blobSha256: blob = '', setContent, setIndex } = params;
+      if (setContent && blob) job.setBlocks.set(blob, setContent);
+      if (setIndex) {
+        if (!setIndex.blocks.every(([b, content]) => job.setBlocks.get(b) === content)) {
+          return { ok: false, status: 422, error: 'artifact_set_block_missing' };
+        }
+        job.sets.set(setIndex.summary.id, setIndex.summary);
+      }
+      const { setUserId } = job.artifactPolicy;
+      return { ok: true, ...(setUserId !== undefined ? { setUserId } : {}) };
     }
     if (typeof params.blobSha256 === 'string' && /^[0-9a-f]{64}$/i.test(params.blobSha256.trim())) {
       job.authorizedBlobs.add(params.blobSha256.trim().toLowerCase());
@@ -2162,7 +2212,7 @@ export class AgentHubEngine {
     }
     clearTimeout(job.timer);
     this.pending.delete(jobId);
-    job.resolve({ bodyText, authorizedBlobs: new Set(job.authorizedBlobs) });
+    job.resolve({ bodyText, authorizedBlobs: new Set(job.authorizedBlobs), sets: job.sets });
     return { ok: true, status: 200 };
   }
 }

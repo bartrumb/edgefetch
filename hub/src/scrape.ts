@@ -8,6 +8,7 @@
  *    and tracked in `META` D1 `documents` with `(content_sha256, format, pipeline_version)` uniqueness.
  */
 
+import type { ArtifactSetSummary } from './artifact-set';
 import {
   clampMaxAgeMsByPolicy,
   resolveAdapterPolicyById,
@@ -177,6 +178,7 @@ import {
   writePrivateArtifactToR2,
   type ArtifactRetention,
   type OptionalStorageBindings,
+  MAX_ARTIFACT_PAGE_LIMIT,
 } from './storage';
 import {
   classifyContentState,
@@ -4429,6 +4431,19 @@ export async function executeScrapeCall(params: {
         ...(hostAdapterPolicy.allowTruncatedStream && !rawBase64Requested ? { allowTruncatedStream: true } : {}),
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
+        // A text or data file over the byte cap is stored as an artifact set (see `largeTextResponse`). Not when the
+        // caller asked for checks or bytes that only work on the whole body.
+        ...(env.ARTIFACTS &&
+        retentionMode &&
+        retentionMode !== 'off' &&
+        renderMode !== 'always' &&
+        inlineActions.length === 0 &&
+        !rawBase64Requested &&
+        !redactPii &&
+        !checkPromptInjection &&
+        !hostAdapterPolicy.allowTruncatedStream
+          ? { storeLarge: true }
+          : {}),
       },
     ],
   };
@@ -4661,6 +4676,7 @@ export async function executeScrapeCall(params: {
                     baseUrl: normalizedUrl,
                   })
                 : atsShapedFull;
+            const atsSet = !isPrivateScrape ? (atsItem.artifactSet as ArtifactSetSummary | undefined) : undefined;
             const atsArt = !isPrivateScrape ? (atsItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
             const rawAtsTitle = filteredBoard ? filteredBoard.title : formatted!.title;
             const atsTitle = sanitizeScrapedMetadataField(
@@ -4758,7 +4774,7 @@ export async function executeScrapeCall(params: {
                 rendered: false,
                 contentState: 'active' as const,
                 ...(atsArt?.contentSha256 ? { contentSha256: atsArt.contentSha256 } : {}),
-                ...(atsArt?.blobSha256 ? { artifactId: atsArt.blobSha256 } : {}),
+                ...(atsArt?.blobSha256 ? { artifactId: atsArt.blobSha256 } : atsSet ? { artifactId: atsSet.id, artifactSet: atsSet } : {}),
                 ...(atsMdArtifactId ? { markdownArtifactId: atsMdArtifactId } : {}),
                 ...(atsJobPostingOut ? { jobPosting: atsJobPostingOut } : {}),
                 ...(atsJobsBudgeted.records ? { jobs: atsJobsBudgeted.records } : {}),
@@ -5518,6 +5534,7 @@ export async function executeScrapeCall(params: {
                 baseUrl: normalizedUrl,
               })
             : twinShapedFull;
+        const twinSet = !isPrivateScrape ? (twinItem.artifactSet as ArtifactSetSummary | undefined) : undefined;
         const twinArt = !isPrivateScrape ? (twinItem.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
         let twinMdArtifactId: string | undefined;
         if (twinShaped.truncated && env.ARTIFACTS && twinShapedFull.markdown && payload.ephemeral !== true) {
@@ -5806,7 +5823,7 @@ export async function executeScrapeCall(params: {
             contentState: twinContentState.state,
             ...(twinContentState.reason ? { contentStateReason: twinContentState.reason } : {}),
             ...(twinArt?.contentSha256 ? { contentSha256: twinArt.contentSha256 } : {}),
-            ...(twinArt?.blobSha256 ? { artifactId: twinArt.blobSha256 } : {}),
+            ...(twinArt?.blobSha256 ? { artifactId: twinArt.blobSha256 } : twinSet ? { artifactId: twinSet.id, artifactSet: twinSet } : {}),
             ...(twinMdArtifactId ? { markdownArtifactId: twinMdArtifactId } : {}),
             ...(twinSafeJobPosting ? { jobPosting: twinSafeJobPosting } : {}),
             ...(twinRecordsBudgeted.records !== undefined ? { records: twinRecordsBudgeted.records } : {}),
@@ -6556,6 +6573,45 @@ export async function executeScrapeCall(params: {
         ...(robotsHint ? { hint: robotsHint } : {}),
         ...(blockedInfo ? { blocked: blockedInfo } : {}),
         ...(errItemTrace ? { trace: errItemTrace } : {}),
+      },
+    };
+  }
+
+  // A text or data file over the byte cap: the node stored all of it, so the reply is its start plus the ID to read on.
+  const largeText = item.artifactSet as ArtifactSetSummary | undefined;
+  if (largeText && item.truncated === true && typeof item.body === 'string') {
+    await deleteOptionsScrapeCacheIfNoCache();
+    let nextOffset = Math.min(item.body.length, maxChars ?? MAX_ARTIFACT_PAGE_LIMIT);
+    if (nextOffset > 1 && nextOffset < item.body.length && /[\ud800-\udbff]/.test(item.body[nextOffset - 1]!)) nextOffset--;
+    const prefix = sanitizeMarkdownPageSlice('', 0, item.body.slice(0, nextOffset));
+    const largeTextTrace = getItemTrace(item);
+    return {
+      status: 200,
+      via: fetchResUsed.via,
+      body: {
+        ok: true,
+        cached: false,
+        pipelineVersion: SCRAPE_PIPELINE_VERSION,
+        url: normalizedUrl,
+        finalUrl: resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost),
+        status: item.status ?? 200,
+        via: fetchResUsed.via,
+        rendered: false,
+        contentState: 'active' as const,
+        contentSha256: largeText.contentSha256,
+        artifactId: largeText.id,
+        artifactSet: largeText,
+        ...(stringFormats.has('markdown') ? { markdown: prefix } : {}),
+        ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(prefix) } : {}),
+        truncated: true,
+        totalChars: largeText.chars,
+        nextOffset,
+        remainingChars: Math.max(0, largeText.chars - nextOffset),
+        warnings: [
+          'This file is too large to return or convert whole; only its start is shown. Page the rest with read_artifact or find text and records with search_artifact, using artifactId. Other formats and filters were not applied.',
+        ],
+        metadata: { contentType: item.contentType },
+        ...(largeTextTrace ? { trace: largeTextTrace } : {}),
       },
     };
   }

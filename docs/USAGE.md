@@ -75,6 +75,17 @@ Some adapter feeds (job boards, package registries) are bigger than the 4 MiB th
 - **Finished document:** at most 4 MiB.
 - **Versions:** nodes that can do this advertise `site-doc-v1`. The hub prefers them for adapter feeds. With only older nodes connected, a large feed behaves as it did before.
 
+### Large Downloads (`set:` Artifacts)
+
+A text, JSON, NDJSON, XML or CSV body over the request's byte limit used to come back as `too_large`. The node now streams it to the same temp file and stores all of it in the hub, in blocks of about 1 MiB of text. The reply has `outcome: "ok"`, `truncated: true`, the start of the file and an `artifactSet` with its ID, size and whole-file SHA-256. Feeds that a site adapter finishes on the node get an `artifactSet` beside the finished document.
+
+- **Read and search:** pass the ID (`set:<sha256>`) to `read_artifact`, `search_artifact` or `GET /v1/artifacts/{id}`. A read opens only the blocks it needs. A search reads at most 64 MiB of text per call; follow `nextCursor` for the rest.
+- **Limits:** 256 MiB of text (or `EDGEFETCH_MAX_FEED_BYTES` if lower) and 128 MiB compressed per file. A file over them, an error page, a bot challenge or a binary file is never stored, and the result is `too_large` as before.
+- **Where:** R2 on Cloudflare, with the same `tmp/` and `raw/` expiry as other artifacts. The self-hosted hub keeps them in `sets/` in its data directory for 24 hours, 4 GiB in all; without a data directory it stores none.
+- **Access:** the rules of every other artifact. A member's sets open only for that member. Private scrapes store nothing.
+- **Time:** the whole file has to download and upload within the request's time limit (`maxSeconds` on `POST /fetch`). If the limit is too short, the result is `too_large`.
+- **Versions:** nodes that can do this advertise `artifact-sets-v1`. With an older node or hub, results are as they were.
+
 ### Egress Through a SOCKS5 Proxy (`--proxy` / `EDGEFETCH_PROXY_URL`)
 
 A self-hosted node (`--mode=agent`, the standalone server/hub binary, `edgefetch scrape|map|crawl`, `edgefetch mcp`, `serve` and `desktop`) can send its crawl traffic through one SOCKS5 proxy:
@@ -220,7 +231,7 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 | `catalog` | `crawl:fetch` | Polite full-store product & variant inventory extraction (`Shopify` custom domains & `/products.json`, `WooCommerce` Store API) with `1s` per-host pacing, `429 Retry-After` cooldowns, `<50%` shrink guard, R2 NDJSON snapshots, and variant-level diffs. |
 | `search_collection` | `crawl:read` | Queries a specific crawled `SEARCH` D1 FTS5 collection directly via BM25 ranking. |
 | `interact` | `crawl:fetch` | Drives a sandboxed headless Chromium session on a `browser-v1` node (`click`, `fill`, `press`, `scroll`, `wait`, PNG screenshots, YouTube transcripts). |
-| `read_artifact` | `crawl:read` | Pages stored artifacts by `artifactId` (`blobSha256` or `md:<sha256>`) + `offset` + `limit` (`format: "raw"\|"markdown"`). |
+| `read_artifact` | `crawl:read` | Pages stored artifacts by `artifactId` (`blobSha256`, `md:<sha256>` or `set:<sha256>`) + `offset` + `limit` (`format: "raw"\|"markdown"`). |
 | `search_artifact` | `crawl:read` | Finds `text`, an RE2 `pattern` or JSON records (`filter`, `jsonFilter` syntax) inside one stored artifact without paging it. Each match's `offset` works in `read_artifact`; follow `nextCursor` for more. |
 | `fetch_url` | `crawl:fetch` | Low-level single-URL fetch returning status, `httptrace` phase timing, `stageTimingsMs`, headers, `waf`, and outcome. |
 | `fetch_batch` | `crawl:fetch` | Low-level multi-URL batch fetch (`concurrency: 4`) across `page` / `json` / `text` / `feed` / `pdf` kinds. |
@@ -249,7 +260,7 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 
 ### Optional Three-Layer Cloudflare Storage (`ARTIFACTS` R2 + `META` D1 + `SEARCH` D1 FTS5)
 All storage bindings in [`hub/wrangler.toml`](../hub/wrangler.toml) are optional. When enabled:
-- **`ARTIFACTS` R2 Bucket:** Configure two prefix lifecycle expiration rules: `tmp/` -> **1 day**, `raw/` -> **30 days**. Derived Markdown lives under `derived/<pipelineVersion>/markdown/<contentSha256>`.
+- **`ARTIFACTS` R2 Bucket:** Large downloads are many objects, so one 256 MiB file is up to 275 writes. Configure two prefix lifecycle expiration rules: `tmp/` -> **1 day**, `raw/` -> **30 days**. Derived Markdown lives under `derived/<pipelineVersion>/markdown/<contentSha256>`.
 - **`META` D1 (`hub/migrations/meta/0001_tracking.sql`):** Tracks `artifacts` (`verified_at`), `pages`, `fetches` (90-day scheduled prune), `documents`, and `crawls`.
 - **`SEARCH` D1 (`hub/migrations/search/0001_fts.sql`):** External-content `FTS5` (`porter unicode61 remove_diacritics 2`) with atomic `DELETE` + `INSERT` page replacement and a 7 GB warn / 9 GB stop capacity guard.
 

@@ -22,6 +22,7 @@ Package `agent` implements the outbound-only WebSocket worker loop connecting Ed
 - `[agent.go:Run]`: `replyClient.CheckRedirect` returns `http.ErrUseLastResponse` so bearer tokens never follow redirects; reconnect counter resets after `HealthyResetDur` (`30s`) of uptime.
 - `[agent.go:handleDispatchWithOpts]`: Skips `dispatch` frames missing `JobID` or `JobNonce`, clamps `call.Options.Concurrency` to `1` for single-URL dispatches and up to `4` (`crawl.MaxConcurrency`) for multi-URL batches, enforces per-host `PauseMs`/`PauseJitterMs` floors and a `min(cfg.PauseMs, 250)` cross-domain `GapMs` floor, drains active jobs up to `ShutdownDrain` (`25s`) after `parentCtx` cancellation, and strips inline `res.Body`/`res.BodyEncoding` whenever `msg.Artifacts.Mode == "r2"` and `call.Options.IncludeBody` is set.
 - `[agent.go:uploadArtifact]`, `[agent.go:uploadReply]`: Gzip-compress payloads and retry up to 3 attempts on transport errors or HTTP `502`/`503`/`504` (plus `409` on `uploadArtifact`).
+- `[artifact_set.go:setUploader]`: Stores a large download for a request with `storeLarge` when the dispatch has `artifacts.sets`: at most 4 block uploads at once, index last, the first failure cancels the rest and leaves the result as it would be without storage.
 
 ## Side Effects
 - `[config.go:LoadConfigFrom]`, `[config.go:isDockerBridgeHost]`: Reads `optionsPath` from disk via `os.ReadFile` and reads process environment variables.

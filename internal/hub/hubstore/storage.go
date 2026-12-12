@@ -70,6 +70,9 @@ type Store struct {
 	memRing                  []string
 	memBlobs                 map[string][]byte
 	state                    persistedStoreState
+
+	setPruneMu sync.Mutex
+	setPruned  time.Time
 }
 
 func evictOldestEntry[V any](m map[string]V, capLimit int, tsOf func(V) int64) {
@@ -120,6 +123,9 @@ func NewStore(dataDir string, maxMemBytes int) (*Store, error) {
 	s.state.Blobs, s.state.Artifacts = nonNilMap(s.state.Blobs), nonNilMap(s.state.Artifacts)
 	s.state.ScrapeCache, s.state.Hosts = nonNilMap(s.state.ScrapeCache), nonNilMap(s.state.Hosts)
 	s.state.Jobs, s.state.Settings = nonNilMap(s.state.Jobs), nonNilMap(s.state.Settings)
+	if s.SetsEnabled() {
+		s.pruneSets(time.Now())
+	}
 	return s, nil
 }
 

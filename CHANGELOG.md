@@ -2,12 +2,21 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.53] - 2026-12-12
+
+### Added
+- **Large site feeds are read instead of failing** (#470). When a feed is over the hub's request limit, the node streams it to disk, runs the site adapter there and returns only the finished document. Feeds up to 256 MiB are accepted (`EDGEFETCH_MAX_FEED_BYTES` changes that). Nodes need 2.8.53 for this.
+
+### Changed
+- Five more Schema.org page adapters are pure-data `dsl: 2` (#471).
+- Generated schema, adapter READMEs and inventory are regenerated.
 
 ### Fixed
-- **Pages keep their text when an adapter returns only a summary.** Adapters that build a short card from structured data used to replace the whole page with it, so `nhs.uk/conditions/asthma/` returned about 30 words. When the card holds less than half of the page's words, the page text now follows it under `## Page Text`.
-- Shops that wrap only gallery images in `<article>` no longer lose the rest of the page.
-- Stored Markdown is rebuilt on the next read (pipeline version 43), so pages cached earlier get these fixes.
+- **Pages keep their text when an adapter returns only a summary** (#472). Adapters that build a short card from structured data used to replace the whole page with it, so `nhs.uk/conditions/asthma/` returned about 30 words. When the card holds less than half of the page's words, the page text now follows it under `## Page Text`.
+- Shops that wrap only gallery images in `<article>` no longer lose the rest of the page (#472).
+- Stored Markdown is rebuilt on the next read (pipeline version 43), so pages cached earlier get these fixes (#472).
+- Adapters no longer refuse a good page because its heading is the site's name, or because its title contains an error code such as `429` inside a longer word or number (#473).
+- Packages with more than 500 development branches listed first no longer report a branch as their latest version (#470).
 
 ## [2.8.52] - 2026-12-12
 

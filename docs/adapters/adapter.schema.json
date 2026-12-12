@@ -5872,6 +5872,7 @@
               "type": "boolean"
             },
             "rejectShellProbe": {},
+            "rejectSmallPage": {},
             "rejectStrictJsonError": {
               "type": "boolean"
             },
@@ -7304,9 +7305,11 @@
                   "strict",
                   "truncate",
                   "editorjs",
-                  "escapeMarkdown"
+                  "escapeMarkdown",
+                  "richMarkdown",
+                  "encode"
                 ],
-                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown."
+                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown|richMarkdown. resolveUrl: encode."
               },
               "noImages": {
                 "type": "boolean"

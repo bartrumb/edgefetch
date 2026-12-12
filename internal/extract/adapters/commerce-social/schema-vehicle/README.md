@@ -5,7 +5,7 @@ Universal Schema.org extractor for Vehicle, Car, Motorcycle, and MotorizedBicycl
 
 - **ID:** `schema-vehicle`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.hondaofseattle.com`
@@ -18,7 +18,7 @@ Universal Schema.org extractor for Vehicle, Car, Motorcycle, and MotorizedBicycl
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-vehicle` | `*` | `legacy/schema_vehicle_html` ([wave3SchemaExtractVehicle](../../../wave3_schema.go#L676-L903)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal Schema.org Vehicle/Car walker validating 17-char VINs and powertrain specifications. |
+| `html` | `schema-vehicle` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

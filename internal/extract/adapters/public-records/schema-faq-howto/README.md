@@ -19,7 +19,7 @@ Universal Schema.org extractor for FAQPage Q&A and HowTo step-by-step instructio
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-faq-howto` | `*` | `legacy/schema_faq_howto_html` ([wave3SchemaExtractFAQHowTo](../../../wave3_schema.go#L907-L945)) | `needs-code:complex-graph-or-state-machine` — Resolves Schema.org FAQPage/HowTo @graph @id cross-references and vertical yield scoring in wave3_schema.go. |
+| `html` | `schema-faq-howto` | `*` | `legacy/schema_faq_howto_html` ([wave3SchemaExtractFAQHowTo](../../../wave3_schema.go#L574-L612)) | `needs-code:complex-graph-or-state-machine` — Resolves Schema.org FAQPage/HowTo @graph @id cross-references and vertical yield scoring in wave3_schema.go. |
 
 ## Fixtures & Testing
 

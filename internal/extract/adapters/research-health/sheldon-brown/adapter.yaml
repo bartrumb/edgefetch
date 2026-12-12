@@ -164,6 +164,25 @@ htmlRoutes:
           steps:
             - op: regex
               pattern: /404(?:$|\?)
+        _artT:
+          cssText:
+            - "#articletitle"
+          steps:
+            - op: rejectNegativeTitle
+              values:
+                - search
+                - 99spokes
+                - 99 spokes
+                - geometrygeeks
+                - geometry geeks
+                - ulproductiq
+                - ul productiq
+                - ulproduct iq
+                - ul product iq
+                - saferproducts
+            - op: plainField
+              maxChars: 240
+        # Articles end with a footer `<h1>Links:</h1>`, so that heading is never the title.
         _h1T:
           cssText:
             - main h1
@@ -184,6 +203,12 @@ htmlRoutes:
                 - saferproducts
             - op: plainField
               maxChars: 240
+            - op: when
+              when:
+                op: matches
+                value: (?i)^links:?$
+                not: true
+              else: ""
         _ogT:
           metaKeys:
             - og:title
@@ -264,6 +289,7 @@ htmlRoutes:
               maxChars: 240
         docTitle:
           coalesceVars:
+            - _artT
             - _h1T
             - _ogT
             - _tagT

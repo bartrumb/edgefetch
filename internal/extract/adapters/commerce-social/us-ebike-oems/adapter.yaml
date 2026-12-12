@@ -42,6 +42,31 @@ htmlRoutes:
               css: table
               mode: rows
               maxRows: 25
+          selectAll:
+            # Benno: one comparison table per model, one value column per motor. A value that spans every motor is a
+            # single cell, so the cells are joined instead of being lined up under the motor columns.
+            modelRows:
+              css: .bb_comparison_table tr
+              maxItems: 500
+              parentHeading: { parentCss: section, headingCss: h3, intoField: model }
+              fields:
+                label: { cssText: ["th, td"] }
+                value: { cssAllText: { selector: "td + td, th + td, th + th", limit: 8, dedupe: false, join: " / " } }
+      collections:
+        specRows:
+          arrayPath: specs
+          filter:
+            any:
+              - { field: Spec, op: truthy }
+              - { field: Detail, op: truthy }
+        modelSpecs:
+          arrayPath: modelRows
+          filter:
+            all:
+              - { field: value, op: truthy }
+              - any:
+                  - { field: label, op: truthy }
+                  - { field: value, op: matches, value: "(?i)^(?:performance|cargo|active)\\b" }
       vars:
         title: { cssText: [h1], metaKeys: [og:title], jsonLdPaths: [name], sliceMax: 240 }
         brand: { jsonLdPaths: [brand.name, brand], sliceMax: 80 }
@@ -53,6 +78,9 @@ htmlRoutes:
         avail: { whenVars: [rawAvail], template: "{rawAvail}", steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }] }
         desc: { metaKeys: [description, og:description], jsonLdPaths: [description], sliceMax: 800 }
         mainP: { cssAllText: { selector: "main p", limit: 10, join: "\n\n" }, sliceMax: 1200 }
+        # The model tables make the output long enough that the page's other text is not added to it later.
+        hasModels: { lenOf: modelSpecs, steps: [{ op: when, when: { op: gt, num: 0 }, else: "" }] }
+        pageText: { whenVars: [hasModels], mainContentMd: true }
         ebikeClass: { regexExtract: { pattern: "\\b(Class\\s*[123])\\b", group: 1 } }
         batNum: { regexExtract: { pattern: "\\b([2-9][0-9]{2}|1[0-9]{3})\\s*Wh\\b", group: 1 } }
         batteryWh: { whenVars: [batNum], template: "{batNum} Wh" }
@@ -72,12 +100,22 @@ htmlRoutes:
           - { label: Availability, template: "{avail}", whenVar: avail }
         sections:
           - heading: E-Bike Specifications
-            arrayPath: specs
+            arrayPath: specRows
             columns:
               - { header: Spec, paths: [Spec] }
               - { header: Detail, paths: [Detail] }
+          - heading: Full Specifications
+            arrayPath: modelSpecs
+            limit: 400
+            groupBy: { field: model, defaultGroup: Model, maxGroups: 20, headingTemplate: "{group}" }
+            itemVars:
+              spec: { paths: [label], default: Motor Line }
+            columns:
+              - { header: Spec, template: "{spec}" }
+              - { header: Detail, paths: [value] }
           - { heading: Overview, textVar: desc, whenVar: desc }
           - { textVar: mainP, whenVar: mainP }
+          - { heading: Page Text, textVar: pageText, whenVar: pageText }
         recordFields:
           batteryWh: "{batteryWh}"
           brand: "{brand}"

@@ -13,6 +13,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - `ftc-cases` takes the date from the page's own date field, not from a promoted article.
 - npm pages for packages with a large registry file, such as `react`, include the README again. Since 2.8.53 a node finished that file itself and skipped the separate README read.
 - Page text added below an adapter's summary no longer repeats what the summary already has, and recipe and PyPI pages get none. A PyPI page had grown from 7,600 to 65,000 characters. Adapters opt out with `completeOutput: true`.
+- Site adapters no longer use a logo or banner heading as the page title: `sheldon-brown`, `mitre-cwe-capec`,
+  `bugzilla`, `bis-entity-list`, `bts-transtats`, `eia`, `fed-h15-datadownload`, `openstreetmap`, `finalsite` and
+  `enterprise-ats-full` (Avature) now use the heading of the page itself.
+- `supremecourt-gov` lists every opinion of a term instead of the first table only (67 of 67 instead of 10 of 10).
+- `eia` reads all three price tables of the Gasoline and Diesel Fuel Update, each under its own heading and with its
+  real column names.
+- `us-ebike-oems` shows the model specification tables of Benno pages as label and value pairs instead of empty rows.
 
 ## [2.8.53] - 2026-12-12
 

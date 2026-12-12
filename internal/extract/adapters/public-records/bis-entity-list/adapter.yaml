@@ -86,6 +86,17 @@ htmlRoutes:
                 text:
                   cssText:
                     - :scope
+            releaseHeads:
+              css: main h2
+              excludeCss:
+                - header
+                - nav
+                - footer
+              maxItems: 1
+              fields:
+                text:
+                  cssText:
+                    - :scope
             anchors:
               css: a[href]
               maxItems: 500
@@ -184,6 +195,46 @@ htmlRoutes:
           coalesceVars:
             - _pfUrl
             - _pfProbe
+        tMainH1:
+          cssText:
+            - main h1
+          trim: true
+          sliceMax: 240
+          steps:
+            - op: when
+              when:
+                op: in
+                ignoreCase: true
+                not: true
+                values:
+                  - search
+                  - menu
+                  - navigation
+                  - harmonized tariff schedule
+                  - customs rulings online search system (cross)
+                  - usa trade online
+                  - bureau of industry and security
+                  - bureau of industry & security
+              else: ""
+        # A press release page has no h1 or <title> of its own: the headline is the first h2 below the agency header.
+        tRelease:
+          template: "{releaseHeading}"
+          whenVars:
+            - isRelease
+            - releaseHeading
+        isRelease:
+          template: "{requestUrl}"
+          steps:
+            - op: when
+              when:
+                op: matches
+                value: (?i)/press-release/
+              else: ""
+        releaseHeading:
+          paths:
+            - releaseHeads.0.text
+          trim: true
+          sliceMax: 240
         tH1:
           cssText:
             - h1
@@ -202,6 +253,8 @@ htmlRoutes:
                   - harmonized tariff schedule
                   - customs rulings online search system (cross)
                   - usa trade online
+                  - bureau of industry and security
+                  - bureau of industry & security
               else: ""
         tOg:
           metaKeys:
@@ -240,12 +293,21 @@ htmlRoutes:
                   - harmonized tariff schedule
                   - customs rulings online search system (cross)
                   - usa trade online
+                  - lock
               else: ""
+        tBanner:
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 240
         title:
           coalesceVars:
+            - tMainH1
+            - tRelease
             - tH1
             - tOg
             - tTag
+            - tBanner
           steps:
             - op: rejectNegativeTitle
               values:

@@ -1,0 +1,17 @@
+{
+  "adapterId": "bts-transtats",
+  "mode": "html",
+  "inputUrl": "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>OST_R | BTS | Transtats Data Tables</title></head><body><section class=\"usa-banner\"><h1 class=\"sr-only\">USA Banner</h1></section><form id=\"form1\"><table class=\"mediumTABLE\"><tr><th colspan=\"2\" class=\"libraryTH\">Database Name:&nbsp;Airline On-Time Performance Data</th></tr><tr><td colspan=\"2\">Database Profile</td></tr></table><table class=\"mediumTABLE\"><tr><th>Table Name</th><th colspan=\"4\">Description</th></tr><tr><td class=\"dataTD\" scope=\"row\"><a href=\"Fields.asp?gnoyr_VQ=FGK\">Marketing Carrier On-Time Performance (Beginning January 2018)</a></td><td class=\"dataTD\" colspan=\"4\">Marketing carriers market flights for themselves and, in some cases, for regional code share partners. Table shows on-time data for the marketing carrier network, if applicable, the marketing carrier that is the reporting carrier and the marketing carriers code-share affiliates as a group. Reporting carriers that do not market flights are included in the regional code share group. Table shows: on-time arrival and departure data for non-stop domestic flights by month and year, by marketing network, marketing carrier that reports and regional code-share group, by origin and destination airport. Includes scheduled and actual departure and arrival times, canceled and diverted flights, taxi-out and taxi-in times, causes of delay and cancellation, air time, and non-stop distance. Use Download for individual flight data.</td></tr></table><p>Marketing carriers market flights for themselves and for regional code share partners.</p></form></body></html>",
+  "expectTitleIncludes": "Airline On-Time Performance Data",
+  "expectMarkdownIncludes": [
+    "# Airline On-Time Performance Data"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

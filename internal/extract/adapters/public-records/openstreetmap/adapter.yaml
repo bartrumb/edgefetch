@@ -968,10 +968,19 @@ htmlRoutes:
               - text
           limit: 10
       vars:
+        # The first h1 on every page is the site logo.
         h1:
           cssText:
             - h1
           sliceMax: 256
+          steps:
+            - op: when
+              when:
+                op: equals
+                value: openstreetmap
+                ignoreCase: true
+                not: true
+              else: ""
         ogTitle:
           metaKeys:
             - og:title

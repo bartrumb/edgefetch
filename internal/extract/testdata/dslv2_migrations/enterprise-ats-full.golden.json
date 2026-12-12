@@ -376,6 +376,23 @@
     "ok": false
   },
   {
+    "fixture": "html-avature-logo-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Software Engineer - Electronic Trading",
+      "markdown": "# Senior Software Engineer - Electronic Trading\n\n- **Location**: Dublin\n\nLocation Dublin\n\n## Description \u0026 Requirements\n\nThe Electronic Trading Platform connects buy-side and sell-side institutions across global markets.",
+      "links": [
+        "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
+      ]
+    }
+  },
+  {
+    "fixture": "html-avature-logo-h1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "html-cornerstone-article.json",
     "case": "positive",
     "ok": true,

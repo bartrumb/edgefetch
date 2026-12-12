@@ -1,0 +1,18 @@
+{
+  "adapterId": "finalsite",
+  "mode": "html",
+  "inputUrl": "https://www.choate.edu/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Choate Rosemary Hall | Private Boarding &amp; Day School</title><meta property=\"og:title\" content=\"Choate Rosemary Hall | Private Boarding &amp; Day School\"><meta name=\"description\" content=\"An independent boarding and day school in Wallingford, CT.\"></head><body><header class=\"fsHeader\" id=\"fsHeader\"><section class=\"fsElement fsNavigation\"><header><h2 class=\"fsElementTitle\">In This Section</h2></header></section></header><main id=\"fsPageContent\"><div class=\"fsElement fsContent\"><div class=\"fsElementContent\"><h2>Who You're About to be</h2><p>We see the Choate experience as the handshake between today's you and the future you.</p></div></div><section class=\"fsElement fsNews\"><header><h1 class=\"fsElementTitle\">In the News</h1></header><p>Campus news and stories.</p></section></main></body></html>",
+  "expectTitleIncludes": "Choate Rosemary Hall",
+  "expectMarkdownIncludes": [
+    "# Choate Rosemary Hall",
+    "handshake between"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

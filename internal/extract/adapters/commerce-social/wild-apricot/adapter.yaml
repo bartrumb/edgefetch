@@ -88,7 +88,7 @@ htmlRoutes:
                     - :scope
             evLinks1:
               css: .WaGadgetEventsStateDetails a[href]
-              maxItems: 60
+              maxItems: 500
               fields:
                 text:
                   cssText:
@@ -106,7 +106,7 @@ htmlRoutes:
                     - :scope
             evLinks2:
               css: .WaGadgetUpcomingEvents a[href]
-              maxItems: 60
+              maxItems: 500
               fields:
                 text:
                   cssText:
@@ -124,7 +124,7 @@ htmlRoutes:
                     - :scope
             evLinks3:
               css: .WaGadgetEvents a[href]
-              maxItems: 60
+              maxItems: 500
               fields:
                 text:
                   cssText:

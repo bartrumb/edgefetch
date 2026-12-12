@@ -92,8 +92,6 @@ func IsRound2HTMLMode(mode string) bool {
 		"courseleaf_courses_html",
 		"chambermaster_html",
 		"schema_recipe_html",
-		"schema_event_html",
-		"schema_localbusiness_html",
 		"job_boards_jsonld_html",
 		"laserfiche_missing_repo_html":
 		return true
@@ -141,10 +139,6 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 		out = round2RunChamberMaster(rawHTML, u, extractorID)
 	case "schema_recipe_html":
 		out = round2RunSchemaRecipe(rawHTML, u, extractorID)
-	case "schema_event_html":
-		out = round2RunSchemaEvent(rawHTML, u, extractorID)
-	case "schema_localbusiness_html":
-		out = round2RunSchemaLocalBusiness(rawHTML, u, extractorID)
 	case "job_boards_jsonld_html":
 		out = round2RunJobBoards(rawHTML, u, extractorID)
 	case "laserfiche_missing_repo_html":
@@ -188,10 +182,6 @@ func round2DefaultExtractorID(mode string) string {
 		return "chambermaster-growthzone"
 	case "schema_recipe_html":
 		return "schema-recipe"
-	case "schema_event_html":
-		return "schema-event"
-	case "schema_localbusiness_html":
-		return "schema-localbusiness"
 	case "job_boards_jsonld_html":
 		return "job-boards-jsonld-pack"
 	case "laserfiche_missing_repo_html":

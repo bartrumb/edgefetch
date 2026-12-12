@@ -453,6 +453,12 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/schema-course",
 	"public-records/ul-product-iq",
 	"research-health/sheldon-brown",
+	// Batch 46: universal Schema.org htmlMode routes from wave3_schema.go and round2_platforms_schema.go.
+	"commerce-social/schema-event",
+	"commerce-social/schema-localbusiness",
+	"commerce-social/schema-vehicle",
+	"research-health/schema-dataset",
+	"research-health/schema-medical",
 }
 
 type dslV2MigrationGoldenCase struct {

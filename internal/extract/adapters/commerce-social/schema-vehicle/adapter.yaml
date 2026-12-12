@@ -3,6 +3,7 @@
 id: schema-vehicle
 name: "Schema.org Vehicle & Car"
 category: commerce-social
+dsl: 2
 description: "Universal Schema.org extractor for Vehicle, Car, Motorcycle, and MotorizedBicycle JSON-LD with strict 17-character VIN validation (excluding I, O, Q)."
 domains:
   - www.hondaofseattle.com
@@ -16,5 +17,239 @@ htmlRoutes:
   - id: schema-vehicle
     match:
       exactSegments: false
-    uses: legacy/schema_vehicle_html
-    justification: "Universal Schema.org Vehicle/Car walker validating 17-char VINs and powertrain specifications."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - making sure you're not a bot!
+        rejectSmallPage:
+          - maxBytes: 49152
+            anyOf: [ scheduled maintenance, down for maintenance, under maintenance, temporarily unavailable, 503 service unavailable ]
+          - maxBytes: 16384
+            anyOf:
+              - <div id="root"></div>
+              - <div id="app"></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
+              - <ui-view></ui-view>
+            unlessAny: [ <h1, <article, <table ]
+        requireVars: [ _hasLd, _hasType, _notShop, _noProduct, _count, _pageOk ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            # A product that is also typed as a vehicle is the vehicle itself; any other product makes this a shop page.
+            products: { types: [ Car, Motorcycle, MotorizedBicycle, Vehicle, Product, ProductGroup ], exactTypes: true, nested: true }
+            top: { types: [ Car, Motorcycle, MotorizedBicycle, Vehicle, "*" ], exactTypes: true, resolveRefs: [ brand, make, seller, mileageFromOdometer, offers.seller ] }
+            deep: { types: [ Car, Motorcycle, MotorizedBicycle, Vehicle, "*" ], exactTypes: true, nested: true, resolveRefs: [ brand, make, seller, mileageFromOdometer, offers.seller ] }
+      collections:
+        shopProducts: { arrayPath: products, filter: { all: [ { field: _type, op: matches, value: '(?i)^product(?:group)?$' } ] } }
+        topVehicles:
+          arrayPath: top
+          filter:
+            all:
+              - any:
+                  - { fields: [ name, headline, model, model.name ], fieldTypes: [ string, number ], op: matches, value: '\S' }
+                  - { fields: [ brand, brand.name, brand.alternateName, 'brand[0]', 'brand[0].name', 'brand[0].alternateName', make, make.name, make.alternateName, 'make[0]', 'make[0].name', 'make[0].alternateName' ], fieldTypes: [ string ], op: matches, value: '\S' }
+              - any:
+                  - { field: _type, op: matches, value: '(?i)^(?:vehicle|car|motorcycle|motorizedbicycle)$' }
+                  - all:
+                      - { fields: [ vehicleIdentificationNumber, vin ], fieldTypes: [ string, number ], op: matches, value: '\S' }
+                      - any:
+                          - { fields: [ model, model.name ], fieldTypes: [ string, number ], op: matches, value: '\S' }
+                          - { fields: [ brand, brand.name, brand.alternateName, 'brand[0]', 'brand[0].name', 'brand[0].alternateName', make, make.name, make.alternateName, 'make[0]', 'make[0].name', 'make[0].alternateName' ], fieldTypes: [ string ], op: matches, value: '\S' }
+        deepVehicles:
+          arrayPath: deep
+          filter:
+            all:
+              - any:
+                  - { fields: [ name, headline, model, model.name ], fieldTypes: [ string, number ], op: matches, value: '\S' }
+                  - { fields: [ brand, brand.name, brand.alternateName, 'brand[0]', 'brand[0].name', 'brand[0].alternateName', make, make.name, make.alternateName, 'make[0]', 'make[0].name', 'make[0].alternateName' ], fieldTypes: [ string ], op: matches, value: '\S' }
+              - any:
+                  - { field: _type, op: matches, value: '(?i)^(?:vehicle|car|motorcycle|motorizedbicycle)$' }
+                  - all:
+                      - { fields: [ vehicleIdentificationNumber, vin ], fieldTypes: [ string, number ], op: matches, value: '\S' }
+                      - any:
+                          - { fields: [ model, model.name ], fieldTypes: [ string, number ], op: matches, value: '\S' }
+                          - { fields: [ brand, brand.name, brand.alternateName, 'brand[0]', 'brand[0].name', 'brand[0].alternateName', make, make.name, make.alternateName, 'make[0]', 'make[0].name', 'make[0].alternateName' ], fieldTypes: [ string ], op: matches, value: '\S' }
+        found: { arrayPaths: [ topVehicles, deepVehicles ] }
+        withVin:
+          arrayPath: found
+          filter: { all: [ { fields: [ vehicleIdentificationNumber, vin ], op: matches, value: '(?i)^\s*[A-HJ-NPR-Z0-9]{17}\s*$' } ] }
+          dedupeBy: { keyPaths: [ vehicleIdentificationNumber, vin ] }
+        withoutVin:
+          arrayPath: found
+          filter: { all: [ { fields: [ vehicleIdentificationNumber, vin ], op: matches, value: '(?i)^\s*[A-HJ-NPR-Z0-9]{17}\s*$', not: true } ] }
+          dedupeBy: { keyPaths: [ url, name, headline, model, model.name, brand, brand.name, brand.alternateName, 'brand[0]', 'brand[0].name', 'brand[0].alternateName', make, make.name, make.alternateName, 'make[0]', 'make[0].name', 'make[0].alternateName' ] }
+        vehicles: { concat: [ withVin, withoutVin ], limit: 25 }
+      vars:
+        _hasLd:
+          regexExtract: { source: raw, pattern: "(?i)(ld\\+json|ld&#x2b;json|ld&#43;json)", group: 1 }
+        _hasType:
+          regexExtract: { source: raw, pattern: "(?i)(vehicle|car|motorcycle|motorizedbicycle)", group: 1 }
+        _pageTitle: { cssText: [ title ] }
+        _badTitle1: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required)(?:\b|$)' } ] }
+        _badTitle2: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badTitle3: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badTitle4: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle5: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:log\s*in|sign\s+in|login|member\s+login|account\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle6: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:[|:\-\x{2013}\x{2014}]\s*error$|\b(?:406|forbidden)\b)' } ] }
+        _badUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              pattern: '(?i)(?:/404|/not-found|/maintenance|error=true|error=1|404\.|^[^?#]*/error(?:$|[/?#]|\.html?(?:$|[?#])|\.aspx(?:$|[?#])))'
+        _badPage:
+          coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badTitle5, _badTitle6 ]
+        _pageOk:
+          literal: "1"
+          steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ]
+        _shop:
+          regexExtract: { source: raw, pattern: "(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)", group: 1 }
+        _notShop: { literal: "1", steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
+        _products: { lenOf: shopProducts }
+        _noProduct: { literal: "1", steps: [ { op: when, when: { var: _products, op: equals, value: "0" } } ] }
+        _count: { lenOf: vehicles, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        one: { coalesceVars: [ _count ], steps: [ { op: when, when: { op: equals, value: "1" } } ] }
+        many: { coalesceVars: [ _count ], steps: [ { op: when, when: { op: notEquals, value: "1" } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 200 } ] }
+        countTitle: { template: "Vehicles ({_count})" }
+        listTitle: { coalesceVars: [ pageTitle, countTitle ] }
+        title: { whenVars: [ one ], template: "{name}", fallbackVar: listTitle }
+        vinCode: { whenVars: [ vin ], template: "`{vin}`", markdownFormatted: true }
+        color: { paths: [ 'vehicles[0].color' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 } ] }
+        transmission: { paths: [ 'vehicles[0].vehicleTransmission' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 } ] }
+        description: { whenVars: [ one ], paths: [ 'vehicles[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 800 } ] }
+        cardUrl: { whenVars: [ one ], template: "{url}" }
+        cardType: { whenVars: [ one ], template: "{schemaType}", fallbackTemplate: Vehicle }
+        vinRaw: { paths: [ 'vehicles[0].vehicleIdentificationNumber', 'vehicles[0].vin' ], pathTypes: [ string, number ], steps: [ { op: trim }, { op: case, case: upper } ] }
+        vin: { coalesceVars: [ vinRaw ], steps: [ { op: regex, pattern: '^[A-HJ-NPR-Z0-9]{17}$' } ] }
+        make: { paths: [ 'vehicles[0].brand', 'vehicles[0].make' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, join: ", " }
+        model: { paths: [ 'vehicles[0].model', 'vehicles[0].model.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 100 } ] }
+        year: { paths: [ 'vehicles[0].vehicleModelDate', 'vehicles[0].modelDate', 'vehicles[0].year' ], pathTypes: [ string, number ], steps: [ { op: regex, mode: capture, pattern: '^\s*(19[5-9]\d|20[0-2]\d|2030)\s*$', group: 1 } ] }
+        ownName: { paths: [ 'vehicles[0].name', 'vehicles[0].headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 220 } ] }
+        builtName: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{year}", "{make}", "{model}" ], sep: " " } ] }
+        name: { coalesceVars: [ ownName, builtName ] }
+        foundType: { paths: [ 'vehicles[0]._type' ], steps: [ { op: regex, pattern: '(?i)^(?:vehicle|car|motorcycle|motorizedbicycle)$' } ] }
+        schemaType: { coalesceVars: [ foundType ], default: Vehicle }
+        mileageText: { paths: [ 'vehicles[0].mileageFromOdometer' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 40 } ] }
+        mileageValue: { paths: [ 'vehicles[0].mileageFromOdometer.value' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        unitText: { paths: [ 'vehicles[0].mileageFromOdometer.unitText', 'vehicles[0].mileageFromOdometer.unitCode' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 16 } ] }
+        unitKnown: { coalesceVars: [ unitText ], steps: [ { op: lookup, ignoreCase: true, map: { SMI: mi, KMT: km } } ] }
+        unit: { coalesceVars: [ unitKnown, unitText ] }
+        mileageQty: { whenVars: [ mileageValue ], template: "{mileageValue}", steps: [ { op: joinNonEmpty, values: [ "{mileageValue}", "{unit}" ], sep: " " } ] }
+        mileage: { coalesceVars: [ mileageText, mileageQty ] }
+        priceRaw: { paths: [ 'vehicles[0].offers.price', 'vehicles[0].offers.lowPrice', 'vehicles[0].offers[0].price', 'vehicles[0].offers[0].lowPrice' ], pathTypes: [ string, number ] }
+        priceNum:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: regex, mode: capture, pattern: '^\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]*)?)\s*$', group: 1 }
+            - { op: formatNumber, number: { decimals: 2 } }
+            - { op: regex, mode: replace, pattern: '\.?0+$', to: "" }
+        currency: { paths: [ 'vehicles[0].offers.priceCurrency', 'vehicles[0].offers[0].priceCurrency' ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+        price: { whenVars: [ priceNum ], template: "{priceNum}", steps: [ { op: joinNonEmpty, values: [ "{priceNum}", "{currency}" ], sep: " " } ] }
+        ownSeller: { paths: [ 'vehicles[0].seller' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, join: ", " }
+        offerSeller: { paths: [ 'vehicles[0].offers.seller', 'vehicles[0].offers[0].seller' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, join: ", " }
+        seller: { coalesceVars: [ ownSeller, offerSeller ] }
+        url: { paths: [ 'vehicles[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: description
+        bullets:
+          - { label: Schema Type, template: "{cardType}" }
+          - { label: Vehicles Extracted, template: "{many}", whenVar: many }
+          - { label: VIN, template: "{vinCode}", whenVar: vinCode, unlessVar: many }
+          - { label: Make, template: "{make}", whenVar: make, unlessVar: many }
+          - { label: Model, template: "{model}", whenVar: model, unlessVar: many }
+          - { label: Year, template: "{year}", whenVar: year, unlessVar: many }
+          - { label: Mileage, template: "{mileage}", whenVar: mileage, unlessVar: many }
+          - { label: Price, template: "{price}", whenVar: price, unlessVar: many }
+          - { label: Color, template: "{color}", whenVar: color, unlessVar: many }
+          - { label: Transmission, template: "{transmission}", whenVar: transmission, unlessVar: many }
+          - { label: Seller, template: "{seller}", whenVar: seller, unlessVar: many }
+          - { label: URL, template: "{url}", whenVar: url, unlessVar: many }
+        sections:
+          - { textVar: description }
+          - heading: Vehicles
+            whenVar: many
+            arrayPath: vehicles
+            requireItemVar: name
+            tableSeparator: compact
+            collectLinkVars: [ url ]
+            itemVars:
+              vinRaw: { paths: [ vehicleIdentificationNumber, vin ], pathTypes: [ string, number ], steps: [ { op: trim }, { op: case, case: upper } ] }
+              vin: { coalesceVars: [ vinRaw ], steps: [ { op: regex, pattern: '^[A-HJ-NPR-Z0-9]{17}$' } ] }
+              make: { paths: [ brand, make ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, join: ", " }
+              model: { paths: [ model, model.name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 100 } ] }
+              year: { paths: [ vehicleModelDate, modelDate, year ], pathTypes: [ string, number ], steps: [ { op: regex, mode: capture, pattern: '^\s*(19[5-9]\d|20[0-2]\d|2030)\s*$', group: 1 } ] }
+              ownName: { paths: [ name, headline ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 220 } ] }
+              builtName: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{year}", "{make}", "{model}" ], sep: " " } ] }
+              name: { coalesceVars: [ ownName, builtName ] }
+              foundType: { paths: [ _type ], steps: [ { op: regex, pattern: '(?i)^(?:vehicle|car|motorcycle|motorizedbicycle)$' } ] }
+              schemaType: { coalesceVars: [ foundType ], default: Vehicle }
+              mileageText: { paths: [ mileageFromOdometer ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 40 } ] }
+              mileageValue: { paths: [ mileageFromOdometer.value ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+              unitText: { paths: [ mileageFromOdometer.unitText, mileageFromOdometer.unitCode ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 16 } ] }
+              unitKnown: { coalesceVars: [ unitText ], steps: [ { op: lookup, ignoreCase: true, map: { SMI: mi, KMT: km } } ] }
+              unit: { coalesceVars: [ unitKnown, unitText ] }
+              mileageQty: { whenVars: [ mileageValue ], template: "{mileageValue}", steps: [ { op: joinNonEmpty, values: [ "{mileageValue}", "{unit}" ], sep: " " } ] }
+              mileage: { coalesceVars: [ mileageText, mileageQty ] }
+              priceRaw: { paths: [ offers.price, offers.lowPrice, 'offers[0].price', 'offers[0].lowPrice' ], pathTypes: [ string, number ] }
+              priceNum:
+                coalesceVars: [ priceRaw ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '^\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]*)?)\s*$', group: 1 }
+                  - { op: formatNumber, number: { decimals: 2 } }
+                  - { op: regex, mode: replace, pattern: '\.?0+$', to: "" }
+              currency: { paths: [ offers.priceCurrency, 'offers[0].priceCurrency' ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+              price: { whenVars: [ priceNum ], template: "{priceNum}", steps: [ { op: joinNonEmpty, values: [ "{priceNum}", "{currency}" ], sep: " " } ] }
+              ownSeller: { paths: [ seller ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, join: ", " }
+              offerSeller: { paths: [ offers.seller, 'offers[0].seller' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, join: ", " }
+              seller: { coalesceVars: [ ownSeller, offerSeller ] }
+              url: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }
+              vinCode: { whenVars: [ vin ], template: "`{vin}`", markdownFormatted: true }
+            columns:
+              - { header: Vehicle, template: "{name}" }
+              - { header: VIN, template: "{vinCode}" }
+              - { header: Mileage, template: "{mileage}" }
+              - { header: Price, template: "{price}" }
+            recordFields:
+              kind: Vehicle
+              schemaType: "{schemaType}"
+              name: "{name}"
+              vin: "{vin}"
+              make: "{make}"
+              model: "{model}"
+              year: "{year}"
+              mileage: "{mileage}"
+              price: "{price}"
+              seller: "{seller}"
+              url: "{url}"
+        linksVars: [ cardUrl ]
+        recordFields:
+          kind: Vehicle
+          schemaType: "{schemaType}"
+          name: "{name}"
+          vin: "{vin}"
+          make: "{make}"
+          model: "{model}"
+          year: "{year}"
+          mileage: "{mileage}"
+          price: "{price}"
+          seller: "{seller}"
+          url: "{url}"

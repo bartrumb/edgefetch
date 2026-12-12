@@ -565,6 +565,12 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"wheel_hub_specs_html", "commerce-social/wheel-hub-specs", []string{"default.json"}},
 		{"bicycle_brake_docs_html", "commerce-social/bicycle-brake-docs", []string{"default.json"}},
 		{"suspension_cockpit_compat_html", "commerce-social/suspension-cockpit-compat", []string{"default.json"}},
+		// DSL v2 batch 46: universal Schema.org HTML modes.
+		{"schema_vehicle_html", "commerce-social/schema-vehicle", []string{"default.json"}},
+		{"schema_event_html", "commerce-social/schema-event", []string{"default.json"}},
+		{"schema_localbusiness_html", "commerce-social/schema-localbusiness", []string{"default.json"}},
+		{"schema_dataset_html", "research-health/schema-dataset", []string{"default.json"}},
+		{"schema_medical_html", "research-health/schema-medical", []string{"default.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

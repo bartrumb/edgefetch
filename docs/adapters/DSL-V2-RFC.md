@@ -564,6 +564,13 @@ vars:
 - **`guard.rejectShellProbe`:** probe needles that reject only when the page has no rich-body marker (JSON-LD, `<h1`, `<article`, `<table`, Next/Nuxt state): the conditional empty app-shell check, unlike the unconditional `rejectAnyProbe`.
 - **`source.html.selectAll.<name>.parentHeading` & `sections[].groupBy.compactHeading`:** `parentHeading: { parentCss, headingCss, intoField }` attaches the nearest matching ancestor's heading text to each `selectAll` item (also in `htmlFragments`); `compactHeading: true` renders single-newline `### <group>\n` list/table group headers.
 
+#### 3.3.13 Exact JSON-LD types, references & small-page guard (batch 46)
+
+- **`source.html.jsonLd.<name>` `exactTypes`, `nested` & `resolveRefs`:** whole type names in priority order with the match in `_type`, objects nested inside the nodes, and `{"@id"}` references replaced along listed field paths.
+- **`guard.rejectSmallPage`:** `[{ maxBytes, anyOf, unlessAny }]` refuses short pages that carry outage or empty-shell wording, and keeps long pages that only mention it.
+- **`op: resolveUrl` `mode: encode` & `op: plainField` `mode: richMarkdown`:** Schema.org link and rich-text rules as steps.
+- **`sections[].columns[].keepLink`:** keeps a one-link table cell whole when its label fits the cell limit.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

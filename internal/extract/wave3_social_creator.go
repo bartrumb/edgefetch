@@ -13,7 +13,7 @@ import (
 const (
 	wave3SocialMaxHTMLBytes    = 2 * 1024 * 1024
 	wave3SocialStdHTMLMaxBytes = 1 * 1024 * 1024
-	wave3SocialMaxJSONBytes    = 4 * 1024 * 1024
+	wave3SocialMaxJSONBytes    = maxSiteJSONBytes
 	wave3SocialMaxRecords      = 25
 	wave3SocialMaxNostrEvents  = 20
 )

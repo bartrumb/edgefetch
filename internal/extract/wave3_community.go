@@ -9,7 +9,7 @@ import (
 
 const (
 	wave3CommMaxHTMLBytes = 2 * 1024 * 1024
-	wave3CommMaxJSONBytes = 4 * 1024 * 1024
+	wave3CommMaxJSONBytes = maxSiteJSONBytes
 )
 
 // wave3CommunityDSLV2HTMLModes maps every Category E Community HTML mode migrated to its adapter's

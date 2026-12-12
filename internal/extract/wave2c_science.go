@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	wave2cScienceMaxJSONBytes = 4 * 1024 * 1024
+	wave2cScienceMaxJSONBytes = maxSiteJSONBytes
 )
 
 // IsWave2cScienceJSONMode reports whether mode is handled by the Group B Science, Weather & Places JSON formatter.

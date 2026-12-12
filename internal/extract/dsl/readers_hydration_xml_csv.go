@@ -37,10 +37,10 @@ func (vc *variantEvalCache) getJSONWithRaw() (any, []byte) {
 		raw := strings.TrimSpace(strings.TrimPrefix(vc.input.Body, "\ufeff"))
 		if len(raw) > 0 && (raw[0] == '{' || raw[0] == '[') {
 			vc.rawJSONBytes = []byte(raw)
-			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		} else if strings.HasPrefix(raw, "])}while(1);") || strings.HasPrefix(raw, ")]}'") {
 			vc.rawJSONBytes = []byte(stripXSSIPrefix(raw))
-			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		}
 	}
 	return vc.parsedJSON, vc.rawJSONBytes

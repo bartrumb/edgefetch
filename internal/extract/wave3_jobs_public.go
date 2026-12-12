@@ -12,7 +12,7 @@ import (
 
 const (
 	wave3JobsMaxRecords   = 25
-	wave3JobsMaxJSONBytes = 4 * 1024 * 1024
+	wave3JobsMaxJSONBytes = maxSiteJSONBytes
 	wave3JobsMaxHTMLBytes = 512 * 1024
 )
 

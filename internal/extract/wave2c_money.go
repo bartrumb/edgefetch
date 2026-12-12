@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const wave2cMoneyMaxJSONBytes = 4 * 1024 * 1024
+const wave2cMoneyMaxJSONBytes = maxSiteJSONBytes
 
 var wave2cMoneyDSLV2HTMLModes = map[string]string{
 	"irs_teos_html":             "irs-teos",

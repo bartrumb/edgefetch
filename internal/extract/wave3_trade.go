@@ -11,7 +11,7 @@ import (
 
 const (
 	wave3TradeMaxHTMLBytes   = 2 * 1024 * 1024
-	wave3TradeMaxJSONBytes   = 4 * 1024 * 1024
+	wave3TradeMaxJSONBytes   = maxSiteJSONBytes
 	wave3TradeMaxTextBytes   = 4 * 1024 * 1024
 	wave3TradeMaxRecords     = 25
 	wave3TradeMaxOFACRecords = 25

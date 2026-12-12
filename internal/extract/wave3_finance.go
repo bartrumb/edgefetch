@@ -13,7 +13,7 @@ import (
 
 const (
 	wave3FinanceMaxHTMLBytes = 2 * 1024 * 1024
-	wave3FinanceMaxJSONBytes = 4 * 1024 * 1024
+	wave3FinanceMaxJSONBytes = maxSiteJSONBytes
 	wave3FinanceMaxTextBytes = 2 * 1024 * 1024
 	wave3FinanceMaxRecords   = 25
 )

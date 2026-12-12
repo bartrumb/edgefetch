@@ -10,7 +10,7 @@ import (
 
 const (
 	wave2UpgradedMaxHTMLBytes = 2 * 1024 * 1024
-	wave2UpgradedMaxJSONBytes = 4 * 1024 * 1024
+	wave2UpgradedMaxJSONBytes = maxSiteJSONBytes
 	wave2UpgradedMaxRecords   = 25
 )
 

@@ -9,7 +9,7 @@ import (
 
 const (
 	wave3ResaleMaxHTMLBytes = 2 * 1024 * 1024
-	wave3ResaleMaxJSONBytes = 4 * 1024 * 1024
+	wave3ResaleMaxJSONBytes = maxSiteJSONBytes
 )
 
 // wave3ResaleDSLV2HTMLModes maps Category P Resale & Marketplaces HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).

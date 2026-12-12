@@ -13,7 +13,7 @@ import (
 
 const (
 	round2MaxRecords   = 50
-	round2MaxJSONBytes = 4 * 1024 * 1024
+	round2MaxJSONBytes = maxSiteJSONBytes
 	round2MaxHTMLBytes = 2 * 1024 * 1024
 	round2MaxColumns   = 8
 )

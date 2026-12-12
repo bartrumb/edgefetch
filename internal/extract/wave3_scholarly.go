@@ -9,7 +9,7 @@ import (
 
 const (
 	wave3ScholarlyMaxHTMLBytes = 2 * 1024 * 1024
-	wave3ScholarlyMaxJSONBytes = 4 * 1024 * 1024
+	wave3ScholarlyMaxJSONBytes = maxSiteJSONBytes
 )
 
 // wave3ScholarlyDSLV2HTMLModes maps every Category L Research & Scholarly HTML mode migrated to its adapter's

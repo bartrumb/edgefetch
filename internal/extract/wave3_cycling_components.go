@@ -11,7 +11,7 @@ import (
 const (
 	wave3CycMaxHTMLBytes    = 2 * 1024 * 1024
 	wave3CycStdHTMLMaxBytes = 1 * 1024 * 1024
-	wave3CycMaxJSONBytes    = 2 * 1024 * 1024
+	wave3CycMaxJSONBytes    = maxSiteJSONBytes / 2
 )
 
 // Canonical ISO 5775 bicycle rim bead seat diameters (mm).

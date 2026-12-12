@@ -451,9 +451,7 @@ func decodeJSONSelectiveForSpec(raw []byte, ext DeclarativeExtractSpec) (map[str
 						if !okSV {
 							return nil, nil, 0, false
 						}
-						if len(keys) < 500 {
-							keys = append(keys, sk)
-						}
+						keys = append(keys, sk)
 						subMap[sk] = raw[svStart:svEnd]
 						subPos = skipWSJSONFast(raw, svEnd)
 						if subPos >= n {

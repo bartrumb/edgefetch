@@ -26,7 +26,7 @@ var wave3GovTitleOpts = waveNegativeTitleOpts{
 
 const (
 	wave3GovMaxHTMLBytes = 2 * 1024 * 1024
-	wave3GovMaxJSONBytes = 4 * 1024 * 1024
+	wave3GovMaxJSONBytes = maxSiteJSONBytes
 	wave3GovMaxTextBytes = 4 * 1024 * 1024
 )
 

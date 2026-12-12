@@ -11,7 +11,7 @@ import (
 
 const (
 	wave2dDevMaxRecords   = 25
-	wave2dDevMaxJSONBytes = 4 * 1024 * 1024
+	wave2dDevMaxJSONBytes = maxSiteJSONBytes
 	wave2dDevMaxXMLBytes  = 4 * 1024 * 1024
 	wave2dDevMaxHTMLBytes = 1024 * 1024
 )

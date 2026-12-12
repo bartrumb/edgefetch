@@ -99,6 +99,19 @@ const suiteSpecs = [
   ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
+  ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
+  ['test/adapter-dsl-batch36.test.ts', 'adapter-dsl-batch36.test.mjs'],
+  ['test/adapter-dsl-batch37.test.ts', 'adapter-dsl-batch37.test.mjs'],
+  ['test/adapter-dsl-batch38.test.ts', 'adapter-dsl-batch38.test.mjs'],
+  ['test/adapter-dsl-batch39.test.ts', 'adapter-dsl-batch39.test.mjs'],
+  ['test/adapter-dsl-batch40.test.ts', 'adapter-dsl-batch40.test.mjs'],
+  ['test/adapter-dsl-batch41.test.ts', 'adapter-dsl-batch41.test.mjs'],
+  ['test/adapter-dsl-batch42.test.ts', 'adapter-dsl-batch42.test.mjs'],
+  ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
+  ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
+  ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],
+  ['test/adapter-dsl-record-objects.test.ts', 'adapter-dsl-record-objects.test.mjs'],
+  ['test/adapter-dsl-rich-text-split-primitives.test.ts', 'adapter-dsl-rich-text-split-primitives.test.mjs'],
   ['test/scrape-chunks-inline-cap.test.ts', 'scrape-chunks-inline-cap.test.mjs'],
   ['test/m2-adapters.test.ts', 'm2-adapters.test.mjs'],
   ['test/m3-adapters.test.ts', 'm3-adapters.test.mjs'],
@@ -158,11 +171,24 @@ const suiteSpecs = [
   ['test/superlinear-check.test.ts', 'superlinear-check.test.mjs'],
 ];
 
+// A suite missing from the list above would silently never run, here or in CI.
+const listedEntries = new Set(suiteSpecs.map(([entry]) => entry));
+const unlisted = readdirSync('test')
+  .filter((name) => name.endsWith('.test.ts') && !listedEntries.has(`test/${name}`))
+  .sort();
+if (unlisted.length > 0) {
+  throw new Error(`test files missing from suiteSpecs in scripts/run-tests.mjs: ${unlisted.join(', ')}`);
+}
+
 try {
   // Wave 2 adapter suites run as their own pass after the core suites: run together, the extra parallel CPU load
-  // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners.
+  // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners. The adapter-dsl
+  // suites run there for the same reason (R11-M10's 100ms budget measured 122ms beside them).
   const isAdapterSuite = (outName) =>
-    outName.startsWith('wave2') || outName.startsWith('wave3') || outName === 'mcp-part2-wave2e.test.mjs';
+    outName.startsWith('wave2') ||
+    outName.startsWith('wave3') ||
+    outName.startsWith('adapter-dsl-') ||
+    outName === 'mcp-part2-wave2e.test.mjs';
   // security-audit and sanitizer-extraction hold unscaled wall-clock budgets and O(N) scaling ratios (SEC-AUDIT-5 M4:
   // 350ms for 40k unclosed tags; R7-PI: 2 MiB within 16x of 256 KiB). Beside the other core files, test-file
   // parallelism on a 4-vCPU runner moved M4's best-of-5 between ~300ms and ~460ms for the same commit and pushed R7-PI

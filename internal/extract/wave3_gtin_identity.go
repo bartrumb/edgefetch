@@ -12,7 +12,7 @@ import (
 
 const (
 	wave3GTINMaxHTMLBytes = 2 * 1024 * 1024
-	wave3GTINMaxJSONBytes = 4 * 1024 * 1024
+	wave3GTINMaxJSONBytes = maxSiteJSONBytes
 	wave3GTINMaxTextBytes = 2 * 1024 * 1024
 	wave3GTINMaxRecords   = 25
 	wave3GTINMaxLinks     = 25

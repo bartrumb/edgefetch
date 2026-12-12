@@ -7669,9 +7669,6 @@ func extractOrderedObjectKeys(raw []byte, pathSegs []string) []string {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	keys, _ := walkOrderedJSONKeys(dec, pathSegs)
-	if len(keys) > 500 {
-		keys = keys[:500]
-	}
 	return keys
 }
 

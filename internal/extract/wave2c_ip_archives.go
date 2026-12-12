@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-const wave2cIpArchivesMaxJSONBytes = 4 * 1024 * 1024
+const wave2cIpArchivesMaxJSONBytes = maxSiteJSONBytes
 
 var wave2cIpArchivesDSLV2HTMLModes = map[string]string{
 	"uspto_patentsview_html":       "uspto-patentsview",

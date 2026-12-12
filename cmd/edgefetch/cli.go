@@ -212,6 +212,7 @@ Environment Variables (Agent & MCP Modes):
   EDGEFETCH_AGENT_TOKEN   Shared secret (>= 24 characters) matching AGENT_SHARED_SECRET on Hub
   EDGEFETCH_SITE_ID       Unique lowercase node identifier (e.g. site-mac-mini-1)
   EDGEFETCH_CHECK_UPDATES Opt-in (=1) 24h background update notice on stderr in 'edgefetch mcp' (default: off)
+  EDGEFETCH_MAX_FEED_BYTES  Largest site feed a node streams to temp disk for its adapters (default 256 MiB, max 1 GiB)
   EDGEFETCH_PROXY_URL     Optional SOCKS5 egress proxy for crawl fetches: socks5://[user:pass@]host:port
                           (local DNS, SSRF-checked) or socks5h://... (proxy resolves DNS). Also --proxy=<url>.
 

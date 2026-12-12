@@ -30,6 +30,7 @@ Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/resource-rows.json`](./fixtures/resource-rows.json)
+- [`fixtures/usa-banner-h1.json`](./fixtures/usa-banner-h1.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bts-transtats

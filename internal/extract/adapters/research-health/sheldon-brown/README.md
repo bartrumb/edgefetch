@@ -22,6 +22,7 @@ Extracts bicycle technical reference articles, gear/ISO tire crib tables, and gl
 
 ## Fixtures & Testing
 
+- [`fixtures/article-footer-h1.json`](./fixtures/article-footer-h1.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

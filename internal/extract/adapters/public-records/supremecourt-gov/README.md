@@ -24,6 +24,7 @@ Robots-enforced HTML adapter for Supreme Court slip opinions, public docket file
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/opinions-two-tables.json`](./fixtures/opinions-two-tables.json)
 - [`fixtures/opinions.json`](./fixtures/opinions.json)
 - [`fixtures/orders.json`](./fixtures/orders.json)
 

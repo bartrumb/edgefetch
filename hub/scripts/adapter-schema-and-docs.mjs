@@ -4755,6 +4755,7 @@ export function generateAdapterSchemaObject({
       },
       universalEngine: { type: 'boolean' },
       hashRoutes: { type: 'boolean' },
+      completeOutput: { type: 'boolean' },
       exampleUrls: {
         type: 'array',
         minItems: 1,

@@ -6,10 +6,22 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Added
 - **Large text, JSON, XML and CSV downloads are kept instead of failing.** A file over the hub's request limit used to return `too_large`, or only a finished site document. The node now streams it to disk and stores all of it in R2 (or the self-hosted hub's data directory), in blocks of about 1 MiB, up to 256 MiB. `fetch_url` and `scrape` return the start of the file and a `set:` artifact ID that `read_artifact`, `search_artifact` and `GET /v1/artifacts/{id}` accept. Reads and searches open only the blocks they need. Hub and node both need this version; with an older one, results are as before. See "Large Downloads" in `docs/USAGE.md`.
-- **`search_artifact` finds things inside a stored artifact.** Agents could page a large artifact with `read_artifact` but not search it. The new MCP tool, `GET /v1/artifacts/{id}/search` and the SDK methods take literal `text`, an RE2 `pattern` or a `jsonFilter`-style record `filter`, and return only the matching parts with their line and `offset` (which works in `read_artifact`). No LLM is involved, access rules are those of `read_artifact`, and replies stay under 40,000 characters with a `nextCursor`. One call does a bounded amount of work; `totalMatchesComplete: false` means the rest of the artifact is behind the cursor. `/v1/agent` runs can use it too.
+
+## [2.8.54] - 2026-12-12
+
+### Added
+- **`search_artifact` finds things inside a stored artifact** (#476). Agents could page a large artifact with `read_artifact` but not search it. The new MCP tool, `GET /v1/artifacts/{id}/search` and the SDK methods take literal `text`, an RE2 `pattern` or a `jsonFilter`-style record `filter`, and return only the matching parts with their line and `offset` (which works in `read_artifact`). No LLM is involved, access rules are those of `read_artifact`, and replies stay under 40,000 characters with a `nextCursor`. One call does a bounded amount of work; `totalMatchesComplete: false` means the rest of the artifact is behind the cursor. `/v1/agent` runs can use it too.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 44), so cached pages get these fixes (#477).
+- Generated manifests, schema and inventory are regenerated.
 
 ### Fixed
-- `GET /v1/artifacts/{id}` accepts a percent-encoded `md:` ID (`md%3A...`), which is what both SDKs send.
+- `GET /v1/artifacts/{id}` accepts a percent-encoded `md:` ID (`md%3A...`), which is what both SDKs send (#476).
+- **Adapters read every link on long pages** (#475). 32 adapters looked at only the first 60 to 200 links and then kept the relevant ones, so a Finalsite calendar listed 1 event of 18. They now read up to 500.
+- `ftc-cases` takes the date from the page's own date field, not from a promoted article (#475).
+- npm pages for packages with a large registry file, such as `react`, include the README again. Since 2.8.53 a node finished that file itself and skipped the separate README read (#477).
+- Page text added below an adapter's summary no longer repeats what the summary already has, and recipe and PyPI pages get none. A PyPI page had grown from 7,600 to 65,000 characters. Adapters opt out with `completeOutput: true` (#477).
 
 ## [2.8.53] - 2026-12-12
 

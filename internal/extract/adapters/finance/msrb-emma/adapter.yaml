@@ -69,7 +69,7 @@ htmlRoutes:
             selectAll:
               anchors:
                 css: a[href]
-                maxItems: 60
+                maxItems: 500
                 fields:
                   h:
                     cssAttr:

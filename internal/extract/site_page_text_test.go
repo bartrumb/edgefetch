@@ -67,3 +67,27 @@ func TestImageOnlyArticlesDoNotReplacePage(t *testing.T) {
 		t.Errorf("an article with text must still be the page body, got:\n%s", got)
 	}
 }
+
+func TestPageTextOmitsBlocksTheCardHas(t *testing.T) {
+	readme := "Install the package with pip first.\n\n```python\nimport requests\n\nrequests.get(url)\n```"
+	card := "# requests 2.0\n\n" + readme
+	fresh := strings.TrimSpace(strings.Repeat("release notes ", 100))
+	got := appendPageTextToThinSiteMarkdown(card, "# Requests\n\n"+readme+"\n\nOK\n\n"+fresh)
+	if want := card + "\n\n" + pageTextHeading + "\n\n# Requests\n\nOK\n\n" + fresh; got != want {
+		t.Errorf("got:\n%s", got)
+	}
+	long := strings.TrimSpace(strings.Repeat("word ", 50))
+	if got := appendPageTextToThinSiteMarkdown(long, strings.Repeat(long+"\n\n", 5)); got != long {
+		t.Errorf("a page that only repeats the card was added:\n%s", got)
+	}
+}
+
+func TestCompleteOutputAdaptersSkipPageText(t *testing.T) {
+	story := strings.Repeat("<p>I first cooked this pasta on a rainy evening and the whole family asked for more of it.</p>", 40)
+	doc := ExtractHTMLDocumentFull(`<!doctype html><html><head><title>Pasta</title><script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Recipe","name":"Pasta","recipeIngredient":["200 g penne","1 onion"],"recipeInstructions":[{"@type":"HowToStep","text":"Boil the penne."}]}</script></head>
+<body><main><h1>Pasta</h1>`+story+`</main></body></html>`, FullExtractOptions{BaseURL: "https://www.budgetbytes.com/pasta/", OnlyMainContent: true})
+	if doc.ExtractorID != "schema-recipe" || !strings.Contains(doc.Markdown, "200 g penne") || strings.Contains(doc.Markdown, "rainy evening") {
+		t.Errorf("extractor=%q, markdown:\n%s", doc.ExtractorID, doc.Markdown)
+	}
+}

@@ -779,7 +779,7 @@ export function htmlRouteInheritsSharedDslV2(hr) {
 
 const SCHEMA_KEYS = {
   manifest: new Set([
-    'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'exampleUrls',
+    'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'completeOutput', 'exampleUrls',
     'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
     'dsl', 'dslV2', 'uses', 'params', 'justification',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
@@ -1389,6 +1389,9 @@ function validateManifestInner(m, fileLabel, meta) {
   }
   if (m.hashRoutes !== undefined && typeof m.hashRoutes !== 'boolean') {
     throw new Error(`${fileLabel}.hashRoutes: must be boolean`);
+  }
+  if (m.completeOutput !== undefined && typeof m.completeOutput !== 'boolean') {
+    throw new Error(`${fileLabel}.completeOutput: must be boolean`);
   }
   if (m.strict_robots !== undefined && typeof m.strict_robots !== 'boolean') {
     throw new Error(`${fileLabel}.strict_robots: must be boolean`);

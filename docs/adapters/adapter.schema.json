@@ -40,6 +40,9 @@
       ],
       "description": "Adapter category directory."
     },
+    "completeOutput": {
+      "type": "boolean"
+    },
     "description": {
       "type": "string",
       "minLength": 10,

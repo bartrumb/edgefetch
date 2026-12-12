@@ -2,6 +2,13 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Pages keep their text when an adapter returns only a summary.** Adapters that build a short card from structured data used to replace the whole page with it, so `nhs.uk/conditions/asthma/` returned about 30 words. When the card holds less than half of the page's words, the page text now follows it under `## Page Text`.
+- Shops that wrap only gallery images in `<article>` no longer lose the rest of the page.
+- Stored Markdown is rebuilt on the next read (pipeline version 43), so pages cached earlier get these fixes.
+
 ## [2.8.52] - 2026-12-12
 
 ### Fixed

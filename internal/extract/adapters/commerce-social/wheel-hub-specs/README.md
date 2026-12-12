@@ -5,7 +5,7 @@ Extracts hub axle spacing (O.L.D.), freehub compatibility, engagement, spoke cou
 
 - **ID:** `wheel-hub-specs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `dtswiss.com`, `www.dtswiss.com`, `industrynine.com`, `www.industrynine.com`, `chrisking.com`, `www.chrisking.com`, `hopetech.com`, `www.hopetech.com`
 
@@ -20,7 +20,7 @@ Extracts hub axle spacing (O.L.D.), freehub compatibility, engagement, spoke cou
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `wheel-hub-specs` | `*` | `legacy/wheel_hub_specs_html` ([wave3CycExtractComponentSpecHTML](../../../wave3_cycling_components.go#L1562-L1720)) | Migrate me: `needs-primitive:html-table-kv` — Extracts DT Swiss, Zipp, ENVE, and Industry Nine freehub, axle, spoke, and ERD wheelset tables. |
+| `html` | `wheel-hub-specs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

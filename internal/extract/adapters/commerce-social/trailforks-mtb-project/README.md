@@ -11,7 +11,7 @@ Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks
 
 ## Example URLs
 
-- `https://www.trailforks.com/trails/betasso-preserve-canyon-loop/`
+- `https://www.trailforks.com/trails/canyon-loop/`
 - `https://www.trailforks.com/api/1/trail?id=40401`
 - `https://www.mtbproject.com/trail/12376/buffehr-creek-trail`
 
@@ -31,5 +31,5 @@ Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks
 
 ```bash
 npm --prefix hub run adapter:test -- trailforks-mtb-project
-./edgefetch adapter-where https://www.trailforks.com/trails/betasso-preserve-canyon-loop/
+./edgefetch adapter-where https://www.trailforks.com/trails/canyon-loop/
 ```

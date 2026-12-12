@@ -5,7 +5,7 @@ Extracts SHIS headset codes, chainring BCD/mount standards, rear shock sizing, a
 
 - **ID:** `suspension-cockpit-compat`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `wolftoothcomponents.com`, `www.wolftoothcomponents.com`, `ohlins.com`, `www.ohlins.com`, `pushindustries.com`, `www.pushindustries.com`, `canecreek.com`, `www.canecreek.com`
 
@@ -20,11 +20,12 @@ Extracts SHIS headset codes, chainring BCD/mount standards, rear shock sizing, a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `suspension-cockpit-compat` | `*` | `legacy/suspension_cockpit_compat_html` ([wave3CycExtractSuspensionCockpitHTML](../../../wave3_cycling_components.go#L1722-L1847)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts RockShox, Cane Creek, Chris King, and Wolf Tooth headset/SHIS/steerer compatibility tables. |
+| `html` | `suspension-cockpit-compat` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/several-tables.json`](./fixtures/several-tables.json)
 
 ```bash
 npm --prefix hub run adapter:test -- suspension-cockpit-compat

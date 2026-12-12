@@ -5,7 +5,7 @@ Extracts hydraulic brake fluid type, piston count, rotor diameter/thickness, pad
 
 - **ID:** `bicycle-brake-docs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `magura.com`, `www.magura.com`, `hayesbicycle.com`, `www.hayesbicycle.com`, `tektro.com`, `www.tektro.com`, `trpcycling.com`, `www.trpcycling.com`
 
@@ -20,7 +20,7 @@ Extracts hydraulic brake fluid type, piston count, rotor diameter/thickness, pad
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bicycle-brake-docs` | `*` | `legacy/bicycle_brake_docs_html` ([wave3CycExtractComponentSpecHTML](../../../wave3_cycling_components.go#L1562-L1720)) | Migrate me: `needs-primitive:html-table-kv` — Extracts multi-brand hydraulic brake rotor, pad compound, fluid, and bleed torque spec tables. |
+| `html` | `bicycle-brake-docs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -5,7 +5,7 @@ Extracts bicycle geometry tables (reach, stack, HTA, STA, chainstay, wheelbase) 
 
 - **ID:** `geometrygeeks-99spokes`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `geometrygeeks.bike`, `www.geometrygeeks.bike`, `99spokes.com`, `www.99spokes.com`
 
@@ -17,7 +17,7 @@ Extracts bicycle geometry tables (reach, stack, HTA, STA, chainstay, wheelbase) 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `geometrygeeks-99spokes` | `*` | `legacy/geometrygeeks_99spokes_html` ([wave3CyclingExtractGeometryGeeks99SpokesHTML](../../../wave3_cycling_oems.go#L1007-L1197)) | Migrate me: `needs-primitive:hydration-balanced-json` — Dual-engine bike geometry matrix parser across GeometryGeeks tables and 99Spokes __NEXT_DATA__. |
+| `html` | `geometrygeeks-99spokes` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

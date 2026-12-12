@@ -5,7 +5,7 @@ Bounded SaferProducts.gov ProductType/ProductDescription JSON and PublicSearch H
 
 - **ID:** `cpsc-ebike-incidents`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `saferproducts.gov`, `www.saferproducts.gov`
 
@@ -20,11 +20,12 @@ Bounded SaferProducts.gov ProductType/ProductDescription JSON and PublicSearch H
 |---|---|---|---|---|
 | `twin` | `cpsc-ebike-incidents#twin-0` | hosts: `www.saferproducts.gov, saferproducts.gov`, equals: `/RestWebServices/Recall, /RestWebServices/Recall/`, query: `ProductType` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `cpsc-ebike-incidents#twin-1` | hosts: `www.saferproducts.gov, saferproducts.gov`, equals: `/RestWebServices/Recall, /RestWebServices/Recall/`, query: `ProductDescription` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `cpsc-ebike-incidents` | equals: `/PublicSearch, /PublicSearch/` \| prefix: `/PublicSearch/` | `legacy/cpsc_ebike_incidents_html` ([wave3CyclingExtractCPSCPublicSearchHTML](../../../wave3_cycling_oems.go#L1637-L1704)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests SaferProducts REST JSON twin); PublicSearch HTML fallback lacks dedicated HTML fixture. |
+| `html` | `cpsc-ebike-incidents` | equals: `/PublicSearch, /PublicSearch/` \| prefix: `/PublicSearch/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/product-description.json`](./fixtures/product-description.json)
 
 ```bash

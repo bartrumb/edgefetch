@@ -11,7 +11,7 @@ Extracts structured public-sector job feeds and postings from NeoGov GovernmentJ
 
 ## Example URLs
 
-- `https://www.governmentjobs.com/careers/lacounty/rss`
+- `https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle`
 - `https://www.governmentjobs.com/careers/lacounty`
 - `https://www.schooljobs.com/careers/lausd`
 
@@ -19,17 +19,19 @@ Extracts structured public-sector job feeds and postings from NeoGov GovernmentJ
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `neogov-rss` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` | Pure Data (`DSL v1`, `text` twin) | - |
+| `twin` | `neogov-rss` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/SearchEngine/JobsFeed`, query: `agency` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/careers/{agency}/rss` | Pure Data (`DSL v1`, `text` twin) | - |
 | `twin` | `neogov-json` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, prefix: `/api/` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `neogov` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` | `legacy/neogov_html` ([wave3JobsExtractNeoGovHTML](../../../wave3_jobs_public.go#L989-L1113)) | Migrate me: `needs-primitive:html-select-all` — Enforces NeoGov/SchoolJobs marker prefilters and combines single-vs-list JobPosting JSON-LD normalization with /careers/ path-aware DOM detail and board fallbacks. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/jobs-feed-legacy-rss-url.json`](./fixtures/jobs-feed-legacy-rss-url.json)
+- [`fixtures/jobs-feed.json`](./fixtures/jobs-feed.json)
 - [`fixtures/json-envelope.json`](./fixtures/json-envelope.json)
 - [`fixtures/json-root-array.json`](./fixtures/json-root-array.json)
 
 ```bash
 npm --prefix hub run adapter:test -- neogov
-./edgefetch adapter-where https://www.governmentjobs.com/careers/lacounty/rss
+./edgefetch adapter-where https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle
 ```

@@ -5868,6 +5868,7 @@
             "rejectNegativeShell": {
               "type": "boolean"
             },
+            "rejectShellProbe": {},
             "rejectStrictJsonError": {
               "type": "boolean"
             },
@@ -6001,6 +6002,7 @@
                 "jsObjects": {},
                 "jsonLd": {},
                 "jsonLdTypes": {},
+                "nuxtData": {},
                 "selectAll": {},
                 "tables": {}
               }
@@ -6569,6 +6571,10 @@
           "minimum": 0,
           "maximum": 1000
         },
+        "defaultFirstHeader": {
+          "type": "string",
+          "maxLength": 64
+        },
         "emptyValue": {
           "type": "string",
           "maxLength": 64
@@ -7092,6 +7098,7 @@
         "limit": {},
         "literal": {},
         "lower": {},
+        "mainContentMd": {},
         "markdownFormatted": {},
         "metaKeys": {},
         "minLen": {},
@@ -7400,6 +7407,7 @@
               },
               "unit": {},
               "values": {},
+              "valuesVar": {},
               "when": {
                 "$ref": "#/$defs/DslV2Condition"
               }

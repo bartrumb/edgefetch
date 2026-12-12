@@ -5,7 +5,7 @@ Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON e
 
 - **ID:** `q4-ir`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.q4web.com`, `investors.braze.com`
@@ -21,12 +21,13 @@ Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON e
 |---|---|---|---|---|
 | `twin` | `q4-ir#twin-0` | prefix: `/feed/PressRelease.svc/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `q4-ir#twin-1` | prefix: `/feed/Event.svc/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `q4-ir` | `*` | `legacy/q4_ir_html` ([wave3PRIRExtractQ4IRHTML](../../../wave3_prop_rest_ir.go#L1194-L1311)) | Migrate me: `needs-primitive:html-select-all` — Probes Q4 portal DOM markers, JSON-LD NewsArticle/Event graphs, and Q4 module cards with date regex fallback. |
+| `html` | `q4-ir` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/event-list.json`](./fixtures/event-list.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- q4-ir

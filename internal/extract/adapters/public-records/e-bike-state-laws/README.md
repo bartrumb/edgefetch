@@ -5,7 +5,7 @@ Extracts electric-bicycle state legislation and statutory definitions from NCSL 
 
 - **ID:** `e-bike-state-laws`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `ncsl.org`, `www.ncsl.org`, `revisor.mn.gov`, `www.revisor.mn.gov`, `app.leg.wa.gov`, `leg.colorado.gov`, `www.leg.colorado.gov`, `content.leg.colorado.gov`
 
@@ -20,7 +20,7 @@ Extracts electric-bicycle state legislation and statutory definitions from NCSL 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `e-bike-state-laws` | `*` | `legacy/e_bike_state_laws_html` ([wave3CyclingExtractEBikeStateLawsHTML](../../../wave3_cycling_oems.go#L1526-L1633)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `e-bike-state-laws` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -1575,7 +1575,12 @@ export class AgentHubEngine {
           const fatSubset = prefersFat
             ? eligibleAll.filter((c) => c.att.capabilities?.includes('browser-v1') || c.att.capabilities?.includes('pdf-v1'))
             : [];
-          const eligible = fatSubset.length > 0 ? fatSubset : eligibleAll;
+          const baseEligible = fatSubset.length > 0 ? fatSubset : eligibleAll;
+          // A node without `site-doc-v1` cannot finish a feed over the byte cap, so use one that can while the fleet is mixed.
+          const siteDocSubset = call.requests![reqIdx]?.siteDoc
+            ? baseEligible.filter((c) => c.att.capabilities?.includes('site-doc-v1'))
+            : [];
+          const eligible = siteDocSubset.length > 0 ? siteDocSubset : baseEligible;
 
           let chosen = host ? chosenByHost.get(host) : undefined;
           if (!chosen || !eligible.some((c) => c.att.siteId === chosen!.att.siteId)) {

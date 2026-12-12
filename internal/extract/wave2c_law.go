@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const wave2cLawMaxJSONBytes = 4 * 1024 * 1024
+const wave2cLawMaxJSONBytes = maxSiteJSONBytes
 
 var wave2cLawSharedSpecAdapterIDs = map[string]string{
 	"regulations_gov_json":    "regulations-gov",

@@ -11,7 +11,7 @@ import (
 
 // Hard resource ceilings enforced across all Stage 1 readers, Stage 2 operators, and Stage 3 emitters.
 const (
-	MaxJSONBytes         = 4 << 20   // 4 MiB max JSON source payload
+	MaxJSONBytes         = 4 << 20   // 4 MiB manifest ceiling for `maxBytes` fields (runtime cap: MaxJSONSourceBytes)
 	MaxJSONDepth         = 32        // Max nesting depth for JSON source payloads
 	MaxHTMLBytes         = 2 << 20   // 2 MiB max HTML source payload
 	MaxSelectAllItems    = 500       // Max elements returned by HTML selectAll

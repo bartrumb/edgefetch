@@ -9,7 +9,7 @@ import (
 
 const (
 	wave3EduMaxHTMLBytes = 2 * 1024 * 1024
-	wave3EduMaxJSONBytes = 4 * 1024 * 1024
+	wave3EduMaxJSONBytes = maxSiteJSONBytes
 )
 
 // wave3EduDSLV2HTMLModes maps Category B Education HTML modes migrated to pure-data dslV2 (DSL v2 batch 45).

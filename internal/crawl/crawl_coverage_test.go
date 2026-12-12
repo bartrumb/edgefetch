@@ -161,8 +161,8 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 	}
 
 	// Capabilities: bare, with MockRenderer + BotSigner, and with mock pdftotext in PATH.
-	if caps := (&Crawler{}).Capabilities(); len(caps) != 1 || caps[0] != "artifacts-v1" {
-		t.Fatalf("expected [artifacts-v1], got %v", caps)
+	if caps := (&Crawler{}).Capabilities(); len(caps) != 2 || caps[0] != "artifacts-v1" || caps[1] != "site-doc-v1" {
+		t.Fatalf("expected [artifacts-v1 site-doc-v1], got %v", caps)
 	}
 	kp, err := botauth.GenerateKeyPair()
 	if err != nil {

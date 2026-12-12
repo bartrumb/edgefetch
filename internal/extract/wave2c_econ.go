@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const wave2cEconMaxJSONBytes = 4 * 1024 * 1024
+const wave2cEconMaxJSONBytes = maxSiteJSONBytes
 
 var wave2cEconDSLV2HTMLModes = map[string]string{
 	"fred_html":              "fred",

@@ -204,7 +204,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 			return nil, false, false
 		}
 		rawBytes = jb
-		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 	case "script_id":
 		if js.ScriptID == "" {
 			return nil, false, false
@@ -217,7 +217,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 			return nil, false, false
 		}
 		rawBytes = []byte(strings.TrimPrefix(strings.TrimSpace(inner), "\ufeff"))
-		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 	case "data_attr":
 		if js.DataAttr == "" || indexFoldASCII(input.Body, strings.ToLower(js.DataAttr)) < 0 {
 			return nil, false, false
@@ -237,14 +237,14 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 			return nil, false, false
 		}
 		rawBytes = []byte(strings.TrimPrefix(strings.TrimSpace(html.UnescapeString(rawAttr)), "\ufeff"))
-		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 	case "xssi":
 		if vc != nil && (strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(input.Body, "\ufeff")), "])}while(1);") || strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(input.Body, "\ufeff")), ")]}'")) {
 			parsed, rawBytes = vc.getJSONWithRaw()
 			ok = parsed != nil
 		} else {
 			rawBytes = []byte(stripXSSIPrefix(input.Body))
-			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		}
 	default:
 		if vc != nil {
@@ -252,7 +252,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 			ok = parsed != nil
 		} else {
 			rawBytes = []byte(strings.TrimPrefix(input.Body, "\ufeff"))
-			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONSourceBytes, MaxJSONDepth, 0)
 		}
 	}
 

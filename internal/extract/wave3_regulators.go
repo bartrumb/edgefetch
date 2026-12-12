@@ -9,7 +9,7 @@ import (
 
 const (
 	wave3K1MaxHTMLBytes = 4 * 1024 * 1024
-	wave3K1MaxJSONBytes = 4 * 1024 * 1024
+	wave3K1MaxJSONBytes = maxSiteJSONBytes
 )
 
 // wave3RegulatorsDSLV2HTMLModes maps every Category K Part 1 Federal Regulatory Enforcement & Dockets HTML mode

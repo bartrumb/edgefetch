@@ -1,8 +1,10 @@
 package jobs
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"strconv"
 	"strings"
@@ -77,6 +79,32 @@ func sanitizeATSHttpsURL(raw, fallback string) string {
 	return ""
 }
 
+// maxBufferedFeedBytes bounds a feed read into memory for the formatters that need the whole text.
+const maxBufferedFeedBytes = 32 << 20
+
+// FormatReader formats a feed of size bytes read from r. Ashby boards are decoded one posting at a time at any size;
+// the other platforms are read into memory up to maxBufferedFeedBytes.
+func (s *ATSPreFetchSpec) FormatReader(r io.Reader, size int64, origURL string, htmlToMD HTMLToMDFunc) *ATSFormattedResult {
+	if s == nil || r == nil {
+		return nil
+	}
+	if htmlToMD == nil {
+		htmlToMD = DefaultHTMLToMD
+	}
+	if s.ID == "ashby-board" || s.ID == "ashby-job" {
+		return s.formatAshbyFeed(r, "", origURL, htmlToMD)
+	}
+	if size > maxBufferedFeedBytes {
+		return nil
+	}
+	var sb strings.Builder
+	sb.Grow(int(size))
+	if n, err := io.Copy(&sb, io.LimitReader(r, maxBufferedFeedBytes+1)); err != nil || n > maxBufferedFeedBytes {
+		return nil
+	}
+	return s.Format(sb.String(), origURL, htmlToMD)
+}
+
 func (s *ATSPreFetchSpec) formatWithNow(rawBody, origURL string, htmlToMD HTMLToMDFunc, now time.Time) *ATSFormattedResult {
 	if htmlToMD == nil {
 		htmlToMD = DefaultHTMLToMD
@@ -121,12 +149,13 @@ func (s *ATSPreFetchSpec) formatWithNow(rawBody, origURL string, htmlToMD HTMLTo
 	}
 }
 
-func streamAshbyBoardJSON(rawBody string, visit func(j map[string]any)) (orgName string, ok bool) {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\ufeff"))
-	if !strings.HasPrefix(trimmed, "{") {
-		return "", false
+// streamAshbyBoardJSON decodes a board one posting at a time, so memory stays flat however long the feed is.
+func streamAshbyBoardJSON(r io.Reader, visit func(j map[string]any)) (orgName string, ok bool) {
+	br := bufio.NewReader(r)
+	if bom, err := br.Peek(3); err == nil && string(bom) == "\ufeff" {
+		_, _ = br.Discard(3)
 	}
-	dec := json.NewDecoder(strings.NewReader(trimmed))
+	dec := json.NewDecoder(br)
 	tok, err := dec.Token()
 	if err != nil || tok != json.Delim('{') {
 		return "", false
@@ -179,10 +208,16 @@ func streamAshbyBoardJSON(rawBody string, visit func(j map[string]any)) (orgName
 }
 
 func (s *ATSPreFetchSpec) formatAshby(rawBody, origURL string, htmlToMD HTMLToMDFunc) *ATSFormattedResult {
+	return s.formatAshbyFeed(strings.NewReader(rawBody), rawBody, origURL, htmlToMD)
+}
+
+// formatAshbyFeed formats the board read from feed. rawBody is the same text when the caller holds it in memory; it is
+// only used to salvage postings from a cut-off body, and is empty for a feed streamed from disk.
+func (s *ATSPreFetchSpec) formatAshbyFeed(feed io.Reader, rawBody, origURL string, htmlToMD HTMLToMDFunc) *ATSFormattedResult {
 	if s.jobID != "" {
 		var match map[string]any
 		orgTitle := s.org
-		if streamedOrg, ok := streamAshbyBoardJSON(rawBody, func(j map[string]any) {
+		if streamedOrg, ok := streamAshbyBoardJSON(feed, func(j map[string]any) {
 			if match == nil && strings.EqualFold(anyString(j["id"]), s.jobID) {
 				match = j
 			}
@@ -377,7 +412,7 @@ func (s *ATSPreFetchSpec) formatAshby(rawBody, origURL string, htmlToMD HTMLToMD
 		}
 	}
 
-	streamedOrg, streamOK := streamAshbyBoardJSON(rawBody, processAshbyItem)
+	streamedOrg, streamOK := streamAshbyBoardJSON(feed, processAshbyItem)
 	if streamOK {
 		if streamedOrg != "" {
 			orgTitle = streamedOrg

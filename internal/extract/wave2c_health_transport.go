@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	wave2cHTMaxJSONBytes = 4 * 1024 * 1024
+	wave2cHTMaxJSONBytes = maxSiteJSONBytes
 )
 
 var (

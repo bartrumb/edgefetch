@@ -131,13 +131,30 @@ export function evaluateTwinResponseRedirect(params: {
   return { trusted, directUntrustedSoft404 };
 }
 
+/**
+ * Asks the node to run the page's site adapter itself when the feed is over `maxBytes` (Go `crawl.SiteDocSpec`). The
+ * node streams the feed to disk and returns the finished document; a node without the feature ignores the field.
+ */
+export type NodeSiteDocRequest = { pageUrl: string; source?: 'ats'; allowPageKeyTwins?: boolean };
+
+/** The document a node built from an over-budget feed, or null unless it came from the adapter the hub resolved. */
+export function readNodeSiteDoc<T extends { markdown: string }>(
+  item: Record<string, unknown> | undefined,
+  adapterId: string,
+): T | null {
+  if (!item || item.outcome !== 'ok' || item.siteDocAdapter !== adapterId) return null;
+  const doc = item.siteDoc as T | null | undefined;
+  return doc && typeof doc === 'object' && typeof doc.markdown === 'string' && doc.markdown.trim() ? doc : null;
+}
+
 export function buildTwinHubRequestSpec(params: {
   requestId: string;
   twin: TwinTransportDescriptor;
   fallbackUaProfile?: string;
   includeExplicitMaxBytes?: boolean;
+  siteDoc?: NodeSiteDocRequest;
 }): Record<string, unknown> {
-  const { requestId, twin, fallbackUaProfile, includeExplicitMaxBytes = false } = params;
+  const { requestId, twin, fallbackUaProfile, includeExplicitMaxBytes = false, siteDoc } = params;
   const twinPolicy = resolveAdapterPolicyForUrl(twin.fetchUrl);
   const twinUaProfile = twin.userAgentProfile ?? twinPolicy.userAgentProfile ?? fallbackUaProfile;
   const twinMinIntervalMs = Math.max(twin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
@@ -155,6 +172,7 @@ export function buildTwinHubRequestSpec(params: {
     ...(twin.contentType ? { contentType: twin.contentType } : {}),
     ...(twin.headers && Object.keys(twin.headers).length > 0 ? { headers: twin.headers } : {}),
     ...(twin.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
+    ...(siteDoc ? { siteDoc } : {}),
     ...(twinUaProfile ? { userAgentProfile: twinUaProfile } : {}),
     ...(twinMinIntervalMs > 0 ? { minIntervalMs: twinMinIntervalMs } : {}),
   };

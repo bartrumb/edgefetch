@@ -12,7 +12,7 @@ import (
 
 const (
 	wave3MediaMaxHTMLBytes = 2 * 1024 * 1024
-	wave3MediaMaxJSONBytes = 4 * 1024 * 1024
+	wave3MediaMaxJSONBytes = maxSiteJSONBytes
 	wave3MediaMaxTextBytes = 4 * 1024 * 1024
 	wave3MediaMaxRecords   = 25
 )

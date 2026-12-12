@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	wave2aMaxJSONBytes       = 4 * 1024 * 1024
+	wave2aMaxJSONBytes       = maxSiteJSONBytes
 	maxWave2aExtractRecords  = 25
 	wave2aCompactRecordChars = 400
 )

@@ -12,7 +12,7 @@ import (
 
 const (
 	wave3K2MaxHTMLBytes    = 2 * 1024 * 1024
-	wave3K2MaxJSONBytes    = 4 * 1024 * 1024
+	wave3K2MaxJSONBytes    = maxSiteJSONBytes
 	wave3K2MaxTextBytes    = 4 * 1024 * 1024
 	wave3K2MaxRecords      = 25
 	wave3K2MaxHPTLocations = 50

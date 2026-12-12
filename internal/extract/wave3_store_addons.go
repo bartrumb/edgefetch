@@ -12,7 +12,7 @@ import (
 
 const (
 	wave3StoreMaxHTMLBytes = 2 * 1024 * 1024
-	wave3StoreMaxJSONBytes = 4 * 1024 * 1024
+	wave3StoreMaxJSONBytes = maxSiteJSONBytes
 	wave3StoreMaxRecords   = 30
 )
 

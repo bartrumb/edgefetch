@@ -66,6 +66,15 @@ EdgeFetch uses a **two-tier tuning model** so upstream callers can tune crawls p
 | `robots_bypass_hosts` (`EDGEFETCH_ROBOTS_BYPASS_HOSTS`) | `[]` (strict RFC 9309 on all hosts) | Owner-attested external public FQDN allowlist (paired with `ROBOTS_BYPASS_HOSTS` and/or `/admin` **Settings → Owned-Host `robots.txt` Bypass** on the Hub) permitting `respectRobots: false` **only** on external public domains you operate or hold written authorization to crawl. Performs **no automated DNS TXT or `/.well-known` ownership verification** today (relies on Hub owner attestation), never bypasses SSRF, DNS-rebinding, redirect IP checks, private/LAN restrictions, or `strict_robots: true` site adapters, and records every bypassed fetch in both response `trace` (`robots_bypass`) and Hub audit logs / OTel traces (`robots_bypass_used`). |
 | `Concurrency` | Fixed `1` on agents | Edge nodes always serialize outbound jobs (`Concurrency = 1`) to protect residential upload bandwidth. |
 
+### Large Site Feeds (`EDGEFETCH_MAX_FEED_BYTES`)
+
+Some adapter feeds (job boards, package registries) are bigger than the 4 MiB the hub accepts. The node then streams the feed to a temp file, runs the adapter itself and returns only the finished document.
+
+- **Size:** up to 256 MiB per feed by default. Set `EDGEFETCH_MAX_FEED_BYTES` (bytes, at most 1 GiB) to change it. The temp directory needs that much free space. The file is deleted after each request, and one large feed is processed at a time.
+- **Memory:** feeds up to 32 MiB are parsed in memory. Above that, Ashby boards and JSON feeds of `dsl: 2` adapters are read as a stream; other formats are still reported as `too_large`.
+- **Finished document:** at most 4 MiB.
+- **Versions:** nodes that can do this advertise `site-doc-v1`. The hub prefers them for adapter feeds. With only older nodes connected, a large feed behaves as it did before.
+
 ### Egress Through a SOCKS5 Proxy (`--proxy` / `EDGEFETCH_PROXY_URL`)
 
 A self-hosted node (`--mode=agent`, the standalone server/hub binary, `edgefetch scrape|map|crawl`, `edgefetch mcp`, `serve` and `desktop`) can send its crawl traffic through one SOCKS5 proxy:

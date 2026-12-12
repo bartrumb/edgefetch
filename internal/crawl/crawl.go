@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -96,6 +97,8 @@ type Request struct {
 	UserAgentProfile   string            `json:"userAgentProfile,omitempty"`
 	MinIntervalMs      int               `json:"minIntervalMs,omitempty"`
 	Interact           *InteractSpec     `json:"interact,omitempty"`
+	// SiteDoc lets the node finish an adapter feed that is over MaxBytes (see SiteDocSpec).
+	SiteDoc *SiteDocSpec `json:"siteDoc,omitempty"`
 }
 
 // Timing records where a single HTTP attempt spent wall-clock milliseconds via Go's `net/http/httptrace` hooks.
@@ -275,41 +278,45 @@ type Result struct {
 	// ContentScopingApplied confirms the node applied the request's IncludeTags/ExcludeTags to node-extracted
 	// markdown. The Hub only accepts node markdown for a tag-scoped request when this is true, so an older node that
 	// ignores the fields can never leak excluded content.
-	ContentScopingApplied bool                           `json:"contentScopingApplied,omitempty"`
-	ExtractorID           string                         `json:"extractorId,omitempty"`
-	Records               []map[string]any               `json:"records,omitempty"`
-	Attempts              int                            `json:"attempts"`
-	DurationMs            int64                          `json:"durationMs"`
-	Timing                Timing                         `json:"timing"`
-	Body                  string                         `json:"body,omitempty"`
-	BodyEncoding          string                         `json:"bodyEncoding,omitempty"`
-	Artifact              *ArtifactRef                   `json:"artifact,omitempty"`
-	ArtifactError         string                         `json:"artifactError,omitempty"`
-	FinalURL              string                         `json:"finalUrl,omitempty"`
-	Title                 string                         `json:"title,omitempty"`
-	Description           string                         `json:"description,omitempty"`
-	Favicon               string                         `json:"favicon,omitempty"`
-	Language              string                         `json:"language,omitempty"`
-	CanonicalURL          string                         `json:"canonicalUrl,omitempty"`
-	Markdown              string                         `json:"markdown,omitempty"`
-	Text                  string                         `json:"text,omitempty"`
-	Links                 []string                       `json:"links,omitempty"`
-	Images                []extract.ImageInfo            `json:"images,omitempty"`
-	Branding              *extract.BrandingProfile       `json:"branding,omitempty"`
-	Llms                  *extract.LlmsDiscovery         `json:"llms,omitempty"`
-	Rendered              bool                           `json:"rendered,omitempty"`
-	BlockedTrackers       *int                           `json:"blockedTrackers,omitempty"`
-	SessionID             string                         `json:"sessionId,omitempty"`
-	ScreenshotBase64      string                         `json:"screenshotBase64,omitempty"`
-	ActionScreenshots     []string                       `json:"actionScreenshots,omitempty"`
-	ActionScrapes         []browser.ActionScrapeSnapshot `json:"actionScrapes,omitempty"`
-	JavascriptReturns     []browser.ActionJSReturn       `json:"javascriptReturns,omitempty"`
-	ActionResults         []browser.ActionResult         `json:"actionResults,omitempty"`
-	CapturedJSON          []browser.CapturedJSONResponse `json:"capturedJson,omitempty"`
-	PDFBase64             string                         `json:"pdfBase64,omitempty"`
-	PDFEngine             string                         `json:"pdfEngine,omitempty"`
-	SHA256                string                         `json:"sha256,omitempty"`
-	BodyBase64            string                         `json:"bodyBase64,omitempty"`
+	ContentScopingApplied bool             `json:"contentScopingApplied,omitempty"`
+	ExtractorID           string           `json:"extractorId,omitempty"`
+	Records               []map[string]any `json:"records,omitempty"`
+	Attempts              int              `json:"attempts"`
+	DurationMs            int64            `json:"durationMs"`
+	Timing                Timing           `json:"timing"`
+	Body                  string           `json:"body,omitempty"`
+	BodyEncoding          string           `json:"bodyEncoding,omitempty"`
+	Artifact              *ArtifactRef     `json:"artifact,omitempty"`
+	// SiteDoc is the document a site adapter produced on the node from a feed over the request's byte cap, and
+	// SiteDocAdapter the adapter that produced it. The raw feed is not returned (BodyOmitted).
+	SiteDoc           json.RawMessage                `json:"siteDoc,omitempty"`
+	SiteDocAdapter    string                         `json:"siteDocAdapter,omitempty"`
+	ArtifactError     string                         `json:"artifactError,omitempty"`
+	FinalURL          string                         `json:"finalUrl,omitempty"`
+	Title             string                         `json:"title,omitempty"`
+	Description       string                         `json:"description,omitempty"`
+	Favicon           string                         `json:"favicon,omitempty"`
+	Language          string                         `json:"language,omitempty"`
+	CanonicalURL      string                         `json:"canonicalUrl,omitempty"`
+	Markdown          string                         `json:"markdown,omitempty"`
+	Text              string                         `json:"text,omitempty"`
+	Links             []string                       `json:"links,omitempty"`
+	Images            []extract.ImageInfo            `json:"images,omitempty"`
+	Branding          *extract.BrandingProfile       `json:"branding,omitempty"`
+	Llms              *extract.LlmsDiscovery         `json:"llms,omitempty"`
+	Rendered          bool                           `json:"rendered,omitempty"`
+	BlockedTrackers   *int                           `json:"blockedTrackers,omitempty"`
+	SessionID         string                         `json:"sessionId,omitempty"`
+	ScreenshotBase64  string                         `json:"screenshotBase64,omitempty"`
+	ActionScreenshots []string                       `json:"actionScreenshots,omitempty"`
+	ActionScrapes     []browser.ActionScrapeSnapshot `json:"actionScrapes,omitempty"`
+	JavascriptReturns []browser.ActionJSReturn       `json:"javascriptReturns,omitempty"`
+	ActionResults     []browser.ActionResult         `json:"actionResults,omitempty"`
+	CapturedJSON      []browser.CapturedJSONResponse `json:"capturedJson,omitempty"`
+	PDFBase64         string                         `json:"pdfBase64,omitempty"`
+	PDFEngine         string                         `json:"pdfEngine,omitempty"`
+	SHA256            string                         `json:"sha256,omitempty"`
+	BodyBase64        string                         `json:"bodyBase64,omitempty"`
 	// BodyBase64Omitted is set when BodyBase64 was dropped because it did not fit the batch MaxTotalBytes budget.
 	BodyBase64Omitted bool        `json:"bodyBase64Omitted,omitempty"`
 	Trace             []TraceStep `json:"trace,omitempty"`
@@ -631,10 +638,10 @@ func (c *Crawler) BrowserInfo() (string, string) {
 	return c.renderer.BrowserInfo()
 }
 
-// Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, plus
+// Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, `site-doc-v1`, plus
 // `browser-v1` when Chromium is present and `pdf-v1` when Poppler `pdftotext` is installed).
 func (c *Crawler) Capabilities() []string {
-	caps := []string{"artifacts-v1"}
+	caps := []string{"artifacts-v1", "site-doc-v1"}
 	if c != nil && c.renderer != nil && c.renderer.Available() {
 		caps = append(caps, "browser-v1")
 	}
@@ -1616,6 +1623,7 @@ type streamedPDFResult struct {
 	text        string
 	usedPoppler bool
 	err         error
+	siteDoc     *siteDocResult // set instead of the PDF fields for a feed finished on the node
 }
 
 func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (Result, string, []byte) {
@@ -1722,6 +1730,11 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 			} else {
 				res.Outcome, res.Problem = classify.OutcomeError, fmt.Sprintf("body over %d bytes", maxLimitUsed)
 			}
+		} else if pdfStream != nil && pdfStream.siteDoc != nil {
+			res.Outcome, res.Problem = classify.OutcomeOK, ""
+			res.Bytes = int(pdfStream.siteDoc.bytes)
+			res.SiteDoc, res.SiteDocAdapter = pdfStream.siteDoc.doc, pdfStream.siteDoc.adapterID
+			res.BodyOmitted = true
 		} else if pdfStream != nil {
 			res.Bytes = pdfStream.rawBytes
 			res.SHA256 = pdfStream.sha256Hex
@@ -1895,8 +1908,12 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 			timeoutDur = 95 * time.Second
 		}
 	}
-	actx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), timeoutDur)
+	actx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), max(timeoutDur, siteDocTimeoutFor(r)))
 	defer cancel()
+	// A site feed gets the longer deadline only once it is known to be over the byte cap. Until then the normal
+	// timeout applies, so a slow origin still fails over as quickly as before.
+	headTimer := time.AfterFunc(timeoutDur, cancel)
+	defer headTimer.Stop()
 
 	method := http.MethodGet
 	var reqBodyReader io.Reader
@@ -2033,6 +2050,15 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 		limited = append(limited, tail...)
 	}
 	truncated := len(limited) > effMaxBytes
+	if truncated && wantsSiteDoc(r, resp, limited) && headTimer.Stop() {
+		sd, sdErr := streamSiteDoc(r, resp, limited)
+		if sdErr != nil {
+			return 0, nil, nil, false, effMaxBytes, nil, tm, botSigned, sdErr
+		}
+		if sd != nil {
+			return resp.StatusCode, resp.Header, nil, false, effMaxBytes, &streamedPDFResult{siteDoc: sd}, tm, botSigned, nil
+		}
+	}
 	if truncated {
 		limited = limited[:effMaxBytes]
 	}

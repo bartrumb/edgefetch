@@ -38,6 +38,7 @@ import {
   fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
+  readNodeSiteDoc,
   runNostrNip11AndNip01AfterHubFetch,
   selectRawBodyForContentState,
   sliceToPolicyMaxFetchBytes,
@@ -126,6 +127,7 @@ import {
   inspectRawJobPostingJsonLdLinear,
   isThinScriptedPage,
   resolveAtsPreFetchSpec,
+  type AtsFormattedDoc,
   type StructuredJobPosting,
 } from './jobs';
 import { computeMarkdownChanges } from './map-crawl';
@@ -4533,6 +4535,8 @@ export async function executeScrapeCall(params: {
               ...(atsSpec.contentType ? { contentType: atsSpec.contentType } : {}),
               kind: atsSpec.kind,
               accept: atsSpec.accept,
+              // `jsonFilter` needs the raw records, which a node-built document does not carry.
+              ...(jsonFilterStr ? {} : { siteDoc: { pageUrl: normalizedUrl, source: 'ats' } }),
             },
           ],
         }),
@@ -4556,6 +4560,8 @@ export async function executeScrapeCall(params: {
           delete atsItem.body;
         }
         let activeAtsFetchUrl = atsSpec.fetchUrl;
+        const atsNodeDoc = readNodeSiteDoc<AtsFormattedDoc>(atsItem, atsSpec.id);
+        if (atsItem) delete atsItem.siteDoc;
         if (
           (atsSpec.id === 'greenhouse-board' || atsSpec.id === 'greenhouse-eu-board') &&
           payload.atsLiteBoard !== true &&
@@ -4623,7 +4629,7 @@ export async function executeScrapeCall(params: {
           atsItem &&
           isTrustedTwinRedirectUrl(atsSpec.id, activeAtsFetchUrl, atsItem, selfHost) &&
           (atsItem.outcome === 'ok' || (atsItem.truncated === true && atsItem.status === 200)) &&
-          atsBody.trim().length > 0
+          (atsBody.trim().length > 0 || atsNodeDoc)
         ) {
           const filteredBoard =
             jsonFilterStr && atsSpec.id.endsWith('-board')
@@ -4635,7 +4641,7 @@ export async function executeScrapeCall(params: {
                   htmlToMd: htmlFragToMd,
                 })
               : null;
-          const formatted = atsSpec.format(atsBody, normalizedUrl, htmlFragToMd);
+          const formatted = atsNodeDoc ?? atsSpec.format(atsBody, normalizedUrl, htmlFragToMd);
           atsBody = '';
           if (filteredBoard || (formatted && formatted.markdown.trim().length > 0)) {
             const rawAtsMd = filteredBoard ? filteredBoard.markdown : formatted!.markdown;
@@ -5305,6 +5311,7 @@ export async function executeScrapeCall(params: {
                 requestId: `twin-${registryTwin.id}`,
                 twin: registryTwin,
                 fallbackUaProfile: hostAdapterPolicy.userAgentProfile,
+                siteDoc: { pageUrl: normalizedUrl, allowPageKeyTwins },
               }),
             ],
           }),
@@ -5355,7 +5362,11 @@ export async function executeScrapeCall(params: {
             selfHost,
           });
           twinDirectUntrustedSoft404 = redirectCheck.directUntrustedSoft404;
-          if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
+          const twinNodeDoc = readNodeSiteDoc<TwinFormattedDoc>(twinItem, registryTwin.id);
+          if (twinItem) delete twinItem.siteDoc;
+          if (twinNodeDoc && redirectCheck.trusted) {
+            formatted = twinNodeDoc;
+          } else if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
             formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;

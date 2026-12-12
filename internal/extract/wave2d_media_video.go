@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	wave2dMaxJSONBytes = 4 * 1024 * 1024
+	wave2dMaxJSONBytes = maxSiteJSONBytes
 	wave2dMaxXMLBytes  = 4 * 1024 * 1024
 	wave2dMaxHTMLBytes = 1024 * 1024
 )

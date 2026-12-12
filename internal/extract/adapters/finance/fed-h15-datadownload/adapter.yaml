@@ -588,11 +588,7 @@ dslV2:
           source: raw
           pattern: (?i)(h15|interest rate)
       body:
-        cssHtmlToMd:
-          - main
-          - article
-          - body
-        cssHtmlToMdNoImages: true
+        mainContentMd: true
         whenVars:
           - _h15Marker
         minLen: 80

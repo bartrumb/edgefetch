@@ -255,7 +255,7 @@ var eachRawStepOps = []string{"parseJson", "count", "sum", "path"}
 // eachPageScopedKeyNames are the selectors eachPageScopedKeys detects (kept in step with it).
 var eachPageScopedKeyNames = []string{
 	"embeddedPaths", "jsonLdPaths", "allMetaKey", "metaKeys", "cssText", "cssAttr", "cssAllText",
-	"cssHtmlToMd", "regexExtract", "queryParams", "urlPathSegment", "tocHeading",
+	"cssHtmlToMd", "mainContentMd", "regexExtract", "queryParams", "urlPathSegment", "tocHeading",
 }
 
 // EachValueFormats, EachRawStepOps and EachPageScopedKeys expose the rule lists so the
@@ -294,6 +294,7 @@ func eachPageScopedKeys(v VarSpec) []string {
 	add(v.CSSAttr != nil, "cssAttr")
 	add(v.CSSAllText != nil, "cssAllText")
 	add(len(v.CSSHTMLToMd) > 0, "cssHtmlToMd")
+	add(v.MainContentMd, "mainContentMd")
 	add(v.RegexExtract != nil, "regexExtract")
 	add(len(v.QueryParams) > 0, "queryParams")
 	add(v.URLPathSegment != nil, "urlPathSegment")

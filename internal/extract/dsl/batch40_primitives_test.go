@@ -190,3 +190,28 @@ func FuzzBatch40TitleStepsAndExcludeCSS(f *testing.F) {
 		}
 	})
 }
+
+func TestCheckWAFProbeIgnoresIncidentalWordingOnContentPages(t *testing.T) {
+	filler := strings.Repeat("<p>statutory text of the section</p>", 600) // > 16 KiB
+	for _, needle := range []string{"site under maintenance", "scheduled maintenance", "temporarily unavailable"} {
+		if CheckWAFProbe("<title>17 u.s.c. 107</title><div>some features are " + needle + ".</div>" + filler) {
+			t.Errorf("%q in a banner must not reject a content page", needle)
+		}
+		if !CheckWAFProbe("<title>" + needle + "</title>" + filler) {
+			t.Errorf("%q in the title must reject a page of any size", needle)
+		}
+		if !CheckWAFProbe("<title>agency</title><p>" + needle + "</p>") {
+			t.Errorf("%q must still reject a small page", needle)
+		}
+	}
+	script := `<script src="/_incapsula_resource?swjiylwa=1"></script>`
+	if CheckWAFProbe("<title>record</title>" + script + filler) {
+		t.Error("the embedded Imperva script must not reject a content page")
+	}
+	if !CheckWAFProbe("<title></title>" + script) {
+		t.Error("the Imperva script must still reject a small page")
+	}
+	if !CheckWAFProbe("<title>x</title>cf_chl_opt" + filler) {
+		t.Error("a hard challenge marker must reject a page of any size")
+	}
+}

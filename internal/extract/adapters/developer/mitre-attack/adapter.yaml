@@ -264,11 +264,7 @@ htmlRoutes:
             - description
             - og:description
         body:
-          cssHtmlToMd:
-            - main
-            - article
-            - body
-          cssHtmlToMdNoImages: true
+          mainContentMd: true
         _cardCnt:
           lenOf: cleanCards
         _hasCards:

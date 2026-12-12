@@ -1947,7 +1947,7 @@ func checkVarMarkdownFormatted(topVars, itemVars map[string]VarSpec, varName str
 	if !ok {
 		return false
 	}
-	if spec.MarkdownFormatted || spec.Format == "html_to_md" || spec.Format == "se_markdown" || len(spec.CSSHTMLToMd) > 0 {
+	if spec.MarkdownFormatted || spec.Format == "html_to_md" || spec.Format == "se_markdown" || len(spec.CSSHTMLToMd) > 0 || spec.MainContentMd {
 		return true
 	}
 	for _, st := range spec.Steps {

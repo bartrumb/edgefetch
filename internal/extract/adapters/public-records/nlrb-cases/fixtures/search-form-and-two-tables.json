@@ -1,0 +1,35 @@
+{
+  "adapterId": "nlrb-cases",
+  "mode": "html",
+  "inputUrl": "https://www.nlrb.gov/case/13-CA-394913",
+  "mockPayload": "<!doctype html><html><head><title>Trader Joe&#039;s East Inc. | National Labor Relations Board</title><meta name=\"description\" content=\"NLRB unfair labor practice case docket.\"></head><body><form><b>Case Number:</b> e.g. 22-CA-029179<input name=\"case\"></form><table><tr><td>Search</td><td>Help</td></tr></table><main class=\"usa-layout-docs usa-section\"><div id=\"block-mainpagecontent\"><h1 class=\"uswds-page-title page-title\">Trader Joe's East Inc.</h1><div class=\"display-flex\"><p><b class=\"margin-right-05\">Case Number:</b> 13-CA-394913</p><p><b class=\"margin-right-05\">Date Filed:</b> 09/15/2026</p><p><b class=\"margin-right-05\">Status:</b> Open</p><p><b class=\"margin-right-05\">Location:</b> Chicago, IL</p><p><b class=\"margin-right-05\">Region Assigned:</b> Region 13, Chicago, Illinois</p></div><div id=\"case_docket_activity_data\"><h2>Docket Activity</h2><table><thead><tr><th>Date</th><th>Document</th><th>Filed By</th></tr></thead><tbody><tr><td>2026-09-15</td><td><a href=\"/sites/default/files/attachments/pages/node-123/charge-13-CA-394913.pdf\">Charge Against Employer</a></td><td>Charging Party</td></tr></tbody></table><h2>Participants</h2><table><tr><td>Charged Party</td><td>Example Stores Inc.</td><td>Chicago, IL</td></tr></table></div></div></main></body></html>",
+  "expectTitleIncludes": "Trader Joe's East Inc.",
+  "expectMarkdownIncludes": [
+    "13-CA-394913",
+    "Charge Against Employer",
+    "Example Stores Inc."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | National Labor Relations Board</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.nlrb.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>The NLRB website is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

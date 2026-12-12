@@ -43,5 +43,56 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "search-form-and-two-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trader Joe's East Inc.",
+      "description": "NLRB unfair labor practice case docket.",
+      "publishedTime": "09/15/2026",
+      "markdown": "# Trader Joe's East Inc.\n\n- **Agency**: National Labor Relations Board (NLRB)\n- **Case Number**: `13-CA-394913`\n- **Date Filed**: 09/15/2026\n- **Status**: Open\n- **Location**: Chicago, IL\n- **Region Assigned**: Region 13, Chicago, Illinois\n\n## Docket \u0026 Case Table\n\n| Date | Document | Filed By | \n|---|---|---|\n| 2026-09-15 | Charge Against Employer | Charging Party | \n| Charged Party | Example Stores Inc. | Chicago, IL | \n\n# Trader Joe's East Inc.\n\n**Case Number:** 13-CA-394913\n\n**Date Filed:** 09/15/2026\n\n**Status:** Open\n\n**Location:** Chicago, IL\n\n**Region Assigned:** Region 13, Chicago, Illinois\n\n## Docket Activity\n\n| Date | Document | Filed By |\n| --- | --- | --- |\n| 2026-09-15 | [Charge Against Employer](https://www.nlrb.gov/sites/default/files/attachments/pages/node-123/charge-13-CA-394913.pdf) | Charging Party |\n\n## Participants\n\n| Charged Party | Example Stores Inc. | Chicago, IL |\n| --- | --- | --- |",
+      "links": [
+        "https://www.nlrb.gov/sites/default/files/attachments/pages/node-123/charge-13-CA-394913.pdf"
+      ],
+      "records": [
+        {
+          "date": "2026-09-15",
+          "document": "Charge Against Employer",
+          "filed_by": "Charging Party",
+          "source": "nlrb-cases",
+          "url": "https://www.nlrb.gov/sites/default/files/attachments/pages/node-123/charge-13-CA-394913.pdf"
+        },
+        {
+          "date": "Charged Party",
+          "document": "Example Stores Inc.",
+          "filed_by": "Chicago, IL",
+          "source": "nlrb-cases"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "search-form-and-two-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "search-form-and-two-tables.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "search-form-and-two-tables.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "search-form-and-two-tables.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

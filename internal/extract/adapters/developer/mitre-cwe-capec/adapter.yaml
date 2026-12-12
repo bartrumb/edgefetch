@@ -612,11 +612,7 @@ htmlRoutes:
             - sRel
             - sObs
         _mainBody:
-          cssHtmlToMd:
-            - main
-            - article
-            - body
-          cssHtmlToMdNoImages: true
+          mainContentMd: true
         fallbackBody:
           coalesceVars:
             - _mainBody

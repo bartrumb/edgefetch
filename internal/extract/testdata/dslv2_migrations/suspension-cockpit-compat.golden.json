@@ -49,5 +49,56 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "several-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cane Creek Headsets \u0026 SHIS Compatibility",
+      "description": "Cane Creek 40 and Hellbender 70 headsets supporting IS41, IS42, IS52, ZS44, and ZS56 SHIS standards.",
+      "markdown": "# Cane Creek Headsets \u0026 SHIS Compatibility\n\n- **SHIS Headset Standards**: IS41/28.6, ZS44/28.6, ZS56/40, IS52/40\n- **Clamp / Post Diameters**: 31.8, 35 mm\n\nCane Creek 40 and Hellbender 70 headsets supporting IS41, IS42, IS52, ZS44, and ZS56 SHIS standards.\n\n## Compatibility Charts\n\n| SHIS Code | Type | Head Tube ID (mm) |\n| --- | --- | --- |\n| IS41/28.6 | Integrated Upper | 41.1 |\n| ZS44/28.6 | ZeroStack Upper | 44.0 |\n| ZS56/40 | ZeroStack Lower | 56.0 |\n\n| Fork | Crown Race |\n| --- | --- |\n| Tapered 1.5 | 52.1 mm |\n\n## Fitment \u0026 Tuning Manuals\n\n- [SHIS Headset Fitment Guide PDF](https://www.canecreek.com/wp-content/uploads/SHIS-Headset-Fitment-Guide.pdf)",
+      "links": [
+        "https://www.canecreek.com/collections/headsets",
+        "https://www.canecreek.com/wp-content/uploads/SHIS-Headset-Fitment-Guide.pdf"
+      ],
+      "records": [
+        {
+          "diametersMm": [
+            "31.8",
+            "35"
+          ],
+          "shis": [
+            "IS41/28.6",
+            "ZS44/28.6",
+            "ZS56/40",
+            "IS52/40"
+          ],
+          "source": "suspension-cockpit-compat",
+          "title": "Cane Creek Headsets \u0026 SHIS Compatibility",
+          "url": "https://www.canecreek.com/collections/headsets"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "several-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "several-tables.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "several-tables.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "several-tables.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

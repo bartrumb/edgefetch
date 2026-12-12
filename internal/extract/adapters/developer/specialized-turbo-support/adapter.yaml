@@ -42,6 +42,47 @@ htmlRoutes:
               hasHeader: false
               maxRows: 26
               maxCols: 10
+              minRows: 2
+            tbl2:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 2
+            tbl3:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 3
+            tbl4:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 4
+            tbl5:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 5
+            tbl6:
+              css: table
+              mode: rows
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 6
           selectAll:
             crumbsRaw:
               css: nav[aria-label*='breadcrumb'] a, .breadcrumb a, .breadcrumbs a
@@ -327,6 +368,41 @@ htmlRoutes:
               {a}
           - heading: Diagnostic & Error Code Tables
             arrayPath: tbl
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - arrayPath: tbl2
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - arrayPath: tbl3
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - arrayPath: tbl4
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - arrayPath: tbl5
+            autoColumns:
+              from: headerRow
+              headerFallback: Col {n}
+              maxCols: 10
+              headerMaxChars: 80
+              cellMaxChars: 140
+          - arrayPath: tbl6
             autoColumns:
               from: headerRow
               headerFallback: Col {n}

@@ -377,6 +377,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 	if reason := dsl.ValidatePreferWhere(v.PreferWhere); reason != "" {
 		return fmt.Errorf("%s.%s", scope, reason)
 	}
+	if v.MainContentMd && len(v.CSSHTMLToMd) > 0 {
+		return fmt.Errorf("%s.mainContentMd cannot be combined with cssHtmlToMd", scope)
+	}
 	if v.CSSHTMLToMdNoImages && len(v.CSSHTMLToMd) == 0 {
 		return fmt.Errorf("%s.cssHtmlToMdNoImages requires cssHtmlToMd", scope)
 	}
@@ -938,10 +941,11 @@ func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL s
 		FetchURL: fetchURL,
 		Params:   params,
 	}, dsl.ExecuteOptions{
-		HTMLToMarkdown:         htmlToMD,
-		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,
-		ExtractMainDocument:    dslExtractMainHTMLDocumentGo,
-		Sanitizer:              hooks,
+		HTMLToMarkdown:              htmlToMD,
+		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
+		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
+		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
+		Sanitizer:                   hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil, false
@@ -1017,10 +1021,11 @@ func executeDSLV2HTMLRouteGo(
 		CurrentMarkdown:    ctx.currentMD,
 		GetCurrentMarkdown: ctx.getMD,
 	}, dsl.ExecuteOptions{
-		HTMLToMarkdown:         htmlToMD,
-		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,
-		ExtractMainDocument:    dslExtractMainHTMLDocumentGo,
-		Sanitizer:              hooks,
+		HTMLToMarkdown:              htmlToMD,
+		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
+		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
+		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
+		Sanitizer:                   hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil
@@ -1067,6 +1072,18 @@ func dslExtractMainHTMLDocumentGo(rawHTML, baseURL string) *dsl.Document {
 		Markdown:      extDoc.Markdown,
 		Links:         extDoc.Links,
 	}
+}
+
+// dslExtractMainMarkdownNoImagesGo backs `mainContentMd` with the options the legacy Go formatters used.
+func dslExtractMainMarkdownNoImagesGo(rawHTML, baseURL string) (string, []string) {
+	doc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
+		BaseURL:                 baseURL,
+		OnlyMainContent:         true,
+		IncludeImages:           false,
+		SkipUniversalExtractors: true,
+		SkipPlainText:           true,
+	})
+	return strings.TrimSpace(doc.Markdown), doc.Links
 }
 
 // dslHTMLToMarkdownNoImagesGo backs the P29 `htmlToMd` `noImages` option: an HTML fragment converted without

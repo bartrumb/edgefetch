@@ -381,7 +381,6 @@ htmlRoutes:
                 - <title>404
                 - page not found
                 - service unavailable
-                - scheduled maintenance
                 - <title>error
                 - <title>forbidden
               requireVars:

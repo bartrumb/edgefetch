@@ -311,6 +311,17 @@
     "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"], "steps": [ { "op": "trim", "noImages": true } ] } }, "emit": { "titleTemplate": "{a}" } }
   },
   {
+    "name": "mainContentMd on its own",
+    "valid": true,
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssText": ["h1"] }, "b": { "mainContentMd": true } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "mainContentMd combined with cssHtmlToMd",
+    "valid": false,
+    "error": "mainContentMd cannot be combined with cssHtmlToMd",
+    "spec": { "source": { "kind": "html" }, "vars": { "a": { "cssHtmlToMd": ["main"], "mainContentMd": true } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
     "name": "P29 cssHtmlToMdNoImages without cssHtmlToMd",
     "valid": false,
     "error": "cssHtmlToMdNoImages requires cssHtmlToMd",

@@ -124,9 +124,11 @@ type DeclarativeScanSegmentSpec struct {
 	Charset             string `json:"charset,omitempty"`
 	StripPrefix         string `json:"stripPrefix,omitempty"`
 	StripSuffix         string `json:"stripSuffix,omitempty"`
-	MinLen              int    `json:"minLen,omitempty"`
-	MaxLen              int    `json:"maxLen,omitempty"`
-	Transform           string `json:"transform,omitempty"`
+	// RequirePrefix only accepts segments that start with StripPrefix (which is otherwise stripped when present).
+	RequirePrefix bool   `json:"requirePrefix,omitempty"`
+	MinLen        int    `json:"minLen,omitempty"`
+	MaxLen        int    `json:"maxLen,omitempty"`
+	Transform     string `json:"transform,omitempty"`
 }
 
 // DeclarativeSplitSegmentSpec splits path segments around a delimiter segment (e.g. GitLab `/-/blob/`).
@@ -3976,6 +3978,10 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 
 	if spec.ScanSegment != nil {
 		sc := spec.ScanSegment
+		hasPrefix := func(seg string) bool {
+			return !sc.RequirePrefix || (sc.StripPrefix != "" && len(seg) > len(sc.StripPrefix) &&
+				strings.EqualFold(seg[:len(sc.StripPrefix)], sc.StripPrefix))
+		}
 		var candRaw string
 		hasCand := false
 		if sc.LastOrBeforeLiteral != "" {
@@ -4006,7 +4012,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 			for i := len(activeParts) - 1; i >= 0; i-- {
 				rp := activeParts[i]
 				dec, err := url.PathUnescape(rp)
-				if err == nil && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
+				if err == nil && hasPrefix(dec) && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
 					candRaw = rp
 					hasCand = true
 					break
@@ -4015,7 +4021,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 		} else {
 			for _, rp := range activeParts {
 				dec, err := url.PathUnescape(rp)
-				if err == nil && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
+				if err == nil && hasPrefix(dec) && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
 					candRaw = rp
 					hasCand = true
 					break
@@ -4026,7 +4032,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 			return nil, false
 		}
 		dec, err := url.PathUnescape(candRaw)
-		if err != nil {
+		if err != nil || !hasPrefix(dec) {
 			return nil, false
 		}
 		if sc.StripPrefix != "" && len(dec) >= len(sc.StripPrefix) && strings.EqualFold(dec[:len(sc.StripPrefix)], sc.StripPrefix) {

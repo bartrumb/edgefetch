@@ -1,0 +1,12 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/current/title-16/chapter-II/subchapter-C/part-1512/subpart-A/section-1512.4",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D=16&hierarchy%5Bsection%5D=1512.4&date=current&order=hierarchy&per_page=100",
+  "mockPayload": "{\"meta\":{\"total_count\":1,\"description\":\"Changes in Title 16 :: Section 1512.4\"},\"results\":[{\"starts_on\":\"2024-05-01\",\"type\":\"Section\",\"hierarchy\":{\"title\":\"16\",\"part\":\"1512\",\"section\":\"1512.4\"},\"headings\":{\"section\":\"§ 1512.4 Mechanical requirements.\"},\"full_text_excerpt\":\"<p>Every <strong>bicycle</strong> shall meet brake and steering requirements.</p>\"}]}",
+  "expectTitleIncludes": "eCFR Search",
+  "expectMarkdownIncludes": [
+    "16 CFR 1512.4",
+    "Mechanical requirements"
+  ]
+}

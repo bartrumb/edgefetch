@@ -46,9 +46,10 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	// 696 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8).
-	if twinRoutes != 696 {
-		t.Fatalf("expected 696 twin routes in compiled.json, got %d", twinRoutes)
+	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8)
+	// + ecfr's /current/ section and part routes.
+	if twinRoutes != 698 {
+		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 426 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin).
 	if htmlRoutes != 426 {

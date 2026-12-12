@@ -20,6 +20,50 @@
     }
   },
   {
+    "fixture": "current-part.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Search: Changes in Title 16 :: Part 1512",
+      "markdown": "# eCFR Search: Changes in Title 16 :: Part 1512\n\n- **Returned**: 1 of 1\n\n## Results\n\n| Citation | Heading | Effective | Excerpt |\n| --- | --- | --- | --- |\n| 16 CFR 1512.4 | § 1512.4 Mechanical requirements. | 2024-05-01 | Every **bicycle** shall meet brake and steering requirements. |",
+      "records": [
+        {
+          "citation": "16 CFR 1512.4",
+          "excerpt": "Every **bicycle** shall meet brake and steering requirements.",
+          "heading": "§ 1512.4 Mechanical requirements.",
+          "source": "ecfr",
+          "startsOn": "2024-05-01",
+          "type": "Section"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "current-section.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Search: Changes in Title 16 :: Section 1512.4",
+      "markdown": "# eCFR Search: Changes in Title 16 :: Section 1512.4\n\n- **Returned**: 1 of 1\n\n## Results\n\n| Citation | Heading | Effective | Excerpt |\n| --- | --- | --- | --- |\n| 16 CFR 1512.4 | § 1512.4 Mechanical requirements. | 2024-05-01 | Every **bicycle** shall meet brake and steering requirements. |",
+      "records": [
+        {
+          "citation": "16 CFR 1512.4",
+          "excerpt": "Every **bicycle** shall meet brake and steering requirements.",
+          "heading": "§ 1512.4 Mechanical requirements.",
+          "source": "ecfr",
+          "startsOn": "2024-05-01",
+          "type": "Section"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "current-title.json",
     "case": "positive",
     "ok": true,

@@ -1087,6 +1087,48 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
+  # eCFR refuses automated reads of its web pages, so /current/ URLs use the
+  # search API filtered to the section, part or title the URL names.
+  - match:
+      exactSegments: false
+      pathSegments:
+        - current
+        - param: title
+          charset: alnum_dash
+          stripPrefix: title-
+          minLen: 1
+          maxLen: 12
+      scanSegment:
+        param: section
+        charset: pkg
+        stripPrefix: section-
+        requirePrefix: true
+        maxLen: 40
+    twin:
+      fetchUrl: https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D={title}&hierarchy%5Bsection%5D={section}&date=current&order=hierarchy&per_page=100
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+  - match:
+      exactSegments: false
+      pathSegments:
+        - current
+        - param: title
+          charset: alnum_dash
+          stripPrefix: title-
+          minLen: 1
+          maxLen: 12
+      scanSegment:
+        param: part
+        charset: pkg
+        stripPrefix: part-
+        requirePrefix: true
+        maxLen: 40
+    twin:
+      fetchUrl: https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D={title}&hierarchy%5Bpart%5D={part}&date=current&order=hierarchy&per_page=100
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
   - match:
       exactSegments: false
       pathSegments:
@@ -1097,7 +1139,7 @@ routes:
           minLen: 1
           maxLen: 12
     twin:
-      fetchUrl: https://www.ecfr.gov/api/search/v1/results?query=title+{title}
+      fetchUrl: https://www.ecfr.gov/api/search/v1/results?hierarchy%5Btitle%5D={title}&date=current&order=hierarchy&per_page=100
       kind: json
       accept: application/json
       maxBytes: 4194304

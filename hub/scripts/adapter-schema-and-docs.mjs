@@ -4910,6 +4910,7 @@ export function generateAdapterSchemaObject({
               param: { type: 'string' },
               charset: { $ref: '#/$defs/Charset' },
               stripPrefix: { type: 'string' },
+              requirePrefix: { type: 'boolean' },
               stripSuffix: { type: 'string' },
               minLen: { type: 'integer', minimum: 0 },
               maxLen: { type: 'integer', minimum: 1 },

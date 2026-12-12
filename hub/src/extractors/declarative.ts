@@ -113,6 +113,7 @@ export interface DeclarativeScanSegmentSpec {
   param: string;
   charset?: DeclarativeCharset;
   stripPrefix?: string;
+  requirePrefix?: boolean;
   stripSuffix?: string;
   minLen?: number;
   maxLen?: number;

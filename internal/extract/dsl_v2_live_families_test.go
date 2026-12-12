@@ -101,3 +101,15 @@ func TestLiveMapTotalAtReaderLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveBikePageKeepsTextBesideTables(t *testing.T) {
+	page := `<html><head><title>Example Trail Bike</title><meta name="description" content="A long-travel bike."></head><body><main><h1>Example Trail Bike</h1>
+<table><tr><th>Geometry</th><th>S</th><th>M</th></tr><tr><td>Reach</td><td>430</td><td>455</td></tr><tr><td>Stack</td><td>620</td><td>629</td></tr><tr><td>Head Tube Angle</td><td>64</td><td>64</td></tr></table>
+<h2>Warranty</h2><p>The frame is covered by a lifetime warranty to the original owner.</p></main></body></html>`
+	requireLivePage(t, "mtb-geometry-brands", page, "https://revelbikes.com/products/example-trail-bike",
+		[]string{"| Reach | 430 | 455 |", "## Page Details", "## Warranty", "lifetime warranty to the original owner"}, nil)
+	res, _ := ApplyDeclarativeHTMLExtractor(page, "https://revelbikes.com/products/example-trail-bike", "", nil)
+	if n := strings.Count(res.Markdown, "Reach"); n != 1 {
+		t.Errorf("the geometry table must appear once, got %d:\n%s", n, res.Markdown)
+	}
+}

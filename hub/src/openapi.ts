@@ -2178,7 +2178,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
               type: 'string',
               enum: ['none', 'partial', 'full'],
               description:
-                '`none`: no postings were evaluated (board not_found / wrong_slug / blocked_or_down, or nothing checked), so `count: 0` is not evidence of no roles. `partial`: some boards or candidates were skipped, failed, or cut short. `full`: every candidate board was read.',
+                '`none`: no postings were evaluated (board not_found / wrong_slug / challenged / blocked_or_down, or nothing checked), so `count: 0` is not evidence of no roles. `partial`: some boards or candidates were skipped, failed, or cut short. `full`: every candidate board was read.',
             },
             complete: {
               type: 'boolean',

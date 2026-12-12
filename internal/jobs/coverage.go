@@ -63,7 +63,7 @@ type JobsCoverageResult struct {
 
 func isFailedBoardStatus(st ATSBoardStatus) bool {
 	switch st {
-	case BoardStatusNotFound, BoardStatusWrongSlug, BoardStatusBlockedOrDown, BoardStatusBudgetExhausted:
+	case BoardStatusNotFound, BoardStatusWrongSlug, BoardStatusBlockedOrDown, BoardStatusChallenged, BoardStatusBudgetExhausted:
 		return true
 	}
 	return false
@@ -71,7 +71,7 @@ func isFailedBoardStatus(st ATSBoardStatus) bool {
 
 // AssessJobsCoverage decides whether a jobs result is `none`, `partial`, or `full`.
 //
-// A search that evaluated zero postings, or whose only boards were not_found / wrong_slug / blocked_or_down, has
+// A search that evaluated zero postings, or whose only boards were not_found / wrong_slug / challenged / blocked_or_down, has
 // coverage `none`: its `count: 0` must not be read as "this company has no matching roles". The same holds for a
 // search whose board came only from a slug guess (BoardSource "guess") that is unverified and yielded fewer than
 // GuessedBoardMinPostings postings. `complete` is true only
@@ -95,6 +95,9 @@ func AssessJobsCoverage(in JobsCoverageInput) JobsCoverageResult {
 			parts = append(parts, fmt.Sprintf("%d %s", failed[ATSBoardStatus(k)], k))
 		}
 		reasons = append(reasons, fmt.Sprintf("Job board(s) could not be read (%s).", strings.Join(parts, ", ")))
+	}
+	if failed[BoardStatusChallenged] > 0 {
+		reasons = append(reasons, "A job board answered with a bot challenge, so it was not read and not retried; its roles may still be open on the company's site.")
 	}
 	if in.RemainingCandidates > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d candidate board(s)/posting(s) were not checked yet; pass `continueCursor` to check them.", in.RemainingCandidates))

@@ -91,7 +91,10 @@ type ExecuteOptions struct {
 	// ExtractMainDocument backs `source.html.cleanPreset: "html_document"` with full main-content HTML-to-Markdown
 	// extraction (Title, Description, Author, PublishedTime, Markdown, Links). Nil falls back to HTMLToMarkdown.
 	ExtractMainDocument func(rawHTML, baseURL string) *Document
-	Sanitizer           *SanitizerHooks
+	// ExtractMainMarkdownNoImages backs `mainContentMd`: the whole page through main-content extraction (menus, sidebars
+	// and footers removed), images dropped. Nil falls back to converting <main>, <article> or <body>.
+	ExtractMainMarkdownNoImages HTMLToMarkdownFunc
+	Sanitizer                   *SanitizerHooks
 
 	// eachLeft / eachDepth carry the P4 `each` budget into nested element scopes. They are
 	// unexported, so callers cannot set them; nil means "start a fresh per-var budget".
@@ -400,9 +403,17 @@ type HTMLTableSpec struct {
 	NormalizeKeys bool     `json:"normalizeKeys,omitempty"`
 	// AllTables scans every matching `<table>` in document order up to MaxRows total rows instead of stopping at `doc.first(css)`.
 	AllTables bool `json:"allTables,omitempty"`
+	// WithinFirst limits the search to one container: the first selector in this list that matches anything (a CSS list in
+	// `css` means "any of these, in document order" instead). The whole document is searched when none matches.
+	WithinFirst []string `json:"withinFirst,omitempty"`
+	// MinRows (0..10) skips tables with fewer non-empty rows (header included), such as layout stubs.
+	MinRows int `json:"minRows,omitempty"`
+	// Nth (1..10, not with `allTables`) reads the Nth table that satisfies MinRows instead of the first.
+	Nth int `json:"nth,omitempty"`
 	// SlidingPairs (valid only when `mode: "kv"`) inspects every adjacent `(col[i], col[i+1])` cell pair in each row instead of fixed even pairs `(col[0], col[1])`, `(col[2], col[3])`.
 	SlidingPairs bool `json:"slidingPairs,omitempty"`
 	// MinCols (valid when `mode != "kv"`, 0..MaxTableCols) returns an empty table when the first/header row has fewer than MinCols columns.
+	// With AllTables it drops each narrower row instead, since the rows come from unrelated tables.
 	MinCols int `json:"minCols,omitempty"`
 	// RowHrefField (valid when `mode != "kv"`, 1..64-char ASCII identifier) writes the first non-anchor `<a href>` with non-empty text inside each `<tr>` onto `rowMap[RowHrefField]`.
 	RowHrefField string `json:"rowHrefField,omitempty"`
@@ -656,8 +667,11 @@ type VarSpec struct {
 	CSSHTMLToMdExclude []string `json:"cssHtmlToMdExclude,omitempty"`
 	// CSSHTMLToMdNoImages (PRIMITIVES-RFC P29) converts the cssHtmlToMd container through
 	// ExecuteOptions.HTMLToMarkdownNoImages: images dropped and the full scraped-Markdown sanitizer applied.
-	CSSHTMLToMdNoImages bool              `json:"cssHtmlToMdNoImages,omitempty"`
-	RegexExtract        *RegexExtractSpec `json:"regexExtract,omitempty"`
+	CSSHTMLToMdNoImages bool `json:"cssHtmlToMdNoImages,omitempty"`
+	// MainContentMd is the page's main content as Markdown without images. Prefer it to `cssHtmlToMd: [main, article,
+	// body]`, whose body fallback keeps the menus of a page that has neither <main> nor <article>.
+	MainContentMd bool              `json:"mainContentMd,omitempty"`
+	RegexExtract  *RegexExtractSpec `json:"regexExtract,omitempty"`
 
 	// Template / Conditional composition:
 	Template         string   `json:"template,omitempty"`

@@ -691,6 +691,26 @@ type rawTableRow struct {
 	inHead    bool
 }
 
+func (d *htmlDoc) tablesFor(css string, withinFirst []string, limit int) []*htmlNode {
+	key := strconv.Itoa(limit) + "\x00" + css + "\x00" + strings.Join(withinFirst, "\x00")
+	if hits, ok := d.tableNodes[key]; ok {
+		return hits
+	}
+	scope := &d.htmlNode
+	for _, sel := range withinFirst {
+		if nd := d.first(sel); nd != nil {
+			scope = nd
+			break
+		}
+	}
+	hits := scope.selectNodes(css, limit)
+	if d.tableNodes == nil {
+		d.tableNodes = make(map[string][]*htmlNode)
+	}
+	d.tableNodes[key] = hits
+	return hits
+}
+
 func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 	if doc == nil {
 		if spec.Mode == "kv" {
@@ -711,11 +731,13 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 		maxCols = MaxTableCols
 	}
 
+	nth := max(spec.Nth, 1)
+	pickOne := !spec.AllTables && (nth > 1 || spec.MinRows > 1)
 	var targets []*htmlNode
-	if spec.AllTables {
-		targets = doc.selectNodes(css, 100)
-	} else if first := doc.first(css); first != nil {
-		targets = []*htmlNode{first}
+	if spec.AllTables || pickOne {
+		targets = doc.tablesFor(css, spec.WithinFirst, 100)
+	} else {
+		targets = doc.tablesFor(css, spec.WithinFirst, 1)
 	}
 	if len(targets) == 0 {
 		if spec.Mode == "kv" {
@@ -730,6 +752,7 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 			continue
 		}
 		rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
+		tableStart := len(parsedRows)
 
 		walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
 			if rootIsTable && el != target.node && el.name == "table" {
@@ -765,7 +788,7 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 					}
 				}
 			}
-			if sawCell && hasNonEmpty {
+			if sawCell && hasNonEmpty && (!spec.AllTables || len(cells) >= spec.MinCols) {
 				inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
 				parsedRows = append(parsedRows, rawTableRow{
 					cells:     cells,
@@ -779,9 +802,22 @@ func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
 			}
 			return walkSkipDOM
 		})
+		if len(parsedRows)-tableStart < spec.MinRows {
+			parsedRows = parsedRows[:tableStart]
+		} else if pickOne && len(parsedRows) > 0 {
+			nth--
+			if nth == 0 {
+				break
+			}
+			parsedRows = parsedRows[:0]
+		}
 		if len(parsedRows) >= maxRows+1 || (target.budget != nil && target.budget.remaining <= 0) {
 			break
 		}
+	}
+
+	if pickOne && nth > 0 {
+		parsedRows = nil
 	}
 
 	if spec.Mode == "kv" {
@@ -2015,6 +2051,9 @@ type htmlNode struct {
 }
 
 type htmlDoc struct {
+	// tableNodes keeps evalHTMLTable matches per scope and selector, so a spec that reads the first, second, ... table
+	// of a page spends one scan of the visit budget instead of one per table.
+	tableNodes map[string][]*htmlNode
 	htmlNode
 }
 

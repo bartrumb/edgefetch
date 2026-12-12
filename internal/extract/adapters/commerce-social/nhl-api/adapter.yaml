@@ -1603,11 +1603,7 @@ htmlRoutes:
               date:
                 output: isoDate
         bodyRich:
-          cssHtmlToMd:
-            - main
-            - article
-            - body
-          cssHtmlToMdNoImages: true
+          mainContentMd: true
           sliceMax: 12000
         hasContent:
           coalesceVars:

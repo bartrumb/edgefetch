@@ -73,6 +73,21 @@ htmlRoutes:
               hasHeader: false
               maxRows: 26
               maxCols: 8
+              minRows: 2
+            tbl2:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 8
+              minRows: 2
+              nth: 2
+            tbl3:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 8
+              minRows: 2
+              nth: 3
           selectAll:
             btns:
               css: input[type="submit"], button
@@ -99,6 +114,34 @@ htmlRoutes:
           asArray: true
         cleanTbl:
           arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl2:
+          arrayPath: tbl2
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl3:
+          arrayPath: tbl3
           filter:
             all:
               - field: col0
@@ -557,6 +600,36 @@ htmlRoutes:
           - heading: Certification Listings
             whenVar: _tblCnt
             arrayPath: cleanTbl
+            limit: 24
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 8
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+          - heading: Certification Table 2
+            whenVar: _tblCnt
+            arrayPath: cleanTbl2
+            limit: 24
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 8
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+          - heading: Certification Table 3
+            whenVar: _tblCnt
+            arrayPath: cleanTbl3
             limit: 24
             autoColumns:
               from: headerRow

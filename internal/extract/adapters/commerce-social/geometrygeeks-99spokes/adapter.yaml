@@ -87,6 +87,21 @@ htmlRoutes:
               hasHeader: false
               maxRows: 31
               maxCols: 12
+              minRows: 2
+            ggTbl2:
+              css: table.bike-geometry-table, table
+              hasHeader: false
+              maxRows: 31
+              maxCols: 12
+              minRows: 2
+              nth: 2
+            ggTbl3:
+              css: table.bike-geometry-table, table
+              hasHeader: false
+              maxRows: 31
+              maxCols: 12
+              minRows: 2
+              nth: 3
           selectAll:
             pLinks:
               css: main a[href], article a[href], body a[href]
@@ -102,6 +117,34 @@ htmlRoutes:
           asArray: true
         cleanTbl:
           arrayPath: ggTbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl2:
+          arrayPath: ggTbl2
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl3:
+          arrayPath: ggTbl3
           filter:
             all:
               - field: col0
@@ -575,6 +618,36 @@ htmlRoutes:
           - heading: Geometry Table
             whenVar: _hasTbl
             arrayPath: cleanTbl
+            limit: 25
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 12
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Component & Geometry Table 2
+            arrayPath: cleanTbl2
+            limit: 25
+            autoColumns:
+              from: headerRow
+              defaultFirstHeader: Metric
+              maxCols: 12
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Component & Geometry Table 3
+            arrayPath: cleanTbl3
             limit: 25
             autoColumns:
               from: headerRow

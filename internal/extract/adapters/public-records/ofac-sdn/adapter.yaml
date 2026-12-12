@@ -284,6 +284,7 @@ htmlRoutes:
           trim: true
           sliceMax: 600
         paras:
+          format: plain_text
           paths:
             - paraRows
           each:

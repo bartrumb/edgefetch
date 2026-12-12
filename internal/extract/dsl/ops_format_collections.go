@@ -2808,13 +2808,25 @@ func evalStage2Var(
 					val = strings.Join(list, sep)
 				}
 			}
-			if val == "" && len(spec.CSSHTMLToMd) > 0 {
+			cssHTMLToMd := spec.CSSHTMLToMd
+			if val == "" && spec.MainContentMd {
+				if opts.ExtractMainMarkdownNoImages == nil {
+					cssHTMLToMd = []string{"main", "article", "body"}
+				} else if md, lnks := opts.ExtractMainMarkdownNoImages(hctx.rawHTML, hctx.baseURL); strings.TrimSpace(md) != "" {
+					val = strings.TrimSpace(md)
+					composed = true
+					if isRootObj && varName != "" {
+						hctx.bodyLinksByVar[varName] = lnks
+					}
+				}
+			}
+			if val == "" && len(cssHTMLToMd) > 0 {
 				doc := hctx.getDoc()
 				conv := hctx.htmlToMD
 				if spec.CSSHTMLToMdNoImages && opts.HTMLToMarkdownNoImages != nil {
 					conv = opts.HTMLToMarkdownNoImages // P29: images dropped, full scraped-Markdown sanitizer
 				}
-				for _, sel := range spec.CSSHTMLToMd {
+				for _, sel := range cssHTMLToMd {
 					inner := doc.innerHTMLExcluding(sel, spec.CSSHTMLToMdExclude)
 					if strings.TrimSpace(inner) != "" {
 						if conv != nil {

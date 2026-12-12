@@ -346,11 +346,7 @@ htmlRoutes:
             - mainBody
         vars:
           mainBody:
-            cssHtmlToMd:
-              - main
-              - article
-              - body
-            cssHtmlToMdNoImages: true
+            mainContentMd: true
           one:
             literal: "1"
         emit:

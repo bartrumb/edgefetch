@@ -395,7 +395,11 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			txt := strings.TrimSpace(lookup(sec.TextVar))
 			if txt != "" {
 				if !isTopComposed(sec.TextVar) && !isMarkdownFormattedVar(spec.Vars, nil, sec.TextVar) {
-					txt = escapeMarkdownBlock(txt)
+					if isTopPlainText(sec.TextVar) {
+						txt = escapePlainTextPreservingNewlines(txt)
+					} else {
+						txt = escapeMarkdownBlock(txt)
+					}
 				}
 				h := resolveHeading(nil)
 				if h != "" {
@@ -1947,7 +1951,7 @@ func checkVarMarkdownFormatted(topVars, itemVars map[string]VarSpec, varName str
 	if !ok {
 		return false
 	}
-	if spec.MarkdownFormatted || spec.Format == "html_to_md" || spec.Format == "se_markdown" || len(spec.CSSHTMLToMd) > 0 {
+	if spec.MarkdownFormatted || spec.Format == "html_to_md" || spec.Format == "se_markdown" || len(spec.CSSHTMLToMd) > 0 || spec.MainContentMd {
 		return true
 	}
 	for _, st := range spec.Steps {

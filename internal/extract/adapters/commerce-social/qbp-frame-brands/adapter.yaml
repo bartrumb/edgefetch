@@ -85,6 +85,28 @@ htmlRoutes:
               hasHeader: false
               maxRows: 26
               maxCols: 10
+              minRows: 2
+            tbl2:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 2
+            tbl3:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 3
+            tbl4:
+              css: table
+              hasHeader: false
+              maxRows: 26
+              maxCols: 10
+              minRows: 2
+              nth: 4
           selectAll:
             pLinks:
               css: main a[href], article a[href], body a[href]
@@ -100,6 +122,48 @@ htmlRoutes:
           asArray: true
         cleanTbl:
           arrayPath: tbl
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl2:
+          arrayPath: tbl2
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl3:
+          arrayPath: tbl3
+          filter:
+            all:
+              - field: col0
+                op: contains
+                value: must use a web browser
+                ignoreCase: true
+                not: true
+              - field: col0
+                op: contains
+                value: add to compare
+                ignoreCase: true
+                not: true
+        cleanTbl4:
+          arrayPath: tbl4
           filter:
             all:
               - field: col0
@@ -487,6 +551,48 @@ htmlRoutes:
           - heading: Frame & Geometry Specifications
             whenVar: _hasTbl
             arrayPath: cleanTbl
+            limit: 24
+            autoColumns:
+              from: headerRow
+              maxCols: 10
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Specifications Table 2
+            arrayPath: cleanTbl2
+            limit: 24
+            autoColumns:
+              from: headerRow
+              maxCols: 10
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Specifications Table 3
+            arrayPath: cleanTbl3
+            limit: 24
+            autoColumns:
+              from: headerRow
+              maxCols: 10
+              headerMaxChars: 64
+              cellMaxChars: 120
+              emptyValue: ""
+              skipEmptyRows: true
+              headerFallback: Col {n}
+              records:
+                keys: headers
+                col0Key: metric
+          - heading: Specifications Table 4
+            arrayPath: cleanTbl4
             limit: 24
             autoColumns:
               from: headerRow

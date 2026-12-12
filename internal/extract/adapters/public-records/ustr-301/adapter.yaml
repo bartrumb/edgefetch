@@ -409,6 +409,7 @@ htmlRoutes:
             - bodyFieldMd
             - bodyMainMd
         paras:
+          format: plain_text
           paths:
             - paraRows
           each:

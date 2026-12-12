@@ -426,11 +426,7 @@ htmlRoutes:
             - title
           default: Known Exploited Vulnerabilities Catalog
         body:
-          cssHtmlToMd:
-            - main
-            - article
-            - body
-          cssHtmlToMdNoImages: true
+          mainContentMd: true
         _contentOk:
           coalesceVars:
             - body

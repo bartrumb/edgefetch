@@ -40,8 +40,6 @@ htmlRoutes:
             - <title>error
             - <title>forbidden
             - page not found
-            - scheduled maintenance
-            - temporarily unavailable
             - <div id="root"></div>
             - <div id="app"></div>
           extraNotFoundSubstrings:

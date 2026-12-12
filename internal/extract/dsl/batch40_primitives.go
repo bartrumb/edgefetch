@@ -40,6 +40,34 @@ var standardWAFProbeNeedles = []string{
 	"server error in '/' application",
 }
 
+// wafProbeContentPageBytes is the lowercased-probe size from which a body is a content page rather than a bot wall or a
+// maintenance notice, both of which are a few KiB.
+const wafProbeContentPageBytes = 16384
+
+// wafNeedleIsIncidental reports whether a matched needle proves nothing on a content page: a banner can say that some
+// feature is "temporarily unavailable" or announce scheduled maintenance, and Imperva embeds its script in every page it
+// serves. Maintenance wording still rejects a page of any size when it is in the <title>.
+func wafNeedleIsIncidental(lowProbe64K, needle string) bool {
+	if len(lowProbe64K) < wafProbeContentPageBytes {
+		return false
+	}
+	switch needle {
+	case "_incapsula_resource":
+		return true
+	case "site under maintenance", "scheduled maintenance", "temporarily unavailable":
+		open := strings.Index(lowProbe64K, "<title")
+		if open < 0 {
+			return true
+		}
+		title := lowProbe64K[open:]
+		if end := strings.Index(title, "</title"); end >= 0 {
+			title = title[:end]
+		}
+		return !strings.Contains(title, needle)
+	}
+	return false
+}
+
 // ProbeHasRichBody reports whether an already-lowercased 64 KiB body prefix carries a rich-content marker
 // (JSON-LD, <h1>, <article>, <table>, Next.js or Nuxt hydration state), matching `waveCommonHasNegativeShell`'s
 // hasRealBody. guard.gateChallengePlatform and guard.rejectShellProbe use it to tell a content page from an empty shell.
@@ -91,7 +119,7 @@ func CheckWAFProbeOpts(lowProbe64K string, gateChallengePlatform bool) bool {
 		if gateChallengePlatform && nd == "challenge-platform" && (len(lowProbe64K) >= 16384 || hasRealBody) {
 			continue
 		}
-		if strings.Contains(lowProbe64K, nd) {
+		if strings.Contains(lowProbe64K, nd) && !wafNeedleIsIncidental(lowProbe64K, nd) {
 			return true
 		}
 	}

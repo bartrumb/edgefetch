@@ -364,6 +364,7 @@ htmlRoutes:
             - op: plainField
               maxChars: 8000
         paraBody:
+          format: plain_text
           paths:
             - cleanParas
           each:

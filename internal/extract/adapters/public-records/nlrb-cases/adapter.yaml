@@ -71,8 +71,16 @@ htmlRoutes:
         html:
           tables:
             tbl:
-              css: div#block-mainpagecontent table, main table, div#main-content table, div#content table, article table, table
+              css: table
+              withinFirst:
+                - "div#block-mainpagecontent"
+                - main
+                - "div#main-content"
+                - "div#main_content"
+                - "div#content"
+                - article
               hasHeader: false
+              allTables: true
               minCols: 2
               maxCols: 12
               maxRows: 26
@@ -223,7 +231,7 @@ htmlRoutes:
         _cnBold:
           regexExtract:
             source: raw
-            pattern: (?is)<b[^>]*>\s*Case Number\s*:?\s*</b>\s*([^<\r\n]+)
+            pattern: (?is)<b[^>]*>\s*Case Number\s*:?\s*</b>\s*([0-9][^<\r\n]*)
             group: 1
         _cnUrl:
           template: "{requestUrl}"

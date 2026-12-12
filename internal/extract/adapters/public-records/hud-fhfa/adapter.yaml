@@ -3599,12 +3599,7 @@ htmlRoutes:
         selfUrl:
           template: "{requestUrl}"
         bodyMd:
-          cssHtmlToMd:
-            - main
-            - article
-            - body
-            - :scope
-          cssHtmlToMdNoImages: true
+          mainContentMd: true
           steps:
             - op: trim
             - op: truncate

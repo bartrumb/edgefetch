@@ -72,8 +72,16 @@ htmlRoutes:
         html:
           tables:
             tbl:
-              css: main table, div#main-content table, div#main_content table, div#block-mainpagecontent table, div#content table, article table, table
+              css: table
+              withinFirst:
+                - main
+                - "div#main-content"
+                - "div#main_content"
+                - "div#block-mainpagecontent"
+                - "div#content"
+                - article
               hasHeader: false
+              allTables: true
               minCols: 2
               maxCols: 12
               maxRows: 26

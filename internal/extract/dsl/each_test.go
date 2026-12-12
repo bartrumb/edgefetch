@@ -258,7 +258,7 @@ func TestEachKeyListsMatchDetection(t *testing.T) {
 	probe := map[string]string{
 		"embeddedPaths": `["a"]`, "jsonLdPaths": `["a"]`, "allMetaKey": `"a"`, "metaKeys": `["a"]`,
 		"cssText": `["h1"]`, "cssAttr": `{"selector":"a","attr":"href"}`, "cssAllText": `{"selector":"li"}`,
-		"cssHtmlToMd": `["main"]`, "regexExtract": `{"pattern":"x(y)"}`, "queryParams": `["q"]`,
+		"cssHtmlToMd": `["main"]`, "mainContentMd": `true`, "regexExtract": `{"pattern":"x(y)"}`, "queryParams": `["q"]`,
 		"urlPathSegment": `1`, "tocHeading": `"T"`,
 		"subField": `"a"`, "subFieldsJoin": `{"fields":["a"],"sep":" "}`, "domObjectScalar": `true`,
 		"preferWhere": `{"path":"a","equals":"b"}`, "firstNonMatchingKey": `"x"`,

@@ -1639,7 +1639,7 @@ export const DSL_V2_EACH_VALUE_FORMATS = new Set([
 const DSL_V2_EACH_RAW_STEP_OPS = new Set(['parseJson', 'count', 'sum', 'path']);
 const DSL_V2_EACH_PAGE_SCOPED_KEYS = [
   'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'cssText', 'cssAttr', 'cssAllText',
-  'cssHtmlToMd', 'regexExtract', 'queryParams', 'urlPathSegment', 'tocHeading',
+  'cssHtmlToMd', 'mainContentMd', 'regexExtract', 'queryParams', 'urlPathSegment', 'tocHeading',
 ];
 
 function hasEachKeyValue(v, k) {
@@ -1728,7 +1728,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   cssAttr: new Set(['selector', 'attr']),
   cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
   cssAllAttr: new Set(['selector', 'attr', 'limit', 'dedupe', 'join']),
-  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'minCols', 'normalizeKeys', 'allTables', 'slidingPairs', 'rowHrefField']),
+  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'minCols', 'normalizeKeys', 'allTables', 'slidingPairs', 'rowHrefField', 'withinFirst', 'minRows', 'nth']),
   htmlDlKv: new Set(['css', 'normalizeKeys']),
   hydrationSource: new Set([
     'scriptId', 'assignPrefixes', 'balancedKey', 'maxBytes', 'maxDepth', 'rootPath', 'wrapRootArrayAs',
@@ -1802,7 +1802,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
-    'steps', 'markdownFormatted', 'collectLinks', 'each', 'eachEntries', 'dedupe', 'eachVars', 'cssHtmlToMdNoImages', 'pathTypes',
+    'steps', 'markdownFormatted', 'collectLinks', 'each', 'eachEntries', 'dedupe', 'eachVars', 'cssHtmlToMdNoImages', 'mainContentMd', 'pathTypes',
     'regexSplit',
   ]),
   eachDedupe: new Set(['ignoreCase']),
@@ -3135,6 +3135,15 @@ export function validateHtmlTableExtV2(tb) {
       return 'rowHrefField must be a 1..64-char ASCII identifier';
     }
   }
+  for (const k of ['minRows', 'nth']) {
+    if (tb[k] !== undefined && (!Number.isInteger(tb[k]) || tb[k] < 0 || tb[k] > 10)) return `${k} must be 0..10`;
+  }
+  if (tb.nth > 0 && tb.allTables === true) return 'nth cannot be combined with allTables';
+  if (tb.withinFirst !== undefined) {
+    const ok = Array.isArray(tb.withinFirst) && tb.withinFirst.length <= 12 &&
+      tb.withinFirst.every((s) => typeof s === 'string' && s.trim() !== '' && Buffer.byteLength(s, 'utf8') <= 256);
+    if (!ok) return 'withinFirst must list at most 12 supported CSS selectors of 1..256 bytes';
+  }
   if (tb.css !== undefined && tb.css !== '') {
     if (typeof tb.css !== 'string' || Buffer.byteLength(tb.css, 'utf8') > 256) {
       return 'css must be <= 256 bytes';
@@ -3528,6 +3537,12 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
   const regexSplitErr = validateRegexSplitV2(v);
   if (regexSplitErr) throw new Error(`${ctxPath}.${regexSplitErr}`);
+  if (v.mainContentMd !== undefined) {
+    if (typeof v.mainContentMd !== 'boolean') throw new Error(`${ctxPath}.mainContentMd: must be a boolean`);
+    if (v.mainContentMd && Array.isArray(v.cssHtmlToMd) && v.cssHtmlToMd.length > 0) {
+      throw new Error(`${ctxPath}.mainContentMd cannot be combined with cssHtmlToMd`);
+    }
+  }
   if (v.cssHtmlToMdNoImages !== undefined) {
     if (typeof v.cssHtmlToMdNoImages !== 'boolean') throw new Error(`${ctxPath}.cssHtmlToMdNoImages: must be a boolean`);
     if (v.cssHtmlToMdNoImages && (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0)) {

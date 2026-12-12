@@ -299,6 +299,7 @@ htmlRoutes:
             - mainMd1
             - mainMd2
         paras:
+          format: plain_text
           paths:
             - paraRows
           each:

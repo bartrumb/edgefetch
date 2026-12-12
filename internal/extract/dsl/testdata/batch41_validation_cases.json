@@ -187,5 +187,34 @@
       "vars": { "title": { "literal": "OK" } },
       "emit": { "titleTemplate": "{title}" }
     }
+  },
+  {
+    "name": "valid-table-within-first-nth",
+    "valid": true,
+    "spec": { "dsl": 2, "source": { "kind": "html", "html": { "tables": { "grid": {"css":"table","withinFirst":["main","article"],"minRows":2,"nth":3} } } }, "vars": { "title": { "literal": "OK" } }, "emit": { "titleTemplate": "{title}" } }
+  },
+  {
+    "name": "invalid-table-nth-range",
+    "valid": false,
+    "error": "nth must be 0..10",
+    "spec": { "dsl": 2, "source": { "kind": "html", "html": { "tables": { "grid": {"css":"table","nth":11} } } }, "vars": { "title": { "literal": "OK" } }, "emit": { "titleTemplate": "{title}" } }
+  },
+  {
+    "name": "invalid-table-min-rows-range",
+    "valid": false,
+    "error": "minRows must be 0..10",
+    "spec": { "dsl": 2, "source": { "kind": "html", "html": { "tables": { "grid": {"css":"table","minRows":-1} } } }, "vars": { "title": { "literal": "OK" } }, "emit": { "titleTemplate": "{title}" } }
+  },
+  {
+    "name": "invalid-table-nth-all-tables",
+    "valid": false,
+    "error": "nth cannot be combined with allTables",
+    "spec": { "dsl": 2, "source": { "kind": "html", "html": { "tables": { "grid": {"css":"table","nth":2,"allTables":true} } } }, "vars": { "title": { "literal": "OK" } }, "emit": { "titleTemplate": "{title}" } }
+  },
+  {
+    "name": "invalid-table-within-first-empty",
+    "valid": false,
+    "error": "withinFirst must list at most 12 supported CSS selectors of 1..256 bytes",
+    "spec": { "dsl": 2, "source": { "kind": "html", "html": { "tables": { "grid": {"css":"table","withinFirst":["main",""]} } } }, "vars": { "title": { "literal": "OK" } }, "emit": { "titleTemplate": "{title}" } }
   }
 ]

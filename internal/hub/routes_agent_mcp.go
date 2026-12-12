@@ -137,6 +137,11 @@ func (h *RouteHandler) ExecuteAgent(
 
 	agentID := "agt_" + randomHex(10)
 	ownerID := p.EffectiveOwnerID()
+	if raw, ok := payload["artifactId"]; ok && raw != nil {
+		out, st := h.executeArtifactQuestion(ctx, agentID, payload, p, llmOut.Config, onSSE)
+		statusOut = st
+		return out, st
+	}
 	if onSSE != nil {
 		onSSE("agent.started", map[string]any{"id": agentID, "status": "processing"})
 	}

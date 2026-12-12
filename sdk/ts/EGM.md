@@ -28,7 +28,7 @@
 - `[edgefetch-client.ts:EdgeFetchClient.getBatchScrape]` — `(batchId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`GET /v1/batch/scrape/:batchId`).
 - `[edgefetch-client.ts:EdgeFetchClient.cancelBatchScrape]` — `(batchId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`DELETE /v1/batch/scrape/:batchId`).
 - `[edgefetch-client.ts:EdgeFetchClient.previewCrawlParams]` — `(params: { url: string; prompt: string }, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`POST /v1/crawl/params-preview`).
-- `[edgefetch-client.ts:EdgeFetchClient.agent]` — `(params, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`POST /v1/agent`).
+- `[edgefetch-client.ts:EdgeFetchClient.agent]` — `(params, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`POST /v1/agent`; `artifactId` asks `prompt` about one stored artifact).
 - `[edgefetch-client.ts:EdgeFetchClient.getAgent]` — `(agentId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`GET /v1/agent/:agentId`).
 - `[edgefetch-client.ts:EdgeFetchClient.getAgentTrace]` — `(agentId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`GET /v1/agent/:agentId/trace`).
 - `[edgefetch-client.ts:EdgeFetchClient.cancelAgent]` — `(agentId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`DELETE /v1/agent/:agentId`).

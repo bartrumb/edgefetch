@@ -9,6 +9,7 @@
  * async `waitUntil`, cancellation, per-user concurrency caps, and host tool I/O.
  */
 
+import { progressOf, runArtifactQuestion, startArtifactQuestion } from './agent-artifact';
 import type { AdapterCategory } from './extractors/types';
 import type { ApiKeyVaultStore } from './api-keys';
 import { executeJobsCall, type JobsToolPayload } from './jobs';
@@ -135,6 +136,12 @@ export interface AgentRunRecord {
   expiresAt: number;
   trace: AgentTraceSpan[];
   threadMemory?: string;
+  /** Set only on artifact questions (`agent-artifact.ts`). */
+  artifactId?: string;
+  artifactChars?: number;
+  outputTokens?: number;
+  citations?: Array<{ quote: string; offset: number; line?: number }>;
+  citationsDropped?: number;
 }
 
 export interface RankedAdapterMatch {
@@ -603,6 +610,16 @@ export async function startOrExecuteAgentCall(params: {
     }
   }
 
+  // An artifact question reads that artifact and nothing else; access is settled here, before any LLM call.
+  const question =
+    payload.artifactId !== undefined && payload.artifactId !== null
+      ? await startArtifactQuestion({ payload, hasLlm: Boolean(llmConfig), env, userId })
+      : null;
+  if (question && 'error' in question) {
+    const { status, error, message } = question.error;
+    return { kind: 'json', status, body: { ok: false, success: false, error, message } };
+  }
+
   const locObj =
     payload.location && typeof payload.location === 'object' && !Array.isArray(payload.location)
       ? (payload.location as Record<string, unknown>)
@@ -836,6 +853,13 @@ export async function startOrExecuteAgentCall(params: {
         },
       ],
     };
+    if (question) {
+      Object.assign(record, progressOf(question.state), {
+        routedAdapters: [],
+        sources: [{ url: `artifact://${question.state.artifactId}` }],
+        trace: [],
+      });
+    }
 
     await persistAgentRun(record, env.META);
 
@@ -1785,7 +1809,18 @@ export async function startOrExecuteAgentCall(params: {
 
       try {
         let hitBudget = false;
-        if (llmConfig) {
+        if (question && llmConfig) {
+          await runArtifactQuestion({
+            question,
+            record,
+            llmConfig,
+            ...(llmFetchFn ? { llmFetchFn } : {}),
+            ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
+            isCancelled,
+            pushSpan,
+            persist: () => persistAgentRun(record, env.META),
+          });
+        } else if (llmConfig) {
           const { tools } = callCoreWasm<{ tools: LlmToolDefinition[] }>('agent_build_tools', {
             strictConstrainToURLs,
             hasSearchCollection: Boolean(env.SEARCH),
@@ -2146,7 +2181,8 @@ export async function startOrExecuteAgentCall(params: {
 
       record.finishedAt = Date.now();
       record.updatedAt = record.finishedAt;
-      if (!zeroDataRetention) {
+      // Artifact text never becomes thread memory, so it cannot be replayed into a later web run.
+      if (!zeroDataRetention && !question) {
         const rawMemoryPayload =
           typeof record.markdown === 'string' && record.markdown
             ? `Findings:\n${record.markdown.slice(0, 4_000)}`

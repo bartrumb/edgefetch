@@ -6,6 +6,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Added
 - **Large text, JSON, XML and CSV downloads are kept instead of failing.** A file over the hub's request limit used to return `too_large`, or only a finished site document. The node now streams it to disk and stores all of it in R2 (or the self-hosted hub's data directory), in blocks of about 1 MiB, up to 256 MiB. `fetch_url` and `scrape` return the start of the file and a `set:` artifact ID that `read_artifact`, `search_artifact` and `GET /v1/artifacts/{id}` accept. Reads and searches open only the blocks they need. Hub and node both need this version; with an older one, results are as before. See "Large Downloads" in `docs/USAGE.md`.
+- **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 
 ## [2.8.54] - 2026-12-12
 

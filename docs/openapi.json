@@ -3004,7 +3004,7 @@
         ],
         "operationId": "runAgent",
         "summary": "Run autonomous multi-step web research and structured JSON extraction",
-        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 422 keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.",
+        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 422 keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention. With `artifactId` it answers `prompt` from that one stored artifact only and adds `citations` (`quote`, `offset`, `line`), `citationsDropped`, `artifactChars` and `outputTokens`.",
         "security": [
           {
             "bearerAuth": []
@@ -5917,6 +5917,10 @@
             },
             "description": "Optional starting public https:// URLs."
           },
+          "artifactId": {
+            "type": "string",
+            "description": "Ask prompt about this stored artifact (<sha256>, md:<sha256> or set:<sha256>). The run searches and reads only that artifact, with no web or MCP access, and returns citations: [{quote, offset, line}], each checked against the artifact. Not combinable with urls, threadId or mcpServers."
+          },
           "strictConstrainToURLs": {
             "type": "boolean",
             "default": false,
@@ -5944,6 +5948,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 40
+          },
+          "maxCredits": {
+            "type": "number",
+            "description": "Spending cap: 5 credits allow one page or, with artifactId, one artifact search or read. With artifactId the lower of maxPages and this holds."
           },
           "threadId": {
             "type": "string",
@@ -8813,7 +8821,7 @@
       },
       "McpTool_AgentInput": {
         "title": "Autonomous Research & Structured Data Agent (MCP agent)",
-        "description": "Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers or schema-validated JSON.",
+        "description": "Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers or schema-validated JSON. With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.",
         "type": "object",
         "properties": {
           "prompt": {
@@ -8840,6 +8848,10 @@
               "type": "string"
             },
             "description": "Optional starting public https:// URLs."
+          },
+          "artifactId": {
+            "type": "string",
+            "description": "Ask prompt about this stored artifact (<sha256>, md:<sha256> or set:<sha256>). The run searches and reads only that artifact, with no web or MCP access, and returns citations: [{quote, offset, line}], each checked against the artifact. Not combinable with urls, threadId or mcpServers."
           },
           "strictConstrainToURLs": {
             "type": "boolean",

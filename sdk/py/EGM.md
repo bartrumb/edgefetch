@@ -23,7 +23,7 @@
 - `[edgefetch_client.py:EdgeFetchClient.batch_scrape]` — `(self, urls: Iterable[str], *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]` (`POST /v1/batch/scrape`).
 - `[edgefetch_client.py:EdgeFetchClient.get_batch_scrape]` — `(self, batch_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`GET /v1/batch/scrape/{batch_id}`).
 - `[edgefetch_client.py:EdgeFetchClient.preview_crawl_params]` — `(self, url: str, prompt: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`POST /v1/crawl/params-preview`).
-- `[edgefetch_client.py:EdgeFetchClient.agent]` — `(self, prompt: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]` (`POST /v1/agent`).
+- `[edgefetch_client.py:EdgeFetchClient.agent]` — `(self, prompt: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]` (`POST /v1/agent`; `artifactId=` asks `prompt` about one stored artifact).
 - `[edgefetch_client.py:EdgeFetchClient.get_agent]` — `(self, agent_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`GET /v1/agent/{agent_id}`).
 - `[edgefetch_client.py:EdgeFetchClient.get_agent_trace]` — `(self, agent_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`GET /v1/agent/{agent_id}/trace`).
 - `[edgefetch_client.py:EdgeFetchClient.cancel_agent]` — `(self, agent_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`DELETE /v1/agent/{agent_id}`).

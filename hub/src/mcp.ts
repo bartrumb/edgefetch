@@ -1560,7 +1560,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'agent',
       description:
-        'Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers or schema-validated JSON.',
+        'Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers or schema-validated JSON. With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.',
       annotations: {
         title: 'Autonomous Research & Structured Data Agent',
         readOnlyHint: true,
@@ -1576,6 +1576,11 @@ export function buildCanonicalMcpToolSchemas(options?: {
           trace: { type: 'boolean', default: false, description: 'Return execution trace spans when polling agentId.' },
           cancel: { type: 'boolean', default: false, description: 'Cancel a running agentId.' },
           urls: { type: 'array', items: { type: 'string' }, description: 'Optional starting public https:// URLs.' },
+          artifactId: {
+            type: 'string',
+            description:
+              'Ask prompt about this stored artifact (<sha256>, md:<sha256> or set:<sha256>). The run searches and reads only that artifact, with no web or MCP access, and returns citations: [{quote, offset, line}], each checked against the artifact. Not combinable with urls, threadId or mcpServers.',
+          },
           strictConstrainToURLs: { type: 'boolean', default: false, description: 'Restrict navigation strictly to the provided seed urls.' },
           schema: { type: 'object', description: 'Optional JSON Schema for semantic structured output validation.' },
           effort: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' },

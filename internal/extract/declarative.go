@@ -721,7 +721,9 @@ type DeclarativeAdapterManifest struct {
 	// HashRoutes marks a hash-routed SPA host: a URL whose path is "/" and whose fragment starts with "/"
 	// (https://host/#/help-center/error/503) is matched as if the fragment were the path. Opt-in per adapter so
 	// fragments on other hosts never reach universal routes.
-	HashRoutes           bool                       `json:"hashRoutes,omitempty"`
+	HashRoutes bool `json:"hashRoutes,omitempty"`
+	// CompleteOutput marks an adapter whose output stands for the whole page, so the page text is never added below it.
+	CompleteOutput       bool                       `json:"completeOutput,omitempty"`
 	ExampleURLs          []string                   `json:"exampleUrls"`
 	AuthMode             string                     `json:"auth_mode,omitempty"`
 	RequiresPageKeyOptIn bool                       `json:"requires_page_key_opt_in,omitempty"`

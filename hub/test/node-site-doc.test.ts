@@ -75,6 +75,17 @@ test('an older node that only reports too_large falls back as before', async () 
   assert.notEqual(body.extractorId, 'ashby-board');
 });
 
+test('a feed whose adapter reads a companion document is never finished on the node', async () => {
+  const { body, feedRequests } = await scrapeWithNodeItem('https://www.npmjs.com/package/left-pad', 'registry.npmjs.org', {
+    outcome: 'ok',
+    status: 200,
+    body: '{"name":"left-pad","version":"1.3.0","description":"String left pad","readme":"Pads a string on the left."}',
+  });
+  assert.ok(feedRequests.length > 0);
+  assert.equal(feedRequests[0]?.siteDoc, undefined);
+  assert.match(String(body.markdown), /Pads a string on the left/);
+});
+
 test('jsonFilter asks for the raw records, not a finished document', async () => {
   const { feedRequests } = await scrapeWithNodeItem(...ASHBY, { outcome: 'ok', status: 200, body: '{"jobs":[]}' }, { jsonFilter: 'title~engineer' });
   assert.equal(feedRequests[0]?.siteDoc, undefined);

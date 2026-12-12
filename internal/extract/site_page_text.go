@@ -7,6 +7,8 @@ const (
 	// carries the page, and skipping it saves the generic pass.
 	maxThinSiteMarkdownBytes = 12 << 10
 	minPageTextWords         = 150
+	minNewPageTextWords      = 40
+	minRepeatedBlockWords    = 3
 	pageTextHeading          = "## Page Text"
 
 	// minArticleWords is the least text `<article>` elements must hold to stand for a page that has more text elsewhere.
@@ -15,7 +17,8 @@ const (
 
 // appendPageTextToThinSiteMarkdown keeps a page's own text when a site adapter returned only a summary of it. Many
 // adapters emit a short card built from structured data; used alone it would drop the article it describes. The page
-// text is added below the card when the card holds less than half of the page's words.
+// text is added below the card when the card holds less than half of the page's words, without the blocks the card
+// already has.
 func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 	pageWords := countTextWordsFullDocGo(pageMD)
 	if pageWords < minPageTextWords || countTextWordsFullDocGo(siteMD)*2 >= pageWords {
@@ -28,6 +31,10 @@ func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 			page = strings.TrimSpace(rest)
 		}
 	}
+	page = withoutRepeatedBlocks(page, siteMD)
+	if countTextWordsFullDocGo(page) < minNewPageTextWords {
+		return siteMD
+	}
 	return strings.TrimSpace(siteMD) + "\n\n" + pageTextHeading + "\n\n" + page
 }
 
@@ -39,4 +46,42 @@ func articlesMissPageText(articlesHTML, pageHTML string) bool {
 	}
 	return countTextWordsUpToFullDocGo(text(articlesHTML), minArticleWords) < minArticleWords &&
 		countTextWordsUpToFullDocGo(text(pageHTML), minPageTextWords) >= minPageTextWords
+}
+
+// adapterOutputIsComplete reports whether a built-in adapter declares completeOutput.
+func adapterOutputIsComplete(id string) bool {
+	m := LookupBuiltInManifest(id)
+	return m != nil && m.CompleteOutput
+}
+
+// withoutRepeatedBlocks drops the blank-line-separated blocks of page that siteMD already contains, ignoring
+// whitespace. Short blocks stay, because a word or two can match by chance, and a fenced code block counts as one.
+func withoutRepeatedBlocks(page, siteMD string) string {
+	site := " " + strings.Join(strings.Fields(siteMD), " ") + " "
+	var kept, block []string
+	fence := ""
+	flush := func() {
+		words := strings.Fields(strings.Join(block, " "))
+		if len(words) > 0 && (len(words) < minRepeatedBlockWords || !strings.Contains(site, " "+strings.Join(words, " ")+" ")) {
+			kept = append(kept, strings.Join(block, "\n"))
+		}
+		block = block[:0]
+	}
+	for line := range strings.SplitSeq(page, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case fence != "":
+			if strings.HasPrefix(trimmed, fence) && strings.Trim(trimmed, fence[:1]) == "" {
+				fence = ""
+			}
+		case strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~"):
+			fence = trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, trimmed[:1]))]
+		case trimmed == "":
+			flush()
+			continue
+		}
+		block = append(block, line)
+	}
+	flush()
+	return strings.Join(kept, "\n\n")
 }

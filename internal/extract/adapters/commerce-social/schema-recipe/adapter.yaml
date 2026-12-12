@@ -8,6 +8,7 @@ domains:
   - www.budgetbytes.com
   - sallysbakingaddiction.com
 universalEngine: true
+completeOutput: true
 auth_mode: html
 strict_robots: true
 exampleUrls:

@@ -1167,6 +1167,7 @@ export interface DeclarativeAdapterManifest {
   domains: string[];
   universalEngine?: boolean;
   hashRoutes?: boolean;
+  completeOutput?: boolean;
   exampleUrls: string[];
   auth_mode?: AdapterAuthMode;
   requires_page_key_opt_in?: boolean;

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,6 +16,9 @@ func fakeTwinFetch(bodies map[string]string, seen *[]string) TwinFetch {
 	return func(_ context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
 		u := call.Requests[0].URL
 		*seen = append(*seen, u)
+		if strings.Contains(u, "registry.npmjs.org") && call.Requests[0].SiteDoc != nil {
+			return crawl.FetchReply{}, "", errors.New("the README companion needs the raw feed, so the node must not finish it")
+		}
 		if call.Options.RespectRobots == nil || !*call.Options.RespectRobots {
 			return crawl.FetchReply{}, "", nil // twin fetches must stay robots-checked
 		}

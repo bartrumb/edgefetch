@@ -58,6 +58,8 @@ step that fails, saying why.
    - Exact hosts only; no broad wildcards over a public suffix.
    - Narrow match patterns, with a character set on every path or query parameter.
    - hashRoutes: true only for single-page apps routed by #fragment.
+   - completeOutput: true only when the output stands for the whole page (a recipe, a package README). Otherwise the page
+     text is added below an output that holds less than half of the page's words.
    - Twins: set kind and accept; maxBytes at most 4 MiB (4194304); fallbackFetchUrl for documents that can outgrow it;
      companion for a field the main document often lacks.
    - No credential headers, ever.

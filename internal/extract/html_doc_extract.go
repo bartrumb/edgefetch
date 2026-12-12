@@ -6793,7 +6793,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				extractedMarkdownBodyOnly = true
 			} else if len(strings.TrimSpace(mainInner)) >= 32 {
 				work = mainInner
-			} else if joinedArticles := strings.Join(articleParts, "\n\n"); len(strings.TrimSpace(joinedArticles)) >= 32 {
+			} else if joinedArticles := strings.Join(articleParts, "\n\n"); len(strings.TrimSpace(joinedArticles)) >= 32 && !articlesMissPageText(joinedArticles, work) {
 				work = joinedArticles
 			} else if indexFoldASCIIExtract(work, "role") >= 0 {
 				if roleMain, rmOk := extractBalancedRoleMainHTMLFullDocGo(work); rmOk && len(strings.TrimSpace(roleMain)) >= 32 {
@@ -7777,6 +7777,16 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				siteReturned = siteRes.Returned
 				siteTruncated = siteRes.Truncated
 				siteNextCursor = siteRes.NextCursor
+				if onlyMainContent && len(md) <= maxThinSiteMarkdownBytes {
+					// The generic pass fills the same page fields; only its text is wanted here.
+					siteMD, siteTitle, siteDescription := md, title, description
+					siteAuthor, sitePublished := author, publishedTime
+					siteLinks, siteImages := links, images
+					buildGenericBody()
+					md = appendPageTextToThinSiteMarkdown(siteMD, md)
+					title, description, author, publishedTime = siteTitle, siteDescription, siteAuthor, sitePublished
+					links, images = siteLinks, siteImages
+				}
 			} else {
 				isIETFRfcHost := hostLower == "rfc-editor.org" || hostLower == "www.rfc-editor.org" || hostLower == "datatracker.ietf.org" ||
 					(strings.Contains(boundedRawHTML, `class="newpage"`) && strings.Contains(boundedRawHTML, "[Page "))

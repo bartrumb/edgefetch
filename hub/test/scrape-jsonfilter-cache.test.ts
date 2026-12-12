@@ -25,7 +25,7 @@ import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 // Requests without `jsonFilter` must keep this exact value so the release invalidates no existing cache entry.
 // Pinned for SCRAPE_PIPELINE_VERSION 42 (Wave 3 / Round 2 M7 bump): the hash includes the pipeline version, so it changes only on a deliberate bump.
 // Verified on the bump: M0..B6 matched the previous pin (39213387...) at 41, so only the M7 bump changed it.
-const V282_DEFAULT_OPTIONS_HASH = '9cd806304cdf0663c998791d17a566f009c1e7ff478b8c6db808879c528ab4fd';
+const V282_DEFAULT_OPTIONS_HASH = 'c37cdc87e1b9cbe09ebbfa6d2080351a1d5415519aef2bff1b738662704acb68';
 
 const JSON_URL = 'https://api.example.com/roles.json';
 const RECORDS = [

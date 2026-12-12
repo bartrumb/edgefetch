@@ -261,6 +261,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"keep": keep, "truncated": truncated}, true, nil
 
 	default:
-		return handleFleetRPC(op, payload)
+		return handleArtifactSearchRPC(op, payload)
 	}
 }

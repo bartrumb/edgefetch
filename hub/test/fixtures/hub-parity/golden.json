@@ -921,6 +921,7 @@
         "GET /v1/agent/{agentId}",
         "GET /v1/agent/{agentId}/trace",
         "GET /v1/artifacts/{blobSha256}",
+        "GET /v1/artifacts/{blobSha256}/search",
         "GET /v1/batch/scrape/{batchId}",
         "GET /v1/capabilities",
         "GET /v1/catalog/{catalogId}",

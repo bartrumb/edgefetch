@@ -16,6 +16,8 @@ import (
 const (
 	// DefaultToolResultMaxChars caps one tool result, in Unicode code points (runes).
 	DefaultToolResultMaxChars = 15000
+	// SearchResultMaxChars sizes a search_artifact reply so the cap above never drops matches its nextCursor skips.
+	SearchResultMaxChars = DefaultToolResultMaxChars - 1000
 	// DefaultToolResultMaxLines caps one text tool result, in lines.
 	DefaultToolResultMaxLines = 200
 	// DefaultStepToolResultMaxChars caps the sum of all tool results returned to the model in one step.

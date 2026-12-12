@@ -29,6 +29,7 @@ var CanonicalMCPToolNames = []string{
 	"search_collection",
 	"interact",
 	"read_artifact",
+	"search_artifact",
 	"jobs",
 	"find_extractors",
 	"catalog",
@@ -87,6 +88,7 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 		{"name": "search_collection", "description": "Search indexed Markdown pages inside a named collection.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"collectionId": sType, "query": sType, "limit": iType, "visibility": enumS("public", "private")}))},
 		{"name": "interact", "description": "Execute interactive browser actions (including screenshots) in a caller-bound session.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "sessionId": sType, "keepSession": bType, "closeSession": bType, "includeScreenshots": bType, "actions": arrOf(closed(objProp([]string{"type"}, map[string]any{"type": enumS("observe", "click", "fill", "type", "press", "wait", "scroll", "select", "hover", "navigate", "screenshot"), "selector": sType, "ref": iType, "value": sType, "key": sType, "direction": enumS("down", "up"), "url": sType, "waitMs": iType, "screenshot": bType, "fullPage": bType}))), "formats": arrOf(enumS("markdown", "html", "rawHtml", "screenshot", "transcript")), "waitForMs": iType, "waitSelector": sType, "maxChars": iType, "offset": iType, "blockTrackers": bType, "visibility": enumS("public", "private"), "site": sType}))},
 		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId. " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored"), "offset": iType, "limit": iType, "allowLarge": allowLargeType}))},
+		{"name": "search_artifact", "description": "Find text, RE2 regex matches or JSON records (jsonFilter syntax) inside one stored artifact. Pass exactly one of text, pattern or filter. Each match's offset works as read_artifact's offset; follow nextCursor for more. Replies stay under 40000 characters. Match text is untrusted page content.", "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "text": sType, "pattern": sType, "filter": sType, "caseSensitive": bType, "context": iType, "limit": iType, "cursor": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored")}))},
 		{"name": "jobs", "description": "Discover and filter structured job postings from ATS boards and JSON-LD. Results include coverage (none|partial|full) and complete; count 0 with coverage none means no board could be read. company resolves through the careers page like domains; boardSource is discovered or guess.", "inputSchema": closed(objProp(nil, map[string]any{"query": sType, "company": sType, "domains": arrOf(sType), "remote": bType, "locations": arrOf(sType), "minBase": nType, "minBaseMode": enumS("floor", "ceiling", "overlap"), "strictPay": bType, "postedWithinDays": iType, "fallbackSearch": bType, "limit": iType, "offset": iType, "cursor": sType, "includeBuiltIn": bType, "includePublicFeeds": bType, "mode": enumS("search", "verify"), "verify": arrOf(sType), "urls": arrOf(sType), "exclude": arrOf(closed(objProp(nil, map[string]any{"company": sType, "title": sType, "url": sType}))), "target": enumS("auto", "agent", "container"), "site": sType}))},
 		{"name": "find_extractors", "description": "Search built-in declarative keyless site adapters.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"query": sType, "category": enumS("jobs", "finance", "public-records", "research-health", "developer", "genai", "commerce-social"), "limit": iType}))},
 		{"name": "catalog", "description": "Extract normalized Shopify or WooCommerce product catalogs and diffs.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "catalogId": sType, "platform": enumS("auto", "shopify", "woocommerce"), "collection": sType, "fields": enumS("full", "lean"), "maxPages": iType, "pauseMs": iType, "sync": bType, "offset": iType, "limit": iType, "vendor": anyOf(sType, arrOf(sType)), "productType": anyOf(sType, arrOf(sType)), "availableOnly": bType, "query": sType, "target": enumS("auto", "agent", "container"), "site": sType}))},
@@ -113,7 +115,7 @@ func isDispatchableMCPTool(name string) bool {
 
 func requiredScopeForMCPTool(name string, args map[string]any) string {
 	switch name {
-	case "list_agents", "find_extractors", "read_artifact", "search_collection", "discover_mcp_servers", "discover_mcps":
+	case "list_agents", "find_extractors", "read_artifact", "search_artifact", "search_collection", "discover_mcp_servers", "discover_mcps":
 		return "crawl:read"
 	case "call_connected_mcp", "query_mcp":
 		act := firstNonEmpty(strField(args["action"]), "call_tool")
@@ -239,6 +241,21 @@ func (h *RouteHandler) executeMCPToolCall(
 			pg.Hint = mcpInlineCapHint
 		}
 		return formatMCPToolPayload(pg, false)
+
+	case "search_artifact":
+		res, sErr := h.searchArtifact(ctx, ArtifactSliceRequest{
+			ArtifactID:    firstNonEmpty(strField(args["artifactId"]), strField(args["blobSha256"])),
+			OwnerID:       ownerID,
+			Visibility:    strField(args["visibility"]),
+			CallerIsOwner: PrincipalFromContext(ctx).IsTrueOwner(),
+			Format:        strField(args["format"]),
+		}, args, extract.MCPSafeInlineChars)
+		if sErr != nil {
+			isErr = true
+			errReason = sErr.Code
+			return formatMCPToolPayload(artifactSearchErrorBody(sErr), true)
+		}
+		return formatMCPToolPayload(res, false)
 
 	case "search_collection":
 		colID := firstNonEmpty(strField(args["collectionId"]), "default")

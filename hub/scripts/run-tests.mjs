@@ -88,6 +88,7 @@ const suiteSpecs = [
   ['test/updates-telemetry.test.ts', 'updates-telemetry.test.mjs'],
   ...(existsSync(resolve('test/sdk-ts.test.ts')) ? [['test/sdk-ts.test.ts', 'sdk-ts.test.mjs']] : []),
   ['test/live-mcp-audit.test.ts', 'live-mcp-audit.test.mjs'],
+  ['test/artifact-search.test.ts', 'artifact-search.test.mjs'],
   ['test/universal-extraction-scale.test.ts', 'universal-extraction-scale.test.mjs'],
   ['test/tracker-blocking.test.ts', 'tracker-blocking.test.mjs'],
   ['test/auth-mcp-isolation.test.ts', 'auth-mcp-isolation.test.mjs'],

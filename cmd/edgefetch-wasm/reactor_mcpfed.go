@@ -984,6 +984,6 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 		return map[string]any{"entries": entries}, true, nil
 
 	default:
-		return nil, false, nil
+		return handleArtifactSearchRawRPC(op, meta, rawStr)
 	}
 }

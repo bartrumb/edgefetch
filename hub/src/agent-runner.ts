@@ -79,6 +79,7 @@ import {
   primeSanitizedMarkdownCache,
   r2DerivedKey,
   readArtifactPage,
+  searchArtifact,
   SCRAPE_PIPELINE_VERSION,
   type OptionalStorageBindings,
 } from './storage';
@@ -1275,7 +1276,7 @@ export async function startOrExecuteAgentCall(params: {
           });
         }
 
-        if (toolName === 'read_artifact') {
+        if (toolName === 'read_artifact' || toolName === 'search_artifact') {
           if (zeroDataRetention) {
             return { ok: false, summaryForLlm: JSON.stringify({ ok: false, error: 'zdr_active' }) };
           }
@@ -1302,17 +1303,41 @@ export async function startOrExecuteAgentCall(params: {
               ? Math.min(262_144, Math.max(1, Math.floor(args.limit)))
               : 65_536;
           return withToolSpan(async (toolSpan) => {
-            const artOut = await readArtifactPage({
+            const lookup: Omit<Parameters<typeof searchArtifact>[0], 'args'> = {
               bucket: env.ARTIFACTS!,
               ...(env.META ? { metaDb: env.META } : {}),
               blobSha256,
               ...(format ? { format } : {}),
               ...(userId ? { userId } : {}),
               ...(record.visibility === 'private' ? { visibility: 'private' as const } : {}),
-              offset,
-              limit,
-            });
+            };
             toolSpan?.setAttribute('edgefetch.artifact_id', blobSha256.slice(0, 20));
+            if (toolName === 'search_artifact') {
+              const found = await searchArtifact({ ...lookup, args, forAgent: true });
+              toolSpan?.setAttribute('http.response.status_code', found.ok ? 200 : found.status);
+              if (!found.ok) toolSpan?.setStatus(false, `artifact_http_${found.status}`);
+              const matches = found.ok ? (found.result.matches as Array<{ text: string }>) : [];
+              if (matches.length > 0) {
+                gatheredEvidence.push({
+                  url: `artifact://${blobSha256}`,
+                  title: 'Artifact search matches',
+                  markdown: matches.map((m) => m.text).join('\n\n').slice(0, AGENT_PAGE_EVIDENCE_CHARS),
+                });
+              }
+              pushSpan({
+                kind: 'tool_call',
+                name: 'search_artifact',
+                status: found.ok ? 'ok' : 'error',
+                startedAt: t0,
+                durationMs: Date.now() - t0,
+                input: { artifactId: blobSha256 },
+                outputPreview: found.ok
+                  ? { matches: matches.length, totalMatches: found.result.totalMatches }
+                  : { status: found.status, error: found.error },
+              });
+              return { ok: found.ok, summaryForLlm: JSON.stringify(found.ok ? found.result : found) };
+            }
+            const artOut = await readArtifactPage({ ...lookup, offset, limit });
             toolSpan?.setAttribute('http.response.status_code', artOut.ok ? 200 : artOut.status);
             if (!artOut.ok) toolSpan?.setStatus(false, `artifact_http_${artOut.status}`);
             if (artOut.ok && artOut.page.content) {

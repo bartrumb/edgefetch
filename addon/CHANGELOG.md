@@ -4,7 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Added
+- **`search_artifact` finds things inside a stored artifact.** Agents could page a large artifact with `read_artifact` but not search it. The new MCP tool, `GET /v1/artifacts/{id}/search` and the SDK methods take literal `text`, an RE2 `pattern` or a `jsonFilter`-style record `filter`, and return only the matching parts with their line and `offset` (which works in `read_artifact`). No LLM is involved, access rules are those of `read_artifact`, and replies stay under 40,000 characters with a `nextCursor`. One call does a bounded amount of work; `totalMatchesComplete: false` means the rest of the artifact is behind the cursor. `/v1/agent` runs can use it too.
+
 ### Fixed
+- `GET /v1/artifacts/{id}` accepts a percent-encoded `md:` ID (`md%3A...`), which is what both SDKs send.
 - **Adapters read every link on long pages.** 32 adapters looked at only the first 60 to 200 links and then kept the relevant ones, so a Finalsite calendar listed 1 event of 18. They now read up to 500.
 - `ftc-cases` takes the date from the page's own date field, not from a promoted article.
 

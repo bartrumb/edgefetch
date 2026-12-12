@@ -491,6 +491,7 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
         client.cancel_agent("agt/1", traceparent=TRACE_B)
         client.read_artifact("sha/1", traceparent=TRACE_B)
         client.read_artifact("sha/1", offset=10, limit=20, fmt="markdown", traceparent=TRACE_B)
+        client.search_artifact("md:sha/1", pattern="a b&c", case_sensitive=False, limit=5, traceparent=TRACE_B)
 
         expected = [
             ("GET", "https://hub.example.com/v1/capabilities", None),
@@ -517,6 +518,7 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
             ("DELETE", "https://hub.example.com/v1/agent/agt%2F1", None),
             ("GET", "https://hub.example.com/v1/artifacts/sha%2F1?format=json&offset=0&limit=65536", None),
             ("GET", "https://hub.example.com/v1/artifacts/sha%2F1?format=markdown&offset=10&limit=20", None),
+            ("GET", "https://hub.example.com/v1/artifacts/md%3Asha%2F1/search?pattern=a+b%26c&caseSensitive=false&limit=5", None),
         ]
 
         self.assertEqual(len(calls), len(expected))

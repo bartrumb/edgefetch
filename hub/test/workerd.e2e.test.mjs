@@ -965,6 +965,7 @@ test('S1 workerd storage suite: optional ARTIFACTS R2 + META D1 + SEARCH D1 FTS5
         'search_collection',
         'interact',
         'read_artifact',
+        'search_artifact',
         'jobs',
         'find_extractors',
         'company',
@@ -2336,7 +2337,7 @@ test('F15.4 workerd E2E: /v1/ingest-tab CORS & Auth + OAuth 2.1 PKCE S256 Full L
     });
     assert.equal(mcpRes.status, 200);
     const mcpJson = await mcpRes.json();
-    assert.equal(mcpJson.result.tools.length, 19);
+    assert.equal(mcpJson.result.tools.length, 20);
 
     // Revoke access_token via /oauth/revoke -> subsequent /mcp call returns 401
     const revokeRes = await mf.dispatchFetch(`${ORIGIN}/oauth/revoke`, {

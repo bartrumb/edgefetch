@@ -28,6 +28,7 @@
 - `[edgefetch_client.py:EdgeFetchClient.get_agent_trace]` — `(self, agent_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`GET /v1/agent/{agent_id}/trace`).
 - `[edgefetch_client.py:EdgeFetchClient.cancel_agent]` — `(self, agent_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]` (`DELETE /v1/agent/{agent_id}`).
 - `[edgefetch_client.py:EdgeFetchClient.read_artifact]` — `(self, blob_sha256: str, offset: int = 0, limit: int = 65536, fmt: Union[str, None] = "raw", traceparent: Optional[str] = None) -> Dict[str, Any]` (`GET /v1/artifacts/{blob_sha256}?format={q_fmt}&offset={offset}&limit={limit}`).
+- `[edgefetch_client.py:EdgeFetchClient.search_artifact]` — `(self, blob_sha256, *, text, pattern, filter, case_sensitive, context, limit, cursor, fmt, traceparent) -> Dict[str, Any]` (`GET /v1/artifacts/{blob_sha256}/search?...`; `None` options are omitted).
 
 ## Invariants
 

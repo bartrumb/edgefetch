@@ -444,6 +444,7 @@ test('all 21 public SDK methods build expected routes, bodies, query params, and
   await client.cancelAgent('agt/1', opts);
   await client.readArtifact('sha/1', undefined, undefined, undefined, opts);
   await client.readArtifact('sha/1', 128, 256, 'markdown', opts);
+  await client.searchArtifact('md:sha/1', { pattern: 'a b&c', caseSensitive: false, limit: 5, cursor: undefined }, opts);
 
   const expected: Array<[string, string]> = [
     ['GET', 'https://hub.example.com/v1/capabilities'],
@@ -472,6 +473,7 @@ test('all 21 public SDK methods build expected routes, bodies, query params, and
     ['DELETE', 'https://hub.example.com/v1/agent/agt%2F1'],
     ['GET', 'https://hub.example.com/v1/artifacts/sha%2F1?format=json&offset=0&limit=65536'],
     ['GET', 'https://hub.example.com/v1/artifacts/sha%2F1?format=markdown&offset=128&limit=256'],
+    ['GET', 'https://hub.example.com/v1/artifacts/md%3Asha%2F1/search?pattern=a+b%26c&caseSensitive=false&limit=5'],
   ];
 
   assert.equal(calls.length, expected.length);

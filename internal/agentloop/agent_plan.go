@@ -262,6 +262,24 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 			},
 		},
 		LLMToolDefinition{
+			Name:        "search_artifact",
+			Description: "Find text, RE2 regex matches or JSON records inside one stored artifact without reading all of it. Pass exactly one of text, pattern or filter. Each match's offset works as read_artifact's offset; pass nextCursor back as cursor for more.",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID or md:<sha256> markdownArtifactId."},
+					"text":       map[string]any{"type": "string", "description": "Literal text to find (case-insensitive)."},
+					"pattern":    map[string]any{"type": "string", "description": "RE2 regular expression applied to each line; use (?i) to ignore case."},
+					"filter":     map[string]any{"type": "string", "description": "JSON record filter such as \"status=open, title~engineer\" for JSON arrays and NDJSON."},
+					"context":    map[string]any{"type": "integer", "minimum": 0, "maximum": 2000, "description": "Characters of context on each side of a match (default 200)."},
+					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum matches to return (default 20)."},
+					"cursor":     map[string]any{"type": "string", "description": "nextCursor from the previous reply to the same search."},
+					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Text to search; read_artifact must use the same format for the offsets to line up."},
+				},
+				"required": []string{"artifactId"},
+			},
+		},
+		LLMToolDefinition{
 			Name:        "map_site",
 			Description: "Discover URLs on a domain via /llms.txt, /sitemap.xml, and homepage links with an optional keyword filter.",
 			Parameters: map[string]any{

@@ -227,6 +227,19 @@ function validateHubOrigin(raw: string, allowInsecureHttp: boolean): string {
   return raw;
 }
 
+/** Pass exactly one of `text`, `pattern` (RE2) or `filter` (`jsonFilter` syntax). */
+export interface SearchArtifactQuery {
+  text?: string;
+  pattern?: string;
+  filter?: string;
+  caseSensitive?: boolean;
+  context?: number;
+  limit?: number;
+  cursor?: string;
+  format?: 'raw' | 'markdown';
+  retention?: 'transient' | 'stored';
+}
+
 export class EdgeFetchClient {
   private readonly baseUrls: string[];
   private readonly token: string;
@@ -441,6 +454,23 @@ export class EdgeFetchClient {
     return this.requestJson(
       'GET',
       `/v1/artifacts/${encodeURIComponent(blobSha256)}?format=${format === 'markdown' ? 'markdown' : 'json'}&offset=${offset}&limit=${limit}`,
+      undefined,
+      requestOptions,
+    );
+  }
+
+  searchArtifact(
+    blobSha256: string,
+    query: SearchArtifactQuery,
+    requestOptions?: EdgeFetchRequestOptions,
+  ): Promise<Record<string, unknown>> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    return this.requestJson(
+      'GET',
+      `/v1/artifacts/${encodeURIComponent(blobSha256)}/search?${params.toString()}`,
       undefined,
       requestOptions,
     );

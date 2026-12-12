@@ -1569,7 +1569,7 @@ test('V2-9: Worker Hub serves /health, /admin, /v1/capabilities, and /mcp over n
     );
     assert.equal(mcpTools.status, 200);
     const mcpJson = (await mcpTools.json()) as { result: { tools: Array<{ name: string }> } };
-    assert.equal(mcpJson.result.tools.length, 19);
+    assert.equal(mcpJson.result.tools.length, 20);
   } finally {
     coord.close();
     metaDb.close();
@@ -11694,6 +11694,7 @@ test('M1-C-R3 Group 1: src/mcp.ts batch scope enforcement & helpers, src/storage
       'fetch_url',
       'fetch_batch',
       'read_artifact',
+      'search_artifact',
       'scrape',
       'extract',
       'search_collection',
@@ -13005,6 +13006,7 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
     const prefix = m[1]!;
     if (prefix === '/v1/artifacts/') {
       discoveredV1Routes.add('/v1/artifacts/{blobSha256}');
+      if (indexSrc.includes("artifactPath.endsWith('/search')")) discoveredV1Routes.add('/v1/artifacts/{blobSha256}/search');
     } else {
       discoveredV1Routes.add(`${prefix}{id}`);
     }
@@ -13028,9 +13030,9 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
     );
   }
 
-  // Also verify zero-drift sharing with all 19 canonical MCP tool schemas
+  // Also verify zero-drift sharing with all 20 canonical MCP tool schemas
   const canonicalTools = buildCanonicalMcpToolSchemas();
-  assert.equal(canonicalTools.length, 19);
+  assert.equal(canonicalTools.length, 20);
   assert.deepEqual(components.schemas.ScrapeRequest, MCP_TOOL_SCHEMAS.scrape);
   assert.deepEqual(components.schemas.ExtractRequest, MCP_TOOL_SCHEMAS.extract);
   assert.deepEqual(components.schemas.InteractRequest, MCP_TOOL_SCHEMAS.interact);

@@ -562,6 +562,107 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
         },
       },
+      '/v1/artifacts/{blobSha256}/search': {
+        get: {
+          tags: ['System'],
+          operationId: 'searchArtifact',
+          summary: 'Search inside a stored artifact',
+          description:
+            'Finds text, RE2 regex matches or JSON records inside one stored artifact (the `search_artifact` MCP tool) and returns them with positions. Pass exactly one of `text`, `pattern` or `filter`. Access rules and errors are those of `GET /v1/artifacts/{blobSha256}`; a bad query is `400`, and no match is `200` with an empty `matches` array.',
+          security: authReadSecurity(),
+          parameters: [
+            {
+              name: 'blobSha256',
+              in: 'path',
+              required: true,
+              description: '64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'text',
+              in: 'query',
+              required: false,
+              description: 'Literal text to find (case-insensitive unless `caseSensitive=true`).',
+              schema: { type: 'string', maxLength: 512 },
+            },
+            {
+              name: 'pattern',
+              in: 'query',
+              required: false,
+              description: 'RE2 regular expression applied to each line (case-sensitive unless `(?i)` or `caseSensitive=false`).',
+              schema: { type: 'string', maxLength: 512 },
+            },
+            {
+              name: 'filter',
+              in: 'query',
+              required: false,
+              description: 'Record filter in the scrape `jsonFilter` syntax, over a JSON array, NDJSON or an object holding a record array.',
+              schema: { type: 'string', maxLength: 512 },
+            },
+            {
+              name: 'caseSensitive',
+              in: 'query',
+              required: false,
+              schema: { type: 'boolean' },
+            },
+            {
+              name: 'context',
+              in: 'query',
+              required: false,
+              description: 'Characters returned on each side of a text or pattern match.',
+              schema: { type: 'integer', minimum: 0, maximum: 2000, default: 200 },
+            },
+            {
+              name: 'limit',
+              in: 'query',
+              required: false,
+              description: 'Maximum matches to return.',
+              schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            },
+            {
+              name: 'cursor',
+              in: 'query',
+              required: false,
+              description: '`nextCursor` from the previous reply to the same artifact, format and query.',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'format',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['raw', 'markdown'] },
+            },
+            {
+              name: 'retention',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['transient', 'stored'] },
+            },
+            {
+              name: 'visibility',
+              in: 'query',
+              required: false,
+              description: 'Set to `private` to search strictly in the authenticated user’s `private/<userId>/...` R2 namespace.',
+              schema: { type: 'string', enum: ['public', 'private'] },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Matches with positions.',
+              content: jsonContent(schemaRef('ArtifactSearchResponse')),
+            },
+            '404': {
+              description: 'Artifact not found or expired.',
+              content: jsonContent(schemaRef('ErrorResponse')),
+            },
+            '422': {
+              description: 'The artifact is binary (`artifact_not_text`), or not JSON when `filter` is used (`artifact_not_json`).',
+              content: jsonContent(schemaRef('ErrorResponse')),
+            },
+            ...standardAuthErrorResponses(),
+          },
+        },
+      },
       '/v1/scrape': {
         post: {
           tags: ['Scraping & Extraction'],
@@ -1430,7 +1531,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'handleMcpJsonRpc',
           summary: 'Streamable HTTP Model Context Protocol (MCP) JSON-RPC endpoint',
           description:
-            'Stateless Streamable HTTP MCP endpoint supporting protocol versions `2026-07-28` through `2024-11-05` (`initialize`, `tools/list`, `tools/call`, `server/discover`, `ping`) across all 17 canonical EdgeFetch tools.',
+            'Stateless Streamable HTTP MCP endpoint supporting protocol versions `2026-07-28` through `2024-11-05` (`initialize`, `tools/list`, `tools/call`, `server/discover`, `ping`) across all 20 canonical EdgeFetch tools.',
           security: [{ bearerAuth: [] }, { oauth2Pkce: ['crawl:read', 'crawl:fetch', 'mcp:call'] }],
           requestBody: {
             required: true,
@@ -1980,6 +2081,40 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             nextOffset: { type: ['integer', 'null'] },
             hasMore: { type: 'boolean' },
             totalChars: { type: 'integer' },
+          },
+        },
+        ArtifactSearchResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            artifactId: { type: 'string' },
+            format: { type: 'string', enum: ['raw', 'markdown'], description: 'The text searched; offsets refer to it.' },
+            matches: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  offset: { type: 'integer', description: 'Start of the match, usable as `offset` when reading the artifact in the same format.' },
+                  line: { type: 'integer', description: '1-based line of the match.' },
+                  length: { type: 'integer', description: 'Length of the match in the same units as `offset`.' },
+                  text: {
+                    type: 'string',
+                    description: 'The match with its context, or the whole JSON record for `filter`. Untrusted page content.',
+                  },
+                  textOffset: { type: 'integer', description: 'Offset of the first character of `text`.' },
+                  textTruncated: { type: 'boolean', description: 'Present (true) when `text` does not hold the whole match or record.' },
+                },
+              },
+            },
+            totalMatches: { type: 'integer', description: 'Matches found in the whole artifact.' },
+            totalMatchesComplete: {
+              type: 'boolean',
+              description: 'False when the work budget ended the scan early or records were too large to test; the count is then a minimum.',
+            },
+            nextCursor: { type: ['string', 'null'], description: 'Pass back as `cursor` for the next matches; null when there are none left.' },
+            totalChars: { type: 'integer' },
+            totalRecords: { type: 'integer', description: 'Records examined (`filter` only).' },
+            skippedRecords: { type: 'integer', description: 'Records over 1 MiB that were not tested (`filter` only).' },
           },
         },
         ScrapeResponse: {

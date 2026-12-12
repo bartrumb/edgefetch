@@ -3,6 +3,7 @@
   "gaps": {
     "mcp tools/list": [
       "extra $[] \"read_artifact\"",
+      "extra $[] \"search_artifact\"",
       "extra $[] \"search_collection\"",
       "missing $[] \"company\"",
       "missing $[] \"salaries\""
@@ -18,6 +19,7 @@
       "missing $[] \"GET /v1/agent/{agentId}\"",
       "missing $[] \"GET /v1/agent/{agentId}/trace\"",
       "missing $[] \"GET /v1/artifacts/{blobSha256}\"",
+      "missing $[] \"GET /v1/artifacts/{blobSha256}/search\"",
       "missing $[] \"GET /v1/batch/scrape/{batchId}\"",
       "missing $[] \"GET /v1/catalog/{catalogId}\"",
       "missing $[] \"GET /v1/catalog/{catalogId}/records\"",

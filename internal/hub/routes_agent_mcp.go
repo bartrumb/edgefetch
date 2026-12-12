@@ -17,6 +17,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
@@ -246,7 +247,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			ArtifactID: artID,
 			Sources:    []agentloop.AgentSourceRef{{URL: u, Title: title}}, Evidence: []agentloop.AgentEvidenceItem{{URL: u, Title: title, Markdown: md}}, DiscoveredAdapters: adapters,
 		}
-	case "read_artifact":
+	case "read_artifact", "search_artifact":
 		if zdr {
 			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: `{"ok":false,"error":"zdr_active"}`}
 		}
@@ -263,7 +264,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 		if vis == "" && !p.IsTrueOwner() && ownerID != "owner" {
 			vis = "private"
 		}
-		pg, st, code := h.readArtifact(ctx, ArtifactSliceRequest{
+		req := ArtifactSliceRequest{
 			ArtifactID:    artID,
 			OwnerID:       ownerID,
 			Visibility:    vis,
@@ -271,7 +272,24 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			Format:        strField(args["format"]),
 			Offset:        intField(args["offset"], 0, 0, 1<<30),
 			Limit:         intField(args["limit"], 32768, 1, 262144),
-		})
+		}
+		if inv.ToolCall.Name == "search_artifact" {
+			res, sErr := h.searchArtifact(ctx, req, args, agentloop.SearchResultMaxChars)
+			if sErr != nil {
+				b, _ := json.Marshal(artifactSearchErrorBody(sErr))
+				return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: string(b)}
+			}
+			out := agentloop.AgentToolExecutionOutput{OK: true, SummaryForLLM: jobs.MarshalNoEscape(res)}
+			if len(res.Matches) > 0 {
+				texts := make([]string, len(res.Matches))
+				for i, m := range res.Matches {
+					texts[i] = m.Text
+				}
+				out.Evidence = []agentloop.AgentEvidenceItem{{URL: "artifact://" + res.ArtifactID, Markdown: strings.Join(texts, "\n\n")}}
+			}
+			return out
+		}
+		pg, st, code := h.readArtifact(ctx, req)
 		if st != http.StatusOK || pg == nil {
 			b, _ := json.Marshal(map[string]any{"ok": false, "status": st, "error": firstNonEmpty(code, "artifact_not_found")})
 			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: string(b)}

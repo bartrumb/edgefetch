@@ -4917,6 +4917,31 @@ test('R9-MultiUser: Per-user OAuth grant cap never evicts founder/other users, m
     });
     assert.equal(bobReadAlice.status, 404, 'Member Bob must NOT read Member Alice artifact');
 
+    // `search_artifact` (REST and MCP) follows the same ownership.
+    for (const [bearer, status] of [
+      [aliceBearer, 200],
+      [TEST_OWNER_TOKEN, 404],
+      [bobBearer, 404],
+    ] as const) {
+      const viaHttp = await dispatch(`/v1/artifacts/${aliceBlobSha}/search?text=alice-doc-1`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      });
+      assert.equal(viaHttp.status, status);
+      const viaMcp = await dispatch('/mcp', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'search_artifact', arguments: { artifactId: aliceBlobSha, text: 'alice-doc-1' } },
+        }),
+      });
+      const rpc = (await viaMcp.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+      assert.equal(rpc.result.isError === true, status !== 200);
+      assert.equal(rpc.result.content[0]!.text.includes('alice-doc-1'), status === 200);
+    }
+
     // Member Alice calls MCP `fetch_batch` AND HTTP `POST /fetch?artifacts=stored&hydrate=false` AND `POST /fetch/batch`
     const mcpFetchBatch = await dispatch('/mcp', {
       method: 'POST',

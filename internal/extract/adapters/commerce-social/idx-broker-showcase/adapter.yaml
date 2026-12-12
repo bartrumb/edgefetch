@@ -446,12 +446,16 @@ htmlRoutes:
                 coalesceVars:
                   - nm
                   - pageTitle
-              tel:
+              ownTel:
                 paths:
                   - telephone
                 steps:
                   - op: plainField
                     maxChars: 60
+              tel:
+                coalesceVars:
+                  - ownTel
+                  - agentTel
               u:
                 paths:
                   - url

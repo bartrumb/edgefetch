@@ -583,6 +583,23 @@ htmlRoutes:
                 not: true
                 var: _hasTblOrNuxt
                 op: truthy
+        proseBesideTables:
+          cssHtmlToMd:
+            - main
+            - article
+            - "[role='main']"
+            - .article-body
+            - .content
+          cssHtmlToMdNoImages: true
+          cssHtmlToMdExclude:
+            - h1
+            - table
+          markdownFormatted: true
+          steps:
+            - op: when
+              when:
+                var: _hasTblOrNuxt
+                op: truthy
         proseLinks:
           paths:
             - pLinks
@@ -736,3 +753,5 @@ htmlRoutes:
             textVar: prose
           - heading: Overview
             textVar: overviewWhenSpec
+          - heading: Page Details
+            textVar: proseBesideTables

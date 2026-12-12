@@ -22,6 +22,7 @@ Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via A
 | `twin` | `fediverse-pack#twin-0` | `/notes/{noteId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `fediverse-pack#twin-1` | `/api/notes/show` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `fediverse-pack#twin-2` | `/m/{mag}/t/{threadId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `fediverse-pack-misskey-note` | `/notes/{noteId}` | Pure Data (DSL v2) | - |
 | `html` | `fediverse-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
@@ -30,6 +31,7 @@ Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via A
 - [`fixtures/api-notes-renote.json`](./fixtures/api-notes-renote.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/misskey-note-html.json`](./fixtures/misskey-note-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fediverse-pack

@@ -5,7 +5,7 @@ Extracts apartment floor plans, square footage, and lease pricing from RentCafe,
 
 - **ID:** `multifamily-portals`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.rentcafe.com`, `*.entrata.com`, `*.realpage.com`, `www.canvasatmidlothian.com`, `canvasatmidlothian.com`, `www.junction49.com`
@@ -18,7 +18,7 @@ Extracts apartment floor plans, square footage, and lease pricing from RentCafe,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `multifamily-portals` | `*` | `legacy/multifamily_portals_html` ([wave3PRIRExtractMultifamilyHTML](../../../wave3_prop_rest_ir.go#L363-L502)) | Migrate me: `needs-primitive:html-select-all` — Combines RentCafe, Entrata, and RealPage floorplan DOM cards with ApartmentComplex JSON-LD. |
+| `html` | `multifamily-portals` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -5,7 +5,7 @@ Extracts public bicycle frame specifications, axle/tire clearance, and geometry 
 
 - **ID:** `qbp-frame-brands`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `surlybikes.com`, `www.surlybikes.com`, `salsacycles.com`, `www.salsacycles.com`, `allcitycycles.com`, `www.allcitycycles.com`
 
@@ -18,7 +18,7 @@ Extracts public bicycle frame specifications, axle/tire clearance, and geometry 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `qbp-frame-brands` | `*` | `legacy/qbp_frame_brands_html` ([wave3CyclingExtractQBPFrameHTML](../../../wave3_cycling_oems.go#L625-L727)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Surly, Salsa, and All-City frame geometry tables and retired-brand archive notices. |
+| `html` | `qbp-frame-brands` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

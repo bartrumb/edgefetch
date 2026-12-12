@@ -5,7 +5,7 @@ Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendere
 
 - **ID:** `coursedog`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.coursedog.com`, `catalog.pratt.edu`, `catalogs.umn.edu`
@@ -21,7 +21,7 @@ Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendere
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `coursedog` | hosts: `app.coursedog.com`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `coursedog` | `*` | `legacy/coursedog_html` ([wave3EduExtractCoursedogHTML](../../../wave3_edu.go#L1268-L1356)) | Migrate me: `needs-primitive:hydration-balanced-json` — Dereferences Nuxt 3 flat index-pointer array (#__NUXT_DATA__) via wave3EduScanNuxtDataForCoursedog alongside DOM course cards. |
+| `html` | `coursedog` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

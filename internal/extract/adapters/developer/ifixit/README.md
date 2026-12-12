@@ -5,7 +5,7 @@ Extracts repair guides, steps, tools, parts, and category wikis from ifixit.com 
 
 - **ID:** `ifixit`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `ifixit.com`, `www.ifixit.com`
 
@@ -21,11 +21,12 @@ Extracts repair guides, steps, tools, parts, and category wikis from ifixit.com 
 |---|---|---|---|---|
 | `twin` | `ifixit#twin-0` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/guides/{guideId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `ifixit#twin-1` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/wikis/{ns}/{name...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `ifixit` | hosts: `ifixit.com, www.ifixit.com` | `legacy/ifixit_html` ([wave3CycExtractIFixitHTML](../../../wave3_cycling_components.go#L1092-L1149)) | Migrate me: `needs-primitive:html-select-all` — Extracts numbered repair step subsections and parts/tools lists from iFixit guide DOM. |
+| `html` | `ifixit` | hosts: `ifixit.com, www.ifixit.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/wiki-category.json`](./fixtures/wiki-category.json)
 
 ```bash

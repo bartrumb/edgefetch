@@ -5,7 +5,7 @@ Extracts motor torque, watt ratings, battery Wh capacity, and technical specs fr
 
 - **ID:** `ebike-drive-systems`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `yamahabicycles.com`, `www.yamahabicycles.com`, `global.yamaha-motor.com`, `brose-ebike.com`, `www.brose-ebike.com`, `qore-system.de`, `www.qore-system.de`, `mahle-smartbike.com`, `www.mahle-smartbike.com`, `fazua.com`, `www.fazua.com`
 
@@ -20,7 +20,7 @@ Extracts motor torque, watt ratings, battery Wh capacity, and technical specs fr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ebike-drive-systems` | `*` | `legacy/ebike_drive_systems_html` ([wave3CycExtractEBikeDriveHTML](../../../wave3_cycling_components.go#L1153-L1248)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Bosch, Shimano STEPS, Brose, Fazua, and Mahle motor torque, Wh, and drive unit matrices. |
+| `html` | `ebike-drive-systems` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

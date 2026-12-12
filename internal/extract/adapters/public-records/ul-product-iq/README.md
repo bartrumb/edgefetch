@@ -5,7 +5,7 @@ Extracts UL 2849 / UL 2271 e-bike and battery certification listings from iq.ul.
 
 - **ID:** `ul-product-iq`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `iq.ul.com`, `productiq.ulprospector.com`, `iq.ulprospector.com`
 
@@ -17,7 +17,7 @@ Extracts UL 2849 / UL 2271 e-bike and battery certification listings from iq.ul.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ul-product-iq` | `*` | `legacy/ul_product_iq_html` ([wave3CyclingExtractULProductIQHTML](../../../wave3_cycling_oems.go#L1288-L1415)) | Migrate me: `needs-primitive:html-table-kv` — Extracts multi-match UL standard/file/CCN arrays, submit-button database names, and dynamic multi-table certification listings. |
+| `html` | `ul-product-iq` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

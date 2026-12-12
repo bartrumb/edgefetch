@@ -5,7 +5,7 @@ Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (
 
 - **ID:** `used-bikes-shopify`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `theproscloset.com`, `www.theproscloset.com`, `upway.co`, `www.upway.co`
 
@@ -22,12 +22,13 @@ Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (
 | `twin` | `used-bikes-shopify#twin-0` | equals: `/products.json` \| `/collections/{col}/products.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `used-bikes-shopify#twin-1` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `used-bikes-shopify#twin-2` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `used-bikes-shopify` | prefix: `/products/` \| prefix: `/collections/` | `legacy/used_bikes_shopify_html` ([wave3ResaleExtractUsedBikesHTML](../../../wave3_resale.go#L932-L1068)) | `needs-code:cryptographic-or-checksum` — Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs. |
+| `html` | `used-bikes-shopify` | prefix: `/products/` \| prefix: `/collections/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/catalog.json`](./fixtures/catalog.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 - [`fixtures/product-json.json`](./fixtures/product-json.json)
 
 ```bash

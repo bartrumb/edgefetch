@@ -5,7 +5,7 @@ Extracts ordered bicycle repair steps, required tools, HowTo JSON-LD, and tool s
 
 - **ID:** `park-tool`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `parktool.com`, `www.parktool.com`
 
@@ -18,7 +18,7 @@ Extracts ordered bicycle repair steps, required tools, HowTo JSON-LD, and tool s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `park-tool` | `*` | `legacy/park_tool_html` ([wave3CycExtractParkToolHTML](../../../wave3_cycling_components.go#L926-L1088)) | Migrate me: `needs-primitive:html-table-kv` — Emits typed integer step records and 1-indexed numbered repair steps from Park Tool article sections. |
+| `html` | `park-tool` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

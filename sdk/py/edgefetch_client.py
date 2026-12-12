@@ -299,6 +299,7 @@ class EdgeFetchClient:
         fmt: Union[str, None] = "raw",
         traceparent: Optional[str] = None,
     ) -> Dict[str, Any]:
+        """Read a slice of a stored artifact: a hex SHA-256, ``md:<sha256>``, or ``set:<sha256>`` (artifactSet.id)."""
         sha = urllib.parse.quote(blob_sha256, safe="")
         q_fmt = "markdown" if fmt == "markdown" else "json"
         return self._request_json(

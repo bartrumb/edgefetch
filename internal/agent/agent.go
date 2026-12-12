@@ -29,7 +29,7 @@ import (
 
 // Version is the EdgeFetch binary/add-on release version reported in X-Agent-Version and agent_hello.
 // Overridable at build time via -ldflags="-X github.com/bartrumb/edgefetch/v2/internal/agent.Version=...".
-var Version = "2.8.54"
+var Version = "2.8.55"
 
 const (
 	DefaultPingInterval          = 30 * time.Second
@@ -81,6 +81,8 @@ type artifactDispatchPolicy struct {
 	Mode            string `json:"mode"`
 	Retention       string `json:"retention"`
 	MaxContentBytes int    `json:"maxContentBytes"`
+	// Sets allows bodies over the byte cap to be stored as artifact sets. Mode "sets" allows nothing else.
+	Sets *artifactSetPolicy `json:"sets,omitempty"`
 }
 
 type controlMessage struct {
@@ -713,8 +715,8 @@ func newR2ArtifactSink(
 ) crawl.ResultSink {
 	var uploadMu sync.Mutex
 	return func(_ int, res crawl.Result) crawl.Result {
-		if res.Body == "" {
-			return res
+		if res.Body == "" || res.ArtifactSet != nil {
+			return res // a set's body is the start of a text that is already stored
 		}
 		rawBytes, decErr := res.DecodeBody()
 		// Always clear inline Body immediately so bodies never pass through AgentHubDO or accumulate in RAM.
@@ -853,11 +855,17 @@ func handleQueuedDispatch(
 		reply = crawl.FetchReply{Results: results, Summary: crawl.Summarize(results)}
 	} else {
 		var sink crawl.ResultSink
+		retention := "transient"
+		if msg.Artifacts != nil && msg.Artifacts.Retention == "stored" {
+			retention = "stored"
+		}
+		if msg.Artifacts != nil && msg.Artifacts.Sets != nil {
+			jobBaseCtx = crawl.WithSetStore(jobBaseCtx, &setUploader{
+				client: replyClient, cfg: cfg, jobID: msg.JobID, jobNonce: msg.JobNonce,
+				retention: retention, maxBytes: msg.Artifacts.Sets.MaxBytes, log: jobLog,
+			})
+		}
 		if msg.Artifacts != nil && msg.Artifacts.Mode == "r2" && call.Options.IncludeBody {
-			retention := msg.Artifacts.Retention
-			if retention != "stored" {
-				retention = "transient"
-			}
 			maxContent := msg.Artifacts.MaxContentBytes
 			if maxContent <= 0 || maxContent > crawl.MaxMaxBytes {
 				maxContent = crawl.MaxMaxBytes
@@ -906,19 +914,41 @@ func uploadArtifact(
 	}
 	gzBytes := gzBuf.Bytes()
 	blobDigest := sha256.Sum256(gzBytes)
-	blobSHA := hex.EncodeToString(blobDigest[:])
+	ref := crawl.ArtifactRef{
+		BlobSHA256:    hex.EncodeToString(blobDigest[:]),
+		ContentSHA256: contentSHA,
+		ContentBytes:  len(rawBytes),
+		StoredBytes:   len(gzBytes),
+		Encoding:      "gzip",
+		Retention:     retention,
+	}
+	hubTiming, err := putArtifact(ctx, client, cfg, jobID, jobNonce, requestID, "", ref, gzBytes)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &ref, hubTiming, nil
+}
 
-	endpoint := cfg.HubURL + "/agent/artifacts/" + blobSHA
+// putArtifact sends one stored object to the hub. kind is empty for an ordinary artifact, else a part of a set.
+func putArtifact(
+	ctx context.Context,
+	client *http.Client,
+	cfg Config,
+	jobID, jobNonce, requestID, kind string,
+	ref crawl.ArtifactRef,
+	gzBytes []byte,
+) (*crawl.ArtifactHubTiming, error) {
+	endpoint := cfg.HubURL + "/agent/artifacts/" + ref.BlobSHA256
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
 			if err := crawl.SleepCtx(ctx, time.Duration(attempt)*400*time.Millisecond); err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, bytes.NewReader(gzBytes))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		req.ContentLength = int64(len(gzBytes))
 		req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
@@ -928,9 +958,12 @@ func uploadArtifact(
 		req.Header.Set("X-Job-Id", jobID)
 		req.Header.Set("X-Job-Nonce", jobNonce)
 		req.Header.Set("X-Request-Id", requestID)
-		req.Header.Set("X-Content-Sha256", contentSHA)
-		req.Header.Set("X-Content-Bytes", strconv.Itoa(len(rawBytes)))
-		req.Header.Set("X-Artifact-Retention", retention)
+		req.Header.Set("X-Content-Sha256", ref.ContentSHA256)
+		req.Header.Set("X-Content-Bytes", strconv.Itoa(ref.ContentBytes))
+		req.Header.Set("X-Artifact-Retention", ref.Retention)
+		if kind != "" {
+			req.Header.Set("X-Artifact-Kind", kind)
+		}
 
 		resp, err := client.Do(req)
 		if err != nil {
@@ -941,22 +974,14 @@ func uploadArtifact(
 		_ = resp.Body.Close()
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			hubTiming := crawl.ParseArtifactServerTiming(resp.Header.Get("Server-Timing"))
-			return &crawl.ArtifactRef{
-				BlobSHA256:    blobSHA,
-				ContentSHA256: contentSHA,
-				ContentBytes:  len(rawBytes),
-				StoredBytes:   len(gzBytes),
-				Encoding:      "gzip",
-				Retention:     retention,
-			}, hubTiming, nil
+			return crawl.ParseArtifactServerTiming(resp.Header.Get("Server-Timing")), nil
 		}
 		lastErr = fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 		if resp.StatusCode != http.StatusBadGateway && resp.StatusCode != http.StatusServiceUnavailable && resp.StatusCode != http.StatusGatewayTimeout && resp.StatusCode != http.StatusConflict {
-			return nil, nil, lastErr
+			return nil, lastErr
 		}
 	}
-	return nil, nil, lastErr
+	return nil, lastErr
 }
 
 func uploadReply(

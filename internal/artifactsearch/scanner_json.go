@@ -261,6 +261,8 @@ func (s *Scanner) testRecord(start, end int) bool {
 		s.Resumed = true
 	}
 	if !s.spend(int64(end-start)*recordCostPerByte, start) {
+		s.JSON.Records-- // the next call tests it again
+		s.StopTok = s.JSON.afterRecord()
 		return false
 	}
 	if s.filter.MatchesJSON(string(s.Buf[start:end])) {

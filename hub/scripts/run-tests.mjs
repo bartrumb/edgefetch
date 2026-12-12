@@ -102,6 +102,7 @@ const suiteSpecs = [
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
   ['test/challenge-final.test.ts', 'challenge-final.test.mjs'],
+  ['test/artifact-set.test.ts', 'artifact-set.test.mjs'],
   ['test/adapter-dsl-batch36.test.ts', 'adapter-dsl-batch36.test.mjs'],
   ['test/adapter-dsl-batch37.test.ts', 'adapter-dsl-batch37.test.mjs'],
   ['test/adapter-dsl-batch38.test.ts', 'adapter-dsl-batch38.test.mjs'],

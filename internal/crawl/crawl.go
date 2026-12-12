@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -99,6 +100,9 @@ type Request struct {
 	Interact           *InteractSpec     `json:"interact,omitempty"`
 	// SiteDoc lets the node finish an adapter feed that is over MaxBytes (see SiteDocSpec).
 	SiteDoc *SiteDocSpec `json:"siteDoc,omitempty"`
+	// StoreLarge keeps a text body over MaxBytes as an artifact set when the hub allows it (see SetStore). Without
+	// SiteDoc the result is then ok and truncated, with the start of the text as Body, instead of too_large.
+	StoreLarge bool `json:"storeLarge,omitempty"`
 }
 
 // Timing records where a single HTTP attempt spent wall-clock milliseconds via Go's `net/http/httptrace` hooks.
@@ -291,6 +295,7 @@ type Result struct {
 	// SiteDocAdapter the adapter that produced it. The raw feed is not returned (BodyOmitted).
 	SiteDoc           json.RawMessage                `json:"siteDoc,omitempty"`
 	SiteDocAdapter    string                         `json:"siteDocAdapter,omitempty"`
+	ArtifactSet       *artifactset.Summary           `json:"artifactSet,omitempty"`
 	ArtifactError     string                         `json:"artifactError,omitempty"`
 	FinalURL          string                         `json:"finalUrl,omitempty"`
 	Title             string                         `json:"title,omitempty"`
@@ -638,10 +643,10 @@ func (c *Crawler) BrowserInfo() (string, string) {
 	return c.renderer.BrowserInfo()
 }
 
-// Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, `site-doc-v1`, plus
+// Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, `site-doc-v1`, `artifact-sets-v1`, plus
 // `browser-v1` when Chromium is present and `pdf-v1` when Poppler `pdftotext` is installed).
 func (c *Crawler) Capabilities() []string {
-	caps := []string{"artifacts-v1", "site-doc-v1"}
+	caps := []string{"artifacts-v1", "site-doc-v1", "artifact-sets-v1"}
 	if c != nil && c.renderer != nil && c.renderer.Available() {
 		caps = append(caps, "browser-v1")
 	}
@@ -1623,7 +1628,7 @@ type streamedPDFResult struct {
 	text        string
 	usedPoppler bool
 	err         error
-	siteDoc     *siteDocResult // set instead of the PDF fields for a feed finished on the node
+	spooled     *spooledResult // set instead of the PDF fields for a body over the byte cap handled on the node
 }
 
 func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (Result, string, []byte) {
@@ -1730,11 +1735,20 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 			} else {
 				res.Outcome, res.Problem = classify.OutcomeError, fmt.Sprintf("body over %d bytes", maxLimitUsed)
 			}
-		} else if pdfStream != nil && pdfStream.siteDoc != nil {
+		} else if pdfStream != nil && pdfStream.spooled != nil {
+			sp := pdfStream.spooled
 			res.Outcome, res.Problem = classify.OutcomeOK, ""
-			res.Bytes = int(pdfStream.siteDoc.bytes)
-			res.SiteDoc, res.SiteDocAdapter = pdfStream.siteDoc.doc, pdfStream.siteDoc.adapterID
-			res.BodyOmitted = true
+			res.Bytes = int(sp.bytes)
+			res.ArtifactSet = sp.set
+			if sp.doc != nil {
+				res.SiteDoc, res.SiteDocAdapter = sp.doc, sp.adapterID
+				res.BodyOmitted = true
+			} else {
+				res.Truncated = true
+				if opts.IncludeBody {
+					res.Body, res.BodyEncoding = sp.text, "utf-8"
+				}
+			}
 		} else if pdfStream != nil {
 			res.Bytes = pdfStream.rawBytes
 			res.SHA256 = pdfStream.sha256Hex
@@ -1908,7 +1922,7 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 			timeoutDur = 95 * time.Second
 		}
 	}
-	actx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), max(timeoutDur, siteDocTimeoutFor(r)))
+	actx, cancel := context.WithTimeout(httptrace.WithClientTrace(ctx, trace), max(timeoutDur, siteDocTimeoutFor(ctx, r)))
 	defer cancel()
 	// A site feed gets the longer deadline only once it is known to be over the byte cap. Until then the normal
 	// timeout applies, so a slow origin still fails over as quickly as before.
@@ -2050,13 +2064,16 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 		limited = append(limited, tail...)
 	}
 	truncated := len(limited) > effMaxBytes
-	if truncated && wantsSiteDoc(r, resp, limited) && headTimer.Stop() {
-		sd, sdErr := streamSiteDoc(r, resp, limited)
-		if sdErr != nil {
-			return 0, nil, nil, false, effMaxBytes, nil, tm, botSigned, sdErr
-		}
-		if sd != nil {
-			return resp.StatusCode, resp.Header, nil, false, effMaxBytes, &streamedPDFResult{siteDoc: sd}, tm, botSigned, nil
+	if truncated {
+		store := setStoreFor(ctx, r)
+		if (wantsSiteDoc(r, resp, limited) || (store != nil && wantsLargeText(r, resp, limited))) && headTimer.Stop() {
+			sp, spErr := spoolLargeBody(r, resp, limited, store)
+			if spErr != nil {
+				return 0, nil, nil, false, effMaxBytes, nil, tm, botSigned, spErr
+			}
+			if sp != nil {
+				return resp.StatusCode, resp.Header, nil, false, effMaxBytes, &streamedPDFResult{spooled: sp}, tm, botSigned, nil
+			}
 		}
 	}
 	if truncated {

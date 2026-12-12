@@ -1218,6 +1218,17 @@ function extractOtlpSpansFromPayload(payload) {
   return out;
 }
 
+// Spans are exported after the response is sent, so an earlier request's span can arrive after the test clears the
+// list. Match the request's own span and wait for it, rather than taking the first one after a fixed delay.
+async function waitForOtlpSpan(payloads, matches, timeoutMs = 5000) {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const span = payloads.flatMap(extractOtlpSpansFromPayload).find(matches);
+    if (span || performance.now() >= deadline) return span;
+    await sleep(20);
+  }
+}
+
 test('F15.1 workerd E2E: /v1/scrape (SSR HTML, declarative YAML twin, 304 Not Modified) & multi-turn /v1/interact lifecycle', async () => {
   const metaSql = readFileSync(new URL('../migrations/meta/0001_tracking.sql', import.meta.url), 'utf8');
   const searchSql = readFileSync(new URL('../migrations/search/0001_fts.sql', import.meta.url), 'utf8');
@@ -1355,9 +1366,10 @@ test('F15.1 workerd E2E: /v1/scrape (SSR HTML, declarative YAML twin, 304 Not Mo
       false,
       'declarative twin upgrade must skip HTML page download',
     );
-    await sleep(60);
-    const twinSpans = otlpPayloads.flatMap(extractOtlpSpansFromPayload);
-    const twinScrapeSpan = twinSpans.find((s) => s.name === 'edgefetch.scrape');
+    const twinScrapeSpan = await waitForOtlpSpan(
+      otlpPayloads,
+      (s) => s.name === 'edgefetch.scrape' && s.attrs['edgefetch.target_host'] === 'rubygems.org',
+    );
     assert.ok(twinScrapeSpan, 'expected edgefetch.scrape OTLP span');
     assert.equal(twinScrapeSpan.attrs['edgefetch.adapter_id'], 'rubygems');
 
@@ -1551,9 +1563,10 @@ test('F15.1 workerd E2E: /v1/scrape (SSR HTML, declarative YAML twin, 304 Not Mo
     assert.equal(secondRevalJson.originStatus, 304);
     assert.match(secondRevalJson.markdown, /Conditional ETag 304 revalidation verified inside workerd\./);
 
-    await sleep(60);
-    const revalSpans = otlpPayloads.flatMap(extractOtlpSpansFromPayload);
-    const cache304Span = revalSpans.find((s) => s.name === 'cache:r2-d1');
+    const cache304Span = await waitForOtlpSpan(
+      otlpPayloads,
+      (s) => s.name === 'cache:r2-d1' && s.attrs['cache.revalidated'] === true,
+    );
     assert.ok(cache304Span, 'expected cache:r2-d1 OTLP span on 304 revalidation');
     assert.equal(cache304Span.attrs['cache.hit'], true);
     assert.equal(cache304Span.attrs['cache.revalidated'], true);

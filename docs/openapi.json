@@ -3570,8 +3570,7 @@
               "type": "string",
               "enum": [
                 "auto",
-                "agent",
-                "container"
+                "agent"
               ],
               "default": "auto"
             }
@@ -4568,8 +4567,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -4687,8 +4685,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -4889,8 +4886,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -5158,8 +5154,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -5272,8 +5267,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -5503,8 +5497,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -6965,11 +6958,10 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto",
-            "description": "Execution route (\"auto\" uses connected crawler nodes first with automatic overflow, \"agent\" forces a connected node, \"container\" forces cloud overflow)."
+            "description": "Execution route (every fetch runs on a connected crawler node: \"auto\" picks one, \"agent\" allows pinning one with site)."
           },
           "site": {
             "type": "string",
@@ -7057,8 +7049,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -7409,8 +7400,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -7530,8 +7520,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -7581,8 +7570,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -8170,8 +8158,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },
@@ -8397,8 +8384,7 @@
             "type": "string",
             "enum": [
               "auto",
-              "agent",
-              "container"
+              "agent"
             ],
             "default": "auto"
           },

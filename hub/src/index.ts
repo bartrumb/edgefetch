@@ -2,11 +2,11 @@
  * Reference Cloudflare Hub Worker + Hibernating WebSocket Durable Object (`AgentHubDO`) for EdgeFetch.
  *
  * Routing & security boundary:
- *  - Tier 1 (Primary): Load-balances requests across all connected remote edge nodes (`amd64` / `aarch64` Go binaries)
+ *  - Load-balances requests across all connected remote edge nodes (`amd64` / `aarch64` Go binaries)
  *    via Least-Recently-Used (`lastJobAt` ascending), sharding multi-URL batches across healthy nodes and cooling down
  *    any `(host, siteId)` that receives HTTP `429` while failing over to remaining healthy remote nodes.
- *  - Tier 2 (Cloudflare Overflow): Reaches out directly from Cloudflare (`cloudflareOverflowFetch`) ONLY when remote
- *    nodes hit HTTP `429` (or when zero remote nodes are connected).
+ *  - The hub never fetches pages itself (only official-API calls that use a stored key leave from here). With no
+ *    connected node a fetch fails with `503 no_agents`.
  *  - ONLY this Cloudflare Hub hosts inbound HTTP routes (`/admin`, `/mcp`, `/oauth/*`, `/fetch`, `/agents`). Edge nodes
  *    host ZERO inbound endpoints.
  */
@@ -75,7 +75,8 @@ import {
   parseQueueWaitHeader,
   QUEUE_WAIT_HEADER,
   readAgentReplyBody,
-  routeFetchWithFailover,
+  normalizeFetchTarget,
+  routeFetchToNodes,
   runFleetPlan,
   type AffinityPin,
   type AffinityStore,
@@ -218,7 +219,7 @@ import {
   setActiveSpanAttribute,
   type OtelEnvConfig,
 } from './otel';
-import { cloudflareOverflowFetch, isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
+import { isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
 import { callCoreWasm, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
 import {
@@ -327,8 +328,7 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
 }
 
 const JOB_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const DEFAULT_UA = 'EdgeFetch/2.7 (bot@edgefetch.dev)';
-const ALLOWED_TARGETS: FetchTarget[] = ['auto', 'agent', 'container'];
+const ALLOWED_TARGETS: FetchTarget[] = ['auto', 'agent'];
 const DAILY_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
 const MAX_SQLITE_TRACKED_HOSTS = 512;
 
@@ -1694,7 +1694,6 @@ export default {
       if (lastRes) return lastRes;
       throw lastErr instanceof Error ? lastErr : new Error('hub_shard_unavailable');
     };
-    const ua = env.USER_AGENT?.trim() || DEFAULT_UA;
 
     const resolveEffectiveBypassAllowlist = async (): Promise<string[]> =>
       getEffectiveRobotsBypassHosts({
@@ -1829,10 +1828,8 @@ export default {
               },
               async (dispatchSpan) => {
                 const trace = getActiveRequestTracer()?.getTraceHeaders() ?? localTracer.getTraceHeaders();
-                let botAuthSigned = false;
                 const dispatchStartMs = Date.now();
-                const res = await routeFetchWithFailover({
-                  target,
+                const res = await routeFetchToNodes({
                   site,
                   body,
                   trace,
@@ -1844,43 +1841,13 @@ export default {
                       artifactPolicy,
                       robotsCheck.bypassedHosts.length > 0 ? robotsCheck.bypassedHosts : undefined,
                     ),
-                  callContainer: (b, t) =>
-                    cloudflareOverflowFetch(b, ua, url.hostname, {
-                      bypassAllowlist,
-                      trace: t,
-                      onBotAuthSigned: () => {
-                        botAuthSigned = true;
-                      },
-                      ...(env.SAFE_PUBLIC_FETCH ? { fetchFn: env.SAFE_PUBLIC_FETCH } : env.SAFE_FETCH ? { fetchFn: env.SAFE_FETCH } : {}),
-                      ...(env.BOT_SIGNING_PRIVATE_KEY?.trim()
-                        ? {
-                            botAuth: {
-                              privateKey: env.BOT_SIGNING_PRIVATE_KEY.trim(),
-                              directoryUrl: `${url.origin}/.well-known/http-message-signatures-directory`,
-                            },
-                          }
-                        : {}),
-                    }),
-                  waitForHostWindow: (hosts, p, dl) =>
-                    hub()
-                      .waitForHostWindow(hosts, p, dl)
-                      .catch(() => ({ ok: true as const })),
-                  onFailover: ({ reason, siteId, count }) => {
-                    pendingEvents.push({
-                      level: 'warn',
-                      category: 'failover',
-                      event: 'cloudflare_overflow',
-                      summary: `Cloudflare overflow triggered (${reason}, site=${siteId}, urls=${count})`,
-                      details: { reason, siteId, count, source },
-                    });
-                  },
                 });
                 const dispatchMs = Date.now() - dispatchStartMs;
                 const via = res.headers.get('x-crawler-via') ?? target;
                 const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
                 const retryAfter = res.headers.get('retry-after');
                 const rawCompletedBody = await res.text();
-                // K2 (R8): the container/overflow path stores no artifact itself; keep each body pageable for the
+                // K2 (R8): a node without artifact upload stores no artifact itself; keep each body pageable for the
                 // caller only. Ingest still sees the untouched reply so no etag-less cache record shadows a real one.
                 const callerReplyBody =
                   storeMissingArtifacts && res.status === 200 && !isPrivateTenant && env.ARTIFACTS && artifactPolicy
@@ -2135,10 +2102,6 @@ export default {
 
                 dispatchSpan.setAttribute('crawler.via', via);
                 dispatchSpan.setAttribute('http.response.status_code', res.status);
-                if (botAuthSigned) {
-                  span.setAttribute('bot_auth.signed', true);
-                  dispatchSpan.setAttribute('bot_auth.signed', true);
-                }
                 dispatchSpan.setStatus(res.status >= 200 && res.status < 400);
                 if (!localTracer.suppressed && localTracer.sampled) {
                   const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(source)?.[1];
@@ -2549,7 +2512,7 @@ export default {
       const makeCatalogHubFetch = (sourceLabel: string): CatalogHubFetchFn => {
         const boundTracer = getActiveRequestTracer();
         return async ({ url: pageUrl, kind = 'json', accept = 'application/json', maxBytes, timeoutMs, target: rawTgt, site: rawSite, tracer }) => {
-          const tgt: FetchTarget = rawTgt === 'agent' || rawTgt === 'container' ? rawTgt : 'auto';
+          const tgt = normalizeFetchTarget(rawTgt);
           const siteStr = typeof rawSite === 'string' && rawSite.trim() ? rawSite.trim() : undefined;
           const boundedMaxBytes =
             typeof maxBytes === 'number' && Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : undefined;

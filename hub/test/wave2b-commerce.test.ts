@@ -1,3 +1,4 @@
+import { fakeNodeFetch } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +8,7 @@ import { VALID_CATALOG_PLATFORMS } from '../src/extractors/commerce-engine';
 import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { discoverPlatformCompanionTwin } from '../src/extractors/twin-companions';
-import { cloudflareOverflowFetch } from '../src/overflow';
+
 import { executeScrapeCall } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
@@ -359,9 +360,9 @@ test('Wave 2B M2A-1: Saleor direct POST /graphql/ twin & overflow custom header 
   const saleorRecs = saleorRes.body.records as Array<{ descriptionText?: string }>;
   assert.ok(Array.isArray(saleorRecs) && saleorRecs[0]?.descriptionText?.includes('No-tip mug.'));
 
-  // Verify cloudflareOverflowFetch forwards safe x-publishable-api-key and strips forbidden headers
+  // Verify fakeNodeFetch forwards safe x-publishable-api-key and strips forbidden headers
   let sentHeaders: Headers | undefined;
-  const ovResp = await cloudflareOverflowFetch(
+  const ovResp = await fakeNodeFetch(
     JSON.stringify({
       options: { includeBody: true, respectRobots: false },
       requests: [
@@ -401,7 +402,7 @@ test('Wave 2B M2A-1: Saleor direct POST /graphql/ twin & overflow custom header 
 
   // Verify DEL (0x7f) and control chars (<= 0x1f) are rejected on accept, acceptLanguage, ifNoneMatch, ifModifiedSince, contentType, and headers[]
   let sanitizedHeaders: Headers | undefined;
-  const ctrlResp = await cloudflareOverflowFetch(
+  const ctrlResp = await fakeNodeFetch(
     JSON.stringify({
       options: { includeBody: true, respectRobots: false },
       requests: [

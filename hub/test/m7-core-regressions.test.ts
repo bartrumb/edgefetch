@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -9,9 +10,7 @@ import {
 } from '../src/extractors/registry';
 import { RequestTracer } from '../src/otel';
 import {
-  cloudflareOverflowFetch,
   encodeBodyForWire,
-  resetOverflowRobotsCacheForTests,
 } from '../src/overflow';
 import {
   executeScrapeCall,
@@ -66,7 +65,7 @@ test('M7 Task 3: encodeBodyForWire and Hub scrape/extract decode ISO-8859-1 HTML
   };
 
   const makeHubFetch = (fetchFn: typeof fetch) => async (_t: string, body: string) => {
-    const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+    const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
       fetchFn,
       useSharedRobotsCache: false,
     });
@@ -149,7 +148,7 @@ test('M7 Task 4: executeExtractCall preserves Crawl-delay / minIntervalMs parity
     };
 
     const hubFetch = async (_t: string, body: string) => {
-      const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+      const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
         fetchFn: mockFetch,
         useSharedRobotsCache: true,
         sleepFn: async (ms) => {
@@ -604,7 +603,7 @@ test('M7 Fix 4: musicbrainz-coverart allows coverartarchive.org -> archive.org /
     payload: { url: caaUrl, noCache: true, ephemeral: true },
     env: {},
     executeHubFetch: async (_t, body) => {
-      const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+      const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
         useSharedRobotsCache: false,
         fetchFn: async (input) => {
           const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -668,7 +667,7 @@ test('M7 Fix 5: overflow preserves Range on redirects and supports opt-in allowT
     });
   };
 
-  const rangeRes = await cloudflareOverflowFetch(
+  const rangeRes = await fakeNodeFetch(
     JSON.stringify({
       options: { includeBody: true, respectRobots: true },
       requests: [
@@ -709,7 +708,7 @@ test('M7 Fix 5: overflow preserves Range on redirects and supports opt-in allowT
     return new Response(utf8Multi, { status: 200, headers: { 'content-type': 'application/json' } });
   };
 
-  const defaultTruncRes = await cloudflareOverflowFetch(
+  const defaultTruncRes = await fakeNodeFetch(
     JSON.stringify({
       options: { includeBody: true, respectRobots: true },
       requests: [{ id: 't-off', url: 'https://stream.example.com/big.json', kind: 'json', maxBytes: 1024 }],
@@ -723,7 +722,7 @@ test('M7 Fix 5: overflow preserves Range on redirects and supports opt-in allowT
   assert.equal(defaultTruncJson.results[0]?.truncated, true);
   assert.equal(defaultTruncJson.results[0]?.body, undefined);
 
-  const optInTruncRes = await cloudflareOverflowFetch(
+  const optInTruncRes = await fakeNodeFetch(
     JSON.stringify({
       options: { includeBody: true, respectRobots: true },
       requests: [
@@ -765,7 +764,7 @@ test('M7 Fix 5: overflow preserves Range on redirects and supports opt-in allowT
   const uhcHubFetch = async (_t: string, body: string) => {
     const parsed = JSON.parse(body) as { requests?: Array<{ allowTruncatedStream?: boolean }> };
     for (const r of parsed.requests ?? []) uhcReqFlags.push(r.allowTruncatedStream);
-    const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+    const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
       useSharedRobotsCache: false,
       fetchFn: async (input) => {
         const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -862,7 +861,7 @@ test('M7 Fix 7: Azure Front Door / App Gateway 406 WAF block is honestly classif
     payload: { url: 'https://www.oversight.gov/reports', noCache: true, ephemeral: true },
     env: {},
     executeHubFetch: async (_t, body) => {
-      const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+      const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
         useSharedRobotsCache: false,
         fetchFn: async (input) => {
           const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -1005,7 +1004,7 @@ test('M7 Final Fix 11/12: polite single transient GET retry in overflow.ts and s
       return new Response('ok', { status: 200 });
     };
 
-    const ovRes = await cloudflareOverflowFetch(
+    const ovRes = await fakeNodeFetch(
       JSON.stringify({
         maxSeconds: 60,
         options: { includeBody: true, pauseMs: 0, respectRobots: true },
@@ -1059,7 +1058,7 @@ test('M7 Final Fix 11/12: polite single transient GET retry in overflow.ts and s
 
     // Budget exhaustion: maxSeconds=1 must NOT retry when remaining budget < 1500ms
     const tightAttempts = { count: 0 };
-    const tightRes = await cloudflareOverflowFetch(
+    const tightRes = await fakeNodeFetch(
       JSON.stringify({
         maxSeconds: 1,
         options: { pauseMs: 0, respectRobots: true },
@@ -1084,7 +1083,7 @@ test('M7 Final Fix 11/12: polite single transient GET retry in overflow.ts and s
     assert.equal(tightJson.results[0]?.outcome, 'error');
     assert.equal(tightAttempts.count, 1, 'must NOT retry when remaining budget cannot fit >= 1000ms delay');
 
-    // 2. End-to-end gao-reports & sec-xbrl-frames through executeScrapeCall + cloudflareOverflowFetch
+    // 2. End-to-end gao-reports & sec-xbrl-frames through executeScrapeCall + fakeNodeFetch
     const gaoXml =
       '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>GAO Reports</title>' +
       '<item><title>GAO-27-108423 Federal IT</title><link>https://www.gao.gov/products/gao-27-108423</link>' +
@@ -1096,7 +1095,7 @@ test('M7 Final Fix 11/12: polite single transient GET retry in overflow.ts and s
       env: {},
       now: fakeNow,
       executeHubFetch: async (_t, body) => {
-        const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+        const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
           useSharedRobotsCache: false,
           sleepFn: async (ms) => {
             gaoSleeps.push(ms);
@@ -1138,7 +1137,7 @@ test('M7 Final Fix 11/12: polite single transient GET retry in overflow.ts and s
       env: {},
       now: fakeNow,
       executeHubFetch: async (_t, body) => {
-        const res = await cloudflareOverflowFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
+        const res = await fakeNodeFetch(body, 'EdgeFetch/1.0', 'hub.test.local', {
           useSharedRobotsCache: false,
           sleepFn: async (ms) => {
             secSleeps.push(ms);

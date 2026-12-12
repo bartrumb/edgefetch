@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,7 +10,7 @@ import metaSql2 from '../migrations/meta/0002_multiuser.sql';
 import metaSql3 from '../migrations/meta/0003_round7_multiuser_hardening.sql';
 import searchSql1 from '../migrations/search/0001_fts.sql';
 
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 import {
   buildCanonicalMcpToolSchemas,
@@ -20,10 +21,8 @@ import {
 } from '../src/mcp.ts';
 import { createMemoryOAuthStore } from '../src/oauth.ts';
 import {
-  cloudflareOverflowFetch,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
-  resetOverflowRobotsCacheForTests,
   scrubResolverIpFromError,
 } from '../src/overflow.ts';
 import {
@@ -274,7 +273,7 @@ test('A.2: dns_not_found returns non-retryable NXDOMAIN error (never robots_unre
   assert.equal(isDnsNotFoundError('stop', 'lookup dead.invalid on 127.0.0.11:53: no such host'), true);
 
   // 1) overflow.ts when /robots.txt lookup fails with ENOTFOUND / no such host
-  const ovRes = await cloudflareOverflowFetch(
+  const ovRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 15,
       options: { includeBody: true, respectRobots: true },
@@ -903,8 +902,8 @@ test('B.3 & B.4: extract omits duplicate rawContent by default + flags 0-match q
 });
 
 test('B.5 & B.6: fetch_batch maps 404->not_found vs 410->gone, normalizes SSRF redirects to blocked:{reason:"ssrf"}, and read_artifact returns consistent 404 artifact_not_found', async () => {
-  // B.5: 404 vs 410 + SSRF redirect in cloudflareOverflowFetch & truncateResultBodies
-  const ovBatch = await cloudflareOverflowFetch(
+  // B.5: 404 vs 410 + SSRF redirect in fakeNodeFetch & truncateResultBodies
+  const ovBatch = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 20,
       options: { includeBody: true, respectRobots: true, pauseMs: 0 },

@@ -1247,7 +1247,7 @@ export async function hydrateReplyBodiesFromR2(
 
 /**
  * K2 (R8): stores a raw artifact for every successful reply body that has none. A node's R2 sink stores one itself;
- * the Cloudflare container/overflow path does not, so its results had `hasMore` but no `artifactId` to page with.
+ * a node without artifact upload does not, so its results had `hasMore` but no `artifactId` to page with.
  * Returns the reply text with `artifact` refs added (unchanged text when nothing was stored or it is not JSON).
  */
 export async function storeMissingReplyArtifacts(

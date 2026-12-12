@@ -325,10 +325,8 @@ function renderDashboardHtml(params: {
     .map((t) => {
       const label =
         t === 'auto'
-          ? 'auto (Load-balance remote HAOS pool -> Cloudflare on 429)'
-          : t === 'container'
-            ? 'container (Cloudflare Go container only)'
-            : 'agent (Remote HAOS pool only — LRU load-balanced)';
+          ? 'auto (any connected node, load-balanced)'
+          : 'agent (connected nodes only; pin one with a site)';
       return `<option value="${escapeHtml(t)}"${t === params.defaultTarget ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     })
     .join('');
@@ -4495,7 +4493,8 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         }
         const sanitizedUrl = sanitizeUrlForSpan(body.url.trim());
         span.setAttribute('url.full', sanitizedUrl);
-        const target = (typeof body.target === 'string' ? body.target.toLowerCase() : deps.defaultTarget) as FetchTarget;
+        const rawTarget = typeof body.target === 'string' ? body.target.toLowerCase() : deps.defaultTarget;
+        const target = (rawTarget === 'container' ? 'auto' : rawTarget) as FetchTarget;
         if (!deps.allowedTargets.includes(target)) {
           span.setAttributes({ 'admin.outcome': 'invalid_target', 'http.response.status_code': 400 });
           span.setStatus(false, 'invalid_target');

@@ -830,6 +830,7 @@ htmlRoutes:
             - _iso
             - _lemTok
         paras:
+          format: plain_text
           paths:
             - paraSnippets
           each:

@@ -342,6 +342,7 @@ htmlRoutes:
             - evCountNonZero
             - newsCountNonZero
         paraBody:
+          format: plain_text
           paths:
             - cleanParas
           each:

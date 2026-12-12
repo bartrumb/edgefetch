@@ -353,6 +353,7 @@ htmlRoutes:
                 num: 0
               else: ""
         paraBody:
+          format: plain_text
           paths:
             - cleanParas
           each:

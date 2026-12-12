@@ -1,6 +1,8 @@
 package extract
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -36,6 +38,13 @@ func TestDSLV2SpecsOnUntidyPages(t *testing.T) {
 			want:   []string{"13-CA-394913", "Charge", "Example Stores Inc."},
 			reject: []string{"22-CA-029179", "Layout"},
 		},
+		{
+			name: "paragraph breaks survive",
+			id:   "wild-apricot",
+			url:  "https://www.example.org/event-6925405",
+			page: string(wildApricotTwoParagraphs(t)),
+			want: []string{"pharmacy residents.\n\nAlpha paragraph describes the first topic in enough detail to count.\n\nBravo paragraph"},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			doc := ExtractHTMLDocumentFull(c.page, FullExtractOptions{BaseURL: c.url, OnlyMainContent: true})
@@ -54,4 +63,20 @@ func TestDSLV2SpecsOnUntidyPages(t *testing.T) {
 			}
 		})
 	}
+}
+
+func wildApricotTwoParagraphs(t *testing.T) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("adapters/commerce-social/wild-apricot/fixtures/default.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct {
+		MockPayload string `json:"mockPayload"`
+	}
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatal(err)
+	}
+	extra := "</p><p>Alpha paragraph describes the first topic in enough detail to count.</p><p>Bravo paragraph describes the second topic in enough detail to count.</p>"
+	return []byte(strings.Replace(fx.MockPayload, "</p>", extra, 1))
 }

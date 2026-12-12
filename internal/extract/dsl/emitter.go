@@ -395,7 +395,11 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			txt := strings.TrimSpace(lookup(sec.TextVar))
 			if txt != "" {
 				if !isTopComposed(sec.TextVar) && !isMarkdownFormattedVar(spec.Vars, nil, sec.TextVar) {
-					txt = escapeMarkdownBlock(txt)
+					if isTopPlainText(sec.TextVar) {
+						txt = escapePlainTextPreservingNewlines(txt)
+					} else {
+						txt = escapeMarkdownBlock(txt)
+					}
 				}
 				h := resolveHeading(nil)
 				if h != "" {

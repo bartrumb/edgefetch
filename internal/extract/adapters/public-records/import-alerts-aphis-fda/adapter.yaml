@@ -423,6 +423,7 @@ dslV2:
         - metaDesc
         - aphisLdDesc
     paras:
+      format: plain_text
       paths:
         - paraRows
       each:

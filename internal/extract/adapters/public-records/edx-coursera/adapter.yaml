@@ -1299,6 +1299,7 @@ htmlRoutes:
           srcUrl:
             template: "{requestUrl}"
           paraBody:
+            format: plain_text
             paths:
               - cleanParas
             each:

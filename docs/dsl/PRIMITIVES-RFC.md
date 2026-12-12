@@ -2223,6 +2223,7 @@ Batch 41 migrates `23` `htmlMode` entry points retiring `4` entire Wave 2C / Wav
 
 - **`withinFirst`, `minRows`, `nth` on `source.html.tables.<name>`:** `withinFirst` (at most `12` selectors) limits the search to the first container that exists, in list order. Use it instead of `css: "main table, table"`, which means "either, in document order" and lets a layout table above `<main>` win. `minRows` (`0..10`) skips layout stubs, and `nth` (`1..10`, not with `allTables`) reads the Nth remaining table, so a page with several spec tables gets one section per table. With `allTables`, `minCols` drops narrow rows one by one.
 - **`vars.<name>.mainContentMd: true`:** the page's main content as Markdown without images, through the same main-content extraction the generic path uses. Use it instead of `cssHtmlToMd: [main, article, body]`, whose `body` fallback keeps the menus of pages that have neither `<main>` nor `<article>`.
+- **`format: plain_text` with `sections[].textVar`:** keeps line breaks (so `join: "\n\n"` yields separate paragraphs) and escapes each line. Without it, a plain section text is flattened to one line.
 - **`guard.rejectWafProbe` on content pages:** on pages of `16` KiB or more, maintenance wording counts only inside `<title>`, and Imperva's embedded script doesn't count at all. A banner about one unavailable feature must not reject the page.
 
 ### Batch 42: `recordTypes[*]` `type: object`, `source.html.jsObjects.<name>.allowArray`, `collections[].treeWalk.walkArrays`, and `collections[].splitSep`

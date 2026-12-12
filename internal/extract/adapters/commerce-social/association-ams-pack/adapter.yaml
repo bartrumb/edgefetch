@@ -442,6 +442,7 @@ htmlRoutes:
         srcUrl:
           template: "{requestUrl}"
         paras:
+          format: plain_text
           paths:
             - paraSnippets
           each:

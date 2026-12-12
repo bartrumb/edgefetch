@@ -674,6 +674,7 @@ htmlRoutes:
               then: "1"
               else: ""
         paras:
+          format: plain_text
           paths:
             - paraSnippets
           each:

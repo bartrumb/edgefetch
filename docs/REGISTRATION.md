@@ -40,7 +40,7 @@ EdgeFetch (`v2.5.2+`) natively implements **100% of Cloudflare's Web Bot Auth sp
    # Paste the `privateKeySeed` value printed by keygen-bot-auth
    ```
    *(Optional)* Set `BOT_CONTACT_URL` in `wrangler.jsonc` (e.g., `https://github.com/bartrumb/edgefetch` or `mailto:ops@yourdomain.com`).
-3. **Configure your Go Edge Nodes** (optional if your nodes fetch directly; Cloudflare overflow already signs automatically when `BOT_SIGNING_PRIVATE_KEY` is set on the Hub):
+3. **Configure your Go Edge Nodes** (required for signed requests: nodes make every site request, the Hub only publishes the key directory):
    - Set `EDGEFETCH_BOT_SIGNING_KEY=<privateKeySeed>` and `EDGEFETCH_BOT_DIRECTORY_URL=https://<your-hub-domain>/.well-known/http-message-signatures-directory`.
 4. **Verify your live directory endpoint before submitting:**
    ```bash

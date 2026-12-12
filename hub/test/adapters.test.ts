@@ -1,3 +1,4 @@
+import { withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -102,7 +103,7 @@ const woocommerceAdapter = getRegisteredAdapterById('woocommerce');
 const icimsAdapter = getRegisteredAdapterById('icims');
 const shopifyCatalogSpec = shopifyAdapter.catalog!;
 const woocommerceCatalogSpec = woocommerceAdapter.catalog!;
-import worker from '../src/index.ts';
+import worker from './helpers/worker-with-node';
 import {
   analyzeUrlRedirect,
   buildBlockedInfo,
@@ -4475,7 +4476,7 @@ test('ADAPTER-19: M1-C executeScrapeCall & executeInteractCall Pipeline Closure'
           return new Response('User-agent: *\nAllow: /\n', { status: 200 });
         },
       },
-      executeHubFetch: async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'no browser' }) }),
+      executeHubFetch: withNodeRobots(async () => ({ status: 503, via: 'hub', bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'no browser' }) })),
     });
     assert.equal(spaFallbackRes.status, 200);
     assert.equal(spaFallbackRes.body.redirected, true);

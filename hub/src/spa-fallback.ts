@@ -128,6 +128,48 @@ export function isEligibleForExternalSpaFallback(params: {
   return false;
 }
 
+/**
+ * A `fetch` that asks a connected node for the URL. Used for the robots.txt check before an external SPA fallback, so
+ * the hub never requests the site itself. Throws when no node answers, which the robots check treats as "not allowed".
+ */
+export function robotsFetchViaNode(
+  executeHubFetch: (
+    target: 'auto' | 'agent',
+    body: string,
+    site?: string,
+    source?: string,
+    artifactRetention?: 'transient' | 'stored' | 'off',
+  ) => Promise<{ status: number; bodyText: string }>,
+  site?: string,
+): typeof fetch {
+  return (async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const res = await executeHubFetch(
+      'auto',
+      JSON.stringify({
+        maxSeconds: 10,
+        options: { includeBody: true, respectRobots: true },
+        requests: [{ id: 'spa-robots', url, kind: 'text', accept: 'text/plain' }],
+      }),
+      site,
+      'spa-robots',
+      'off',
+    );
+    if (res.status !== 200) throw new Error(`robots.txt unreachable: no node answered (${res.status})`);
+    const item = (JSON.parse(res.bodyText) as { results?: Array<Record<string, unknown>> }).results?.[0];
+    const status = typeof item?.status === 'number' ? item.status : 0;
+    // The node follows redirects itself, so a 3xx here means it could not reach the target.
+    if (status < 200 || (status >= 300 && status < 400) || status > 599) {
+      throw new Error('robots.txt unreachable: no response from the site');
+    }
+    const body = status === 204 || status === 205 || typeof item?.body !== 'string' ? null : item.body;
+    return new Response(body, {
+      status,
+      headers: { 'content-type': typeof item?.contentType === 'string' ? item.contentType : 'text/plain' },
+    });
+  }) as typeof fetch;
+}
+
 async function verifyRobotsBeforeExternalFallback(
   targetUrl: string,
   userAgent: string,
@@ -320,6 +362,8 @@ export async function tryExternalSpaFallback(params: {
   env: SpaFallbackEnv;
   mode?: SpaFallbackMode;
   robotsAlreadyVerified: boolean;
+  /** Reads robots.txt through a node (`robotsFetchViaNode`). Without it, an unverified URL is not sent anywhere. */
+  robotsFetchFn?: typeof fetch;
   onlyMainContent?: boolean;
   waitForMs?: number;
   waitSelector?: string;
@@ -337,11 +381,12 @@ export async function tryExternalSpaFallback(params: {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const executeFallback = async (span?: ActiveSpanHandle): Promise<SpaFallbackSuccess | null> => {
     const fetchFn = params.env.SPA_FALLBACK_FETCH ?? params.env.SAFE_FETCH ?? fetch;
-    const robotsFetchFn = params.env.SPA_FALLBACK_FETCH ?? params.env.SAFE_PUBLIC_FETCH ?? fetchFn;
     const ua = params.env.USER_AGENT?.trim() || 'EdgeFetch/2.7 (bot@edgefetch.dev)';
 
     if (!params.robotsAlreadyVerified) {
-      const allowed = await verifyRobotsBeforeExternalFallback(params.url, ua, robotsFetchFn, params.selfHost);
+      const allowed = params.robotsFetchFn
+        ? await verifyRobotsBeforeExternalFallback(params.url, ua, params.robotsFetchFn, params.selfHost)
+        : false;
       span?.setAttribute('edgefetch.spa_fallback.robots_allowed', allowed);
       if (!allowed) {
         span?.setAttribute('edgefetch.spa_fallback.succeeded', false);

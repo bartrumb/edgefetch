@@ -1036,7 +1036,7 @@ export async function executeSearchCall(params: {
       const guessUrl = plan.wikipedia.guessUrl;
       try {
         const guessRes = await executeHubFetch(
-          payload.target === 'agent' || payload.target === 'container' ? payload.target : 'auto',
+          payload.target === 'agent' ? 'agent' : 'auto',
           JSON.stringify({
             maxSeconds: 20,
             options: { includeBody: true, respectRobots: true },

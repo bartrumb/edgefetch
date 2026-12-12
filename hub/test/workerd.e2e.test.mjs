@@ -22,9 +22,8 @@ const ORIGIN = 'https://hub.example.com';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB replies, DO reset resilience, overflow & SQLite bounds', async () => {
+test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB replies, DO reset resilience, no hub-side fetches & SQLite bounds', async () => {
   const outboundUrls = [];
-  let originDelayMs = 0;
 
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -38,7 +37,7 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
             CALLER_TOKEN: CALLER,
             AGENT_TOKENS: JSON.stringify({ 'site-1': S1, 'site-2': S2 }),
             ROBOTS_BYPASS_HOSTS:
-              'over.example.com,legal.example.com,close.example.com,reset.example.com,reset2.example.com,reset3.example.com,hdr.example.com,slow1.example.com,slow2.example.com,slow3.example.com,redir.example.com',
+              'over.example.com,legal.example.com,close.example.com,reset.example.com,reset2.example.com,reset3.example.com,hdr.example.com,redir.example.com',
           },
           outboundService: async (req) => {
             outboundUrls.push(req.url);
@@ -46,10 +45,6 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
             if (u.pathname === '/robots.txt') {
               return new MfResponse('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
             }
-            if (u.pathname === '/redir') {
-              return new MfResponse(null, { status: 302, headers: { location: 'http://internal.example.net/after-redirect' } });
-            }
-            if (originDelayMs > 0) await sleep(originDelayMs);
             return new MfResponse('<html>ok</html>', { status: 200, headers: { 'content-type': 'text/html' } });
           },
         },
@@ -174,14 +169,15 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
       await sleep(50);
     }
 
-    // 5. DO reset mid-call: target=auto falls over to container (200), target=agent returns 503 hub_unavailable, /mcp returns isError:true!
+    // 5. DO reset mid-call: target=auto and target=agent return 503 hub_unavailable, /mcp returns isError:true!
     {
       await connectAgent('site-1', S1, async () => {
         await sleep(60);
         await f('/__test_abort');
       });
       const autoRes = await f('/fetch?target=auto', { method: 'POST', headers: authz, body: callBody('reset.example.com', { maxSeconds: 30 }) });
-      assert.equal(autoRes.status, 200);
+      assert.equal(autoRes.status, 503);
+      assert.equal((await autoRes.json()).error, 'hub_unavailable');
 
       await sleep(80);
       await connectAgent('site-1', S1, async () => {
@@ -234,41 +230,15 @@ test('H7 workerd integration suite: AgentHubDO WebSockets, 413 fast-fail, 20 MiB
       assert.equal(badJson.result?.isError, true);
     }
 
-    // 7. Overflow target=container enforces maxSeconds=1 budget AND blocks http:// redirects!
+    // 7. With no node connected, every target fails with 503 no_agents and the hub requests nothing itself!
     {
       outboundUrls.length = 0;
-      originDelayMs = 700;
-      const slowBody = JSON.stringify({
-        maxSeconds: 1,
-        options: { pauseMs: 1 },
-        requests: [1, 2, 3].map((i) => ({ id: String(i), url: `https://slow${i}.example.com/`, kind: 'page' })),
-      });
-      const t0 = Date.now();
-      const slowRes = await f('/fetch?target=container', { method: 'POST', headers: authz, body: slowBody });
-      const elapsed = Date.now() - t0;
-      assert.equal(slowRes.status, 200);
-      assert.ok(elapsed < 2_500, `overflow maxSeconds=1 exceeded: ${elapsed}ms`);
-      const slowJson = await slowRes.json();
-      assert.ok(
-        slowJson.results[2]?.outcome === 'not_tried' || slowJson.results[2]?.outcome === 'error',
-        `expected 3rd URL skipped after maxSeconds=1 budget, got ${slowJson.results[2]?.outcome}`,
-      );
-
-      originDelayMs = 0;
-      outboundUrls.length = 0;
-      const redirRes = await f('/fetch?target=container', {
-        method: 'POST',
-        headers: authz,
-        body: JSON.stringify({ requests: [{ id: 'r', url: 'https://redir.example.com/redir', kind: 'page' }] }),
-      });
-      assert.equal(redirRes.status, 200);
-      const redirJson = await redirRes.json();
-      assert.equal(redirJson.results[0]?.outcome, 'error');
-      assert.equal(
-        outboundUrls.some((u) => u.includes('internal.example.net')),
-        false,
-        'overflow redirect to http:// internal host must never be fetched',
-      );
+      for (const target of ['auto', 'agent', 'container']) {
+        const res = await f(`/fetch?target=${target}`, { method: 'POST', headers: authz, body: callBody('redir.example.com') });
+        assert.equal(res.status, 503, target);
+        assert.equal((await res.json()).error, 'no_agents', target);
+      }
+      assert.deepEqual(outboundUrls, []);
     }
 
     // 8. Admin login + host_windows SQLite growth is bounded <= 512!
@@ -1268,6 +1238,7 @@ test('F15.1 workerd E2E: /v1/scrape (SSR HTML, declarative YAML twin, 304 Not Mo
           d1Databases: ['META', 'SEARCH'],
           bindings: {
             CALLER_TOKEN: CALLER,
+            TEST_NODE: '1',
             AGENT_TOKENS: JSON.stringify({ 'site-1': S1 }),
             ROBOTS_BYPASS_HOSTS: 'ssr.example.com,rubygems.org,reval.example.com,spa.example.com',
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com/v1/traces',
@@ -1676,6 +1647,7 @@ test('F15.2 workerd E2E: GET /v1/extractors, POST /v1/jobs, POST /v1/catalog, & 
           d1Databases: ['META', 'SEARCH'],
           bindings: {
             CALLER_TOKEN: CALLER,
+            TEST_NODE: '1',
             ROBOTS_BYPASS_HOSTS:
               'acme.example.com,boards.greenhouse.io,boards-api.greenhouse.io,jobs.lever.co,api.lever.co,store.example.com,batch.example.com',
           },
@@ -1940,6 +1912,7 @@ test('F15.3 workerd E2E: /v1/agent autonomous LLM loop, SSE streaming, GET /trac
           d1Databases: ['META', 'SEARCH'],
           bindings: {
             CALLER_TOKEN: CALLER,
+            TEST_NODE: '1',
             OPENAI_API_KEY: OPENAI_CANARY,
             EDGEFETCH_LLM_PROVIDER: 'openai',
             EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
@@ -2397,6 +2370,7 @@ test('F15.5 workerd E2E: End-to-End OTLP Span Capture, W3C traceparent propagati
           d1Databases: ['META', 'SEARCH'],
           bindings: {
             CALLER_TOKEN: CALLER,
+            TEST_NODE: '1',
             AGENT_TOKENS: JSON.stringify({ 'site-1': S1 }),
             OPENAI_API_KEY: OPENAI_SECRET_CANARY,
             OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.com/v1/traces',

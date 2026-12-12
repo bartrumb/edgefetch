@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
 
 interface ParityCase {

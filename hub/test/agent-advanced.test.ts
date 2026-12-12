@@ -1,3 +1,4 @@
+import { fakeNodeFetch } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -74,7 +75,7 @@ import {
   encodeJobsContinuation,
   resetJobsCacheForTests,
 } from '../src/jobs';
-import { cloudflareOverflowFetch } from '../src/overflow';
+
 import {
   buildCrawlWorkflowFetchExecutor,
   cancelBatchScrape,
@@ -6879,14 +6880,9 @@ test('P2: the agent sees the opening of a long page plus the passages relevant t
   assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
 });
 
-test('C1: crawl Workflow fetches go through the worker nodes, with Cloudflare egress only as fallback', async () => {
+test('C1: crawl Workflow fetches go through the worker nodes and fail without one', async () => {
   const crawlBody = JSON.stringify({ maxSeconds: 20, options: { pauseMs: 800 }, requests: [{ id: 'c-0-0', url: 'https://docs.example.com/' }] });
   const dispatched: Array<{ shard: string; site?: string }> = [];
-  let overflowCalls = 0;
-  const overflowFetch = async () => {
-    overflowCalls++;
-    return Response.json({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] });
-  };
   const makeHub = (answer: (shard: string) => AgentDispatchResultLike) => ({
     idFromName: (name: string) => name,
     get: (id: unknown) => ({
@@ -6901,38 +6897,38 @@ test('C1: crawl Workflow fetches go through the worker nodes, with Cloudflare eg
     | { ok: true; siteId: string; bodyText: string }
     | { ok: false; status: number; error: string; message: string };
 
-  // Nodes connected: the wave runs on a node; Cloudflare egress is untouched.
   const viaNodes = buildCrawlWorkflowFetchExecutor({
     agentHub: makeHub(() => ({
       ok: true,
       siteId: 'site-a',
       bodyText: JSON.stringify({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] }),
     })),
-    selfHost: 'hub.example.com',
-    overflowFetch,
   });
   const out = await viaNodes('auto', crawlBody, 'site-a', 'crawl:test');
   assert.equal(out.status, 200);
   assert.match(out.via, /site-a/);
-  assert.equal(overflowCalls, 0);
   assert.deepEqual(dispatched, [{ shard: 'global', site: 'site-a' }]);
 
-  // No node connected: documented fallback to Cloudflare egress.
-  dispatched.length = 0;
-  const noNodes = buildCrawlWorkflowFetchExecutor({
-    agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
-    selfHost: 'hub.example.com',
-    overflowFetch,
-  });
-  const fallback = await noNodes('auto', crawlBody);
-  assert.equal(fallback.status, 200);
-  assert.equal(overflowCalls, 1, 'falls back to Cloudflare egress when no node can take the job');
-
-  // No AGENT_HUB binding (tests / minimal self-host): Cloudflare egress directly, as before.
-  const unbound = buildCrawlWorkflowFetchExecutor({ selfHost: 'hub.example.com', overflowFetch });
-  const direct = await unbound('auto', crawlBody);
-  assert.equal(direct.via, 'cf');
-  assert.equal(overflowCalls, 2);
+  // No node connected, or no coordinator binding at all: the fetch fails. The hub never requests the site itself.
+  const realFetch = globalThis.fetch;
+  let hubFetches = 0;
+  globalThis.fetch = (async () => {
+    hubFetches++;
+    return new Response('');
+  }) as typeof fetch;
+  try {
+    const noNodes = buildCrawlWorkflowFetchExecutor({
+      agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
+    });
+    for (const exec of [noNodes, buildCrawlWorkflowFetchExecutor({})]) {
+      const res = await exec('auto', crawlBody);
+      assert.equal(res.status, 503);
+      assert.equal((JSON.parse(res.bodyText) as { error: string }).error, 'no_agents');
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(hubFetches, 0);
 });
 
 test('C2: Cloudflare egress answers an explicit /robots.txt request from the robots check it already did', async () => {
@@ -6945,7 +6941,7 @@ test('C2: Cloudflare egress answers an explicit /robots.txt request from the rob
     }
     return new Response('<html><body>home</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
   };
-  const res = await cloudflareOverflowFetch(
+  const res = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 10,
       options: { includeBody: true, pauseMs: 1 },

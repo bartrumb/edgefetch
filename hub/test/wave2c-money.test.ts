@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -14,8 +15,6 @@ import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import {
-  cloudflareOverflowFetch,
-  resetOverflowRobotsCacheForTests,
   validateCallRobotsPolicy,
 } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
@@ -229,7 +228,7 @@ test('Wave 2C Category J: #83 finra-brokercheck pub twin API resolution & #82/#8
   assert.equal(ncuaBypass.ok, false);
 
   let ncuaOriginHits = 0;
-  const ncuaBlocked = await cloudflareOverflowFetch(
+  const ncuaBlocked = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       requests: [{ id: 'n2', url: 'https://mapping.ncua.gov/CreditUnionDetails/60006', kind: 'page' }],

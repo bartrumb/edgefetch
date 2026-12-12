@@ -144,6 +144,7 @@ import {
   isEligibleForExternalSpaFallback,
   listConfiguredSpaFallbacks,
   normalizeSpaFallbackMode,
+  robotsFetchViaNode,
   tryExternalSpaFallback,
   type SpaFallbackProvider,
 } from './spa-fallback';
@@ -1261,7 +1262,7 @@ export async function executeExtractCall(params: {
   payload: ExtractRequestPayload;
   env: OptionalStorageBindings;
   executeHubFetch: (
-    target: 'auto' | 'agent' | 'container',
+    target: 'auto' | 'agent',
     body: string,
     site?: string,
     source?: string,
@@ -1556,8 +1557,8 @@ export async function executeExtractCall(params: {
     }
     collectionId = resolvedColl.scopedId;
   }
-  const target: 'auto' | 'agent' | 'container' =
-    payload.target === 'agent' || payload.target === 'container' ? payload.target : 'auto';
+  const target: 'auto' | 'agent' =
+    payload.target === 'agent' ? 'agent' : 'auto';
   const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
 
   const htmlFragToMd = (frag: string, fragBase?: string) => {
@@ -2361,6 +2362,7 @@ export async function executeExtractCall(params: {
             env,
             mode: spaFallbackMode,
             robotsAlreadyVerified: false,
+            robotsFetchFn: robotsFetchViaNode(executeHubFetch, site),
             onlyMainContent: true,
             noCache: Boolean(payload.noCache),
             ...(selfHost ? { selfHost } : {}),
@@ -2961,7 +2963,6 @@ export async function executeExtractCall(params: {
           !schemaUpgraded &&
           effectiveRenderMode === 'auto' &&
           r.rendered !== true &&
-          target !== 'container' &&
           isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') &&
           hasBudgetFor(6)
         ) {

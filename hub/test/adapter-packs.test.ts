@@ -30,7 +30,7 @@ import meta0001 from '../migrations/meta/0001_tracking.sql';
 import search0001 from '../migrations/search/0001_fts.sql';
 import type { CompiledManifestBundle, DeclarativeAdapterManifest } from '../src/extractors/declarative.ts';
 import { findRegisteredAdapterById, resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import {
   getEffectiveAdapterPackKeys,
   PRODUCTION_PACK_KEYS,

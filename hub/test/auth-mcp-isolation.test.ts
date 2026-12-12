@@ -3,6 +3,7 @@
  * (Consolidated from Round 6 Stream B and Rounds 7–11 auth/MCP/vault suites)
  */
 
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,7 +52,7 @@ import {
   sealGitHubUserAccessToken,
   startGitHubOAuthFlow,
 } from '../src/github-auth.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import {
   executeJobsCall,
   matchesAllowedCompanyOrDomain,
@@ -128,12 +129,10 @@ import {
 } from '../src/oauth.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
-  cloudflareOverflowFetch,
   fetchOverflowRobots,
   isRobotsAllowed,
   normalizeRobotsURI,
   parseOverflowRobotsTxt,
-  resetOverflowRobotsCacheForTests,
   ROBOTS_UNREACHABLE_CACHE_MAX_MS,
   validatePublicHttpsTargetUrl,
 } from '../src/overflow.ts';
@@ -1107,13 +1106,13 @@ await t.test('R6-STREAM-B-7 (cs5.mjs & pct.mjs): overflow.ts achieves 153/153 Go
   assert.equal(shortBudgetRobots.doNotCacheShared, true);
   assert.equal(shortBudgetRobots.cacheTtlMs, 0);
 
-  // Also test end-to-end via `cloudflareOverflowFetch` with `useSharedRobotsCache: true`
+  // Also test end-to-end via `fakeNodeFetch` with `useSharedRobotsCache: true`
   resetOverflowRobotsCacheForTests();
   robotsHits = 0;
   simulateSlowRobots = true;
   await fetchOverflowRobots('https://shared-test.example.com', UA, mockFetch, Date.now() + 60);
   simulateSlowRobots = false;
-  const secondCallerRes = await cloudflareOverflowFetch(
+  const secondCallerRes = await fakeNodeFetch(
     JSON.stringify({ maxSeconds: 30, options: { includeBody: true }, requests: [{ id: '1', url: 'https://shared-test.example.com/page' }] }),
     UA,
     'hub.example.test',
@@ -6151,14 +6150,15 @@ test('BugHunt #2, #3, #4, #8, #9, #11, #12, #15 & Animated Counters: end-to-end 
     assert.match(String(crawlData[0]?.markdown ?? ''), /EdgeFetch/);
   }
 
-  // #4: `map` retries `container` when `auto` returns all `not_tried`, and returns 503 retryable if still all `not_tried`
+  // #4: `map` asks the nodes once more when all results are `not_tried`, and returns 503 retryable if still all `not_tried`
   let mapAttempts = 0;
   const mapRecovered = await executeMapCall({
     payload: { url: 'https://edgefetch.dev/', limit: 20 },
     executeHubFetch: async (target, body) => {
       mapAttempts++;
       const parsed = JSON.parse(body) as { requests: Array<{ id: string; url: string }> };
-      if (target === 'auto') {
+      assert.equal(target, 'auto');
+      if (mapAttempts === 1) {
         return {
           status: 200,
           via: 'agent:site-arm64',

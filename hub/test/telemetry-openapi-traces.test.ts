@@ -3,6 +3,7 @@
  * (Consolidated from Rounds 7–10 telemetry/OpenAPI/manifests/live-traces suites)
  */
 
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests, withNodeRobots } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -21,7 +22,7 @@ import {
   AgentHubEngine,
   createMemoryCooldownStore,
   type HubSocketLike,
-  routeFetchWithFailover,
+  routeFetchToNodes,
 } from '../src/agent-hub.ts';
 import {
   executeCatalogCall,
@@ -52,7 +53,7 @@ import {
   parseDeclarativeManifest,
   matchesApprovedWildcard as runtimeWildcardMatch,
 } from '../src/extractors/declarative.ts';
-import hubWorker from '../src/index.ts';
+import hubWorker from './helpers/worker-with-node';
 import {
   discoverAtsBoardsFromHtml,
   executeJobsCall,
@@ -84,11 +85,9 @@ import {
   UNAUTH_OTLP_EXPORT_CAPACITY,
 } from '../src/otel.ts';
 import {
-  cloudflareOverflowFetch,
   fetchOverflowRobots,
   isRobotsAllowed,
   parseOverflowRobotsTxt,
-  resetOverflowRobotsCacheForTests,
 } from '../src/overflow.ts';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from '../src/psl.ts';
 import {
@@ -1093,7 +1092,7 @@ test('Round 8 [Robots Parity + Redirect-to-NXDOMAIN Low]: /robots.txt redirect t
   assert.equal(Boolean(robRedirectNx.dnsNotFound), false, 'Origin itself exists; redirect target NXDOMAIN must not set dnsNotFound');
   assert.equal(isRobotsAllowed(robRedirectNx, '/app'), false, 'isRobotsAllowed must return false when /robots.txt redirect target has no DNS');
 
-  const ovRes = await cloudflareOverflowFetch(
+  const ovRes = await fakeNodeFetch(
     JSON.stringify({
       requests: [{ id: 'r1', url: 'https://spa-origin.example/app', kind: 'page' }],
       options: { includeBody: true, respectRobots: true },
@@ -1113,11 +1112,11 @@ test('Round 8 [Robots Parity + Redirect-to-NXDOMAIN Low]: /robots.txt redirect t
       SAFE_PUBLIC_FETCH: mockPublicFetch,
       SAFE_FETCH: mockPublicFetch,
     } as Record<string, unknown>,
-    executeHubFetch: async () => ({
+    executeHubFetch: withNodeRobots(async () => ({
       status: 503,
       via: 'hub',
       bodyText: JSON.stringify({ error: 'fat_agent_required', message: 'No browser-capable worker connected' }),
-    }),
+    }), { status: 0, outcome: 'error', problem: 'getaddrinfo ENOTFOUND missing-cdn.example' }),
   });
   assert.equal(crawl4AiCalled, 0, 'External SPA fallback must NEVER be called when /robots.txt redirects to NXDOMAIN!');
   assert.equal(scrapeOut.status, 503);
@@ -2397,23 +2396,16 @@ test('R10-1: browser_worker_required & HAOS jargon retirement + legacy fat_agent
     );
   }
 
-  // 3. routeFetchWithFailover, isEligibleForExternalSpaFallback, and executeExtractCall accept BOTH browser_worker_required & legacy fat_agent_required
+  // 3. routeFetchToNodes, isEligibleForExternalSpaFallback, and executeExtractCall accept BOTH browser_worker_required & legacy fat_agent_required
   for (const errCode of ['browser_worker_required', 'fat_agent_required'] as const) {
     assert.equal(isEligibleForExternalSpaFallback({ errorCode: errCode, status: 503 }), true);
 
-    let containerCalled = false;
-    const routed = await routeFetchWithFailover({
-      target: 'auto',
+    const routed = await routeFetchToNodes({
       body: JSON.stringify({ requests: [{ id: '1', url: 'https://example.com/', kind: 'render' }] }),
       trace: {},
       callAgent: async () => ({ ok: false, status: 503, error: errCode, message: 'no chromium' }),
-      callContainer: async () => {
-        containerCalled = true;
-        return new Response('{}', { status: 200 });
-      },
     });
     assert.equal(routed.status, 503);
-    assert.equal(containerCalled, false, `${errCode} must never fail over to non-browser container`);
     assert.equal(((await routed.json()) as { error: string }).error, errCode);
 
     const extractRes = await executeExtractCall({
@@ -2429,11 +2421,11 @@ test('R10-1: browser_worker_required & HAOS jargon retirement + legacy fat_agent
           });
         },
       } as never,
-      executeHubFetch: async () => ({
+      executeHubFetch: withNodeRobots(async () => ({
         status: 503,
         via: 'hub',
         bodyText: JSON.stringify({ error: errCode, message: 'no browser worker' }),
-      }),
+      })),
     });
     assert.equal(extractRes.status, 200);
     assert.equal((extractRes.body.results as Array<{ renderedVia?: string }>)[0]?.renderedVia, 'crawl4ai');

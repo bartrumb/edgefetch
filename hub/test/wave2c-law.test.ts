@@ -1,3 +1,4 @@
+import { fakeNodeFetch, resetOverflowRobotsCacheForTests } from './helpers/fake-node';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,7 +11,7 @@ import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
-import { cloudflareOverflowFetch, resetOverflowRobotsCacheForTests } from '../src/overflow';
+
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
@@ -237,7 +238,7 @@ test('Wave 2C Category I: #67 eCFR enforces robots.txt disallow on /full/* & /co
     'Disallow: /api/renderer/v1/content/',
   ].join('\n');
 
-  const blockedRes = await cloudflareOverflowFetch(
+  const blockedRes = await fakeNodeFetch(
     JSON.stringify({
       maxSeconds: 5,
       requests: [{ id: 'full-1', url: 'https://www.ecfr.gov/api/versioner/v1/full/2025-01-01/title-16.xml', kind: 'page' }],

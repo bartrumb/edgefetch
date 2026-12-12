@@ -36,6 +36,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `vscode-open-vsx` shows item name, version, installs, rating and price, without the page banner in the text.
   - `browser-addons-amo-cws` shows Chrome Web Store user counts and ratings.
   - `setlist-lastfm` lists each song once.
+  - `discogs` shows the artist, label, catalog number, format, country, year and genres of a release.
+  - `igdb` game pages show release date, developer, publisher, platforms, genres and the long description.
   - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
 
 ## [2.8.54] - 2026-12-12

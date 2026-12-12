@@ -924,7 +924,16 @@ htmlRoutes:
         _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
         _name: { paths: [ 'music[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
         title: { coalesceVars: [ _name, _h1, _ogTitle, _titleTag ] }
-        artist: { paths: [ 'music[0].byArtist' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, limit: 8, join: ", " }
+        # A release names its artists on the album it is a release of.
+        _artist: { paths: [ 'music[0].byArtist' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, limit: 8, join: ", " }
+        _albumArtist: { paths: [ 'music[0].releaseOf.byArtist' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 8, join: ", " }
+        artist: { coalesceVars: [ _artist, _albumArtist ] }
+        label: { paths: [ 'music[0].recordLabel' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        catalogNumber: { paths: [ 'music[0].catalogNumber' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        format: { paths: [ 'music[0].musicReleaseFormat' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        country: { paths: [ 'music[0].releasedEvent.location.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+        released: { paths: [ 'music[0].datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        genres: { paths: [ 'music[0].genre' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 8, join: ", " }
         _content: { coalesceVars: [ artist, _metaDesc ] }
         _card: { coalesceVars: [ _metaDesc ], steps: [ { op: truncate, maxChars: 260 } ] }
       emit:
@@ -933,7 +942,22 @@ htmlRoutes:
         authorVar: artist
         bullets:
           - { label: Artist, template: "{artist}", whenVar: artist }
+          - { label: Label, template: "{label}", whenVar: label }
+          - { label: Catalog Number, template: "{catalogNumber}", whenVar: catalogNumber }
+          - { label: Format, template: "{format}", whenVar: format }
+          - { label: Country, template: "{country}", whenVar: country }
+          - { label: Released, template: "{released}", whenVar: released }
+          - { label: Genres, template: "{genres}", whenVar: genres }
         sections:
           - { textVar: _metaDesc }
         recordFields:
           title: "{title}"
+          artist: "{artist}"
+          recordLabel: "{label}"
+          catalogNumber: "{catalogNumber}"
+          format: "{format}"
+          country: "{country}"
+          released: "{released}"
+          genres: "{genres}"
+        recordTypes:
+          genres: { type: array, sep: "," }

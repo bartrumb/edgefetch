@@ -1041,11 +1041,32 @@ htmlRoutes:
         title: { coalesceVars: [ _name, _h1, _ogTitle, _titleTag ] }
         _entityDesc: { paths: [ 'entity[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
         desc: { coalesceVars: [ _entityDesc, _metaDesc ] }
+        released: { paths: [ 'entity[0].datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 32 } ] }
+        developer: { paths: [ 'entity[0].author' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        publisher: { paths: [ 'entity[0].publisher' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 6, join: ", " }
+        platforms: { paths: [ 'entity[0].gamePlatform' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 16, join: ", " }
+        genres: { paths: [ 'entity[0].genre' ], each: { coalesceVars: [ _text, _object ] }, eachVars: { _text: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }, _object: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 140 } ] } }, dedupe: { ignoreCase: true }, limit: 8, join: ", " }
+        about: { paths: [ 'entity[0].text' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 4000 } ] }
         _card: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
       emit:
         titleTemplate: "{title}"
         descriptionVar: _card
+        bullets:
+          - { label: Release Date, template: "{released}", whenVar: released }
+          - { label: Developer, template: "{developer}", whenVar: developer }
+          - { label: Publisher, template: "{publisher}", whenVar: publisher }
+          - { label: Platforms, template: "{platforms}", whenVar: platforms }
+          - { label: Genres, template: "{genres}", whenVar: genres }
         sections:
           - { textVar: desc }
+          - { heading: About, textVar: about, whenVar: about }
         recordFields:
           title: "{title}"
+          releaseDate: "{released}"
+          developer: "{developer}"
+          publisher: "{publisher}"
+          platforms: "{platforms}"
+          genres: "{genres}"
+        recordTypes:
+          platforms: { type: array, sep: "," }
+          genres: { type: array, sep: "," }

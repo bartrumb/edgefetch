@@ -18,6 +18,8 @@ var legacyDefectFixtures = map[string]bool{
 	"spotify-web-api/track-page-artist-name.json": true, // legacy printed the artist's URL as the artist
 	"tmdb/tv-page-first-air-date.json":            true, // legacy had no date for TV series
 	"discogs/release-page-id-404.json":            true, // legacy refused every ID that starts with 404
+	"discogs/release-page-album-artist.json":      true, // legacy missed the artist, label, format, country and year of a release
+	"igdb/game-page-details.json":                 true, // legacy read only the name and description
 	"bugzilla/bmo-status-and-comments.json":       true, // legacy missed status, product, component and comments on bugzilla.mozilla.org
 	"bugzilla/classic-component-link.json":        true, // legacy printed "(show other bugs)" in the component
 	"vscode-open-vsx/item-page-jicontent.json":    true, // legacy missed item name and version, and printed the page banner

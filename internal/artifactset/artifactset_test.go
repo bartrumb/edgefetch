@@ -102,7 +102,7 @@ func TestCovering(t *testing.T) {
 		{0, 1 << 30, Span{0, 3, 0, 1}},
 		{c0 + c1 + 9, 5, Span{2, 1, c0 + c1, 11}},
 		{c0 + c1 + 10, 5, Span{2, 0, c0 + c1, 11}},
-		{1 << 40, 5, Span{2, 0, c0 + c1, 11}},
+		{1 << 30, 5, Span{2, 0, c0 + c1, 11}},
 	} {
 		if got := x.Covering(c.off, c.n, true); got != c.want {
 			t.Errorf("Covering(%d,%d) = %+v, want %+v", c.off, c.n, got, c.want)

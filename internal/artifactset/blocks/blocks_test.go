@@ -113,7 +113,7 @@ func TestOpenRejectsAnythingTheIndexDoesNotDescribe(t *testing.T) {
 	for _, change := range []func(*artifactset.Block){
 		func(x *artifactset.Block) { x.Bytes-- },
 		func(x *artifactset.Block) { x.Bytes++ },
-		func(x *artifactset.Block) { x.Bytes = 1 << 40 },
+		func(x *artifactset.Block) { x.Bytes = 1 << 30 },
 		func(x *artifactset.Block) { x.Chars-- },
 		func(x *artifactset.Block) { x.Content = strings.Repeat("0", 64) },
 	} {

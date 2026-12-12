@@ -19,7 +19,7 @@ Universal Schema.org extractor for SoftwareApplication, WebApplication, and Mobi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-software-app` | `*` | `legacy/schema_software_app_html` ([wave3SchemaExtractSoftwareApp](../../../wave3_schema.go#L1530-L1654)) | Migrate me: `needs-primitive:hydration-balanced-json` — Verifies JSON-LD url/@id matches canonical URL and gates on <200 main-content words to avoid hijacking general documentation pages. |
+| `html` | `schema-software-app` | `*` | `legacy/schema_software_app_html` ([wave3SchemaExtractSoftwareApp](../../../wave3_schema.go#L1047-L1171)) | Migrate me: `needs-primitive:hydration-balanced-json` — Verifies JSON-LD url/@id matches canonical URL and gates on <200 main-content words to avoid hijacking general documentation pages. |
 
 ## Fixtures & Testing
 

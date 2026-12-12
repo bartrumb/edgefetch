@@ -5,7 +5,7 @@ Universal Schema.org extractor for MedicalCondition, Drug, Physician, MedicalCli
 
 - **ID:** `schema-medical`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `my.clevelandclinic.org`, `www.nhs.uk`
@@ -19,7 +19,7 @@ Universal Schema.org extractor for MedicalCondition, Drug, Physician, MedicalCli
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-medical` | `*` | `legacy/schema_medical_html` ([wave3SchemaExtractMedical](../../../wave3_schema.go#L1666-L1795)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: universal Schema.org MedicalWebPage/MedicalCondition/Drug engine across clinical portals. |
+| `html` | `schema-medical` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

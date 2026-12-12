@@ -103,7 +103,7 @@ htmlRoutes:
                     attr: href
             anchors:
               css: a[href]
-              maxItems: 120
+              maxItems: 500
               fields:
                 aTxt:
                   cssText:

@@ -271,7 +271,7 @@ routes:
               selectAll:
                 anchors:
                   css: a[href]
-                  maxItems: 90
+                  maxItems: 500
                   fields:
                     href:
                       cssAttr:
@@ -358,7 +358,7 @@ htmlRoutes:
             selectAll:
               anchors:
                 css: a[href]
-                maxItems: 105
+                maxItems: 500
                 fields:
                   href:
                     cssAttr:

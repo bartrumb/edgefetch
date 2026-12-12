@@ -12,9 +12,9 @@ func TestKeepLinkColumn(t *testing.T) {
 		return strings.TrimSuffix(strings.TrimPrefix(md, "| H |\n| --- |\n| "), " |")
 	}
 	for in, whole := range map[string]bool{
-		"[Label](" + long + ")":                                                        true,
-		"[" + strings.Repeat("b", 181) + "](" + long + ")":                             false,
-		"[L](" + long + ") and more":                                                   false,
+		"[Label](" + long + ")":                            true,
+		"[" + strings.Repeat("b", 181) + "](" + long + ")": false,
+		"[L](" + long + ") and more":                       false,
 		"[L](https://example.com/" + strings.Repeat("a", maxLinkCellTargetBytes) + ")": false,
 		"[L](javascript:" + strings.Repeat("a", 300) + ")":                             false,
 	} {

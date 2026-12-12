@@ -26,6 +26,17 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
+- **Twelve more site extractors are pure-data specs (DSL batch 47).** TMDB, Discogs, Podcast Index, IGDB, Spotify,
+  setlist.fm and Last.fm, Threads, Farcaster, Product Hunt, Bugzilla, the VS Code Marketplace and the Chrome Web Store
+  no longer need Go code. 1,014 of 1,124 routes (90.2%) are pure data. The output changes where the old one was wrong:
+  - `spotify-web-api` shows the artist's name instead of the artist's URL.
+  - `tmdb` shows the first air date of TV series.
+  - `bugzilla` reads status, product, component and comments on bugzilla.mozilla.org, and no longer prints
+    "(show other bugs)" in the component.
+  - `vscode-open-vsx` shows item name, version, installs, rating and price, without the page banner in the text.
+  - `browser-addons-amo-cws` shows Chrome Web Store user counts and ratings.
+  - `setlist-lastfm` lists each song once.
+  - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
 
 ## [2.8.54] - 2026-12-12
 

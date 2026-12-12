@@ -1756,7 +1756,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   lineBlock: new Set(['start', 'end']),
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectShellProbe', 'rejectSmallPage', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectShellProbe', 'rejectSmallPage', 'rejectWafProbe', 'gateChallengePlatform', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions', 'allowMountShell',
     'rejectJsonError', 'rejectStrictJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
@@ -2075,6 +2075,8 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
     }
     const smallPageErr = rejectSmallPageReason(spec.guard.rejectSmallPage);
     if (smallPageErr) throw new Error(`${ctxPath}.${smallPageErr}`);
+    const mountShellErr = allowMountShellReason({ ...(spec.defaults?.guard ?? {}), ...spec.guard });
+    if (mountShellErr) throw new Error(`${ctxPath}.${mountShellErr}`);
     validateNeverGuardV2(spec, ctxPath);
     if (spec.guard.fallbackUnlessVars !== undefined) {
       if (!Array.isArray(spec.guard.fallbackUnlessVars)) throw new Error(`${ctxPath}.guard.fallbackUnlessVars: must be an array of var names`);
@@ -2236,6 +2238,9 @@ function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   }
   if (guard.gateChallengePlatform !== undefined && typeof guard.gateChallengePlatform !== 'boolean') {
     throw new Error(`${ctxPath}.gateChallengePlatform: must be a boolean`);
+  }
+  if (guard.allowMountShell !== undefined && typeof guard.allowMountShell !== 'boolean') {
+    throw new Error(`${ctxPath}.allowMountShell: must be a boolean`);
   }
   if (guard.requireFieldEquals !== undefined) {
     assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
@@ -3435,6 +3440,14 @@ const isIntIn = (n, lo, hi) => n === undefined || (Number.isInteger(n) && n >= l
 
 // `guard.rejectSmallPage` caps; equal to the constants in internal/extract/dsl/small_page_guard.go.
 export const DSL_V2_SMALL_PAGE_LIMITS = Object.freeze({ rules: 4, needles: 16, needleChars: 128, bytes: 65536 });
+
+// Mirrors dsl.ValidateAllowMountShell (`guard.allowMountShell`): returns a reason string, or ''.
+export function allowMountShellReason(guard) {
+  if (guard.allowMountShell === true && (guard.rejectNegativeShell !== true || !guard.requireVars?.length)) {
+    return 'guard.allowMountShell needs rejectNegativeShell and requireVars';
+  }
+  return '';
+}
 
 // Mirrors dsl.ValidateRejectSmallPage (`guard.rejectSmallPage`): returns a reason string, or ''.
 export function rejectSmallPageReason(rules) {
@@ -5245,6 +5258,7 @@ export function generateAdapterSchemaObject({
               rejectWafProbe: { type: 'boolean' },
               gateChallengePlatform: { type: 'boolean' },
               rejectNegativeShell: { type: 'boolean' },
+              allowMountShell: { type: 'boolean' },
               rejectWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
               requireWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
             }),

@@ -1,0 +1,22 @@
+{
+  "adapterId": "threads-api",
+  "mode": "html",
+  "inputUrl": "https://www.threads.com/@builder/post/C8abc",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Builder (@builder) on Threads</title><meta property=\"og:title\" content=\"Builder (@builder) on Threads\"><meta property=\"og:description\" content=\"Shipping the new parser today.\"><meta property=\"og:url\" content=\"https://www.threads.com/@builder/post/C8abc\"><script type=\"application/ld+json\">{\"@type\": \"SocialMediaPosting\", \"articleBody\": \"Shipping the new parser today. It handles every page we tried.\", \"datePublished\": \"2026-05-01T12:00:00Z\", \"author\": {\"@type\": \"Person\", \"name\": \"Builder\", \"alternateName\": \"@builder\"}}</script></head><body></body></html>",
+  "expectTitleIncludes": "Builder (@builder) on Threads",
+  "expectMarkdownIncludes": [
+    "- **Author**: Builder\n- **Published**: 2026-05-01T12:00:00Z\n\nShipping the new parser today. It handles every page we tried."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

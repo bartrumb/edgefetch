@@ -121,6 +121,10 @@ var (
 // shell markers, adapter-scoped `genericTitles`, and empty CSR mount shells (`<div id="root"></div>`) in O(n)
 // bounded time with zero regular expressions.
 func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound, pathExemptions []string) bool {
+	return checkNegativeHTMLShell(rawHTML, rawURL, genericTitles, extraNotFound, pathExemptions, false)
+}
+
+func checkNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound, pathExemptions []string, allowMountShell bool) bool {
 	trimmed := strings.TrimSpace(rawHTML)
 	if trimmed == "" {
 		return true
@@ -160,13 +164,22 @@ func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound
 	}
 
 	// Check unhydrated empty CSR mount shell (`<div id="root"></div>` / `<div id="app"></div>` with no body text or hydration JSON).
-	if len(trimmed) < 16384 && indexFoldASCII(head, "__next_data__") < 0 && indexFoldASCII(head, "application/ld+json") < 0 {
+	if !allowMountShell && len(trimmed) < 16384 && indexFoldASCII(head, "__next_data__") < 0 && indexFoldASCII(head, "application/ld+json") < 0 {
 		if hasEmptyCSRMountShell(head) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// ValidateAllowMountShell holds the compile-time rule of `guard.allowMountShell` (mirrored by allowMountShellReason in
+// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the guard is valid.
+func ValidateAllowMountShell(g *GuardSpec) string {
+	if g != nil && g.AllowMountShell && (!g.RejectNegativeShell || len(g.RequireVars) == 0) {
+		return "guard.allowMountShell needs rejectNegativeShell and requireVars"
+	}
+	return ""
 }
 
 func isNegativeSoftErrorURL(rawURL string, exemptions []string) bool {
@@ -437,7 +450,7 @@ func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string, vc *variant
 		}
 	}
 	if g.RejectNegativeShell && (sourceKind == "html" || sourceKind == "hydration" || isLikelyHTMLSoft404(input.Body)) {
-		if CheckNegativeHTMLShell(input.Body, input.URL, g.GenericTitles, g.ExtraNotFoundSubstrings, g.PathExemptions) {
+		if checkNegativeHTMLShell(input.Body, input.URL, g.GenericTitles, g.ExtraNotFoundSubstrings, g.PathExemptions, g.AllowMountShell) {
 			return false
 		}
 	}

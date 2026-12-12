@@ -459,6 +459,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/schema-vehicle",
 	"research-health/schema-dataset",
 	"research-health/schema-medical",
+	// DSL v2 batch 47: bug tracker and browser/editor extension pages. The media and social adapters of the batch are listed above.
+	"developer/bugzilla",
+	"developer/vscode-open-vsx",
+	"developer/browser-addons-amo-cws",
 }
 
 type dslV2MigrationGoldenCase struct {

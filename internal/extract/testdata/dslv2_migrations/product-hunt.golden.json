@@ -113,6 +113,37 @@
     }
   },
   {
+    "fixture": "product-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Claude",
+      "description": "Next generation AI assistant for work of any scale.",
+      "author": "Ada Maker",
+      "publishedTime": "2023-03-14",
+      "markdown": "# Claude\n\n- **Maker**: Ada Maker\n- **Votes**: 612\n- **Published**: 2023-03-14\n\nNext generation AI assistant for work of any scale.",
+      "records": [
+        {
+          "description": "Next generation AI assistant for work of any scale.",
+          "maker": "Ada Maker",
+          "name": "Claude",
+          "publishedTime": "2023-03-14",
+          "votesCount": "612"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "product-page.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
     "fixture": "single-post-direct.json",
     "case": "positive",
     "ok": true,

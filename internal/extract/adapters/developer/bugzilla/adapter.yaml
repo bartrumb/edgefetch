@@ -121,5 +121,64 @@ htmlRoutes:
             - name: id
               param: bugId
               charset: pkg
-    uses: legacy/bugzilla_html
-    justification: "Renders 0-indexed ### Comment N prose subsections across Bugzilla comment threads."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - error from cloudfront
+              - the request could not be satisfied
+              - the requested url was rejected
+              - captcha-delivery.com
+              - vercel security checkpoint
+              - your support id is
+              - failed to verify your browser
+              - down for maintenance
+              - site maintenance
+              - you are not authorized to access bug
+              - invalid bug id
+        requireVars: [ title, _content ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            # Classic Bugzilla and bugzilla.mozilla.org name the comment body differently.
+            comments: { css: '.bz_comment_text, .comment-text', maxItems: 8, keepEmpty: true, fields: { text: { cssText: [ "" ] } } }
+      vars:
+        _generic: { literal: "search\nbitbucket\nartifact hub\nchrome web store\nvisual studio marketplace\nwordpress plugins\npuppet forge" }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        # bugzilla.mozilla.org puts a "Bugzilla" banner h1 first and repeats the summary as an h1 split by <wbr>.
+        _summary1: { cssText: [ '#short_desc_nonedit_display, #summary-val' ], steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i)^bugzilla$', to: "" } ] }
+        _summary2: { cssText: [ 'span#field-value-short_desc' ], steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i)^bugzilla$', to: "" } ] }
+        _summary3: { cssText: [ '#field-value-short_desc' ], steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i)^bugzilla$', to: "" } ] }
+        _summary4: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i)^bugzilla$', to: "" } ] }
+        title: { coalesceVars: [ _summary1, _summary2, _summary3, _summary4, _ogTitle, _titleTag ] }
+        _metaStatus: { metaKeys: [ 'twitter:data1' ], steps: [ { op: plainField, maxChars: 80 } ] }
+        _pageStatus: { cssText: [ '#static_bug_status', '#field-value-status-view' ], steps: [ { op: plainField, maxChars: 80 } ] }
+        status: { coalesceVars: [ _pageStatus, _metaStatus ] }
+        # The cells end in a "(show other bugs)" link or a menu arrow.
+        product: { cssText: [ '#field_container_product', '#product-name' ], steps: [ { op: plainField, maxChars: 160 }, { op: regex, mode: replace, pattern: '(?i)\s*(?:\x{25BE}|\(show other bugs\))\s*$', to: "" } ] }
+        component: { cssText: [ '#field_container_component', '#component-name' ], steps: [ { op: plainField, maxChars: 160 }, { op: regex, mode: replace, pattern: '(?i)\s*(?:\x{25BE}|\(show other bugs\))\s*$', to: "" } ] }
+        _comments: { paths: [ comments ], each: { paths: [ text ], steps: [ { op: plainField, maxChars: 40 } ] }, limit: 1 }
+        _content: { coalesceVars: [ status, product, component, _comments, _metaDesc ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _metaDesc
+        bullets:
+          - { label: Status, template: "{status}", whenVar: status }
+          - { label: Product, template: "{product}", whenVar: product }
+          - { label: Component, template: "{component}", whenVar: component }
+        sections:
+          - { heading: Summary, textVar: _metaDesc, whenVar: _metaDesc }
+          - arrayPath: comments
+            requireItemVar: text
+            itemVars:
+              number: { template: "{index1}", steps: [ { op: math, fn: sub, args: [ ".", "1" ] } ] }
+              text: { paths: [ text ], steps: [ { op: plainField, maxChars: 4000 } ] }
+            itemBlockTemplate: "### Comment {number}\n\n{text}"

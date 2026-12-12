@@ -108,5 +108,78 @@ htmlRoutes:
         - name: itemName
           param: itemName
           charset: pkg
-    uses: legacy/vscode_marketplace_html
-    justification: "Extracts Visual Studio Marketplace <script class=\"vss-extension\"> JSON payload with DOM fallback."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - your support id is
+          - failed to verify your browser
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - item not available
+              - this item is no longer available
+              - the extension could not be found
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ extension not found, item not available ]
+        requireVars: [ title, _content ]
+      source:
+        kind: html
+        html:
+          jsObjects:
+            ext: { locate: [ { anchor: vss-extension, maxBytes: 524288, maxOccurrences: 4 } ], maxDepth: 64 }
+            info: { locate: [ { anchor: 'class="jiContent"', maxBytes: 524288 } ], maxDepth: 64 }
+      vars:
+        _generic: { literal: "search\nbitbucket\nartifact hub\nchrome web store\nvisual studio marketplace\nwordpress plugins\npuppet forge" }
+        _h1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _displayName: { paths: [ 'ext.displayName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 180 } ] }
+        title: { coalesceVars: [ _displayName, _h1, _ogTitle, _titleTag ] }
+        _pub: { paths: [ 'ext.publisherName', 'ext.publisher.publisherName', 'info.Resources.PublisherName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        _ext: { paths: [ 'ext.extensionName', 'info.Resources.ExtensionName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        item: { whenVars: [ _pub, _ext ], template: "{_pub}.{_ext}" }
+        _pubDisplay: { paths: [ 'ext.publisher.displayName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        _pubText: { cssText: [ '.ux-item-publisher, .publisher-name' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        publisher: { coalesceVars: [ _pubDisplay, _pubText, _pub ] }
+        version: { paths: [ 'ext.versions[0].version', info.Resources.Version ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        installs: { cssText: [ .installs-text ], steps: [ { op: plainField, maxChars: 40 }, { op: regex, mode: capture, pattern: '^([0-9][0-9.,]*[KMB]?)\s+installs?$', group: 1 } ] }
+        _stars: { cssAttr: { selector: .ux-item-review-rating, attr: title }, steps: [ { op: regex, mode: capture, pattern: '([0-9](?:\.[0-9]+)? out of 5)', group: 1 } ] }
+        _votes: { cssText: [ .ux-item-rating-count ], steps: [ { op: plainField, maxChars: 24 }, { op: regex, mode: capture, pattern: '([0-9][0-9.,]*[KMB]?)', group: 1 } ] }
+        rating: { whenVars: [ _stars ], template: "{_stars}", steps: [ { op: joinNonEmpty, values: [ "{_stars}", "{_votes}" ], sep: ", ratings: " } ] }
+        _price: { cssText: [ .item-price-category ], steps: [ { op: plainField, maxChars: 40 } ] }
+        _shortDesc: { paths: [ 'ext.shortDescription' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 800 } ] }
+        desc: { coalesceVars: [ _shortDesc, _metaDesc ] }
+        # .ux-item-details also holds the banner: the title again, the install box and menus.
+        body: { cssHtmlToMdNoImages: true, cssHtmlToMd: [ '.itemDetails .markdown', '#overview', .ux-item-details ] }
+        _content: { coalesceVars: [ desc, body, item ] }
+        _card: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        authorVar: publisher
+        bullets:
+          - { label: Item Name, template: "`{item}`", whenVar: item }
+          - { label: Publisher, template: "{publisher}", whenVar: publisher }
+          - { label: Version, template: "`{version}`", whenVar: version }
+          - { label: Installs, template: "{installs}", whenVar: installs }
+          - { label: Rating, template: "{rating}", whenVar: rating }
+          - { label: Price, template: "{_price}", whenVar: _price }
+        sections:
+          - { textVar: desc }
+          - { textVar: body }
+        recordFields:
+          title: "{title}"
+          itemName: "{item}"
+          version: "{version}"

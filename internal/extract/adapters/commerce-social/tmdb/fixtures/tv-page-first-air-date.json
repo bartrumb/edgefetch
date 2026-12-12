@@ -1,0 +1,23 @@
+{
+  "adapterId": "tmdb",
+  "mode": "html",
+  "inputUrl": "https://www.themoviedb.org/tv/1396-breaking-bad",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Breaking Bad (TV Series 2008-2013) — The Movie Database (TMDB)</title><meta property=\"og:title\" content=\"Breaking Bad\"><meta property=\"og:description\" content=\"Walter White, a New Mexico chemistry teacher, is diagnosed with cancer.\"><script type=\"application/ld+json\">{\"@type\": \"TVSeries\", \"name\": \"Breaking Bad\", \"startDate\": \"2008-01-20T00:00:00Z\", \"genre\": [\"Drama\", \"Crime\"], \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": 9}}</script></head><body><section class=\"header\"><div class=\"title\"><h2>Breaking Bad <span>(2008)</span></h2></div><div class=\"overview\"><p>Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer.</p></div></section></body></html>",
+  "expectTitleIncludes": "Breaking Bad",
+  "expectMarkdownIncludes": [
+    "- **Release Date**: 2008-01-20\n- **Genres**: Drama, Crime\n- **Rating**: 9",
+    "## Overview\n\nWalter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

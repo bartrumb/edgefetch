@@ -266,6 +266,32 @@
     "ok": false
   },
   {
+    "fixture": "release-page-id-404.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Never Gonna Give You Up",
+      "description": "View credits, reviews and tracks for the 1987 Vinyl release.",
+      "author": "Rick Astley",
+      "markdown": "# Never Gonna Give You Up\n\n- **Artist**: Rick Astley\n\nView credits, reviews and tracks for the 1987 Vinyl release.",
+      "records": [
+        {
+          "title": "Never Gonna Give You Up"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "release-page-id-404.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "release-page-id-404.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
     "fixture": "www-artist.json",
     "case": "positive",
     "ok": true,

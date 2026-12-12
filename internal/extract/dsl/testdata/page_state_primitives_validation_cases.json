@@ -595,5 +595,28 @@
     "name": "table column keepLink",
     "valid": true,
     "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Event"], "exactTypes": true}}}}, "emit": {"titleTemplate": "T", "sections": [{"arrayPath": "p", "columns": [{"header": "Event", "template": "{name}", "keepLink": true}]}]}}
+  },
+  {
+    "name": "guard allowMountShell",
+    "valid": true,
+    "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": true, "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "guard allowMountShell without requireVars",
+    "valid": false,
+    "error": "needs rejectNegativeShell and requireVars",
+    "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": true}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "guard allowMountShell without rejectNegativeShell",
+    "valid": false,
+    "error": "needs rejectNegativeShell and requireVars",
+    "spec": {"guard": {"allowMountShell": true, "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "guard allowMountShell not a boolean",
+    "valid": false,
+    "error": "allowMountShell",
+    "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": "yes", "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
   }
 ]

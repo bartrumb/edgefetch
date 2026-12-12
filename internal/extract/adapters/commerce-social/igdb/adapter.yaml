@@ -993,5 +993,59 @@ htmlRoutes:
         - www.igdb.com
         - igdb.com
       exactSegments: false
-    uses: legacy/igdb_html
-    justification: Key-gated IGDB adapter lacking a recorded HTML fixture for standalone HTML migration.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - cf-mitigated
+          - checking your browser
+          - verifying your browser
+          - '/__meb_verify'
+          - '/_fs-ch-'
+          - fastly client challenge
+          - whitelabel error page
+          - '<error><code'
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'oops! we can''t find the page'
+              - 'we couldn''t find that'
+              - 'sorry, that something isn''t here'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable ]
+        # Item IDs and names such as 404 or "Error" are not error pages here.
+        pathExemptions: [ /games/ ]
+        requireVars: [ title, desc ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            entity: { types: [ VideoGame ], exactTypes: true, maxNodes: 12 }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nwelcome to steam\nsearch\nlogin\nlog in\nsignin\nsign in\nthe movie database (tmdb)\nimdb datasets\ntvmaze\nmusicbrainz\ndiscogs\npodcast index\nspotify\nsetlist.fm\nlast.fm\nigdb\nbandcamp\ngenius\nazlyrics\nmusixmatch\nsongmeanings" }
+        _h1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _name: { paths: [ 'entity[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ _name, _h1, _ogTitle, _titleTag ] }
+        _entityDesc: { paths: [ 'entity[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        desc: { coalesceVars: [ _entityDesc, _metaDesc ] }
+        _card: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        sections:
+          - { textVar: desc }
+        recordFields:
+          title: "{title}"

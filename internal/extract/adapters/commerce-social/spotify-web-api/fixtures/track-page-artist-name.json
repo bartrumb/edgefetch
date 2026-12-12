@@ -1,0 +1,22 @@
+{
+  "adapterId": "spotify-web-api",
+  "mode": "html",
+  "inputUrl": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Never Gonna Give You Up - song and lyrics by Rick Astley | Spotify</title><meta property=\"og:title\" content=\"Never Gonna Give You Up\"><meta property=\"og:type\" content=\"music.song\"><meta property=\"og:description\" content=\"Rick Astley · Song · 1987\"><meta name=\"music:musician\" content=\"https://open.spotify.com/artist/0gxyHStUsqpMadRV0Di1Qt\"><meta name=\"music:musician_description\" content=\"Rick Astley\"><meta name=\"music:release_date\" content=\"1987-11-12\"><meta name=\"music:duration\" content=\"214\"><script type=\"application/ld+json\">{\"@type\": [\"CreativeWork\", \"MusicRecording\"], \"name\": \"Never Gonna Give You Up\", \"description\": \"Listen to Never Gonna Give You Up on Spotify.\", \"datePublished\": \"1987-11-12\"}</script></head><body></body></html>",
+  "expectTitleIncludes": "Never Gonna Give You Up",
+  "expectMarkdownIncludes": [
+    "- **Type**: music.song\n- **Artist / Creator**: Rick Astley\n- **Release Date**: 1987-11-12\n- **Duration (s)**: 214"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

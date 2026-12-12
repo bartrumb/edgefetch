@@ -94,5 +94,34 @@
       "returned": 2,
       "nextCursor": "eyJcursorIjoiMiJ9"
     }
+  },
+  {
+    "fixture": "profile-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dan Romero (@dwr) on Farcaster",
+      "description": "Interested in technology and other stuff.",
+      "markdown": "# Dan Romero (@dwr) on Farcaster\n\nInterested in technology and other stuff.",
+      "links": [
+        "https://farcaster.xyz/dwr"
+      ],
+      "records": [
+        {
+          "content": "Interested in technology and other stuff.",
+          "title": "Dan Romero (@dwr) on Farcaster"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "profile-page.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "profile-page.json",
+    "case": "negative:challenge",
+    "ok": false
   }
 ]

@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const (
@@ -19,7 +18,6 @@ const (
 )
 
 var (
-	wave3SocialRxPHSuffix      = newLazyRegexp(`(?i)\s*[-|]\s*Product Hunt\s*$`)
 	wave3SocialRxPatreonSuffix = newLazyRegexp(`(?i)\s*\|\s*Patreon\s*$`)
 	wave3SocialRxJSLink        = newLazyRegexp(`(?i)(?:javascript|vbscript|data|file|blob):`)
 )
@@ -233,6 +231,14 @@ func wave3SocialDefaultExtractorID(mode string) string {
 
 // Wave3SocialCreatorRunHTML executes a Category T HTML extractor and returns DeclarativePostFetchResult.
 func Wave3SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	switch mode {
+	case "threads_html", "farcaster_html", "product_hunt_html":
+		// Migrated to the adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 47); the mode name stays as a dispatcher.
+		if extractorID == "" {
+			extractorID = wave3SocialDefaultExtractorID(mode)
+		}
+		return dispatchLegacyHTMLModeToDSLV2(wave3SocialDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
+	}
 	if !IsWave3SocialCreatorHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -266,12 +272,6 @@ func Wave3SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *Decl
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "threads_html":
-		res = wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID)
-	case "farcaster_html":
-		res = wave3SocialExtractFarcasterHTML(rawHTML, baseURL, extractorID)
-	case "product_hunt_html":
-		res = wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID)
 	case "patreon_public_html":
 		res = wave3SocialExtractPatreonHTML(rawHTML, baseURL, extractorID)
 	}
@@ -346,21 +346,6 @@ func FormatWave3SocialCreatorJSONMode(mode string, raw []byte, params map[string
 
 func wave3SocialMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	switch mode {
-	case "threads_html":
-		return strings.Contains(urlLower, "threads.net") ||
-			strings.Contains(urlLower, "threads.com") ||
-			strings.Contains(probeLower, "threads") ||
-			strings.Contains(probeLower, "og:title")
-	case "farcaster_html":
-		return strings.Contains(urlLower, "farcaster.xyz") ||
-			strings.Contains(probeLower, "farcaster") ||
-			strings.Contains(probeLower, "og:title")
-	case "product_hunt_html":
-		return strings.Contains(urlLower, "producthunt.com") ||
-			strings.Contains(probeLower, "producthunt") ||
-			strings.Contains(probeLower, "product hunt") ||
-			strings.Contains(probeLower, "__next_data__") ||
-			strings.Contains(probeLower, "application/ld+json")
 	case "patreon_public_html":
 		return strings.Contains(urlLower, "patreon.com") ||
 			strings.Contains(probeLower, "structured-data") ||
@@ -439,13 +424,6 @@ func wave3SocialToInt(v any) (int64, bool) {
 		}
 	}
 	return 0, false
-}
-
-func wave3SocialFormatEpochUTC(sec int64) string {
-	if sec <= 0 || sec > 4102444800 {
-		return ""
-	}
-	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
 }
 
 func wave3SocialAddLink(links *[]string, seen map[string]bool, raw, baseURL string) {
@@ -528,122 +506,6 @@ func wave3SocialExtractBalancedJSON(src string, startIdx int) (string, int, bool
 		}
 	}
 	return "", -1, false
-}
-
-// ── #394 Threads HTML (`threads_html`; `threads_api_json` migrated to pure-data dslV2 in batch 35) ──
-
-func wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
-	metaDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "description"), 1000)
-	titleTag := waveCommonExtractTitleBounded(rawHTML)
-
-	title := wave3SocialFirstNonEmpty(ogTitle, titleTag)
-	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
-		title = ""
-	}
-
-	var ldAuthor, ldBody, ldDate string
-	for _, ld := range ldObjs {
-		if tp := wave3SocialPlain(ld["@type"], 40); tp == "SocialMediaPosting" || tp == "DiscussionForumPosting" || tp == "ProfilePage" || tp == "Person" {
-			ldBody = wave3SocialFirstNonEmpty(ldBody, wave3SocialPlain(ld["articleBody"], 2000), wave3SocialPlain(ld["text"], 2000), wave3SocialPlain(ld["description"], 1600))
-			ldDate = wave3SocialFirstNonEmpty(ldDate, wave3SocialPlain(ld["datePublished"], 48))
-			if aMap, ok := ld["author"].(map[string]any); ok {
-				ldAuthor = wave3SocialFirstNonEmpty(ldAuthor, wave3SocialPlain(aMap["name"], 120), wave3SocialPlain(aMap["alternateName"], 80))
-			}
-			if me, ok := ld["mainEntity"].(map[string]any); ok {
-				ldAuthor = wave3SocialFirstNonEmpty(ldAuthor, wave3SocialPlain(me["name"], 120), wave3SocialPlain(me["alternateName"], 80))
-				ldBody = wave3SocialFirstNonEmpty(ldBody, wave3SocialPlain(me["description"], 1600))
-			}
-			if title == "" {
-				title = wave3SocialPlain(ld["headline"], 240)
-			}
-		}
-	}
-
-	body := wave3SocialFirstNonEmpty(ldBody, ogDesc, metaDesc)
-	if title == "" || body == "" {
-		return nil
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
-		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
-	}
-
-	rec := map[string]any{"title": title, "content": body}
-	if ldAuthor != "" {
-		rec["author"] = ldAuthor
-	}
-	if ldDate != "" {
-		rec["publishedTime"] = ldDate
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if ldAuthor != "" || ldDate != "" {
-		var bullets []string
-		if ldAuthor != "" {
-			bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(ldAuthor))
-		}
-		if ldDate != "" {
-			bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(ldDate))
-		}
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(body))
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   sliceRunesMax(body, 260),
-		Author:        ldAuthor,
-		PublishedTime: ldDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}
-}
-
-// ── #396 Farcaster Hub & HTML (`farcaster_hub_json` / `farcaster_html`) ──────────────────────────
-
-func wave3SocialExtractFarcasterHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
-	twTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "twitter:title"), 240)
-	twDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "twitter:description"), 1600)
-	titleTag := waveCommonExtractTitleBounded(rawHTML)
-
-	title := wave3SocialFirstNonEmpty(ogTitle, twTitle, titleTag)
-	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
-		title = ""
-	}
-	body := wave3SocialFirstNonEmpty(ogDesc, twDesc)
-	if body == "" {
-		doc := ParseHTMLDoc(rawHTML, wave3SocialStdHTMLMaxBytes)
-		if doc != nil {
-			body = SanitizeSchemaPlainField(waveCommonCleanText(stripInvisibleAndNUL(doc.Text("main, article"))), 1200)
-		}
-	}
-	if title == "" || body == "" {
-		return nil
-	}
-	var links []string
-	seenLinks := make(map[string]bool)
-	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
-		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
-	}
-	rec := map[string]any{"title": title, "content": body}
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + escapeDeclPlainTextPreservingNewlines(body)
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(body, 260),
-		Markdown:    md,
-		Links:       links,
-		Records:     []map[string]any{rec},
-	}
 }
 
 // ── #397 Nostr Relays (NIP-11 + NIP-01 Envelope) & njump.me (`nostr_relay_json` / `nostr_njump_html`) ──
@@ -857,88 +719,6 @@ func FormatNostrNIP01Frames(origURL, relayURL, subID, nip11Raw string, frames []
 		return nil, false
 	}
 	return formatAdapterDSLV2CompanionJSON("nostr-relays", envBytes, origURL)
-}
-
-// ── #398 Product Hunt GraphQL & HTML (`product_hunt_json` / `product_hunt_html`) ─────────────────
-
-func wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	ogTitle := wave3SocialRxPHSuffix.ReplaceAllString(SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240), "")
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := wave3SocialRxPHSuffix.ReplaceAllString(waveCommonExtractTitleBounded(rawHTML), "")
-
-	var name, desc, maker, datePub, votes string
-	for _, ld := range ldObjs {
-		tp := wave3SocialPlain(ld["@type"], 48)
-		if tp == "SoftwareApplication" || tp == "Product" || tp == "WebApplication" || tp == "MobileApplication" {
-			name = wave3SocialFirstNonEmpty(name, wave3SocialPlain(ld["name"], 200))
-			desc = wave3SocialFirstNonEmpty(desc, wave3SocialPlain(ld["description"], 1600))
-			datePub = wave3SocialFirstNonEmpty(datePub, wave3SocialPlain(ld["datePublished"], 48))
-			if aMap, ok := ld["author"].(map[string]any); ok {
-				maker = wave3SocialFirstNonEmpty(maker, wave3SocialPlain(aMap["name"], 120))
-			}
-			if ar, ok := ld["aggregateRating"].(map[string]any); ok {
-				votes = wave3SocialFirstNonEmpty(votes, wave3SocialPlain(ar["ratingCount"], 24), wave3SocialPlain(ar["reviewCount"], 24))
-			}
-		}
-	}
-
-	if name == "" || desc == "" {
-		if root := waveCommonExtractNextDataObj(rawHTML); root != nil {
-			{
-				{
-					if props, ok := root["props"].(map[string]any); ok {
-						if pp, ok := props["pageProps"].(map[string]any); ok {
-							if post, ok := pp["post"].(map[string]any); ok {
-								name = wave3SocialFirstNonEmpty(name, wave3SocialPlain(post["name"], 200))
-								desc = wave3SocialFirstNonEmpty(desc, wave3SocialPlain(post["tagline"], 280), wave3SocialPlain(post["description"], 1600))
-								votes = wave3SocialFirstNonEmpty(votes, wave3SocialPlain(post["votesCount"], 24))
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	title := wave3SocialFirstNonEmpty(name, ogTitle, titleTag)
-	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
-		title = ""
-	}
-	desc = wave3SocialFirstNonEmpty(desc, ogDesc)
-	if title == "" || desc == "" {
-		return nil
-	}
-
-	rec := map[string]any{"name": title, "description": desc}
-	var bullets []string
-	if maker != "" {
-		bullets = append(bullets, "- **Maker**: "+escapeDeclMarkdownBrackets(maker))
-		rec["maker"] = maker
-	}
-	if votes != "" {
-		bullets = append(bullets, "- **Votes**: "+escapeDeclMarkdownBrackets(votes))
-		rec["votesCount"] = votes
-	}
-	if datePub != "" {
-		bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(datePub))
-		rec["publishedTime"] = datePub
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(desc))
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        maker,
-		PublishedTime: datePub,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       []map[string]any{rec},
-	}
 }
 
 // ── #400 Patreon Public Creator & Post Pages (`patreon_public_html`) ─────────────────────────────

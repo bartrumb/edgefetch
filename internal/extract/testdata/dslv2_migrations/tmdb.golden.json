@@ -101,5 +101,68 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "movie-page-id-500.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Reservoir Dogs",
+      "description": "A botched robbery indicates a police informant.",
+      "publishedTime": "10/09/1992 (US)",
+      "markdown": "# Reservoir Dogs\n\n- **Runtime**: 1h 39m\n- **Release Date**: 10/09/1992 (US)\n- **Genres**: Crime, Thriller\n\n## Overview\n\nA botched robbery indicates a police informant.",
+      "records": [
+        {
+          "genres": [
+            "Crime",
+            "Thriller"
+          ],
+          "releaseDate": "10/09/1992 (US)",
+          "title": "Reservoir Dogs"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "movie-page-id-500.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "movie-page-id-500.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
+    "fixture": "tv-page-first-air-date.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Breaking Bad",
+      "description": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer.",
+      "publishedTime": "2008-01-20",
+      "markdown": "# Breaking Bad\n\n- **Release Date**: 2008-01-20\n- **Genres**: Drama, Crime\n- **Rating**: 9\n\n## Overview\n\nWalter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer.",
+      "records": [
+        {
+          "genres": [
+            "Drama",
+            "Crime"
+          ],
+          "rating": "9",
+          "releaseDate": "2008-01-20",
+          "title": "Breaking Bad"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "tv-page-first-air-date.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "tv-page-first-air-date.json",
+    "case": "negative:challenge",
+    "ok": false
   }
 ]

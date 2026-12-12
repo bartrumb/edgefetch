@@ -59,24 +59,15 @@ var (
 			"item not available", "plugin not found", "module not found",
 		},
 		CustomCheck: func(mode, rawHTML, probeLower, _ string, title string, _ bool) bool {
-			if mode == "chrome_web_store_html" && len(rawHTML) > 65536 {
-				tail := rawHTML[65536:]
-				if indexFoldASCIIExtract(tail, "this item is no longer available") >= 0 ||
-					indexFoldASCIIExtract(tail, "item not available") >= 0 ||
-					indexFoldASCIIExtract(tail, "the extension could not be found") >= 0 {
-					return true
-				}
-			}
 			rawLower := probeLower
-			if mode != "chrome_web_store_html" && len(rawHTML) > len(probeLower) {
+			if len(rawHTML) > len(probeLower) {
 				rawLower = asciiLowerExtractString(rawHTML)
 			}
 			hasRealBodyMarkers := hasJSONLDScriptToken(rawLower) ||
 				strings.Contains(rawLower, "<h1") ||
 				strings.Contains(rawLower, "<article") ||
 				strings.Contains(rawLower, "<table") ||
-				strings.Contains(rawLower, "__next_data__") ||
-				(mode == "chrome_web_store_html" && len(rawHTML) > 65536 && indexFoldASCIIExtract(rawHTML[65536:], "<h1") >= 0)
+				strings.Contains(rawLower, "__next_data__")
 			if mode != "artifact_hub_html" {
 				if (strings.Contains(rawLower, "<app-root></app-root>") || strings.Contains(rawLower, "<gr-app")) && !hasRealBodyMarkers {
 					return true
@@ -104,10 +95,7 @@ var (
 			return false
 		},
 	}
-	wave3DevFinalizeOpts   = waveFinalizeOpts{MaxRecords: wave3DevMaxRecords}
-	wave3DevRxVSSExtScript = newLazyRegexp(`(?is)<script\b[^>]*\bclass\s*=\s*["'][^"']*vss-extension[^"']*["'][^>]*>(.*?)</script>`)
-	wave3DevRxCWSUsers     = newLazyRegexp(`(?i)\b([0-9][0-9,]{1,12})\+?\s+users\b`)
-	wave3DevRxCWSVersion   = newLazyRegexp(`(?i)Version\s*</[^>]+>\s*<[^>]+>\s*([0-9][0-9A-Za-z._+-]{0,32})`)
+	wave3DevFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3DevMaxRecords}
 )
 
 // registerBuiltinHTMLModesWave3DevInfra registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
@@ -234,7 +222,8 @@ func wave3DevDefaultExtractorID(mode string) string {
 // Wave3DevInfraRunHTML executes a Category N HTML extractor and returns DeclarativePostFetchResult.
 func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
-	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html":
+	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html",
+		"bugzilla_html", "vscode_marketplace_html", "chrome_web_store_html":
 		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
 		if extractorID == "" {
 			extractorID = wave3DevDefaultExtractorID(mode)
@@ -245,7 +234,7 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 		return nil
 	}
 	maxHTML := wave3DevStdHTMLMaxBytes
-	if mode == "chrome_web_store_html" || mode == "puppet_forge_html" {
+	if mode == "puppet_forge_html" {
 		maxHTML = wave3DevMaxHTMLBytes
 	}
 	if len(rawHTML) > maxHTML {
@@ -275,12 +264,6 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "bugzilla_html":
-		res = wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID)
-	case "vscode_marketplace_html":
-		res = wave3DevExtractVSCodeMarketplaceHTML(rawHTML, baseURL, extractorID)
-	case "chrome_web_store_html":
-		res = wave3DevExtractCWSHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "puppet_forge_html":
 		res = wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID)
 	}
@@ -416,29 +399,6 @@ func FormatWave3DevInfraTextMode(mode, rawBody string, params map[string]string,
 
 func wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bool {
 	switch mode {
-	case "bugzilla_html":
-		return strings.Contains(urlLower, "show_bug.cgi") ||
-			strings.Contains(urlLower, "bugzilla") ||
-			strings.Contains(probeLower, "bugzilla") ||
-			strings.Contains(probeLower, "short_desc_nonedit_display") ||
-			strings.Contains(probeLower, "bz_comment")
-	case "vscode_marketplace_html":
-		return strings.Contains(urlLower, "marketplace.visualstudio.com") ||
-			strings.Contains(probeLower, "vss-extension") ||
-			strings.Contains(probeLower, "jicontent") ||
-			strings.Contains(probeLower, "visual studio marketplace")
-	case "chrome_web_store_html":
-		if strings.Contains(urlLower, "chromewebstore.google.com") ||
-			strings.Contains(probeLower, "chromewebstoreconsumerfeui") ||
-			strings.Contains(probeLower, "af_initdatacallback") {
-			return true
-		}
-		if len(rawHTML) > 65536 {
-			tail := rawHTML[65536:]
-			return indexFoldASCIIExtract(tail, "af_initdatacallback") >= 0 ||
-				indexFoldASCIIExtract(tail, "chromewebstoreconsumerfeui") >= 0
-		}
-		return false
 	case "puppet_forge_html":
 		return strings.Contains(urlLower, "forge.puppet.com") ||
 			(strings.Contains(probeLower, "__next_data__") &&
@@ -557,21 +517,6 @@ func wave3DevAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	}
 }
 
-func wave3DevFragToMD(frag, baseURL string) string {
-	if strings.TrimSpace(frag) == "" {
-		return ""
-	}
-	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         false,
-		IncludeImages:           false,
-		IsFragment:              true,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	return strings.TrimSpace(doc.Markdown)
-}
-
 func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 	cur := obj
 	for _, k := range keys {
@@ -589,278 +534,9 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 
 // ── #329 Gerrit Code Review (XSSI )]}' Stripper) ─────────────────────────────────────────────────
 
-// ── #330 Bugzilla JSON & HTML ────────────────────────────────────────────────────────────────────
-
-// wave3DevBugzillaSummary returns the bug summary. bugzilla.mozilla.org puts a "Bugzilla" banner h1 before it and
-// repeats the summary as an h1 split by <wbr>, so the unsplit span is read first and the banner is never the title.
-func wave3DevBugzillaSummary(doc *HTMLDoc) string {
-	for _, sel := range []string{"#short_desc_nonedit_display, #summary-val", "span#field-value-short_desc", "#field-value-short_desc", "h1"} {
-		txt := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(sel)), 240)
-		if txt != "" && !strings.EqualFold(txt, "Bugzilla") {
-			return txt
-		}
-	}
-	return ""
-}
-
-func wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	shortDesc := wave3DevBugzillaSummary(doc)
-	title := wave3DevFirstNonEmpty(shortDesc, waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false))
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	status := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#static_bug_status")), 80)
-	product := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#field_container_product")), 120)
-	component := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#field_container_component")), 120)
-
-	var bullets []string
-	if status != "" {
-		bullets = append(bullets, "- **Status**: "+status)
-	}
-	if product != "" {
-		bullets = append(bullets, "- **Product**: "+product)
-	}
-	if component != "" {
-		bullets = append(bullets, "- **Component**: "+component)
-	}
-	if tw1 := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "twitter:data1"), 80); tw1 != "" && status == "" {
-		bullets = append(bullets, "- **Status**: "+tw1)
-	}
-
-	var comments []string
-	for i, cEl := range doc.Select(".bz_comment_text, pre.bz_comment_text", 8) {
-		txt := SanitizeSchemaPlainField(waveCommonCleanText(cEl.Text()), 1200)
-		if txt != "" {
-			comments = append(comments, fmt.Sprintf("### Comment %d\n\n%s", i, txt))
-		}
-	}
-
-	if len(bullets) == 0 && len(comments) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, "## Summary\n\n"+desc)
-	}
-	blocks = append(blocks, comments...)
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-	}
-}
-
 // ── #331 Jira Public (`jira_public_json` migrated to pure-data dslV2 in batch 37; `jira_public_html` below) ──
 
 // ── #332 WordPress.org Plugins ───────────────────────────────────────────────────────────────────
-
-// ── #333 VS Code Marketplace & Open VSX ──────────────────────────────────────────────────────────
-
-func wave3DevExtractVSCodeMarketplaceHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	var title, publisher, itemID, ver, desc string
-	if m := wave3DevRxVSSExtScript.FindStringSubmatch(rawHTML); len(m) >= 2 {
-		if parsed, ok := decodeJSONWithNumbers([]byte(strings.TrimSpace(m[1]))); ok {
-			if obj, okObj := parsed.(map[string]any); okObj {
-				extName := wave3DevPlain(obj["extensionName"], 120)
-				pubName := wave3DevPlain(obj["publisherName"], 120)
-				if pubName == "" {
-					if pm := wave3DevNestedMap(obj, "publisher"); pm != nil {
-						pubName = wave3DevPlain(pm["publisherName"], 120)
-						publisher = wave3DevFirstNonEmpty(wave3DevPlain(pm["displayName"], 120), pubName)
-					}
-				}
-				if pubName != "" && extName != "" {
-					itemID = pubName + "." + extName
-				}
-				title = wave3DevPlain(obj["displayName"], 180)
-				desc = wave3DevPlain(obj["shortDescription"], 800)
-				if vers, okV := obj["versions"].([]any); okV && len(vers) > 0 {
-					if vm, okVM := vers[0].(map[string]any); okVM {
-						ver = wave3DevValidVersion(wave3DevStringVal(vm["version"]))
-					}
-				}
-			}
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if title == "" {
-		title = waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false)
-	}
-	if title == "" {
-		return nil
-	}
-	if desc == "" {
-		desc = waveCommonExtractMetaDesc(rawHTML)
-	}
-	if publisher == "" && doc != nil {
-		publisher = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".ux-item-publisher, .publisher-name")), 120)
-	}
-	var bodyMD string
-	if doc != nil {
-		bodyMD = wave3DevFragToMD(doc.HTML("#overview, .ux-item-details"), baseURL)
-	}
-	if desc == "" && bodyMD == "" && itemID == "" {
-		return nil
-	}
-	var bullets []string
-	if itemID != "" {
-		bullets = append(bullets, "- **Item Name**: `"+itemID+"`")
-	}
-	if publisher != "" {
-		bullets = append(bullets, "- **Publisher**: "+publisher)
-	}
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	}
-	rec := map[string]any{"title": title}
-	if itemID != "" {
-		rec["itemName"] = itemID
-	}
-	if ver != "" {
-		rec["version"] = ver
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Author:      publisher,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Records:     []map[string]any{rec},
-	}
-}
-
-// ── #334 Browser Add-ons (Firefox AMO & Chrome Web Store) ────────────────────────────────────────
-
-func wave3DevFindCWSUsersBounded(rawHTML string) string {
-	searchFrom := 0
-	for tries := 0; tries < 8 && searchFrom < len(rawHTML); tries++ {
-		rel := indexFoldASCIIExtract(rawHTML[searchFrom:], " users")
-		if rel < 0 {
-			break
-		}
-		idx := searchFrom + rel
-		wStart := idx - 24
-		if wStart < 0 {
-			wStart = 0
-		}
-		wEnd := idx + 12
-		if wEnd > len(rawHTML) {
-			wEnd = len(rawHTML)
-		}
-		if um := wave3DevRxCWSUsers.FindStringSubmatch(rawHTML[wStart:wEnd]); len(um) >= 2 {
-			return SanitizeSchemaPlainField(um[1], 32)
-		}
-		searchFrom = idx + 6
-	}
-	return ""
-}
-
-func wave3DevFindCWSVersionBounded(rawHTML string) string {
-	searchFrom := 0
-	for tries := 0; tries < 512 && searchFrom < len(rawHTML); tries++ {
-		rel := indexFoldASCIIExtract(rawHTML[searchFrom:], "version")
-		if rel < 0 {
-			break
-		}
-		idx := searchFrom + rel
-		after := idx + 7
-		for after < len(rawHTML) && after < idx+24 && (rawHTML[after] == ' ' || rawHTML[after] == '\t' || rawHTML[after] == '\n' || rawHTML[after] == '\r') {
-			after++
-		}
-		if after+1 < len(rawHTML) && rawHTML[after] == '<' && rawHTML[after+1] == '/' {
-			wEnd := idx + 128
-			if wEnd > len(rawHTML) {
-				wEnd = len(rawHTML)
-			}
-			if vm := wave3DevRxCWSVersion.FindStringSubmatch(rawHTML[idx:wEnd]); len(vm) >= 2 {
-				if ver := wave3DevValidVersion(vm[1]); ver != "" {
-					return ver
-				}
-			}
-		}
-		searchFrom = idx + 7
-	}
-	return ""
-}
-
-func wave3DevExtractCWSHTML(rawHTML, _ string, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// CWS HTML places <title>, <h1>, and AF_initDataCallback past byte 262144 (~844 KB - 1.63 MB total).
-	// Search using bounded SIMD-accelerated index scans without full-doc lowercasing or full-doc regexes.
-	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 600)
-	if ogDesc == "" {
-		ogDesc = SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "description"), 600)
-	}
-	rawTitle := SanitizeSchemaPlainField(waveCommonExtractTitleBounded(rawHTML), 240)
-	rawTitle = strings.TrimSpace(strings.TrimSuffix(rawTitle, "- Chrome Web Store"))
-	var h1Text string
-	if idx := indexFoldASCIIExtract(rawHTML, "<h1"); idx >= 0 {
-		end := strings.IndexByte(rawHTML[idx:], '>')
-		if end > 0 {
-			rest := rawHTML[idx+end+1:]
-			if closeIdx := indexFoldASCIIExtract(rest, "</h1>"); closeIdx > 0 && closeIdx < 1024 {
-				h1Text = SanitizeSchemaPlainField(waveCommonCleanText(rest[:closeIdx]), 240)
-			}
-		}
-	}
-	title := wave3DevFirstNonEmpty(h1Text, ogTitle, rawTitle)
-	if title == "" || waveCommonIsGenericTitle(title, &wave3DevTitleOpts) || waveCommonIsNegativeTitle(title, &wave3DevTitleOpts) {
-		return nil
-	}
-
-	users := wave3DevFindCWSUsersBounded(rawHTML)
-	ver := wave3DevFindCWSVersionBounded(rawHTML)
-
-	var bullets []string
-	bullets = append(bullets, "- **Store**: Chrome Web Store")
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if users != "" {
-		bullets = append(bullets, "- **Users**: "+users+"+")
-	}
-	if canonical := SanitizeSchemaHTTPSURL(baseURL, baseURL); canonical != "" {
-		bullets = append(bullets, "- **URL**: "+canonical)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if ogDesc != "" {
-		blocks = append(blocks, "## Overview\n\n"+ogDesc)
-	}
-	rec := map[string]any{"name": title, "store": "chrome-web-store"}
-	if ver != "" {
-		rec["version"] = ver
-	}
-	if users != "" {
-		rec["users"] = users
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: ogDesc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Records:     []map[string]any{rec},
-	}
-}
 
 // ── #335 Artifact Hub: artifact_hub_json runs the artifact-hub adapter's dslV2 route (DSL v2 batch 2) ──
 

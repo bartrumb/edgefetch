@@ -161,5 +161,34 @@
     "fixture": "default.json",
     "case": "negative:empty-encore-shell",
     "ok": false
+  },
+  {
+    "fixture": "track-page-artist-name.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Never Gonna Give You Up",
+      "description": "Listen to Never Gonna Give You Up on Spotify.",
+      "author": "Rick Astley",
+      "publishedTime": "1987-11-12",
+      "markdown": "# Never Gonna Give You Up\n\n- **Type**: music.song\n- **Artist / Creator**: Rick Astley\n- **Release Date**: 1987-11-12\n- **Duration (s)**: 214\n\n## Description\n\nListen to Never Gonna Give You Up on Spotify.",
+      "records": [
+        {
+          "artist": "Rick Astley",
+          "title": "Never Gonna Give You Up",
+          "type": "music.song"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "track-page-artist-name.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "track-page-artist-name.json",
+    "case": "negative:challenge",
+    "ok": false
   }
 ]

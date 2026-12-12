@@ -99,6 +99,19 @@ const suiteSpecs = [
   ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
+  ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],
+  ['test/adapter-dsl-batch36.test.ts', 'adapter-dsl-batch36.test.mjs'],
+  ['test/adapter-dsl-batch37.test.ts', 'adapter-dsl-batch37.test.mjs'],
+  ['test/adapter-dsl-batch38.test.ts', 'adapter-dsl-batch38.test.mjs'],
+  ['test/adapter-dsl-batch39.test.ts', 'adapter-dsl-batch39.test.mjs'],
+  ['test/adapter-dsl-batch40.test.ts', 'adapter-dsl-batch40.test.mjs'],
+  ['test/adapter-dsl-batch41.test.ts', 'adapter-dsl-batch41.test.mjs'],
+  ['test/adapter-dsl-batch42.test.ts', 'adapter-dsl-batch42.test.mjs'],
+  ['test/adapter-dsl-collection-sources.test.ts', 'adapter-dsl-collection-sources.test.mjs'],
+  ['test/adapter-dsl-date-layouts.test.ts', 'adapter-dsl-date-layouts.test.mjs'],
+  ['test/adapter-dsl-page-state-primitives.test.ts', 'adapter-dsl-page-state-primitives.test.mjs'],
+  ['test/adapter-dsl-record-objects.test.ts', 'adapter-dsl-record-objects.test.mjs'],
+  ['test/adapter-dsl-rich-text-split-primitives.test.ts', 'adapter-dsl-rich-text-split-primitives.test.mjs'],
   ['test/scrape-chunks-inline-cap.test.ts', 'scrape-chunks-inline-cap.test.mjs'],
   ['test/m2-adapters.test.ts', 'm2-adapters.test.mjs'],
   ['test/m3-adapters.test.ts', 'm3-adapters.test.mjs'],
@@ -157,6 +170,15 @@ const suiteSpecs = [
   ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
   ['test/superlinear-check.test.ts', 'superlinear-check.test.mjs'],
 ];
+
+// A suite missing from the list above would silently never run, here or in CI.
+const listedEntries = new Set(suiteSpecs.map(([entry]) => entry));
+const unlisted = readdirSync('test')
+  .filter((name) => name.endsWith('.test.ts') && !listedEntries.has(`test/${name}`))
+  .sort();
+if (unlisted.length > 0) {
+  throw new Error(`test files missing from suiteSpecs in scripts/run-tests.mjs: ${unlisted.join(', ')}`);
+}
 
 try {
   // Wave 2 adapter suites run as their own pass after the core suites: run together, the extra parallel CPU load

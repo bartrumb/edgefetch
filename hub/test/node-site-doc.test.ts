@@ -86,12 +86,14 @@ test('adapter feeds go to a node that can finish large ones, and to an older nod
     const sockets: Array<HubSocketLike & { tags: string[] }> = [];
     const engine = new AgentHubEngine({
       getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+      cooldowns: { isCooledDown: () => false, setCooldown() {}, clearSite() {} },
       hostWindows: createMemoryHostWindowStore(),
-    } as ConstructorParameters<typeof AgentHubEngine>[0]);
+    } as unknown as ConstructorParameters<typeof AgentHubEngine>[0]);
     for (const [i, [siteId, capabilities]] of nodes.entries()) {
       let attachment: unknown;
       const sock = {
         tags: [`site:${siteId}`],
+        readyState: 1,
         send(raw: string) {
           const job = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
           if (job.type !== 'dispatch' || !job.jobId || !job.jobNonce) return;
@@ -110,7 +112,7 @@ test('adapter feeds go to a node that can finish large ones, and to an older nod
     }
     const body = { requests: [{ id: 'f', url: 'https://api.ashbyhq.com/x', kind: 'json', ...(siteDoc ? { siteDoc: { pageUrl: ASHBY[0] } } : {}) }] };
     const res = await engine.dispatchFetch(JSON.stringify(body), {}, {});
-    assert.equal(res.ok, true);
+    assert.equal(res.ok, true, JSON.stringify(res));
     return used;
   };
   const older: [string, string[]] = ['site-old', ['artifacts-v1']];

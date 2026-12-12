@@ -5311,7 +5311,8 @@ export async function executeScrapeCall(params: {
                 requestId: `twin-${registryTwin.id}`,
                 twin: registryTwin,
                 fallbackUaProfile: hostAdapterPolicy.userAgentProfile,
-                siteDoc: { pageUrl: normalizedUrl, allowPageKeyTwins },
+                // A companion fills a gap in the raw feed, so the node must not finish the document without it.
+                ...(registryTwin.companion ? {} : { siteDoc: { pageUrl: normalizedUrl, allowPageKeyTwins } }),
               }),
             ],
           }),

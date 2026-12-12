@@ -7777,7 +7777,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				siteReturned = siteRes.Returned
 				siteTruncated = siteRes.Truncated
 				siteNextCursor = siteRes.NextCursor
-				if onlyMainContent && len(md) <= maxThinSiteMarkdownBytes {
+				if onlyMainContent && len(md) <= maxThinSiteMarkdownBytes && !adapterOutputIsComplete(siteRes.ExtractorID) {
 					// The generic pass fills the same page fields; only its text is wanted here.
 					siteMD, siteTitle, siteDescription := md, title, description
 					siteAuthor, sitePublished := author, publishedTime

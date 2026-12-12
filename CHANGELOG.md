@@ -2,6 +2,30 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.51] - 2026-12-12
+
+### Changed
+- **Breaking: the hub no longer requests sites itself** (#459). Every page, `robots.txt` and site-map request runs on a connected node. With no node connected, calls fail with `503 no_agents`; when every node is rate-limited, callers get the nodes' `429` and its `Retry-After`. `target: "container"` is still accepted and now means `auto`. Official-API calls that use a key stored on the hub, search providers and external browser services are still sent from the hub.
+- **88.7% of adapter routes are now pure-data `dsl: 2`**, 995 of 1,122 (#454): all 33 remaining Wave 3 HTML modes are migrated and their Go is deleted.
+- Job boards are read through nodes, and bot challenges are reported as such (#457).
+- Generated manifests, schema, adapter READMEs and inventory are regenerated (#460, #464).
+
+### Added
+- **Adapter diagnostics startup switch** (#461): `--adapter-diagnostics`, `EDGEFETCH_ADAPTER_DIAGNOSTICS=1` or the add-on's `adapter_diagnostics` option logs when an adapter refuses a page, falls back to generic extraction or returns no records. Off by default. Entries hold the host name, never the path, query or page content.
+
+### Fixed
+- **Content that migrated adapters lost since 2.8.49**, found by comparing versions on altered fixtures and more than 300 live pages:
+  - output that 2.8.50 lost on several migrated adapters (#458);
+  - five adapters flattened articles into one line and let menu and cart text crowd them out (#462);
+  - `metaKeys` missed `<meta>` tags after the first 120 KB of a page (#462);
+  - `acalog`, `finalsite`, `blackboard-wcm` and `company-newsrooms` claimed unrelated pages (#462);
+  - `fox-ridefox` dropped long product details (#462);
+  - pages whose first `<h1>` is "Search" or "Menu" were refused as empty shells (#463);
+  - `schema-menu`, `canvas-public-courses`, `idx-broker-showcase` and `google-my-maps-kml` lost content or reported a wrong total (#463).
+- The NEOGOV feed route works again, and stale example URLs are refreshed (#456).
+- `fediverse-pack` reads Misskey notes from page metadata when the API is blocked by robots.txt (#455).
+- JSON fetches honor a vendor `+json` Accept header (#453).
+
 ## [2.8.50] - 2026-12-11
 
 ### Changed

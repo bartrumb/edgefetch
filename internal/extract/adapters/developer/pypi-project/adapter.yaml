@@ -7,6 +7,7 @@ description: "Extracts PyPI package install command, summary, and project README
 domains:
   - pypi.org
   - www.pypi.org
+completeOutput: true
 exampleUrls:
   - "https://pypi.org/project/httpx/"
 

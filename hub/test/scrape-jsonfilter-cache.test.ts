@@ -21,11 +21,10 @@ import { executeScrapeCall } from '../src/scrape';
 import { r2ArtifactKey, readArtifactPage } from '../src/storage';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 
-// `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape (unchanged since v2.8.2 except the pipeline v35..v42 bumps).
+// `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape (unchanged since v2.8.2 except the pipeline v35..v44 bumps).
 // Requests without `jsonFilter` must keep this exact value so the release invalidates no existing cache entry.
-// Pinned for SCRAPE_PIPELINE_VERSION 42 (Wave 3 / Round 2 M7 bump): the hash includes the pipeline version, so it changes only on a deliberate bump.
-// Verified on the bump: M0..B6 matched the previous pin (39213387...) at 41, so only the M7 bump changed it.
-const V282_DEFAULT_OPTIONS_HASH = 'c37cdc87e1b9cbe09ebbfa6d2080351a1d5415519aef2bff1b738662704acb68';
+// The hash includes SCRAPE_PIPELINE_VERSION (44 here), so it changes only on a deliberate bump.
+const V282_DEFAULT_OPTIONS_HASH = '565c1223980d6d89b0b82a526d5fa4d7bc7168554ed92d5303034b8859f40b9d';
 
 const JSON_URL = 'https://api.example.com/roles.json';
 const RECORDS = [

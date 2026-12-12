@@ -11,6 +11,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - `GET /v1/artifacts/{id}` accepts a percent-encoded `md:` ID (`md%3A...`), which is what both SDKs send.
 - **Adapters read every link on long pages.** 32 adapters looked at only the first 60 to 200 links and then kept the relevant ones, so a Finalsite calendar listed 1 event of 18. They now read up to 500.
 - `ftc-cases` takes the date from the page's own date field, not from a promoted article.
+- npm pages for packages with a large registry file, such as `react`, include the README again. Since 2.8.53 a node finished that file itself and skipped the separate README read.
+- Page text added below an adapter's summary no longer repeats what the summary already has, and recipe and PyPI pages get none. A PyPI page had grown from 7,600 to 65,000 characters. Adapters opt out with `completeOutput: true`.
 
 ## [2.8.53] - 2026-12-12
 

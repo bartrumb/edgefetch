@@ -137,9 +137,13 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		"edgefetch.twin.candidate": cand.id,
 		"url.full":                 otel.SanitizeURL(fetchURL),
 	})
+	req := crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept}
+	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
+		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL}
+	}
 	rep, via, err := fetch(twinCtx, crawl.FetchCall{
 		MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept, SiteDoc: &crawl.SiteDocSpec{PageURL: pageURL}}},
+		Requests: []crawl.Request{req},
 	})
 	if err != nil || len(rep.Results) == 0 {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)

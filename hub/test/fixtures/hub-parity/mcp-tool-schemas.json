@@ -264,6 +264,18 @@
       "timeRange",
       "visibility"
     ],
+    "search_artifact": [
+      "artifactId",
+      "caseSensitive",
+      "context",
+      "cursor",
+      "filter",
+      "format",
+      "limit",
+      "pattern",
+      "retention",
+      "text"
+    ],
     "search_collection": [
       "collectionId",
       "limit",

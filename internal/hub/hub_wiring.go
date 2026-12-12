@@ -247,6 +247,13 @@ func (s *Server) initSubsystems() {
 				NextOffset:    nextPtr,
 			}, http.StatusOK, "", nil
 		}
+		deps.OpenArtifactText = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string) {
+			art, st, code := s.store.OpenArtifactText(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID)
+			if art == nil {
+				return nil, st, code
+			}
+			return &ArtifactDocument{Text: art.Text, Slice: art.Slice}, st, ""
+		}
 		deps.RecordHostTelemetry = func(_ context.Context, ev HostTelemetryEvent) {
 			s.store.RecordHostTelemetry(ev.Host, ev.Outcome, ev.Status, "", "", ev.AdapterID, ev.DurationMs)
 		}

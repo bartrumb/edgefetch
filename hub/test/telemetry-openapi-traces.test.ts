@@ -832,6 +832,7 @@ test('Round 8 [New Medium — 7 Un-Scoped Endpoints]: mcp:call-only OAuth token 
       { method: 'GET', path: '/v1/capabilities', readAllowed: true },
       { method: 'GET', path: '/v1/extractors', readAllowed: true },
       { method: 'GET', path: `/v1/artifacts/${'a'.repeat(64)}`, readAllowed: true },
+      { method: 'GET', path: `/v1/artifacts/${'a'.repeat(64)}/search?text=a`, readAllowed: true },
       { method: 'POST', path: '/v1/crawl/params-preview', body: '{"url":"https://example.com","prompt":"docs"}', readAllowed: true },
       { method: 'GET', path: '/v1/batch/scrape/bat_nonexistent', readAllowed: true },
       { method: 'GET', path: '/v1/agent/agt_nonexistent', readAllowed: true },
@@ -1283,6 +1284,10 @@ function extractCanonicalRoutesFromSource(sources: {
       // Store exact per-method security on multi-method paths
       (routes.get(detectedPath) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> }).methodSecurity ??= {};
       (routes.get(detectedPath) as ExtractedSourceRoute & { methodSecurity?: Record<string, string> }).methodSecurity![m] = sec;
+      // The artifact reader's `/search` suffix is served by the same block, under the same scope check.
+      if (detectedPath === '/v1/artifacts/{blobSha256}' && block.includes("endsWith('/search')")) {
+        upsert(`${detectedPath}/search`, m, sec, []);
+      }
     }
   }
 
@@ -1502,9 +1507,9 @@ function assertOpenApiSourceAndSchemaContract(params: {
     }
   }
 
-  // 3. Verify ALL 17 canonical MCP tool schemas match `McpTool_*Input` AND shared REST request schemas!
+  // 3. Verify ALL 20 canonical MCP tool schemas match `McpTool_*Input` AND shared REST request schemas!
   const mcpTools = params.mcpTools ?? buildCanonicalMcpToolSchemas();
-  assert.equal(mcpTools.length, 19);
+  assert.equal(mcpTools.length, 20);
   for (const tool of mcpTools) {
     const pascal = tool.name
       .split('_')

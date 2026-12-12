@@ -268,6 +268,7 @@ import {
   r2DerivedKey,
   r2PrivateDerivedKey,
   readArtifactPage,
+  searchArtifact,
   storeMissingReplyArtifacts,
   sanitizeStorageUserId,
   writePrivateArtifactToR2,
@@ -3242,6 +3243,8 @@ export default {
                         ...(res.message ? { message: res.message } : {}),
                       };
                 },
+                searchArtifact: (params) =>
+                  searchArtifact({ bucket: env.ARTIFACTS!, ...(env.META ? { metaDb: env.META } : {}), ...params }),
               }
             : {}),
         });
@@ -3712,7 +3715,9 @@ export default {
               { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
             );
           }
-          const blobSha256 = url.pathname.slice('/v1/artifacts/'.length).trim().toLowerCase();
+          const artifactPath = url.pathname.slice('/v1/artifacts/'.length).trim().toLowerCase().replace(/^md%3a/, 'md:');
+          const search = artifactPath.endsWith('/search');
+          const blobSha256 = search ? artifactPath.slice(0, -'/search'.length) : artifactPath;
           return await handleArtifactGetRequest({
             request,
             url,
@@ -3720,6 +3725,7 @@ export default {
             bucket: env.ARTIFACTS,
             metaDb: env.META,
             userId: auth.userId,
+            search,
           });
         });
       }

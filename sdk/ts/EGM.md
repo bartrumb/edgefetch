@@ -33,6 +33,7 @@
 - `[edgefetch-client.ts:EdgeFetchClient.getAgentTrace]` — `(agentId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`GET /v1/agent/:agentId/trace`).
 - `[edgefetch-client.ts:EdgeFetchClient.cancelAgent]` — `(agentId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`DELETE /v1/agent/:agentId`).
 - `[edgefetch-client.ts:EdgeFetchClient.readArtifact]` — `(blobSha256: string, offset = 0, limit = 65_536, format: 'raw' | 'markdown' = 'raw', requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`GET /v1/artifacts/:blobSha256?format=<markdown|json>&offset=...&limit=...`).
+- `[edgefetch-client.ts:EdgeFetchClient.searchArtifact]` — `(blobSha256: string, query: SearchArtifactQuery, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>>` (`GET /v1/artifacts/:blobSha256/search?...`; `undefined` options are omitted).
 
 ## Invariants
 

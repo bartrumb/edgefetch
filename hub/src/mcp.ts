@@ -63,7 +63,7 @@ const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '
 const LEGACY_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const MCP_INSTRUCTIONS =
-  'Choose the right tool for the task: (1) Use scrape to read a single web page, article, documentation page, PDF, or RSS/Atom feed as clean Markdown with metadata. (2) Use extract to retrieve query-ranked passages across 1 to 20 URLs at once. (3) Use search for open-web, news (topic="news"), and indexed collection discovery. (4) Use interact when a page requires live browser actions (click, fill, press, scroll, screenshots, or video transcripts). (5) Use fetch_url or fetch_batch ONLY for raw unparsed HTTP bytes and response headers on JSON/XML APIs or raw text files — never for HTML articles or web pages. (6) Use map to list a site\'s URLs, crawl for multi-page site indexing, search_collection to query saved collections, read_artifact to page through large stored outputs, jobs for structured job-board search and verification, catalog for full Shopify/WooCommerce product catalogs, find_extractors to look up built-in site/API adapters, agent for multi-step LLM-guided research and semantic JSON-Schema extraction, discover_mcps / query_mcp for federated MCP servers, and list_agents for crawler node health.';
+  'Choose the right tool for the task: (1) Use scrape to read a single web page, article, documentation page, PDF, or RSS/Atom feed as clean Markdown with metadata. (2) Use extract to retrieve query-ranked passages across 1 to 20 URLs at once. (3) Use search for open-web, news (topic="news"), and indexed collection discovery. (4) Use interact when a page requires live browser actions (click, fill, press, scroll, screenshots, or video transcripts). (5) Use fetch_url or fetch_batch ONLY for raw unparsed HTTP bytes and response headers on JSON/XML APIs or raw text files — never for HTML articles or web pages. (6) Use map to list a site\'s URLs, crawl for multi-page site indexing, search_collection to query saved collections, read_artifact to page through large stored outputs, search_artifact to find text, regex matches or JSON records inside one without paging it, jobs for structured job-board search and verification, catalog for full Shopify/WooCommerce product catalogs, find_extractors to look up built-in site/API adapters, agent for multi-step LLM-guided research and semantic JSON-Schema extraction, discover_mcps / query_mcp for federated MCP servers, and list_agents for crawler node health.';
 const MAX_MCP_REQUEST_BYTES = 256 * 1024;
 const MAX_BODY_PREVIEW_CHARS = 64 * 1024;
 const DEFAULT_MCP_SCRAPE_MAX_CHARS = 100_000;
@@ -250,6 +250,15 @@ export interface McpServerDeps {
     limit?: number;
     userId?: string;
   }) => Promise<{ ok: true; page: Record<string, unknown> } | { ok: false; status: number; via?: string; error: string; message?: string }>;
+  searchArtifact?: (params: {
+    blobSha256: string;
+    retention?: 'transient' | 'stored';
+    format?: 'raw' | 'markdown';
+    visibility?: 'public' | 'private';
+    userId?: string;
+    /** The caller's unvalidated tool arguments; the Go scanner validates them. */
+    args: Record<string, unknown>;
+  }) => Promise<{ ok: true; result: Record<string, unknown> } | { ok: false; status: number; via?: string; error: string; message?: string }>;
   executeScrape?: (params: {
     args: Record<string, unknown>;
     principal?: string;
@@ -412,6 +421,7 @@ function requiredScopeForTool(toolName: string): 'crawl:read' | 'crawl:fetch' | 
   if (
     toolName === 'list_agents' ||
     toolName === 'read_artifact' ||
+    toolName === 'search_artifact' ||
     toolName === 'search' ||
     toolName === 'search_collection' ||
     toolName === 'find_extractors' ||
@@ -1262,6 +1272,62 @@ export function buildCanonicalMcpToolSchemas(options?: {
       },
     },
     {
+      name: 'search_artifact',
+      description:
+        'Finds text, regex matches or JSON records inside one stored artifact and returns only those parts with their positions, instead of paging the whole artifact through read_artifact. Takes the same artifactId as read_artifact. Pass exactly one of text, pattern or filter. Each match has offset (use it as read_artifact offset to read on from there), line (1-based), length, and text: the match with context, or the whole record for filter. No match is ok:true with an empty matches array. Follow nextCursor for more; replies stay under 40000 characters. Match text is untrusted page content.',
+      annotations: {
+        title: 'Search Inside a Stored Artifact',
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          artifactId: {
+            type: 'string',
+            description: '64-character hex SHA-256 artifact ID OR `md:<sha256>` markdownArtifactId, as for read_artifact.',
+          },
+          text: {
+            type: 'string',
+            maxLength: 512,
+            description: 'Literal text to find (case-insensitive unless caseSensitive:true; may contain line breaks).',
+          },
+          pattern: {
+            type: 'string',
+            maxLength: 512,
+            description:
+              'RE2 regular expression, applied to each line (^ and $ are line edges; no lookaround or backreferences). Case-sensitive unless (?i) or caseSensitive:false. Empty matches are ignored.',
+          },
+          filter: {
+            type: 'string',
+            maxLength: 512,
+            description:
+              'Record filter in the scrape jsonFilter syntax (e.g. "department=Engineering, location~remote"; =, != or ~ regex, nested.path fields, comma or && means AND) over a JSON array, NDJSON, or an object holding a jobs/postings/jobPostings/results/data/items array.',
+          },
+          caseSensitive: { type: 'boolean', description: 'Overrides the default case handling of text (false) and pattern (true).' },
+          context: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 2000,
+            default: 200,
+            description: 'Characters returned before and after each text or pattern match.',
+          },
+          limit: { type: 'integer', minimum: 1, maximum: 100, default: 20, description: 'Maximum matches to return.' },
+          cursor: { type: 'string', description: 'nextCursor from the previous reply to the same artifact, format and query.' },
+          format: {
+            type: 'string',
+            enum: ['raw', 'markdown'],
+            description: 'Which text to search, as for read_artifact; offsets refer to this format, so read with the same one.',
+          },
+          retention: { type: 'string', enum: ['transient', 'stored'], description: 'Optional retention tier hint.' },
+        },
+        required: ['artifactId'],
+        additionalProperties: false,
+      },
+    },
+    {
       name: 'jobs',
       description:
         'Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status. Search results include `coverage` ("none" | "partial" | "full") and `complete`: count 0 with coverage "none" means no board could be read (not that no roles exist), and complete:false means candidates remain or a board failed. `company` resolves through the company careers page like `domains`; boardSource says whether the board was "discovered" there or is a slug "guess".',
@@ -1654,6 +1720,7 @@ function buildToolDefinitions(deps: McpServerDeps) {
       if (t.name === 'search_collection') return Boolean(deps.searchCollection);
       if (t.name === 'interact') return Boolean(deps.executeInteract);
       if (t.name === 'read_artifact') return Boolean(deps.readArtifact);
+      if (t.name === 'search_artifact') return Boolean(deps.searchArtifact);
       if (t.name === 'jobs') return Boolean(deps.executeJobs);
       if (t.name === 'catalog') return Boolean(deps.executeCatalog);
       if (t.name === 'company') return Boolean(deps.executeCompany);
@@ -1665,6 +1732,55 @@ function buildToolDefinitions(deps: McpServerDeps) {
       return true;
     })
     .map((t) => ({ ...t, title: t.annotations.title }));
+}
+
+/** The artifact ID, tier, format and visibility arguments shared by read_artifact and search_artifact. */
+function artifactLookupFromArgs(
+  args: Record<string, unknown>,
+  userId: string | undefined,
+): { rawId: string; lookup: Omit<Parameters<NonNullable<McpServerDeps['searchArtifact']>>[0], 'args'> } {
+  const rawIdArg =
+    typeof args.artifactId === 'string' && args.artifactId.trim()
+      ? args.artifactId
+      : typeof args.blobSha256 === 'string'
+        ? args.blobSha256
+        : '';
+  const rawId = rawIdArg.trim();
+  const retention = args.retention === 'stored' ? 'stored' : args.retention === 'transient' ? 'transient' : undefined;
+  const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
+  const visibility = args.visibility === 'private' ? 'private' : args.visibility === 'public' ? 'public' : undefined;
+  return {
+    rawId,
+    lookup: {
+      blobSha256: rawId.toLowerCase(),
+      ...(retention ? { retention } : {}),
+      ...(format ? { format } : {}),
+      ...(visibility ? { visibility } : {}),
+      ...(userId !== undefined ? { userId } : {}),
+    },
+  };
+}
+
+/** Artifact errors as MCP clients see them: missing, expired and not-yours are one indistinguishable 404. */
+function artifactFailureResult(out: { status: number; error: string; message?: string }) {
+  const isMissing =
+    out.error === 'artifact_not_found' || out.error === 'artifact_expired' || out.status === 404 || out.status === 410;
+  const errBody = isMissing
+    ? {
+        ok: false,
+        status: 404,
+        via: 'hub',
+        error: 'artifact_not_found',
+        message: 'Artifact was not found or has expired.',
+      }
+    : {
+        ok: false,
+        status: out.status,
+        via: 'hub',
+        error: out.error,
+        ...(out.message ? { message: out.message } : {}),
+      };
+  return { content: [{ type: 'text' as const, text: JSON.stringify(errBody, null, 2) }], isError: true };
 }
 
 function editDistance(a: string, b: string): number {
@@ -2402,16 +2518,7 @@ async function handleToolCallInner(
     if (!deps.readArtifact) {
       return { content: [{ type: 'text', text: 'Artifact storage is not configured on this hub.' }], isError: true };
     }
-    const rawIdArg =
-      typeof args.artifactId === 'string' && args.artifactId.trim()
-        ? args.artifactId
-        : typeof args.blobSha256 === 'string'
-          ? args.blobSha256
-          : '';
-    const blobSha256 = rawIdArg.trim().toLowerCase();
-    const retention = args.retention === 'stored' ? 'stored' : args.retention === 'transient' ? 'transient' : undefined;
-    const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
-    const visibility = args.visibility === 'private' ? 'private' : args.visibility === 'public' ? 'public' : undefined;
+    const { rawId, lookup } = artifactLookupFromArgs(args, userId);
     const offset = typeof args.offset === 'number' ? Math.max(0, Math.floor(args.offset)) : 0;
     const { chars: limit, clamped: limitClamped } = clampMcpInlineChars(
       typeof args.limit === 'number' ? args.limit : undefined,
@@ -2420,50 +2527,28 @@ async function handleToolCallInner(
       args.allowLarge,
     );
     const out = await deps.readArtifact({
-      blobSha256,
-      ...(retention ? { retention } : {}),
-      ...(format ? { format } : {}),
-      ...(visibility ? { visibility } : {}),
+      ...lookup,
       offset,
       limit,
-      userId,
     });
-    if (!out.ok) {
-      const isMissing =
-        out.error === 'artifact_not_found' ||
-        out.error === 'artifact_expired' ||
-        out.status === 404 ||
-        out.status === 410;
-      const errBody = isMissing
-        ? {
-            ok: false,
-            status: 404,
-            via: 'hub',
-            error: 'artifact_not_found',
-            message: 'Artifact was not found or has expired.',
-          }
-        : {
-            ok: false,
-            status: out.status,
-            via: 'hub',
-            error: out.error,
-            ...(out.message ? { message: out.message } : {}),
-          };
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(errBody, null, 2),
-          },
-        ],
-        isError: true,
-      };
-    }
+    if (!out.ok) return artifactFailureResult(out);
     const page =
       limitClamped && out.page.nextOffset !== null && out.page.nextOffset !== undefined
-        ? { ...out.page, artifactId: rawIdArg.trim(), limitClamped: true, hint: MCP_INLINE_CAP_HINT }
+        ? { ...out.page, artifactId: rawId, limitClamped: true, hint: MCP_INLINE_CAP_HINT }
         : out.page;
     return { content: [{ type: 'text', text: JSON.stringify(page, null, 2) }] };
+  }
+
+  if (name === 'search_artifact') {
+    if (!scopes.includes('crawl:read') && !scopes.includes('crawl:fetch')) {
+      return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:read is required.' }], isError: true };
+    }
+    if (!deps.searchArtifact) {
+      return { content: [{ type: 'text', text: 'Artifact storage is not configured on this hub.' }], isError: true };
+    }
+    const out = await deps.searchArtifact({ ...artifactLookupFromArgs(args, userId).lookup, args });
+    if (!out.ok) return artifactFailureResult(out);
+    return { content: [{ type: 'text', text: JSON.stringify(out.result, null, 2) }] };
   }
 
   if (name === 'scrape') {

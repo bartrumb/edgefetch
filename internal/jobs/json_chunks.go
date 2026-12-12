@@ -37,6 +37,7 @@ type jsonFilterClause struct {
 	field string
 	op    string // "=", "!=", "~"
 	value string
+	re    *regexp.Regexp // compiled "~" value; nil when value is not a safe regex
 }
 
 func parseJSONFilterClauses(filterStr string) []jsonFilterClause {
@@ -54,7 +55,11 @@ func parseJSONFilterClauses(filterStr string) []jsonFilterClause {
 		if len(val) >= 2 && ((val[0] == '\'' && val[len(val)-1] == '\'') || (val[0] == '"' && val[len(val)-1] == '"')) {
 			val = val[1 : len(val)-1]
 		}
-		clauses = append(clauses, jsonFilterClause{field: m[1], op: op, value: val})
+		clause := jsonFilterClause{field: m[1], op: op, value: val}
+		if op == "~" {
+			clause.re, _ = isSafeUserFilterRegex(val)
+		}
+		clauses = append(clauses, clause)
 	}
 	return clauses
 }
@@ -498,8 +503,7 @@ func recordMatchesJSONFilter(rec map[string]any, clauses []jsonFilterClause) boo
 				matchAll = false
 			}
 		default:
-			safeRe, ok := isSafeUserFilterRegex(c.value)
-			if !ok {
+			if c.re == nil {
 				if reRegexMetachar.MatchString(c.value) || len(c.value) > 256 {
 					matchAll = false
 				} else if !strings.Contains(strings.ToLower(val), strings.ToLower(c.value)) {
@@ -507,7 +511,7 @@ func recordMatchesJSONFilter(rec map[string]any, clauses []jsonFilterClause) boo
 				}
 			} else {
 				subj := sliceUTF16Max(val, 2048)
-				if !safeRe.MatchString(subj) {
+				if !c.re.MatchString(subj) {
 					matchAll = false
 				}
 			}

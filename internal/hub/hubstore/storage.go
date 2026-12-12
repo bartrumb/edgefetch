@@ -274,8 +274,27 @@ func (s *Store) PersistMarkdownArtifact(ownerID, urlStr, title, markdown string,
 	return artifactID, len(cleanMD), slices.Clone(checkpoints), nil
 }
 
-// ReadArtifactPage returns a fence-safe sanitized Markdown slice page enforcing private tenant isolation.
-func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artifactID string, offset, maxChars int) (page map[string]any, status int, errCode string) {
+// ArtifactText is one stored artifact's Markdown, opened for a caller who may read it. Offsets are bytes.
+type ArtifactText struct {
+	ID, URL, Title string
+	Text           string
+	checkpoints    []extract.MarkdownSliceCheckpoint
+}
+
+// Slice returns Text[start:end] through the fence-safe slice sanitizer.
+func (a *ArtifactText) Slice(start, end int) string {
+	if start >= end {
+		return ""
+	}
+	if len(a.checkpoints) == 0 && len(a.Text) > 16384 {
+		a.checkpoints = extract.ComputeMarkdownSliceCheckpoints(a.Text, 0)
+	}
+	return extract.SanitizeMarkdownPageSlice(a.Text, start, a.Text[start:end], false, a.checkpoints)
+}
+
+// OpenArtifactText resolves an artifact ID for one caller. Missing artifacts and another tenant's private ones are the
+// same 404. It is the only access check, so paging and searching an artifact cannot differ.
+func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artifactID string) (art *ArtifactText, status int, errCode string) {
 	cleanID := strings.ToLower(strings.TrimSpace(artifactID))
 	if strings.HasPrefix(cleanID, "md:") && isValidSHA256Hex(cleanID[3:]) {
 		cleanID = cleanID[3:]
@@ -284,20 +303,29 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 		return nil, 404, "not_found"
 	}
 	s.mu.RLock()
-	art, ok := s.state.Artifacts[cleanID]
+	rec, ok := s.state.Artifacts[cleanID]
 	s.mu.RUnlock()
-	if !ok || (art.IsPrivate && !canAccessTenant(art.OwnerID, callerOwnerID, callerIsOwner)) {
+	if !ok || (rec.IsPrivate && !canAccessTenant(rec.OwnerID, callerOwnerID, callerIsOwner)) {
 		return nil, 404, "not_found"
 	}
-	rawBytes, found, err := s.GetDecodedBlob(art.Namespace, art.BlobSHA, MaxArtifactContentBytes)
+	rawBytes, found, err := s.GetDecodedBlob(rec.Namespace, rec.BlobSHA, MaxArtifactContentBytes)
 	if !found || err != nil {
 		return nil, 404, "not_found"
+	}
+	return &ArtifactText{ID: cleanID, URL: rec.URL, Title: rec.Title, Text: string(rawBytes), checkpoints: rec.SliceCheckpoints}, 200, ""
+}
+
+// ReadArtifactPage returns a fence-safe sanitized Markdown slice page enforcing private tenant isolation.
+func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artifactID string, offset, maxChars int) (page map[string]any, status int, errCode string) {
+	art, status, errCode := s.OpenArtifactText(callerOwnerID, callerIsOwner, artifactID)
+	if art == nil {
+		return nil, status, errCode
 	}
 	if maxChars <= 0 {
 		maxChars = DefaultArtifactPageSize
 	}
 	maxChars = min(maxChars, MaxArtifactPageSize)
-	fullMD, sliceText := string(rawBytes), ""
+	fullMD := art.Text
 	total := len(fullMD)
 	actualStart := max(0, min(offset, total))
 	for actualStart > 0 && actualStart < total && !utf8.RuneStart(fullMD[actualStart]) {
@@ -312,18 +340,12 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 			end = min(total, actualStart+w)
 		}
 	}
-	if actualStart < end {
-		cps := art.SliceCheckpoints
-		if len(cps) == 0 && total > 16384 {
-			cps = extract.ComputeMarkdownSliceCheckpoints(fullMD, 0)
-		}
-		sliceText = extract.SanitizeMarkdownPageSlice(fullMD, actualStart, fullMD[actualStart:end], false, cps)
-	}
+	sliceText := art.Slice(actualStart, end)
 	var nextOffset any
 	if end < total {
 		nextOffset = end
 	}
-	out := map[string]any{"ok": true, "id": cleanID, "artifactId": cleanID, "url": art.URL, "title": art.Title}
+	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title}
 	out["offset"], out["maxChars"], out["totalChars"] = actualStart, maxChars, total
 	out["content"], out["markdown"], out["nextOffset"], out["hasMore"] = sliceText, sliceText, nextOffset, end < total
 	return out, 200, ""

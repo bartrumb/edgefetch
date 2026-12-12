@@ -7359,6 +7359,7 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
     let sawReadArtifactTool = false;
     let capturedArtifactId = '';
     let pagedSliceSeenByModel = '';
+    let searchSeenByModel = '';
 
     const llmFetchFn: typeof fetch = async (_url, init) => {
       llmTurn++;
@@ -7415,7 +7416,28 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
           ],
         });
       }
-      pagedSliceSeenByModel = [...(reqBody.messages ?? [])].reverse().find((m) => m.role === 'tool')?.content ?? '';
+      const lastToolMsg = [...(reqBody.messages ?? [])].reverse().find((m) => m.role === 'tool')?.content ?? '';
+      if (llmTurn === 3) {
+        pagedSliceSeenByModel = lastToolMsg;
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'tc_search_3',
+                    type: 'function',
+                    function: { name: 'search_artifact', arguments: JSON.stringify({ artifactId: capturedArtifactId, text: 'aurora-7749' }) },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      searchSeenByModel = lastToolMsg;
       return Response.json({
         choices: [
           {
@@ -7471,6 +7493,8 @@ test('B1: /v1/agent truncation marker points to stored artifactId and read_artif
     assert.equal(sawReadArtifactTool, true, 'read_artifact must be in agent tools');
     assert.match(capturedArtifactId, /^md:[0-9a-f]{64}$/);
     assert.match(pagedSliceSeenByModel, /AURORA-7749-WORKER/);
+    assert.match(searchSeenByModel, /AURORA-7749-WORKER/);
+    assert.equal((JSON.parse(searchSeenByModel) as { totalMatches: number }).totalMatches, 1);
     assert.match(body.markdown, /AURORA-7749-WORKER/);
     assert.equal(body.pagesRead, 1, 'read_artifact must not consume extra maxPages budget');
   } finally {

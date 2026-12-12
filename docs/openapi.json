@@ -878,6 +878,215 @@
         }
       }
     },
+    "/v1/artifacts/{blobSha256}/search": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "searchArtifact",
+        "summary": "Search inside a stored artifact",
+        "description": "Finds text, RE2 regex matches or JSON records inside one stored artifact (the `search_artifact` MCP tool) and returns them with positions. Pass exactly one of `text`, `pattern` or `filter`. Access rules and errors are those of `GET /v1/artifacts/{blobSha256}`; a bad query is `400`, and no match is `200` with an empty `matches` array.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "oauth2Pkce": [
+              "crawl:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "blobSha256",
+            "in": "path",
+            "required": true,
+            "description": "64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "required": false,
+            "description": "Literal text to find (case-insensitive unless `caseSensitive=true`).",
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "pattern",
+            "in": "query",
+            "required": false,
+            "description": "RE2 regular expression applied to each line (case-sensitive unless `(?i)` or `caseSensitive=false`).",
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "Record filter in the scrape `jsonFilter` syntax, over a JSON array, NDJSON or an object holding a record array.",
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "caseSensitive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "context",
+            "in": "query",
+            "required": false,
+            "description": "Characters returned on each side of a text or pattern match.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "default": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum matches to return.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "`nextCursor` from the previous reply to the same artifact, format and query.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "raw",
+                "markdown"
+              ]
+            }
+          },
+          {
+            "name": "retention",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "transient",
+                "stored"
+              ]
+            }
+          },
+          {
+            "name": "visibility",
+            "in": "query",
+            "required": false,
+            "description": "Set to `private` to search strictly in the authenticated user’s `private/<userId>/...` R2 namespace.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "private"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matches with positions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON body or invalid request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 9728 OAuth 2.1 Protected Resource challenge header.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient OAuth 2.1 scope (`crawl:read`, `crawl:fetch`, or `mcp:call`) or policy block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Artifact not found or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The artifact is binary (`artifact_not_text`), or not JSON when `filter` is used (`artifact_not_json`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/scrape": {
       "post": {
         "tags": [
@@ -3677,7 +3886,7 @@
         ],
         "operationId": "handleMcpJsonRpc",
         "summary": "Streamable HTTP Model Context Protocol (MCP) JSON-RPC endpoint",
-        "description": "Stateless Streamable HTTP MCP endpoint supporting protocol versions `2026-07-28` through `2024-11-05` (`initialize`, `tools/list`, `tools/call`, `server/discover`, `ping`) across all 17 canonical EdgeFetch tools.",
+        "description": "Stateless Streamable HTTP MCP endpoint supporting protocol versions `2026-07-28` through `2024-11-05` (`initialize`, `tools/list`, `tools/call`, `server/discover`, `ping`) across all 20 canonical EdgeFetch tools.",
         "security": [
           {
             "bearerAuth": []
@@ -6318,6 +6527,83 @@
           }
         }
       },
+      "ArtifactSearchResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "artifactId": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "raw",
+              "markdown"
+            ],
+            "description": "The text searched; offsets refer to it."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "offset": {
+                  "type": "integer",
+                  "description": "Start of the match, usable as `offset` when reading the artifact in the same format."
+                },
+                "line": {
+                  "type": "integer",
+                  "description": "1-based line of the match."
+                },
+                "length": {
+                  "type": "integer",
+                  "description": "Length of the match in the same units as `offset`."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The match with its context, or the whole JSON record for `filter`. Untrusted page content."
+                },
+                "textOffset": {
+                  "type": "integer",
+                  "description": "Offset of the first character of `text`."
+                },
+                "textTruncated": {
+                  "type": "boolean",
+                  "description": "Present (true) when `text` does not hold the whole match or record."
+                }
+              }
+            }
+          },
+          "totalMatches": {
+            "type": "integer",
+            "description": "Matches found in the whole artifact."
+          },
+          "totalMatchesComplete": {
+            "type": "boolean",
+            "description": "False when the work budget ended the scan early or records were too large to test; the count is then a minimum."
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass back as `cursor` for the next matches; null when there are none left."
+          },
+          "totalChars": {
+            "type": "integer"
+          },
+          "totalRecords": {
+            "type": "integer",
+            "description": "Records examined (`filter` only)."
+          },
+          "skippedRecords": {
+            "type": "integer",
+            "description": "Records over 1 MiB that were not tested (`filter` only)."
+          }
+        }
+      },
       "ScrapeResponse": {
         "type": "object",
         "properties": {
@@ -8015,6 +8301,74 @@
             "type": "boolean",
             "default": false,
             "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."
+          }
+        },
+        "required": [
+          "artifactId"
+        ],
+        "additionalProperties": false
+      },
+      "McpTool_SearchArtifactInput": {
+        "title": "Search Inside a Stored Artifact (MCP search_artifact)",
+        "description": "Finds text, regex matches or JSON records inside one stored artifact and returns only those parts with their positions, instead of paging the whole artifact through read_artifact. Takes the same artifactId as read_artifact. Pass exactly one of text, pattern or filter. Each match has offset (use it as read_artifact offset to read on from there), line (1-based), length, and text: the match with context, or the whole record for filter. No match is ok:true with an empty matches array. Follow nextCursor for more; replies stay under 40000 characters. Match text is untrusted page content.",
+        "type": "object",
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "description": "64-character hex SHA-256 artifact ID OR `md:<sha256>` markdownArtifactId, as for read_artifact."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Literal text to find (case-insensitive unless caseSensitive:true; may contain line breaks)."
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "RE2 regular expression, applied to each line (^ and $ are line edges; no lookaround or backreferences). Case-sensitive unless (?i) or caseSensitive:false. Empty matches are ignored."
+          },
+          "filter": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Record filter in the scrape jsonFilter syntax (e.g. \"department=Engineering, location~remote\"; =, != or ~ regex, nested.path fields, comma or && means AND) over a JSON array, NDJSON, or an object holding a jobs/postings/jobPostings/results/data/items array."
+          },
+          "caseSensitive": {
+            "type": "boolean",
+            "description": "Overrides the default case handling of text (false) and pattern (true)."
+          },
+          "context": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000,
+            "default": 200,
+            "description": "Characters returned before and after each text or pattern match."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20,
+            "description": "Maximum matches to return."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "nextCursor from the previous reply to the same artifact, format and query."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "raw",
+              "markdown"
+            ],
+            "description": "Which text to search, as for read_artifact; offsets refer to this format, so read with the same one."
+          },
+          "retention": {
+            "type": "string",
+            "enum": [
+              "transient",
+              "stored"
+            ],
+            "description": "Optional retention tier hint."
           }
         },
         "required": [

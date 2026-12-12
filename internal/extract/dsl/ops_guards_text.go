@@ -85,6 +85,8 @@ var (
 		"unauthorized":               true,
 	}
 
+	navigationHeadings = map[string]bool{"home": true, "index": true, "menu": true, "navigation": true, "search": true, "welcome": true}
+
 	universalNegativeTitlePhrases = []string{
 		"page not found",
 		"404 not found",
@@ -137,6 +139,12 @@ func CheckNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound
 	title := asciiLowerString(strings.TrimSpace(stripTagsInlineLinear(rawTitle)))
 	rawH1, _ := findElementInnerLinear(head, "h1", nil, 0)
 	h1 := asciiLowerString(strings.TrimSpace(stripTagsInlineLinear(rawH1)))
+
+	// A real page can open with a "Search" overlay heading or a plain "Menu" heading, so these words in the first <h1>
+	// count only when the page has no usable title.
+	if title != "" && navigationHeadings[h1] && !isNegativeTitleOrHeading(title, genericTitles, extraNotFound) {
+		h1 = ""
+	}
 
 	for _, candidate := range []string{title, h1} {
 		if candidate == "" {

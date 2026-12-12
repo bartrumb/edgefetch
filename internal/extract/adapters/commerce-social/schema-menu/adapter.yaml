@@ -131,6 +131,19 @@ htmlRoutes:
             - childPath: hasMenuItem
               parentFields:
                 _secName: name
+        _src_ldSecs:
+          arrayPath: ldSecs
+        # Sections without dishes are listed by name, after any dishes.
+        bareSecs:
+          concat:
+            - mAllSecs
+            - hmSecs
+            - _src_ldSecs
+          filter:
+            all:
+              - field: hasMenuItem
+                op: exists
+                not: true
         _src_ldItems:
           arrayPath: ldItems
         allItems:
@@ -141,6 +154,7 @@ htmlRoutes:
             - hmDirectItems
             - topSecItems
             - _src_ldItems
+            - bareSecs
           filter:
             all:
               - field: name
@@ -292,10 +306,45 @@ htmlRoutes:
                 whenVars:
                   - ds
                 template: " — {ds}"
-            itemTemplate: "**{nm}**{pPart}{dPart}"
+              isSec:
+                paths:
+                  - "@type"
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: (MenuSection)
+                    group: 1
+              kind:
+                coalesceVars:
+                  - isSec
+                default: MenuItem
+              menuNm:
+                whenVars:
+                  - isSec
+                paths:
+                  - _menuName
+                steps:
+                  - op: plainField
+                    maxChars: 160
+              itemLine:
+                template: "**{nm}**{pPart}{dPart}"
+              secPlain:
+                whenVars:
+                  - isSec
+                template: "{nm}"
+                fallbackVar: itemLine
+              line:
+                whenVars:
+                  - isSec
+                  - u
+                template: "[{nm}]({u})"
+                fallbackVar: secPlain
+                safeMarkdownTpl: true
+            itemTemplate: "{line}"
             recordFields:
               name: "{nm}"
-              kind: MenuItem
+              kind: "{kind}"
+              menu: "{menuNm}"
               section: "{sec}"
               price: "{pr}"
               priceCurrency: "{cur}"

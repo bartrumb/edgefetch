@@ -181,6 +181,21 @@ htmlRoutes:
                 txt:
                   cssText:
                     - :scope
+            courses:
+              css: "#course_summaries .course_summary"
+              maxItems: 100
+              fields:
+                name:
+                  cssText:
+                    - h3 a
+                    - h3
+                href:
+                  cssAttr:
+                    selector: h3 a
+                    attr: href
+                about:
+                  cssText:
+                    - p
       guard:
         rejectNegativeShell: true
         rejectWafProbe: true
@@ -239,6 +254,7 @@ htmlRoutes:
               maxChars: 160
         h1Clean:
           cssText:
+            - "#content h1" # the first <h1> can be the <noscript> notice
             - h1
           steps:
             - op: plainField
@@ -376,6 +392,18 @@ htmlRoutes:
           join: |+
             
 
+        _hasCourses:
+          lenOf: courses
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        _noOverview:
+          coalesceVars:
+            - syllabus
+            - _hasCourses
         zzzz_guardRejectOk:
           literal: "1"
           steps:
@@ -400,6 +428,49 @@ htmlRoutes:
         sections:
           - heading: Syllabus
             textVar: syllabus
+          - heading: Courses
+            arrayPath: courses
+            limit: 100
+            listStyle: bullet
+            requireItemVar: nm
+            collectLinkVars:
+              - u
+            itemVars:
+              nm:
+                paths:
+                  - name
+                steps:
+                  - op: plainField
+                    maxChars: 240
+              ab:
+                paths:
+                  - about
+                steps:
+                  - op: plainField
+                    maxChars: 300
+              u:
+                paths:
+                  - href
+                steps:
+                  - op: resolveUrl
+                requireHttps: true
+              abPart:
+                whenVars:
+                  - ab
+                template: " — {ab}"
+              plain:
+                template: "{nm}{abPart}"
+              line:
+                whenVars:
+                  - u
+                template: "[{nm}]({u}){abPart}"
+                fallbackVar: plain
+                safeMarkdownTpl: true
+            itemTemplate: "{line}"
+            recordFields:
+              title: "{nm}"
+              url: "{u}"
+              description: "{ab}"
           - heading: Course Overview
-            unlessVar: syllabus
+            unlessVar: _noOverview
             textVar: paraBody

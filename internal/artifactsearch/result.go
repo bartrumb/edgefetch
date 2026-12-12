@@ -42,7 +42,10 @@ type Window struct {
 }
 
 // Done reports that feeding more of the document cannot change the result.
-func (s *Scanner) Done() bool { return s.Stopped && s.Ready == len(s.Matches) }
+func (s *Scanner) Done() bool {
+	ended := s.Stopped || s.JSON.Mode == jsonDone || s.JSON.Mode == jsonBad
+	return ended && s.Ready == len(s.Matches)
+}
 
 // Windows lists the text ranges of the retained matches, for callers that must pass each one through the slice
 // sanitizer read_artifact uses.
@@ -100,10 +103,10 @@ func (s *Scanner) Finish(artifactID, format string, totalChars, maxChars int, te
 		res.Matches = append(res.Matches, out)
 	}
 	if n := len(res.Matches); n < s.Total {
-		c := s.Q.cursorAt(s.Matches[n-1].Next, s.Q.Before+n)
+		c := s.Q.cursorAt(s.Matches[n-1].Next, s.Q.Before+n, s.Matches[n-1].Tok)
 		res.NextCursor = &c
 	} else if s.Stopped {
-		c := s.Q.cursorAt(s.StopOff, res.TotalMatches)
+		c := s.Q.cursorAt(s.StopOff, res.TotalMatches, s.StopTok)
 		res.NextCursor = &c
 	}
 	return res, nil

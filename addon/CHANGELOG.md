@@ -5,6 +5,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Added
+- **Large text, JSON, XML and CSV downloads are kept instead of failing.** A file over the hub's request limit used to return `too_large`, or only a finished site document. The node now streams it to disk and stores all of it in R2 (or the self-hosted hub's data directory), in blocks of about 1 MiB, up to 256 MiB. `fetch_url` and `scrape` return the start of the file and a `set:` artifact ID that `read_artifact`, `search_artifact` and `GET /v1/artifacts/{id}` accept. Reads and searches open only the blocks they need. Hub and node both need this version; with an older one, results are as before. See "Large Downloads" in `docs/USAGE.md`.
 - **`search_artifact` finds things inside a stored artifact.** Agents could page a large artifact with `read_artifact` but not search it. The new MCP tool, `GET /v1/artifacts/{id}/search` and the SDK methods take literal `text`, an RE2 `pattern` or a `jsonFilter`-style record `filter`, and return only the matching parts with their line and `offset` (which works in `read_artifact`). No LLM is involved, access rules are those of `read_artifact`, and replies stay under 40,000 characters with a `nextCursor`. One call does a bounded amount of work; `totalMatchesComplete: false` means the rest of the artifact is behind the cursor. `/v1/agent` runs can use it too.
 
 ### Fixed

@@ -14,10 +14,12 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +30,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -135,6 +138,7 @@ type pendingJob struct {
 	uploading     bool
 	uploadsCount  int
 	uploadedBlobs map[string]bool
+	sets          *jobSets // nil when the job may not store artifact sets
 	doneCh        chan jobOutcome
 	createdAt     time.Time
 }
@@ -927,6 +931,9 @@ func (s *Server) handleAgentArtifactPut(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return http.StatusUnauthorized
 	}
+	if kind := strings.TrimSpace(r.Header.Get("X-Artifact-Kind")); kind != "" {
+		return s.handleSetPartPut(w, r, siteID, kind)
+	}
 	blobSHA := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/agent/artifacts/")))
 	jobID := strings.TrimSpace(r.Header.Get("X-Job-Id"))
 	jobNonce := strings.TrimSpace(r.Header.Get("X-Job-Nonce"))
@@ -1028,7 +1035,7 @@ func (s *Server) handleAgentReply(w http.ResponseWriter, r *http.Request) int {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_job_headers"})
 		return http.StatusBadRequest
 	}
-	dispatchedReqs, allowedBlobs, claimed := s.claimPendingJobReply(jobID, jobNonce, siteID)
+	dispatchedReqs, allowedBlobs, storedSets, claimed := s.claimPendingJobReply(jobID, jobNonce, siteID)
 	if !claimed {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown_or_already_claimed_job"})
 		return http.StatusNotFound
@@ -1084,6 +1091,7 @@ func (s *Server) handleAgentReply(w http.ResponseWriter, r *http.Request) int {
 			}
 		}
 	}
+	trustedSets(reply.Results, storedSets)
 
 	s.completePending(jobID, jobNonce, siteID, jobOutcome{reply: reply, raw: string(decoded)})
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -1123,12 +1131,12 @@ func (s *Server) acquirePendingJobArtifactSlot(jobID, jobNonce, siteID string) (
 	}, 0
 }
 
-func (s *Server) claimPendingJobReply(jobID, jobNonce, siteID string) ([]crawl.Request, map[string]bool, bool) {
+func (s *Server) claimPendingJobReply(jobID, jobNonce, siteID string) ([]crawl.Request, map[string]bool, map[string]artifactset.Summary, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	pj, ok := s.pending[jobID]
 	if !ok || pj.siteID != siteID || !constantTimeEquals(jobNonce, pj.jobNonce) || pj.replyClaimed {
-		return nil, nil, false
+		return nil, nil, nil, false
 	}
 	pj.replyClaimed = true
 	reqs := append([]crawl.Request(nil), pj.requests...)
@@ -1136,7 +1144,11 @@ func (s *Server) claimPendingJobReply(jobID, jobNonce, siteID string) ([]crawl.R
 	for k, v := range pj.uploadedBlobs {
 		blobs[k] = v
 	}
-	return reqs, blobs, true
+	var sets map[string]artifactset.Summary
+	if pj.sets != nil {
+		sets = maps.Clone(pj.sets.stored)
+	}
+	return reqs, blobs, sets, true
 }
 
 func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome) {
@@ -1408,7 +1420,11 @@ func (s *Server) DispatchOrFallback(
 		}
 		return crawl.FetchReply{}, "hub", http.StatusServiceUnavailable, errors.New("no remote agents connected and local fallback crawler disabled")
 	}
-	rep := crawl.ExecuteCallWithTrace(dispCtx, s.cfg.FallbackCrawler, call, derivedHdr, crawl.CallLogger(s.log, derivedHdr), nil)
+	localCtx := dispCtx
+	if owner := s.setOwnerFor(dispCtx, call); owner != "" {
+		localCtx = crawl.WithSetStore(dispCtx, localSetStore{store: s.store, ownerID: owner})
+	}
+	rep := crawl.ExecuteCallWithTrace(localCtx, s.cfg.FallbackCrawler, call, derivedHdr, crawl.CallLogger(s.log, derivedHdr), nil)
 	if replyHitStopOrChallenge(rep) && !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
 		if peerRep, peerVia, ok := s.tryPeerHandoff(dispCtx, call, primaryHost, traceMap); ok {
 			return peerRep, peerVia, http.StatusOK, nil
@@ -1479,6 +1495,11 @@ func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, prima
 		}
 	}
 	peerTok := firstNonEmpty(s.cfg.PeerToken, s.cfg.CallerToken)
+	// A set stored by a peer could not be read here.
+	call.Requests = slices.Clone(call.Requests)
+	for i := range call.Requests {
+		call.Requests[i].StoreLarge = false
+	}
 	bodyBytes, err := json.Marshal(call)
 	if err != nil {
 		return crawl.FetchReply{}, "", false
@@ -1551,6 +1572,7 @@ func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, prima
 		if pu, pErr := url.Parse(base); pErr == nil && pu.Host != "" {
 			peerHost = pu.Host
 		}
+		trustedSets(peerReply.Results, nil)
 		return peerReply, "peer:" + peerHost, true
 	}
 	return crawl.FetchReply{}, "", false
@@ -1643,6 +1665,15 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call
 		createdAt:     time.Now(),
 	}
 
+	if owner := s.setOwnerFor(ctx, call); owner != "" {
+		sess.mu.Lock()
+		capable := sess.hasCapability("artifact-sets-v1")
+		sess.mu.Unlock()
+		if capable {
+			pj.sets = &jobSets{ownerID: owner, blocks: map[string]artifactset.Block{}, stored: map[string]artifactset.Summary{}}
+		}
+	}
+
 	s.mu.Lock()
 	s.pending[jobID] = pj
 	s.mu.Unlock()
@@ -1671,11 +1702,15 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call
 		}
 	}
 	if call.Options.IncludeBody {
-		env["artifacts"] = map[string]any{
+		policy := map[string]any{
 			"mode":            "r2",
 			"retention":       "transient",
 			"maxContentBytes": crawl.MaxMaxBytes,
 		}
+		if pj.sets != nil {
+			policy["sets"] = map[string]any{"maxBytes": artifactset.MaxBytes}
+		}
+		env["artifacts"] = policy
 	}
 	frame, err := json.Marshal(env)
 	if err != nil {
@@ -1738,7 +1773,15 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply, via, status, err := s.DispatchOrFallback(r.Context(), call, target, site, r.Header)
+	ctx := r.Context()
+	fromPeer := strings.TrimSpace(r.Header.Get("X-EdgeFetch-Peer-Hop")) != ""
+	for i := range call.Requests {
+		call.Requests[i].StoreLarge = !fromPeer
+	}
+	if !fromPeer {
+		ctx = withSetOwner(ctx, "owner")
+	}
+	reply, via, status, err := s.DispatchOrFallback(ctx, call, target, site, r.Header)
 	if err != nil {
 		writeJSON(w, status, map[string]string{"error": "hub_unavailable", "message": err.Error()})
 		return

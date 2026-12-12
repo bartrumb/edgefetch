@@ -503,14 +503,14 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'getArtifact',
           summary: 'Read or page a stored artifact from R2',
           description:
-            'Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256` or `md:<sha256>` derived Markdown) using character `offset` and `limit`.',
+            'Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`.',
           security: authReadSecurity(),
           parameters: [
             {
               name: 'blobSha256',
               in: 'path',
               required: true,
-              description: '64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.',
+              description: '64-character lowercase hex SHA-256 (`blobSha256`), `md:<sha256>` derived Markdown ID, or `set:<sha256>` ID of a large download (`artifactSet.id`).',
               schema: { type: 'string' },
             },
             {
@@ -575,7 +575,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
               name: 'blobSha256',
               in: 'path',
               required: true,
-              description: '64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.',
+              description: '64-character lowercase hex SHA-256 (`blobSha256`), `md:<sha256>` derived Markdown ID, or `set:<sha256>` ID of a large download (`artifactSet.id`).',
               schema: { type: 'string' },
             },
             {
@@ -1930,6 +1930,8 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
                   body: { type: 'string' },
                   timing: { type: 'object' },
                   artifact: { type: 'object' },
+                  truncated: { type: 'boolean' },
+                  artifactSet: schemaRef('ArtifactSet'),
                   trace: {
                     type: 'array',
                     items: schemaRef('TraceStep'),
@@ -2117,6 +2119,23 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             skippedRecords: { type: 'integer', description: 'Records over 1 MiB that were not tested (`filter` only).' },
           },
         },
+        ArtifactSet: {
+          type: 'object',
+          description:
+            'A text, JSON, XML or CSV download over the hub request limit, stored in blocks of about 1 MiB (up to 256 MiB in all). The reply holds its start; read or search the rest with `id`.',
+          properties: {
+            id: { type: 'string', pattern: '^set:[0-9a-f]{64}$' },
+            contentType: { type: 'string' },
+            contentSha256: { type: 'string', description: 'SHA-256 of the whole file.' },
+            bytes: { type: 'integer' },
+            chars: { type: 'integer', description: 'Length in UTF-16 code units.' },
+            lines: { type: 'integer' },
+            blocks: { type: 'integer' },
+            retention: { type: 'string', enum: ['transient', 'stored'] },
+            visibility: { type: 'string', enum: ['private'] },
+          },
+          required: ['id', 'contentSha256', 'bytes', 'blocks'],
+        },
         ScrapeResponse: {
           type: 'object',
           properties: {
@@ -2138,6 +2157,11 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             favicon: { type: 'string' },
             contentType: { type: 'string' },
             markdown: { type: 'string' },
+            artifactId: {
+              type: 'string',
+              description: 'Stored raw response, readable with `read_artifact` / `GET /v1/artifacts/{id}`. Starts with `set:` for a large download.',
+            },
+            artifactSet: schemaRef('ArtifactSet'),
             chunks: {
               type: 'array',
               items: { type: 'object' },

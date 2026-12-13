@@ -541,3 +541,21 @@ test('scrape answers a large data file with its start and the set ID', async () 
     }
   });
 });
+
+test('scrape of an over-budget file never claims a stored copy it does not have', async () => {
+  await withBucket(async (bucket) => {
+    const reply = await executeScrapeCall({
+      payload: { url: 'https://data.example.com/index.xml', formats: ['markdown'], visibility: 'private', noCache: true },
+      env: { ARTIFACTS: bucket },
+      executeHubFetch: async (_t: unknown, raw: string) => {
+        const request = (JSON.parse(raw) as { requests: Array<Record<string, unknown>> }).requests[0]!;
+        const result = { outcome: 'ok', status: 200, contentType: 'application/xml', bytes: 13e6, bodyOmitted: true };
+        return { status: 200, via: 'agent:a', bodyText: JSON.stringify({ results: [{ id: request.id, url: request.url, ...result }] }) };
+      },
+    } as unknown as Parameters<typeof executeScrapeCall>[0]);
+    const body = reply.body as Record<string, unknown>;
+    assert.equal(body.edgeBudgetExceeded, true);
+    assert.equal(body.artifactId, undefined);
+    assert.match(String((body.warnings as string[])[0]), /no copy was stored/);
+  });
+});

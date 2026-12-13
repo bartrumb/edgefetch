@@ -5,6 +5,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
+  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
 - `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
 - `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
 - `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered

@@ -474,13 +474,11 @@ htmlRoutes:
           - making sure you&#39;re not a bot!
         extraNotFoundSubstrings:
           - forbidden
+        # Only class names that Mbin/Kbin alone use: this route runs on every host, and blog themes also have
+        # entry--single, entry__meta, comments-tree and entry-comment.
         requireAnyProbe:
           - page-entry-single
-          - entry--single
-          - entry__meta
           - magazine-inline
-          - comments-tree
-          - entry-comment
         requireVars:
           - urlChk
           - misskeyOk

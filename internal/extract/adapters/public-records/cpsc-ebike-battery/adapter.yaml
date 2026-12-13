@@ -41,7 +41,7 @@ htmlRoutes:
         title: { coalesceVars: [ headingText, ogTitle, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
         metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1000 } ] }
         ldDesc: { paths: [ nodes ], each: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }, limit: 1 }
-        bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
+        bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
         desc: { coalesceVars: [ metaDesc, ldDesc ] }
         metaAuthor: { metaKeys: [ author ], steps: [ { op: plainField, maxChars: 128 } ] }
         ldAuthor:

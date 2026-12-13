@@ -144,7 +144,7 @@ htmlRoutes:
             headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
             ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
             title: { coalesceVars: [ headingText, ogTitle ], steps: [ { op: rejectNegativeTitle } ] }
-            bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
+            bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
             desc: { metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 1000 } ] }
             author: { metaKeys: [ author ], steps: [ { op: plainField, maxChars: 128 } ] }
             modified:

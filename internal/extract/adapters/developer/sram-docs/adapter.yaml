@@ -120,7 +120,7 @@ htmlRoutes:
         vars:
           title: { paths: [ manual.title, manual.publicationName ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
           kind: { paths: [ manual.type ], steps: [ { op: plainField, maxChars: 80 } ] }
-          bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
+          bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
           desc: { paths: [ manual.metaDescription ], steps: [ { op: plainField, maxChars: 400 } ] }
           optionModels:
             paths: [ modelOptions ]
@@ -160,8 +160,8 @@ htmlRoutes:
                 note: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
                 isText: { paths: [ content, label, url, step ], steps: [ { op: plainField, maxChars: 20 } ] }
                 isHead: { literal: '1', steps: [ { op: when, when: { var: isText, op: exists, not: true } } ] }
-                head: { whenVars: [ isHead, name ], template: '{level} {name}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
-                tool: { whenVars: [ label ], template: '- {label}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
-                toolNote: { whenVars: [ label, note ], template: '- {label}: {note}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
+                head: { whenVars: [ isHead, name ], template: '{level} {name}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+                tool: { whenVars: [ label ], template: '- {label}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+                toolNote: { whenVars: [ label, note ], template: '- {label}: {note}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
                 out: { coalesceVars: [ head, md, toolNote, tool ] }
               itemBlockTemplate: '{out}'

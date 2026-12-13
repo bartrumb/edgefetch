@@ -196,7 +196,7 @@ htmlRoutes:
         questionMd: { cssHtmlToMd: [ '#question .s-prose', '#question .js-post-body', '#question .post-text' ], markdownFormatted: true }
         questionComments:
           regexSplit: { template: '{commentText}', pattern: "\n", limit: 6 }
-          eachVars: { line: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 }, { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ] } }
+          eachVars: { line: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 }, { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ] } }
           each: { template: '> - *Comment*: {line}', whenVars: [ line ] }
           join: "\n"
           markdownFormatted: true
@@ -227,7 +227,7 @@ htmlRoutes:
               notes: { paths: [ comments ] }
               comments:
                 regexSplit: { template: '{notes}', pattern: "\n", limit: 6 }
-                eachVars: { line: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 }, { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ] } }
+                eachVars: { line: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 }, { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ] } }
                 each: { template: '> - *Comment*: {line}', whenVars: [ line ] }
                 join: "\n"
                 markdownFormatted: true

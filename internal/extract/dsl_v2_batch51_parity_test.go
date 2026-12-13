@@ -21,8 +21,8 @@ var (
 )
 
 const (
-	// b51RawLink is a stress text; a page that shows it as text must not give a link.
-	b51RawLink     = "[label](https://example.org/x)"
+	// b51RawLink is the end of a stress text. A page that shows it as text must not give a link.
+	b51RawLink     = "](https://example.org/x)"
 	b51MaxFailures = 12
 	// b51Share runs one of this many changed pages; a test run with 1 checks all of them in about 40 s.
 	b51Share = 7

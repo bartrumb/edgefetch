@@ -93,5 +93,35 @@
         }
       ]
     }
+  },
+  {
+    "fixture": "lookup-page-comparison-table.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Validate GS1 Identifiers",
+      "description": "Search the GS1 Database by barcode or company.",
+      "markdown": "# Validate GS1 Identifiers\n\n## Overview\n\nSearch the database and look up barcodes, GTINs and GLNs.",
+      "records": [
+        {
+          "title": "Validate GS1 Identifiers"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "lookup-page-comparison-table.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "lookup-page-comparison-table.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "lookup-page-comparison-table.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

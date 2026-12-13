@@ -7,6 +7,32 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
   a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
+- `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
+- `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
+- `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
+  and paged URLs still return the page, because the feed cannot filter.
+- `sec-edgar` respects the filing type in a company URL (`type=10-K`) instead of listing the newest filings of every type.
+- `usajobs` job pages show the location and the full pay range instead of only the lowest pay.
+- Job pages without a salary no longer show company, location, type and date twice.
+- `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
+  and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
+
+### Changed
+- A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
+  turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
+  overflowed and every page parsed all of them again.
+- **Seventeen more site extractors are pure-data specs (DSL batch 48).** 1,031 of 1,124 routes (91.7%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - Storefront product pages (`vtex`, `sap-commerce-occ`, `oracle-commerce`, `hcl-websphere-commerce`,
+    `lightspeed-ecom`, `smartetailing`, `ecwid`, `big-cartel`, `spree-solidus`, `saleor`) show availability, category,
+    MPN, color, material, rating, all images and a variant table. SKUs no longer carry Markdown escapes, prices in
+    "R$" or "HK$" are no longer labelled USD, and a shop's own number is no longer printed as GTIN.
+  - `smartetailing` shows the full description, the specification table and the part numbers.
+  - `upcitemdb-barcodelookup` uses the product name as title, shows category, store prices and other names, and no
+    longer prints the barcode as the model.
+  - `open-icecat` product pages show brand, GTIN, product code and category.
+  - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
+  - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
 
 ## [2.8.56] - 2026-12-13
 

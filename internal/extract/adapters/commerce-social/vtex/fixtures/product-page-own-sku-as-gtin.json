@@ -1,0 +1,29 @@
+{
+  "adapterId": "vtex",
+  "mode": "html",
+  "inputUrl": "https://www.motorola.com.br/smartphone-motorola-edge-50/p",
+  "mockPayload": "<!doctype html><html><head><title>Smartphone Motorola Edge 50</title><link rel=\"preconnect\" href=\"https://brmotorolanew.vtexassets.com\"><script type=\"application/ld+json\">{\"@context\": \"https://schema.org/\", \"@type\": \"Product\", \"name\": \"Smartphone Motorola Edge 50 5G\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Motorola\"}, \"image\": \"https://brmotorolanew.vtexassets.com/arquivos/ids/171623/edge-50-steelwool.png\", \"description\": \"Celular 5G Motorola Edge 50 256GB\", \"mpn\": \"7892597354528\", \"sku\": \"00001583\", \"gtin\": \"00001583\", \"offers\": {\"@type\": \"AggregateOffer\", \"lowPrice\": 2499, \"highPrice\": 2499, \"priceCurrency\": \"BRL\", \"offers\": [{\"@type\": \"Offer\", \"price\": 2499, \"priceCurrency\": \"BRL\", \"availability\": \"http://schema.org/OutOfStock\", \"sku\": \"00001583\"}, {\"@type\": \"Offer\", \"price\": 2499, \"priceCurrency\": \"BRL\", \"availability\": \"http://schema.org/InStock\", \"sku\": \"00001585\"}]}}</script></head><body><h1>Smartphone Motorola Edge 50 5G</h1></body></html>",
+  "expectTitleIncludes": "Motorola Edge 50",
+  "expectMarkdownIncludes": [
+    "BRL 2499.00",
+    "- **MPN**: `7892597354528`",
+    "| `00001585` | BRL 2499.00 | In Stock |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

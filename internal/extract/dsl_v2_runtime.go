@@ -698,6 +698,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if msg := dsl.ValidateAllowMountShell(spec.Guard); msg != "" {
 		return fmt.Errorf("%s.%s", scope, msg)
 	}
+	if msg := dsl.ValidateReplaceLinks(spec); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	if js := spec.Source.JSON; js != nil {
 		switch js.EmbeddedFrom {
 		case "", "inertia_data_page", "script_id", "data_attr", "xssi":
@@ -997,6 +1000,10 @@ func executeDSLV2HTMLRouteGo(
 	if hr.DSLV2 == nil {
 		return nil
 	}
+	rejected, screened := hr.DSLV2.RejectsPage(ctx.rawHTML, ctx.baseURL)
+	if rejected {
+		return nil
+	}
 	spec := hr.DSLV2.Spec()
 	if spec == nil {
 		return nil
@@ -1037,6 +1044,7 @@ func executeDSLV2HTMLRouteGo(
 		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
 		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
 		Sanitizer:                   hooks,
+		PageScreened:                screened,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil

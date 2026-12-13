@@ -77,12 +77,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 
 	// A route offered someone else's page stops here, before guards, parsing and its other vars.
-	if rawRequiredVarBlank(&spec, input.Body) {
+	screened := opts.PageScreened && depth == 0
+	if !screened && rawRequiredVarBlank(&spec, input.Body) {
 		return nil, false
 	}
 
 	// 2. Pre-parse guards (64 KiB probe + negative HTML shell guard).
-	if !evalPreParseGuard(input, spec.Guard, spec.Source.Kind, vc) {
+	if !screened && !evalPreParseGuard(input, spec.Guard, spec.Source.Kind, vc) {
 		return nil, false
 	}
 
@@ -496,7 +497,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		hasArray := false
 		if sec.ParallelArrays != nil {
 			hasArray = true
-			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, MaxCollectionItems)
+			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, input.Params, MaxCollectionItems)
 			rawSourceLen = len(rawArr)
 		} else if sec.ObjectEntries != nil {
 			rawArr, rawSourceLen = extractObjectEntries(rootObj, sec.ObjectEntries)
@@ -1518,10 +1519,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 
 	doc := &Document{
-		Title:      title,
-		Markdown:   strings.Join(blocks, "\n\n"),
-		Links:      links,
-		Records:    collectedRecords,
+		Title:    title,
+		Markdown: strings.Join(blocks, "\n\n"),
+		Links:    links,
+		Records:  collectedRecords,
+
+		ReplaceLinks: emit.ReplaceLinks,
+
 		Total:      pagDoc.Total,
 		Returned:   pagDoc.Returned,
 		Truncated:  pagDoc.Truncated,

@@ -166,19 +166,6 @@ func hasPrimaryShopifyOrWooMarkersWave2b(slice string) bool {
 	return false
 }
 
-func isExcludedBigCartelHost(rawURL string) bool {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return false
-	}
-	switch strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") {
-	case "www.bigcartel.com", "bigcartel.com", "api.bigcartel.com", "my.bigcartel.com",
-		"developers.bigcartel.com", "blog.bigcartel.com", "assets.bigcartel.com", "help.bigcartel.com":
-		return true
-	}
-	return false
-}
-
 // FormatWave2bCommerceMode dispatches Wave 2B commerce twin modes (`#6-#13`) for Go WASM & declarative manifests.
 func FormatWave2bCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
 	switch mode {
@@ -285,20 +272,12 @@ func ExtractWave2bCommerceHTML(rawURL, rawHTML, _ string, extractorID string) *P
 
 	var res *PostFetchSiteResult
 	switch extractorID {
-	case "ecwid":
-		res = extractEcwidHTML(rawURL, rawHTML, slice)
-	case "big-cartel":
-		res = extractBigCartelHTML(rawURL, rawHTML, slice)
 	case "wix-stores":
 		res = extractWixStoresHTML(rawURL, rawHTML, slice)
 	case "square-online":
 		res = extractSquareOnlineHTML(rawURL, rawHTML, slice)
-	case "spree-solidus":
-		res = extractSpreeSolidusHTML(rawURL, rawHTML, slice)
 	case "medusa":
 		res = extractMedusaHTML(rawURL, rawHTML, slice)
-	case "saleor":
-		res = extractSaleorHTML(rawURL, rawHTML, slice)
 	case "prestashop":
 		res = extractPrestaShopHTML(rawURL, rawHTML, slice)
 	case "legacy-cart":
@@ -312,81 +291,6 @@ func ExtractWave2bCommerceHTML(rawURL, rawHTML, _ string, extractorID string) *P
 		return nil
 	}
 	return res
-}
-
-func extractEcwidHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
-	hasMarker := strings.Contains(slice, "app.ecwid.com/script.js") ||
-		strings.Contains(slice, "xProductBrowser") ||
-		strings.Contains(slice, "ecwid-product") ||
-		strings.Contains(slice, "data-ecwid-") ||
-		strings.Contains(slice, "ecwid.com/store/") ||
-		strings.Contains(slice, "ecwid-productBrowser-")
-	if !hasMarker {
-		return nil
-	}
-	if res := extractGenericCommerceProductHTML(rawURL, rawHTML, "ecwid"); res != nil {
-		return res
-	}
-	doc := extract.ParseHTMLDoc(rawHTML, 512*1024)
-	title := SanitizeCommerceField(firstNonEmptyStrWave2a(
-		doc.Text(".ecwid-productBrowser-head"),
-		doc.Text(".ecwid-productBrowser-details-name"),
-		doc.Text("h1"),
-	), 300)
-	priceText := doc.Text(".ecwid-productBrowser-price-value")
-	if title == "" || strings.TrimSpace(priceText) == "" {
-		return nil
-	}
-	pricePtr, curPtr := parseCommercePriceAndCurrency(priceText)
-	if curPtr != nil {
-		curPtr = normalizeISOCurrency3Commerce(*curPtr)
-	}
-	if pricePtr == nil {
-		return nil
-	}
-	sku := SanitizeCommerceField(doc.Text(".ecwid-productBrowser-sku"), 120)
-	rec := CatalogRecord{
-		Platform:  "ecwid",
-		Origin:    originFromURLStr(rawURL),
-		ProductID: firstNonEmptyStrWave2a(sku, title),
-		Handle:    sku,
-		URL:       rawURL,
-		Title:     title,
-		Options:   []CatalogOption{},
-		Variants: []CatalogVariantRecord{{
-			VariantID: firstNonEmptyStrWave2a(sku, "default"),
-			SKU:       strPtrOrNil(sku),
-			Title:     strPtrOrNil(title),
-			Options:   []string{},
-			Price:     pricePtr,
-			Currency:  curPtr,
-		}},
-	}
-	md := "# " + title + "\n\n- **Price**: " + formatGenericMoneyDisplay(pricePtr, curPtr)
-	if sku != "" {
-		md += "\n- **SKU**: `" + sku + "`"
-	}
-	return &PostFetchSiteResult{
-		ExtractorID: "ecwid",
-		Title:       title,
-		Markdown:    md,
-		Records:     []CatalogRecord{rec},
-	}
-}
-
-func extractBigCartelHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
-	if isExcludedBigCartelHost(rawURL) {
-		return nil
-	}
-	hasMarker := strings.Contains(slice, "Served from Big Cartel Storefront") ||
-		strings.Contains(slice, `name="generator" content="Big Cartel"`) ||
-		strings.Contains(slice, `name='generator' content='Big Cartel'`) ||
-		strings.Contains(slice, "assets.bigcartel.com/product_images/") ||
-		strings.Contains(slice, "images.bigcartel.com/")
-	if !hasMarker {
-		return nil
-	}
-	return extractGenericCommerceProductHTML(rawURL, rawHTML, "big-cartel")
 }
 
 func extractWixStoresHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
@@ -794,21 +698,6 @@ func extractSquareOnlineHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult
 	}
 }
 
-func extractSpreeSolidusHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
-	hasMarker := strings.Contains(slice, "spree_") ||
-		strings.Contains(slice, `data-hook="product_`) ||
-		strings.Contains(slice, `data-hook='product_`) ||
-		strings.Contains(slice, "spree-product") ||
-		strings.Contains(slice, `data-js="variant-radio"`) ||
-		strings.Contains(slice, `data-js='variant-radio'`) ||
-		strings.Contains(slice, "Solidus") ||
-		strings.Contains(slice, "spreecommerce")
-	if !hasMarker {
-		return nil
-	}
-	return extractGenericCommerceProductHTML(rawURL, rawHTML, "spree-solidus")
-}
-
 func extractMedusaHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
 	hasMarker := strings.Contains(slice, "_medusa_") ||
 		strings.Contains(slice, "medusajs") ||
@@ -950,18 +839,6 @@ func extractMedusaHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
 		Links:       imgs,
 		Records:     []CatalogRecord{rec},
 	}
-}
-
-func extractSaleorHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
-	hasMarker := strings.Contains(slice, "saleor.cloud") ||
-		strings.Contains(slice, "saleor-storefront") ||
-		strings.Contains(slice, "@saleor/") ||
-		(strings.Contains(strings.ToLower(rawURL), "saleor.") &&
-			(strings.Contains(slice, "application/ld+json") || strings.Contains(slice, "itemscope")))
-	if !hasMarker {
-		return nil
-	}
-	return extractGenericCommerceProductHTML(rawURL, rawHTML, "saleor")
 }
 
 func extractPrestaShopHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {

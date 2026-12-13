@@ -14,6 +14,12 @@ func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurren
 	return dispatchLegacyHTMLModeToDSLV2Route(adapterID, -1, rawHTML, baseURL, getCurrentMD, extractorID)
 }
 
+// ApplyAdapterDSLV2HTML runs the built-in adapter's dslV2 html routes on one page without matching the route's hosts,
+// for callers and tests outside this package that already know which adapter they want.
+func ApplyAdapterDSLV2HTML(adapterID, rawHTML, pageURL string) *DeclarativePostFetchResult {
+	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, pageURL, nil, adapterID)
+}
+
 // dispatchLegacyHTMLModeToDSLV2Route runs a specific `htmlRoutes[routeIdx]` (or every `mode: dsl_v2` htmlRoute in
 // order when routeIdx < 0) on the built-in adapter, without re-matching the built-in route's hosts.
 func dispatchLegacyHTMLModeToDSLV2Route(adapterID string, routeIdx int, rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
@@ -67,6 +73,23 @@ func dispatchLegacyHTMLModeToDSLV2Route(adapterID string, routeIdx int, rawHTML,
 		}
 	}
 	return nil
+}
+
+// registerBuiltinHTMLModesStorefronts registers the storefront product pages that moved from internal/catalog to dslV2
+// routes (DSL v2 batch 48); called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesStorefronts() {
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"vtex_html":            "vtex",
+		"sap_occ_html":         "sap-commerce-occ",
+		"oracle_commerce_html": "oracle-commerce",
+		"hcl_wcs_html":         "hcl-websphere-commerce",
+		"lightspeed_ecom_html": "lightspeed-ecom",
+		"smartetailing_html":   "smartetailing",
+		"ecwid_html":           "ecwid",
+		"big_cartel_html":      "big-cartel",
+		"spree_solidus_html":   "spree-solidus",
+		"saleor_html":          "saleor",
+	})
 }
 
 // registerDSLV2DispatchHTMLModes registers each migrated legacy HTML mode as a dispatcher to its adapter's dslV2 route.

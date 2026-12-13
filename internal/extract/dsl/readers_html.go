@@ -486,6 +486,9 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 		} else {
 			rootObj[name] = readJSONLdNamed(input.Body, js)
 		}
+		if list, _ := rootObj[name].([]any); len(list) == 0 && hs.JSONLd[name].Microdata {
+			rootObj[name] = readMicrodataNamed(hctx, hs.JSONLd[name])
+		}
 	}
 	for _, name := range sortedMapKeys(hs.JSObjects) {
 		if val := readJSValue(input.Body, hs.JSObjects[name]); val != nil {

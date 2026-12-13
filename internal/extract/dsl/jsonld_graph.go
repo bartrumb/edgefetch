@@ -330,6 +330,9 @@ func (c *jsonLDPageCache) readExact(spec HTMLJSONLdSpec) []any {
 // validateJSONLdGraphOptions holds the compile-time rules of the graph options (mirrored by jsonLdGraphReason in
 // hub/scripts/adapter-schema-and-docs.mjs).
 func validateJSONLdGraphOptions(js HTMLJSONLdSpec, at string) string {
+	if js.Microdata && (js.ExpandItemLists || js.Nested || len(js.ResolveRefs) > 0) {
+		return at + ".microdata cannot be combined with expandItemLists, nested or resolveRefs"
+	}
 	if !js.ExactTypes {
 		if js.Nested {
 			return at + ".nested requires exactTypes"

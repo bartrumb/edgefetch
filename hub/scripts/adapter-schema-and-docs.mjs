@@ -1714,10 +1714,11 @@ export const DSL_V2_SCHEMA_KEYS = {
   findInArray: new Set([
     'arrayPath', 'matchField', 'matchFields', 'endsWithField', 'matchTemplate', 'endsWithTemplate', 'ignoreCase',
   ]),
-  parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter']),
+  parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter', 'prefixFilter']),
+  prefixFilter: new Set(['field', 'param']),
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
-  htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs']),
+  htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
@@ -1838,7 +1839,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'blockquoteTemplate', 'blockquoteWhenVar', 'introVar', 'bullets', 'objectLinksPath',
     'kvTables', 'bodyVar', 'bodyFallbackHeading', 'footerItalicTemplate', 'footerItalicWhenVar',
     'sections', 'appendCurrentMdDelta', 'codeByPath',
-    'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
+    'linksVars', 'linkTemplates', 'replaceLinks', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
   recordType: new Set([
@@ -2067,6 +2068,9 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
     if (spec.defaults.source !== undefined) inh.source = true;
     if (spec.defaults.emit !== undefined) inh.emit = true;
   }
+
+  const replaceLinksErr = replaceLinksReason(spec);
+  if (replaceLinksErr) throw new Error(`${ctxPath}.${replaceLinksErr}`);
 
   if (spec.guard !== undefined) {
     validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn, meta);
@@ -2894,6 +2898,9 @@ function validateParallelArraysV2(pa, ctxPath, assertKeysFn) {
   if (pa.priorityFilterAfter !== undefined) {
     assertKeysFn(pa.priorityFilterAfter, DSL_V2_SCHEMA_KEYS.priorityFilterAfter, `${ctxPath}.priorityFilterAfter`);
   }
+  if (pa.prefixFilter !== undefined) {
+    assertKeysFn(pa.prefixFilter, DSL_V2_SCHEMA_KEYS.prefixFilter, `${ctxPath}.prefixFilter`);
+  }
 }
 
 export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}) {
@@ -3449,6 +3456,16 @@ export function allowMountShellReason(guard) {
   return '';
 }
 
+// Mirrors dsl.ValidateReplaceLinks (`emit.replaceLinks`): returns a reason string, or ''.
+export function replaceLinksReason(spec) {
+  const kind = spec.source?.kind;
+  if (spec.emit?.replaceLinks !== undefined && typeof spec.emit.replaceLinks !== 'boolean') return 'emit.replaceLinks must be a boolean';
+  if (spec.emit?.replaceLinks === true && kind && kind !== 'html' && kind !== 'hydration') {
+    return 'emit.replaceLinks needs source.kind html or hydration';
+  }
+  return '';
+}
+
 // Mirrors dsl.ValidateRejectSmallPage (`guard.rejectSmallPage`): returns a reason string, or ''.
 export function rejectSmallPageReason(rules) {
   if (rules === undefined || rules === null) return '';
@@ -3476,6 +3493,10 @@ const JSON_LD_REF_PATH = /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*$/
 function jsonLdGraphReason(js, at) {
   const L = DSL_V2_SCRIPT_STATE_LIMITS;
   const refs = js.resolveRefs ?? [];
+  if (js.microdata !== undefined && typeof js.microdata !== 'boolean') return `${at}.microdata must be a boolean`;
+  if (js.microdata && (js.expandItemLists || js.nested || refs.length > 0)) {
+    return `${at}.microdata cannot be combined with expandItemLists, nested or resolveRefs`;
+  }
   if (js.exactTypes !== true) {
     if (js.nested) return `${at}.nested requires exactTypes`;
     if (refs.length > 0) return `${at}.resolveRefs requires exactTypes`;

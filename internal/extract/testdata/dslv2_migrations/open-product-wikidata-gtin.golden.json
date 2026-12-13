@@ -46,6 +46,40 @@
     "ok": false
   },
   {
+    "fixture": "entry-page-layout-tables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Eco Office Multifunktions-Papier 80g",
+      "author": "Antalis GmbH, Frechen",
+      "markdown": "# Eco Office Multifunktions-Papier 80g\n\n- **GTIN**: `4021777036586`\n\n## Attributes\n\n| Field | Value |\n| --- | --- |\n| Hauptkategorie | Haushalt |\n| Unterkategorie | Papeterie |\n| Name | Kopierpapier |\n| Detailname | Eco Office Multifunktions-Papier 80g |\n| Hersteller | Antalis GmbH, Frechen |\n| Herkunftsland | Deutschland |",
+      "records": [
+        {
+          "category": "Haushalt / Papeterie",
+          "gtin": "4021777036586",
+          "origin": "Deutschland",
+          "title": "Eco Office Multifunktions-Papier 80g",
+          "vendor": "Antalis GmbH, Frechen"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "entry-page-layout-tables.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "entry-page-layout-tables.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "entry-page-layout-tables.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "gtin-only.json",
     "case": "positive",
     "ok": true,

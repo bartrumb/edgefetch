@@ -1,0 +1,10 @@
+{
+  "adapterId": "apple-app-store",
+  "mode": "html",
+  "inputUrl": "https://apps.apple.com/us/app/example-agent/id6443476492",
+  "mockPayload": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Example Agent App - App Store</title><meta name=\"version\" content=\"2646.1.0-external\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"Example Agent\",\"description\":\"An example client for secure network access.\",\"applicationCategory\":\"UtilitiesApplication\",\"operatingSystem\":\"Requires iOS 13.0 or later.\",\"author\":{\"@type\":\"Organization\",\"name\":\"Example Inc.\"},\"offers\":{\"@type\":\"Offer\",\"price\":0}}</script></head><body><main><h1>Example Agent</h1><section><h2>What's New</h2><p>- Fixed an issue preventing some users from connecting after updating the app to version 1.5. - Re-release of previous version (1.4).</p><div class=\"metadata svelte-1t5dyc5\"><span class=\"svelte-1t5dyc5\">Version 1.12.7</span> <time datetime=\"2026-10-20\">Oct 20</time></div></section></main></body></html>",
+  "expectTitleIncludes": "Example Agent",
+  "expectMarkdownIncludes": [
+    "- **Latest Version**: `1.12.7`"
+  ]
+}

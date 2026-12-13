@@ -132,5 +132,69 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Merino Jersey",
+      "description": "A light wool jersey.",
+      "author": "NorthTrail",
+      "markdown": "# Merino Jersey\n\n- **Brand**: NorthTrail\n- **GTIN**: `4006381333931`\n- **Price**: EUR 165.00\n- **Availability**: In Stock\n- **MPN**: `NT-MJ`\n\n## Description\n\nA light wool jersey.",
+      "links": [
+        "https://www.example-lightspeed-shop.com/img/jersey.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "A light wool jersey.",
+          "handle": "",
+          "images": [
+            "https://www.example-lightspeed-shop.com/img/jersey.jpg"
+          ],
+          "options": [],
+          "origin": "https://www.example-lightspeed-shop.com",
+          "platform": "lightspeed-ecom",
+          "productId": "Merino Jersey",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Merino Jersey",
+          "updatedAt": null,
+          "url": "https://www.example-lightspeed-shop.com/merino-jersey.html",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 165,
+              "sku": null,
+              "title": "Merino Jersey",
+              "variantId": ""
+            }
+          ],
+          "vendor": "NorthTrail"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-microdata.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

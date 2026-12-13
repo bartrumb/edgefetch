@@ -8565,7 +8565,7 @@ export async function executeScrapeCall(params: {
           .join('\n\n');
   }
   if (htmlJobPosting && isHtmlBody && !alternateMarkdownBody && !customShopifyDoc) {
-    const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting);
+    const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting, markdown);
     if (jpHeader && !/\*\*Compensation\*\*:/.test(markdown.slice(0, 400))) {
       const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
       markdown = topHeadingMatch

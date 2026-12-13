@@ -626,3 +626,28 @@ func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {
 		t.Fatalf("array-only title must not become the title: %q", res.Title)
 	}
 }
+
+// The NEOGOV feed cannot filter or page, so a filtered careers URL must not be answered with the agency's full list.
+func TestNeogovCareersPageUsesFeedOnlyWithoutFilters(t *testing.T) {
+	raw, err := os.ReadFile(resolveManifestPath("neogov"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := ParseDeclarativeYAMLManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for u, want := range map[string]bool{
+		"https://www.governmentjobs.com/careers/lacounty":                       true,
+		"https://www.governmentjobs.com/careers/lacounty?sort=PostingDate":      true,
+		"https://www.governmentjobs.com/careers/lacounty?keywords=nurse":        false,
+		"https://www.governmentjobs.com/careers/lacounty?page=2":                false,
+		"https://www.governmentjobs.com/careers/lacounty?department%5B0%5D=DHS": false,
+		"https://www.governmentjobs.com/careers/lacounty/jobs/4050839-0":        false,
+		"https://www.governmentjobs.com/careers/home":                           false,
+	} {
+		if m, ok := wave2dJobsTestResolveManifest(t, manifest, u); ok != want {
+			t.Errorf("%s: matched=%v (%+v), want %v", u, ok, m, want)
+		}
+	}
+}

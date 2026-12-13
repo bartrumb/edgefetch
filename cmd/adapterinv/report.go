@@ -28,7 +28,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 	clusters, fmtRemFuncs, fmtRemLOC, helperRemFuncs, helperRemLOC := ComputeDuplicateClusters(idx, res, guardDiffs)
 	topPrims := ComputeTopMissingPrimitives(res.EntryPoints, res.CombinedRoutes)
 
-	// Count distinct Go extractor functions (deduping shared functions like parseIcimsPortalHTMLDeclHTML or ExtractWave2aCommerceHTML).
+	// Count distinct Go extractor functions (deduping shared functions like parseIcimsPortalHTMLDeclHTML or ExtractWave2bCommerceHTML).
 	uniqGoFuncs := make(map[string]bool)
 	var kindCounts EntryPointKindCounts
 	kindCounts.Total = len(res.EntryPoints)

@@ -91,6 +91,9 @@ type Input struct {
 
 // ExecuteOptions configures optional host callbacks for Execute.
 type ExecuteOptions struct {
+	// PageScreened skips the checks that LazySpec.RejectsPage has already run on this spec, body and URL.
+	PageScreened bool
+
 	HTMLToMarkdown HTMLToMarkdownFunc
 	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
 	HTMLToMarkdownNoImages HTMLToMarkdownFunc
@@ -268,6 +271,14 @@ type ParallelArraysSpec struct {
 	Fields              map[string]string        `json:"fields"`
 	MaxItems            int                      `json:"maxItems,omitempty"`
 	PriorityFilterAfter *PriorityFilterAfterSpec `json:"priorityFilterAfter,omitempty"`
+	PrefixFilter        *PrefixFilterSpec        `json:"prefixFilter,omitempty"`
+}
+
+// PrefixFilterSpec keeps only zipped rows whose Field starts with the URL parameter Param (case-insensitive). Without
+// that parameter it is off; with it, PriorityFilterAfter is off.
+type PrefixFilterSpec struct {
+	Field string `json:"field"`
+	Param string `json:"param"`
 }
 
 // PriorityFilterAfterSpec restricts zipped rows beyond Index to an allowed set of Field values.
@@ -322,6 +333,9 @@ type HTMLJSONLdSpec struct {
 	ExactTypes      bool     `json:"exactTypes,omitempty"`
 	Nested          bool     `json:"nested,omitempty"`
 	ResolveRefs     []string `json:"resolveRefs,omitempty"`
+	// Microdata (batch 48) reads the page's Microdata items of the same types, as nodes of the same shape, when no
+	// JSON-LD node matches.
+	Microdata bool `json:"microdata,omitempty"`
 }
 
 // HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object (or JSON array when
@@ -1161,8 +1175,11 @@ type EmitSpec struct {
 	AppendCurrentMdDelta *AppendCurrentMdDeltaSpec `json:"appendCurrentMdDelta,omitempty"`
 	CodeByPath           *CodeByPathSpec           `json:"codeByPath,omitempty"`
 
-	LinksVars                []string                  `json:"linksVars,omitempty"`
-	LinkTemplates            []string                  `json:"linkTemplates,omitempty"`
+	LinksVars     []string `json:"linksVars,omitempty"`
+	LinkTemplates []string `json:"linkTemplates,omitempty"`
+	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
+	// other links after them.
+	ReplaceLinks             bool                      `json:"replaceLinks,omitempty"`
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`

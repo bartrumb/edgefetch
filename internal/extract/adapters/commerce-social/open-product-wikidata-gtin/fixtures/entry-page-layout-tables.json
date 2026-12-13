@@ -1,0 +1,29 @@
+{
+  "adapterId": "open-product-wikidata-gtin",
+  "mode": "html",
+  "inputUrl": "https://opengtindb.org/index.php?cmd=ean1&ean=4021777036586",
+  "mockPayload": "<!doctype html><html><head><title>4021777036586 Open EAN Database - Datenbank und Produktbewertung</title></head><body><table><tr><td><a href=\"/\">Start</a></td><td>Suche</td></tr></table><table><tr><td><table><tr><td><b>Hauptkategorie:</b></td><td>Haushalt</td></tr><tr><td><b>Unterkategorie:</b></td><td>Papeterie</td></tr><tr><td><b>Name:</b></td><td>Kopierpapier</td></tr><tr><td><b>Detailname:</b></td><td>Eco Office Multifunktions-Papier 80g</td></tr><tr><td><b>Hersteller:</b></td><td>Antalis GmbH, Frechen</td></tr><tr><td><b>Herkunftsland:</b></td><td>Deutschland</td></tr></table></td></tr></table></body></html>",
+  "expectTitleIncludes": "Eco Office Multifunktions-Papier",
+  "expectMarkdownIncludes": [
+    "- **GTIN**: `4021777036586`",
+    "| Hersteller | Antalis GmbH, Frechen |",
+    "| Herkunftsland | Deutschland |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

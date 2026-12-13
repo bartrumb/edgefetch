@@ -52,6 +52,12 @@ match:
           charset: digits
           minLen: 1
           maxLen: 10
+        # EDGAR's own "Filing Type" filter: "10-K" also finds "10-K/A".
+        - name: type
+          param: formType
+          charset: cpsc_query_term
+          maxLen: 20
+          optional: true
       derivedParams:
         paddedCik:
           fromParam: rawCik
@@ -142,6 +148,10 @@ extract:
         - tickers
       join: ", "
       fallbackTemplate: "CIK {paddedCik}"
+    formNote:
+      template: " of type {formType}"
+      whenVars:
+        - formType
   titleTemplate: "{name} ({tickersPlain}) \u2014 SEC EDGAR"
   titleWhenVar: tickersPlain
   titleFallbackTemplate: "{name} (CIK {paddedCik}) \u2014 SEC EDGAR"
@@ -166,6 +176,8 @@ extract:
       whenVar: fye
   sections:
     - heading: Recent SEC Filings
+      headingTemplate: "Recent SEC Filings{formNote}"
+      emptyText: No matching filings in the company's recent filings list.
       parallelArrays:
         basePath: filings.recent
         fields:
@@ -175,6 +187,9 @@ extract:
           accessionNumber: accessionNumber
           primaryDocument: primaryDocument
           items: items
+        prefixFilter:
+          field: form
+          param: formType
         priorityFilterAfter:
           index: 12
           field: form

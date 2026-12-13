@@ -1,0 +1,28 @@
+{
+  "adapterId": "saleor",
+  "mode": "html",
+  "inputUrl": "https://storefront.example-shop.com/products/monospace-tee",
+  "mockPayload": "<!doctype html><html><head><title>Monospace Tee</title><link rel=\"preconnect\" href=\"https://example-shop.saleor.cloud\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Monospace Tee\", \"description\": \"A soft cotton tee.\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Saleor\"}, \"image\": \"https://example-shop.saleor.cloud/media/tee.webp\", \"offers\": {\"@type\": \"AggregateOffer\", \"lowPrice\": 20, \"highPrice\": 25, \"priceCurrency\": \"USD\", \"offers\": [{\"@type\": \"Offer\", \"price\": 20, \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/OutOfStock\", \"sku\": \"TEE-S\"}, {\"@type\": \"Offer\", \"price\": 25, \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\", \"sku\": \"TEE-M\"}]}}</script></head><body><h1>Monospace Tee</h1></body></html>",
+  "expectTitleIncludes": "Monospace Tee",
+  "expectMarkdownIncludes": [
+    "USD 25.00",
+    "| `TEE-S` | USD 20.00 | Out of Stock |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

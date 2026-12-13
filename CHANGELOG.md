@@ -8,6 +8,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 
 ### Fixed
+- `scrape` of a text or data file between 4 and 16 MiB that nothing can convert to Markdown (for example a large XML
+  index) returned empty text, and for some users no artifact ID, while saying the file was stored. The node now keeps
+  it like any larger file: the reply has its start and a `set:` artifact ID. Nodes need this version. The warning no
+  longer claims a stored copy when there is none.
 - **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
   (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
   then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried

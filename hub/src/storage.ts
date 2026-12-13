@@ -114,7 +114,7 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
 }
 
 // The Go hub mirrors this as scrapePipelineVersion (internal/hub/scrape_envelope.go); the hub parity test fails if they differ.
-export const SCRAPE_PIPELINE_VERSION = 44;
+export const SCRAPE_PIPELINE_VERSION = 45;
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000; // 1 day (`tmp/` prefix lifecycle)
 export const STORED_RETENTION_MS = 30 * 24 * 60 * 60_000; // 30 days (`raw/` prefix lifecycle)
@@ -545,7 +545,7 @@ export function buildCapabilities(
     BOT_SIGNING_PRIVATE_KEY?: string;
     BOT_SIGNING_PUBLIC_KEY?: string;
   },
-  version = '2.8.54',
+  version = '2.8.55',
 ): HubCapabilities {
   const searchProviders: string[] = ['edge-map'];
   if (env.SEARCH) searchProviders.push('d1-fts5');

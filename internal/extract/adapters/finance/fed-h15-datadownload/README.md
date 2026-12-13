@@ -29,6 +29,7 @@ Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and rel
 - [`fixtures/html-choose.json`](./fixtures/html-choose.json)
 - [`fixtures/html-table.json`](./fixtures/html-table.json)
 - [`fixtures/multi-series.json`](./fixtures/multi-series.json)
+- [`fixtures/release-banner-h1.json`](./fixtures/release-banner-h1.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fed-h15-datadownload

@@ -236,5 +236,32 @@
     "fixture": "resource-rows.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "usa-banner-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Airline On-Time Performance Data",
+      "markdown": "# Airline On-Time Performance Data\n\n| Database Name: Airline On-Time Performance Data |\n| --- |\n| Database Profile |\n\nMarketing carriers market flights for themselves and for regional code share partners.",
+      "links": [
+        "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD"
+      ],
+      "records": [
+        {
+          "source": "bts-transtats",
+          "title": "Airline On-Time Performance Data",
+          "url": "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "usa-banner-h1.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

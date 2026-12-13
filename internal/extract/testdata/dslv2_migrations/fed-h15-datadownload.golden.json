@@ -145,5 +145,33 @@
       "total": 2,
       "returned": 2
     }
+  },
+  {
+    "fixture": "release-banner-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Reserve Board - H.15 - Selected Interest Rates (Daily) - December 11, 2026",
+      "markdown": "# Federal Reserve Board - H.15 - Selected Interest Rates (Daily) - December 11, 2026\n\n## Selected Interest Rates\n\n| Instruments | 2026 Dec 9 | 2026 Dec 10 |\n| --- | --- | --- |\n| Federal funds (effective) | 3.89 | 4.14 |\n| Bank prime loan | 7.00 | 7.00 |",
+      "records": [
+        {
+          "2026 Dec 10": "4.14",
+          "2026 Dec 9": "3.89",
+          "instrument": "Federal funds (effective)"
+        },
+        {
+          "2026 Dec 10": "7.00",
+          "2026 Dec 9": "7.00",
+          "instrument": "Bank prime loan"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "release-banner-h1.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

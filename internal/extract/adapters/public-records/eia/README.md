@@ -26,7 +26,9 @@ U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.go
 
 - [`fixtures/data-slug-and-extra-cols.json`](./fixtures/data-slug-and-extra-cols.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/gasdiesel-price-tables.json`](./fixtures/gasdiesel-price-tables.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/opendata-logo-h1.json`](./fixtures/opendata-logo-h1.json)
 - [`fixtures/routes-list.json`](./fixtures/routes-list.json)
 
 ```bash

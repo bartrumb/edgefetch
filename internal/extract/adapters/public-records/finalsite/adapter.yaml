@@ -200,6 +200,13 @@ htmlRoutes:
           steps:
             - op: plainField
               maxChars: 160
+        # `fsElementTitle` is the heading of one page element, such as a news list, not of the page.
+        elementH1:
+          cssText:
+            - h1.fsElementTitle
+          steps:
+            - op: plainField
+              maxChars: 220
         h1Clean:
           cssText:
             - h1
@@ -215,6 +222,12 @@ htmlRoutes:
                 - catalog
                 - menu
                 - navigation
+            - op: when
+              when:
+                op: equals
+                valueVar: elementH1
+                not: true
+              else: ""
         ogTitleClean:
           metaKeys:
             - og:title
@@ -260,6 +273,7 @@ htmlRoutes:
             - ogTitleClean
             - cleanedPageTitle
             - rawPageTitle
+            - elementH1
         bestTitleIsNonGen:
           coalesceVars:
             - bestTitleCore

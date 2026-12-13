@@ -1,0 +1,18 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "html",
+  "inputUrl": "https://capec.mitre.org/data/definitions/1.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>CAPEC - CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs (Version 3.9)</title></head><body><div id=\"MastHead\"><h1>Common Attack Pattern Enumeration and Classification</h1></div><table><tr><td id=\"Contentpane\"><div><h2>CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs</h2></div><div id=\"Description\"><p>Description In applications, particularly web applications, access to functionality is mitigated by an authorization framework. This framework maps Access Control Lists (ACLs) to elements of the application's functionality; particularly URL's for web apps. In the case that the administrator failed to specify an ACL for a particular element, an attacker may be able to access it with impunity. An at</p></div></td></tr></table></body></html>",
+  "expectTitleIncludes": "CAPEC-1: Accessing Functionality Not Properly Constrained by ACLs",
+  "expectMarkdownIncludes": [
+    "# CAPEC-1",
+    "## Description"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

@@ -276,6 +276,13 @@ htmlRoutes:
           kind: html
           html:
             selectAll:
+              priceCaps:
+                css: table.basic-table caption
+                maxItems: 3
+                fields:
+                  text:
+                    cssText:
+                      - :scope
               parasMain:
                 css: main p, article p
                 maxItems: 24
@@ -303,7 +310,48 @@ htmlRoutes:
                 hasHeader: false
                 maxRows: 500
                 maxCols: 32
+              # Gasoline and Diesel Fuel Update: gasoline by region, gasoline by state and city, then diesel.
+              price1:
+                css: table.basic-table
+                hasHeader: false
+                minRows: 3
+                maxRows: 60
+                maxCols: 7
+                nth: 1
+              price2:
+                css: table.basic-table
+                hasHeader: false
+                minRows: 3
+                maxRows: 60
+                maxCols: 7
+                nth: 2
+              price3:
+                css: table.basic-table
+                hasHeader: false
+                minRows: 3
+                maxRows: 60
+                maxCols: 7
+                nth: 3
         collections:
+          # Only full-width rows: this drops the "Change from" row above the real header row and the "Cities" divider.
+          priceRows1:
+            arrayPath: price1
+            filter:
+              all:
+                - field: col6
+                  op: truthy
+          priceRows2:
+            arrayPath: price2
+            filter:
+              all:
+                - field: col6
+                  op: truthy
+          priceRows3:
+            arrayPath: price3
+            filter:
+              all:
+                - field: col6
+                  op: truthy
           h2Rows:
             arrayPath: h2s
             filter:
@@ -340,10 +388,97 @@ htmlRoutes:
               - paraMain
               - paraAll
         vars:
+          # The first h1 on every page is the site logo.
           h1:
             cssText:
+              - .l-report-header h1
+              - .l-report-header-opendata h1
               - h1
             sliceMax: 256
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)^u\.s\. energy information administration\b
+                  not: true
+                else: ""
+          isPrices:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when:
+                  op: matches
+                  value: (?i)/petroleum/gasdiesel(?:[/?#]|$)
+                else: ""
+          priceCap1:
+            paths:
+              - priceCaps.0.text
+            sliceMax: 160
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)\s*full history.*$
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: \*?\s*\(
+                to: " ("
+          priceCap2:
+            paths:
+              - priceCaps.1.text
+            sliceMax: 160
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)\s*full history.*$
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: \*?\s*\(
+                to: " ("
+          priceCap3:
+            paths:
+              - priceCaps.2.text
+            sliceMax: 160
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)\s*full history.*$
+                to: ""
+              - op: regex
+                mode: replace
+                pattern: \*?\s*\(
+                to: " ("
+          hasPrices:
+            lenOf: priceRows1
+            whenVars:
+              - isPrices
+            steps:
+              - op: when
+                when:
+                  op: gte
+                  num: 2
+                else: ""
+          priceHead1:
+            template: "{priceCap1}"
+            whenVars:
+              - hasPrices
+              - priceCap1
+          priceHead2:
+            template: "{priceCap1}: {priceCap2}"
+            whenVars:
+              - hasPrices
+              - priceCap1
+              - priceCap2
+          priceHead3:
+            template: "{priceCap3}"
+            whenVars:
+              - hasPrices
+              - priceCap3
+          priceNote:
+            literal: The "ago" columns show the change from that date, not a price.
+            whenVars:
+              - hasPrices
           ogTitle:
             metaKeys:
               - og:title
@@ -505,7 +640,43 @@ htmlRoutes:
           descriptionVar: desc
           introVar: desc
           sections:
+            - textVar: priceNote
+              whenVar: priceNote
+            - headingTemplate: "{priceHead1}"
+              whenVar: priceHead1
+              arrayPath: priceRows1
+              limit: 50
+              autoColumns:
+                from: headerRow
+                maxCols: 7
+                headerMaxChars: 80
+                cellMaxChars: 140
+                defaultFirstHeader: Region
+                skipEmptyRows: true
+            - headingTemplate: "{priceHead2}"
+              whenVar: priceHead2
+              arrayPath: priceRows2
+              limit: 50
+              autoColumns:
+                from: headerRow
+                maxCols: 7
+                headerMaxChars: 80
+                cellMaxChars: 140
+                defaultFirstHeader: Region
+                skipEmptyRows: true
+            - headingTemplate: "{priceHead3}"
+              whenVar: priceHead3
+              arrayPath: priceRows3
+              limit: 50
+              autoColumns:
+                from: headerRow
+                maxCols: 7
+                headerMaxChars: 80
+                cellMaxChars: 140
+                defaultFirstHeader: Region
+                skipEmptyRows: true
             - arrayPath: grid
+              unlessVar: hasPrices
               limit: 25
               autoColumns:
                 from: headerRow

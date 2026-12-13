@@ -1,0 +1,18 @@
+{
+  "adapterId": "sheldon-brown",
+  "mode": "html",
+  "inputUrl": "https://www.sheldonbrown.com/gear-theory.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Gear Theory for Bicyclists</title></head><body><div id=\"articletitle\"> Gear Theory for Bicyclists </div><h3>Gear Inches</h3><p>The gear-inch system multiplies the drive wheel diameter by the size of the front sprocket and divides by the size of the rear sprocket.</p><table><tr><th>Chainring</th><th>Sprocket</th><th>Gear inches</th></tr><tr><td>52</td><td>13</td><td>108</td></tr><tr><td>42</td><td>21</td><td>54</td></tr></table><h1 class=\"center\">Links:</h1><ul><li><a href=\"gear-calc.html\">Gear calculator</a></li></ul></body></html>",
+  "expectTitleIncludes": "Gear Theory for Bicyclists",
+  "expectMarkdownIncludes": [
+    "# Gear Theory for Bicyclists",
+    "Gear inches"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

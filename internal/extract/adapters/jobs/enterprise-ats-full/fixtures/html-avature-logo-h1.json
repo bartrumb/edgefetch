@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Senior Software Engineer - Electronic Trading - 46354 - Bloomberg</title><meta property=\"og:title\" content=\"Senior Software Engineer - Electronic Trading\"></head><body><header class=\"header\"><div class=\"header__logo\"><a class=\"logo logo--header\" href=\"/careers\"><h1 class=\"visibility--hidden--visually\">Bloomberg</h1></a></div></header><article class=\"article article--details\"><div class=\"article__content__view__field\"><span class=\"article__content__view__field__label\">Location</span><span class=\"article__content__view__field__value\">Dublin</span></div><div class=\"article__header\"><div class=\"article__header__text\"><h2 class=\"article__header__text__title title title--04\">Description &amp; Requirements</h2></div></div><p>The Electronic Trading Platform connects buy-side and sell-side institutions across global markets.</p></article></body></html>",
+  "expectTitleIncludes": "Senior Software Engineer - Electronic Trading",
+  "expectMarkdownIncludes": [
+    "# Senior Software Engineer - Electronic Trading",
+    "Dublin"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

@@ -101,8 +101,8 @@
       "needsNewPrimitiveEntryPoints": 21,
       "needsNewPrimitiveRoutes": 22
     },
-    "fixturesTotalFiles": 1405,
-    "fixturesVerifiedCases": 1411
+    "fixturesTotalFiles": 1420,
+    "fixturesVerifiedCases": 1426
   },
   "topMissingPrimitives": [
     {
@@ -3595,6 +3595,9 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
+      "modeHelpers": [
+        "wave3DevBugzillaSummary"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -3666,6 +3669,7 @@
         "tryFindHTMLTagEndSchemaGo",
         "utf16UnitsLenSchemaGo",
         "walkSubtreeElementsDOM",
+        "wave3DevBugzillaSummary",
         "wave3DevFirstNonEmpty",
         "waveCommonCleanText",
         "waveCommonCollapseSpace",
@@ -3685,7 +3689,6 @@
         "cssSelectorsOrTags": [
           "#field_container_component",
           "#field_container_product",
-          "#short_desc_nonedit_display, #summary-val, h1",
           "#static_bug_status",
           "twitter:data1"
         ],
@@ -3705,6 +3708,14 @@
       },
       "fixtures": [
         {
+          "file": "internal/extract/adapters/developer/bugzilla/fixtures/bmo-banner-h1.json",
+          "adapterId": "bugzilla",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "html",
+          "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"
+        },
+        {
           "file": "internal/extract/adapters/developer/bugzilla/fixtures/default.json",
           "adapterId": "bugzilla",
           "caseIndex": 0,
@@ -3713,7 +3724,7 @@
           "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"
         }
       ],
-      "astNormalizedHash": "3a7bce10779e868fd3ed9a38fa28433257b14cc1b0727c6d36d818eef4337ca9",
+      "astNormalizedHash": "4f1fa672745766ba81364ff517a1b07f1dbbf339484d50f5f45341288db5f3bd",
       "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+sections",
       "expressibility": "needs-primitive:html-select-all",
       "missingPrimitives": [

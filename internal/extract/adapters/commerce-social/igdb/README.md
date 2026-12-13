@@ -5,7 +5,7 @@ Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CL
 
 - **ID:** `igdb`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.igdb.com`, `www.igdb.com`, `igdb.com`
 
@@ -20,7 +20,7 @@ Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CL
 |---|---|---|---|---|
 | `twin` | `igdb#twin-0` | hosts: `api.igdb.com`, prefix: `/v4/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `igdb#twin-1` | hosts: `www.igdb.com, igdb.com`, `/games/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `igdb` | hosts: `www.igdb.com, igdb.com` | `legacy/igdb_html` ([wave3MediaExtractSchemaEntityHTML](../../../wave3_media_lyrics.go#L118-L157)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated IGDB adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `igdb` | hosts: `www.igdb.com, igdb.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -29,6 +29,8 @@ Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CL
 - [`fixtures/api-object.json`](./fixtures/api-object.json)
 - [`fixtures/api-single-kept.json`](./fixtures/api-single-kept.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/game-page-details.json`](./fixtures/game-page-details.json)
+- [`fixtures/game-page.json`](./fixtures/game-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- igdb

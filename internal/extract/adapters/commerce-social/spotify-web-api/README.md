@@ -5,7 +5,7 @@ Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public ope
 
 - **ID:** `spotify-web-api`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.spotify.com`, `open.spotify.com`
 
@@ -21,7 +21,7 @@ Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public ope
 |---|---|---|---|---|
 | `twin` | `spotify-web-api#twin-0` | hosts: `api.spotify.com`, prefix: `/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `spotify-web-api#twin-1` | hosts: `open.spotify.com`, equals: `/oembed` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `spotify-web-api` | hosts: `open.spotify.com` | `legacy/spotify_html` ([wave3MediaExtractSpotifyHTML](../../../wave3_media_lyrics.go#L1034-L1116)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `spotify-web-api` | hosts: `open.spotify.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -29,6 +29,7 @@ Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public ope
 - [`fixtures/api-show.json`](./fixtures/api-show.json)
 - [`fixtures/api-track.json`](./fixtures/api-track.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/track-page-artist-name.json`](./fixtures/track-page-artist-name.json)
 
 ```bash
 npm --prefix hub run adapter:test -- spotify-web-api

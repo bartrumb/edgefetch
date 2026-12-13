@@ -2,7 +2,7 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.56] - 2026-12-13
 
 ### Fixed
 - `scrape` of a text or data file between 4 and 16 MiB that nothing can convert to Markdown (for example a large XML
@@ -48,6 +48,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `discogs` shows the artist, label, catalog number, format, country, year and genres of a release.
   - `igdb` game pages show release date, developer, publisher, platforms, genres and the long description.
   - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.55] - 2026-12-12
 

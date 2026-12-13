@@ -24,6 +24,7 @@ Extracts Acalog university catalog course descriptions and program pages from pr
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/index-script-notice.json`](./fixtures/index-script-notice.json)
 
 ```bash
 npm --prefix hub run adapter:test -- acalog

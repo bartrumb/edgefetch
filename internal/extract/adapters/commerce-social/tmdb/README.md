@@ -5,7 +5,7 @@ Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people,
 
 - **ID:** `tmdb`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.themoviedb.org`, `www.themoviedb.org`, `themoviedb.org`
 
@@ -21,13 +21,15 @@ Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people,
 |---|---|---|---|---|
 | `twin` | `tmdb#twin-0` | hosts: `api.themoviedb.org`, prefix: `/3/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `tmdb#twin-1` | hosts: `www.themoviedb.org, themoviedb.org`, `/{entityType}/{tmdbId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `tmdb` | hosts: `www.themoviedb.org, themoviedb.org` | `legacy/tmdb_html` ([wave3MediaExtractTMDBHTML](../../../wave3_media_lyrics.go#L715-L822)) | Migrate me: `needs-primitive:html-select-all` — Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `tmdb` | hosts: `www.themoviedb.org, themoviedb.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-search-results.json`](./fixtures/api-search-results.json)
 - [`fixtures/api-tv-collection-parts.json`](./fixtures/api-tv-collection-parts.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/movie-page-id-500.json`](./fixtures/movie-page-id-500.json)
+- [`fixtures/tv-page-first-air-date.json`](./fixtures/tv-page-first-air-date.json)
 
 ```bash
 npm --prefix hub run adapter:test -- tmdb

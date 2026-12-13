@@ -19,7 +19,7 @@ Extracts open JobOrder listings from public-rest*.bullhornstaffing.com REST endp
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bullhorn-career-portal` | host: `*.bullhornstaffing.com`, prefix: `/rest-services/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bullhorn-career-portal` | `*` | `legacy/bullhorn_portal_html` ([wave3JobsExtractBullhornHTML](../../../wave3_jobs_public.go#L1117-L1177)) | Migrate me: `needs-primitive:html-select-all` — Combines universalEngine Bullhorn/OSCP host-and-marker prefiltering, polymorphic JobPosting JSON-LD normalization, and career card/detail DOM fallbacks with posting total/returned metadata. |
+| `html` | `bullhorn-career-portal` | `*` | `legacy/bullhorn_portal_html` ([wave3JobsExtractBullhornHTML](../../../wave3_jobs_public.go#L1119-L1179)) | Migrate me: `needs-primitive:html-select-all` — Combines universalEngine Bullhorn/OSCP host-and-marker prefiltering, polymorphic JobPosting JSON-LD normalization, and career card/detail DOM fallbacks with posting total/returned metadata. |
 
 ## Fixtures & Testing
 

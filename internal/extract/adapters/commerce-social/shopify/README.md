@@ -23,7 +23,7 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 | `twin` | `shopify` | scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L2633-L2958)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
+| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L2635-L2960)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
 
 ## Fixtures & Testing
 

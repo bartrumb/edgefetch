@@ -5,7 +5,7 @@ Extracts Farcaster casts, user data, and fname transfers from Neynar Hub HTTP AP
 
 - **ID:** `farcaster-hub`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Universal Engine:** `true`
 - **Domains:** `hub-api.neynar.com`, `fnames.farcaster.xyz`, `farcaster.xyz`
@@ -23,13 +23,14 @@ Extracts Farcaster casts, user data, and fname transfers from Neynar Hub HTTP AP
 | `twin` | `farcaster-hub#twin-0` | hosts: `hub-api.neynar.com`, prefix: `/v1/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `farcaster-hub#twin-1` | hosts: `fnames.farcaster.xyz`, prefix: `/transfers` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `farcaster-hub#twin-2` | equals: `/v1/castsByFid, /v1/castById, /v1/userDataByFid` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `farcaster-hub` | hosts: `farcaster.xyz` | `legacy/farcaster_html` ([wave3SocialExtractFarcasterHTML](../../../wave3_social_creator.go#L611-L647)) | Migrate me: `needs-primitive:array-dedupe-merge` — Key-gated Farcaster Hub adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `farcaster-hub` | hosts: `farcaster.xyz` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/hubble-single-cast.json`](./fixtures/hubble-single-cast.json)
 - [`fixtures/neynar-casts-multi.json`](./fixtures/neynar-casts-multi.json)
+- [`fixtures/profile-page.json`](./fixtures/profile-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- farcaster-hub

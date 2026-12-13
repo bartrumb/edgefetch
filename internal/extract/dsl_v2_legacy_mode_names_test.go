@@ -613,6 +613,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"ukg_pro_html", "jobs/ukg-paylocity-dover", []string{"ukg-state-long-links.json"}},
 		{"paylocity_html", "jobs/ukg-paylocity-dover", []string{"default.json"}},
 		{"dover_html", "jobs/ukg-paylocity-dover", []string{"dover-next-data.json"}},
+		// DSL v2 batch 50: large storefronts.
+		{"shopify_html", "commerce-social/shopify", []string{"product-page-theme-json.json", "product-page-schema-offers.json"}},
+		{"woocommerce_html", "commerce-social/woocommerce", []string{"product-page-html.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

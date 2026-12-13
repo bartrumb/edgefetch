@@ -842,5 +842,389 @@ htmlRoutes:
   - id: woocommerce
     match:
       exactSegments: false
-    uses: legacy/woocommerce_html
-    justification: "Universal WooCommerce storefront HTML engine with variation JSON and schema normalization."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _single, title, _fact ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { products: { types: [ product ], maxNodes: 100, microdata: true }, crumbs: { types: [ BreadcrumbList ], exactTypes: true } }
+      collections:
+        offerRows: { arrayPaths: [ 'products[0].hasVariant', 'products[0].offers.offers', 'products[0].offers' ], asArray: true }
+        buyable:
+          arrayPath: offerRows
+          limit: 1
+          filter:
+            all:
+              - fields: [ 'offers[0].price', offers.price, price, 'offers[0].priceSpecification.price', offers.priceSpecification.price, priceSpecification.price, 'offers[0].priceSpecification[0].price', 'offers.priceSpecification[0].price', 'priceSpecification[0].price', 'offers[0].lowPrice', offers.lowPrice, lowPrice ]
+                op: matches
+                value: '^[^1-9-]*[1-9]'
+              - fields: [ 'offers[0].availability', offers.availability, availability ]
+                op: matches
+                value: '(?i)out[\s_-]*of[\s_-]*stock|sold[\s_-]*out|discontinued'
+                not: true
+        anyOffer:
+          arrayPath: offerRows
+          limit: 1
+          filter:
+            any:
+              - fields: [ 'offers[0].price', offers.price, price, 'offers[0].priceSpecification.price', offers.priceSpecification.price, priceSpecification.price, 'offers[0].priceSpecification[0].price', 'offers.priceSpecification[0].price', 'priceSpecification[0].price', 'offers[0].lowPrice', offers.lowPrice, lowPrice ]
+                op: matches
+                value: '^[^0-9-]*[0-9]'
+              - fields: [ 'offers[0].availability', offers.availability, availability ]
+                op: matches
+                value: '(?i)stock|sold[\s_-]*out|discontinued|order|only|limited|presale'
+              - fields: [ 'offers[0].priceCurrency', offers.priceCurrency, priceCurrency, 'offers[0].priceSpecification.priceCurrency', offers.priceSpecification.priceCurrency, priceSpecification.priceCurrency, 'offers[0].priceSpecification[0].priceCurrency', 'offers.priceSpecification[0].priceCurrency', 'priceSpecification[0].priceCurrency' ]
+                op: matches
+                value: '^\s*[A-Za-z]{3}\s*$'
+        picked: { arrayPaths: [ buyable, anyOffer ] }
+        crumbRows: { arrayPath: 'crumbs[0].itemListElement' }
+        specs: { arrayPath: 'products[0].additionalProperty', asArray: true, limit: 25 }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(woocommerce|wc-block-grid|wc_add_to_cart_params|/wp-json/wc/store/)', group: 1 } }
+        _singleBody: { regexExtract: { source: raw, pattern: "<body\\s[^>]*?[\"'\\s](single-product)[\"'\\s]", group: 1 } }
+        _singlePath: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^[^?#]*/product/[^/?#]' } ] }
+        _single: { coalesceVars: [ _singleBody, _singlePath ] }
+        _offerCount: { lenOf: offerRows }
+        _oneOffer: { coalesceVars: [ _offerCount ], steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+        name:
+          paths: [ 'products[0].name', 'products[0].name[0]' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ]
+        _nameless: { literal: '1', steps: [ { op: when, when: { var: name, op: truthy, not: true } } ] }
+        headingText: { whenVars: [ _nameless ], cssText: [ h1.product_title ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ] }
+        title: { coalesceVars: [ name, headingText ] }
+        brand:
+          paths: [ 'products[0].brand', 'products[0].Brand' ]
+          each:
+            paths: [ _value, name, 'name[0]' ]
+            pathTypes: [ string, number ]
+            steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ]
+          limit: 5
+          join: ', '
+        # A number here is the WordPress post id, which WooCommerce prints when the product has no SKU.
+        ownSku:
+          paths: [ 'products[0].sku', 'products[0].sku[0]' ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: '`', to: '' } ]
+        _noOwnSku: { literal: '1', steps: [ { op: when, when: { var: ownSku, op: truthy, not: true } } ] }
+        shownSku:
+          whenVars: [ _noOwnSku ]
+          cssText: [ span.sku ]
+          steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: '`', to: '' } ]
+        offerSku:
+          whenVars: [ _oneOffer ]
+          paths: [ 'offerRows[0].sku', 'offerRows[0].itemOffered.sku' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: '`', to: '' } ]
+        productCode:
+          paths: [ 'products[0].productID', 'products[0].productId' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: '`', to: '' } ]
+        offeredCode:
+          whenVars: [ _oneOffer ]
+          paths: [ 'offerRows[0].itemOffered.productID' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: '`', to: '' } ]
+        sku: { coalesceVars: [ ownSku, shownSku, offerSku, productCode, offeredCode ] }
+        skuCode: { whenVars: [ sku ], template: '`{sku}`', markdownFormatted: true }
+        mpn:
+          paths: [ 'products[0].mpn', 'products[0].mpn[0]' ]
+          pathTypes: [ string, number ]
+          steps:
+            - { op: plainField, maxChars: 120 }
+            - { op: replaceLiteral, from: '`', to: '' }
+            - { op: when, when: { op: notEquals, valueVar: sku } }
+        mpnCode: { whenVars: [ mpn ], template: '`{mpn}`', markdownFormatted: true }
+        gtinFound:
+          paths: [ 'products[0].gtin13', 'products[0].gtin14', 'products[0].gtin12', 'products[0].gtin8', 'products[0].gtin', 'picked[0].gtin13', 'picked[0].gtin14', 'picked[0].gtin12', 'picked[0].gtin8', 'picked[0].gtin' ]
+          each: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: trim }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+        gtin:
+          coalesceVars: [ gtinFound ]
+          steps: [ { op: when, when: { any: [ { op: matches, value: '^[0-9]{12,14}$' }, { op: notEquals, valueVar: sku } ] } } ]
+        gtinCode: { whenVars: [ gtin ], template: '`{gtin}`', markdownFormatted: true }
+        priceRaw:
+          paths: [ 'picked[0].offers[0].price', 'picked[0].offers.price', 'picked[0].price', 'picked[0].offers[0].priceSpecification.price', 'picked[0].offers.priceSpecification.price', 'picked[0].priceSpecification.price', 'picked[0].offers[0].priceSpecification[0].price', 'picked[0].offers.priceSpecification[0].price', 'picked[0].priceSpecification[0].price', 'picked[0].offers[0].lowPrice', 'picked[0].offers.lowPrice', 'picked[0].lowPrice', 'products[0].price' ]
+          pathTypes: [ string, number ]
+        priceToken:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: when, when: { op: matches, value: '^\s*-', not: true } }
+            - { op: regex, mode: replace, pattern: '^\s*[$\x{00A3}\x{20AC}]?\s*\.([0-9])', to: '0.$1' }
+            - { op: regex, mode: capture, pattern: '[0-9](?:[0-9.,]*[0-9])?' }
+        priceEuro:
+          coalesceVars: [ priceToken ]
+          steps:
+            - { op: regex, pattern: '^[0-9.]+,[0-9]{1,2}$' }
+            - { op: replaceLiteral, from: '.', to: '' }
+            - { op: replaceLiteral, from: ',', to: '.' }
+        pricePlain:
+          coalesceVars: [ priceToken ]
+          steps: [ { op: when, when: { op: matches, value: ',[0-9]{1,2}$', not: true } }, { op: replaceLiteral, from: ',', to: '' } ]
+        price: { coalesceVars: [ priceEuro, pricePlain ], steps: [ { op: math, fn: add, args: [ '.' ], decimals: 2 } ] }
+        currencyCode:
+          paths: [ 'picked[0].offers[0].priceCurrency', 'picked[0].offers.priceCurrency', 'picked[0].priceCurrency', 'picked[0].offers[0].priceSpecification.priceCurrency', 'picked[0].offers.priceSpecification.priceCurrency', 'picked[0].priceSpecification.priceCurrency', 'picked[0].offers[0].priceSpecification[0].priceCurrency', 'picked[0].offers.priceSpecification[0].priceCurrency', 'picked[0].priceSpecification[0].priceCurrency', 'products[0].priceCurrency' ]
+          pathTypes: [ string ]
+          steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ]
+        currencyWord:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: regex, mode: capture, pattern: '(?i)\b(?:USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR|BRL)\b' }
+            - { op: case, case: upper }
+        currencySign:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: regex, mode: capture, pattern: '(?i)(?:[A-Z]{0,2}\$|\x{00A3}|\x{20AC})' }
+            - { op: case, case: upper }
+            - { op: regex, mode: replace, pattern: '\x{00A3}', to: GBP }
+            - { op: regex, mode: replace, pattern: '\x{20AC}', to: EUR }
+            - op: lookup
+              map: { USD: USD, '$': USD, US$: USD, CA$: CAD, C$: CAD, AU$: AUD, A$: AUD, NZ$: NZD, HK$: HKD, R$: BRL, GBP: GBP, EUR: EUR }
+        currency: { coalesceVars: [ currencyCode, currencyWord, currencySign ] }
+        priceText: { whenVars: [ price ], template: '{price}', steps: [ { op: joinNonEmpty, values: [ '{currency}', '{price}' ], sep: ' ' } ] }
+        stockState:
+          paths: [ 'picked[0].offers[0].availability', 'picked[0].offers.availability', 'picked[0].availability', 'products[0].availability' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: case, case: lower }
+            - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+            - op: regex
+              mode: capture
+              pattern: 'outofstock|soldout|discontinued|instock|preorder|presale|backorder|onlineonly|instoreonly|limitedavailability'
+        stockText:
+          coalesceVars: [ stockState ]
+          steps:
+            - op: lookup
+              map: { outofstock: Out of Stock, soldout: Sold Out, discontinued: Discontinued, instock: In Stock, preorder: Pre-order, presale: Pre-sale, backorder: Backorder, onlineonly: Online Only, instoreonly: In Store Only, limitedavailability: Limited Availability }
+        available:
+          coalesceVars: [ stockState ]
+          steps: [ { op: lookup, map: { outofstock: 'false', soldout: 'false', discontinued: 'false' }, default: 'true' } ]
+        ownCategory:
+          paths: [ 'products[0].category' ]
+          each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ] }
+          limit: 5
+          join: ', '
+        crumbPath:
+          paths: [ crumbRows ]
+          each:
+            paths: [ name, item.name ]
+            pathTypes: [ string ]
+            steps:
+              - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+              - op: when
+                when: { op: matches, value: '(?i)^(?:home(?:page)?|start|accueil|startseite|shop|products|all products|(?:online )?catalog)$', not: true }
+          limit: 10
+          join: ' / '
+          steps: [ { op: regex, mode: capture, pattern: '^(.+) / .*$', group: 1 } ]
+        category: { coalesceVars: [ ownCategory, crumbPath ] }
+        color:
+          paths: [ 'products[0].color', 'products[0].color[0]' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ]
+        material:
+          paths: [ 'products[0].material', 'products[0].material[0]' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ]
+        ratingValue:
+          paths: [ 'products[0].aggregateRating.ratingValue', 'products[0].aggregateRating[0].ratingValue' ]
+          pathTypes: [ string, number ]
+          steps:
+            - { op: regex, mode: capture, pattern: '^\s*([0-9]{1,3}(?:[.,][0-9]+)?)\s*$', group: 1 }
+            - { op: when, when: { op: matches, value: '[1-9]' } }
+        ratingBest:
+          paths: [ 'products[0].aggregateRating.bestRating' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: regex, pattern: '^[0-9]{1,3}$' } ]
+        ratingScale: { whenVars: [ ratingBest ], template: '/{ratingBest}' }
+        ratingCount:
+          paths: [ 'products[0].aggregateRating.reviewCount', 'products[0].aggregateRating.ratingCount', 'products[0].aggregateRating[0].reviewCount' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: regex, pattern: '^[1-9][0-9]{0,8}$' } ]
+        ratingCountText: { whenVars: [ ratingCount ], template: ' ({ratingCount} reviews)' }
+        rating: { whenVars: [ ratingValue ], template: '{ratingValue}{ratingScale}{ratingCountText}' }
+        descRaw: { paths: [ 'products[0].description', 'products[0].description[0]' ], pathTypes: [ string, number ] }
+        descRich: { coalesceVars: [ descRaw ], steps: [ { op: regex, pattern: '<' }, { op: htmlToMd } ] }
+        descPlain: { coalesceVars: [ descRaw ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 4000 } ] }
+        _ownDesc: { coalesceVars: [ descRich, descPlain ] }
+        _noDesc: { literal: '1', steps: [ { op: when, when: { var: _ownDesc, op: truthy, not: true } } ] }
+        descMeta: { whenVars: [ _noDesc ], metaKeys: [ description ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 1000 } ] }
+        desc: { coalesceVars: [ _ownDesc, descMeta ] }
+        descCard: { coalesceVars: [ desc ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 260 } ] }
+        descRecord: { coalesceVars: [ desc ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 600 } ] }
+        ownImages:
+          paths: [ 'products[0].image' ]
+          each:
+            paths: [ _value, contentUrl, url ]
+            pathTypes: [ string ]
+            steps: [ { op: trim }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '(?i)^https://' } ]
+          dedupe: {}
+          limit: 10
+          join: "\n"
+        _noImage: { literal: '1', steps: [ { op: when, when: { var: ownImages, op: truthy, not: true } } ] }
+        metaImage:
+          whenVars: [ _noImage ]
+          metaKeys: [ 'og:image' ]
+          steps: [ { op: trim }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '(?i)^https://' } ]
+        images: { coalesceVars: [ ownImages, metaImage ] }
+        recordId: { coalesceVars: [ sku, slug, title ] }
+        _fact: { coalesceVars: [ price, sku, _ownDesc ] }
+        slug:
+          template: '{requestUrl}'
+          steps: [ { op: regex, mode: capture, pattern: '^https?://[^?#]*/([^/?#]+)/?(?:[?#].*)?$', group: 1 }, { op: urlDecode, mode: path } ]
+        published:
+          paths: [ 'products[0].releaseDate', 'products[0].datePublished' ]
+          pathTypes: [ string ]
+          steps: [ { op: regex, pattern: '^[0-9][0-9TZ:.+ -]{3,60}$' } ]
+        updated: { paths: [ 'products[0].dateModified' ], pathTypes: [ string ], steps: [ { op: regex, pattern: '^[0-9][0-9TZ:.+ -]{3,60}$' } ] }
+        firstImage: { coalesceVars: [ images ], steps: [ { op: regex, mode: capture, pattern: '^[^\n]+' } ] }
+        pageLink: { template: '{requestUrl}' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: descCard
+        authorVar: brand
+        linksVars: [ pageLink, ownImages ]
+        bullets:
+          - { label: Brand, template: '{brand}', whenVar: brand }
+          - { label: SKU, template: '{skuCode}', whenVar: skuCode }
+          - { label: GTIN, template: '{gtinCode}', whenVar: gtinCode }
+          - { label: Price, template: '{priceText}', whenVar: priceText }
+          - { label: Availability, template: '{stockText}', whenVar: stockText }
+          - { label: Category, template: '{category}', whenVar: category }
+          - { label: MPN, template: '{mpnCode}', whenVar: mpnCode }
+          - { label: Color, template: '{color}', whenVar: color }
+          - { label: Material, template: '{material}', whenVar: material }
+          - { label: Rating, template: '{rating}', whenVar: rating }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Variants
+            arrayPath: offerRows
+            minItems: 2
+            limit: 25
+            requireItemVar: row
+            itemVars:
+              vname:
+                paths: [ name, itemOffered.name ]
+                pathTypes: [ string, number ]
+                steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 240 } ]
+              vcolor:
+                paths: [ color, itemOffered.color ]
+                pathTypes: [ string, number ]
+                steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ]
+              vsize:
+                paths: [ size, size.name, itemOffered.size ]
+                pathTypes: [ string, number ]
+                steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ]
+              vopts: { literal: '1', steps: [ { op: joinNonEmpty, values: [ '{vcolor}', '{vsize}' ], sep: ' / ' } ] }
+              vsku:
+                paths: [ sku, offers.sku, 'offers[0].sku', itemOffered.sku, itemOffered.productID, mpn ]
+                pathTypes: [ string, number ]
+                steps: [ { op: plainField, maxChars: 120 }, { op: replaceLiteral, from: '`', to: '' } ]
+              vskuCode: { whenVars: [ vsku ], template: '`{vsku}`', markdownFormatted: true }
+              vtitle: { coalesceVars: [ vname, vopts ] }
+              vpriceRaw:
+                paths: [ 'offers[0].price', offers.price, price, 'offers[0].priceSpecification.price', offers.priceSpecification.price, priceSpecification.price, 'offers[0].priceSpecification[0].price', 'offers.priceSpecification[0].price', 'priceSpecification[0].price', 'offers[0].lowPrice', offers.lowPrice, lowPrice ]
+                pathTypes: [ string, number ]
+              vpriceToken:
+                coalesceVars: [ vpriceRaw ]
+                steps:
+                  - { op: when, when: { op: matches, value: '^\s*-', not: true } }
+                  - { op: regex, mode: replace, pattern: '^\s*[$\x{00A3}\x{20AC}]?\s*\.([0-9])', to: '0.$1' }
+                  - { op: regex, mode: capture, pattern: '[0-9](?:[0-9.,]*[0-9])?' }
+              vpriceEuro:
+                coalesceVars: [ vpriceToken ]
+                steps:
+                  - { op: regex, pattern: '^[0-9.]+,[0-9]{1,2}$' }
+                  - { op: replaceLiteral, from: '.', to: '' }
+                  - { op: replaceLiteral, from: ',', to: '.' }
+              vpricePlain:
+                coalesceVars: [ vpriceToken ]
+                steps: [ { op: when, when: { op: matches, value: ',[0-9]{1,2}$', not: true } }, { op: replaceLiteral, from: ',', to: '' } ]
+              vprice: { coalesceVars: [ vpriceEuro, vpricePlain ], steps: [ { op: math, fn: add, args: [ '.' ], decimals: 2 } ] }
+              vcurrencyCode:
+                paths: [ 'offers[0].priceCurrency', offers.priceCurrency, priceCurrency, 'offers[0].priceSpecification.priceCurrency', offers.priceSpecification.priceCurrency, priceSpecification.priceCurrency, 'offers[0].priceSpecification[0].priceCurrency', 'offers.priceSpecification[0].priceCurrency', 'priceSpecification[0].priceCurrency' ]
+                pathTypes: [ string ]
+                steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ]
+              vcurrencyWord:
+                coalesceVars: [ vpriceRaw ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '(?i)\b(?:USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR|BRL)\b' }
+                  - { op: case, case: upper }
+              vcurrencySign:
+                coalesceVars: [ vpriceRaw ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '(?i)(?:[A-Z]{0,2}\$|\x{00A3}|\x{20AC})' }
+                  - { op: case, case: upper }
+                  - { op: regex, mode: replace, pattern: '\x{00A3}', to: GBP }
+                  - { op: regex, mode: replace, pattern: '\x{20AC}', to: EUR }
+                  - op: lookup
+                    map: { USD: USD, '$': USD, US$: USD, CA$: CAD, C$: CAD, AU$: AUD, A$: AUD, NZ$: NZD, HK$: HKD, R$: BRL, GBP: GBP, EUR: EUR }
+              vcurrency: { coalesceVars: [ vcurrencyCode, vcurrencyWord, vcurrencySign ] }
+              vpriceText:
+                whenVars: [ vprice ]
+                template: '{vprice}'
+                steps: [ { op: joinNonEmpty, values: [ '{vcurrency}', '{vprice}' ], sep: ' ' } ]
+              vstockState:
+                paths: [ 'offers[0].availability', offers.availability, availability ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: case, case: lower }
+                  - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+                  - op: regex
+                    mode: capture
+                    pattern: 'outofstock|soldout|discontinued|instock|preorder|presale|backorder|onlineonly|instoreonly|limitedavailability'
+              vstockText:
+                coalesceVars: [ vstockState ]
+                steps:
+                  - op: lookup
+                    map: { outofstock: Out of Stock, soldout: Sold Out, discontinued: Discontinued, instock: In Stock, preorder: Pre-order, presale: Pre-sale, backorder: Backorder, onlineonly: Online Only, instoreonly: In Store Only, limitedavailability: Limited Availability }
+              row: { coalesceVars: [ vpriceText, vsku ] }
+            columns:
+              - { header: Variant, template: '{vtitle}' }
+              - { header: SKU, template: '{vskuCode}' }
+              - { header: Price, template: '{vpriceText}' }
+              - { header: Availability, template: '{vstockText}' }
+          - heading: Specifications
+            arrayPath: specs
+            requireItemVar: both
+            itemVars:
+              attr: { paths: [ name ], pathTypes: [ string, number ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ] }
+              val:
+                paths: [ value ]
+                each: { paths: [ _value ], pathTypes: [ string, number ] }
+                join: ', '
+                limit: 10
+                steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 240 } ]
+              both: { whenVars: [ attr, val ], literal: '1' }
+            columns: [ { header: Attribute, template: '{attr}' }, { header: Value, template: '{val}' } ]
+        recordTypes:
+          platform: { type: string, template: woocommerce, defaultEmpty: true }
+          origin: { type: string, template: '{origin}', defaultEmpty: true }
+          productId: { type: string, template: '{recordId}', defaultEmpty: true }
+          handle: { type: string, template: '{slug}', defaultEmpty: true }
+          url: { type: string, template: '{requestUrl}', defaultEmpty: true }
+          title: { type: string, template: '{title}', defaultEmpty: true }
+          vendor: { type: string, template: '{brand}', keepEmpty: true }
+          productType: { type: string, template: '{category}', keepEmpty: true }
+          tags: { type: array, defaultEmpty: true }
+          publishedAt: { type: string, keepEmpty: true, template: '{published}' }
+          updatedAt: { type: string, keepEmpty: true, template: '{updated}' }
+          descriptionText: { type: string, template: '{descRecord}', omitEmpty: true }
+          images: { type: array, template: '{images}', sep: "\n", defaultEmpty: true }
+          options: { type: array, defaultEmpty: true }
+          variants:
+            type: objects
+            paths: [ '.' ]
+            maxItems: 1
+            defaultEmpty: true
+            fields:
+              variantId: { type: string, template: '{recordId}', defaultEmpty: true }
+              sku: { type: string, template: '{sku}', keepEmpty: true }
+              barcode: { type: string, template: '{gtin}' }
+              title: { type: string, keepEmpty: true }
+              options: { type: array, defaultEmpty: true }
+              price: { type: number, template: '{price}', keepEmpty: true }
+              compareAt: { type: number, keepEmpty: true }
+              currency: { type: string, template: '{currency}', keepEmpty: true }
+              available: { type: bool, template: '{available}', keepEmpty: true }
+              grams: { type: number, keepEmpty: true }
+              image: { type: string, keepEmpty: true, template: '{firstImage}' }

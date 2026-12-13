@@ -40,8 +40,8 @@ test('page-state primitive case table and schema keys are present', () => {
   assert.ok(cases.length >= 40, `expected the shared case table, got ${cases.length}`);
   for (const k of ['jsonLd', 'jsObjects', 'nuxtData']) assert.ok(DSL_V2_SCHEMA_KEYS.htmlSource.has(k), k);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsonLd].sort(), ['exactTypes', 'expandItemLists', 'maxNodes', 'microdata', 'nested', 'resolveRefs', 'scriptContains', 'types']);
-  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsObject].sort(), ['allowArray', 'locate', 'maxDepth']);
-  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.jsObjectLocator].sort(), ['anchor', 'assign', 'jsLiteral', 'maxBytes', 'maxOccurrences']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlJsObject].sort(), ['allowArray', 'locate', 'maxDepth', 'requirePaths']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.jsObjectLocator].sort(), ['anchor', 'assign', 'jsLiteral', 'maxBytes', 'maxOccurrences', 'scriptTag']);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlNuxtData].sort(), ['maxBytes', 'maxObjects', 'scriptId']);
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.htmlParentHeading].sort(), ['headingCss', 'intoField', 'parentCss']);
   assert.ok(DSL_V2_SCHEMA_KEYS.guard.has('fallbackUnlessVars'));

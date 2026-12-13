@@ -586,6 +586,11 @@ vars:
 - **`op: plainField` `mode: textLines`:** plain text of an HTML fragment that keeps paragraphs and list lines.
 - **`emit.headingTemplate` with `allowEmptyTitle`:** prints the heading also when the document has no title.
 
+#### 3.3.17 JSON in marked script elements (batch 50)
+
+- **`source.html.jsObjects.<name>.locate[].scriptTag: true`:** looks for the anchor in the opening tags of `<script>` elements that hold JSON and reads the element's whole body (`<script data-product-json>{...}</script>`). Not with `assign` or `allowArray`.
+- **`source.html.jsObjects.<name>.requirePaths`:** up to 4 dot-paths; an object where none of them has a value is skipped and the search goes on. Not with `allowArray`.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

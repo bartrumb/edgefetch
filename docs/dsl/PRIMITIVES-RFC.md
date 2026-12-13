@@ -1031,6 +1031,8 @@ source:
   - The object ends at the matching `}`. The brace count tracks double-quoted strings and backslash escapes, so `}` or `</script>` inside a string never closes it.
   - The text is decoded as strict JSON with `UseNumber`. Single quotes, bare keys and trailing commas fail.
   - `jsLiteral: true` on a locator (batch 49) reads the object as a JavaScript literal: single quotes, bare keys, comments and trailing commas are rewritten to strict JSON first. It needs `assign` and does not work with `allowArray`. Script is never run; a value that is not a literal is dropped or fails the object.
+  - `scriptTag: true` on a locator (batch 50) searches the opening tags of `<script>` elements for the anchor, ASCII case-insensitive, and decodes the whole element as JSON. Only elements without a `type`, or with `application/json` or `text/json`, count. `maxOccurrences` counts matching elements. Not with `assign` or `allowArray`.
+  - `requirePaths` (batch 50, at most 4) skips an object where no listed dot-path holds a non-blank scalar, a non-empty array or a non-empty object. Not with `allowArray`.
   - The first locator that yields an object wins. If none does, the name is absent.
 - **Security:**
   - The scan is one linear forward pass and stops at `maxBytes` (0–1500000, default 250000; raised from 524288 in batch 49). An unclosed object costs at most that scan.

@@ -1,0 +1,27 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-states",
+  "mockPayload": "<!doctype html><html><head><title>States</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script>{\"priceCurrency\":\"nok\"}</script><script type=\"application/json\" data-product-json>{\"title\": \"Lumo States\", \"handle\": \"lumo-states\", \"options\": [{\"name\": \"Size\", \"values\": [1, true, \"S\"]}], \"images\": [{\"id\": 1, \"url\": \"//cdn.shopify.com/i1.jpg\"}, {\"id\": \"9\", \"src\": \"https://cdn.shopify.com/i2.jpg\", \"variant_ids\": [\"v3\"]}, {\"id\": \"8\", \"url\": \"https://cdn.shopify.com/i3.jpg\", \"variant_ids\": [\"v4\"]}], \"variants\": [{\"id\": \"v0\", \"title\": \"T0\", \"sku\": \"S0_x\", \"price\": \" 12.50 \", \"compare_at_price\": \" 1,300.00 \", \"barcode\": \" 12<b>3<\\/b> \", \"grams\": \"12\", \"available\": \"true\", \"options\": [7, true, \"X\"], \"featured_image\": {\"url\": \" //cdn.shopify.com/u.jpg\"}}, {\"id\": \"v1\", \"title\": \"T1\", \"sku\": \"S1_x\", \"price\": \"1,200\", \"compare_at_price\": \"0\", \"image_id\": 1, \"option2\": \"Two\", \"inventory_policy\": 1}, {\"id\": \"v2\", \"title\": \"T2\", \"sku\": \"S2_x\", \"price\": \"free\", \"compare_at_price\": \" 99 \", \"available\": true, \"inventory_policy\": \"continue\", \"inventory_quantity\": 5}, {\"id\": \"v3\", \"title\": \"T3\", \"sku\": \"S3_x\", \"price\": 900, \"compare_at_price\": 950, \"inventory_policy\": \"continue\", \"inventory_quantity\": 0}, {\"id\": \"v4\", \"title\": \"T4\", \"sku\": \"S4_x\", \"price\": \" 7\", \"compare_at_price\": \"x\", \"available\": false, \"inventory_policy\": \"continue\", \"inventory_quantity\": 0}, {\"id\": \"v5\", \"title\": \"T5\", \"sku\": \"S5_x\", \"price\": \" 12.50 \", \"compare_at_price\": \" 1,300.00 \", \"available\": true, \"inventory_policy\": \"continue\", \"inventory_quantity\": \"0\"}, {\"id\": \"v6\", \"title\": \"T6\", \"sku\": \"S6_x\", \"price\": \"1,200\", \"compare_at_price\": \"0\"}, {\"id\": \"v7\", \"title\": \"T7\", \"sku\": \"S7_x\", \"price\": \"free\", \"compare_at_price\": \" 99 \"}, {\"id\": \"v8\", \"title\": \"T8\", \"sku\": \"S8_x\", \"price\": 900, \"compare_at_price\": 950}, {\"id\": \"v9\", \"title\": \"T9\", \"sku\": \"S9_x\", \"price\": \" 7\", \"compare_at_price\": \"x\"}, {\"id\": \"v10\", \"title\": \"T10\", \"sku\": \"S10_x\", \"price\": \" 12.50 \", \"compare_at_price\": \" 1,300.00 \"}, {\"id\": \"v11\", \"title\": \"T11\", \"sku\": \"S11_x\", \"price\": \"1,200\", \"compare_at_price\": \"0\"}]}</script><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"x\", \"offers\": {\"@type\": \"AggregateOffer\", \"offers\": [{\"availability\": \"OutOfStock\", \"price\": \"1.299,50\", \"priceCurrency\": \" eur \", \"sku\": \"S0_x\", \"gtin13\": \"4006381333931\", \"@id\": 1000}, {\"availability\": \"sold out\", \"priceSpecification\": {\"price\": \" eur 12.00\", \"priceCurrency\": \"GBP\"}, \"sku\": \"S1_x\", \"gtin14\": \"04006381333931\"}, {\"availability\": \"Discontinued\", \"priceSpecification\": [{\"price\": \"£.50\", \"priceCurrency\": \"euro\"}], \"sku\": \"S2_x\", \"gtin12\": \"601479130405\"}, {\"availability\": \"http://schema.org/InStock\", \"lowPrice\": \"-5\", \"priceCurrency\": \" eur \", \"sku\": \"S3_x\", \"gtin8\": \"96385074\"}]}}</script></head><body></body></html>",
+  "expectTitleIncludes": "Lumo States",
+  "expectMarkdownIncludes": [
+    "| T3 | `S3_x` | NOK 9.00 | NOK 9.50 | Available |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

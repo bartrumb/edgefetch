@@ -5370,7 +5370,8 @@ test('Round 10 (P5): Commerce timestamp/author escaping, SSRF/non-public image U
     htmlToMd: (h) => ({ markdown: h, links: [] }),
   });
   assert.ok(shopHtmlRes);
-  assert.ok(shopHtmlRes.title.includes('&lt;USB-C&gt;'));
+  assert.ok(shopHtmlRes.title.includes('&lt;USB-C'));
+  assert.equal(shopHtmlRes.title.includes('<'), false);
   assert.equal(shopHtmlRes.markdown.includes('127.0.0.1'), false);
 
   const wooHtmlRes = extractWooCommerceProductHtml({
@@ -5383,7 +5384,8 @@ test('Round 10 (P5): Commerce timestamp/author escaping, SSRF/non-public image U
     htmlToMd: (h) => ({ markdown: h, links: [] }),
   });
   assert.ok(wooHtmlRes);
-  assert.ok(wooHtmlRes.title.includes('&lt;USB-C&gt;'));
+  assert.ok(wooHtmlRes.title.includes('&lt;USB-C'));
+  assert.equal(wooHtmlRes.title.includes('<'), false);
   assert.equal((wooHtmlRes.records?.[0] as { images?: string[] })?.images?.length, 0);
 
   // 4. End-to-end `executeScrapeCall` twin fast-path & HTML path sanitize `metadata.author`, `metadata.publishedTime`, `metadata.modifiedTime`

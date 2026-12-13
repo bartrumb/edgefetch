@@ -33,6 +33,8 @@ const (
 	// DefaultJSObjectDepth / MaxJSObjectDepth bound the decoded nesting.
 	DefaultJSObjectDepth = 32
 	MaxJSObjectDepth     = 64
+	// MaxJSObjectRequirePaths caps the `requirePaths` of one jsObjects entry.
+	MaxJSObjectRequirePaths = 4
 
 	// MaxNuxtDataSpecs / DefaultNuxtDataObjects / MaxNuxtDataObjects / MaxNuxtDataDerefDepth bound `source.html.nuxtData`.
 	MaxNuxtDataSpecs       = 4
@@ -76,7 +78,8 @@ func readJSONLdNamed(body string, spec HTMLJSONLdSpec) []any {
 
 // readJSObject evaluates one P26 entry: the object from the first locator that yields one, else nil.
 func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
-	obj, _ := readJSValue(body, HTMLJSObjectSpec{Locate: spec.Locate, MaxDepth: spec.MaxDepth}).(map[string]any)
+	spec.AllowArray = false
+	obj, _ := readJSValue(body, spec).(map[string]any)
 	return obj
 }
 
@@ -100,35 +103,100 @@ func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) 
 		if i >= MaxJSObjectLocators {
 			break
 		}
-		if val := locateJSValue(src, loc, depth, spec.AllowArray, jsLiteral); val != nil {
+		var val any
+		if loc.ScriptTag {
+			val = locateScriptTagObject(src, loc, depth, spec.RequirePaths)
+		} else {
+			val = locateJSValue(src, loc, depth, spec.AllowArray, spec.RequirePaths, jsLiteral)
+		}
+		if val != nil {
 			return val
 		}
 	}
 	return nil
 }
 
+// jsObjectHasAnyPath reports whether obj satisfies a jsObjects entry's `requirePaths`.
+func jsObjectHasAnyPath(obj map[string]any, paths []string) bool {
+	if len(paths) == 0 {
+		return true
+	}
+	for _, p := range paths {
+		switch v := GetByDotPath(obj, p).(type) {
+		case nil:
+		case map[string]any:
+			if len(v) > 0 {
+				return true
+			}
+		case []any:
+			if len(v) > 0 {
+				return true
+			}
+		default:
+			if strings.TrimSpace(ScalarToString(v)) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// locateScriptTagObject reads the JSON object in the first `<script>` whose opening tag holds loc.Anchor (`scriptTag`).
+// Every tag and body is passed over once, so the search is linear in the page.
+func locateScriptTagObject(src string, loc JSObjectLocator, maxDepth int, requirePaths []string) any {
+	if loc.Anchor == "" || len(loc.Anchor) > MaxJSObjectAnchorChars {
+		return nil
+	}
+	anchor := asciiLowerString(loc.Anchor)
+	maxBytes, maxOcc := jsObjectLimits(loc)
+	for pos, seen := 0, 0; seen < maxOcc && pos < len(src); {
+		open, ok := findOpenTagLinear(src, "script", nil, pos)
+		if !ok {
+			return nil
+		}
+		closeStart, closeEnd, okClose := findCloseTagLinear(src, "script", open.openEnd)
+		if !okClose {
+			return nil
+		}
+		pos = closeEnd
+		if indexFoldASCII(open.attrStr, anchor) < 0 {
+			continue
+		}
+		typ, _ := getAttrValueLinear(open.attrStr, "type")
+		switch asciiLowerString(strings.TrimSpace(typ)) {
+		case "", "application/json", "text/json":
+		default:
+			continue
+		}
+		seen++
+		parsed, okJSON := decodeBoundedJSON([]byte(src[open.openEnd:closeStart]), maxBytes, maxDepth, 0)
+		if obj, _ := parsed.(map[string]any); okJSON && len(obj) > 0 && jsObjectHasAnyPath(obj, requirePaths) {
+			return obj
+		}
+	}
+	return nil
+}
+
+// jsObjectLimits returns a locator's byte and occurrence limits with the defaults and caps applied.
+func jsObjectLimits(loc JSObjectLocator) (maxBytes, maxOcc int) {
+	if maxBytes = loc.MaxBytes; maxBytes <= 0 {
+		maxBytes = DefaultJSObjectBytes
+	}
+	if maxOcc = loc.MaxOccurrences; maxOcc <= 0 {
+		maxOcc = 1
+	}
+	return min(maxBytes, MaxJSObjectBytes), min(maxOcc, MaxJSObjectOccurrences)
+}
+
 // locateJSValue finds the anchor's first occurrence (or up to loc.MaxOccurrences occurrences when > 1) and decodes the
 // brace-balanced object (or bracket-balanced array when allowArray is true) after it. The delimiter count is one forward
 // pass that tracks double-quoted strings and backslash escapes, so closing delimiters or `</script>` inside a string never
 // close early; it stops at maxBytes. Depth is enforced by decodeBoundedJSON.
-func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray bool, jsLiteral func(string) (string, bool)) any {
+func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray bool, requirePaths []string, jsLiteral func(string) (string, bool)) any {
 	if loc.Anchor == "" || len(loc.Anchor) > MaxJSObjectAnchorChars {
 		return nil
 	}
-	maxBytes := loc.MaxBytes
-	if maxBytes <= 0 {
-		maxBytes = DefaultJSObjectBytes
-	}
-	if maxBytes > MaxJSObjectBytes {
-		maxBytes = MaxJSObjectBytes
-	}
-	maxOcc := loc.MaxOccurrences
-	if maxOcc <= 0 {
-		maxOcc = 1
-	}
-	if maxOcc > MaxJSObjectOccurrences {
-		maxOcc = MaxJSObjectOccurrences
-	}
+	maxBytes, maxOcc := jsObjectLimits(loc)
 	var emptyFallback any
 	searchFrom := 0
 	for attempt := 0; attempt < maxOcc && searchFrom < len(src); attempt++ {
@@ -197,7 +265,7 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 			}
 			continue
 		}
-		if obj, _ := parsed.(map[string]any); obj != nil {
+		if obj, _ := parsed.(map[string]any); obj != nil && jsObjectHasAnyPath(obj, requirePaths) {
 			if len(obj) > 0 {
 				return obj
 			}
@@ -318,12 +386,23 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 			if loc.JSLiteral && (!loc.Assign || jo.AllowArray) {
 				return fmt.Sprintf("%s.jsLiteral needs assign and an object, not allowArray", la)
 			}
+			if loc.ScriptTag && (loc.Assign || jo.AllowArray) {
+				return fmt.Sprintf("%s.scriptTag reads one JSON object, so not with assign or allowArray", la)
+			}
 			if loc.MaxOccurrences < 0 || loc.MaxOccurrences > MaxJSObjectOccurrences {
 				return fmt.Sprintf("%s.maxOccurrences must be 0..%d", la, MaxJSObjectOccurrences)
 			}
 		}
 		if jo.MaxDepth < 0 || jo.MaxDepth > MaxJSObjectDepth {
 			return fmt.Sprintf("%s.maxDepth must be 0..%d", at, MaxJSObjectDepth)
+		}
+		if len(jo.RequirePaths) > MaxJSObjectRequirePaths || (len(jo.RequirePaths) > 0 && jo.AllowArray) {
+			return fmt.Sprintf("%s.requirePaths allows at most %d paths and no allowArray", at, MaxJSObjectRequirePaths)
+		}
+		for _, p := range jo.RequirePaths {
+			if strings.TrimSpace(p) == "" || len(p) > 256 {
+				return fmt.Sprintf("%s.requirePaths entries must be 1..256 chars", at)
+			}
 		}
 	}
 	if len(hs.NuxtData) > MaxNuxtDataSpecs {

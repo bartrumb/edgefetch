@@ -17,7 +17,12 @@ func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurren
 // ApplyAdapterDSLV2HTML runs the built-in adapter's dslV2 html routes on one page without matching the route's hosts,
 // for callers and tests outside this package that already know which adapter they want.
 func ApplyAdapterDSLV2HTML(adapterID, rawHTML, pageURL string) *DeclarativePostFetchResult {
-	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, pageURL, nil, adapterID)
+	return ApplyAdapterDSLV2HTMLAs(adapterID, rawHTML, pageURL, adapterID)
+}
+
+// ApplyAdapterDSLV2HTMLAs is ApplyAdapterDSLV2HTML with the extractor ID that the result carries.
+func ApplyAdapterDSLV2HTMLAs(adapterID, rawHTML, pageURL, extractorID string) *DeclarativePostFetchResult {
+	return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, pageURL, nil, extractorID)
 }
 
 // dispatchLegacyHTMLModeToDSLV2Route runs a specific `htmlRoutes[routeIdx]` (or every `mode: dsl_v2` htmlRoute in
@@ -76,7 +81,7 @@ func dispatchLegacyHTMLModeToDSLV2Route(adapterID string, routeIdx int, rawHTML,
 }
 
 // registerBuiltinHTMLModesStorefronts registers the storefront product pages that moved from internal/catalog to dslV2
-// routes (DSL v2 batch 48); called once by ensureBuiltinHTMLModesRegistered.
+// routes (DSL v2 batches 48 and 50); called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesStorefronts() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
 		"vtex_html":            "vtex",
@@ -89,6 +94,8 @@ func registerBuiltinHTMLModesStorefronts() {
 		"big_cartel_html":      "big-cartel",
 		"spree_solidus_html":   "spree-solidus",
 		"saleor_html":          "saleor",
+		"shopify_html":         "shopify",
+		"woocommerce_html":     "woocommerce",
 	})
 }
 

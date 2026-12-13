@@ -1,0 +1,47 @@
+{
+  "adapterId": "woocommerce",
+  "mode": "html",
+  "inputUrl": "https://woo.example.com/lamps/lumo-two/",
+  "mockPayload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo Two\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body  class=\"theme single-product woo\"></body></html>",
+  "expectTitleIncludes": "Lumo Two",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `IO-1`"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "category-page",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo One\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body><h1 class=\"product_title\">Lamps</h1></body></html>"
+    },
+    {
+      "name": "no-store-marker",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>x</title><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo One\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body class=\"single-product\"></body></html>"
+    },
+    {
+      "name": "no-title",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body class=\"single-product\"></body></html>"
+    },
+    {
+      "name": "no-product-fact",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"></head><body class=\"single-product\"><h1 class=\"product_title\">Lamps</h1></body></html>"
+    }
+  ]
+}

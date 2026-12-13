@@ -19,11 +19,7 @@ var (
 	reShopifyDefaultTitle  = newLazyRegexp(`(?i)^default(?:\s+title)?$`)
 	reShopifyCollectionURL = newLazyRegexp(`(?i)^/collections/([^/]+)/products\.json$`)
 	reShopifyColPath       = newLazyRegexp(`(?i)^/collections/([A-Za-z0-9_-]+)`)
-	reShopifyProductPath   = newLazyRegexp(`(?i)/products/[^/]+`)
 	reShopifyDatePrefix    = newLazyRegexp(`^\d{4}-\d{2}-\d{2}`)
-	reShopifyAvailTrue     = newLazyRegexp(`(?i)InStock|PreOrder|BackOrder|OnlineOnly`)
-	reShopifyAvailFalse    = newLazyRegexp(`(?i)OutOfStock|SoldOut|Discontinued`)
-	reShopifyPreorder      = newLazyRegexp(`(?i)PreOrder|BackOrder`)
 	reCatalogLocaleSeg     = newLazyRegexp(`(?i)^[a-z]{2}(?:-[a-z]{2})?$`)
 )
 

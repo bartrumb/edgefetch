@@ -17,6 +17,15 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
+- **More storefront extractors are pure-data specs (DSL batch 50).** 1,044 of 1,124 routes (92.9%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names
+    no currency is no longer labelled USD; pages with only the analytics object show the option names, availability,
+    description, images and the full title; product images and product type are read from Schema.org too, also as
+    Microdata; SKUs no longer carry Markdown escapes; limited availability counts as available; negative prices and
+    made-up variant numbers are dropped.
+  - `woocommerce`: shows brand, GTIN, category, MPN, rating, variants, the specification table and all images, reads
+    sale and range prices, and no longer prints the WordPress post number as SKU or USD for a missing currency.
 - **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
   The output changes where the old one was wrong:
   - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"

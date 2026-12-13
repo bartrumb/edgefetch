@@ -17,7 +17,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
-- **More storefront extractors are pure-data specs (DSL batch 50).** 1,044 of 1,124 routes (92.9%) are pure data.
+- **More storefront extractors are pure-data specs (DSL batch 50).** 1,047 of 1,124 routes (93.2%) are pure data.
   The output changes where the old one was wrong or incomplete:
   - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names
     no currency is no longer labelled USD; pages with only the analytics object show the option names, availability,
@@ -26,6 +26,14 @@ All notable changes to EdgeFetch are documented in this file. This project adher
     made-up variant numbers are dropped.
   - `woocommerce`: shows brand, GTIN, category, MPN, rating, variants, the specification table and all images, reads
     sale and range prices, and no longer prints the WordPress post number as SKU or USD for a missing currency.
+  - `recharge-bold-subscriptions`: only a page that offers a subscription plan gets the subscription card; a page with
+    an empty plan list is read by `shopify`. Plan names with "|" no longer split the table, availability is shown as
+    text instead of a Schema.org address, and variants, GTIN, MPN, rating and specifications are shown.
+  - `klaviyo-attentive-forms`: a longer class name is no longer cut short and shown as a form ID, and an ID in an inline
+    script is found in every spelling.
+  - `shopify-hydrogen`: menu entries are no longer listed as products, products keep the page's order instead of a
+    random one, the page's own product keeps its price and vendor when a list on the page repeats it, and collections
+    next to a product are listed.
 - **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
   The output changes where the old one was wrong:
   - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"

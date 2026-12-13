@@ -1,0 +1,50 @@
+{
+  "adapterId": "recharge-bold-subscriptions",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-coffee",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Coffee | Lumo Shop</title><script src=\"https://static.rechargecdn.com/assets/widget.js?shop=lumo-example.myshopify.com\"></script><meta property=\"og:site_name\" content=\"Lumo Shop\"><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><meta property=\"product:price:amount\" content=\"1.050,5\"><meta property=\"product:price:currency\" content=\" eur \"><script>window.a = {\"selling_plan_groups\":[]}; var prod = {\"selling_plan_groups\": [{\"name\": \"Subscribe | save\", \"selling_plans\": [{\"name\": \"Every 4 Weeks\", \"description\": \"Save # 10%\"}, {\"name\": \" \"}, {\"name\": \"Every 4 Weeks\"}]}, {\"selling_plans\": [{\"name\": \"Yearly\"}]}]};</script></head><body><h1>Lumo <i>Coffee</i></h1><p>Coffee by post.</p></body></html>",
+  "expectTitleIncludes": "Lumo Coffee",
+  "expectMarkdownIncludes": [
+    "- **Brand**: Lumo Shop",
+    "- **Price**: EUR 1050.50",
+    "| Subscribe \\| save | Every 4 Weeks | Save \\# 10% |",
+    "| - | Yearly | - |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "app-without-plans",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Lumo Mug</title><script src=\"https://static.rechargecdn.com/assets/widget.js?shop=lumo-example.myshopify.com\"></script><meta property=\"og:site_name\" content=\"Lumo Shop\"><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script>window.a = {\"selling_plan_groups\":[]}; var prod = {\"selling_plan_groups\": []};</script></head><body><h1>Lumo Mug</h1><p>One mug.</p></body></html>"
+    },
+    {
+      "name": "page-counts-no-plans",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Lumo Mug</title><script src=\"https://static.rechargecdn.com/assets/widget.js?shop=lumo-example.myshopify.com\"></script><meta property=\"og:site_name\" content=\"Lumo Shop\"><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"></head><body><div selling_plans_size=\"00\"></div><h1>Lumo Mug</h1><p>Delivery every Monday.</p></body></html>"
+    },
+    {
+      "name": "no-subscription-app",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Lumo Mug</title><meta property=\"og:site_name\" content=\"Lumo Shop\"><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"></head><body><h1>Lumo Mug</h1><p>Subscribe &amp; save on letters.</p></body></html>"
+    },
+    {
+      "name": "no-title",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title></title><script src=\"https://static.rechargecdn.com/assets/widget.js?shop=lumo-example.myshopify.com\"></script><meta property=\"og:site_name\" content=\"Lumo Shop\"><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script>window.a = {\"selling_plan_groups\":[]}; var prod = {\"selling_plan_groups\": [{\"name\": \"Subscribe | save\", \"selling_plans\": [{\"name\": \"Every 4 Weeks\", \"description\": \"Save # 10%\"}, {\"name\": \" \"}, {\"name\": \"Every 4 Weeks\"}]}, {\"selling_plans\": [{\"name\": \"Yearly\"}]}]};</script></head><body><p>Coffee by post.</p></body></html>"
+    }
+  ]
+}

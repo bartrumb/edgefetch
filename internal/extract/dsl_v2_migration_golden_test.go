@@ -473,6 +473,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	"jobs/paradox-olivia",
 	// DSL v2 batch 50: large storefronts.
 	"commerce-social/batavus",
+	"commerce-social/shopify-hydrogen",
+	"commerce-social/recharge-bold-subscriptions",
+	"commerce-social/klaviyo-attentive-forms",
 }
 
 type dslV2MigrationGoldenCase struct {

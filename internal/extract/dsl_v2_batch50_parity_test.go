@@ -99,6 +99,13 @@ type b50Case struct {
 	wrap                     func(json string) string
 	fix                      func(legacy *DeclarativePostFetchResult) // takes a known defect out of the Go result
 	allow                    func(lost string, data any, legacy *DeclarativePostFetchResult) bool
+	unordered                bool // the Go printed the records in random map order
+}
+
+func b50SortRecords(r *DeclarativePostFetchResult) {
+	r.Records = slices.Clone(r.Records)
+	key := func(m map[string]any) string { return b50Plain(fmt.Sprint(m["type"], m["title"], m["price"])) }
+	slices.SortStableFunc(r.Records, func(a, b map[string]any) int { return strings.Compare(key(a), key(b)) })
 }
 
 func b50Run(t *testing.T, c b50Case, label string, data any) bool {
@@ -119,6 +126,10 @@ func b50Run(t *testing.T, c b50Case, label string, data any) bool {
 	}
 	if c.fix != nil {
 		c.fix(legacy)
+	}
+	if c.unordered && spec != nil {
+		b50SortRecords(legacy)
+		b50SortRecords(spec)
 	}
 	lost := b50Lost(legacy, spec)
 	lost = slices.DeleteFunc(lost, func(l string) bool { return b50Defect(l, legacy) || c.allow != nil && c.allow(l, data, legacy) })
@@ -248,11 +259,11 @@ func b50ShopifyCases() []b50Case {
 		return false
 	}
 	return []b50Case{
-		{"theme product", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyJSON, script(b50ShopifyCur, `<script type="application/json" data-product-json>`, ""), nil, allow},
-		{"feed product", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyFeed, script(`<meta property="og:price:currency" content="usd">`, `<script type="application/json" id="ProductJson-template">`, ""), nil, allow},
-		{"analytics product", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyMeta, script(b50ShopifyCur, `<script>var meta = `, ";\nfor (var attr in meta) {}"), unnamed, allow},
-		{"schema offers", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyLD, script(b50ShopifyCur, `<script type="application/ld+json">`, ""), nil, allow},
-		{"schema variants", "shopify_html", "batavus", b50ShopifyURL, b50ShopifyGrp, script("", `<script type="application/ld+json">`, ""), nil, allow},
+		{"theme product", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyJSON, script(b50ShopifyCur, `<script type="application/json" data-product-json>`, ""), nil, allow, false},
+		{"feed product", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyFeed, script(`<meta property="og:price:currency" content="usd">`, `<script type="application/json" id="ProductJson-template">`, ""), nil, allow, false},
+		{"analytics product", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyMeta, script(b50ShopifyCur, `<script>var meta = `, ";\nfor (var attr in meta) {}"), unnamed, allow, false},
+		{"schema offers", "shopify_html", "shopify", b50ShopifyURL, b50ShopifyLD, script(b50ShopifyCur, `<script type="application/ld+json">`, ""), nil, allow, false},
+		{"schema variants", "shopify_html", "batavus", b50ShopifyURL, b50ShopifyGrp, script("", `<script type="application/ld+json">`, ""), nil, allow, false},
 	}
 }
 
@@ -270,8 +281,8 @@ func b50WooCases() []b50Case {
 		}
 	}
 	return []b50Case{
-		{"schema only", "woocommerce_html", "woocommerce", b50WooURL, b50WooLD, page(""), nil, nil},
-		{"schema and page", "woocommerce_html", "woocommerce", "https://woo.example.com/lamps/desk-lamp", b50WooLD, page(`<h1 class="product_title entry-title">Page <i>Lamp</i></h1><span class="sku">P-1</span>`), nil, nil},
+		{"schema only", "woocommerce_html", "woocommerce", b50WooURL, b50WooLD, page(""), nil, nil, false},
+		{"schema and page", "woocommerce_html", "woocommerce", "https://woo.example.com/lamps/desk-lamp", b50WooLD, page(`<h1 class="product_title entry-title">Page <i>Lamp</i></h1><span class="sku">P-1</span>`), nil, nil, false},
 	}
 }
 

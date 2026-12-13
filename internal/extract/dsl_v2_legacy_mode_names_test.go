@@ -616,6 +616,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// DSL v2 batch 50: large storefronts.
 		{"shopify_html", "commerce-social/shopify", []string{"product-page-theme-json.json", "product-page-schema-offers.json"}},
 		{"woocommerce_html", "commerce-social/woocommerce", []string{"product-page-html.json"}},
+		{"shopify_hydrogen_html", "commerce-social/shopify-hydrogen", []string{"default.json"}},
+		{"recharge_bold_subscriptions_html", "commerce-social/recharge-bold-subscriptions", []string{"default.json"}},
+		{"klaviyo_attentive_forms_html", "commerce-social/klaviyo-attentive-forms", []string{"default.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

@@ -2256,7 +2256,7 @@ func loadBaselineRegistry() *declarativeRegistry {
 		// and explicitly via `ValidateDeclarativeManifests` / `ParseDeclarativeManifest`.
 		//
 		// The bundle is decoded in place with json.Unmarshal (no streaming buffer copies) and each `dslV2` spec is
-		// kept as raw JSON (dsl.LazySpec), decoded on first use into a bounded LRU. Unknown-field strictness and
+		// kept as raw JSON inside `raw` (dsl.LazySpec), decoded on first use into a bounded LRU. Unknown-field strictness and
 		// spec decodability for these exact embedded bytes are pinned by TestEmbeddedCompiledBundleStrictDecode.
 		raw, rErr := gunzipEmbeddedCompiledManifests()
 		if rErr != nil {
@@ -2269,7 +2269,7 @@ func loadBaselineRegistry() *declarativeRegistry {
 		noteBaselineBundleForRegistryView(raw)
 
 		var bundle compiledManifestBundle
-		if dErr := json.Unmarshal(raw, &bundle); dErr != nil {
+		if dErr := dsl.UnmarshalSharingRaw(raw, &bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)
 			panic("extract: " + regInitErr.Error())
 		}

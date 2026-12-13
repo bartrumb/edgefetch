@@ -160,5 +160,44 @@
     "fixture": "default.json",
     "case": "negative:nextjs-error-html",
     "ok": false
+  },
+  {
+    "fixture": "product-page-attribute-blocks.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Saeco CA6705/60 Cleaning tablet",
+      "description": "Saeco CA6705/60. Product type: Cleaning tablet. Quantity per pack: 6 pc(s)",
+      "author": "Saeco",
+      "markdown": "# Saeco CA6705/60 Cleaning tablet\n\n- **GTIN**: `8710103779032`\n- **Brand**: Saeco\n- **MPN**: `CA6705/60`\n- **Category**: Coffee Maker Parts\n- **Icecat ID**: `32928991`\n\n## Description\n\nSaeco CA6705/60. Product type: Cleaning tablet. Quantity per pack: 6 pc(s)",
+      "links": [
+        "https://objects.icecat.biz/objects/mmo_32928991.pdf"
+      ],
+      "records": [
+        {
+          "brand": "Saeco",
+          "category": "Coffee Maker Parts",
+          "gtin": "8710103779032",
+          "icecatId": "32928991",
+          "mpn": "CA6705/60",
+          "title": "Saeco CA6705/60 Cleaning tablet"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-attribute-blocks.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-attribute-blocks.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-attribute-blocks.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

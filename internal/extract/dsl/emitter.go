@@ -1517,10 +1517,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 
 	doc := &Document{
-		Title:      title,
-		Markdown:   strings.Join(blocks, "\n\n"),
-		Links:      links,
-		Records:    collectedRecords,
+		Title:    title,
+		Markdown: strings.Join(blocks, "\n\n"),
+		Links:    links,
+		Records:  collectedRecords,
+
+		ReplaceLinks: emit.ReplaceLinks,
+
 		Total:      pagDoc.Total,
 		Returned:   pagDoc.Returned,
 		Truncated:  pagDoc.Truncated,

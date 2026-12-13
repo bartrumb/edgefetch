@@ -1,0 +1,30 @@
+{
+  "adapterId": "smartetailing",
+  "mode": "html",
+  "inputUrl": "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+  "mockPayload": "<!doctype html><html><head><title>Trek Precaliber 16 - Trek Chicago</title><link rel=\"stylesheet\" href=\"https://www.sefiles.net/site.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Precaliber 16\", \"Brand\": {\"@type\": \"Brand\", \"name\": \"Trek\"}, \"gtin12\": \"601479130405\", \"description\": \"Learning to ride is a breeze...\", \"offers\": {\"@type\": \"Offer\", \"price\": \"319.99\", \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/OutOfStock\"}}</script><script type=\"application/ld+json\">{\"@type\": \"BreadcrumbList\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"name\": \"Bikes\"}, {\"@type\": \"ListItem\", \"position\": 2, \"name\": \"Kids'\"}, {\"@type\": \"ListItem\", \"position\": 3, \"name\": \"Trek Precaliber 16\"}]}</script></head><body><h1 class=\"seProductInformationTitle\">Trek Precaliber 16</h1><div data-ui=\"product-tab-panel-description\"><h3>Details</h3><p>Learning to ride is a breeze with the coaster brake.</p></div><table class=\"seProductSpecTable\"><tr><th>Frame</th><td>Alpha Silver Aluminum</td></tr><tr><th>Stem</th><td>Alloy, 50mm</td></tr></table><table class=\"seProductPartNumbersTable\"><tbody><tr><td>Pink Frosting / 16-inch</td><td>601479130405</td><td>PRE28465334G</td></tr></tbody></table></body></html>",
+  "expectTitleIncludes": "Trek Precaliber 16",
+  "expectMarkdownIncludes": [
+    "| Frame | Alpha Silver Aluminum |",
+    "PRE28465334G",
+    "with the coaster brake",
+    "Bikes / Kids'"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

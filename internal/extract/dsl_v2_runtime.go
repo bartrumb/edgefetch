@@ -698,6 +698,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if msg := dsl.ValidateAllowMountShell(spec.Guard); msg != "" {
 		return fmt.Errorf("%s.%s", scope, msg)
 	}
+	if msg := dsl.ValidateReplaceLinks(spec); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	if js := spec.Source.JSON; js != nil {
 		switch js.EmbeddedFrom {
 		case "", "inertia_data_page", "script_id", "data_attr", "xssi":

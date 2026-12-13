@@ -1011,6 +1011,7 @@ vars: { title: { paths: [postings.0.title], caseInsensitive: true } }
 
 - **Behaviour:** `postings` is the list of JSON-LD nodes whose `@type` contains one of `types` (case-insensitive), in document order. `@graph` is always expanded. `expandItemLists` also expands `itemListElement[]` and its `item`. `scriptContains` keeps only scripts whose text contains the token (case-insensitive). No match gives an empty list, so `lenOf` reads `0`.
 - **`exactTypes: true` (batch 46):** compares whole type names, with or without the schema.org URL prefix, so `Car` does not match `CarWash`. `types` becomes a priority list for nodes with several types, `"*"` matches every node, each node gets its matched name as `_type`, and a `@graph` that holds one object is read too. Two more options need it. `nested: true` also matches objects inside the nodes (depth ≤ 6, ≤ 500 objects, sorted keys). `resolveRefs: [location, offers.seller]` (≤ 12 dotted paths of ≤ 4 segments) replaces each bare `{"@id": X}` on those paths, also inside lists, with the page's node X. References copy at most 100,000 keys per entry. It cannot be combined with `expandItemLists`.
+- **`microdata: true` (batch 48):** when no JSON-LD node matches, reads the page's Microdata items (`itemscope` with a matching `itemtype`) instead. An item becomes the node JSON-LD would give: `@type`, one key per `itemprop`, nested items as objects, repeated properties as lists. The value comes from `content`, `datetime`, `href`, `src`, `value` or the text, as the HTML standard says. At most 20 items, 400 values per page and 4 levels are read. It cannot be combined with `expandItemLists`, `nested` or `resolveRefs`.
 - **Bounds:** at most 4 entries per source and 8 `types` each. Tokens are 1–64 printable ASCII characters with no surrounding whitespace. `maxNodes` is 0–100 (default 60) nodes visited per entry. Names are 1–64 characters with no `$` prefix, dots, brackets, `*` or spaces, and cannot repeat a `jsObjects` or `selectAll` name.
 - **Fuzz:** `FuzzDSLJSONLdNamed`.
 
@@ -2281,6 +2282,22 @@ Batch 47 migrates twelve HTML modes of media, social and developer sites: `tmdb_
 `internal/extract/dsl_v2_batch47_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, random edits, and refusal wording, titles and paths. The intended differences are listed at the top of `dsl_v2_batch47_frozen_test.go` and in `TestDSLV2Batch47Shells`.
 
 `musicbrainz_html` stays in Go. It prints every release table of an artist under the table's own heading, with the columns that table has and one row limit across all tables, and no primitive expresses a variable set of tables.
+
+### Batch 48: `jsonLd.microdata` and `emit.replaceLinks`
+
+Batch 48 migrates seventeen HTML modes. Ten are storefront product pages that shared one Go formatter (`internal/catalog`): `vtex_html`, `sap_occ_html`, `oracle_commerce_html`, `hcl_wcs_html`, `lightspeed_ecom_html`, `smartetailing_html`, `ecwid_html`, `big_cartel_html`, `spree_solidus_html` and `saleor_html`. Seven are product and equipment identity pages (`wave3_gtin_identity.go`): `gs1_us_html`, `open_icecat_html`, `upcitemdb_barcodelookup_html`, `open_product_wikidata_html`, `energy_star_html`, `fcc_test_report_html` and `fcc_id_html`.
+
+- **`source.html.jsonLd.<name>.microdata: true` (`internal/extract/dsl/microdata.go`):** see P25. The storefront Go read JSON-LD first and Microdata second; with this option the spec has one set of paths for both.
+- **`emit.replaceLinks: true` (`internal/extract/dsl/emitter.go`):** returns only the links the spec collects. FCC pages carry hundreds of navigation links beside the exhibits.
+
+`dsl_v2_batch48_parity_test.go` in `internal/catalog` and `internal/extract` compares the specs with frozen copies of the Go: every stress value in every field, random edits, and refusal pages. The intended differences are listed at the top of each `dsl_v2_batch48_frozen_test.go`.
+
+These modes of the same families stay in Go:
+
+- `prestashop_html` falls back to the product JSON in a `data-product` attribute and merges it into the JSON-LD product.
+- `headless_commerce_html` searches the page state for the first object that looks like a product; `legacy_cart_html` and `headless_commerce_html` also fall back to the generic product reader.
+- `wix_stores_html`, `square_online_html` and `medusa_html` read app state (Wix warm-up data, Square bootstrap state, React Server Component chunks) with their own price units.
+- `prop65_warnings_html` maps free table headers to record fields, and its sites refuse automated reads, so no live page could confirm a new spec.
 
 ---
 

@@ -1,0 +1,28 @@
+{
+  "adapterId": "hcl-websphere-commerce",
+  "mode": "html",
+  "inputUrl": "https://www.example-wcs-store.com/hydraulic-jack",
+  "mockPayload": "<!doctype html><html><head><title>Hydraulic Jack</title><link rel=\"stylesheet\" href=\"/wcsstore/Aurora/css/store.css\"></head><body><h1>Hydraulic Jack</h1><form><input type=\"hidden\" name=\"partNumber\" value=\"WCS-4004\"></form><span id=\"offerPrice_4004\">$219.99</span></body></html>",
+  "expectTitleIncludes": "Hydraulic Jack",
+  "expectMarkdownIncludes": [
+    "`WCS-4004`",
+    "USD 219.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -3977,6 +3977,7 @@ var builtinHTMLModesOnce sync.Once
 // calls this first, so built-ins are always present and later registrations still override them.
 func ensureBuiltinHTMLModesRegistered() {
 	builtinHTMLModesOnce.Do(func() {
+		registerBuiltinHTMLModesStorefronts()
 		registerBuiltinHTMLModesWave2UpgradedExtractors()
 		registerBuiltinHTMLModesWave3Community()
 		registerBuiltinHTMLModesWave3CyclingComponents()

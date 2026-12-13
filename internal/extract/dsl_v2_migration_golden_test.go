@@ -463,6 +463,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/bugzilla",
 	"developer/vscode-open-vsx",
 	"developer/browser-addons-amo-cws",
+	// DSL v2 batch 48: storefront and equipment identity pages. The other adapters of the batch are listed above.
+	"commerce-social/smartetailing",
+	"public-records/fcc-id",
+	"public-records/energy-star",
 }
 
 type dslV2MigrationGoldenCase struct {

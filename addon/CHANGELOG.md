@@ -18,6 +18,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
 
 ### Changed
+- **Seventeen more site extractors are pure-data specs (DSL batch 48).** 1,031 of 1,124 routes (91.7%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - Storefront product pages (`vtex`, `sap-commerce-occ`, `oracle-commerce`, `hcl-websphere-commerce`,
+    `lightspeed-ecom`, `smartetailing`, `ecwid`, `big-cartel`, `spree-solidus`, `saleor`) show availability, category,
+    MPN, color, material, rating, all images and a variant table. SKUs no longer carry Markdown escapes, prices in
+    "R$" or "HK$" are no longer labelled USD, and a shop's own number is no longer printed as GTIN.
+  - `smartetailing` shows the full description, the specification table and the part numbers.
+  - `upcitemdb-barcodelookup` uses the product name as title, shows category, store prices and other names, and no
+    longer prints the barcode as the model.
+  - `open-icecat` product pages show brand, GTIN, product code and category.
+  - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
+  - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
 - Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
 - **Twelve more site extractors are pure-data specs (DSL batch 47).** TMDB, Discogs, Podcast Index, IGDB, Spotify,
   setlist.fm and Last.fm, Threads, Farcaster, Product Hunt, Bugzilla, the VS Code Marketplace and the Chrome Web Store

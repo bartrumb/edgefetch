@@ -1,0 +1,29 @@
+{
+  "adapterId": "ecwid",
+  "mode": "html",
+  "inputUrl": "https://mdemo.company.site/Black-Tank-p109736045",
+  "mockPayload": "<!doctype html><html><head><title>Black Tank</title><script src=\"https://app.ecwid.com/script.js?1003\"></script><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Black Tank\", \"sku\": \"00005\", \"description\": \"Narrow cami straps and a button placket.\", \"image\": [{\"@type\": \"ImageObject\", \"contentUrl\": \"https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496323.jpg\", \"thumbnail\": {\"@type\": \"ImageObject\", \"contentUrl\": \"https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496375.jpg\"}}, {\"@type\": \"ImageObject\", \"contentUrl\": \"https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496470.jpg\"}], \"offers\": {\"@type\": \"Offer\", \"price\": \"17.99\", \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\"}}</script></head><body><h1>Black Tank</h1></body></html>",
+  "expectTitleIncludes": "Black Tank",
+  "expectMarkdownIncludes": [
+    "`00005`",
+    "USD 17.99",
+    "In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

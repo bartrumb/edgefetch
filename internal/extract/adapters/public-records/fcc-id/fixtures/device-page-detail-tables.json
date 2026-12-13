@@ -1,0 +1,29 @@
+{
+  "adapterId": "fcc-id",
+  "mode": "html",
+  "inputUrl": "https://fccid.io/BCG-E3542A",
+  "mockPayload": "<!doctype html><html><head><title>FCC ID BCG-E3542A</title><meta name=\"description\" content=\"FCC ID application submitted by Apple Inc. for SMARTPHONE.\"></head><body><main><h1>FCC ID BCG-E3542A</h1><p class=\"text-muted\">An FCC ID is the product ID assigned by the FCC.</p><table class=\"table meta-table\"><tr><th>Applicant Business</th><td>Apple Inc.</td></tr><tr><th>Equipment Class</th><td>SMARTPHONE</td></tr></table><table class=\"table meta-table\"><tr><th>Device Name</th><td>iPhone 12</td></tr><tr><th>Model Number</th><td>A2172</td></tr><tr><th>Technical Contact</th><td>A contact, contact@example.com</td></tr></table><table class=\"exhibit-table\"><tr><td data-label=\"Document\"><a href=\"/BCG-E3542A/User-Manual/Info-Guide-4905134\">Info Guide</a></td></tr></table><table><tr><td data-label=\"Frequency Range\">2402-2480 MHz</td></tr><tr><td data-label=\"Frequency Range\">13.56 MHz</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "FCC ID BCG-E3542A",
+  "expectMarkdownIncludes": [
+    "| Device Name | iPhone 12 |",
+    "2402-2480 MHz, 13.56 MHz",
+    "| Applicant Business | Apple Inc. |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

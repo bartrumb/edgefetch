@@ -70,6 +70,69 @@
     "ok": false
   },
   {
+    "fixture": "product-page-variants.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Monospace Tee",
+      "description": "A soft cotton tee.",
+      "author": "Saleor",
+      "markdown": "# Monospace Tee\n\n- **Brand**: Saleor\n- **Price**: USD 25.00\n- **Availability**: In Stock\n\n## Description\n\nA soft cotton tee.\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| - | `TEE-S` | USD 20.00 | Out of Stock |\n| - | `TEE-M` | USD 25.00 | In Stock |",
+      "links": [
+        "https://example-shop.saleor.cloud/media/tee.webp"
+      ],
+      "records": [
+        {
+          "descriptionText": "A soft cotton tee.",
+          "handle": "",
+          "images": [
+            "https://example-shop.saleor.cloud/media/tee.webp"
+          ],
+          "options": [],
+          "origin": "https://storefront.example-shop.com",
+          "platform": "saleor",
+          "productId": "Monospace Tee",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Monospace Tee",
+          "updatedAt": null,
+          "url": "https://storefront.example-shop.com/products/monospace-tee",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 25,
+              "sku": null,
+              "title": "Monospace Tee",
+              "variantId": ""
+            }
+          ],
+          "vendor": "Saleor"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-variants.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-variants.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-variants.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "product.json",
     "case": "positive",
     "ok": true,

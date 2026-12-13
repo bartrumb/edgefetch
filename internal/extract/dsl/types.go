@@ -322,6 +322,9 @@ type HTMLJSONLdSpec struct {
 	ExactTypes      bool     `json:"exactTypes,omitempty"`
 	Nested          bool     `json:"nested,omitempty"`
 	ResolveRefs     []string `json:"resolveRefs,omitempty"`
+	// Microdata (batch 48) reads the page's Microdata items of the same types, as nodes of the same shape, when no
+	// JSON-LD node matches.
+	Microdata bool `json:"microdata,omitempty"`
 }
 
 // HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object (or JSON array when
@@ -1161,8 +1164,11 @@ type EmitSpec struct {
 	AppendCurrentMdDelta *AppendCurrentMdDeltaSpec `json:"appendCurrentMdDelta,omitempty"`
 	CodeByPath           *CodeByPathSpec           `json:"codeByPath,omitempty"`
 
-	LinksVars                []string                  `json:"linksVars,omitempty"`
-	LinkTemplates            []string                  `json:"linkTemplates,omitempty"`
+	LinksVars     []string `json:"linksVars,omitempty"`
+	LinkTemplates []string `json:"linkTemplates,omitempty"`
+	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
+	// other links after them.
+	ReplaceLinks             bool                      `json:"replaceLinks,omitempty"`
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`

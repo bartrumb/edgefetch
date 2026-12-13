@@ -7,12 +7,21 @@
       "title": "KAY Lab-Grown Diamonds Large \u0026 Small Link Bracelet 1/4 ct tw Sterling Silver 8\"",
       "description": "Larger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/",
       "author": "kay",
-      "markdown": "# KAY Lab-Grown Diamonds Large \u0026 Small Link Bracelet 1/4 ct tw Sterling Silver 8\"\n\n- **Brand**: kay\n- **SKU**: `238867701`\n- **Price**: USD 149.99\n\n## Description\n\nLarger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/4 carat 7 inches with 1-inch extender; lobster clasp From the KAY Lab-Grown Diamonds collection",
+      "markdown": "# KAY Lab-Grown Diamonds Large \u0026 Small Link Bracelet 1/4 ct tw Sterling Silver 8\"\n\n- **Brand**: kay\n- **SKU**: `238867701`\n- **Price**: USD 149.99\n- **Availability**: In Stock\n- **Color**: White\n- **Material**: Sterling Silver\n\n## Description\n\nLarger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/4 carat 7 inches with 1-inch extender; lobster clasp From the KAY Lab-Grown Diamonds collection\n\n## Specifications\n\n| Attribute | Value |\n| --- | --- |\n| Style | Fashion |\n| Length | 7 in |",
+      "links": [
+        "https://www.kay.com/productimages/processed/V-238867701_0_800.jpg?pristine=true",
+        "https://www.kay.com/productimages/processed/V-238867701_1_800.jpg?pristine=true",
+        "https://www.kay.com/productimages/processed/V-238867701_2_800.jpg?pristine=true"
+      ],
       "records": [
         {
           "descriptionText": "Larger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/4 carat 7 inches with 1-inch extender; lobster clasp From the KAY Lab-Grown Diamonds collection",
           "handle": "238867701",
-          "images": null,
+          "images": [
+            "https://www.kay.com/productimages/processed/V-238867701_0_800.jpg?pristine=true",
+            "https://www.kay.com/productimages/processed/V-238867701_1_800.jpg?pristine=true",
+            "https://www.kay.com/productimages/processed/V-238867701_2_800.jpg?pristine=true"
+          ],
           "options": [],
           "origin": "https://www.kay.com",
           "platform": "sap-commerce-occ",
@@ -188,6 +197,71 @@
   {
     "fixture": "occ-search.json",
     "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-images-and-color.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Large \u0026 Small Link Bracelet 8\"",
+      "description": "Bezel-look links in sterling silver.",
+      "author": "kay",
+      "markdown": "# Large \u0026 Small Link Bracelet 8\"\n\n- **Brand**: kay\n- **SKU**: `238867701`\n- **Price**: USD 199.99\n- **Availability**: In Stock\n- **Color**: White\n\n## Description\n\nBezel-look links in sterling silver.",
+      "links": [
+        "https://www.kay.com/productimages/processed/V-238867701_0_800.jpg?pristine=true",
+        "https://www.kay.com/productimages/processed/V-238867701_1_800.jpg?pristine=true"
+      ],
+      "records": [
+        {
+          "descriptionText": "Bezel-look links in sterling silver.",
+          "handle": "238867701",
+          "images": [
+            "https://www.kay.com/productimages/processed/V-238867701_0_800.jpg?pristine=true",
+            "https://www.kay.com/productimages/processed/V-238867701_1_800.jpg?pristine=true"
+          ],
+          "options": [],
+          "origin": "https://www.kay.com",
+          "platform": "sap-commerce-occ",
+          "productId": "238867701",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Large \u0026amp; Small Link Bracelet 8\u0026amp;quot;",
+          "updatedAt": null,
+          "url": "https://www.kay.com/link-bracelet/p/V-238867701",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 199.99,
+              "sku": "238867701",
+              "title": "Large \u0026amp; Small Link Bracelet 8\u0026amp;quot;",
+              "variantId": "238867701"
+            }
+          ],
+          "vendor": "kay"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-images-and-color.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-images-and-color.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-images-and-color.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   },
   {

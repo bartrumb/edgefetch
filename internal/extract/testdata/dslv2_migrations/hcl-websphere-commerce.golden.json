@@ -106,21 +106,21 @@
       "title": "Girls Super Skinny Jeans - Blue",
       "description": "- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported - FIT \u0026 DESIGN: Super slim fit, mid rise, super skinny leg - CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs - FEATURES: 5-pocket styling, belt",
       "author": "The Children’s Place",
-      "markdown": "# Girls Super Skinny Jeans - Blue\n\n- **Brand**: The Children’s Place\n- **Price**: USD 14.97\n\n## Description\n\n- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported\n- FIT \u0026 DESIGN: Super slim fit, mid rise, super skinny leg\n- CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs\n- FEATURES: 5-pocket styling, belt loops; handsanding at front, pre-washed for added softness \u0026 to reduce shrinkage",
+      "markdown": "# Girls Super Skinny Jeans - Blue\n\n- **Brand**: The Children’s Place\n- **SKU**: `3044219_33C4`\n- **Price**: USD 14.97\n- **Availability**: In Stock\n- **Color**: Blue\n- **Rating**: 4.5/5 (15 reviews)\n\n## Description\n\n- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported\n- FIT \u0026 DESIGN: Super slim fit, mid rise, super skinny leg\n- CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs\n- FEATURES: 5-pocket styling, belt loops; handsanding at front, pre-washed for added softness \u0026 to reduce shrinkage",
       "links": [
         "https://assets.theplace.com/image/upload/t_plp_img_m,f_auto,q_auto,dpr_1/v1/ecom/assets/products/tcp/3044219/3044219_33C4.png"
       ],
       "records": [
         {
           "descriptionText": "- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported - FIT \u0026amp; DESIGN: Super slim fit, mid rise, super skinny leg - CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs - FEATURES: 5-pocket styling, belt loops; handsanding at front, pre-washed for added softness \u0026amp; to reduce shrinkage",
-          "handle": "",
+          "handle": "3044219_33C4",
           "images": [
             "https://assets.theplace.com/image/upload/t_plp_img_m,f_auto,q_auto,dpr_1/v1/ecom/assets/products/tcp/3044219/3044219_33C4.png"
           ],
           "options": [],
           "origin": "https://www.childrensplace.com",
           "platform": "hcl-websphere-commerce",
-          "productId": "Girls Super Skinny Jeans - Blue",
+          "productId": "3044219_33C4",
           "productType": null,
           "publishedAt": null,
           "tags": null,
@@ -136,9 +136,9 @@
               "image": null,
               "options": [],
               "price": 14.97,
-              "sku": null,
+              "sku": "3044219_33C4",
               "title": "Girls Super Skinny Jeans - Blue",
-              "variantId": ""
+              "variantId": "3044219_33C4"
             }
           ],
           "vendor": "The Children’s Place"
@@ -163,6 +163,61 @@
   },
   {
     "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hydraulic Jack",
+      "markdown": "# Hydraulic Jack\n\n- **SKU**: `WCS-4004`\n- **Price**: USD 219.99",
+      "records": [
+        {
+          "handle": "WCS-4004",
+          "images": null,
+          "options": [],
+          "origin": "https://www.example-wcs-store.com",
+          "platform": "hcl-websphere-commerce",
+          "productId": "WCS-4004",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Hydraulic Jack",
+          "updatedAt": null,
+          "url": "https://www.example-wcs-store.com/hydraulic-jack",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 219.99,
+              "sku": "WCS-4004",
+              "title": "Hydraulic Jack",
+              "variantId": "WCS-4004"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-html.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-html.json",
     "case": "negative:empty-spa-shell",
     "ok": false
   }

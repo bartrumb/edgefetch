@@ -136,7 +136,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 		}
 		allManifests = append(allManifests, *m)
 	}
-	if err := ValidateDeclarativeManifests(allManifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allManifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests across all disk YAML files failed: %v", err)
 	}
 	for i := range allManifests {

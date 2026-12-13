@@ -14,19 +14,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - Job pages without a salary no longer show company, location, type and date twice.
 - `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
   and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
-- **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
-  (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
-  then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
-  on another node, or replaced by the SPA or Wayback fallback, also when an older node reports them as `ok`.
-- The browser refuses a challenge page before its script can run, also with `renderMode: "always"`, after a click, and
-  in a kept session.
-- A challenge on a site's own API endpoint is final for the page too; the page itself is no longer fetched afterwards.
-- `musicbrainz-coverart`: artist pages list their releases under "Discography" with the real columns, not as a
-  tracklist. Release pages keep the tracklist.
-- `edx-coursera` no longer cuts financial aid, credits, workload, language and similar course facts mid-word.
-- Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
 
 ### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
 - **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
   The output changes where the old one was wrong:
   - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"
@@ -49,6 +39,39 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `open-icecat` product pages show brand, GTIN, product code and category.
   - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
   - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
+
+## [2.8.56] - 2026-12-13
+
+### Fixed
+- `scrape` of a text or data file between 4 and 16 MiB that nothing can convert to Markdown (for example a large XML
+  index) returned empty text, and for some users no artifact ID, while saying the file was stored. The node now keeps
+  it like any larger file: the reply has its start and a `set:` artifact ID. Nodes need this version. The warning no
+  longer claims a stored copy when there is none.
+- A short adapter card followed by the page text keeps the facts that only the page's structured data names, such as a
+  Zenodo record's license.
+- A site whose `robots.txt` redirects to `http://` on the same host is read: the file is fetched over HTTPS instead. Where
+  that is not possible the refusal now says `scheme_downgrade`, not that the address is private. Nodes need this version.
+- **A stray quote in a tag no longer hides the rest of the page.** Markup such as `<svg role="img" ">` made the tag
+  scanners skip ahead to the next quote. EUR-Lex regulations came back as about 100 words; they are now complete. A
+  quote opens a value only after `=`, as in browsers.
+- CPSC recall API links (`saferproducts.gov/RestWebServices/Recall`) filtered by title, manufacturer, date, hazard and
+  the API's other filters were refused as unfiltered. They now work; only requests with no real filter are refused.
+- `bosch-ebike-help`: error-code links of the form `/help-center/errorcodes/error/<code>` return the code's details.
+- Traces record a path excluded by `robots.txt` as `robots_disallowed` instead of `error`.
+- `acalog`: a catalog's "Javascript is currently not supported" notice is no longer part of the description.
+- **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
+  (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
+  then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
+  on another node, or replaced by the SPA or Wayback fallback, also when an older node reports them as `ok`.
+- The browser refuses a challenge page before its script can run, also with `renderMode: "always"`, after a click, and
+  in a kept session.
+- A challenge on a site's own API endpoint is final for the page too; the page itself is no longer fetched afterwards.
+- `musicbrainz-coverart`: artist pages list their releases under "Discography" with the real columns, not as a
+  tracklist. Release pages keep the tracklist.
+- `edx-coursera` no longer cuts financial aid, credits, workload, language and similar course facts mid-word.
+- Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
+
+### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
 - **Twelve more site extractors are pure-data specs (DSL batch 47).** TMDB, Discogs, Podcast Index, IGDB, Spotify,
   setlist.fm and Last.fm, Threads, Farcaster, Product Hunt, Bugzilla, the VS Code Marketplace and the Chrome Web Store
@@ -63,6 +86,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `discogs` shows the artist, label, catalog number, format, country, year and genres of a release.
   - `igdb` game pages show release date, developer, publisher, platforms, genres and the long description.
   - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.55] - 2026-12-12
 

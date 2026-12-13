@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -3155,9 +3156,9 @@ func stripTagsInlineLinear(input string) string {
 					quote = 0
 				}
 			} else {
-				if c == '"' && !noCloseDouble {
+				if c == '"' && !noCloseDouble && htmlquote.OpensValue(input, j) {
 					quote = '"'
-				} else if c == '\'' && !noCloseSingle {
+				} else if c == '\'' && !noCloseSingle && htmlquote.OpensValue(input, j) {
 					quote = '\''
 				} else if c == '>' {
 					break

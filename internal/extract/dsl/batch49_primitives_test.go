@@ -109,3 +109,16 @@ func FuzzBatch49TextLines(f *testing.F) {
 		}
 	})
 }
+
+// A stray quote in a tag is not the start of a value: it hid the rest of a job description.
+func TestTextLinesStrayQuoteInTag(t *testing.T) {
+	for in, want := range map[string]string{
+		`<p class="a" ">First.</p><p>Second.</p>`:             "First.\n\nSecond.",
+		`<p title='a > b' '>First.</p><p id="x">Second.</p>`: "First.\n\nSecond.",
+		`<p title = "a > b">First.</p>`:                       "First.",
+	} {
+		if got := evalTextLinesPlainField(in, 500, nil); got != want {
+			t.Errorf("%s = %q, want %q", in, got, want)
+		}
+	}
+}

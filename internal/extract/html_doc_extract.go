@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxHTMLScanCharsFullDocGo = 2 * 1024 * 1024 // 2 MiB linear HTML scan ceiling (matches TS MAX_HTML_SCAN_CHARS)
@@ -688,6 +690,10 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 				qChar = '\''
 				qOff = j + qSgl
 			}
+			if !htmlquote.OpensValue(src, qOff) {
+				j = qOff + 1
+				continue
+			}
 			closeQ := strings.IndexByte(src[qOff+1:], qChar)
 			if closeQ < 0 {
 				if qChar == '"' {
@@ -715,9 +721,9 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 					break
 				}
 			} else {
-				if c == '"' && !dead.noCloseDbl {
+				if c == '"' && !dead.noCloseDbl && htmlquote.OpensValue(src, j) {
 					quote = '"'
-				} else if c == '\'' && !dead.noCloseSgl {
+				} else if c == '\'' && !dead.noCloseSgl && htmlquote.OpensValue(src, j) {
 					quote = '\''
 				} else if c == '>' {
 					break
@@ -1180,12 +1186,12 @@ func skipHTMLTagEndQuoteAwareFullDocGo(src string, startIdx int, dead *scannerDe
 			if b == '>' {
 				return k, k > startIdx && src[k-1] == '/', true
 			}
-			if b == '"' && !dead.noCloseDbl {
+			if b == '"' && !dead.noCloseDbl && htmlquote.OpensValue(src, k) {
 				qChar = '"'
 				qOff = k
 				break
 			}
-			if b == '\'' && !dead.noCloseSgl {
+			if b == '\'' && !dead.noCloseSgl && htmlquote.OpensValue(src, k) {
 				qChar = '\''
 				qOff = k
 				break
@@ -2822,7 +2828,7 @@ func flattenJsonLdEntitiesFullDocGo(rawHTML string) []map[string]any {
 					if ch == quote {
 						quote = 0
 					}
-				} else if ch == '"' || ch == '\'' {
+				} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, cur) {
 					quote = ch
 				} else if ch == '>' {
 					openEnd = cur + 1
@@ -6176,7 +6182,7 @@ func extractPreOnlyDocumentFastPartsFullDocGo(boundedRawHTML string) (string, st
 			if ch == quote {
 				quote = 0
 			}
-		} else if ch == '"' || ch == '\'' {
+		} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(boundedRawHTML, cur) {
 			quote = ch
 		} else if ch == '>' {
 			preOpenEnd = cur + 1

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // DeclarativePostFetchResult holds the structured output produced by a post-fetch declarative HTML site adapter.
@@ -731,9 +733,9 @@ func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string 
 						break
 					}
 				} else {
-					if c == '"' && !noDbl {
+					if c == '"' && !noDbl && htmlquote.OpensValue(src, j) {
 						quote = '"'
-					} else if c == '\'' && !noSgl {
+					} else if c == '\'' && !noSgl && htmlquote.OpensValue(src, j) {
 						quote = '\''
 					} else if c == '>' {
 						break
@@ -793,9 +795,9 @@ func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string 
 							break
 						}
 					} else {
-						if c == '"' && !noDbl {
+						if c == '"' && !noDbl && htmlquote.OpensValue(src, j) {
 							quote = '"'
-						} else if c == '\'' && !noSgl {
+						} else if c == '\'' && !noSgl && htmlquote.OpensValue(src, j) {
 							quote = '\''
 						} else if c == '>' {
 							break

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const (
@@ -1466,9 +1468,9 @@ func scanNextHTMLTagQuoteAware(src string, from int, noDbl, noSgl *bool) (scanne
 						break
 					}
 				} else {
-					if c == '"' && !*noDbl {
+					if c == '"' && !*noDbl && htmlquote.OpensValue(src, j) {
 						quote = '"'
-					} else if c == '\'' && !*noSgl {
+					} else if c == '\'' && !*noSgl && htmlquote.OpensValue(src, j) {
 						quote = '\''
 					} else if c == '>' {
 						break

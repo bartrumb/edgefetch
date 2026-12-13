@@ -121,6 +121,10 @@ htmlRoutes:
               - field: txt
                 op: lenGte
                 num: 24
+              - not: true
+                field: txt
+                op: matches
+                value: (?i)^\s*javascript is (?:currently )?(?:not supported|disabled)
           dedupeBy:
             keyPaths:
               - txt

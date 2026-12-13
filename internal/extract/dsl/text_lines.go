@@ -3,6 +3,8 @@ package dsl
 import (
 	stdhtml "html"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // evalTextLinesPlainField implements `plainField` with `mode: "textLines"`: an HTML fragment becomes plain text that
@@ -105,7 +107,7 @@ func textLinesTagEnd(s string, i int) int {
 			if ch == quote {
 				quote = 0
 			}
-		case ch == '"' || ch == '\'':
+		case (ch == '"' || ch == '\'') && htmlquote.OpensValue(s, i):
 			quote = ch
 		case ch == '>':
 			return i + 1

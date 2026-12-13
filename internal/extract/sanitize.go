@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxSanitizeMarkdownScanBytes = 8 << 20 // 8 MiB linear scan cap (matches TS MAX_MARKDOWN_SANITIZE_CHARS)
@@ -4724,9 +4726,9 @@ func scanNextHTMLTagQuoteAwareGo(s string, from int, noCloseDbl *bool, noCloseSg
 					quote = 0
 				}
 			} else {
-				if c == '"' && !*noCloseDbl {
+				if c == '"' && !*noCloseDbl && htmlquote.OpensValue(s, j) {
 					quote = '"'
-				} else if c == '\'' && !*noCloseSgl {
+				} else if c == '\'' && !*noCloseSgl && htmlquote.OpensValue(s, j) {
 					quote = '\''
 				} else if c == '>' {
 					break
@@ -6229,9 +6231,9 @@ func stripTagsInlineImplGo(input string, escapeBracketEntities bool) string {
 					quote = 0
 				}
 			} else {
-				if c == '"' && !noCloseDouble {
+				if c == '"' && !noCloseDouble && htmlquote.OpensValue(input, j) {
 					quote = '"'
-				} else if c == '\'' && !noCloseSingle {
+				} else if c == '\'' && !noCloseSingle && htmlquote.OpensValue(input, j) {
 					quote = '\''
 				} else if c == '>' {
 					break

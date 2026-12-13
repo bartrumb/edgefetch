@@ -5,7 +5,7 @@ Extracts Product Hunt launches, makers, topics, and vote counts via official Gra
 
 - **ID:** `product-hunt`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.producthunt.com`, `www.producthunt.com`, `producthunt.com`
 
@@ -19,12 +19,13 @@ Extracts Product Hunt launches, makers, topics, and vote counts via official Gra
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `product-hunt` | hosts: `api.producthunt.com`, equals: `/v2/api/graphql` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `product-hunt` | prefix: `/posts/` \| prefix: `/products/` | `legacy/product_hunt_html` ([wave3SocialExtractProductHuntHTML](../../../wave3_social_creator.go#L864-L942)) | Migrate me: `needs-primitive:hydration-balanced-json` — Key-gated Product Hunt GraphQL adapter lacking a recorded HTML fixture for HTML migration. |
+| `html` | `product-hunt` | prefix: `/posts/` \| prefix: `/products/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/posts-multi-nodes.json`](./fixtures/posts-multi-nodes.json)
+- [`fixtures/product-page.json`](./fixtures/product-page.json)
 - [`fixtures/single-post-direct.json`](./fixtures/single-post-direct.json)
 
 ```bash

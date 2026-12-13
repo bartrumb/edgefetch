@@ -20,7 +20,7 @@ Bounded Range-streaming TSV sample extractor for datasets.imdbws.com *.tsv.gz ar
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `imdb-datasets` | hosts: `datasets.imdbws.com`, `/{datasetFile}` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L826-L923)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture. |
+| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L614-L711)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture. |
 
 ## Fixtures & Testing
 

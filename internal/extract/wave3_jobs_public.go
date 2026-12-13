@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const (
@@ -369,7 +371,7 @@ func wave3JobsLinearHTMLToText(rawHTMLOrText string, maxChars int) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(trimmed, cur) {
 				quote = ch
 			} else if ch == '>' {
 				tagEnd = cur + 1

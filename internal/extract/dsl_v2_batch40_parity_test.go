@@ -2508,7 +2508,10 @@ func mutateBatch40Seed(rng *rand.Rand, s batch40Seed) (string, string) {
 }
 
 func TestBatch40DSLV2HTMLDifferentialParity(t *testing.T) {
-	const trialsPerMode = 1000
+	trialsPerMode := 1000
+	if extractRaceSlowdown > 1 {
+		trialsPerMode = max(250, trialsPerMode/extractRaceSlowdown)
+	}
 	modes := batch40AllModes()
 	if len(modes) != 22 {
 		t.Fatalf("expected 22 Batch 40 HTML modes, got %d", len(modes))

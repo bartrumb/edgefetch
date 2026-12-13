@@ -36,7 +36,7 @@ func b47Unmark(page string) string { return strings.ReplaceAll(page, "§", "") }
 var b47Texts = []string{
 	"", "  ", "Plain text", "a | b", "[label](https://example.org/x)", "# not a heading", "- dash", "1. one", "*star* _under_ `tick`", "<b>Bold</b> and <i>italic</i>",
 	"Tom &amp; Jerry &lt;3", "line one\nline two\n\n\nline three", `x\[y\]`, strings.Repeat("long words here ", 900), strings.Repeat("é", 290), "http://insecure.example.com/a",
-	"https://example.com/a (1).pdf", "/files/my data.csv", "{name}", "{{x}}", "​zero​width", "<script>alert(1)</script>", "0", "12", "4.50", "true", "2026-01-02T00:00:00Z",
+	"https://example.com/a (1).pdf", "/files/my data.csv", "{name}", "{{x}}", "\u200bzero\u200bwidth", "<script>alert(1)</script>", "0", "12", "4.50", "true", "2026-01-02T00:00:00Z",
 	"Page not found", "Sign in", "Search", "Home", "Forbidden Planet", "7,000 users", "~ Group",
 }
 

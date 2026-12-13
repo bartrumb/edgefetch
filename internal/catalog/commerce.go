@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 var (
@@ -520,7 +521,7 @@ func StripTagsInlineCommerce(rawHTML string) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, i) {
 				quote = ch
 			} else if ch == '>' {
 				inTag = false

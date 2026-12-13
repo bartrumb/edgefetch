@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // PayPeriod enumerates normalized compensation intervals.
@@ -548,9 +549,9 @@ func findQuoteAwareTagEnd(src string, fromIdx int, nextGtPos *int, deadMask *[]u
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		} else if ch == '>' {
 			return i
@@ -577,9 +578,9 @@ func markDeadPath(src string, fromIdx, stopIdx int, mask []uint8) {
 			state = 0
 		} else if state == 2 && ch == '\'' {
 			state = 0
-		} else if state == 0 && ch == '"' {
+		} else if state == 0 && ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if state == 0 && ch == '\'' {
+		} else if state == 0 && ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		}
 	}

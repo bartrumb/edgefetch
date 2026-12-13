@@ -1,0 +1,29 @@
+{
+  "adapterId": "batavus",
+  "mode": "html",
+  "inputUrl": "https://batavus.com/nl-nl/products/city-bike",
+  "mockPayload": "<!doctype html><html><head><title>City Bike</title><script>Shopify.currency = {\"active\":\"EUR\",\"rate\":\"1.0\"};</script><script>window.ShopifyAnalytics = window.ShopifyAnalytics || {}; var meta = {\"product\": {\"id\": 9001, \"vendor\": \"City Cycles\", \"type\": \"ebike\", \"handle\": \"city-bike\", \"variants\": [{\"id\": 111, \"price\": 242400, \"name\": \"City Bike - Low / M\", \"public_title\": \"Low / M\", \"sku\": \"CB-1\"}, {\"id\": 112, \"price\": 242400, \"name\": \"City Bike - Low / L\", \"public_title\": \"Low / L\", \"sku\": \"CB-2\"}]}};</script><script type=\"application/ld+json\">{\"@context\": \"http://schema.org/\", \"@type\": \"ProductGroup\", \"name\": \"City Bike\", \"description\": \"A bike for town.\", \"hasVariant\": [{\"@id\": \"/nl-nl/products/city-bike?variant=111#variant\", \"@type\": \"Product\", \"gtin\": \"4006381333931\", \"image\": \"https://batavus.com/cdn/shop/files/low-M.png?v=1\", \"name\": \"City Bike - Low / M\", \"sku\": \"CB-1\", \"offers\": {\"@type\": \"Offer\", \"availability\": \"http://schema.org/InStock\", \"price\": \"2424.00\", \"priceCurrency\": \"EUR\"}}, {\"@id\": \"/nl-nl/products/city-bike?variant=112#variant\", \"@type\": \"Product\", \"gtin\": \"5901234123457\", \"image\": \"https://batavus.com/cdn/shop/files/low-L.png?v=1\", \"name\": \"City Bike - Low / L\", \"sku\": \"CB-2\", \"offers\": {\"@type\": \"Offer\", \"availability\": \"http://schema.org/InStock\", \"price\": \"2424.00\", \"priceCurrency\": \"EUR\"}}]}</script></head><body><main><h1>City Bike</h1></main></body></html>",
+  "expectTitleIncludes": "City Bike",
+  "expectMarkdownIncludes": [
+    "| Low / M | `CB-1` | EUR 2424.00 | - | Available |",
+    "| Low / L | `CB-2` | EUR 2424.00 | - | Available |",
+    "A bike for town."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

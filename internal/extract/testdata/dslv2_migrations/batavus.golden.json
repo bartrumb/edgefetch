@@ -32,6 +32,81 @@
     "ok": false
   },
   {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Bike",
+      "description": "A bike for town.",
+      "author": "City Cycles",
+      "markdown": "# City Bike\n\n- **Brand / Vendor**: City Cycles\n- **Product Type**: ebike\n- **Currency**: EUR\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Low / M | `CB-1` | EUR 2424.00 | - | Available |\n| Low / L | `CB-2` | EUR 2424.00 | - | Available |\n\n## Product Details\n\nA bike for town.",
+      "links": [
+        "https://batavus.com/nl-nl/products/city-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A bike for town.",
+          "handle": "city-bike",
+          "images": [],
+          "options": [],
+          "origin": "https://batavus.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "ebike",
+          "publishedAt": null,
+          "tags": [],
+          "title": "City Bike",
+          "updatedAt": null,
+          "url": "https://batavus.com/nl-nl/products/city-bike",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://batavus.com/cdn/shop/files/low-M.png?v=1",
+              "options": [],
+              "price": 2424,
+              "sku": "CB-1",
+              "title": "Low / M",
+              "variantId": "111"
+            },
+            {
+              "available": true,
+              "barcode": "5901234123457",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://batavus.com/cdn/shop/files/low-L.png?v=1",
+              "options": [],
+              "price": 2424,
+              "sku": "CB-2",
+              "title": "Low / L",
+              "variantId": "112"
+            }
+          ],
+          "vendor": "City Cycles"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "product-page-schema-variants.json",
     "case": "positive",
     "ok": true,

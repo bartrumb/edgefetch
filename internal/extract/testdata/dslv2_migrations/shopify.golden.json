@@ -640,6 +640,81 @@
     "ok": false
   },
   {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Bike",
+      "description": "A bike for town.",
+      "author": "City Cycles",
+      "markdown": "# City Bike\n\n- **Brand / Vendor**: City Cycles\n- **Product Type**: ebike\n- **Currency**: EUR\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| Low / M | `CB-1` | EUR 2424.00 | - | Available |\n| Low / L | `CB-2` | EUR 2424.00 | - | Available |\n\n## Product Details\n\nA bike for town.",
+      "links": [
+        "https://shop.example.com/fr-be/products/city-bike"
+      ],
+      "records": [
+        {
+          "descriptionText": "A bike for town.",
+          "handle": "city-bike",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "shopify",
+          "productId": "9001",
+          "productType": "ebike",
+          "publishedAt": null,
+          "tags": [],
+          "title": "City Bike",
+          "updatedAt": null,
+          "url": "https://shop.example.com/fr-be/products/city-bike",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "4006381333931",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://shop.example.com/cdn/shop/files/low-M.png?v=1",
+              "options": [],
+              "price": 2424,
+              "sku": "CB-1",
+              "title": "Low / M",
+              "variantId": "111"
+            },
+            {
+              "available": true,
+              "barcode": "5901234123457",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://shop.example.com/cdn/shop/files/low-L.png?v=1",
+              "options": [],
+              "price": 2424,
+              "sku": "CB-2",
+              "title": "Low / L",
+              "variantId": "112"
+            }
+          ],
+          "vendor": "City Cycles"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-analytics-with-schema-variants.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "product-page-decimal-prices.json",
     "case": "positive",
     "ok": true,
@@ -708,7 +783,7 @@
       "author": "Lumo",
       "markdown": "# Lumo Floor Lamp\n\n- **Brand / Vendor**: Lumo\n- **Product Type**: Lamps\n- **Tags**: floor, tall\n- **Currency**: USD\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| S | `FL-S` | $1249.50 | - | - |\n| M | `FL-M` | $99.50 | $120.00 | - |\n\n## Product Details\n\nTall.",
       "links": [
-        "https://shop.example.com/products/lumo%20floor-lamp"
+        "https://shop.example.com/en/products/lumo%20floor-lamp"
       ],
       "records": [
         {
@@ -739,7 +814,7 @@
           ],
           "title": "Lumo Floor Lamp",
           "updatedAt": "2025-02-03T00:00:00Z",
-          "url": "https://shop.example.com/products/lumo%20floor-lamp",
+          "url": "https://shop.example.com/en/products/lumo%20floor-lamp",
           "variants": [
             {
               "available": null,
@@ -1235,6 +1310,7 @@
             },
             {
               "available": false,
+              "barcode": "04006381333931",
               "compareAt": null,
               "currency": "NOK",
               "grams": null,
@@ -1249,6 +1325,7 @@
             },
             {
               "available": true,
+              "barcode": "601479130405",
               "compareAt": 99,
               "currency": "NOK",
               "grams": null,
@@ -1263,6 +1340,7 @@
             },
             {
               "available": true,
+              "barcode": "96385074",
               "compareAt": 950,
               "currency": "NOK",
               "grams": null,
@@ -1453,6 +1531,7 @@
             },
             {
               "available": false,
+              "barcode": "04006381333931",
               "compareAt": null,
               "currency": "NOK",
               "grams": null,
@@ -1467,6 +1546,7 @@
             },
             {
               "available": true,
+              "barcode": "601479130405",
               "compareAt": 99,
               "currency": "NOK",
               "grams": null,
@@ -1481,6 +1561,7 @@
             },
             {
               "available": true,
+              "barcode": "96385074",
               "compareAt": 950,
               "currency": "NOK",
               "grams": null,

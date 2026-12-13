@@ -26,7 +26,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
     no currency is no longer labelled USD; pages with only the analytics object show the option names, availability,
     description, images and the full title; product images and product type are read from Schema.org too, also as
     Microdata; SKUs no longer carry Markdown escapes; limited availability counts as available; negative prices and
-    made-up variant numbers are dropped.
+    made-up variant numbers are dropped. The link of a translated page (`/nl-nl/products/...`) keeps its language.
   - `woocommerce`: shows brand, GTIN, category, MPN, rating, variants, the specification table and all images, reads
     sale and range prices, and no longer prints the WordPress post number as SKU or USD for a missing currency.
   - `recharge-bold-subscriptions`: only a page that offers a subscription plan gets the subscription card; a page with

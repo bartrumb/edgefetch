@@ -221,9 +221,11 @@ htmlRoutes:
         productId: { paths: [ 'prod[0].id' ], pathTypes: [ string, number ] }
         handle: { paths: [ 'prod[0].handle' ], pathTypes: [ string ], trim: true }
         handlePath: { template: '{handle}', steps: [ { op: urlEncode, mode: component } ] }
-        ownUrl: { whenVars: [ handlePath ], template: '{origin}/products/{handlePath}' }
+        # A translated page (/nl-nl/products/...) can have its own prices, so its link keeps the language.
+        language: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '(?i)^https?://[^/]+(/[a-z]{2}(?:-[a-z]{2})?)/', group: 1 } ] }
+        ownUrl: { whenVars: [ handlePath ], template: '{origin}{language}/products/{handlePath}' }
         pageHandle: { whenVars: [ handleUrl ], template: '{handleUrl}', steps: [ { op: urlEncode, mode: component } ] }
-        pageUrl: { whenVars: [ pageHandle ], template: '{origin}/products/{pageHandle}' }
+        pageUrl: { whenVars: [ pageHandle ], template: '{origin}{language}/products/{pageHandle}' }
         url: { coalesceVars: [ ownUrl, pageUrl ] }
         recordHandle: { coalesceVars: [ handle, handleUrl ] }
         # Themes print prices as whole minor units; the product feed prints them as text amounts.
@@ -465,10 +467,25 @@ htmlRoutes:
                     - { op: when, when: { op: matches, value: '(?i)^default title$', not: true } }
                 join: "\n"
               voptions: { coalesceVars: [ ownOptions, threeOptions ] }
+              vimage:
+                paths: [ featured_image, _byId, _byVariant, _offer.image ]
+                each:
+                  paths: [ src, url, contentUrl, _value ]
+                  pathTypes: [ string ]
+                  steps:
+                    - { op: trim }
+                    - { op: regex, pattern: '(?i)^(?:https:/)?/' }
+                    - { op: resolveUrl, mode: encode }
+                    - { op: regex, pattern: '(?i)^https://' }
+                limit: 1
             fields:
               variantId: { type: string, defaultEmpty: true, path: id }
               sku: { type: string, keepEmpty: true, template: '{vsku}' }
-              barcode: { type: string, path: barcode, steps: [ { op: plainField, maxChars: 160 } ] }
+              # The analytics object names no barcode or picture; the Schema.org variant with the same SKU does.
+              barcode:
+                type: string
+                paths: [ barcode, _offer.gtin13, _offer.gtin14, _offer.gtin12, _offer.gtin8, _offer.gtin ]
+                steps: [ { op: plainField, maxChars: 160 } ]
               title: { type: string, keepEmpty: true, template: '{vtitle}' }
               options: { type: array, template: '{voptions}', sep: "\n", defaultEmpty: true }
               price: { type: number, template: '{vprice}', keepEmpty: true }
@@ -491,13 +508,8 @@ htmlRoutes:
                   - { op: math, fn: round, decimals: 0 }
               image:
                 type: string
-                paths: [ featured_image.src, featured_image.url, featured_image, _byId.src, _byId.url, _byVariant.src, _byVariant.url ]
+                template: '{vimage}'
                 keepEmpty: true
-                steps:
-                  - { op: trim }
-                  - { op: regex, pattern: '(?i)^(?:https:/)?/' }
-                  - { op: resolveUrl, mode: encode }
-                  - { op: regex, pattern: '(?i)^https://' }
       fallback:
         guard: { requireVars: [ title ] }
         collections:

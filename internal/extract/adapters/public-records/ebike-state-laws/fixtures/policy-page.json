@@ -1,0 +1,29 @@
+{
+  "adapterId": "ebike-state-laws",
+  "mode": "html",
+  "inputUrl": "https://www.peopleforbikes.org/topics/electric-bikes/policies",
+  "mockPayload": "<!doctype html><html><head><title>Electric Bike Policies</title><meta name=\"description\" content=\"How states treat e-bikes.\"><meta name=\"author\" content=\"A. Writer\"><meta property=\"article:published_time\" content=\"2025-03-04T05:06:07Z\"></head><body><main><h1>Electric Bike Policies</h1><p>Short.</p><p>Class 1 and class 2 electric bicycles may be used on every bicycle path unless a city forbids it.</p><p># A class 3 electric bicycle needs a speedometer, and its rider must be at least sixteen years old.</p><form><p>Sign up for our long newsletter about bicycles and nothing else.</p></form></main></body></html>",
+  "expectTitleIncludes": "Electric Bike Policies",
+  "expectMarkdownIncludes": [
+    "How states treat e-bikes.",
+    "Class 1 and class 2 electric bicycles may be used on every bicycle path unless a city forbids it.",
+    "\\# A class 3 electric bicycle needs a speedometer, and its rider must be at least sixteen years old."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

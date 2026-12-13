@@ -205,5 +205,74 @@
       "vars": { "t": { "cssText": ["h1"] } },
       "emit": { "titleTemplate": "{t}" }
     }
+  },
+  {
+    "name": "valid selectAll.labelField and parentHeading without parentCss",
+    "valid": true,
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "rows": { "css": "p", "labelField": "label", "parentHeading": { "headingCss": "h2", "intoField": "group" }, "fields": { "t": { "cssText": [":scope"] } } } } }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.labelField rejects a name that is no identifier",
+    "valid": false,
+    "error": "source.html.selectAll.rows.labelField must be a 1..64-char ASCII identifier",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "rows": { "css": "p", "labelField": "a b", "fields": { "t": { "cssText": [":scope"] } } } } }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.labelField rejects the name of a field",
+    "valid": false,
+    "error": "source.html.selectAll.rows.labelField collides with another field",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "rows": { "css": "p", "labelField": "t", "fields": { "t": { "cssText": [":scope"] } } } } }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.labelField rejects the name of parentHeading.intoField",
+    "valid": false,
+    "error": "source.html.selectAll.rows.labelField collides with another field",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "rows": { "css": "p", "labelField": "group", "parentHeading": { "headingCss": "h2", "intoField": "group" }, "fields": { "t": { "cssText": [":scope"] } } } } }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "selectAll.parentHeading rejects a blank parentCss",
+    "valid": false,
+    "error": "source.html.selectAll.rows.parentHeading.parentCss must be 1..256 bytes",
+    "spec": {
+      "dsl": 2,
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "rows": { "css": "p", "parentHeading": { "parentCss": "  ", "headingCss": "h2", "intoField": "group" }, "fields": { "t": { "cssText": [":scope"] } } } } }
+      },
+      "vars": { "t": { "cssText": ["h1"] } },
+      "emit": { "titleTemplate": "{t}" }
+    }
   }
 ]

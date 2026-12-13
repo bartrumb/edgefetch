@@ -1,0 +1,33 @@
+{
+  "adapterId": "outdoor-retail-specs",
+  "mode": "html",
+  "inputUrl": "https://www.rei.com/product/500100/lumo-gravel-bike",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Gravel Bike</title><meta property=\"og:site_name\" content=\"REI\"><script type=\"application/ld+json\">[{\"@type\": \"WebPage\", \"name\": \"x\"}, {\"@type\": \"Product\", \"name\": \"Lumo Gravel Bike\", \"mpn\": \"LG-1\", \"brand\": \"Lumo\", \"description\": \"An <b>all-road<\\/b> bike.\", \"offers\": [{\"price\": \"1,849.00\", \"priceCurrency\": \"usd\", \"availability\": \"http://schema.org/LimitedAvailability\", \"gtin13\": \"4006381333931\"}, {\"price\": \"1999.00\", \"priceCurrency\": \"USD\"}]}]</script></head><body><main><h1>Lumo Gravel Bike</h1><dl><dt>Weight</dt><dd>21 lb</dd><dt>Gears</dt><dd>1 x 12</dd></dl></main></body></html>",
+  "expectTitleIncludes": "Lumo Gravel Bike",
+  "expectMarkdownIncludes": [
+    "- **Brand**: Lumo",
+    "- **SKU**: `LG-1`",
+    "- **GTIN**: `4006381333931`",
+    "- **Price**: 1849.00 USD",
+    "- **Availability**: LimitedAvailability",
+    "| Weight | 21 lb |",
+    "| Gears | 1 x 12 |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

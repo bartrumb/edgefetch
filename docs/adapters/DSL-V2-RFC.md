@@ -592,6 +592,15 @@ vars:
 - **`source.html.jsObjects.<name>.locate[].attribute: true`:** takes the anchor as an attribute name and reads the JSON object in its quoted value (`<div data-product="{&quot;id&quot;:1}">`). Not with `assign`, `scriptTag` or `allowArray`.
 - **`source.html.jsObjects.<name>.requirePaths`:** up to 4 dot-paths; an object where none of them has a value is skipped and the search goes on. Not with `allowArray`.
 
+#### 3.3.18 Label pairs and headings outside a container (batch 51)
+
+- **`source.html.selectAll.<name>.labelField`:** reads unmarked label and value siblings (`<div><p>Fork</p><p>Carbon</p></div>`). Matched elements with the same parent are taken two at a time: the first one's text goes into this field, the item is the second one. An element without a partner is dropped.
+- **`source.html.selectAll.<name>.parentHeading` without `parentCss`:** the heading is the last `headingCss` element before the item in document order, for pages whose headings do not share a container with their items.
+- **`cssHtmlToMd` on a `<table>`:** gives a Markdown table. Before batch 51 the rows lost their cells, because only the inner HTML was converted.
+- **Text in converted HTML fragments:** a bracket the page wrote as an entity (`&#93;`) stays text. Before a `(` it could turn into a link.
+- **Attribute values:** an entity name without `;` is decoded only when no letter, digit or `=` follows, as in browsers. `?v=1&section=2` was read as `?v=1§ion=2` before.
+- **Pages over 2 MiB:** inline `data:` images are taken out before the 2 MiB read limit applies.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

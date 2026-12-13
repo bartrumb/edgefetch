@@ -1722,7 +1722,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray', 'requirePaths']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral', 'scriptTag', 'attribute']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
-  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading']),
+  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading', 'labelField']),
   htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
   htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
@@ -3100,7 +3100,7 @@ export function validateSelectAllExcludeCssV2(sa) {
   if (sa.parentHeading !== undefined && sa.parentHeading !== null) {
     const ph = sa.parentHeading;
     if (typeof ph !== 'object' || Array.isArray(ph)) return 'parentHeading must be an object';
-    if (typeof ph.parentCss !== 'string' || ph.parentCss.trim() === '' || Buffer.byteLength(ph.parentCss, 'utf8') > 256) {
+    if (ph.parentCss !== undefined && (typeof ph.parentCss !== 'string' || ph.parentCss.trim() === '' || Buffer.byteLength(ph.parentCss, 'utf8') > 256)) {
       return 'parentHeading.parentCss must be 1..256 bytes';
     }
     if (typeof ph.headingCss !== 'string' || ph.headingCss.trim() === '' || Buffer.byteLength(ph.headingCss, 'utf8') > 256) {
@@ -3112,6 +3112,14 @@ export function validateSelectAllExcludeCssV2(sa) {
     }
     if (sa.fields && typeof sa.fields === 'object' && Object.prototype.hasOwnProperty.call(sa.fields, ph.intoField)) {
       return `parentHeading.intoField collides with fields.${ph.intoField}`;
+    }
+  }
+  if (sa.labelField !== undefined) {
+    if (typeof sa.labelField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(sa.labelField)) {
+      return 'labelField must be a 1..64-char ASCII identifier';
+    }
+    if ((sa.fields && Object.prototype.hasOwnProperty.call(sa.fields, sa.labelField)) || sa.parentHeading?.intoField === sa.labelField) {
+      return 'labelField collides with another field';
     }
   }
   if (sa.excludeCss === undefined) return '';

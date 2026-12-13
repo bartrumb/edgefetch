@@ -1,0 +1,41 @@
+{
+  "adapterId": "sram-docs",
+  "mode": "html",
+  "inputUrl": "https://docs.sram.com/en-US/publications/lumo1",
+  "mockPayload": "<!doctype html><html><head><title>SRAM</title></head><body><div id=\"app\"></div><script id=\"manual-data\" type=\"application/json\">{\"title\": \"Lumo Transmission Manual\", \"type\": \"User Manual\", \"metaDescription\": \"Installation and torque values.\", \"filters\": [{\"key\": \"models\", \"options\": [{\"text\": \"RD-LU-1\", \"value\": \"rd-lu-1\"}, {\"value\": \"fc-lu-1\"}]}], \"modules\": [{\"type\": \"##\", \"title\": \"Tools and Supplies\", \"children\": [{\"type\": \"###\", \"content\": [{\"label\": \"5 mm hex wrench\", \"description\": \"Not included\"}, {\"label\": \"Torque wrench\"}]}]}, {\"type\": \"##\", \"title\": \"Installation\", \"children\": [{\"type\": \"###\", \"title\": \"Rear Derailleur\", \"content\": [{\"content\": \"<p>Tighten the bolt to <b>35 N·m<\\/b>.<\\/p>\"}, {\"content\": \"<ul><li>Check the <a href=\\\"/en-US/publications/lumo2\\\">chain length<\\/a>.<\\/li><\\/ul>\"}]}, {\"type\": \"###\", \"title\": \"Crankset\", \"content\": [{\"content\": \"<p>Grease the threads.<\\/p>\"}]}]}]}</script></body></html>",
+  "expectTitleIncludes": "Lumo Transmission Manual",
+  "expectMarkdownIncludes": [
+    "- **Manual Type**: User Manual",
+    "- **Models**: RD-LU-1, fc-lu-1",
+    "## Tools and Supplies",
+    "- 5 mm hex wrench: Not included",
+    "- Torque wrench",
+    "## Installation",
+    "### Rear Derailleur",
+    "**35 N·m**",
+    "[chain length](https://docs.sram.com/en-US/publications/lumo2)",
+    "### Crankset"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "empty-manual",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>SRAM</title></head><body><div id=\"app\"></div><script id=\"manual-data\" type=\"application/json\">{}</script></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "adapterId": "giant-liv-bikes",
+  "mode": "html",
+  "inputUrl": "https://www.giant-bicycles.com/us/lumo-advanced-2",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Advanced 2 | Giant Bicycles US</title><meta name=\"description\" content=\"Road bike.\"></head><body><nav><a href=\"/us/shop/cart\">Cart</a><a href=\"/us/bikes\">Bikes</a></nav><main><h1>Lumo Advanced 2</h1><ul><li class=\"datarow\"><span class=\"label\">Frame</span><span class=\"value\">Advanced composite</span></li><li class=\"datarow\"><span class=\"label\">Brakes</span><span class=\"value\">Hydraulic disc [140]</span></li></ul><table class=\"geometry\"><tr><th>Size</th><th>S</th><th>M</th></tr><tr><td>Stack</td><td>517</td><td>530</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Lumo Advanced 2",
+  "expectMarkdownIncludes": [
+    "- **Frame**: Advanced composite",
+    "Hydraulic disc \\[140\\]",
+    "## Geometry",
+    "| Stack | 517 | 530 |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><main><h1>Page not found</h1><p>Try the menu.</p></main></body></html>"
+    }
+  ]
+}

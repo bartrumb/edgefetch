@@ -1,0 +1,27 @@
+{
+  "adapterId": "specialized",
+  "mode": "html",
+  "inputUrl": "https://www.specialized.com/xx/en/lumo-trail-comp/p/900123",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Trail Comp</title></head><body><main><h1>Lumo Trail Comp</h1><div data-testid=\"pdp-pricing\">$1,999.00</div></main></body></html>",
+  "expectTitleIncludes": "Lumo Trail Comp",
+  "expectMarkdownIncludes": [
+    "- **Price**: 1999.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

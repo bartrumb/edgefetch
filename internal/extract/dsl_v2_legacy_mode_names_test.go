@@ -624,6 +624,21 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"wix_stores_html", "commerce-social/wix-stores", []string{"product-options-page-state.json", "product-stores-app-schema.json"}},
 		{"medusa_html", "commerce-social/medusa", []string{"product-state-decimals.json", "product-schema.json"}},
 		{"prestashop_html", "commerce-social/prestashop", []string{"product-attribute.json", "product-schema-sale.json"}},
+		// DSL v2 batch 51: cycling, status pages, news and public catalogs.
+		{"specialized_html", "commerce-social/specialized", []string{"default.json", "product-schema-price-and-groups.json", "product-plain-table-and-state-currency.json"}},
+		{"outdoor_retail_specs_html", "commerce-social/outdoor-retail-specs", []string{"default.json", "product-offer-list-and-dl.json"}},
+		{"trailforks_mtb_html", "commerce-social/trailforks-mtb-project", []string{"trail-page.json"}},
+		{"giant_liv_html", "commerce-social/giant-liv-bikes", []string{"article-page.json", "manuals-folder-tree.json"}},
+		{"arc_xp_html", "commerce-social/arc-xp", []string{"default.json", "news-schema-fallback.json"}},
+		{"sram_docs_html", "developer/sram-docs", []string{"default.json", "manual-data.json", "topic-page.json"}},
+		{"bike_index_html", "public-records/bike-index", []string{"bike-page.json"}},
+		{"ebike_state_laws_html", "public-records/ebike-state-laws", []string{"default.json", "law-directory-state.json", "policy-page.json"}},
+		{"cpsc_ebike_battery_html", "public-records/cpsc-ebike-battery", []string{"default.json", "standard-page-schema.json"}},
+		{"statuspage_html", "developer/atlassian-statuspage", []string{"components-page.json"}},
+		{"status_page_pack_html", "developer/status-page-pack", []string{"betterstack-v2-sections.json", "cachet-groups.json", "statusio-components.json"}},
+		{"civicplus_agenda_html", "public-records/civicplus", []string{"default.json", "document-center.json"}},
+		{"courseleaf_courses_html", "public-records/courseleaf", []string{"default.json", "titles-without-periods.json"}},
+		{"stackexchange_html", "developer/stackexchange-qa", []string{"question-and-answers.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

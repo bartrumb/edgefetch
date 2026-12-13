@@ -1,0 +1,29 @@
+{
+  "adapterId": "giant-liv-bikes",
+  "mode": "html",
+  "inputUrl": "https://www.giant-bicycles.com/us/manuals",
+  "mockPayload": "<!doctype html><html><head><title>Manuals | Giant Bicycles US</title></head><body><main><h1>Manuals</h1><div class=\"tree\"><ul><li><a data-toggle=\"collapse\" href=\"#f1\">Lumo E+ Display</a><ul><li><a class=\"file\" href=\"https://static.example.com/Manuals/display_en.pdf\">English</a></li><li><a class=\"file\" href=\"https://static.example.com/Manuals/display_nl.pdf\">Dutch</a></li></ul></li><li><a data-toggle=\"collapse\" href=\"#f2\">Lumo E+ Battery</a><ul><li><a class=\"file\" href=\"https://static.example.com/Manuals/battery_en.pdf\">English</a></li></ul></li></ul></div></main></body></html>",
+  "expectTitleIncludes": "Manuals",
+  "expectMarkdownIncludes": [
+    "- [English](https://static.example.com/Manuals/display_en.pdf) (Lumo E+ Display)",
+    "- [Dutch](https://static.example.com/Manuals/display_nl.pdf) (Lumo E+ Display)",
+    "- [English](https://static.example.com/Manuals/battery_en.pdf) (Lumo E+ Battery)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

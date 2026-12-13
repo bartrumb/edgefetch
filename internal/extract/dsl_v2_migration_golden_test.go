@@ -479,6 +479,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/squarespace-commerce",
 	"commerce-social/wix-stores",
 	"commerce-social/klaviyo-attentive-forms",
+	// DSL v2 batch 51: cycling, status pages, news and public catalogs.
+	"commerce-social/specialized",
+	"commerce-social/outdoor-retail-specs",
+	"commerce-social/giant-liv-bikes",
+	"developer/sram-docs",
+	"public-records/ebike-state-laws",
+	"public-records/cpsc-ebike-battery",
+	"public-records/civicplus",
+	"public-records/courseleaf",
+	"developer/stackexchange-qa",
 }
 
 type dslV2MigrationGoldenCase struct {

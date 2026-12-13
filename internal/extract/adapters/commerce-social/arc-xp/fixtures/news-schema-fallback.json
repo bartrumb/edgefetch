@@ -1,0 +1,29 @@
+{
+  "adapterId": "arc-xp",
+  "mode": "html",
+  "inputUrl": "https://www.clickondetroit.com/news/2026/01/02/lumo-opens/",
+  "mockPayload": "<!doctype html><html><head><title>Lumo opens</title><link rel=\"preload\" href=\"/pf/resources/app.css\"><script type=\"application/ld+json\">{\"@type\": \"NewsArticle\", \"headline\": \"Lumo opens a workshop\", \"description\": \"The shop opened on Friday.\", \"author\": [{\"name\": \"A. Writer\"}, {\"name\": \"B. Writer\"}], \"datePublished\": \"2026-01-02T03:04:05Z\"}</script></head><body><script>Fusion.contextPath=\"/pf\";</script><main><article><h1>Lumo opens a workshop</h1><p>The shop opened on Friday with a long line of people who wanted to see the new tools.</p><p>It repairs every kind of bicycle and lends tools to people who prefer to do the work themselves.</p></article></main></body></html>",
+  "expectTitleIncludes": "Lumo opens a workshop",
+  "expectMarkdownIncludes": [
+    "- **By**: A. Writer, B. Writer",
+    "- **Published**: 2026-01-02",
+    "The shop opened on Friday."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

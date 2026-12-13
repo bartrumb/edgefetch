@@ -1,0 +1,31 @@
+{
+  "adapterId": "outdoor-retail-specs",
+  "mode": "html",
+  "inputUrl": "https://www.rei.com/product/500101/lumo-tent",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Tent</title><meta name=\"description\" content=\"Two-person tent.\"><script type=\"application/ld+json\">{\"@type\": \"ProductGroup\", \"name\": \"Lumo Tent\", \"hasVariant\": [{\"@type\": \"Product\", \"offers\": {\"price\": 249, \"priceCurrency\": \"USD\", \"availability\": \"InStock\"}}]}</script></head><body><main><h1>Lumo Tent</h1><div class=\"product-specs\"><table><tr><th>Spec 1</th><td>Value 1</td></tr><tr><th>Spec 2</th><td>Value 2</td></tr><tr><th>Spec 3</th><td>Value 3</td></tr><tr><th>Spec 4</th><td>Value 4</td></tr><tr><th>Spec 5</th><td>Value 5</td></tr><tr><th>Spec 6</th><td>Value 6</td></tr><tr><th>Spec 7</th><td>Value 7</td></tr><tr><th>Spec 8</th><td>Value 8</td></tr><tr><th>Spec 9</th><td>Value 9</td></tr><tr><th>Spec 10</th><td>Value 10</td></tr><tr><th>Spec 11</th><td>Value 11</td></tr><tr><th>Spec 12</th><td>Value 12</td></tr><tr><th>Spec 13</th><td>Value 13</td></tr><tr><th>Spec 14</th><td>Value 14</td></tr><tr><th>Spec 15</th><td>Value 15</td></tr><tr><th>Spec 16</th><td>Value 16</td></tr><tr><th>Spec 17</th><td>Value 17</td></tr><tr><th>Spec 18</th><td>Value 18</td></tr><tr><th>Spec 19</th><td>Value 19</td></tr><tr><th>Spec 20</th><td>Value 20</td></tr><tr><th>Spec 21</th><td>Value 21</td></tr><tr><th>Spec 22</th><td>Value 22</td></tr><tr><th>Spec 23</th><td>Value 23</td></tr><tr><th>Spec 24</th><td>Value 24</td></tr><tr><th>Spec 25</th><td>Value 25</td></tr><tr><th>Spec 26</th><td>Value 26</td></tr><tr><th>Spec 27</th><td>Value 27</td></tr><tr><th>Spec 28</th><td>Value 28</td></tr><tr><th>Spec 29</th><td>Value 29</td></tr><tr><th>Spec 30</th><td>Value 30</td></tr></table></div></main></body></html>",
+  "expectTitleIncludes": "Lumo Tent",
+  "expectMarkdownIncludes": [
+    "- **Brand**: REI Co-op",
+    "- **Price**: 249.00 USD",
+    "- **Availability**: InStock",
+    "| Spec 1 | Value 1 |",
+    "| Spec 30 | Value 30 |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

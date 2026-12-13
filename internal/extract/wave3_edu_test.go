@@ -61,7 +61,7 @@ func TestWave3EduHTMLModesPositiveAndNegative(t *testing.T) {
 
 	// 5. #221 courseleaf HTML via Round2RunHTML(courseleaf_courses_html)
 	clHTML := `<!doctype html><html><head><title>Computer Science (CSCI) | University of Colorado Boulder</title><script src="/js/courseleaf.js"></script></head><body><h1>Computer Science (CSCI)</h1><div class="courseblock"><p class="courseblocktitle"><strong>CSCI 1300. Computer Science 1: Starting Computing. 4 Credit Hours.</strong></p><p class="courseblockdesc">Teaches techniques for writing computer programs in higher level programming languages.</p></div></body></html>`
-	clRes := Round2RunHTML("courseleaf_courses_html", clHTML, "https://catalog.colorado.edu/courses-a-z/csci/", "courseleaf")
+	clRes := ApplyAdapterDSLV2HTML("courseleaf", clHTML, "https://catalog.colorado.edu/courses-a-z/csci/")
 	if clRes == nil || clRes.ExtractorID != "courseleaf" || !strings.Contains(clRes.Markdown, "CSCI 1300") || len(clRes.Records) != 1 {
 		t.Fatalf("courseleaf positive failed: %+v", clRes)
 	}

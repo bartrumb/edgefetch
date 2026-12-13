@@ -700,7 +700,7 @@ func TestM3Iteration7MetaCommentSkipping(t *testing.T) {
 	if strings.Contains(sramDoc.Markdown, "COMMENTED_OG") {
 		t.Fatalf("sram-docs markdown leaked COMMENTED_OG:\n%s", sramDoc.Markdown)
 	}
-	if !strings.Contains(sramDoc.Markdown, `REAL_OG \[xss\](https://evil.com)`) {
+	if !strings.Contains(sramDoc.Markdown, `REAL_OG \[xss\]\(https://evil.com)`) {
 		t.Fatalf("sram-docs markdown missing escaped REAL_OG:\n%s", sramDoc.Markdown)
 	}
 }
@@ -1098,10 +1098,6 @@ func TestM3SramDocsRejectsJSONAndHostileAngles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("url.Parse failed: %v", err)
 	}
-	noopMD := func(rawHTML, baseURL string) (string, []string) {
-		return "", nil
-	}
-
 	payloads := []string{
 		`{"title":"<<<<"}`,
 		"\ufeff  \n\t" + `{"title":"` + strings.Repeat("<", 35_000) + `","summary":"` + strings.Repeat(`<img src=x onerror=alert(1)>`, 1_500) + `"}`,
@@ -1111,13 +1107,7 @@ func TestM3SramDocsRejectsJSONAndHostileAngles(t *testing.T) {
 		"   <incomplete",
 	}
 	for i, raw := range payloads {
-		ctx := &htmlExtractContextDeclHTML{
-			rawHTML:  raw,
-			baseURL:  u.String(),
-			u:        u,
-			htmlToMD: noopMD,
-		}
-		if res := runSramDocsExtractorDeclHTML(ctx, "sram-docs"); res != nil {
+		if res := ApplyAdapterDSLV2HTML("sram-docs", raw, u.String()); res != nil {
 			t.Fatalf("case %d: expected nil on non-HTML/JSON payload, got %+v", i, res)
 		}
 		if res, ok := ApplyDeclarativeHTMLExtractor(raw, u.String(), "", nil); ok || res != nil {

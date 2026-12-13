@@ -1,0 +1,34 @@
+{
+  "adapterId": "civicplus",
+  "mode": "html",
+  "inputUrl": "https://www.gulfshoresal.gov/AgendaCenter",
+  "mockPayload": "<!doctype html><html><head><title>Agenda Center • Lumo Town, CO • CivicEngage</title></head><body><div data-cpRole=\"structuralContainer\"><div class=\"listing\" id=\"cat1\"><h2>Town Board</h2><table><tbody><tr class=\"catAgendaRow\"><td><h3><strong aria-label=\"Agenda for May 5, 2026\">May 5, 2026</strong> — Posted May 1, 2026 9:00 AM</h3><p><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-5?html=true\">Regular Meeting</a></p></td><td class=\"minutes\"><a href=\"/AgendaCenter/ViewFile/Minutes/_0501-5\">Minutes</a></td><td class=\"downloads\"><ul><li><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-5\">Agenda</a></li><li><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-5?packet=true\">Packet</a></li></ul></td></tr><tr class=\"catAgendaRow\"><td><h3><strong aria-label=\"Agenda for May 12, 2026\">May 12, 2026</strong> — Posted May 1, 2026 9:00 AM</h3><p><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-12?html=true\">Work Session</a></p></td><td class=\"minutes\"></td><td class=\"downloads\"><ul><li><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-12\">Agenda</a></li><li><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-12?packet=true\">Packet</a></li></ul></td></tr></tbody></table></div><div class=\"listing\" id=\"cat2\"><h2>Planning and Zoning</h2><table><tbody><tr class=\"catAgendaRow\"><td><h3><strong aria-label=\"Agenda for May 7, 2026\">May 7, 2026</strong> — Posted May 1, 2026 9:00 AM</h3><p><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-7?html=true\">Hearing</a></p></td><td class=\"minutes\"></td><td class=\"downloads\"><ul><li><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-7\">Agenda</a></li><li><a href=\"/AgendaCenter/ViewFile/Agenda/_0501-7?packet=true\">Packet</a></li></ul></td></tr></tbody></table></div></div></body></html>",
+  "expectTitleIncludes": "Agenda Center",
+  "expectMarkdownIncludes": [
+    "Lumo Town, CO",
+    "- **Meetings**: 3",
+    "### Town Board",
+    "### Planning and Zoning",
+    "| May 5, 2026 | [Regular Meeting](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_0501-5) |",
+    "/AgendaCenter/ViewFile/Minutes/_0501-5",
+    "_0501-12?packet=true",
+    "| May 7, 2026 |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

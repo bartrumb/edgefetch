@@ -36,6 +36,127 @@
     }
   },
   {
+    "fixture": "betterstack-resources.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo status",
+      "markdown": "# Lumo status\n\n- **Status**: All services are online\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Store | Operational |\n| Sync | Downtime |",
+      "records": [
+        {
+          "name": "Store",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "name": "Sync",
+          "status": "Downtime",
+          "type": "component"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "betterstack-resources.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "betterstack-resources.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "betterstack-resources.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "betterstack-v2-sections.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo status",
+      "markdown": "# Lumo status\n\n- **Status**: All services are online\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Lumo API | Operational |\n| Dashboard | Degraded |\n\n## Uptime\n\n| Resource | Group | Uptime |\n| --- | --- | --- |\n| api.example.com | Lumo API | 99.98% |\n| hooks.example.com | Lumo API | 100% |",
+      "records": [
+        {
+          "name": "Lumo API",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "name": "Dashboard",
+          "status": "Degraded",
+          "type": "component"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "betterstack-v2-sections.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "betterstack-v2-sections.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "betterstack-v2-sections.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "cachet-groups.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Cachet",
+      "markdown": "# Lumo Cachet\n\n- **Status**: All systems are functional.\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Websites | - |\n| Documentation | Operational |\n| Website | Performance Issues |",
+      "records": [
+        {
+          "name": "Websites",
+          "type": "component"
+        },
+        {
+          "name": "Documentation",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "name": "Website",
+          "status": "Performance Issues",
+          "type": "component"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cachet-groups.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "cachet-groups.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "cachet-groups.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "cachet-incidents.json",
     "case": "positive",
     "ok": true,
@@ -132,6 +253,45 @@
     "ok": false
   },
   {
+    "fixture": "instatus-components.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo - Status Page",
+      "markdown": "# Lumo - Status Page\n\n- **Status**: Minor outage\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Deploy | Operational |\n| Billing | Major outage |",
+      "records": [
+        {
+          "name": "Deploy",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "name": "Billing",
+          "status": "Major outage",
+          "type": "component"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "instatus-components.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "instatus-components.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "instatus-components.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "instatus-summary.json",
     "case": "positive",
     "ok": true,
@@ -166,6 +326,45 @@
       "returned": 3,
       "truncated": false
     }
+  },
+  {
+    "fixture": "statusio-components.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo System Status",
+      "markdown": "# Lumo System Status\n\n- **Status**: All Systems Operational\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Website | Operational |\n| Git over SSH | Partial Service Disruption |",
+      "records": [
+        {
+          "name": "Website",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "name": "Git over SSH",
+          "status": "Partial Service Disruption",
+          "type": "component"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "statusio-components.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "statusio-components.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "statusio-components.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   },
   {
     "fixture": "statusio-status.json",

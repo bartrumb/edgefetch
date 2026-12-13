@@ -3,6 +3,7 @@
 id: sram-docs
 name: "SRAM Technical Documentation (Fluid Topics)"
 category: developer
+dsl: 2
 description: "Extracts bounded Fluid Topics SSR HTML documentation from docs.sram.com, stripping inline data:image base64 blobs and error chrome while preserving breadcrumbs, model codes, and PDF manual links."
 domains:
   - docs.sram.com
@@ -13,5 +14,154 @@ htmlRoutes:
   - id: sram-docs
     match:
       exactSegments: false
-    uses: legacy/sram_docs_html
-    justification: "Extracts SRAM Fluid Topics hydrated documentation views and embedded manual metadata."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, allowMountShell: true, requireVars: [ title ], fallbackUnlessVars: [ _facts ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            modelMarks:
+              css: '[data-models], .ft-metadata-value, .model-badge'
+              maxItems: 20
+              fields: { models: { cssAttr: { selector: ':scope', attr: data-models } }, text: { cssText: [ ':scope' ] } }
+            crumbsFluid: { css: '.ft-breadcrumb a, .ft-breadcrumb span', maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
+            crumbsNav:
+              css: 'nav[aria-label*="breadcrumb" i] a, nav[aria-label*="breadcrumb" i] li, nav[aria-label*="breadcrumb" i] span'
+              maxItems: 24
+              fields: { text: { cssText: [ ':scope' ] } }
+            crumbsList: { css: '.breadcrumb a, .breadcrumb li', maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
+            pdfAnchors:
+              css: 'a[href*=".pdf" i]'
+              maxItems: 300
+              keepEmpty: true
+              fields: { href: { cssAttr: { selector: ':scope', attr: href } } }
+      collections:
+        crumbs:
+          arrayPaths: [ crumbsFluid, crumbsNav, crumbsList ]
+          filter: { all: [ { field: text, op: matches, value: '^\s*(?:[/>]|\x{203A})?\s*$', not: true } ] }
+          dedupeBy: { keyPaths: [ text ] }
+      vars:
+        headingText: { cssText: [ h1.ft-topic-title, h1 ], steps: [ { op: plainField, maxChars: 300 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 300 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 300 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle ], default: SRAM Technical Documentation }
+        trail: { paths: [ crumbs ], each: { paths: [ text ], steps: [ { op: plainField, maxChars: 160 } ] }, dedupe: {}, limit: 24, join: ' › ' }
+        queryModels: { queryParams: [ models ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        queryModel: { queryParams: [ model ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        modelTexts: { paths: [ modelMarks ], each: { paths: [ models, text ], steps: [ { op: plainField, maxChars: 400 } ] }, limit: 20, join: ',' }
+        models:
+          regexSplit: { template: '{queryModels},{queryModel},{modelTexts}', pattern: '\s*,\s*', limit: 64 }
+          each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 64 } ] }
+          dedupe: {}
+          limit: 20
+          join: ', '
+        body:
+          cssHtmlToMd: [ '.ft-topic-content', article.topic, main article, main, '[role="main"]', article ]
+          cssHtmlToMdExclude: [ '.dodo-service-include__error', '.ft-toc, .ft-nav, .ft-feedback, .ft-actions, .ft-toolbar, .ft-breadcrumbs', 'nav, aside, footer', 'script, style, noscript, template, svg' ]
+          steps: [ { op: stripLeadingH1 } ]
+        pdfs:
+          paths: [ pdfAnchors ]
+          each:
+            paths: [ href ]
+            pathTypes: [ string ]
+            steps:
+              - { op: replaceLiteral, from: "'", to: '%27' }
+              - { op: resolveUrl, mode: encode }
+              - { op: regex, pattern: '^https://' }
+              - { op: regex, mode: replace, pattern: '#.*$', to: '' }
+              - { op: regex, pattern: '(?i)^[^?]*\.pdf$|\?.*\.pdf' }
+          limit: 1
+        _facts: { coalesceVars: [ body, pdfs ] }
+      emit:
+        titleTemplate: '{title}'
+        preserveBodyLinksFromVar: body
+        bullets: [ { label: Breadcrumbs, template: '{trail}', whenVar: trail }, { label: Models, template: '{models}', whenVar: models } ]
+        bodyVar: body
+        sections:
+          - heading: PDF Manuals
+            arrayPath: pdfAnchors
+            limit: 300
+            listStyle: bullet
+            dedupeBy: { keyPaths: [ href ] }
+            requireItemVar: url
+            itemVars:
+              url:
+                paths: [ href ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: replaceLiteral, from: "'", to: '%27' }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: regex, pattern: '^https://' }
+                  - { op: regex, mode: replace, pattern: '#.*$', to: '' }
+                  - { op: regex, pattern: '(?i)^[^?]*\.pdf$|\?.*\.pdf' }
+            itemTemplate: '[{url}]({url})'
+            collectLinkVars: [ url ]
+      fallback:
+        guard: { rejectNegativeShell: true, allowMountShell: true, requireVars: [ title, _facts ] }
+        source:
+          kind: html
+          html:
+            selectAll:
+              modelMarks:
+                css: '[data-models], .ft-metadata-value, .model-badge'
+                maxItems: 20
+                fields: { models: { cssAttr: { selector: ':scope', attr: data-models } }, text: { cssText: [ ':scope' ] } }
+            jsObjects: { manual: { locate: [ { anchor: manual-data, scriptTag: true, maxBytes: 1500000, maxOccurrences: 4 } ], maxDepth: 24 } }
+        collections:
+          modelOptions:
+            arrayPath: manual.filters
+            unnest: [ { childPath: options, parentFields: { filterKey: key } } ]
+            filter: { all: [ { field: filterKey, op: equals, value: models, ignoreCase: true } ] }
+          # modules > children > content, each heading row directly before its parts. Tool lists are icon rows with a label.
+          rows: { arrayPath: manual.modules, unnest: [ { childPath: children, includeParent: true }, { childPath: content, includeParent: true } ] }
+          linkRows: { arrayPath: textRows, filter: { all: [ { field: content, op: contains, value: '<a ' } ] } }
+          textRows: { arrayPath: rows, filter: { all: [ { field: content, fieldTypes: [ string ], op: matches, value: '\S' } ] } }
+        vars:
+          title: { paths: [ manual.title, manual.publicationName ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+          kind: { paths: [ manual.type ], steps: [ { op: plainField, maxChars: 80 } ] }
+          bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+          desc: { paths: [ manual.metaDescription ], steps: [ { op: plainField, maxChars: 400 } ] }
+          optionModels:
+            paths: [ modelOptions ]
+            each: { paths: [ text, value ], steps: [ { op: plainField, maxChars: 64 }, { op: replaceLiteral, from: ',', to: ' ' } ] }
+            limit: 32
+            join: ','
+          queryModels: { queryParams: [ models ], steps: [ { op: plainField, maxChars: 1200 } ] }
+          queryModel: { queryParams: [ model ], steps: [ { op: plainField, maxChars: 1200 } ] }
+          modelTexts: { paths: [ modelMarks ], each: { paths: [ models, text ], steps: [ { op: plainField, maxChars: 400 } ] }, limit: 20, join: ',' }
+          models:
+            regexSplit: { template: '{queryModels},{queryModel},{modelTexts},{optionModels}', pattern: '\s*,\s*', limit: 64 }
+            each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 64 } ] }
+            dedupe: {}
+            limit: 20
+            join: ', '
+          hasText: { paths: [ textRows ], each: { paths: [ content ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }, limit: 1 }
+          linkHtml: { paths: [ linkRows ], each: { paths: [ content ], pathTypes: [ string ] }, join: "\n" }
+          _links: { coalesceVars: [ linkHtml ], collectLinks: true, steps: [ { op: htmlToMd } ] }
+          _facts: { coalesceVars: [ hasText, desc ] }
+        emit:
+          titleTemplate: '{title}'
+          descriptionVar: desc
+          bullets: [ { label: Manual Type, template: '{kind}', whenVar: kind }, { label: Models, template: '{models}', whenVar: models } ]
+          bodyVar: bodyText
+          sections:
+            - arrayPath: rows
+              limit: 500
+              requireItemVar: out
+              itemVars:
+                level:
+                  paths: [ type ]
+                  steps: [ { op: regex, mode: replace, pattern: '^block$', to: '###' }, { op: regex, pattern: '^#+$' } ]
+                  default: '##'
+                name: { paths: [ title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+                md: { paths: [ content ], pathTypes: [ string ], steps: [ { op: htmlToMd } ] }
+                label: { paths: [ label ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+                note: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
+                isText: { paths: [ content, label, url, step ], steps: [ { op: plainField, maxChars: 20 } ] }
+                isHead: { literal: '1', steps: [ { op: when, when: { var: isText, op: exists, not: true } } ] }
+                head: { whenVars: [ isHead, name ], template: '{level} {name}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+                tool: { whenVars: [ label ], template: '- {label}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+                toolNote: { whenVars: [ label, note ], template: '- {label}: {note}', steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+                out: { coalesceVars: [ head, md, toolNote, tool ] }
+              itemBlockTemplate: '{out}'

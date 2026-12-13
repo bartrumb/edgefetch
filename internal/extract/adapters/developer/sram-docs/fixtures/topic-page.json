@@ -1,0 +1,30 @@
+{
+  "adapterId": "sram-docs",
+  "mode": "html",
+  "inputUrl": "https://docs.sram.com/en-US/publications/lumo3?model=rd-lu-1",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Chain</title></head><body><nav aria-label=\"breadcrumb\"><ul><li><a href=\"/en-US\">SRAM</a></li><li><a href=\"/en-US/chains\">Chains</a></li></ul></nav><main><h1 class=\"ft-topic-title\">Lumo Chain</h1><span class=\"model-badge\">CN-LU-1</span><div class=\"ft-topic-content\"><h1>Lumo Chain</h1><h2>Cut to length</h2><p>Wrap the chain around the largest cog.</p><div class=\"ft-feedback\">Was this helpful?</div><a href=\"/manuals/lumo-chain.pdf\">PDF</a></div></main></body></html>",
+  "expectTitleIncludes": "Lumo Chain",
+  "expectMarkdownIncludes": [
+    "- **Breadcrumbs**: SRAM › Chains",
+    "- **Models**: rd-lu-1, CN-LU-1",
+    "## Cut to length",
+    "[https://docs.sram.com/manuals/lumo-chain.pdf](https://docs.sram.com/manuals/lumo-chain.pdf)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

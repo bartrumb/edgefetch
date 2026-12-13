@@ -1,0 +1,34 @@
+{
+  "adapterId": "courseleaf",
+  "mode": "html",
+  "inputUrl": "https://catalog.unc.edu/courses/csci/",
+  "mockPayload": "<!doctype html><html><head><title>Computer Science (CSCI) &lt; Lumo University</title><link rel=\"stylesheet\" href=\"/css/courseleaf.css\"></head><body><main id=\"contentarea\"><h1>Computer Science (CSCI)</h1><div class=\"courseblock\"><p class=\"courseblocktitle noindent\"><strong>CSCI 1000 (1) Computer Science as a Field</strong></p><p class=\"courseblockdesc noindent\">An introduction to the field.</p><p class=\"courseblockextra noindent\"><strong>Requisites:</strong> Restricted to <a href=\"/search/?P=CSCI\">CSCI</a> majors.<br><strong>Grading Basis:</strong> Letter Grade</p></div><div class=\"courseblock\"><p class=\"courseblocktitle noindent\"><strong>CSCI 4831 (1-3) Special Topics</strong></p></div></main></body></html>",
+  "expectTitleIncludes": "Computer Science (CSCI)",
+  "expectMarkdownIncludes": [
+    "- **Courses**: 2",
+    "## CSCI 1000 — Computer Science as a Field",
+    "- **Credits**: 1\n",
+    "- **Requisites**: Restricted to CSCI majors",
+    "- **Grading**: Letter Grade",
+    "An introduction to the field.",
+    "## CSCI 4831 — Special Topics",
+    "- **Credits**: 1-3"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

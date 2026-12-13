@@ -182,12 +182,12 @@ func TestWave3GovHTMLExtractorsAndGuardrails(t *testing.T) {
 
 	// 1. #201 CivicPlus DocumentCenter & CivicAlerts HTML delta on civicplus_agenda_html
 	cpDocHTML := `<!doctype html><html><head><title>Document Center • Brownwood, TX • CivicEngage</title></head><body><div data-cpRole="structuralContainer"><h1>Document Center</h1><a href="/DocumentCenter/View/9988/Budget-FY27">FY27 Adopted Budget Packet</a></div></body></html>`
-	cpRes := Round2RunHTML("civicplus_agenda_html", cpDocHTML, "https://www.brownwoodtexas.gov/DocumentCenter", "civicplus")
+	cpRes := ApplyAdapterDSLV2HTML("civicplus", cpDocHTML, "https://www.brownwoodtexas.gov/DocumentCenter")
 	if cpRes == nil || !strings.Contains(cpRes.Markdown, "FY27 Adopted Budget Packet") {
 		t.Fatalf("civicplus_agenda_html DocumentCenter failed: res=%+v", cpRes)
 	}
 	cpAlertsHTML := `<!doctype html><html><head><title>CivicAlerts • Springfield, MO • CivicEngage</title></head><body><div data-cpRole="structuralContainer"><h1>CivicAlerts</h1><a href="/CivicAlerts.aspx?AID=412">Winter Weather Advisory</a></div></body></html>`
-	cpAlertRes := Round2RunHTML("civicplus_agenda_html", cpAlertsHTML, "https://www.springfieldmo.gov/CivicAlerts.aspx", "civicplus")
+	cpAlertRes := ApplyAdapterDSLV2HTML("civicplus", cpAlertsHTML, "https://www.springfieldmo.gov/CivicAlerts.aspx")
 	if cpAlertRes == nil || !strings.Contains(cpAlertRes.Markdown, "Winter Weather Advisory") {
 		t.Fatalf("civicplus_agenda_html CivicAlerts failed: res=%+v", cpAlertRes)
 	}

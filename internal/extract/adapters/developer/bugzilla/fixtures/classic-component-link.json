@@ -1,0 +1,24 @@
+{
+  "adapterId": "bugzilla",
+  "mode": "html",
+  "inputUrl": "https://bugzilla.kernel.org/show_bug.cgi?id=218000",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>218000 &ndash; shotdown</title></head><body><table><tr><td><span id=\"short_desc_nonedit_display\">shotdown</span></td></tr><tr><td><span id=\"static_bug_status\">RESOLVED INVALID</span></td></tr><tr><td id=\"field_container_product\">ACPI</td></tr><tr><td id=\"field_container_component\">BIOS (<a href=\"buglist.cgi?component=BIOS\">show other bugs</a>)</td></tr></table><pre class=\"bz_comment_text\"></pre></body></html>",
+  "expectTitleIncludes": "shotdown",
+  "expectMarkdownIncludes": [
+    "- **Product**: ACPI\n- **Component**: BIOS"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-authorized",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Access Denied</title></head><body><div id=\"error_msg\">You are not authorized to access bug 1800000.</div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "invalid-id",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Invalid Bug ID</title></head><body><h1>Bugzilla</h1><p>Invalid bug ID.</p></body></html>"
+    }
+  ]
+}

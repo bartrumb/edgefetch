@@ -5,15 +5,12 @@
     "ok": true,
     "doc": {
       "title": "Motionless in White at Mobile Civic Center, Mobile, AL, USA",
-      "markdown": "# Motionless in White at Mobile Civic Center, Mobile, AL, USA\n\n- **Date**: Sep 23 2023\n\n## Setlist\n\n| # | Song |\n| --- | --- |\n| 1 | Meltdown |\n| 2 | Meltdown |\n| 3 | Sign of Life |\n| 4 | Sign of Life |\n| 5 | Eternally Yours |\n| 6 | Eternally Yours |",
+      "markdown": "# Motionless in White at Mobile Civic Center, Mobile, AL, USA\n\n- **Date**: Sep 23 2023\n\n## Setlist\n\n| # | Song |\n| --- | --- |\n| 1 | Meltdown |\n| 2 | Sign of Life |\n| 3 | Eternally Yours |",
       "records": [
         {
           "songs": [
             "Meltdown",
-            "Meltdown",
             "Sign of Life",
-            "Sign of Life",
-            "Eternally Yours",
             "Eternally Yours"
           ],
           "title": "Motionless in White at Mobile Civic Center, Mobile, AL, USA"
@@ -70,6 +67,31 @@
   {
     "fixture": "lastfm-album.json",
     "case": "negative:unnamed-album",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-artist-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Nirvana",
+      "description": "Listen to music from Nirvana.",
+      "markdown": "# Nirvana\n\nListen to music from Nirvana.\n\n## Tracks\n\n- Come as You Are\n- Lithium",
+      "records": [
+        {
+          "title": "Nirvana"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "lastfm-artist-page.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-artist-page.json",
+    "case": "negative:challenge",
     "ok": false
   },
   {

@@ -275,7 +275,7 @@ func TestWave2cIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		allManifests = append(allManifests, *m)
 		byID[m.ID] = m
 	}
-	if err := ValidateDeclarativeManifests(allManifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allManifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 

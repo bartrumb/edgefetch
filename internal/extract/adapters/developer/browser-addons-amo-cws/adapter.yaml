@@ -139,5 +139,72 @@ htmlRoutes:
       hosts:
         - chromewebstore.google.com
       pathPrefix: /detail/
-    uses: legacy/chrome_web_store_html
-    justification: "Scans 1.63 MiB Chrome Web Store HTML past byte 262144 for AF_initDataCallback, late <h1>/<meta>, and noise-filtered version/user counts under 75ms."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - your support id is
+          - failed to verify your browser
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - item not available
+              - this item is no longer available
+              - the extension could not be found
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ extension not found, item not available ]
+        # Item IDs and names such as 404 or "Error" are not error pages here.
+        pathExemptions: [ /detail/ ]
+        requireVars: [ title, _listed, _content ]
+      source:
+        kind: html
+        html:
+          jsObjects:
+            # [[id, icon, name, rating, ratings, image, summary, site, ..., 14: users, ...], ...]
+            app: { allowArray: true, maxDepth: 64, locate: [ { anchor: "', data", assign: true, maxBytes: 524288, maxOccurrences: 4 } ] }
+      vars:
+        # The page is over 1 MB and its head starts after 600 KB of styles, so fields come from text scans, not the DOM.
+        # Each pattern starts with fixed text, so a scan of a 1.6 MB page stays fast.
+        _generic: { literal: "search\nchrome web store" }
+        _gone: { regexExtract: { source: raw, pattern: '(?i)(this item is no longer available|item not available|the extension could not be found)', group: 1 } }
+        _listed: { literal: "1", steps: [ { op: when, when: { var: _gone, op: equals, value: "" }, then: "", else: "" } ] }
+        _h1: { regexExtract: { source: raw, pattern: '(?s)<h1[^>]*>(.{1,1000}?)</h1>', group: 1 }, steps: [ { op: plainField, maxChars: 240 } ] }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        _titleTag: { regexExtract: { source: raw, pattern: '(?s)<title[^>]*>(.{1,1000}?)</title>', group: 1 }, steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ _h1, _ogTitle, _titleTag ], steps: [ { op: regex, mode: replace, pattern: '(?i)\s*- Chrome Web Store$', to: "" }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        desc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        version: { regexExtract: { source: raw, pattern: 'Version\s*</[^>]{1,40}>\s*<[^>]{1,200}>\s*([0-9][0-9A-Za-z._+-]{0,32})', group: 1 }, steps: [ { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        _appUsers: { paths: [ 'app[0][14]' ], pathTypes: [ number ], steps: [ { op: regex, pattern: '^[1-9][0-9]{0,11}$' }, { op: formatNumber, number: { thousandsSep: "," } } ] }
+        _textUsers: { regexExtract: { source: raw, pattern: '>\s*([0-9][0-9,]{1,12})\+?\s+users\b', group: 1 } }
+        users: { coalesceVars: [ _appUsers, _textUsers ] }
+        _stars: { paths: [ 'app[0][3]' ], pathTypes: [ number ], steps: [ { op: regex, pattern: '^[0-5](?:\.[0-9]+)?$' }, { op: formatNumber, number: { decimals: 1 } } ] }
+        _ratings: { paths: [ 'app[0][4]' ], pathTypes: [ number ], steps: [ { op: regex, pattern: '^[1-9][0-9]{0,11}$' }, { op: formatNumber, number: { thousandsSep: "," } } ] }
+        rating: { whenVars: [ _stars, _ratings ], template: "{_stars} out of 5, ratings: {_ratings}" }
+        _content: { coalesceVars: [ desc, version, users ] }
+        pageUrl: { template: "{requestUrl}", steps: [ { op: resolveUrl, mode: encode } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: Store, template: Chrome Web Store }
+          - { label: Version, template: "`{version}`", whenVar: version }
+          - { label: Users, template: "{users}+", whenVar: users }
+          - { label: Rating, template: "{rating}", whenVar: rating }
+          - { label: URL, template: "{pageUrl}", whenVar: pageUrl }
+        sections:
+          - { heading: Overview, textVar: desc, whenVar: desc }
+        recordFields:
+          name: "{title}"
+          store: chrome-web-store
+          version: "{version}"
+          users: "{users}"

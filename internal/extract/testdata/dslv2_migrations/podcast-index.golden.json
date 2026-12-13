@@ -87,6 +87,31 @@
     "ok": false
   },
   {
+    "fixture": "podcast-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Podcasting 2.0",
+      "description": "The Podcast Index presents Podcasting 2.0, upgrading podcasting.",
+      "markdown": "# Podcasting 2.0\n\nThe Podcast Index presents Podcasting 2.0, upgrading podcasting.",
+      "records": [
+        {
+          "title": "Podcasting 2.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "podcast-page-html.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "podcast-page-html.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
     "fixture": "podcast-page-twin.json",
     "case": "positive",
     "ok": true,

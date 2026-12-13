@@ -571,6 +571,10 @@ vars:
 - **`op: resolveUrl` `mode: encode` & `op: plainField` `mode: richMarkdown`:** Schema.org link and rich-text rules as steps.
 - **`sections[].columns[].keepLink`:** keeps a one-link table cell whole when its label fits the cell limit.
 
+#### 3.3.14 Empty app mounts with the card in the head (batch 47)
+
+- **`guard.allowMountShell`:** keeps a page whose body is only an empty app mount when `requireVars` finds the card in the head. Needs `rejectNegativeShell` and `requireVars`.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

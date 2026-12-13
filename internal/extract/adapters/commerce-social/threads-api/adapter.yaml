@@ -494,5 +494,88 @@ htmlRoutes:
         - www.threads.com
         - threads.com
       exactSegments: false
-    uses: legacy/threads_html
-    justification: Key-gated Threads API adapter lacking a recorded HTML fixture for standalone HTML migration.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        rejectAnyProbe:
+          - error from cloudfront
+          - the request could not be satisfied
+          - the requested url was rejected
+          - captcha-delivery.com
+          - vercel security checkpoint
+          - '/__challenge/challenge.js'
+          - hashcash_config
+          - cf-mitigated
+          - checking your browser
+          - sorry, you have been blocked
+          - your support id is
+          - failed to verify your browser
+        rejectSmallPage:
+          - maxBytes: 16384
+            anyOf:
+              - down for maintenance
+              - site maintenance
+              - 'sorry, this content isn''t available'
+              - log in to patreon
+              - log in to threads
+              - 'id="login_form"'
+              - 'name="login_form"'
+        genericTitles: [ login, log in, sign up, blocked ]
+        extraNotFoundSubstrings: [ user not found, profile not found, post not found, release not found, event not found, note not found, item currently unavailable, 'content isn''t available' ]
+        # These sites send an empty app mount with the card in the head.
+        allowMountShell: true
+        requireVars: [ title, body ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            nodes: { types: [ SocialMediaPosting, DiscussionForumPosting, ProfilePage, Person ], exactTypes: true, maxNodes: 16 }
+      vars:
+        _generic: { literal: "forbidden\nblocked\nsearch\nlogin\nlog in\nsignin\nsign in\nsignup\nsign up\nthreads\nthreads • log in\nthreads | log in\nthreads - log in\nthreads • login\nthreads | login\nthreads - login\ntumblr\nfarcaster\nproducthunt\nproduct hunt\nsubstack\npatreon\nnjump" }
+        _ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _titleTag: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _generic } ] }
+        _headline: { paths: [ nodes ], each: { paths: [ 'headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }, limit: 1 }
+        title: { coalesceVars: [ _ogTitle, _titleTag, _headline ] }
+        _ldBody:
+          paths: [ nodes ]
+          each: { coalesceVars: [ article, text, about, profile ] }
+          eachVars:
+            article: { paths: [ 'articleBody' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 2000 } ] }
+            text: { paths: [ 'text' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 2000 } ] }
+            about: { paths: [ 'description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+            profile: { paths: [ 'mainEntity.description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1600 } ] }
+          limit: 1
+        _ogDesc: { metaKeys: [ 'og:description' ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        _desc: { metaKeys: [ description ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        body: { coalesceVars: [ _ldBody, _ogDesc, _desc ] }
+        author:
+          paths: [ nodes ]
+          each: { coalesceVars: [ name, handle, profile, profileHandle ] }
+          eachVars:
+            name: { paths: [ 'author.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+            handle: { paths: [ 'author.alternateName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+            profile: { paths: [ 'mainEntity.name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+            profileHandle: { paths: [ 'mainEntity.alternateName' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+          limit: 1
+        published: { paths: [ nodes ], each: { paths: [ 'datePublished' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 48 } ] }, limit: 1 }
+        pageUrl: { metaKeys: [ 'og:url' ], steps: [ { op: resolveUrl, mode: encode } ] }
+        _card: { coalesceVars: [ body ], steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: _card
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{published}", whenVar: published }
+        sections:
+          - { textVar: body }
+        linksVars: [ pageUrl ]
+        recordFields:
+          title: "{title}"
+          content: "{body}"
+          author: "{author}"
+          publishedTime: "{published}"

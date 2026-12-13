@@ -1,0 +1,22 @@
+{
+  "adapterId": "product-hunt",
+  "mode": "html",
+  "inputUrl": "https://www.producthunt.com/products/claude",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Claude: Next generation AI assistant | Product Hunt</title><meta property=\"og:title\" content=\"Claude | Product Hunt\"><meta property=\"og:description\" content=\"Next generation AI assistant.\"><script type=\"application/ld+json\">[{\"@type\": [\"WebApplication\", \"Product\"], \"name\": \"Claude\", \"description\": \"Next generation AI assistant for work of any scale.\", \"datePublished\": \"2023-03-14\", \"author\": {\"@type\": \"Person\", \"name\": \"Ada Maker\"}, \"aggregateRating\": {\"ratingCount\": 612}}]</script></head><body><h1>Claude</h1></body></html>",
+  "expectTitleIncludes": "Claude",
+  "expectMarkdownIncludes": [
+    "- **Maker**: Ada Maker\n- **Votes**: 612\n- **Published**: 2023-03-14"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

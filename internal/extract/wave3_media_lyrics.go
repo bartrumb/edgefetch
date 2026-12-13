@@ -115,47 +115,6 @@ var wave3MediaJSONErrOpts = waveJSONErrorOpts{
 
 var wave3MediaFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3MediaMaxRecords}
 
-func wave3MediaExtractSchemaEntityHTML(mode, rawHTML, extractorID string) *DeclarativePostFetchResult {
-	wanted := []string{"VideoGame"}
-	if mode == "podcast_index_html" {
-		wanted = []string{"PodcastSeries", "PodcastEpisode"}
-	}
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 12)
-	var entityObj map[string]any
-	for _, obj := range ldObjs {
-		if waveCommonHasJSONLDType(obj, wanted...) {
-			entityObj = obj
-			break
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
-	if entityObj != nil {
-		if n := wave3MediaPlain(entityObj["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	if entityObj != nil {
-		if d := wave3MediaPlain(entityObj["description"], 1600); d != "" {
-			desc = d
-		}
-	}
-	if desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + escapeDeclPlainTextPreservingNewlines(desc),
-		Records:     []map[string]any{{"title": title}},
-	}
-}
-
 // registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3MediaLyrics() {
 	registerWave3MediaLyricsHTMLModes()
@@ -263,6 +222,14 @@ func wave3MediaDefaultExtractorID(mode string) string {
 
 // Wave3MediaLyricsRunHTML executes a Category R HTML extractor and returns DeclarativePostFetchResult.
 func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	switch mode {
+	case "tmdb_html", "discogs_html", "podcast_index_html", "spotify_html", "setlist_lastfm_html", "igdb_html":
+		// Migrated to the adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 47); the mode name stays as a dispatcher.
+		if extractorID == "" {
+			extractorID = wave3MediaDefaultExtractorID(mode)
+		}
+		return dispatchLegacyHTMLModeToDSLV2(wave3MediaDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
+	}
 	if !IsWave3MediaLyricsHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -292,20 +259,10 @@ func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "tmdb_html":
-		res = wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID)
 	case "imdb_datasets_html":
 		res = wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID)
 	case "musicbrainz_html":
 		res = wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID)
-	case "discogs_html":
-		res = wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID)
-	case "podcast_index_html", "igdb_html":
-		res = wave3MediaExtractSchemaEntityHTML(mode, rawHTML, extractorID)
-	case "spotify_html":
-		res = wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID)
-	case "setlist_lastfm_html":
-		res = wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID)
 	case "bandcamp_html":
 		res = wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID)
 	case "genius_lyrics_html":
@@ -443,11 +400,6 @@ func FormatWave3MediaLyricsTextMode(mode, rawBody string, params map[string]stri
 
 func wave3MediaMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	switch mode {
-	case "tmdb_html":
-		return strings.Contains(urlLower, "themoviedb.org") ||
-			strings.Contains(probeLower, "themoviedb") ||
-			strings.Contains(probeLower, "original_header") ||
-			strings.Contains(probeLower, "application/ld+json")
 	case "imdb_datasets_html":
 		return strings.Contains(urlLower, "imdb.com") ||
 			strings.Contains(probeLower, "imdb") ||
@@ -458,36 +410,6 @@ func wave3MediaMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 			strings.Contains(probeLower, "musicbrainz") ||
 			strings.Contains(probeLower, "__meb_verify") ||
 			strings.Contains(probeLower, "releaseheader")
-	case "discogs_html":
-		return strings.Contains(urlLower, "discogs.com") ||
-			strings.Contains(probeLower, "discogs") ||
-			strings.Contains(probeLower, "__next_data__") ||
-			strings.Contains(probeLower, "application/ld+json")
-	case "podcast_index_html":
-		return strings.Contains(urlLower, "podcastindex.org") ||
-			strings.Contains(probeLower, "podcastindex") ||
-			strings.Contains(probeLower, "podcast") ||
-			strings.Contains(probeLower, "application/ld+json")
-	case "spotify_html":
-		return strings.Contains(urlLower, "open.spotify.com") ||
-			strings.Contains(probeLower, "open.spotify.com") ||
-			strings.Contains(probeLower, "spotify") ||
-			strings.Contains(probeLower, "podcastseries") ||
-			strings.Contains(probeLower, "musicrecording") ||
-			strings.Contains(probeLower, "og:title")
-	case "setlist_lastfm_html":
-		return strings.Contains(urlLower, "setlist.fm") ||
-			strings.Contains(urlLower, "last.fm") ||
-			strings.Contains(probeLower, "setlistheadline") ||
-			strings.Contains(probeLower, "songlabel") ||
-			strings.Contains(probeLower, "songpart") ||
-			strings.Contains(probeLower, "last.fm") ||
-			strings.Contains(probeLower, "music:")
-	case "igdb_html":
-		return strings.Contains(urlLower, "igdb.com") ||
-			strings.Contains(probeLower, "igdb") ||
-			strings.Contains(probeLower, "game_details") ||
-			strings.Contains(probeLower, "application/ld+json")
 	case "bandcamp_html":
 		return strings.Contains(urlLower, "bandcamp.com") ||
 			strings.Contains(probeLower, "data-tralbum") ||
@@ -685,140 +607,6 @@ func wave3MediaNameField(v any, maxLen int) string {
 		return strings.Join(names, ", ")
 	}
 	return ""
-}
-
-func wave3MediaJoinNamesArray(arr []any, key string, limit int) []string {
-	var out []string
-	seen := make(map[string]bool)
-	for _, el := range arr {
-		if len(out) >= limit {
-			break
-		}
-		switch tv := el.(type) {
-		case string:
-			if s := SanitizeSchemaPlainField(waveCommonCleanText(tv), 100); s != "" && !seen[s] {
-				seen[s] = true
-				out = append(out, s)
-			}
-		case map[string]any:
-			if s := wave3MediaPlain(tv[key], 100); s != "" && !seen[s] {
-				seen[s] = true
-				out = append(out, s)
-			}
-		}
-	}
-	return out
-}
-
-// ── #375 TMDB (`tmdb_html`; `tmdb_json` migrated to pure-data dslV2 in batch 33) ─────────────────
-
-func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	var entity map[string]any
-	for _, obj := range ldObjs {
-		if waveCommonHasJSONLDType(obj, "Movie", "TVSeries", "Person", "TVEpisode") {
-			entity = obj
-			break
-		}
-	}
-	var doc *HTMLDoc
-	ensureDoc := func() *HTMLDoc {
-		if doc == nil {
-			doc = ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-		}
-		return doc
-	}
-	title := waveCommonExtractDocTitle(nil, rawHTML, &wave3MediaTitleOpts, true, false)
-	if title == "" && (strings.Contains(rawHTML, "<h1") || strings.Contains(rawHTML, "<H1") || strings.Contains(rawHTML, "<h2") || strings.Contains(rawHTML, "<H2")) {
-		d := ensureDoc()
-		title = waveCommonExtractDocTitle(d, rawHTML, &wave3MediaTitleOpts, true, false)
-		if title == "" && d != nil {
-			title = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".title h2, section.header h2")), 240)
-		}
-	}
-	if entity != nil {
-		if n := wave3MediaPlain(entity["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" || waveCommonIsGenericTitle(title, &wave3MediaTitleOpts) || waveCommonIsNegativeTitle(title, &wave3MediaTitleOpts) {
-		return nil
-	}
-
-	var bullets []string
-	rec := map[string]any{"title": title}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	relDate := ""
-	var genres []string
-	var rating string
-
-	if entity != nil {
-		if d := wave3MediaPlain(entity["description"], 1600); d != "" {
-			desc = d
-		}
-		relDate = wave3MediaPlain(entity["datePublished"], 32)
-		if g := wave3MediaNameField(entity["genre"], 120); g != "" {
-			for _, part := range strings.Split(g, ",") {
-				if p := strings.TrimSpace(part); p != "" {
-					genres = append(genres, p)
-				}
-			}
-		}
-		if agg := wave3MediaNestedMap(entity, "aggregateRating"); agg != nil {
-			rating = wave3MediaPlain(agg["ratingValue"], 16)
-		}
-	}
-
-	if d := ensureDoc(); d != nil {
-		if ov := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".overview p, .overview")), 1600); ov != "" {
-			desc = ov
-		}
-		if rel := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".facts .release")), 40); rel != "" && relDate == "" {
-			relDate = rel
-		}
-		if rt := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".facts .runtime")), 32); rt != "" {
-			bullets = append(bullets, "- **Runtime**: "+escapeDeclMarkdownBrackets(rt))
-		}
-		if len(genres) == 0 {
-			for _, gNode := range d.Select(".facts .genres a", 8) {
-				if gn := SanitizeSchemaPlainField(waveCommonCleanText(gNode.Text()), 48); gn != "" {
-					genres = append(genres, gn)
-				}
-			}
-		}
-	}
-
-	if relDate != "" {
-		bullets = append(bullets, "- **Release Date**: "+escapeDeclMarkdownBrackets(relDate))
-		rec["releaseDate"] = relDate
-	}
-	if len(genres) > 0 {
-		bullets = append(bullets, "- **Genres**: "+escapeDeclMarkdownBrackets(strings.Join(genres, ", ")))
-		rec["genres"] = genres
-	}
-	if rating != "" {
-		bullets = append(bullets, "- **Rating**: "+escapeDeclMarkdownBrackets(rating))
-		rec["rating"] = rating
-	}
-	if len(bullets) == 0 && desc == "" {
-		return nil
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, "## Overview\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   sliceRunesMax(desc, 260),
-		PublishedTime: relDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       []map[string]any{rec},
-	}
 }
 
 // ── #376 IMDb Datasets (`imdb_datasets_html`) ────────────────────────────────────────────────────
@@ -1051,234 +839,6 @@ func wave3MediaMusicBrainzListings(doc *HTMLDoc) []string {
 		blocks = append(blocks, table)
 	}
 	return blocks
-}
-
-// ── #379 Discogs (`discogs_html`; `discogs_json` runs the adapter's dslV2 spec) ──────────────────
-
-func wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	var musicObj map[string]any
-	for _, obj := range ldObjs {
-		if waveCommonHasJSONLDType(obj, "MusicAlbum", "MusicRelease", "MusicGroup", "MusicRecording") {
-			musicObj = obj
-			break
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
-	if musicObj != nil {
-		if n := wave3MediaPlain(musicObj["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	artist := ""
-	if musicObj != nil {
-		artist = wave3MediaNameField(musicObj["byArtist"], 140)
-	}
-	if artist == "" && desc == "" && doc == nil {
-		return nil
-	}
-	var bullets []string
-	if artist != "" {
-		bullets = append(bullets, "- **Artist**: "+escapeDeclMarkdownBrackets(artist))
-	}
-	if len(bullets) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Author:      artist,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Records:     []map[string]any{{"title": title}},
-	}
-}
-
-// ── #380 Podcast Index (`podcast_index_json`, `podcast_index_html`) ──────────────────────────────
-
-// ── #381 Spotify (`spotify_api_json`, `spotify_html`) ───────────────────────────────────────────
-
-func wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	var spObj map[string]any
-	for _, obj := range ldObjs {
-		if waveCommonHasJSONLDType(obj, "PodcastSeries", "PodcastEpisode", "MusicRecording", "MusicAlbum", "MusicGroup", "MusicPlaylist") {
-			spObj = obj
-			break
-		}
-	}
-	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogType := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:type"), 64)
-	ogDesc := waveCommonExtractMetaDesc(rawHTML)
-	musician := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "music:musician"), 160)
-	musicRelDate := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "music:release_date"), 32)
-	musicDur := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "music:duration"), 24)
-
-	if spObj == nil && ogTitle == "" {
-		return nil
-	}
-	title := ogTitle
-	if spObj != nil {
-		if n := wave3MediaPlain(spObj["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" || waveCommonIsGenericTitle(title, &wave3MediaTitleOpts) || waveCommonIsNegativeTitle(title, &wave3MediaTitleOpts) {
-		return nil
-	}
-
-	desc := ogDesc
-	author := musician
-	if spObj != nil {
-		if d := wave3MediaPlain(spObj["description"], 1600); d != "" {
-			desc = d
-		}
-		if a := wave3MediaFirstNonEmpty(wave3MediaNameField(spObj["byArtist"], 140), wave3MediaNameField(spObj["author"], 140)); a != "" {
-			author = a
-		}
-		if dp := wave3MediaPlain(spObj["datePublished"], 32); dp != "" && musicRelDate == "" {
-			musicRelDate = dp
-		}
-	}
-
-	var bullets []string
-	if ogType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(ogType))
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Artist / Creator**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if musicRelDate != "" {
-		bullets = append(bullets, "- **Release Date**: "+escapeDeclMarkdownBrackets(musicRelDate))
-	}
-	if musicDur != "" {
-		bullets = append(bullets, "- **Duration (s)**: "+escapeDeclMarkdownBrackets(musicDur))
-	}
-	if len(bullets) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	rec := map[string]any{"title": title}
-	if author != "" {
-		rec["artist"] = author
-	}
-	if ogType != "" {
-		rec["type"] = ogType
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Author:        author,
-		PublishedTime: musicRelDate,
-		Description:   sliceRunesMax(desc, 260),
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       []map[string]any{rec},
-	}
-}
-
-// ── #382 Setlist.fm & Last.fm (`setlist_lastfm_html`; `setlist_fm_json` and `lastfm_json` are dslV2 routes) ──
-
-func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
-	if title == "" {
-		if hl := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".setlistHeadline")), 240); hl != "" {
-			title = hl
-		}
-	}
-	if title == "" {
-		return nil
-	}
-
-	// Setlist.fm DOM extraction
-	songNodes := doc.Select(".songLabel, .songPart", 40)
-	if len(songNodes) > 0 || strings.Contains(urlLower, "setlist.fm") || strings.Contains(rawHTML, "setlistHeadline") {
-		var rows [][]string
-		var songs []string
-		for _, sn := range songNodes {
-			if len(songs) >= wave3MediaMaxRecords {
-				break
-			}
-			s := SanitizeSchemaPlainField(waveCommonCleanText(sn.Text()), 160)
-			if s == "" {
-				continue
-			}
-			songs = append(songs, s)
-			rows = append(rows, []string{strconv.Itoa(len(songs)), escapeDeclMarkdownBrackets(s)})
-		}
-		if len(songs) > 0 {
-			headline := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".setlistHeadline")), 240)
-			if headline != "" {
-				title = headline
-			}
-			dateText := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".dateBlock")), 48)
-			var bullets []string
-			if dateText != "" {
-				bullets = append(bullets, "- **Date**: "+escapeDeclMarkdownBrackets(dateText))
-			}
-			blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-			if len(bullets) > 0 {
-				blocks = append(blocks, strings.Join(bullets, "\n"))
-			}
-			blocks = append(blocks, "## Setlist\n\n"+formatDeclarativeGFMTable([]string{"#", "Song"}, rows))
-			return &DeclarativePostFetchResult{
-				ExtractorID: extractorID,
-				Title:       title,
-				Markdown:    strings.Join(blocks, "\n\n"),
-				Records:     []map[string]any{{"title": title, "songs": songs}},
-			}
-		}
-	}
-
-	// Last.fm SSR HTML fallback
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	var bullets []string
-	if lfmTitle := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".header-new-title")), 200); lfmTitle != "" {
-		title = lfmTitle
-	}
-	for _, row := range doc.Select(".chartlist-name", 15) {
-		if tn := SanitizeSchemaPlainField(waveCommonCleanText(row.Text()), 140); tn != "" {
-			bullets = append(bullets, "- "+escapeDeclMarkdownBrackets(tn))
-		}
-	}
-	if len(bullets) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, "## Tracks\n\n"+strings.Join(bullets, "\n"))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Records:     []map[string]any{{"title": title}},
-	}
 }
 
 // ── #385 Bandcamp (`bandcamp_html`) ──────────────────────────────────────────────────────────────

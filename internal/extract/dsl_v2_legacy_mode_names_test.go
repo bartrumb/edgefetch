@@ -571,6 +571,19 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"schema_localbusiness_html", "commerce-social/schema-localbusiness", []string{"default.json"}},
 		{"schema_dataset_html", "research-health/schema-dataset", []string{"default.json"}},
 		{"schema_medical_html", "research-health/schema-medical", []string{"default.json"}},
+		// DSL v2 batch 47: media, social and developer pages.
+		{"igdb_html", "commerce-social/igdb", []string{"game-page.json"}},
+		{"podcast_index_html", "commerce-social/podcast-index", []string{"podcast-page-html.json"}},
+		{"discogs_html", "commerce-social/discogs", []string{"release-page-id-404.json"}},
+		{"spotify_html", "commerce-social/spotify-web-api", []string{"track-page-artist-name.json"}},
+		{"tmdb_html", "commerce-social/tmdb", []string{"tv-page-first-air-date.json"}},
+		{"setlist_lastfm_html", "commerce-social/setlist-lastfm", []string{"default.json"}},
+		{"threads_html", "commerce-social/threads-api", []string{"post-page.json"}},
+		{"farcaster_html", "commerce-social/farcaster-hub", []string{"profile-page.json"}},
+		{"product_hunt_html", "commerce-social/product-hunt", []string{"product-page.json"}},
+		{"bugzilla_html", "developer/bugzilla", []string{"default.json"}},
+		{"vscode_marketplace_html", "developer/vscode-open-vsx", []string{"item-page-jicontent.json"}},
+		{"chrome_web_store_html", "developer/browser-addons-amo-cws", []string{"cws-item-data.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

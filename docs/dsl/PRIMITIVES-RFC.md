@@ -2272,6 +2272,16 @@ Batch 46 migrates five universal Schema.org HTML modes (`schema_vehicle_html`, `
 
 Two schema.org modes stay in Go. `schema_recipe_html` flattens nested `HowToSection` lists, numbering steps again in each section under its heading. `schema_software_app_html` compares the canonical URL with the page URL, counts article words, and can extract the whole article body. `schema_faq_howto_html` was not part of this batch.
 
+### Batch 47: `guard.allowMountShell`
+
+Batch 47 migrates twelve HTML modes of media, social and developer sites: `tmdb_html`, `discogs_html`, `podcast_index_html`, `igdb_html`, `spotify_html` and `setlist_lastfm_html` (`wave3_media_lyrics.go`), `threads_html`, `farcaster_html` and `product_hunt_html` (`wave3_social_creator.go`), and `bugzilla_html`, `vscode_marketplace_html` and `chrome_web_store_html` (`wave3_dev_infra.go`).
+
+- **`guard.allowMountShell: true` (`internal/extract/dsl/ops_guards_text.go`):** `rejectNegativeShell` refuses a page whose body is only an empty app mount such as `<div id="root"></div>`. Threads, Farcaster and Product Hunt send such pages with the whole card in the head. The option skips that one check; titles, headings and URLs are still checked. It needs `rejectNegativeShell` and `requireVars`, so a page without the named vars is still refused.
+
+`internal/extract/dsl_v2_batch47_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, random edits, and refusal wording, titles and paths. The intended differences are listed at the top of `dsl_v2_batch47_frozen_test.go` and in `TestDSLV2Batch47Shells`.
+
+`musicbrainz_html` stays in Go. It prints every release table of an artist under the table's own heading, with the columns that table has and one row limit across all tables, and no primitive expresses a variable set of tables.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

@@ -1,0 +1,22 @@
+{
+  "adapterId": "igdb",
+  "mode": "html",
+  "inputUrl": "https://www.igdb.com/games/hades-ii",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Hades II (2025)</title><meta property=\"og:title\" content=\"Hades II (2025)\"><meta property=\"og:description\" content=\"Short text from the page head.\"><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"VideoGame\", \"name\": \"Hades II\", \"description\": \"Battle beyond the Underworld with dark sorcery.\"}</script></head><body><h1>Hades II</h1></body></html>",
+  "expectTitleIncludes": "Hades II",
+  "expectMarkdownIncludes": [
+    "# Hades II\n\nBattle beyond the Underworld with dark sorcery."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

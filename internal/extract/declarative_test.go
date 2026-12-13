@@ -1240,7 +1240,7 @@ func TestR8ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *test
 	}
 	for _, atk := range overlapAttacks {
 		combined := append(append([]DeclarativeManifest(nil), bundle.Manifests...), atk)
-		vErr := ValidateDeclarativeManifests(combined)
+		vErr := ValidateDeclarativeManifestSetClaims(combined) // bundle rules checked above
 		if vErr == nil || !strings.Contains(strings.ToLower(vErr.Error()), "overlap") {
 			t.Fatalf("SECURITY (H7): expected cross-manifest overlap rejection for %s (%v), got err=%v", atk.ID, atk.Domains, vErr)
 		}
@@ -1293,7 +1293,7 @@ func TestR8ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects(t *test
 	}
 	dupShopify := badCat
 	dupShopify.Catalog = &DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 1000, PageCap: 10}
-	if err := ValidateDeclarativeManifests(append(append([]DeclarativeManifest(nil), bundle.Manifests...), dupShopify)); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate catalog platform") {
+	if err := ValidateDeclarativeManifestSetClaims(append(append([]DeclarativeManifest(nil), bundle.Manifests...), dupShopify)); err == nil || !strings.Contains(strings.ToLower(err.Error()), "duplicate catalog platform") {
 		t.Fatalf("expected duplicate shopify catalog platform to fail, got %v", err)
 	}
 

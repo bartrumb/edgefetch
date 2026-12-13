@@ -558,6 +558,9 @@ type GuardSpec struct {
 	GenericTitles           []string `json:"genericTitles,omitempty"`
 	ExtraNotFoundSubstrings []string `json:"extraNotFoundSubstrings,omitempty"`
 	PathExemptions          []string `json:"pathExemptions,omitempty"`
+	// AllowMountShell keeps pages whose body is only an empty app mount (`<div id="root"></div>`): their card comes from
+	// the head. RequireVars must then name the vars that prove there is content.
+	AllowMountShell bool `json:"allowMountShell,omitempty"`
 
 	// Negative JSON error-envelope guard (`status >= 400`, `success == false`, `{ error, errors, fault }`).
 	RejectJSONError        bool            `json:"rejectJsonError,omitempty"`

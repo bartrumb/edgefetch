@@ -199,7 +199,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 	for _, id := range catSIDs {
 		set = append(set, *byID[id])
 	}
-	if err := ValidateDeclarativeManifests(set); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(set); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 }

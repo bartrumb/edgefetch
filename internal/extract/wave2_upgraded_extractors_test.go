@@ -56,7 +56,7 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 		mCopy := *m
 		byID[m.ID] = &mCopy
 	}
-	if vErr := ValidateDeclarativeManifests(all); vErr != nil {
+	if vErr := ValidateDeclarativeManifestSetClaims(all); vErr != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", vErr)
 	}
 

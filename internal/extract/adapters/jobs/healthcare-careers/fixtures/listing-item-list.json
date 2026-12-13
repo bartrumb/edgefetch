@@ -1,0 +1,28 @@
+{
+  "adapterId": "healthcare-careers",
+  "mode": "html",
+  "inputUrl": "https://pm.healthcaresource.com/CS/midwesthealth",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Careers at Midwest Health</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"ItemList\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"item\": {\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"ICU Nurse\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Midwest Health System\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Madison\", \"addressRegion\": \"WI\", \"addressCountry\": \"US\"}}, \"employmentType\": \"FULL_TIME\", \"datePosted\": \"2026-11-20\", \"url\": \"https://pm.healthcaresource.com/CS/midwesthealth/job/1\"}}, {\"@type\": \"ListItem\", \"position\": 2, \"item\": {\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"ER Nurse\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Midwest Health System\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Racine\", \"addressRegion\": \"WI\", \"addressCountry\": \"US\"}}, \"employmentType\": \"FULL_TIME\", \"datePosted\": \"2026-11-20\", \"url\": \"https://pm.healthcaresource.com/CS/midwesthealth/job/2\"}}]}</script></head><body><h1>Open nursing roles</h1></body></html>",
+  "expectTitleIncludes": "Healthcare Career Portal",
+  "expectMarkdownIncludes": [
+    "ICU Nurse",
+    "Racine"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

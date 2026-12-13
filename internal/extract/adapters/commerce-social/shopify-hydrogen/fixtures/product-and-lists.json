@@ -1,0 +1,45 @@
+{
+  "adapterId": "shopify-hydrogen",
+  "mode": "html",
+  "inputUrl": "https://lumo.example.com/products/lamp-a",
+  "mockPayload": "<!doctype html><html><head><title>Lamp A page</title><script>window.__remixContext = {};window.__remixContext = {\"state\": {\"loaderData\": {\"root\": {\"shop\": {\"id\": \"gid://shopify/Shop/1\", \"name\": \"Lumo & Co\", \"description\": \"Lamps # more\", \"primaryDomain\": {\"url\": \"https://lumo.example.com\"}}, \"headerMenu\": {\"items\": [{\"title\": \"Catalog\", \"handle\": \"x\"}]}}, \"routes/p.$handle\": {\"product\": {\"id\": \"gid://shopify/Product/1\", \"title\": \"Lamp [A]\", \"handle\": \"lamp-a\", \"vendor\": \"Lumo | Co\", \"selectedVariant\": {\"price\": {\"amount\": \"1,250.5\", \"currencyCode\": \"eur\"}}, \"collections\": {\"nodes\": [{\"title\": \"Desk lamps\", \"handle\": \"desk-lamps\"}, {\"title\": \"Loose\"}]}}}, \"routes/list\": {\"products\": {\"nodes\": [{\"title\": \"Lamp B\", \"handle\": \"lamp-b\", \"priceRange\": {\"minVariantPrice\": {\"amount\": \"5.0\", \"currencyCode\": \"EUR\"}}}, {\"title\": \"Lamp [A]\", \"handle\": \"lamp-a\"}, {\"title\": \" Lamp F \", \"handle\": \" lamp-f \", \"selectedVariant\": {\"price\": {\"amount\": \" 9 \", \"currencyCode\": \" usd \"}}}, {\"title\": \"Lamp F2\", \"handle\": \"lamp-f\"}, {\"title\": \" \", \"handle\": \"blank\"}]}, \"featuredProducts\": [{\"title\": \"Lamp C\", \"handle\": \"bad handle\", \"selectedOrFirstAvailableVariant\": {\"price\": {\"amount\": \"7\", \"currencyCode\": \"EUR\"}}}], \"recommendedProducts\": {\"edges\": [{\"node\": {\"title\": \"Lamp D\", \"handle\": \"lamp-d\", \"variants\": {\"nodes\": [{\"price\": {\"amount\": 8, \"currencyCode\": \"EUR\"}}]}}}]}, \"items\": [{\"title\": \"Lamp E\", \"handle\": \"lamp-e\"}, {\"title\": \"A slide\"}], \"collection\": {\"title\": \"All\", \"handle\": \"all\"}, \"collections\": [{\"title\": \"Sale\", \"handle\": \"sale\"}], \"featuredCollections\": {\"edges\": [{\"node\": {\"title\": \"New\", \"handle\": \"new\"}}, {\"node\": {\"title\": \"Sale again\", \"handle\": \"sale\"}}]}, \"variants\": {\"products\": [{\"title\": \"Hidden variants\", \"handle\": \"hidden-variants\"}]}, \"images\": {\"products\": [{\"title\": \"Hidden images\", \"handle\": \"hidden-images\"}]}, \"media\": {\"products\": [{\"title\": \"Hidden media\", \"handle\": \"hidden-media\"}]}, \"options\": {\"products\": [{\"title\": \"Hidden options\", \"handle\": \"hidden-options\"}]}, \"adjacentVariants\": {\"products\": [{\"title\": \"Hidden adjacentVariants\", \"handle\": \"hidden-adjacentVariants\"}]}, \"sellingPlanGroups\": {\"products\": [{\"title\": \"Hidden sellingPlanGroups\", \"handle\": \"hidden-sellingPlanGroups\"}]}, \"seo\": {\"products\": [{\"title\": \"Hidden seo\", \"handle\": \"hidden-seo\"}]}, \"analytics\": {\"products\": [{\"title\": \"Hidden analytics\", \"handle\": \"hidden-analytics\"}]}, \"menu\": {\"products\": [{\"title\": \"Hidden menu\", \"handle\": \"hidden-menu\"}]}, \"headerMenu\": {\"products\": [{\"title\": \"Hidden headerMenu\", \"handle\": \"hidden-headerMenu\"}]}, \"footerMenu\": {\"products\": [{\"title\": \"Hidden footerMenu\", \"handle\": \"hidden-footerMenu\"}]}, \"footer\": {\"products\": [{\"title\": \"Hidden footer\", \"handle\": \"hidden-footer\"}]}, \"cart\": {\"products\": [{\"title\": \"Hidden cart\", \"handle\": \"hidden-cart\"}]}, \"i18n\": {\"products\": [{\"title\": \"Hidden i18n\", \"handle\": \"hidden-i18n\"}]}, \"localization\": {\"products\": [{\"title\": \"Hidden localization\", \"handle\": \"hidden-localization\"}]}}}}};</script></head><body><p>Lamps for every room of the house, shipped in two days. Read the news about our lamps.</p></body></html>",
+  "expectTitleIncludes": "Lamp A page",
+  "expectMarkdownIncludes": [
+    "| [Lamp \\[A\\]](https://lumo.example.com/products/lamp-a) | Lumo \\| Co | EUR 1250.50 |",
+    "| Lamp C | - | EUR 7.00 |",
+    "/products/lamp-d) | - | EUR 8.00 |",
+    "- [Sale](https://lumo.example.com/collections/sale)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "other-remix-app",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Lumo</title><script>window.__remixContext = {};window.__remixContext = {\"state\": {\"loaderData\": {\"root\": {\"product\": {\"title\": \"Plan\", \"handle\": \"plan\"}}}}};</script></head><body><a href=\"https://www.shopify.com/\">x</a><p>Our plans for teams of every size.</p></body></html>"
+    },
+    {
+      "name": "no-store-data",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Lumo</title><script>window.__remixContext = {};window.__remixContext = {\"state\": {\"loaderData\": {\"root\": {\"cdn\": \"https://cdn.shopify.com/x\"}}}};</script></head><body><p>Lamps for every room of the house, shipped in two days. Read the news about our lamps.</p></body></html>"
+    },
+    {
+      "name": "no-loader-data",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Lumo</title><script>window.__remixContext = {\"a\":\"gid://shopify/x\"};</script></head><body><p>Lamps for every room of the house.</p></body></html>"
+    }
+  ]
+}

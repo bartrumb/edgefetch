@@ -5,7 +5,7 @@ Extracts Threads profiles, posts, replies, and search results via official graph
 
 - **ID:** `threads-api`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `graph.threads.net`, `www.threads.net`, `threads.net`, `www.threads.com`, `threads.com`
 
@@ -19,11 +19,12 @@ Extracts Threads profiles, posts, replies, and search results via official graph
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `threads-api` | hosts: `graph.threads.net`, prefix: `/v1.0/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `threads-api` | hosts: `www.threads.net, threads.net, www.threads.com, threads.com` | `legacy/threads_html` ([wave3SocialExtractThreadsHTML](../../../wave3_social_creator.go#L535-L607)) | Migrate me: `needs-primitive:array-dedupe-merge` — Key-gated Threads API adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `threads-api` | hosts: `www.threads.net, threads.net, www.threads.com, threads.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/post-page.json`](./fixtures/post-page.json)
 - [`fixtures/threads-list.json`](./fixtures/threads-list.json)
 - [`fixtures/threads-post.json`](./fixtures/threads-post.json)
 

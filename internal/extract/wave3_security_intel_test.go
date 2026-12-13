@@ -101,7 +101,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		}
 		allCatM = append(allCatM, *em)
 	}
-	if err := ValidateDeclarativeManifests(allCatM); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allCatM); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 

@@ -521,5 +521,107 @@ htmlRoutes:
         - www.opengtindb.org
         - query.wikidata.org
       exactSegments: false
-    uses: legacy/open_product_wikidata_html
-    justification: Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        extraNotFoundSubstrings: [ forbidden, upc not found, product not found, chemical not found ]
+        rejectAnyProbe: [ _incapsula_resource, incapsula incident id, cf-mitigated, /_fs-ch-, /__meb_verify, barcode lookup security verification, security check | fcc id, enable javascript and cookies to continue, __next_error__ ]
+        requireVars: [ _pageOk, _siteOk, title, _content ]
+      source:
+        kind: html
+        html:
+          tables:
+            cells: { css: table, headers: [ k, v, x ], hasHeader: false, maxRows: 60, maxCols: 3 }
+          selectAll:
+            lines:
+              css: tr
+              maxItems: 200
+              fields:
+                k: { cssText: [ td ] }
+                v: { cssText: [ td + td ] }
+      collections:
+        codeRows: { arrayPath: cells, filter: { all: [ { field: k, op: matches, value: '(?i)gtin|upc|ean' } ] } }
+        # OpenGTINdb lays the whole page out in tables; the first entry for a barcode is the best rated one.
+        firstEntry:
+          arrayPath: lines
+          filter: { all: [ { field: k, op: matches, value: '^(?:Hauptkategorie|Unterkategorie|Name|Detailname|Beschreibung|Hersteller|Herkunftsland|Validiert|Inhaltsstoffe):$' } ] }
+          dedupeBy: { keyPaths: [ k ] }
+        entry: { arrayPath: firstEntry, filter: { all: [ { field: v, op: matches, value: '\S' } ] } }
+        facts: { arrayPaths: [ entry, cells ] }
+        nameRow: { arrayPath: entry, limit: 1, filter: { all: [ { field: k, op: matches, value: '^Name:' }, { field: v, op: matches, value: '\S' } ] } }
+        detailRow: { arrayPath: entry, limit: 1, filter: { all: [ { field: k, op: matches, value: '^Detailname:' }, { field: v, op: matches, value: '\S' } ] } }
+        makerRow: { arrayPath: entry, limit: 1, filter: { all: [ { field: k, op: matches, value: '^Hersteller:' }, { field: v, op: matches, value: '\S' } ] } }
+        mainRow: { arrayPath: entry, limit: 1, filter: { all: [ { field: k, op: matches, value: '^Hauptkategorie:' }, { field: v, op: matches, value: '\S' } ] } }
+        subRow: { arrayPath: entry, limit: 1, filter: { all: [ { field: k, op: matches, value: '^Unterkategorie:' }, { field: v, op: matches, value: '\S' } ] } }
+        originRow: { arrayPath: entry, limit: 1, filter: { all: [ { field: k, op: matches, value: '^Herkunftsland:' }, { field: v, op: matches, value: '\S' } ] } }
+      vars:
+        _badPath: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)error=(?:1|true)|/(?:404|not-found|maintenance|page-not-found)|/error\.(?:aspx|html?)(?:[?#]|$)' } ] }
+        # A page that hides itself from robots and shows almost no text is an interstitial.
+        _hidden: { metaKeys: [ robots ], steps: [ { op: regex, pattern: '(?i)noindex.*nofollow' } ] }
+        _bodyText: { whenVars: [ _hidden ], cssText: [ body ], steps: [ { op: regex, pattern: '(?s)^.{40}' } ] }
+        _blank: { whenVars: [ _hidden ], literal: "1", steps: [ { op: when, when: { var: _bodyText, op: truthy, not: true } } ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { all: [ { var: _badPath, op: truthy, not: true }, { var: _blank, op: truthy, not: true } ] } } ] }
+        _siteUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/]*(?:opengtindb\.org|wikidata\.org)' } ] }
+        _siteText: { regexExtract: { source: probe, pattern: '(?i)(opengtindb|wikidata|gtin)', group: 1 } }
+        _siteOk: { coalesceVars: [ _siteUrl, _siteText ] }
+        _genericTitles: { literal: "search\nlogin\nlog in\nsignin\nsign in\ngs1us\ngs1 us\nicecat\nupcitemdb\nbarcodelookup\nbarcode lookup\nenergystar\nenergy star\nprop65\nprop 65" }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        ogTitle: { metaKeys: [ og:title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        metaText: { metaKeys: [ og:description, description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        detailName: { paths: [ 'detailRow[0].v' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        shortName: { paths: [ 'nameRow[0].v' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        maker: { paths: [ 'makerRow[0].v' ], steps: [ { op: plainField, maxChars: 180 } ] }
+        mainCategory: { paths: [ 'mainRow[0].v' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        subCategory: { paths: [ 'subRow[0].v' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        country: { paths: [ 'originRow[0].v' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        title: { coalesceVars: [ detailName, shortName, headingText, ogTitle, pageTitle ] }
+        rowGtin:
+          paths: [ codeRows ]
+          each: { paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        byline: { coalesceVars: [ maker ], steps: [ { op: plainField, maxChars: 160 } ] }
+        _hasEntry: { lenOf: entry, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        entryGtin: { whenVars: [ _hasEntry ], cssText: [ title ], steps: [ { op: regex, mode: capture, pattern: '^\s*([0-9]{8,14})\b', group: 1 }, { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+        gtin: { coalesceVars: [ entryGtin, rowGtin ] }
+        category: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{mainCategory}", "{subCategory}" ], sep: " / " } ] }
+        summary: { coalesceVars: [ metaText ], steps: [ { op: plainField, maxChars: 260 } ] }
+        _hasRow:
+          paths: [ facts ]
+          each: { template: "1", whenVars: [ row ] }
+          eachVars:
+            key: { paths: [ k ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: ':+$', to: "" } ] }
+            isCode: { coalesceVars: [ key ], steps: [ { op: regex, pattern: '(?i)gtin|upc|ean' } ] }
+            code: { whenVars: [ isCode ], paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+            plain: { paths: [ v ], steps: [ { op: when, when: { var: isCode, op: truthy, not: true } }, { op: plainField, maxChars: 180 } ] }
+            cell: { coalesceVars: [ code, plain ] }
+            row: { whenVars: [ key, cell ], literal: "1" }
+          limit: 1
+        descOnly: { coalesceVars: [ metaText ], steps: [ { op: when, when: { var: _hasRow, op: truthy, not: true } } ] }
+        _content: { coalesceVars: [ _hasRow, metaText ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: summary
+        authorVar: byline
+        bullets:
+          - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
+        sections:
+          - heading: Attributes
+            arrayPath: facts
+            limit: 20
+            requireItemVar: row
+            itemVars:
+              key: { paths: [ k ], steps: [ { op: plainField, maxChars: 80 }, { op: regex, mode: replace, pattern: ':+$', to: "" } ] }
+              isCode: { coalesceVars: [ key ], steps: [ { op: regex, pattern: '(?i)gtin|upc|ean' } ] }
+              code: { whenVars: [ isCode ], paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+              plain: { paths: [ v ], steps: [ { op: when, when: { var: isCode, op: truthy, not: true } }, { op: plainField, maxChars: 180 } ] }
+              cell: { coalesceVars: [ code, plain ] }
+              row: { whenVars: [ key, cell ], literal: "1" }
+            columns:
+              - { header: Field, template: "{key}" }
+              - { header: Value, template: "{cell}" }
+          - { heading: Overview, textVar: descOnly, whenVar: descOnly }
+        recordFields: { title: "{title}", gtin: "{gtin}", vendor: "{maker}", category: "{category}", origin: "{country}" }

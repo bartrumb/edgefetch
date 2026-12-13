@@ -603,5 +603,107 @@ htmlRoutes:
         - icecat.us
         - data.icecat.biz
       exactSegments: false
-    uses: legacy/open_icecat_html
-    justification: Validates GS1 GTIN-8/12/13/14 check digits and parses Icecat multi-group product spec sheets.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        extraNotFoundSubstrings: [ forbidden, upc not found, product not found, chemical not found ]
+        rejectAnyProbe: [ _incapsula_resource, incapsula incident id, cf-mitigated, /_fs-ch-, /__meb_verify, barcode lookup security verification, security check | fcc id, enable javascript and cookies to continue, __next_error__ ]
+        requireVars: [ _pageOk, _siteOk, title, _content ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            products: { types: [ Product ], exactTypes: true, microdata: true }
+            sheets: { types: [ Dataset ], exactTypes: true }
+          selectAll:
+            # The live data sheet is label and value blocks, not a table.
+            blocks:
+              css: "div.my-1"
+              maxItems: 60
+              fields:
+                k: { cssText: [ div.font-bold ] }
+                v: { cssText: [ "[class*=styles_value]" ] }
+            brochures: { css: 'a[href*="objects.icecat.biz/"]', maxItems: 1, fields: { href: { cssAttr: { attr: href } } } }
+          tables:
+            cells: { css: table, headers: [ k, v, x ], hasHeader: false, maxRows: 60, maxCols: 3 }
+      collections:
+        codeRows: { arrayPath: cells, filter: { all: [ { field: k, op: matches, value: '(?i)gtin|upc|ean' } ] } }
+        blockBrand: { arrayPath: blocks, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^brand\s*:?$' }, { field: v, op: matches, value: '\S' } ] } }
+        blockMpn: { arrayPath: blocks, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^product code\s*:?$' }, { field: v, op: matches, value: '\S' } ] } }
+        blockGtin: { arrayPath: blocks, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^gtin' }, { field: v, op: matches, value: '\S' } ] } }
+        blockCategory: { arrayPath: blocks, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^category\s*:?$' }, { field: v, op: matches, value: '\S' } ] } }
+        blockId: { arrayPath: blocks, limit: 1, filter: { all: [ { field: k, op: matches, value: '(?i)^icecat product id\s*:?$' }, { field: v, op: matches, value: '\S' } ] } }
+      vars:
+        _badPath: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)error=(?:1|true)|/(?:404|not-found|maintenance|page-not-found)|/error\.(?:aspx|html?)(?:[?#]|$)' } ] }
+        # A page that hides itself from robots and shows almost no text is an interstitial.
+        _hidden: { metaKeys: [ robots ], steps: [ { op: regex, pattern: '(?i)noindex.*nofollow' } ] }
+        _bodyText: { whenVars: [ _hidden ], cssText: [ body ], steps: [ { op: regex, pattern: '(?s)^.{40}' } ] }
+        _blank: { whenVars: [ _hidden ], literal: "1", steps: [ { op: when, when: { var: _bodyText, op: truthy, not: true } } ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { all: [ { var: _badPath, op: truthy, not: true }, { var: _blank, op: truthy, not: true } ] } } ] }
+        _siteUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/]*(?:icecat\.(?:biz|us))' } ] }
+        _siteText: { regexExtract: { source: probe, pattern: '(?i)(icecat|__next_data__|application/ld\+json)', group: 1 } }
+        _siteOk: { coalesceVars: [ _siteUrl, _siteText ] }
+        _genericTitles: { literal: "search\nlogin\nlog in\nsignin\nsign in\ngs1us\ngs1 us\nicecat\nupcitemdb\nbarcodelookup\nbarcode lookup\nenergystar\nenergy star\nprop65\nprop 65" }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        ogTitle: { metaKeys: [ og:title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        metaText: { metaKeys: [ og:description, description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        name: { paths: [ 'products[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 240 } ] }
+        title: { coalesceVars: [ name, headingText, ogTitle, pageTitle ] }
+        ldGtin:
+          paths: [ 'products[0].gtin14', 'products[0].gtin13', 'products[0].gtin12', 'products[0].gtin8', 'products[0].gtin' ]
+          each: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        tableGtin:
+          paths: [ codeRows ]
+          each: { paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        blockGtinCode:
+          paths: [ blockGtin ]
+          each: { paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        gtin: { coalesceVars: [ ldGtin, tableGtin, blockGtinCode ] }
+        ldBrand: { paths: [ 'products[0].brand.name', 'products[0].brand' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        sheetBrand: { paths: [ 'blockBrand[0].v' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        brand: { coalesceVars: [ ldBrand, sheetBrand ] }
+        byline: { coalesceVars: [ brand ], steps: [ { op: plainField, maxChars: 160 } ] }
+        ldMpn: { paths: [ 'products[0].mpn' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        dataMpn: { paths: [ 'sheets[0].identifier' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        sheetMpn: { paths: [ 'blockMpn[0].v' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        mpn: { coalesceVars: [ ldMpn, sheetMpn, dataMpn ] }
+        category: { paths: [ 'blockCategory[0].v' ], steps: [ { op: plainField, maxChars: 200 } ] }
+        icecatId: { paths: [ 'blockId[0].v' ], steps: [ { op: plainField, maxChars: 40 } ] }
+        brochure: { paths: [ 'brochures[0].href' ], steps: [ { op: resolveUrl } ] }
+        ldText: { paths: [ 'products[0].description', 'sheets[0].description' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        desc: { coalesceVars: [ ldText, metaText ] }
+        summary: { coalesceVars: [ desc ], steps: [ { op: plainField, maxChars: 260 } ] }
+        _productCount: { lenOf: products, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        _rowCount: { lenOf: cells, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
+        _content: { coalesceVars: [ _productCount, _rowCount, desc ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: summary
+        authorVar: byline
+        linksVars: [ brochure ]
+        bullets:
+          - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
+          - { label: Brand, template: "{brand}", whenVar: brand }
+          - { label: MPN, template: "`{mpn}`", whenVar: mpn }
+          - { label: Category, template: "{category}", whenVar: category }
+          - { label: Icecat ID, template: "`{icecatId}`", whenVar: icecatId }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Datasheet
+            arrayPath: cells
+            limit: 25
+            requireItemVar: val
+            itemVars:
+              attr: { paths: [ k ], steps: [ { op: plainField, maxChars: 100 } ] }
+              val: { paths: [ v ], steps: [ { op: plainField, maxChars: 180 } ] }
+            columns:
+              - { header: Attribute, template: "{attr}" }
+              - { header: Value, template: "{val}" }
+        recordFields: { title: "{title}", gtin: "{gtin}", brand: "{brand}", mpn: "{mpn}", category: "{category}", icecatId: "{icecatId}" }

@@ -91,9 +91,15 @@ type Input struct {
 
 // ExecuteOptions configures optional host callbacks for Execute.
 type ExecuteOptions struct {
+	// PageScreened skips the checks that LazySpec.RejectsPage has already run on this spec, body and URL.
+	PageScreened bool
+
 	HTMLToMarkdown HTMLToMarkdownFunc
 	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
 	HTMLToMarkdownNoImages HTMLToMarkdownFunc
+	// JSLiteralToJSON backs `jsObjects` `jsLiteral`: it returns the JavaScript object literal at the start of src as
+	// strict JSON. Nil leaves such a locator on the strict JSON reader.
+	JSLiteralToJSON func(src string) (string, bool)
 	// ExtractMainDocument backs `source.html.cleanPreset: "html_document"` with full main-content HTML-to-Markdown
 	// extraction (Title, Description, Author, PublishedTime, Markdown, Links). Nil falls back to HTMLToMarkdown.
 	ExtractMainDocument func(rawHTML, baseURL string) *Document
@@ -268,6 +274,14 @@ type ParallelArraysSpec struct {
 	Fields              map[string]string        `json:"fields"`
 	MaxItems            int                      `json:"maxItems,omitempty"`
 	PriorityFilterAfter *PriorityFilterAfterSpec `json:"priorityFilterAfter,omitempty"`
+	PrefixFilter        *PrefixFilterSpec        `json:"prefixFilter,omitempty"`
+}
+
+// PrefixFilterSpec keeps only zipped rows whose Field starts with the URL parameter Param (case-insensitive). Without
+// that parameter it is off; with it, PriorityFilterAfter is off.
+type PrefixFilterSpec struct {
+	Field string `json:"field"`
+	Param string `json:"param"`
 }
 
 // PriorityFilterAfterSpec restricts zipped rows beyond Index to an allowed set of Field values.
@@ -322,6 +336,9 @@ type HTMLJSONLdSpec struct {
 	ExactTypes      bool     `json:"exactTypes,omitempty"`
 	Nested          bool     `json:"nested,omitempty"`
 	ResolveRefs     []string `json:"resolveRefs,omitempty"`
+	// Microdata (batch 48) reads the page's Microdata items of the same types, as nodes of the same shape, when no
+	// JSON-LD node matches.
+	Microdata bool `json:"microdata,omitempty"`
 }
 
 // HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object (or JSON array when
@@ -330,6 +347,9 @@ type HTMLJSObjectSpec struct {
 	Locate     []JSObjectLocator `json:"locate"`
 	MaxDepth   int               `json:"maxDepth,omitempty"`
 	AllowArray bool              `json:"allowArray,omitempty"`
+	// RequirePaths (batch 50) skips an object where none of these dot-paths holds a non-blank scalar, a non-empty array or
+	// a non-empty object, and goes on to the next occurrence or locator. Not with AllowArray.
+	RequirePaths []string `json:"requirePaths,omitempty"`
 }
 
 // JSObjectLocator finds the first occurrence of the literal Anchor (case-sensitive, 1..MaxJSObjectAnchorChars bytes).
@@ -342,6 +362,17 @@ type JSObjectLocator struct {
 	Assign         bool   `json:"assign,omitempty"`
 	MaxBytes       int    `json:"maxBytes,omitempty"`
 	MaxOccurrences int    `json:"maxOccurrences,omitempty"`
+	// JSLiteral (batch 49) reads the object as a JavaScript literal: ExecuteOptions.JSLiteralToJSON rewrites single
+	// quotes, unquoted keys, comments and trailing commas to strict JSON first. Script is never run. It needs Assign.
+	JSLiteral bool `json:"jsLiteral,omitempty"`
+	// ScriptTag (batch 50) looks for the anchor in the opening tags of `<script>` elements that hold JSON (type absent,
+	// application/json or text/json), ASCII case-insensitive, and reads that element's whole body:
+	// `<script data-product-json>{...}</script>`. MaxOccurrences counts such elements. Not with Assign or JSLiteral.
+	ScriptTag bool `json:"scriptTag,omitempty"`
+	// Attribute (batch 50) takes the anchor as an attribute name, ASCII case-insensitive, and reads the object in that
+	// attribute's quoted value after HTML entities are decoded: `<div data-product="{&quot;id&quot;:1}">`.
+	// MaxOccurrences counts such attributes. Not with Assign, JSLiteral, ScriptTag or AllowArray.
+	Attribute bool `json:"attribute,omitempty"`
 }
 
 // HTMLSelectAllSpec extracts up to `MaxSelectAllItems` (`500`) repeated elements as `[]map[string]any`.
@@ -558,6 +589,9 @@ type GuardSpec struct {
 	GenericTitles           []string `json:"genericTitles,omitempty"`
 	ExtraNotFoundSubstrings []string `json:"extraNotFoundSubstrings,omitempty"`
 	PathExemptions          []string `json:"pathExemptions,omitempty"`
+	// AllowMountShell keeps pages whose body is only an empty app mount (`<div id="root"></div>`): their card comes from
+	// the head. RequireVars must then name the vars that prove there is content.
+	AllowMountShell bool `json:"allowMountShell,omitempty"`
 
 	// Negative JSON error-envelope guard (`status >= 400`, `success == false`, `{ error, errors, fault }`).
 	RejectJSONError        bool            `json:"rejectJsonError,omitempty"`
@@ -1119,6 +1153,7 @@ type EmitSpec struct {
 	// HeadingTemplate (PRIMITIVES-RFC P16) is the text of the `# ` heading when it differs from the document
 	// title. When it expands to a non-empty string it replaces the title in the H1 (escaped and sanitized like
 	// the title); doc.Title is unchanged. `{_returned}` / `{_total}` work as in titleTemplate.
+	// With `allowEmptyTitle`, a document whose title is empty still gets this heading (batch 49).
 	HeadingTemplate       string `json:"headingTemplate,omitempty"`
 	TitleWhenVar          string `json:"titleWhenVar,omitempty"`
 	TitleFallbackTemplate string `json:"titleFallbackTemplate,omitempty"`
@@ -1158,8 +1193,11 @@ type EmitSpec struct {
 	AppendCurrentMdDelta *AppendCurrentMdDeltaSpec `json:"appendCurrentMdDelta,omitempty"`
 	CodeByPath           *CodeByPathSpec           `json:"codeByPath,omitempty"`
 
-	LinksVars                []string                  `json:"linksVars,omitempty"`
-	LinkTemplates            []string                  `json:"linkTemplates,omitempty"`
+	LinksVars     []string `json:"linksVars,omitempty"`
+	LinkTemplates []string `json:"linkTemplates,omitempty"`
+	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
+	// other links after them.
+	ReplaceLinks             bool                      `json:"replaceLinks,omitempty"`
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`

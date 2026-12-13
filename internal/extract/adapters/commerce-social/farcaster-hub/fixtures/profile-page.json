@@ -1,0 +1,22 @@
+{
+  "adapterId": "farcaster-hub",
+  "mode": "html",
+  "inputUrl": "https://farcaster.xyz/dwr",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Dan Romero (@dwr) on Farcaster</title><meta property=\"og:title\" content=\"Dan Romero (@dwr) on Farcaster\"><meta property=\"og:description\" content=\"Interested in technology and other stuff.\"><meta property=\"og:url\" content=\"https://farcaster.xyz/dwr\"></head><body><div id=\"root\"></div></body></html>",
+  "expectTitleIncludes": "Dan Romero (@dwr)",
+  "expectMarkdownIncludes": [
+    "Interested in technology and other stuff."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

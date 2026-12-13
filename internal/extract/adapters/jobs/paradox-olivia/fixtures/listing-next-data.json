@@ -1,0 +1,28 @@
+{
+  "adapterId": "paradox-olivia",
+  "mode": "html",
+  "inputUrl": "https://jobs.mchire.com/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Restaurant jobs | Example Burgers</title></head><body><h1>Restaurant jobs</h1><div id=\"__next\"></div><script src=\"https://olivia.paradox.ai/widget.js\"></script><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"jobBoard\": {\"jobs\": [{\"title\": \"Crew Member\", \"company\": \"Example Burgers\", \"location\": \"Austin, TX\", \"employmentType\": \"Part time\", \"datePosted\": \"2026-11-18\", \"url\": \"/jobs/crew-member-austin\"}, {\"title\": \"Shift Manager\", \"company\": \"Example Burgers\", \"location\": \"Waco, TX\", \"employmentType\": \"Full time\", \"datePosted\": \"2026-11-19\", \"url\": \"/jobs/shift-manager-waco\"}]}}}}</script></body></html>",
+  "expectTitleIncludes": "Paradox Olivia Career Portal",
+  "expectMarkdownIncludes": [
+    "Crew Member",
+    "Waco, TX"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

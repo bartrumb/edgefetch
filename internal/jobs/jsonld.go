@@ -655,6 +655,50 @@ func FormatJobPostingHeaderMarkdown(jp StructuredJobPosting) string {
 	return strings.Join(bullets, "\n")
 }
 
+// jobHeaderScanMax bounds how much of a page MissingJobPostingHeaderMarkdown searches for facts that are already shown.
+const jobHeaderScanMax = 2000
+
+// MissingJobPostingHeaderMarkdown returns the FormatJobPostingHeaderMarkdown bullets that the top of `markdown` does not
+// show yet, so an adapter that already printed company, location or pay is not followed by the same facts again.
+func MissingJobPostingHeaderMarkdown(jp StructuredJobPosting, markdown string) string {
+	header := FormatJobPostingHeaderMarkdown(jp)
+	if header == "" || markdown == "" {
+		return header
+	}
+	if len(markdown) > jobHeaderScanMax {
+		markdown = markdown[:jobHeaderScanMax]
+	}
+	shown := make(map[string]bool)
+	for _, line := range strings.Split(markdown, "\n") {
+		if label := jobHeaderBulletLabel(line); label != "" {
+			shown[label] = true
+		}
+	}
+	if shown["url"] {
+		shown["apply url"] = true
+	}
+	var missing []string
+	for _, line := range strings.Split(header, "\n") {
+		if !shown[jobHeaderBulletLabel(line)] {
+			missing = append(missing, line)
+		}
+	}
+	return strings.Join(missing, "\n")
+}
+
+// jobHeaderBulletLabel returns the lowercase label of a "- **Label**: value" line, or "".
+func jobHeaderBulletLabel(line string) string {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(line), "- **")
+	if !ok {
+		return ""
+	}
+	label, _, ok := strings.Cut(rest, "**:")
+	if !ok {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(label))
+}
+
 // IsJobLegalBoilerplateChunk detects EEO, disability accommodations, AI-in-hiring, and privacy boilerplate chunks.
 func IsJobLegalBoilerplateChunk(text, heading string) bool {
 	if reBoilerplateHeading.MatchString(strings.TrimSpace(heading)) {

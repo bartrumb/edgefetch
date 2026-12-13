@@ -1,0 +1,27 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-aggregate",
+  "mockPayload": "<!doctype html><html><head><title>Aggregate</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo Aggregate\", \"sku\": \" AG`<b>1<\\/b> \", \"category\": [{\"name\": \"Lamps & <i>more<\\/i>\"}, \"Desk\"], \"image\": [\" https://cdn.shopify.com/s/files/1/0001/ag.jpg\", {\"contentUrl\": \"https://cdn.shopify.com/s/files/1/0001/ag2.jpg\"}], \"description\": \"Plain # text\", \"dateModified\": \"soon\", \"offers\": {\"@type\": \"AggregateOffer\", \"lowPrice\": 5, \"offers\": [{\"sku\": \"a\", \"price\": \"5\", \"priceCurrency\": \"EUR\"}, {\"sku\": \"b\", \"price\": \"6\", \"priceCurrency\": \"EUR\", \"name\": \"Lumo Aggregate\"}, {\"name\": \"Default Title\", \"availability\": \"Limited Availability\"}]}}</script></head><body></body></html>",
+  "expectTitleIncludes": "Lumo Aggregate",
+  "expectMarkdownIncludes": [
+    "| Lumo Aggregate | `b` | EUR 6.00 | - |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "adapterId": "tmdb",
+  "mode": "html",
+  "inputUrl": "https://www.themoviedb.org/movie/500",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Reservoir Dogs (1992) — The Movie Database (TMDB)</title><meta property=\"og:title\" content=\"Reservoir Dogs\"></head><body><section class=\"header\"><div class=\"title\"><h2>Reservoir Dogs</h2></div><div class=\"facts\"><span class=\"release\">10/09/1992 (US)</span><span class=\"genres\"><a href=\"/genre/80\">Crime</a>,&nbsp;<a href=\"/genre/53\">Thriller</a></span><span class=\"runtime\">1h 39m</span></div><div class=\"overview\"><p>A botched robbery indicates a police informant.</p></div></section></body></html>",
+  "expectTitleIncludes": "Reservoir Dogs",
+  "expectMarkdownIncludes": [
+    "- **Runtime**: 1h 39m\n- **Release Date**: 10/09/1992 (US)\n- **Genres**: Crime, Thriller"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

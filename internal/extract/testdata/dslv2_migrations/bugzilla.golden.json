@@ -1,0 +1,108 @@
+[
+  {
+    "fixture": "bmo-banner-h1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Add an intervention for www.honda.co.uk book-a-service page",
+      "markdown": "# Add an intervention for www.honda.co.uk book-a-service page\n\n### Comment 0\n\nThe page asks visitors to use another browser."
+    }
+  },
+  {
+    "fixture": "bmo-banner-h1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "bmo-status-and-comments.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Add an intervention for a book-a-service page",
+      "description": "RESOLVED (nobody) in Web Compatibility - Interventions.",
+      "markdown": "# Add an intervention for a book-a-service page\n\n- **Status**: RESOLVED FIXED\n- **Product**: Web Compatibility\n- **Component**: Interventions\n\n## Summary\n\nRESOLVED (nobody) in Web Compatibility - Interventions.\n\n### Comment 0\n\nThe \"choose dealer\" buttons are broken.\n\n### Comment 1\n\nAwesome bug number!"
+    }
+  },
+  {
+    "fixture": "bmo-status-and-comments.json",
+    "case": "negative:not-authorized",
+    "ok": false
+  },
+  {
+    "fixture": "bmo-status-and-comments.json",
+    "case": "negative:invalid-id",
+    "ok": false
+  },
+  {
+    "fixture": "bugzilla-rest.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bug 218000: shotdown",
+      "author": "yejwrrc",
+      "publishedTime": "2023-10-12",
+      "markdown": "# Bug 218000: shotdown\n\n- **Bug ID**: `218000`\n- **Status**: RESOLVED (INVALID)\n- **Product**: ACPI\n- **Component**: BIOS\n- **Severity**: normal\n- **Priority**: P3\n- **Reporter**: yejwrrc\n- **Assignee**: acpi_bios\n- **Created**: 2023-10-12\n- **Last Modified**: 2023-10-12",
+      "links": [
+        "https://bugzilla.kernel.org/rest/bug/218000"
+      ],
+      "records": [
+        {
+          "component": "BIOS",
+          "id": "218000",
+          "product": "ACPI",
+          "status": "RESOLVED",
+          "summary": "shotdown"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "classic-component-link.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "shotdown",
+      "markdown": "# shotdown\n\n- **Status**: RESOLVED INVALID\n- **Product**: ACPI\n- **Component**: BIOS"
+    }
+  },
+  {
+    "fixture": "classic-component-link.json",
+    "case": "negative:not-authorized",
+    "ok": false
+  },
+  {
+    "fixture": "classic-component-link.json",
+    "case": "negative:invalid-id",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Improve WebGPU buffer validation",
+      "description": "Detailed Bugzilla report for WebGPU buffer validation.",
+      "markdown": "# Improve WebGPU buffer validation\n\n- **Status**: RESOLVED FIXED\n- **Product**: Core\n- **Component**: Graphics: WebGPU\n\n## Summary\n\nDetailed Bugzilla report for WebGPU buffer validation.\n\n### Comment 0\n\nInitial report: add bounds checks on staging buffer copies."
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:auth-or-empty-spa-shell",
+    "ok": false
+  }
+]

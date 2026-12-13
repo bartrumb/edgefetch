@@ -1,0 +1,27 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-clip-lamp",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Clip Lamp</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"></head><body><script id='ProductJson-clip' type=\"application/json\">{\"id\": 779, \"title\": \"Lumo Clip Lamp\", \"price\": 12.5, \"variants\": [{\"id\": 21, \"title\": \"Default Title\", \"sku\": \"CL-1\", \"price\": 12.5, \"compare_at_price\": 15.25, \"available\": true}]}</script></body></html>",
+  "expectTitleIncludes": "Lumo Clip Lamp",
+  "expectMarkdownIncludes": [
+    "| Lumo Clip Lamp | `CL-1` | 12.50 | 15.25 | Available |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

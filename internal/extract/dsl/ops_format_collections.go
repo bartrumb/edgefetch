@@ -1805,7 +1805,7 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 	var rawArr []map[string]any
 	var tupleCols []string
 	if cp.ParallelArrays != nil {
-		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
+		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, params, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
@@ -1980,6 +1980,8 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "plainField":
 			if st.Mode == "escapeMarkdown" {
 				cur = capScalarOutput(evalEscapeMarkdownPlainField(ScalarToString(cur), st.MaxChars))
+			} else if st.Mode == "textLines" {
+				cur = capScalarOutput(evalTextLinesPlainField(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
 			} else if h := opts.Sanitizer; st.Mode == "richMarkdown" && h != nil && h.SanitizeRichField != nil {
 				cur = capScalarOutput(h.SanitizeRichField(ScalarToString(cur), origURL, st.MaxChars))
 			} else {

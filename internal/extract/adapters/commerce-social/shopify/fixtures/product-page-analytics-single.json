@@ -1,0 +1,27 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-bulb",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Bulb</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script>Shopify.shop = \"lumo-example.myshopify.com\"; Shopify.currency = {\"active\":\"CAD\",\"rate\":\"1.36\"};</script><script>var meta = {\"product\": {\"id\": 10, \"vendor\": \"Lumo\", \"variants\": [{\"id\": 3, \"price\": 900, \"name\": \"Lumo Bulb - E27\", \"public_title\": null, \"sku\": \"b1\"}]}};</script></head><body><h1>Bulb</h1></body></html>",
+  "expectTitleIncludes": "Lumo Bulb - E27",
+  "expectMarkdownIncludes": [
+    "| Lumo Bulb - E27 | `b1` | CAD 9.00 | - | - |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

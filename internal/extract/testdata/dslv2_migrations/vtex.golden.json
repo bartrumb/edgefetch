@@ -63,6 +63,69 @@
     "ok": false
   },
   {
+    "fixture": "product-page-own-sku-as-gtin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Smartphone Motorola Edge 50 5G",
+      "description": "Celular 5G Motorola Edge 50 256GB",
+      "author": "Motorola",
+      "markdown": "# Smartphone Motorola Edge 50 5G\n\n- **Brand**: Motorola\n- **SKU**: `00001583`\n- **Price**: BRL 2499.00\n- **Availability**: In Stock\n- **MPN**: `7892597354528`\n\n## Description\n\nCelular 5G Motorola Edge 50 256GB\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| - | `00001583` | BRL 2499.00 | Out of Stock |\n| - | `00001585` | BRL 2499.00 | In Stock |",
+      "links": [
+        "https://brmotorolanew.vtexassets.com/arquivos/ids/171623/edge-50-steelwool.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "Celular 5G Motorola Edge 50 256GB",
+          "handle": "00001583",
+          "images": [
+            "https://brmotorolanew.vtexassets.com/arquivos/ids/171623/edge-50-steelwool.png"
+          ],
+          "options": [],
+          "origin": "https://www.motorola.com.br",
+          "platform": "vtex",
+          "productId": "00001583",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Smartphone Motorola Edge 50 5G",
+          "updatedAt": null,
+          "url": "https://www.motorola.com.br/smartphone-motorola-edge-50/p",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "BRL",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 2499,
+              "sku": "00001583",
+              "title": "Smartphone Motorola Edge 50 5G",
+              "variantId": "00001583"
+            }
+          ],
+          "vendor": "Motorola"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-own-sku-as-gtin.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-own-sku-as-gtin.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-own-sku-as-gtin.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "search-slug.json",
     "case": "positive",
     "ok": true,

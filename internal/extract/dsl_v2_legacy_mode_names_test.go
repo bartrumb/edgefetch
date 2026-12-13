@@ -571,6 +571,59 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"schema_localbusiness_html", "commerce-social/schema-localbusiness", []string{"default.json"}},
 		{"schema_dataset_html", "research-health/schema-dataset", []string{"default.json"}},
 		{"schema_medical_html", "research-health/schema-medical", []string{"default.json"}},
+		// DSL v2 batch 47: media, social and developer pages.
+		{"igdb_html", "commerce-social/igdb", []string{"game-page.json"}},
+		{"podcast_index_html", "commerce-social/podcast-index", []string{"podcast-page-html.json"}},
+		{"discogs_html", "commerce-social/discogs", []string{"release-page-id-404.json"}},
+		{"spotify_html", "commerce-social/spotify-web-api", []string{"track-page-artist-name.json"}},
+		{"tmdb_html", "commerce-social/tmdb", []string{"tv-page-first-air-date.json"}},
+		{"setlist_lastfm_html", "commerce-social/setlist-lastfm", []string{"default.json"}},
+		{"threads_html", "commerce-social/threads-api", []string{"post-page.json"}},
+		{"farcaster_html", "commerce-social/farcaster-hub", []string{"profile-page.json"}},
+		{"product_hunt_html", "commerce-social/product-hunt", []string{"product-page.json"}},
+		{"bugzilla_html", "developer/bugzilla", []string{"default.json"}},
+		{"vscode_marketplace_html", "developer/vscode-open-vsx", []string{"item-page-jicontent.json"}},
+		{"chrome_web_store_html", "developer/browser-addons-amo-cws", []string{"cws-item-data.json"}},
+		// DSL v2 batch 48: storefront product pages, GTIN and equipment identity pages.
+		{"vtex_html", "commerce-social/vtex", []string{"product-page-own-sku-as-gtin.json"}},
+		{"sap_occ_html", "commerce-social/sap-commerce-occ", []string{"product-page-images-and-color.json"}},
+		{"oracle_commerce_html", "commerce-social/oracle-commerce", []string{"product-page-offered-item.json"}},
+		{"hcl_wcs_html", "commerce-social/hcl-websphere-commerce", []string{"product-page-html.json"}},
+		{"lightspeed_ecom_html", "commerce-social/lightspeed-ecom", []string{"product-page-microdata.json"}},
+		{"smartetailing_html", "commerce-social/smartetailing", []string{"product-page-spec-tables.json"}},
+		{"big_cartel_html", "commerce-social/big-cartel", []string{"product-page-image-list.json"}},
+		{"spree_solidus_html", "commerce-social/spree-solidus", []string{"product-page-offer-list.json"}},
+		{"saleor_html", "commerce-social/saleor", []string{"product-page-variants.json"}},
+		{"ecwid_html", "commerce-social/ecwid", []string{"product-page-image-objects.json"}},
+		{"gs1_us_html", "commerce-social/gs1-us-datahub", []string{"lookup-page-comparison-table.json"}},
+		{"open_icecat_html", "commerce-social/open-icecat", []string{"product-page-attribute-blocks.json"}},
+		{"upcitemdb_barcodelookup_html", "commerce-social/upcitemdb-barcodelookup", []string{"product-page-barcode-as-model.json"}},
+		{"open_product_wikidata_html", "commerce-social/open-product-wikidata-gtin", []string{"entry-page-layout-tables.json"}},
+		{"fcc_id_html", "public-records/fcc-id", []string{"device-page-detail-tables.json"}},
+		{"energy_star_html", "public-records/energy-star", []string{"product-page-html.json"}},
+		{"fcc_test_report_html", "public-records/fcc-test-report", []string{"exhibit-page-html.json"}},
+		// DSL v2 batch 49: public-sector, staffing and small-business job boards.
+		{"smb_ats_full_html", "jobs/smb-ats-full", []string{"listing-cards.json", "listing-link-with-space.json"}},
+		{"edu_job_boards_html", "jobs/edu-job-boards", []string{"default.json", "listing-lister-items.json"}},
+		{"healthcare_careers_html", "jobs/healthcare-careers", []string{"default.json", "listing-item-list.json", "posting-less-than-sign.json"}},
+		{"neogov_html", "jobs/neogov", []string{"default.json", "listing-agency-page.json"}},
+		{"paradox_olivia_html", "jobs/paradox-olivia", []string{"default.json", "listing-next-data.json"}},
+		{"staffing_ats_pack_html", "jobs/staffing-ats-pack", []string{"default.json", "listing-portal-cards.json"}},
+		{"bullhorn_portal_html", "jobs/bullhorn-career-portal", []string{"listing-json-ld-array.json", "posting-json-ld.json"}},
+		{"ukg_pro_html", "jobs/ukg-paylocity-dover", []string{"ukg-state-long-links.json"}},
+		{"paylocity_html", "jobs/ukg-paylocity-dover", []string{"default.json"}},
+		{"dover_html", "jobs/ukg-paylocity-dover", []string{"dover-next-data.json"}},
+		// DSL v2 batch 50: large storefronts.
+		{"shopify_html", "commerce-social/shopify", []string{"product-page-theme-json.json", "product-page-schema-offers.json"}},
+		{"woocommerce_html", "commerce-social/woocommerce", []string{"product-page-html.json"}},
+		{"shopify_hydrogen_html", "commerce-social/shopify-hydrogen", []string{"default.json"}},
+		{"recharge_bold_subscriptions_html", "commerce-social/recharge-bold-subscriptions", []string{"default.json"}},
+		{"klaviyo_attentive_forms_html", "commerce-social/klaviyo-attentive-forms", []string{"default.json"}},
+		{"squarespace_html", "commerce-social/squarespace-commerce", []string{"product-description.json", "shop-grid.json"}},
+		{"square_online_html", "commerce-social/square-online", []string{"product-schema.json", "shop-categories.json"}},
+		{"wix_stores_html", "commerce-social/wix-stores", []string{"product-options-page-state.json", "product-stores-app-schema.json"}},
+		{"medusa_html", "commerce-social/medusa", []string{"product-state-decimals.json", "product-schema.json"}},
+		{"prestashop_html", "commerce-social/prestashop", []string{"product-attribute.json", "product-schema-sale.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -612,6 +665,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 // `uses: legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
 func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	switch {
+	case mode == "ukg_pro_html", mode == "paylocity_html", mode == "dover_html":
+		return func(rawHTML, baseURL string, _ func() string, _ string) *DeclarativePostFetchResult {
+			return runExternalHTMLModeForTest(mode, rawHTML, baseURL)
+		}
 	case wave2cScienceDSLV2HTMLModes[mode] != "":
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return wave2cScienceRunHTMLResult(mode, rawHTML, baseURL, extractorID)

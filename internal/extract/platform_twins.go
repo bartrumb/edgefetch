@@ -214,8 +214,20 @@ func isHexDigitGo(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
 }
 
+const unboundedCpscRecallMessage = "saferproducts.gov/RestWebServices/Recall without a filter returns every recall (over 25 MiB). Add at least one filter the API supports: RecallNumber, RecallID, RecallTitle, RecallDescription, RecallDateStart, RecallDateEnd, LastPublishDateStart, LastPublishDateEnd, ProductName, ProductModel, ProductType, ProductDescription, Manufacturer, Importer, Distributor, Retailer, ManufacturerCountry, UPC, Hazard, Injury, Remedy or RemedyOption (e.g., ?RecallTitle=bicycle)."
+
+// cpscRecallFilters are the other filters the recall API applies, in lower case. The API ignores a name it does not
+// know (RecallHeading, Units) and then returns every recall, so only names listed here count as a filter.
+var cpscRecallFilters = map[string]bool{
+	"recallid": true, "recalltitle": true, "recalldescription": true,
+	"recalldatestart": true, "recalldateend": true, "lastpublishdatestart": true, "lastpublishdateend": true,
+	"productname": true, "productmodel": true, "manufacturer": true, "importer": true, "distributor": true,
+	"retailer": true, "manufacturercountry": true, "upc": true, "hazard": true, "injury": true, "remedy": true,
+	"remedyoption": true,
+}
+
 // CheckUnboundedTwinEndpointGuard blocks unfiltered saferproducts.gov/RestWebServices/Recall dumps (> 25 MiB)
-// that lack a valid bounded RecallNumber, ProductType, or ProductDescription query parameter.
+// that lack a filter the API applies.
 func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message string) {
 	trimmed := strings.TrimSpace(rawURL)
 	u, err := url.Parse(trimmed)
@@ -280,11 +292,20 @@ func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message strin
 	}
 	q, qErr := url.ParseQuery(u.RawQuery)
 	if qErr != nil {
-		return true, "Unfiltered saferproducts.gov/RestWebServices/Recall endpoint exceeds 25 MiB and requires a bounded RecallNumber, ProductType, or ProductDescription query parameter (e.g., ?RecallNumber=24123)."
+		return true, unboundedCpscRecallMessage
 	}
 	var recallMatches, productTypeMatches, productDescMatches []string
+	hasOtherFilter := false
 	for k, vals := range q {
-		switch strings.ToLower(k) {
+		key := strings.ToLower(k)
+		if cpscRecallFilters[key] {
+			for _, v := range vals {
+				if v = strings.TrimSpace(v); v != "" && len(v) <= 200 {
+					hasOtherFilter = true
+				}
+			}
+		}
+		switch key {
 		case "recallnumber":
 			for _, v := range vals {
 				recallMatches = append(recallMatches, strings.TrimSpace(v))
@@ -302,8 +323,8 @@ func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message strin
 	hasValidRecall := len(recallMatches) == 1 && isValidCpscRecallNumGo(recallMatches[0])
 	hasValidType := len(recallMatches) == 0 && len(productTypeMatches) == 1 && isValidCpscQueryTermGo(productTypeMatches[0], 60)
 	hasValidDesc := len(recallMatches) == 0 && len(productDescMatches) == 1 && isValidCpscQueryTermGo(productDescMatches[0], 80)
-	if !hasValidRecall && !hasValidType && !hasValidDesc {
-		return true, "Unfiltered saferproducts.gov/RestWebServices/Recall endpoint exceeds 25 MiB and requires a bounded RecallNumber, ProductType, or ProductDescription query parameter (e.g., ?RecallNumber=24123)."
+	if !hasValidRecall && !hasValidType && !hasValidDesc && !(hasOtherFilter && len(recallMatches) == 0) {
+		return true, unboundedCpscRecallMessage
 	}
 	return false, ""
 }

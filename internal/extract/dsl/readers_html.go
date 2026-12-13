@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const (
@@ -36,6 +38,7 @@ type htmlReadContext struct {
 	htmlToMD     HTMLToMarkdownFunc
 	// htmlToMDNoImages and sanitizer back the P31 cssRichText field reader.
 	htmlToMDNoImages HTMLToMarkdownFunc
+	jsLiteralToJSON  func(string) (string, bool)
 	sanitizer        *SanitizerHooks
 	currentMD        string
 	getCurrentMD     func() string
@@ -420,6 +423,7 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 		doc:              cachedDoc,
 		htmlToMD:         opts.HTMLToMarkdown,
 		htmlToMDNoImages: opts.HTMLToMarkdownNoImages,
+		jsLiteralToJSON:  opts.JSLiteralToJSON,
 		sanitizer:        opts.Sanitizer,
 		currentMD:        input.CurrentMarkdown,
 		getCurrentMD:     input.GetCurrentMarkdown,
@@ -484,9 +488,12 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 		} else {
 			rootObj[name] = readJSONLdNamed(input.Body, js)
 		}
+		if list, _ := rootObj[name].([]any); len(list) == 0 && hs.JSONLd[name].Microdata {
+			rootObj[name] = readMicrodataNamed(hctx, hs.JSONLd[name])
+		}
 	}
 	for _, name := range sortedMapKeys(hs.JSObjects) {
-		if val := readJSValue(input.Body, hs.JSObjects[name]); val != nil {
+		if val := readJSValueWith(input.Body, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
 			rootObj[name] = val
 		}
 	}
@@ -1461,9 +1468,9 @@ func scanNextHTMLTagQuoteAware(src string, from int, noDbl, noSgl *bool) (scanne
 						break
 					}
 				} else {
-					if c == '"' && !*noDbl {
+					if c == '"' && !*noDbl && htmlquote.OpensValue(src, j) {
 						quote = '"'
-					} else if c == '\'' && !*noSgl {
+					} else if c == '\'' && !*noSgl && htmlquote.OpensValue(src, j) {
 						quote = '\''
 					} else if c == '>' {
 						break

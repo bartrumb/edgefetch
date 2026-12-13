@@ -46,5 +46,29 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "national-report-washington-dc.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Traffic Safety Trends | State Legislative Action",
+      "description": "State legislatures continue to debate traffic safety legislation, with 47 states, Washington, D.C., and two territories enacting bills.",
+      "markdown": "# Example Traffic Safety Trends | State Legislative Action\n\n- **E-Bike Classes Referenced**: Class 1, Class 2, Class 3\n- **Federal \u0026 Statutory Cross-References**: [Cornell LII 16 CFR Part 1512](https://www.law.cornell.edu/cfr/text/16/part-1512) · [LegiScan State Legislation](https://legiscan.com/)\n\n## Statutory \u0026 Legislative Text\n\nSeveral states revised their electric bicycle rules. Most of them use the Class 1, Class 2 and Class 3 system for e-bikes and set a minimum rider age for the fastest class.",
+      "links": [
+        "https://www.law.cornell.edu/cfr/text/16/part-1512",
+        "https://legiscan.com/"
+      ],
+      "records": [
+        {
+          "ebikeClasses": [
+            "Class 1",
+            "Class 2",
+            "Class 3"
+          ],
+          "title": "Example Traffic Safety Trends | State Legislative Action"
+        }
+      ]
+    }
   }
 ]

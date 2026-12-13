@@ -8722,8 +8722,7 @@ test('R11-M10: bounds structuredContent BEFORE sanitizing, caps JSON-RPC error.d
   }
   assert.ok(measureJsonSizeCapped(hugeStructured, 65_536) > 65_536);
 
-  const t0 = performance.now();
-  const hugeOut = await executeFederatedMcpQuery({
+  const queryHuge = () => executeFederatedMcpQuery({
     userId: 'owner',
     input: { action: 'call_tool', server: 'm10-srv', tool: 'fetch_doc', arguments: {} },
     vaultStore: vault,
@@ -8741,7 +8740,14 @@ test('R11-M10: bounds structuredContent BEFORE sanitizing, caps JSON-RPC error.d
       });
     },
   });
-  const hugeElapsedMs = performance.now() - t0;
+  // Fastest of three: one slow moment on a shared CI machine is not a regression, slow code is slow every time.
+  const hugeRuns: Array<{ out: Awaited<ReturnType<typeof queryHuge>>; ms: number }> = [];
+  for (let run = 0; run < 3; run++) {
+    const t0 = performance.now();
+    hugeRuns.push({ out: await queryHuge(), ms: performance.now() - t0 });
+  }
+  const hugeOut = hugeRuns[0].out;
+  const hugeElapsedMs = Math.min(...hugeRuns.map((r) => r.ms));
   assert.equal(hugeOut.status, 200);
   assert.equal(hugeOut.body.structuredContent, '[truncated]', 'Oversized structuredContent must be replaced before leaf walk');
   assert.equal(hugeOut.body.fullySanitized, false);

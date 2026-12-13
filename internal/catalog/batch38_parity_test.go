@@ -3179,3 +3179,25 @@ func TestBatch38SaleorGraphQLDiffFuzzParity(t *testing.T) {
 func TestBatch38PrestaShopQuickviewDiffFuzzParity(t *testing.T) {
 	runBatch38JSONDiffFuzz(t, "prestashop", 3811, 1500, frozenBatch38PrestaShopQuickview)
 }
+
+var zeroDecimalCurrenciesCommerce = map[string]bool{
+	"BIF": true, "CLP": true, "DJF": true, "GNF": true, "JPY": true,
+	"KMF": true, "KRW": true, "MGA": true, "PYG": true, "RWF": true,
+	"UGX": true, "VND": true, "VUV": true, "XAF": true, "XOF": true,
+	"XPF": true,
+}
+
+// FormatMedusaPriceAmountGo normalizes Medusa v1 minor-unit integer/cent amounts vs v2 major-unit calculated amounts.
+func FormatMedusaPriceAmountGo(amount float64, currency string, isMinorUnits bool) (float64, bool) {
+	if !isFiniteNonNegativeCommerce(amount) {
+		return 0, false
+	}
+	if !isMinorUnits {
+		return amount, true
+	}
+	cur := strings.ToUpper(strings.TrimSpace(currency))
+	if zeroDecimalCurrenciesCommerce[cur] {
+		return amount, true
+	}
+	return math.Round(amount) / 100.0, true
+}

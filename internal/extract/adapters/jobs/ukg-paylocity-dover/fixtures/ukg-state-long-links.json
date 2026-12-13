@@ -1,0 +1,28 @@
+{
+  "adapterId": "ukg-paylocity-dover",
+  "mode": "html",
+  "inputUrl": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Example Health Careers</title></head><body><h1>Example Health Careers</h1><script>window.__PRELOADED_STATE__ = {opportunities: [ {Id: '7f1a2b3c-0000-4a4a-9b9b-000000000001', Title: 'Registered Nurse, Intensive Care | Night Shift', Location: 'Austin, TX', Compensation: '$45.00 - $60.00 per hour', PostedDate: '2026-11-20T10:00:00Z', ApplyUrl: 'https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001'}, {Id: '2', Title: 'Clerk', Location: 'Dallas, TX', PostedDate: '2026-11-21T10:00:00Z',}, ]};</script></body></html>",
+  "expectTitleIncludes": "Example Health Careers",
+  "expectMarkdownIncludes": [
+    "[Registered Nurse, Intensive Care \\| Night Shift](https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001) | Austin, TX | 2026-11-20",
+    "Clerk"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

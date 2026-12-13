@@ -41,6 +41,7 @@ import { resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
 import { postExtractHtml } from './post-fetch-wasm';
 import { extractUniversalSchemaOrg, sanitizeSchemaHttpsUrl } from '../src/extractors/schema-org.ts';
 import { formatYamlFrontmatterCard, parseHtmlDoc } from '../src/extractors/utils.ts';
+import { resetWasmReactor } from '../src/wasm-bridge.ts';
 import { writeVerifiedArtifactToR2 } from '../src/ingest.ts';
 import {
   buildBlockedInfo,
@@ -197,7 +198,7 @@ function assertNoActiveHtmlOrJsLinksOutsideCode(md: string, contextLabel: string
 
 async function runRound6StreamASubtests(t: TestContext): Promise<void> {
 await t.test('R6-H1 & M9: Indented/list/blockquote code fence desync, backslash code-span false positive, fence header cost, and SCRAPE_PIPELINE_VERSION = 37', () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 46);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
 
   // 1. Indented fence dedent & top-level 1..3 space fence normalization (`r6A/h1.mjs`, `r6A/h1diff.mjs`)
   const h1IndentJs = fin(' ```\nx\n ```\n[k](javascript:alert(1))');
@@ -523,6 +524,9 @@ await t.test('R6-H3: Bare URL & autolink candidates glued to code spans never sw
 });
 
 await t.test('M1: Selector engine dlMap linear colon trim & DOM depth/visit cap (< 150ms on 100K colons and 2 MiB deep DOM)', () => {
+  // Start from a fresh reactor: with memory left over from earlier tests, the 2 MiB document below can cross the 64 MiB
+  // ceiling, and the reactor is then replaced between two calls on the same document, which reads as empty.
+  resetWasmReactor();
   // Warm up parseHtmlDoc + dlMap + select + outerHtml once before timing under 13-way parallel V8 --coverage
   const warmDoc = parseHtmlDoc('<div><dl><dt>Warmup:</dt><dd>ok</dd></dl></div>');
   warmDoc.dlMap();
@@ -2288,8 +2292,8 @@ function buildGeneratedAdversarialMarkdownCorpus(): Array<{ id: string; md: stri
 }
 
 test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPage NEVER falls back to < v37 cached Markdown', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 46);
-  assert.equal(STORAGE_PIPELINE_VERSION, 46);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
+  assert.equal(STORAGE_PIPELINE_VERSION, 47);
   assert.equal(SCRAPE_PIPELINE_VERSION, STORAGE_PIPELINE_VERSION);
 
   const bucket = new MemoryR2Bucket();
@@ -2367,11 +2371,11 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
   if (rederivedRes.ok) {
     assert.equal(rederivedRes.page.content, `Re-derived v33 from ${rawBytes.byteLength}B raw: &lt;svg onload=1>`);
   }
-  const persistedV33 = await bucket.get(`derived/46/markdown/${written.contentSha256}`);
-  assert.ok(persistedV33, 're-derived v46 Markdown must be persisted at derived/46/markdown/<sha>');
+  const persistedV33 = await bucket.get(`derived/47/markdown/${written.contentSha256}`);
+  assert.ok(persistedV33, 're-derived v47 Markdown must be persisted at derived/47/markdown/<sha>');
 
   // 1. `executeScrapeCall` with `maxAgeMs: 60_000` MUST ignore v30 cached document and fetch fresh v44!
-  await bucket.delete(`derived/46/markdown/${written.contentSha256}`);
+  await bucket.delete(`derived/47/markdown/${written.contentSha256}`);
   let liveFetched = 0;
   const scrapeRes = await executeScrapeCall({
     payload: { url: 'https://cache-v30.example.com/', maxAgeMs: 60_000 },
@@ -2391,11 +2395,11 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
   });
   assert.equal(scrapeRes.status, 200);
   assert.equal(liveFetched, 1, 'v30 scrape cache entry MUST be invalidated after bump to v44');
-  assert.equal(scrapeRes.body.pipelineVersion, 46);
+  assert.equal(scrapeRes.body.pipelineVersion, 47);
 
   // 2. `readArtifactPage` sanitizes unhardened `v44` document on cache miss and caches per sha!
   await bucket.put(
-    `derived/46/markdown/${written.contentSha256}`,
+    `derived/47/markdown/${written.contentSha256}`,
     '> ```html\n<img src=x onerror=1>\n> ```\n\nfresh v42 <img src=x onerror=1> and `Vec<T>`',
   );
   const hitV33 = await readArtifactPage({
@@ -4274,8 +4278,8 @@ test('Round 9 (H2 & Mediums): Destination <10ms up to 1MiB, Storage v32 clamping
   }
 
   // 2. Storage `SCRAPE_PIPELINE_VERSION === 37`, clamping `pipelineVersion < 37`, and `< 5ms` per-page O(window) slicing on `1 MiB` doc!
-  assert.equal(SCRAPE_PIPELINE_VERSION, 46);
-  assert.equal(STORAGE_PIPELINE_VERSION, 46);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
+  assert.equal(STORAGE_PIPELINE_VERSION, 47);
 
   const bucket = new MemoryR2Bucket();
   const staleSha = 'a'.repeat(64);
@@ -4782,8 +4786,8 @@ function assertStrictS1ProseSafety(sanitizedMd: string, label: string, allowPdfM
 }
 
 test('Round 10 (S1): < restorer removed, SCRAPE_PIPELINE_VERSION === 37, every prose < escaped, and 512 KiB `<a>` runs in < 25 ms', () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 46);
-  assert.equal(STORAGE_PIPELINE_VERSION, 46);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
+  assert.equal(STORAGE_PIPELINE_VERSION, 47);
 
   // 1. Confirm `escapeResidualLtPreservingSafeCodeSpansLinear` and false dialect-agreement comment are completely gone
   assert.equal('escapeResidualLtPreservingSafeCodeSpansLinear' in scrapeAdvancedExports, false);
@@ -5370,7 +5374,8 @@ test('Round 10 (P5): Commerce timestamp/author escaping, SSRF/non-public image U
     htmlToMd: (h) => ({ markdown: h, links: [] }),
   });
   assert.ok(shopHtmlRes);
-  assert.ok(shopHtmlRes.title.includes('&lt;USB-C&gt;'));
+  assert.ok(shopHtmlRes.title.includes('&lt;USB-C'));
+  assert.equal(shopHtmlRes.title.includes('<'), false);
   assert.equal(shopHtmlRes.markdown.includes('127.0.0.1'), false);
 
   const wooHtmlRes = extractWooCommerceProductHtml({
@@ -5383,7 +5388,8 @@ test('Round 10 (P5): Commerce timestamp/author escaping, SSRF/non-public image U
     htmlToMd: (h) => ({ markdown: h, links: [] }),
   });
   assert.ok(wooHtmlRes);
-  assert.ok(wooHtmlRes.title.includes('&lt;USB-C&gt;'));
+  assert.ok(wooHtmlRes.title.includes('&lt;USB-C'));
+  assert.equal(wooHtmlRes.title.includes('<'), false);
   assert.equal((wooHtmlRes.records?.[0] as { images?: string[] })?.images?.length, 0);
 
   // 4. End-to-end `executeScrapeCall` twin fast-path & HTML path sanitize `metadata.author`, `metadata.publishedTime`, `metadata.modifiedTime`

@@ -1011,6 +1011,7 @@ vars: { title: { paths: [postings.0.title], caseInsensitive: true } }
 
 - **Behaviour:** `postings` is the list of JSON-LD nodes whose `@type` contains one of `types` (case-insensitive), in document order. `@graph` is always expanded. `expandItemLists` also expands `itemListElement[]` and its `item`. `scriptContains` keeps only scripts whose text contains the token (case-insensitive). No match gives an empty list, so `lenOf` reads `0`.
 - **`exactTypes: true` (batch 46):** compares whole type names, with or without the schema.org URL prefix, so `Car` does not match `CarWash`. `types` becomes a priority list for nodes with several types, `"*"` matches every node, each node gets its matched name as `_type`, and a `@graph` that holds one object is read too. Two more options need it. `nested: true` also matches objects inside the nodes (depth ≤ 6, ≤ 500 objects, sorted keys). `resolveRefs: [location, offers.seller]` (≤ 12 dotted paths of ≤ 4 segments) replaces each bare `{"@id": X}` on those paths, also inside lists, with the page's node X. References copy at most 100,000 keys per entry. It cannot be combined with `expandItemLists`.
+- **`microdata: true` (batch 48):** when no JSON-LD node matches, reads the page's Microdata items (`itemscope` with a matching `itemtype`) instead. An item becomes the node JSON-LD would give: `@type`, one key per `itemprop`, nested items as objects, repeated properties as lists. The value comes from `content`, `datetime`, `href`, `src`, `value` or the text, as the HTML standard says. At most 20 items, 400 values per page and 4 levels are read. It cannot be combined with `expandItemLists`, `nested` or `resolveRefs`.
 - **Bounds:** at most 4 entries per source and 8 `types` each. Tokens are 1–64 printable ASCII characters with no surrounding whitespace. `maxNodes` is 0–100 (default 60) nodes visited per entry. Names are 1–64 characters with no `$` prefix, dots, brackets, `*` or spaces, and cannot repeat a `jsObjects` or `selectAll` name.
 - **Fuzz:** `FuzzDSLJSONLdNamed`.
 
@@ -1029,9 +1030,13 @@ source:
   - Without `assign`, the first `{` after the anchor is used.
   - The object ends at the matching `}`. The brace count tracks double-quoted strings and backslash escapes, so `}` or `</script>` inside a string never closes it.
   - The text is decoded as strict JSON with `UseNumber`. Single quotes, bare keys and trailing commas fail.
+  - `jsLiteral: true` on a locator (batch 49) reads the object as a JavaScript literal: single quotes, bare keys, comments and trailing commas are rewritten to strict JSON first. It needs `assign` and does not work with `allowArray`. Script is never run; a value that is not a literal is dropped or fails the object.
+  - `scriptTag: true` on a locator (batch 50) searches the opening tags of `<script>` elements for the anchor, ASCII case-insensitive, and decodes the whole element as JSON. Only elements without a `type`, or with `application/json` or `text/json`, count. `maxOccurrences` counts matching elements. Not with `assign` or `allowArray`.
+  - `attribute: true` on a locator (batch 50) takes the anchor as an attribute name, ASCII case-insensitive, and decodes that attribute's quoted value, HTML entities first, as JSON. `maxOccurrences` counts such attributes. Not with `assign`, `scriptTag` or `allowArray`.
+  - `requirePaths` (batch 50, at most 4) skips an object where no listed dot-path holds a non-blank scalar, a non-empty array or a non-empty object. Not with `allowArray`.
   - The first locator that yields an object wins. If none does, the name is absent.
 - **Security:**
-  - The scan is one linear forward pass and stops at `maxBytes` (0–524288, default 250000). An unclosed object costs at most that scan.
+  - The scan is one linear forward pass and stops at `maxBytes` (0–1500000, default 250000; raised from 524288 in batch 49). An unclosed object costs at most that scan.
   - Depth (0–64, default 32), key count and array length are checked in one linear pass before decoding. 100k nested braces cost one pass and then a bounded failure.
   - The body is read up to `MaxHTMLBytes`.
   - Anchors are 1–128 bytes with no surrounding whitespace, braces, newlines or NUL. There are at most 4 locators and 4 entries.
@@ -2232,7 +2237,7 @@ Batch 41 migrates `23` `htmlMode` entry points retiring `4` entire Wave 2C / Wav
 Batch 42 migrates all `28` remaining Wave 2D `htmlMode` entry points, retiring `100%` of Wave 2C and Wave 2D across the repo (`wave2d_dev.go`, `wave2d_sports_misc.go`, `wave2d_retail.go`, `wave2d_jobs.go`):
 
 - **`recordTypes[*]` `type: "object"` (`internal/extract/dsl/records_typed.go`):** singular counterpart to P1 `type: "objects"`, coercing an object (or first kept object element of an array, or `path: "."` on the active row/root scope) into a single sanitized `map[string]any` sub-object typed by `fields` (`1..32` sub-fields, depth `<= 2`, supporting `unwrapField`, `whenVar`, `itemVars`, `defaultEmpty`, and `keepEmpty`; `maxItems` and `sep` are rejected).
-- **`source.html.jsObjects.<name>.allowArray: true` (`internal/extract/dsl/script_state.go`):** extends P26 `jsObjects` so a locator accepts bracket-balanced JSON arrays `[...]` (`[]any`) as well as brace-balanced objects `{...}` (`map[string]any`), bounded by `maxBytes <= 512 KiB` and `maxDepth <= 64` (`JotForm.paymentExtrasOnTheFly([...])` and embedded JS widget call-argument arrays).
+- **`source.html.jsObjects.<name>.allowArray: true` (`internal/extract/dsl/script_state.go`):** extends P26 `jsObjects` so a locator accepts bracket-balanced JSON arrays `[...]` (`[]any`) as well as brace-balanced objects `{...}` (`map[string]any`), bounded by `maxBytes <= 1,500,000` and `maxDepth <= 64` (`JotForm.paymentExtrasOnTheFly([...])` and embedded JS widget call-argument arrays).
 - **`collections[].treeWalk.walkArrays: true` (`internal/extract/dsl/batch39_primitives.go`):** requires `walkObjectFields: true`; descends through array-valued properties (and nested arrays / array-valued `rootPaths`) under the same `maxDepth` and `maxNodes` bounds, visiting embedded object nodes at `path[i]` (Next.js / tRPC / React Query dehydrated state arrays).
 - **`collections[].splitSep` (`internal/extract/dsl/collections.go`):** extends P9 `scalarRows: true` (`1..16` bytes) so a delimited string scalar at `arrayPath` / `arrayPaths` (such as `\n`-separated slide transcripts) splits into non-blank `{"_value": part}` rows (`<= MaxCollectionItems`) while array values continue through `rowsFromArrayWithScalars`.
 - **`ConditionSpec.fields` (`internal/extract/dsl/conditions.go`):** extends P3 `ConditionSpec` with a `1..16`-path multi-field OR shorthand (`fields: [...]`, mutually exclusive with `field` and `var`), eliminating repetitive multi-leaf `any` blocks across `rejectWhen`, `filter`, and variant predicates.
@@ -2253,7 +2258,7 @@ Batch 45 migrates `33` Wave 3 `htmlMode` entry points (`33` `htmlRoutes`) across
 
 - **`guard.rejectShellProbe` (`internal/extract/dsl/batch40_primitives.go`):** a list of 64 KiB-probe needles that reject only when the probe also has no rich-body marker (`ProbeHasRichBody`: JSON-LD, `<h1`, `<article`, `<table`, `__next_data__`, `__nuxt`). It is the conditional empty app-shell check that legacy `waveNegativeShellOpts.ExtraSPAShellMarkers` performed (e.g. a bare `salesforce/aura` Experience Cloud shell), where the unconditional `rejectAnyProbe` would also reject real content pages that embed the same marker.
 - **`source.html.selectAll.<name>.parentHeading` (`internal/extract/dsl/readers_html.go`, `batch40_primitives.go`):** `{ parentCss, headingCss, intoField }` pre-selects up to `MaxSelectAllItems` (`500`) container elements matching `parentCss` (`1..256` B), reads each container's trimmed `headingCss` (`1..256` B) text, and walks each matched item's DOM ancestor chain to attach the nearest matching ancestor's heading under `intoField` (`1..64`-char ASCII identifier, disjoint from `fields`). Also supported identically on `source.json.htmlFragments[].selectAll.<name>`.
-- **`source.html.nuxtData.<name>` (`internal/extract/dsl/script_state.go`, `readers_html.go`):** `{ scriptId?, maxBytes?, maxObjects? }` (`<= 4` named entries, `scriptId` default `"__NUXT_DATA__"`, `maxBytes <= 512 KiB`, `maxObjects` `0..200` default `60`) decodes Nuxt 3 / `devalue` flat-indexed JSON arrays inside `<script id="...">` alongside HTML DOM/meta/JSON-LD in a single `source.kind: "html"` pass, unwrapping `["Reactive"|"ShallowReactive"|"Ref"|"ShallowRef"|"EmptyRef", idx]` tuples and resolving object/array integer reference indices up to depth `4` without re-dereferencing resolved numeric primitives.
+- **`source.html.nuxtData.<name>` (`internal/extract/dsl/script_state.go`, `readers_html.go`):** `{ scriptId?, maxBytes?, maxObjects? }` (`<= 4` named entries, `scriptId` default `"__NUXT_DATA__"`, `maxBytes <= 1,500,000`, `maxObjects` `0..200` default `60`) decodes Nuxt 3 / `devalue` flat-indexed JSON arrays inside `<script id="...">` alongside HTML DOM/meta/JSON-LD in a single `source.kind: "html"` pass, unwrapping `["Reactive"|"ShallowReactive"|"Ref"|"ShallowRef"|"EmptyRef", idx]` tuples and resolving object/array integer reference indices up to depth `4` without re-dereferencing resolved numeric primitives.
 - **`sections[].groupBy.compactHeading: true` (`internal/extract/dsl/emitter.go`):** separates `### <group>` headings and grouped items by `\n` instead of `\n\n` (and omits `### ` when the resolved group label is empty).
 - **`autoColumns.defaultFirstHeader` (`internal/extract/dsl/auto_columns.go`):** (`<= 32` chars, `from: "headerRow"` only, matching `tupleRows.defaultFirstHeader`) labels column 0 when its header cell is blank (e.g. `<th>&nbsp;</th>` -> `"Metric"`), while `headerFallback` continues to label blank columns `1..N`. `CheckWAFProbeOpts(..., true)` also mirrors `waveCommonHasNegativeShell`'s `hasRealBody` check (`application/ld+json`, `<h1`, `<article`, `<table`, `__next_data__`, `__nuxt`) for `< 16 KiB` pages carrying passive Cloudflare script tags.
 - **`valuesVar` on `op: "rejectNegativeTitle"` / `op: "cleanCompositeTitle"` (`internal/extract/dsl/batch40_primitives.go`):** names a var (`1..64`-char ASCII identifier) whose non-blank, trimmed lines (`<= 128` B each) are appended to the step's `values`, capped at `32` entries in all. Several title candidates (`<title>`, `og:title`, `<h1>`) can then share one generic-title list, typically a `defaults` `literal` var, instead of repeating it per step; signed packs count that list once per branch rather than once per step (used-bikes-shopify). Rejected on any other op.
@@ -2271,6 +2276,58 @@ Batch 46 migrates five universal Schema.org HTML modes (`schema_vehicle_html`, `
 `internal/extract/dsl_v2_batch46_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, each challenge marker and size limit, and random edits. The intended differences are listed at the top of `dsl_v2_batch46_frozen_test.go`.
 
 Two schema.org modes stay in Go. `schema_recipe_html` flattens nested `HowToSection` lists, numbering steps again in each section under its heading. `schema_software_app_html` compares the canonical URL with the page URL, counts article words, and can extract the whole article body. `schema_faq_howto_html` was not part of this batch.
+
+### Batch 47: `guard.allowMountShell`
+
+Batch 47 migrates twelve HTML modes of media, social and developer sites: `tmdb_html`, `discogs_html`, `podcast_index_html`, `igdb_html`, `spotify_html` and `setlist_lastfm_html` (`wave3_media_lyrics.go`), `threads_html`, `farcaster_html` and `product_hunt_html` (`wave3_social_creator.go`), and `bugzilla_html`, `vscode_marketplace_html` and `chrome_web_store_html` (`wave3_dev_infra.go`).
+
+- **`guard.allowMountShell: true` (`internal/extract/dsl/ops_guards_text.go`):** `rejectNegativeShell` refuses a page whose body is only an empty app mount such as `<div id="root"></div>`. Threads, Farcaster and Product Hunt send such pages with the whole card in the head. The option skips that one check; titles, headings and URLs are still checked. It needs `rejectNegativeShell` and `requireVars`, so a page without the named vars is still refused.
+
+`internal/extract/dsl_v2_batch47_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, random edits, and refusal wording, titles and paths. The intended differences are listed at the top of `dsl_v2_batch47_frozen_test.go` and in `TestDSLV2Batch47Shells`.
+
+`musicbrainz_html` stays in Go. It prints every release table of an artist under the table's own heading, with the columns that table has and one row limit across all tables, and no primitive expresses a variable set of tables.
+
+### Batch 48: `jsonLd.microdata` and `emit.replaceLinks`
+
+Batch 48 migrates seventeen HTML modes. Ten are storefront product pages that shared one Go formatter (`internal/catalog`): `vtex_html`, `sap_occ_html`, `oracle_commerce_html`, `hcl_wcs_html`, `lightspeed_ecom_html`, `smartetailing_html`, `ecwid_html`, `big_cartel_html`, `spree_solidus_html` and `saleor_html`. Seven are product and equipment identity pages (`wave3_gtin_identity.go`): `gs1_us_html`, `open_icecat_html`, `upcitemdb_barcodelookup_html`, `open_product_wikidata_html`, `energy_star_html`, `fcc_test_report_html` and `fcc_id_html`.
+
+- **`source.html.jsonLd.<name>.microdata: true` (`internal/extract/dsl/microdata.go`):** see P25. The storefront Go read JSON-LD first and Microdata second; with this option the spec has one set of paths for both.
+- **`emit.replaceLinks: true` (`internal/extract/dsl/emitter.go`):** returns only the links the spec collects. FCC pages carry hundreds of navigation links beside the exhibits.
+
+`dsl_v2_batch48_parity_test.go` in `internal/catalog` and `internal/extract` compares the specs with frozen copies of the Go: every stress value in every field, random edits, and refusal pages. The intended differences are listed at the top of each `dsl_v2_batch48_frozen_test.go`.
+
+These modes of the same families stay in Go:
+
+- `prestashop_html` falls back to the product JSON in a `data-product` attribute and merges it into the JSON-LD product.
+- `headless_commerce_html` searches the page state for the first object that looks like a product; `legacy_cart_html` and `headless_commerce_html` also fall back to the generic product reader.
+- `wix_stores_html`, `square_online_html` and `medusa_html` read app state (Wix warm-up data, Square bootstrap state, React Server Component chunks) with their own price units.
+- `prop65_warnings_html` maps free table headers to record fields, and its sites refuse automated reads, so no live page could confirm a new spec.
+
+### Batch 49: `jsObjects` `jsLiteral`, `plainField` `mode: textLines`, and the heading of an untitled document
+
+Batch 49 migrates ten HTML modes of job boards: `neogov_html`, `bullhorn_portal_html`, `paradox_olivia_html`, `staffing_ats_pack_html`, `smb_ats_full_html`, `edu_job_boards_html` and `healthcare_careers_html` (`wave3_jobs_public.go`), and `ukg_pro_html`, `paylocity_html` and `dover_html` (`m4_extractors.go`).
+
+- **`source.html.jsObjects.<name>.locate[].jsLiteral: true` (`internal/extract/dsl/script_state.go`):** see P26. UKG Pro and Paylocity write their page state as JavaScript, not JSON. The engine calls the existing linear literal reader through `ExecuteOptions.JSLiteralToJSON`; without that hook the locator takes strict JSON only. The rewritten JSON may be at most twice `maxBytes` and keeps to `maxDepth`.
+- **`jsObjects` and `nuxtData` `maxBytes` up to 1,500,000:** the limit the Go used for page state. The default stays 250,000.
+- **`op: plainField` `mode: "textLines"` (`internal/extract/dsl/text_lines.go`):** an HTML fragment, also one that is entity-encoded as a whole, becomes plain text that keeps its lines: block tags start a paragraph, `<br>` a line, `<li>` a `- ` line. Script, style, noscript and svg content is dropped. A `<` that does not start a tag stays text. The default mode puts everything on one line, and `richMarkdown` keeps links and emphasis.
+- **`emit.headingTemplate` with `allowEmptyTitle`:** a document whose title is empty still gets the heading.
+- **`guard.requireVars` on the page address:** a var that is `{host}` or `{requestUrl}` followed by one `regex` `match` step is now judged before the page is parsed, as raw-body regexes already were, and also in a spec with a `fallback` when no post-parse guard can hand the page over.
+
+**Extension points.** Another text rule for HTML fragments is a new `plainField` `mode`. Another script syntax is a new boolean on the locator beside `jsLiteral`, with its converter behind an `ExecuteOptions` hook.
+
+`dsl_v2_batch49_parity_test.go` compares the specs with frozen copies of the Go: every stress value in every field, random edits, fixtures, and refusal pages. New residual classes, all of them intended:
+
+- **Links with a space, brackets or parentheses** are percent-encoded; the Go dropped them.
+- **Text after `&lt;`** in a description is kept; the Go took it for a tag and lost the rest.
+- **A long linked table cell** keeps its link; the Go cut the cell at 180 characters, inside the link.
+- **`|` in a cell** is escaped once; the Go escaped it twice, which split the row.
+- **Tags and entities in a UKG, Paylocity or Dover field** are read as text, with a space between blocks.
+- **A blank first alias** (`"ApplyUrl": "  "`, `"Title": ""`) falls through to the next alias.
+- **A listing longer than 100 rows** in `__NEXT_DATA__` reports its real total.
+- **A challenge widget beside real postings** does not refuse the page, as in batch 47. A "not found" `<h1>` after the first 64 KiB does, and so does a call without a page address.
+- **Spaces left by a cut** at the end of `postedAt` are removed.
+
+`taleo_full_html` stays in Go. Taleo's `api.fillList(...)` is a flat list of percent-encoded, single-quoted tokens. The Go finds each job by comparing neighbouring tokens in overlapping windows, and no primitive reads positional tokens that way.
 
 ---
 

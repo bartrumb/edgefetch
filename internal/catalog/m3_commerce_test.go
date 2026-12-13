@@ -3,6 +3,8 @@ package catalog
 import (
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestM3ShopifyCollectionAndSKUColumn(t *testing.T) {
@@ -448,7 +450,7 @@ func TestM3MarkdownLinkInjectionPrevention(t *testing.T) {
 		t.Fatalf("Squarespace JSON link injection not neutralized: %+v", sqDoc)
 	}
 	sqHTML := `<html><head><script>Static.SQUARESPACE_CONTEXT={"productType":1};</script></head><body><div class="ProductList-item"><a href="/p/a)[xss](https://evil.com)"><span class="ProductList-title">Card</span></a><span class="product-price">$10.00</span></div></body></html>`
-	sqHTMLRes := ExtractSquarespaceCommerceHTML("https://sq.example/shop", sqHTML, "", "squarespace-commerce")
+	sqHTMLRes := extract.ApplyAdapterDSLV2HTML("squarespace-commerce", sqHTML, "https://sq.example/shop")
 	if sqHTMLRes == nil || strings.Contains(sqHTMLRes.Markdown, "](https://evil.com)") || !strings.Contains(sqHTMLRes.Markdown, "%29%5Bxss%5D%28") {
 		t.Fatalf("Squarespace HTML link injection not neutralized: %+v", sqHTMLRes)
 	}

@@ -3496,14 +3496,15 @@ export async function executeScrapeCall(params: {
       parsedUrl = new URL(normalizedUrl);
     }
   }
-  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
-  if (unboundedBlocked) {
-    return unboundedBlocked;
-  }
   // Target hostname on the scrape span, so adapter coverage can be read per domain from traces (the URL itself is
   // only on sampled child fetch spans). Hostname only, and never for private scrapes.
   if (!isPrivateScrape) {
     setActiveSpanAttribute('edgefetch.target_host', parsedUrl.hostname.toLowerCase(), activeTracer ?? undefined);
+  }
+  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
+  if (unboundedBlocked) {
+    setActiveSpanAttribute('edgefetch.outcome', 'skip', activeTracer ?? undefined);
+    return unboundedBlocked;
   }
   const detectOnlyHit = classifyDetectOnly(normalizedUrl);
   if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
@@ -4434,10 +4435,11 @@ export async function executeScrapeCall(params: {
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
         // A text or data file over the byte cap is stored as an artifact set (see `largeTextResponse`). Not when the
-        // caller asked for checks or bytes that only work on the whole body.
+        // caller asked for checks or bytes that only work on the whole body. A private scrape gets a private set.
         ...(env.ARTIFACTS &&
-        retentionMode &&
-        retentionMode !== 'off' &&
+        (isPrivateScrape
+          ? payload.ephemeral !== true && callerRespectRobots && sanitizeStorageUserId(userId) !== 'anonymous'
+          : retentionMode && retentionMode !== 'off') &&
         renderMode !== 'always' &&
         inlineActions.length === 0 &&
         !rawBase64Requested &&
@@ -6518,7 +6520,13 @@ export async function executeScrapeCall(params: {
     if (errWaf?.vendor) {
       setActiveSpanAttribute('edgefetch.waf.vendor', errWaf.vendor, activeTracer ?? undefined);
     }
-    setActiveSpanAttribute('edgefetch.outcome', String(effectiveOutcome), activeTracer ?? undefined);
+    // Trace label only: a path the site's robots.txt excludes is a correct refusal, not a failure. The reply is unchanged.
+    const isRobotsRefusal = effectiveOutcome === 'error' && /^robots\.txt disallowed/i.test(scrubbedProblem ?? '');
+    setActiveSpanAttribute(
+      'edgefetch.outcome',
+      isRobotsRefusal ? 'robots_disallowed' : String(effectiveOutcome),
+      activeTracer ?? undefined,
+    );
     const effectiveProb = errWaf ? errWaf.summary : scrubbedProblem;
     const robotsHint =
       /robots\.txt disallowed/i.test(effectiveProb) && !/^robots_unreachable\b/i.test(effectiveProb)
@@ -6610,6 +6618,7 @@ export async function executeScrapeCall(params: {
       body: {
         ok: true,
         cached: false,
+        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         url: normalizedUrl,
         finalUrl: resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost),
@@ -8547,7 +8556,8 @@ export async function executeScrapeCall(params: {
     // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
     // again duplicated Category / Operating System bullets (live-bench #6).
     !extracted?.extractorId?.startsWith('schema-') &&
-    countTextWords(markdown) < 60
+    // Page text that the core added below a short adapter card does not make the card itself any longer.
+    countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
     markdown = topHeadingMatch
@@ -8557,7 +8567,7 @@ export async function executeScrapeCall(params: {
           .join('\n\n');
   }
   if (htmlJobPosting && isHtmlBody && !alternateMarkdownBody && !customShopifyDoc) {
-    const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting);
+    const jpHeader = formatJobPostingHeaderMarkdown(htmlJobPosting, markdown);
     if (jpHeader && !/\*\*Compensation\*\*:/.test(markdown.slice(0, 400))) {
       const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
       markdown = topHeadingMatch

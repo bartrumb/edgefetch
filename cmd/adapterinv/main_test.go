@@ -212,8 +212,15 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// 33 newly pure-data htmlRoutes across 33 retired Go entry points (177 -> 144).
 	// DSL v2 batch 46 (jsonLd exactTypes/nested/resolveRefs, guard.rejectSmallPage) retired 5 universal Schema.org HTML
 	// modes (vehicle, dataset, medical, event, localbusiness) — 5 newly pure-data htmlRoutes (144 -> 139).
-	if rep1.Summary.DistinctEntryPoints.Total < 139 {
-		t.Fatalf("expected >= 139 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 47 (guard.allowMountShell) retired 12 media, social and developer HTML modes from wave3_media_lyrics
+	// (6), wave3_social_creator (3) and wave3_dev_infra (3) — 12 newly pure-data htmlRoutes (139 -> 127).
+	// DSL v2 batch 48 (jsonLd microdata, emit.replaceLinks) retired 10 storefront product pages of internal/catalog and 7
+	// identity pages of wave3_gtin_identity: 17 newly pure-data htmlRoutes (127 -> 110).
+	// DSL v2 batch 49 (jsObjects jsLiteral, plainField textLines) retired 7 job boards of wave3_jobs_public and the UKG Pro,
+	// Paylocity and Dover boards of m4_extractors: 10 newly pure-data htmlRoutes (110 -> 100).
+	// DSL v2 batch 50 (jsObjects scriptTag, requirePaths, attribute) retires 10 storefront product pages (100 -> 90).
+	if rep1.Summary.DistinctEntryPoints.Total < 90 {
+		t.Fatalf("expected >= 90 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
@@ -222,6 +229,11 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		t.Fatalf("expected 20 manual audit samples, got %d", rep1.ClassifierManualAudit.SampleSize)
 	}
 
+	for _, pa := range rep1.PureDataAdapters {
+		if pa.AdapterID == "shopify" || pa.AdapterID == "woocommerce" {
+			t.Fatalf("%s reads catalogs with Go (catalog.platform), so it is not a pure-data adapter", pa.AdapterID)
+		}
+	}
 	for _, ep := range rep1.EntryPoints {
 		if strings.Contains(ep.File, "\\") {
 			t.Fatalf("entry point %s has non-slash file path %q", ep.ID, ep.File)

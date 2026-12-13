@@ -1,0 +1,587 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.",
+      "description": "High-waisted flare leggings in hot pink and magenta with an exclusive moiré op art print.",
+      "author": "Trice Co.",
+      "markdown": "# Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.\n\n- **Brand**: Trice Co.\n- **Price**: USD 65.00\n- **Availability**: In Stock\n\n## Description\n\nHigh-waisted flare leggings in hot pink and magenta with an exclusive moiré op art print.",
+      "links": [
+        "https://www.trice-co.com/shop/p/pink-flare-leggings"
+      ],
+      "records": [
+        {
+          "descriptionText": "High-waisted flare leggings in hot pink and magenta with an exclusive moiré op art print.",
+          "handle": "shop/p/pink-flare-leggings",
+          "images": null,
+          "options": [],
+          "origin": "https://www.trice-co.com",
+          "platform": "squarespace",
+          "productId": "Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.",
+          "updatedAt": null,
+          "url": "https://www.trice-co.com/shop/p/pink-flare-leggings",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 65,
+              "sku": null,
+              "title": "Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.",
+              "variantId": "1"
+            }
+          ],
+          "vendor": "Trice Co."
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-description.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pink \\[Leggings\\]",
+      "description": "Flare leggings in \\*\\*pink\\*\\*.",
+      "author": "Trice",
+      "markdown": "# Pink \\[Leggings\\]\n\n- **Brand**: Trice\n- **SKU**: `SQ_1`\n- **Price**: USD 65.00\n- **Availability**: In Stock\n\n## Description\n\nFlare leggings in **pink**.",
+      "links": [
+        "https://shop.example.com/shop/p/pink-leggings?a=1",
+        "https://images.squarespace-cdn.com/a.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Flare leggings in \\*\\*pink\\*\\*.",
+          "handle": "shop/p/pink-leggings",
+          "images": [
+            "https://images.squarespace-cdn.com/a.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "SQ_1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Pink \\[Leggings\\]",
+          "updatedAt": null,
+          "url": "https://shop.example.com/shop/p/pink-leggings?a=1",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 65,
+              "sku": "SQ_1",
+              "title": "Pink \\[Leggings\\]",
+              "variantId": "1"
+            }
+          ],
+          "vendor": "Trice"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-description.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-description.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-description.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid-generic-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sale",
+      "markdown": "# Sale\n\n| Product | Price |\n| --- | --- |\n| [Lamp](https://shop.example.com/shop/p/a) | USD 5.00 |",
+      "links": [
+        "https://shop.example.com/shop/p/a"
+      ],
+      "records": [
+        {
+          "handle": "a",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a",
+          "productType": null,
+          "tags": [],
+          "title": "Lamp",
+          "url": "https://shop.example.com/shop/p/a",
+          "variants": [
+            {
+              "currency": "USD",
+              "options": [],
+              "price": 5,
+              "variantId": "a"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-grid-generic-cards.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid-generic-cards.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid-generic-cards.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid-without-heading.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "shop.example.com — Squarespace Store",
+      "markdown": "# shop.example.com — Squarespace Store\n\n| Product | Price |\n| --- | --- |\n| [Lamp](https://shop.example.com/shop/p/a) | - |",
+      "links": [
+        "https://shop.example.com/shop/p/a"
+      ],
+      "records": [
+        {
+          "handle": "a",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a",
+          "productType": null,
+          "tags": [],
+          "title": "Lamp",
+          "url": "https://shop.example.com/shop/p/a",
+          "variants": [
+            {
+              "currency": null,
+              "options": [],
+              "price": null,
+              "variantId": "a"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-grid-without-heading.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid-without-heading.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid-without-heading.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Shop \\[all\\]",
+      "markdown": "# Shop \\[all\\]\n\n| Product | Price |\n| --- | --- |\n| [Pink \\| Legg\\[ings\\]](https://shop.example.com/shop/p/pink) | USD 65.00 |\n| [A2](https://shop.example.com/a2) | AUD 5.00 |\n| [A3](https://shop.example.com/a3) | AUD 5.00 |\n| [A4](https://shop.example.com/a4) | CAD 5.00 |\n| [A5](https://shop.example.com/a5) | CAD 5.00 |\n| [A6](https://shop.example.com/a6) | NZD 5.00 |\n| [A7](https://shop.example.com/a7) | BRL 5.00 |\n| [A8](https://shop.example.com/a8) | HKD 5.00 |\n| [A9](https://shop.example.com/a9) | USD 5.00 |\n| [A10](https://shop.example.com/a10) | GBP 5.00 |\n| [A11](https://shop.example.com/a11) | USD 1250.00 |\n| [A12](https://shop.example.com/a12) | EUR 5.00 |\n| [Blue Top](https://shop.example.com/shop/p/blue) | EUR 1299.00 |\n| [Red Top](https://shop.example.com/shop) | - |\n| [Gift Card](https://shop.example.com/shop/p/gift) | EUR 5.00 |",
+      "links": [
+        "https://shop.example.com/shop/p/pink",
+        "https://shop.example.com/a2",
+        "https://shop.example.com/a3",
+        "https://shop.example.com/a4",
+        "https://shop.example.com/a5",
+        "https://shop.example.com/a6",
+        "https://shop.example.com/a7",
+        "https://shop.example.com/a8",
+        "https://shop.example.com/a9",
+        "https://shop.example.com/a10",
+        "https://shop.example.com/a11",
+        "https://shop.example.com/a12",
+        "https://shop.example.com/shop/p/blue",
+        "https://shop.example.com/shop/p/gift"
+      ],
+      "records": [
+        {
+          "handle": "i1",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "i1",
+          "productType": null,
+          "tags": [],
+          "title": "Pink | Legg\\[ings\\]",
+          "url": "https://shop.example.com/shop/p/pink",
+          "variants": [
+            {
+              "currency": "USD",
+              "options": [],
+              "price": 65,
+              "variantId": "i1"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a2",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a2",
+          "productType": null,
+          "tags": [],
+          "title": "A2",
+          "url": "https://shop.example.com/a2",
+          "variants": [
+            {
+              "currency": "AUD",
+              "options": [],
+              "price": 5,
+              "variantId": "a2"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a3",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a3",
+          "productType": null,
+          "tags": [],
+          "title": "A3",
+          "url": "https://shop.example.com/a3",
+          "variants": [
+            {
+              "currency": "AUD",
+              "options": [],
+              "price": 5,
+              "variantId": "a3"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a4",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a4",
+          "productType": null,
+          "tags": [],
+          "title": "A4",
+          "url": "https://shop.example.com/a4",
+          "variants": [
+            {
+              "currency": "CAD",
+              "options": [],
+              "price": 5,
+              "variantId": "a4"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a5",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a5",
+          "productType": null,
+          "tags": [],
+          "title": "A5",
+          "url": "https://shop.example.com/a5",
+          "variants": [
+            {
+              "currency": "CAD",
+              "options": [],
+              "price": 5,
+              "variantId": "a5"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a6",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a6",
+          "productType": null,
+          "tags": [],
+          "title": "A6",
+          "url": "https://shop.example.com/a6",
+          "variants": [
+            {
+              "currency": "NZD",
+              "options": [],
+              "price": 5,
+              "variantId": "a6"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a7",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a7",
+          "productType": null,
+          "tags": [],
+          "title": "A7",
+          "url": "https://shop.example.com/a7",
+          "variants": [
+            {
+              "currency": "BRL",
+              "options": [],
+              "price": 5,
+              "variantId": "a7"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a8",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a8",
+          "productType": null,
+          "tags": [],
+          "title": "A8",
+          "url": "https://shop.example.com/a8",
+          "variants": [
+            {
+              "currency": "HKD",
+              "options": [],
+              "price": 5,
+              "variantId": "a8"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a9",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a9",
+          "productType": null,
+          "tags": [],
+          "title": "A9",
+          "url": "https://shop.example.com/a9",
+          "variants": [
+            {
+              "currency": "USD",
+              "options": [],
+              "price": 5,
+              "variantId": "a9"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a10",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a10",
+          "productType": null,
+          "tags": [],
+          "title": "A10",
+          "url": "https://shop.example.com/a10",
+          "variants": [
+            {
+              "currency": "GBP",
+              "options": [],
+              "price": 5,
+              "variantId": "a10"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a11",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a11",
+          "productType": null,
+          "tags": [],
+          "title": "A11",
+          "url": "https://shop.example.com/a11",
+          "variants": [
+            {
+              "currency": "USD",
+              "options": [],
+              "price": 1250,
+              "variantId": "a11"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "a12",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "a12",
+          "productType": null,
+          "tags": [],
+          "title": "A12",
+          "url": "https://shop.example.com/a12",
+          "variants": [
+            {
+              "currency": "EUR",
+              "options": [],
+              "price": 5,
+              "variantId": "a12"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "13",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "13",
+          "productType": null,
+          "tags": [],
+          "title": "Blue Top",
+          "url": "https://shop.example.com/shop/p/blue",
+          "variants": [
+            {
+              "currency": "EUR",
+              "options": [],
+              "price": 1299,
+              "variantId": "13"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "14",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "14",
+          "productType": null,
+          "tags": [],
+          "title": "Red Top",
+          "url": "https://shop.example.com/shop",
+          "variants": [
+            {
+              "currency": null,
+              "options": [],
+              "price": null,
+              "variantId": "14"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "i5",
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "squarespace",
+          "productId": "i5",
+          "productType": null,
+          "tags": [],
+          "title": "Gift Card",
+          "url": "https://shop.example.com/shop/p/gift",
+          "variants": [
+            {
+              "currency": "EUR",
+              "options": [],
+              "price": 5,
+              "variantId": "i5"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "negative:blog-grid",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "negative:plain-page",
+    "ok": false
+  },
+  {
+    "fixture": "shop-grid.json",
+    "case": "negative:other-platform",
+    "ok": false
+  }
+]

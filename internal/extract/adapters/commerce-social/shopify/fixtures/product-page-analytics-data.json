@@ -1,0 +1,29 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/collections/lamps/products/lumo%20lamp-mini#top",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Lamp</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo Lamp - Mini\", \"description\": \"A <b>small<\\/b> lamp.\", \"image\": [{\"url\": \" //cdn.shopify.com/s/files/1/0001/mini.jpg\"}, \"https://cdn.shopify.com/s/files/1/0001/mini.jpg\", {\"contentUrl\": \"https://cdn.shopify.com/s/files/1/0001/two.jpg\"}, \"mini.jpg\"], \"offers\": [{\"@type\": \"Offer\", \"sku\": \"v1\", \"price\": \"12.00\", \"priceCurrency\": \"EUR\", \"availability\": \"http://schema.org/InStock\"}, {\"@type\": \"Offer\", \"sku\": \"v2\", \"price\": \"13.00\", \"priceCurrency\": \"EUR\", \"availability\": \"http://schema.org/OutOfStock\"}]}</script><script>var meta = {\"product\": {\"id\": 9, \"vendor\": \"Lumo\", \"type\": \"Lamps\", \"variants\": [{\"id\": 1, \"price\": 1200, \"name\": \"Lumo Lamp - Mini - Black\", \"public_title\": \"Black\", \"sku\": \"v1\"}, {\"id\": 2, \"price\": 1300, \"name\": \"Lumo Lamp - Mini - White\", \"public_title\": \"White\", \"sku\": \"v2\"}]}, \"page\": {\"pageType\": \"product\"}};\nfor (var attr in meta) { window.x = meta[attr]; }</script></head><body><h1>Lumo Lamp - Mini</h1></body></html>",
+  "expectTitleIncludes": "Lumo Lamp - Mini",
+  "expectMarkdownIncludes": [
+    "| Black | `v1` | EUR 12.00 | - | Available |",
+    "| White | `v2` | EUR 13.00 | - | Out of Stock |",
+    "A **small** lamp."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

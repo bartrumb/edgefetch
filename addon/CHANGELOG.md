@@ -8,10 +8,93 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 
 ### Fixed
+- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
+  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
+- A private `scrape` of a large text or data file keeps the file for its caller and returns a `set:` artifact ID. Only
+  public scrapes did before; a private one of a 4 to 16 MiB file came back empty and a larger one failed.
+- `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
+- `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
+- `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
+  and paged URLs still return the page, because the feed cannot filter.
+- `sec-edgar` respects the filing type in a company URL (`type=10-K`) instead of listing the newest filings of every type.
+- `usajobs` job pages show the location and the full pay range instead of only the lowest pay.
+- Job pages without a salary no longer show company, location, type and date twice.
+- `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
+  and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
+
+### Changed
+- A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
+  turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
+  overflowed and every page parsed all of them again.
+- The built-in extractor specs are held in memory once instead of twice, which saves about 4 MiB in the Worker.
+- Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
+- **More storefront extractors are pure-data specs (DSL batch 50).** 1,052 of 1,124 routes (93.6%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names
+    no currency is no longer labelled USD; pages with only the analytics object show the option names, availability,
+    description, images and the full title; product images and product type are read from Schema.org too, also as
+    Microdata; SKUs no longer carry Markdown escapes; limited availability counts as available; negative prices and
+    made-up variant numbers are dropped. The link of a translated page (`/nl-nl/products/...`) keeps its language.
+  - `woocommerce`: shows brand, GTIN, category, MPN, rating, variants, the specification table and all images, reads
+    sale and range prices, and no longer prints the WordPress post number as SKU or USD for a missing currency.
+  - `recharge-bold-subscriptions`: only a page that offers a subscription plan gets the subscription card; a page with
+    an empty plan list is read by `shopify`. Plan names with "|" no longer split the table, availability is shown as
+    text instead of a Schema.org address, and variants, GTIN, MPN, rating and specifications are shown.
+  - `klaviyo-attentive-forms`: a longer class name is no longer cut short and shown as a form ID, and an ID in an inline
+    script is found in every spelling.
+  - `shopify-hydrogen`: menu entries are no longer listed as products, products keep the page's order instead of a
+    random one, the page's own product keeps its price and vendor when a list on the page repeats it, and collections
+    next to a product are listed.
+  - `squarespace-commerce`: a product page gets the same card as the other shops, with brand, availability, images and
+    GTIN, instead of a table of one row. A blog or portfolio grid without a price is no longer listed as products.
+  - `wix-stores`: the page state also gives brand and GTIN from Schema.org, every picture and all options, and shows the
+    old price of a sale. The stock, price and SKU of the first option are no longer printed as those of the product.
+  - `prestashop`: the brand, category, stock, pictures, description, features and regular price in the page's own product
+    data fill what Schema.org lacks, and the product reference is used as its ID.
+  - `medusa` and `square-online`: show brand, category, MPN, rating, specifications and all images.
+  - All of them: descriptions keep bold text and lists, and a page with the title "Loading" is not read as a product.
+- **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
+  The output changes where the old one was wrong:
+  - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"
+    no longer splits its row, and tags and entities in titles, locations and pay are shown as text.
+  - `smb-ats-full`, `edu-job-boards`, `healthcare-careers`, `neogov`, `paradox-olivia`, `staffing-ats-pack` and
+    `bullhorn-career-portal`: a description keeps the text after a "<" ("GFR <15 ml/min"), links with spaces or
+    brackets are encoded instead of dropped, and page-state boards of more than 100 jobs report their real total.
+  - A page with real job postings is read also when it carries a Cloudflare Turnstile widget.
+  - Page state written as a JavaScript literal is read in time proportional to its size. A crafted script could keep
+    the reader busy for minutes; such a literal is now refused.
+- **Seventeen more site extractors are pure-data specs (DSL batch 48).** 1,031 of 1,124 routes (91.7%) are pure data.
+  The output changes where the old one was wrong or incomplete:
+  - Storefront product pages (`vtex`, `sap-commerce-occ`, `oracle-commerce`, `hcl-websphere-commerce`,
+    `lightspeed-ecom`, `smartetailing`, `ecwid`, `big-cartel`, `spree-solidus`, `saleor`) show availability, category,
+    MPN, color, material, rating, all images and a variant table. SKUs no longer carry Markdown escapes, prices in
+    "R$" or "HK$" are no longer labelled USD, and a shop's own number is no longer printed as GTIN.
+  - `smartetailing` shows the full description, the specification table and the part numbers.
+  - `upcitemdb-barcodelookup` uses the product name as title, shows category, store prices and other names, and no
+    longer prints the barcode as the model.
+  - `open-icecat` product pages show brand, GTIN, product code and category.
+  - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
+  - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
+
+## [2.8.56] - 2026-12-13
+
+### Fixed
 - `scrape` of a text or data file between 4 and 16 MiB that nothing can convert to Markdown (for example a large XML
   index) returned empty text, and for some users no artifact ID, while saying the file was stored. The node now keeps
   it like any larger file: the reply has its start and a `set:` artifact ID. Nodes need this version. The warning no
   longer claims a stored copy when there is none.
+- A short adapter card followed by the page text keeps the facts that only the page's structured data names, such as a
+  Zenodo record's license.
+- A site whose `robots.txt` redirects to `http://` on the same host is read: the file is fetched over HTTPS instead. Where
+  that is not possible the refusal now says `scheme_downgrade`, not that the address is private. Nodes need this version.
+- **A stray quote in a tag no longer hides the rest of the page.** Markup such as `<svg role="img" ">` made the tag
+  scanners skip ahead to the next quote. EUR-Lex regulations came back as about 100 words; they are now complete. A
+  quote opens a value only after `=`, as in browsers.
+- CPSC recall API links (`saferproducts.gov/RestWebServices/Recall`) filtered by title, manufacturer, date, hazard and
+  the API's other filters were refused as unfiltered. They now work; only requests with no real filter are refused.
+- `bosch-ebike-help`: error-code links of the form `/help-center/errorcodes/error/<code>` return the code's details.
+- Traces record a path excluded by `robots.txt` as `robots_disallowed` instead of `error`.
+- `acalog`: a catalog's "Javascript is currently not supported" notice is no longer part of the description.
 - **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
   (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
   then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
@@ -26,6 +109,20 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
+- **Twelve more site extractors are pure-data specs (DSL batch 47).** TMDB, Discogs, Podcast Index, IGDB, Spotify,
+  setlist.fm and Last.fm, Threads, Farcaster, Product Hunt, Bugzilla, the VS Code Marketplace and the Chrome Web Store
+  no longer need Go code. 1,014 of 1,124 routes (90.2%) are pure data. The output changes where the old one was wrong:
+  - `spotify-web-api` shows the artist's name instead of the artist's URL.
+  - `tmdb` shows the first air date of TV series.
+  - `bugzilla` reads status, product, component and comments on bugzilla.mozilla.org, and no longer prints
+    "(show other bugs)" in the component.
+  - `vscode-open-vsx` shows item name, version, installs, rating and price, without the page banner in the text.
+  - `browser-addons-amo-cws` shows Chrome Web Store user counts and ratings.
+  - `setlist-lastfm` lists each song once.
+  - `discogs` shows the artist, label, catalog number, format, country, year and genres of a release.
+  - `igdb` game pages show release date, developer, publisher, platforms, genres and the long description.
+  - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.55] - 2026-12-12
 

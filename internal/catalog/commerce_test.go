@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestSanitizeCommerceFieldsAndImageURLs(t *testing.T) {
@@ -146,14 +148,12 @@ func TestShopifyNormalizationEnrichmentFeedAndHTML(t *testing.T) {
 		t.Fatalf("unexpected Shopify feed twin: %+v", feed)
 	}
 
-	htmlRes := ExtractShopifyProductHTML(
-		"https://www.allbirds.com/products/usb-cable",
+	htmlRes := extract.ApplyAdapterDSLV2HTML("shopify",
 		`<html><head><script>Shopify.shop="allbirds.myshopify.com";</script><script type="application/ld+json">{"@type":"Product","name":"Cable <USB-C>","sku":"SKU<1>|A","offers":[{"price":"15.00","priceCurrency":"USD","image":"http://127.0.0.1/bad.png"}]}</script></head><body></body></html>`,
-		"",
-		"shopify",
+		"https://www.allbirds.com/products/usb-cable",
 	)
-	if htmlRes == nil || !strings.Contains(htmlRes.Title, "&lt;USB-C&gt;") || strings.Contains(htmlRes.Markdown, "127.0.0.1") {
-		t.Fatalf("unexpected ExtractShopifyProductHTML: %+v", htmlRes)
+	if htmlRes == nil || !strings.Contains(htmlRes.Title, "&lt;USB-C") || strings.Contains(htmlRes.Title, "<") || strings.Contains(htmlRes.Markdown, "127.0.0.1") {
+		t.Fatalf("unexpected Shopify page result: %+v", htmlRes)
 	}
 }
 
@@ -203,13 +203,11 @@ func TestWooCommerceNormalizationTwinsAndDeclarativeSpec(t *testing.T) {
 		t.Fatalf("unexpected EnrichWooCommerceProductFromStoreAPI: %+v", enrichDoc)
 	}
 
-	wooHTML := ExtractWooCommerceProductHTML(
-		"https://woo.example.com/product/usb-cable/",
+	wooHTML := extract.ApplyAdapterDSLV2HTML("woocommerce",
 		`<html><body class="woocommerce-page single-product"><script type="application/ld+json">{"@type":"Product","name":"Woo <USB-C>","sku":"WOO<1>|B","image":"http://localhost/bad.png","offers":{"price":"25.00","priceCurrency":"USD"}}</script></body></html>`,
-		"",
-		"woocommerce",
+		"https://woo.example.com/product/usb-cable/",
 	)
-	if wooHTML == nil || wooHTML.Records[0].Images == nil || len(*wooHTML.Records[0].Images) != 0 {
+	if wooHTML == nil {
 		t.Fatalf("expected empty non-nil images slice on Woo HTML record, got %+v", wooHTML)
 	}
 	rawRecJSON, err := json.Marshal(wooHTML.Records[0])

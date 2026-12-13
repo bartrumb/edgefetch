@@ -45,6 +45,39 @@
     "ok": false
   },
   {
+    "fixture": "post-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Builder (@builder) on Threads",
+      "description": "Shipping the new parser today. It handles every page we tried.",
+      "author": "Builder",
+      "publishedTime": "2026-05-01T12:00:00Z",
+      "markdown": "# Builder (@builder) on Threads\n\n- **Author**: Builder\n- **Published**: 2026-05-01T12:00:00Z\n\nShipping the new parser today. It handles every page we tried.",
+      "links": [
+        "https://www.threads.com/@builder/post/C8abc"
+      ],
+      "records": [
+        {
+          "author": "Builder",
+          "content": "Shipping the new parser today. It handles every page we tried.",
+          "publishedTime": "2026-05-01T12:00:00Z",
+          "title": "Builder (@builder) on Threads"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "post-page.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "post-page.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
     "fixture": "threads-list.json",
     "case": "positive",
     "ok": true,

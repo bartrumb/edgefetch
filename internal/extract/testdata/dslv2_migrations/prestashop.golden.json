@@ -6,7 +6,7 @@
     "doc": {
       "title": "Master-Touch GBS Premium E-5770 Noir Weber",
       "author": "Weber",
-      "markdown": "# Master-Touch GBS Premium E-5770 Noir Weber\n\n- **Brand**: Weber\n- **SKU**: `WEB-01059`\n- **GTIN**: `0077924129551`\n- **Price**: EUR 339.15\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Surface de cuisson | 57 cm |",
+      "markdown": "# Master-Touch GBS Premium E-5770 Noir Weber\n\n- **Brand**: Weber\n- **SKU**: `WEB-01059`\n- **GTIN**: `0077924129551`\n- **Price**: EUR 339.15\n- **Compare At**: EUR 399.00\n- **Availability**: In Stock\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Surface de cuisson | 57 cm |",
       "records": [
         {
           "handle": "WEB-01059",
@@ -58,6 +58,513 @@
   },
   {
     "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-available-to-order.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rack",
+      "markdown": "# Rack\n\n- **Price**: USD 5.00\n- **Availability**: In Stock",
+      "records": [
+        {
+          "handle": "4",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "4",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Rack",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 0,
+              "options": [],
+              "price": 5,
+              "sku": null,
+              "title": "Rack",
+              "variantId": "4"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-attribute-available-to-order.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-available-to-order.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-available-to-order.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-fills-schema.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Grill",
+      "description": "A \\*\\*round\\*\\* grill",
+      "author": "Weber \\#",
+      "markdown": "# Grill\n\n- **Brand**: Weber \\#\n- **SKU**: `WEB_01`\n- **GTIN**: `0077924129551`\n- **Price**: GBP 300.00\n- **Availability**: Out of Stock\n- **Category**: Grills \\#\n\n## Description\n\nA **round** grill\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Surface | 57 cm |\n| Weight | 20 |",
+      "links": [
+        "https://cdn.example.com/l%20g.jpg",
+        "https://cdn.example.com/b.jpg",
+        "https://cdn.example.com/c.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "A \\*\\*round\\*\\* grill",
+          "handle": "WEB_01",
+          "images": [
+            "https://cdn.example.com/l%20g.jpg",
+            "https://cdn.example.com/b.jpg",
+            "https://cdn.example.com/c.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "WEB_01",
+          "productType": "Grills \\#",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Grill",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "0077924129551",
+              "compareAt": null,
+              "currency": "GBP",
+              "grams": null,
+              "image": "https://cdn.example.com/l%20g.jpg",
+              "inventoryQuantity": 8,
+              "options": [],
+              "price": 300,
+              "sku": "WEB_01",
+              "title": "Grill",
+              "variantId": "WEB_01"
+            }
+          ],
+          "vendor": "Weber \\#"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-attribute-fills-schema.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-fills-schema.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-fills-schema.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-in-stock-count.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2026",
+      "description": "7",
+      "author": "5",
+      "markdown": "# 2026\n\n- **Brand**: 5\n- **SKU**: `77`\n- **Price**: 12.00\n- **Availability**: In Stock\n- **Category**: 6\n\n## Description\n\n7",
+      "records": [
+        {
+          "descriptionText": "7",
+          "handle": "77",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "77",
+          "productType": "6",
+          "publishedAt": null,
+          "tags": null,
+          "title": "2026",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 3,
+              "options": [],
+              "price": 12,
+              "sku": "77",
+              "title": "2026",
+              "variantId": "77"
+            }
+          ],
+          "vendor": "5"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-attribute-in-stock-count.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-in-stock-count.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-in-stock-count.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-sold-out.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cover",
+      "description": "Plain \\# text",
+      "markdown": "# Cover\n\n- **GTIN**: `96385074`\n- **Price**: EUR 20.00\n- **Availability**: Out of Stock\n\n## Description\n\nPlain \\# text",
+      "records": [
+        {
+          "descriptionText": "Plain \\# text",
+          "handle": "9",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "9",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Cover",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "96385074",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 0,
+              "options": [],
+              "price": 20,
+              "sku": null,
+              "title": "Cover",
+              "variantId": "9"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-attribute-sold-out.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-sold-out.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-sold-out.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-unavailable.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lid",
+      "markdown": "# Lid\n\n- **SKU**: `L1`\n- **GTIN**: `9780306406157`\n- **Price**: 0.00\n- **Availability**: Out of Stock",
+      "records": [
+        {
+          "handle": "L1",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "L1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Lid",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": false,
+              "barcode": "9780306406157",
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 5,
+              "options": [],
+              "price": 0,
+              "sku": "L1",
+              "title": "Lid",
+              "variantId": "L1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-attribute-unavailable.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-unavailable.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute-unavailable.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Kettle \\# Grill",
+      "description": "A \\*\\*round\\*\\* grill",
+      "author": "Weber \\#",
+      "markdown": "# Kettle \\# Grill\n\n- **Brand**: Weber \\#\n- **SKU**: `WEB_01`\n- **GTIN**: `0077924129551`\n- **Price**: EUR 339.15\n- **Compare At**: EUR 399.00\n- **Availability**: In Stock\n- **Category**: Grills \\#\n\n## Description\n\nA **round** grill\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Surface | 57 cm |\n| Weight | 20 |",
+      "links": [
+        "https://cdn.example.com/l%20g.jpg",
+        "https://cdn.example.com/b.jpg",
+        "https://cdn.example.com/c.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "A \\*\\*round\\*\\* grill",
+          "handle": "WEB_01",
+          "images": [
+            "https://cdn.example.com/l%20g.jpg",
+            "https://cdn.example.com/b.jpg",
+            "https://cdn.example.com/c.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "3364",
+          "productType": "Grills \\#",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Kettle \\# Grill",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "0077924129551",
+              "compareAt": 399,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://cdn.example.com/l%20g.jpg",
+              "inventoryQuantity": 8,
+              "options": [],
+              "price": 339.15,
+              "sku": "WEB_01",
+              "title": "Kettle \\# Grill",
+              "variantId": "3364"
+            }
+          ],
+          "vendor": "Weber \\#"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "negative:attribute-of-another-cart",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "negative:script-without-product",
+    "ok": false
+  },
+  {
+    "fixture": "product-attribute.json",
+    "case": "negative:no-marker",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema-sale.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Grill",
+      "description": "A \\*\\*round\\*\\* grill",
+      "author": "Weber \\#",
+      "markdown": "# Grill\n\n- **Brand**: Weber \\#\n- **SKU**: `G_1`\n- **GTIN**: `0077924129551`\n- **Price**: EUR 300.00\n- **Compare At**: EUR 399.00\n- **Availability**: In Stock\n- **Category**: Grills \\#\n\n## Description\n\nA **round** grill\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Surface | 57 cm |\n| Weight | 20 |",
+      "links": [
+        "https://cdn.example.com/g.jpg",
+        "https://cdn.example.com/l%20g.jpg",
+        "https://cdn.example.com/b.jpg",
+        "https://cdn.example.com/c.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "A \\*\\*round\\*\\* grill",
+          "handle": "G_1",
+          "images": [
+            "https://cdn.example.com/g.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "G_1",
+          "productType": "Grills \\#",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Grill",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "0077924129551",
+              "compareAt": 399,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://cdn.example.com/l%20g.jpg",
+              "inventoryQuantity": 8,
+              "options": [],
+              "price": 300,
+              "sku": "G_1",
+              "title": "Grill",
+              "variantId": "G_1"
+            }
+          ],
+          "vendor": "Weber \\#"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-schema-sale.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema-sale.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema-sale.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "quantity-written-as-text.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Brush",
+      "markdown": "# Brush\n\n- **Price**: 5.00",
+      "records": [
+        {
+          "handle": "4",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "prestashop",
+          "productId": "4",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Brush",
+          "updatedAt": null,
+          "url": "https://shop.example.com/grills/3364-kettle-grill.html",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 5,
+              "sku": null,
+              "title": "Brush",
+              "variantId": "4"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "quantity-written-as-text.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "quantity-written-as-text.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "quantity-written-as-text.json",
     "case": "negative:empty-spa-shell",
     "ok": false
   },

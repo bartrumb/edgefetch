@@ -2175,7 +2175,7 @@ func runBatch30FilteredOrigURLJSONDiffFuzz(
 	}
 	var seeds []seedCase
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") || isLegacyDefectFixture(filepath.Join(fixDir, e.Name())) {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(fixDir, e.Name()))

@@ -1,0 +1,29 @@
+{
+  "adapterId": "upcitemdb-barcodelookup",
+  "mode": "html",
+  "inputUrl": "https://www.upcitemdb.com/upc/012000161155",
+  "mockPayload": "<!doctype html><html><head><title>UPC 012000161155 - LIFEWTR Premium Purified Bottled Water | upcitemdb.com</title><meta name=\"description\" content=\"UPC 012000161155 is associated with LIFEWTR Premium Purified Bottled Water.\"></head><body><h1>UPC 012000161155</h1><p class=\"detailtitle\">UPC 012000161155 is associated with <b>LIFEWTR Premium Purified Bottled Water</b></p><ol class=\"category\"><li>Food &gt; Beverages &gt; Water</li></ol><img class=\"product\" src=\"https://img.example.com/lifewtr.jpg\"><table class=\"detail-list\"><tr><td>UPC-A:</td><td>0 12000 16115 5</td></tr><tr><td>Brand:</td><td>LIFEWTR</td></tr><tr><td>Model #:</td><td>012000161155</td></tr></table><ol class=\"num\"><li>LIFEWTR 1 liter</li></ol><table class=\"list\"><tr><th>Stores</th><th>Product Info</th><th>Price</th><th>Last Updated</th></tr><tr><td>Target</td><td>LIFEWTR 1 L Bottle</td><td>$1.49</td><td>2020-09-21</td></tr></table></body></html>",
+  "expectTitleIncludes": "LIFEWTR Premium Purified Bottled Water",
+  "expectMarkdownIncludes": [
+    "- **Category**: Food / Beverages / Water",
+    "| Target | LIFEWTR 1 L Bottle | $1.49 | 2020-09-21 |",
+    "LIFEWTR 1 liter"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

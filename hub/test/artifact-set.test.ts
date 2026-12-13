@@ -164,6 +164,9 @@ function workerEnv(engine: AgentHubEngine, bucket?: R2Bucket): { call: (req: Req
       dispatchFetch: (body: string, trace: Record<string, string>, site?: string, policy?: ArtifactDispatchPolicy) =>
         engine.dispatchFetch(body, trace, { ...(site ? { preferredSite: site } : {}), ...(policy ? { artifactPolicy: policy } : {}) } as never),
       authorizeArtifactUpload: async (p: never) => engine.authorizeArtifactUpload(p),
+      vaultListServers: async () => [],
+      listMcpServerShares: async () => [],
+      listAccessPolicyRules: async () => [],
     } as Record<string, unknown>,
     { get: (t, k) => t[k as string] ?? (k === 'then' ? undefined : async () => undefined) },
   );
@@ -528,9 +531,8 @@ test('scrape answers a large data file with its start and the set ID', async () 
     assert.equal(got.body.remainingChars, 8e6 - 5000);
     assert.match(String(got.body.markdown), /"id":0/);
     assert.match(String((got.body.warnings as string[])[0]), /search_artifact/);
-    // Private scrapes, whole-body checks and hubs without storage keep the old answer.
+    // Ephemeral scrapes, whole-body checks and hubs without storage keep the old answer.
     for (const [payload, env] of [
-      [{ visibility: 'private' }, { ARTIFACTS: bucket }],
       [{ redactPii: true }, { ARTIFACTS: bucket }],
       [{ checkPromptInjection: true }, { ARTIFACTS: bucket }],
       [{ ephemeral: true }, { ARTIFACTS: bucket }],
@@ -540,6 +542,46 @@ test('scrape answers a large data file with its start and the set ID', async () 
       assert.equal(old.request.storeLarge, undefined, JSON.stringify(payload));
       assert.equal(old.status, 413, JSON.stringify(payload));
     }
+  });
+});
+
+test('a private scrape keeps a large file for its caller only, an ephemeral one keeps nothing', async () => {
+  await withBucket(async (bucket) => {
+    const text = rows(30_000);
+    const set = makeSet(text);
+    const frames: Frame[] = [];
+    const engine = engineWithNode(CAPS, async (f) => {
+      frames.push(f);
+      const stores = f.call.requests[0]!.storeLarge === true && f.artifacts?.sets !== undefined;
+      for (const p of stores ? [...set.blocks, set.index] : []) {
+        const res = await worker.call(putRequest(p, f, {}, String(f.call.requests[0]!.id)));
+        assert.equal(res.status, 200, await res.text());
+      }
+      const item = { id: f.call.requests[0]!.id, url: f.call.requests[0]!.url, outcome: 'ok', status: 200, contentType: 'application/x-ndjson' };
+      return [stores
+        ? { ...item, truncated: true, body: text.slice(0, 1000), bodyEncoding: 'utf-8', artifactSet: { id: set.id } }
+        : { ...item, bodyOmitted: true }];
+    });
+    const worker = workerEnv(engine, bucket);
+    const scrape = async (over: Record<string, unknown>) =>
+      (await (await worker.call(authed('/v1/scrape', { url: 'https://data.example.com/rows.ndjson', discoverLlmsTxt: false, ...over }))).json()) as Record<string, unknown>;
+
+    const kept = await scrape({ visibility: 'private' });
+    assert.deepEqual([kept.artifactId, kept.visibility, (kept.artifactSet as { visibility?: string })?.visibility], [set.id, 'private', 'private'], JSON.stringify(kept));
+    assert.ok(String(kept.markdown).startsWith('{"id":0'));
+    const { setUserId, mode } = frames[0]!.artifacts as { setUserId?: string; mode?: string };
+    assert.deepEqual([setUserId, mode], [undefined, 'sets'], 'the node gets no user and may not store ordinary artifacts');
+    assert.ok(bucket.puts.length > 0 && bucket.puts.every((k) => k.startsWith('tmp/private/')), bucket.puts.join());
+    const read = (userId: string) => readArtifactPage({ bucket, blobSha256: set.id, userId, offset: 0, limit: 10 } as never) as Promise<{ ok: boolean }>;
+    assert.equal((await read('owner')).ok, true);
+    assert.equal((await read('someone-else')).ok, false);
+
+    const stored = bucket.puts.length;
+    const gone = await scrape({ visibility: 'private', ephemeral: true });
+    assert.equal(frames.at(-1)!.call.requests[0]!.storeLarge, undefined);
+    assert.equal(frames.at(-1)!.artifacts, undefined);
+    assert.equal(gone.artifactId, undefined);
+    assert.equal(bucket.puts.length, stored);
   });
 });
 

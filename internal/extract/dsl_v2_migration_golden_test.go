@@ -459,6 +459,26 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/schema-vehicle",
 	"research-health/schema-dataset",
 	"research-health/schema-medical",
+	// DSL v2 batch 47: bug tracker and browser/editor extension pages. The media and social adapters of the batch are listed above.
+	"developer/bugzilla",
+	"developer/vscode-open-vsx",
+	"developer/browser-addons-amo-cws",
+	// DSL v2 batch 48: storefront and equipment identity pages. The other adapters of the batch are listed above.
+	"commerce-social/smartetailing",
+	"public-records/fcc-id",
+	"public-records/energy-star",
+	// DSL v2 batch 49: job boards. The other adapters of the batch are listed above.
+	"jobs/edu-job-boards",
+	"jobs/healthcare-careers",
+	"jobs/paradox-olivia",
+	// DSL v2 batch 50: large storefronts.
+	"commerce-social/batavus",
+	"commerce-social/shopify-hydrogen",
+	"commerce-social/recharge-bold-subscriptions",
+	"commerce-social/square-online",
+	"commerce-social/squarespace-commerce",
+	"commerce-social/wix-stores",
+	"commerce-social/klaviyo-attentive-forms",
 }
 
 type dslV2MigrationGoldenCase struct {

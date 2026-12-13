@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -695,6 +696,12 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if msg := dsl.ValidateRejectSmallPage(spec.Guard); msg != "" {
 		return fmt.Errorf("%s.%s", scope, msg)
 	}
+	if msg := dsl.ValidateAllowMountShell(spec.Guard); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
+	if msg := dsl.ValidateReplaceLinks(spec); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	if js := spec.Source.JSON; js != nil {
 		switch js.EmbeddedFrom {
 		case "", "inertia_data_page", "script_id", "data_attr", "xssi":
@@ -994,6 +1001,10 @@ func executeDSLV2HTMLRouteGo(
 	if hr.DSLV2 == nil {
 		return nil
 	}
+	rejected, screened := hr.DSLV2.RejectsPage(dsl.Input{Body: ctx.rawHTML, URL: ctx.baseURL, Params: params})
+	if rejected {
+		return nil
+	}
 	spec := hr.DSLV2.Spec()
 	if spec == nil {
 		return nil
@@ -1031,9 +1042,11 @@ func executeDSLV2HTMLRouteGo(
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:              htmlToMD,
 		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
+		JSLiteralToJSON:             dslJSLiteralToJSONGo,
 		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
 		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
 		Sanitizer:                   hooks,
+		PageScreened:                screened,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil
@@ -1087,6 +1100,18 @@ func dslEncodedHTTPSURLHookGo(raw, baseURL string) string {
 	}
 	ref.Scheme = "https"
 	return SanitizeSchemaHTTPSURL(ref.String(), baseURL)
+}
+
+// dslJSLiteralToJSONGo backs `jsObjects` `jsLiteral`: the balanced object literal at the start of src as strict JSON.
+func dslJSLiteralToJSONGo(src string) (string, bool) {
+	raw, _, ok := extractBalancedJSObjectAtM4(src, 0, len(src))
+	if !ok {
+		return "", false
+	}
+	if !json.Valid([]byte(raw)) {
+		raw = normalizeJSObjectLiteralToJSONM4(raw)
+	}
+	return raw, json.Valid([]byte(raw))
 }
 
 // dslExtractMainHTMLDocumentGo backs `source.html.cleanPreset: "html_document"` with the shared main-content

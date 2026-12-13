@@ -333,8 +333,12 @@ export function extractJobPostingJsonLd(
   );
 }
 
-export function formatJobPostingHeaderMarkdown(jp: StructuredJobPosting): string {
-  return callCoreWasm<{ markdown: string }>('jobs_format_header_md', { jobPosting: jp }).markdown;
+/** Facts header for a job posting. Facts that the start of `pageMarkdown` already shows are left out. */
+export function formatJobPostingHeaderMarkdown(jp: StructuredJobPosting, pageMarkdown = ''): string {
+  return callCoreWasm<{ markdown: string }>('jobs_format_header_md', {
+    jobPosting: jp,
+    markdown: pageMarkdown.slice(0, 2000),
+  }).markdown;
 }
 
 export function isJobLegalBoilerplateChunk(text: string, heading = ''): boolean {

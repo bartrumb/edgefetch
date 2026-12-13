@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -53,6 +54,27 @@ func TestStepModesUseTheirHooks(t *testing.T) {
 	for _, bad := range []string{"javascript:alert(1)", "https://127.0.0.1/x", "http://example.com/x"} {
 		if got := run(bad, encode, hooks); got != "" {
 			t.Errorf("encode let %q through as %q", bad, got)
+		}
+	}
+}
+
+func TestAllowMountShell(t *testing.T) {
+	head := `<html><head><title>%s</title><meta property="og:title" content="Ada"></head><body>%s</body></html>`
+	for _, c := range []struct {
+		title, body, url string
+		allow, pass      bool
+	}{
+		{"Ada", `<div id="root"></div>`, "https://example.com/ada", false, false},
+		{"Ada", `<div id="root"></div>`, "https://example.com/ada", true, true},
+		{"Ada", `<app-root></app-root>`, "https://example.com/ada", true, true},
+		// Every other shell rule still holds.
+		{"404 Not Found", `<div id="root"></div>`, "https://example.com/ada", true, false},
+		{"Ada", `<div id="root"></div>`, "https://example.com/login", true, false},
+		{"Ada", "<h1>Page not found</h1>", "https://example.com/ada", true, false},
+	} {
+		g := &GuardSpec{RejectNegativeShell: true, AllowMountShell: c.allow, RequireVars: []string{"t"}}
+		if got := evalPreParseGuard(Input{Body: fmt.Sprintf(head, c.title, c.body), URL: c.url}, g, "html", nil); got != c.pass {
+			t.Errorf("%+v: pass=%v", c, got)
 		}
 	}
 }

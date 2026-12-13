@@ -16,9 +16,6 @@ var (
 )
 
 func init() {
-	extract.RegisterExternalHTMLModeLazy("squarespace_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSquarespaceCommerceHTML(baseURL, rawHTML, "", extractorID))
-	})
 	extract.RegisterExternalHTMLModeLazy("bigcommerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractBigCommerceHTML(baseURL, rawHTML, "", extractorID))
 	})
@@ -28,36 +25,10 @@ func init() {
 	extract.RegisterExternalHTMLModeLazy("shopware_magento_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, "", extractorID))
 	})
-	extract.RegisterExternalHTMLModeLazy("vtex_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "vtex"))
-	})
-	extract.RegisterExternalHTMLModeLazy("sap_occ_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "sap-commerce-occ"))
-	})
-	extract.RegisterExternalHTMLModeLazy("oracle_commerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "oracle-commerce"))
-	})
-	extract.RegisterExternalHTMLModeLazy("hcl_wcs_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "hcl-websphere-commerce"))
-	})
-	extract.RegisterExternalHTMLModeLazy("lightspeed_ecom_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "lightspeed-ecom"))
-	})
-	extract.RegisterExternalHTMLModeLazy("smartetailing_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSmartEtailingHTML(baseURL, rawHTML, "", extractorID))
-	})
 	for _, w2bHTML := range []struct {
 		mode string
 		id   string
 	}{
-		{"ecwid_html", "ecwid"},
-		{"big_cartel_html", "big-cartel"},
-		{"wix_stores_html", "wix-stores"},
-		{"square_online_html", "square-online"},
-		{"spree_solidus_html", "spree-solidus"},
-		{"medusa_html", "medusa"},
-		{"saleor_html", "saleor"},
-		{"prestashop_html", "prestashop"},
 		{"legacy_cart_html", "legacy-cart"},
 		{"headless_commerce_html", "headless-commerce"},
 	} {
@@ -158,8 +129,6 @@ func postFetchResultToExtract(res *PostFetchSiteResult) *extract.DeclarativePost
 		Records:       catalogRecordsToMaps(res.Records),
 	}
 }
-
-func boolPtr(b bool) *bool { return &b }
 
 // wooListTwinURL passes the twin fetch URL to the WooCommerce list formatter only when it differs from the page URL
 // (a custom-domain /shop/ or /product-category/<slug>/ page upgraded to the Store API), which is what makes an

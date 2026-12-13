@@ -37,6 +37,7 @@ type rawManifest struct {
 	Uses            string         `json:"uses"`
 	Routes          []rawRoute     `json:"routes"`
 	HTMLRoutes      []rawHTMLRoute `json:"htmlRoutes"`
+	Catalog         map[string]any `json:"catalog"`
 }
 
 type rawRoute struct {
@@ -309,7 +310,8 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 			}
 		}
 
-		if adapterUsedGo {
+		// `catalog.platform` selects a Go catalog reader, so the adapter keeps Go code even when all its routes are data.
+		if adapterUsedGo || m.Catalog != nil {
 			res.AdaptersWithGoCode++
 		} else {
 			sort.Strings(pureModes)
@@ -512,7 +514,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	nextChain := append(append([]string(nil), chain...), fn.DisplayName)
 
 	if matchedCase != nil {
-		// Only treat matchedCase as a dispatch/impl branch if it returns or assigns a doc/result (not a boolean marker check like ExtractWave2aCommerceHTML).
+		// Only treat matchedCase as a dispatch/impl branch if it returns or assigns a doc/result (not a boolean marker check like ExtractWave2bCommerceHTML).
 		if caseReturnsOrAssignsResult(idx, pp, matchedCase.Body) {
 			if isNoOpNilReturn(matchedCase.Body) {
 				sp := idx.Fset.Position(matchedCase.Pos())
@@ -1185,7 +1187,7 @@ func findRegisteredClosureTarget(idx *CodebaseIndex, pp *ParsedPackage, fl *ast.
 		}
 		if isExtractorOrFormatterSig(callee) {
 			found = callee
-			// Check if last argument is a non-empty string literal (e.g. ExtractWave2aCommerceHTML(..., "vtex")).
+			// Check if last argument is a non-empty string literal (e.g. ExtractWave2bCommerceHTML(..., "vtex")).
 			if len(ce.Args) > 0 {
 				if lit, okL := stringLiteralValue(ce.Args[len(ce.Args)-1]); okL && lit != "" {
 					passLit = lit

@@ -1,5 +1,28 @@
 [
   {
+    "fixture": "careers-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NeoGov Public Sector Jobs",
+      "markdown": "# NeoGov Public Sector Jobs\n\n| Role | Department | Location | Published |\n| --- | --- | --- | --- |\n| [Logistics Sr. Capital Projects Coordinator](https://www.governmentjobs.com/careers/seattle/jobs/5577940-0) | Seattle Public Utilities | SPU Operation Control Center, 2700 Airport Way S., Seattle | Fri, 11 Dec 2026 |\n| [Lifeguard](https://www.governmentjobs.com/careers/seattle/jobs/5500001-0) | Seattle Parks and Recreation | Various, Seattle | Fri, 11 Dec 2026 |",
+      "links": [
+        "https://www.governmentjobs.com/careers/seattle/jobs/5577940-0",
+        "https://www.governmentjobs.com/careers/seattle/jobs/5500001-0"
+      ]
+    }
+  },
+  {
+    "fixture": "careers-page.json",
+    "case": "negative:invalid-agency",
+    "ok": false
+  },
+  {
+    "fixture": "careers-page.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -407,6 +430,51 @@
   {
     "fixture": "json-root-array.json",
     "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "County of Los Angeles",
+      "markdown": "# County of Los Angeles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Civil Engineer](https://www.governmentjobs.com/careers/lacounty/jobs/4567890/civil-engineer) | Public Works | Alhambra, CA | - | - |\n| [Librarian](https://www.governmentjobs.com/careers/lacounty/jobs/4567891/librarian) | County Library | Downey, CA | - | - |",
+      "links": [
+        "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/civil-engineer",
+        "https://www.governmentjobs.com/careers/lacounty/jobs/4567891/librarian"
+      ],
+      "records": [
+        {
+          "company": "Public Works",
+          "location": "Alhambra, CA",
+          "title": "Civil Engineer",
+          "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/civil-engineer"
+        },
+        {
+          "company": "County Library",
+          "location": "Downey, CA",
+          "title": "Librarian",
+          "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567891/librarian"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   }
 ]

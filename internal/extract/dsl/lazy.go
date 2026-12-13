@@ -5,6 +5,8 @@ import (
 	"container/list"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
+	"unsafe"
 )
 
 // DefaultLazySpecCacheCapacity bounds how many raw-backed specs stay decoded at once.
@@ -32,6 +34,9 @@ type LazySpec struct {
 	// Guarded by lazySpecCache.mu.
 	decoded *Spec
 	elem    *list.Element
+
+	screenOnce sync.Once
+	screen     *Spec // see RejectsPage; nil when only the full spec can decide
 }
 
 // AsAuthored returns a copy of a raw-backed spec whose MarshalJSON emits the recorded JSON instead of re-encoding the
@@ -52,8 +57,33 @@ func NewLazySpec(s Spec) *LazySpec {
 	return &LazySpec{pinned: &s}
 }
 
-// UnmarshalJSON records a copy of the spec's JSON without decoding it.
+// sharedRaw is the buffer UnmarshalSharingRaw decodes; nil otherwise.
+var sharedRaw atomic.Pointer[[]byte]
+
+// UnmarshalSharingRaw is json.Unmarshal for a buffer that nobody changes afterwards: every LazySpec in v points into
+// data instead of copying its JSON. The embedded bundle is almost all specs, so copies would hold it in memory twice.
+func UnmarshalSharingRaw(data []byte, v any) error {
+	sharedRaw.Store(&data)
+	defer sharedRaw.Store(nil)
+	return json.Unmarshal(data, v)
+}
+
+// isPartOf reports whether b is a subslice of buf. Only addresses tell: the decoder may cut the capacity of the slices
+// it hands out. Both slices are live here, so the addresses are comparable.
+func isPartOf(b, buf []byte) bool {
+	if len(b) == 0 || len(buf) == 0 {
+		return false
+	}
+	start, at := uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&b[0]))
+	return at >= start && at-start <= uintptr(len(buf)) && uintptr(len(b)) <= uintptr(len(buf))-(at-start)
+}
+
+// UnmarshalJSON records the spec's JSON without decoding it: a copy, or the bytes themselves in UnmarshalSharingRaw.
 func (l *LazySpec) UnmarshalJSON(b []byte) error {
+	if buf := sharedRaw.Load(); buf != nil && isPartOf(b, *buf) {
+		*l = LazySpec{raw: b[:len(b):len(b)]}
+		return nil
+	}
 	*l = LazySpec{raw: bytes.Clone(b)}
 	return nil
 }

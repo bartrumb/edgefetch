@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 // UniversalSchemaOrgResult holds structured metadata, records, and synthesized Markdown
@@ -2611,9 +2613,9 @@ func markDeadTagScanPathSchemaGo(src string, fromIdx, stopIdx int, mask []uint8)
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		}
 	}
@@ -2655,9 +2657,9 @@ func findTagOpenEndQuoteAwareSchemaGo(src string, fromIdx int, dead *htmlDeadSta
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		} else if ch == '>' {
 			return i

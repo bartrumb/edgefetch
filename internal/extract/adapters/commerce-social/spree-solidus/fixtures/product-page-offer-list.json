@@ -1,0 +1,27 @@
+{
+  "adapterId": "spree-solidus",
+  "mode": "html",
+  "inputUrl": "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit",
+  "mockPayload": "<!doctype html><html><head><title>Espresso Barista Kit</title><link rel=\"preconnect\" href=\"https://cdn.spreecommerce.org\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Espresso Barista Kit\", \"description\": \"A tamper, a knock box and a milk jug.\", \"sku\": \"ESPRESSO-BARISTA-KIT-BLACK\", \"image\": [\"https://spree.sh/kit-black.webp\", \"https://spree.sh/kit-steel.webp\"], \"offers\": [{\"@type\": \"Offer\", \"price\": \"59.99\", \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\", \"name\": \"Color: Black\", \"sku\": \"ESPRESSO-BARISTA-KIT-BLACK\"}, {\"@type\": \"Offer\", \"price\": \"59.99\", \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\", \"name\": \"Color: Stainless Steel\", \"sku\": \"ESPRESSO-BARISTA-KIT-STAINLESS-STEEL\"}]}</script></head><body><h1>Espresso Barista Kit</h1></body></html>",
+  "expectTitleIncludes": "Espresso Barista Kit",
+  "expectMarkdownIncludes": [
+    "| Color: Stainless Steel | `ESPRESSO-BARISTA-KIT-STAINLESS-STEEL` | USD 59.99 | In Stock |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

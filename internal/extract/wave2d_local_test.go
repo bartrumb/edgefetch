@@ -115,7 +115,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		}
 		allManifests = append(allManifests, *m)
 	}
-	if vErr := ValidateDeclarativeManifests(allManifests); vErr != nil {
+	if vErr := ValidateDeclarativeManifestSetClaims(allManifests); vErr != nil {
 		t.Fatalf("ValidateDeclarativeManifests across all manifests failed: %v", vErr)
 	}
 

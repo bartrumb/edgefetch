@@ -1,0 +1,30 @@
+{
+  "adapterId": "open-icecat",
+  "mode": "html",
+  "inputUrl": "https://icecat.biz/en/p/saeco/ca6705-60/water-care-32928991.html",
+  "mockPayload": "<!doctype html><html><head><title>Saeco CA6705/60 Cleaning tablet | Icecat</title><script type=\"application/ld+json\">{\"@type\": \"Dataset\", \"name\": \"Saeco CA6705/60\", \"identifier\": \"CA6705/60\", \"description\": \"Saeco CA6705/60. Product type: Cleaning tablet. Quantity per pack: 6 pc(s)\"}</script></head><body><h1>Saeco CA6705/60 Cleaning tablet</h1><div class=\"my-1\"><div class=\"font-bold\">Brand</div><div class=\"styles_value__x1\">Saeco</div></div><div class=\"my-1\"><div class=\"font-bold\">Product code</div><div class=\"styles_value__x1\">CA6705/60</div></div><div class=\"my-1\"><div class=\"font-bold\">GTIN (EAN/UPC)</div><div class=\"styles_value__x1\">8710103779032</div></div><div class=\"my-1\"><div class=\"font-bold\">Category</div><div class=\"styles_value__x1\">Coffee Maker Parts</div></div><div class=\"my-1\"><div class=\"font-bold\">Icecat Product ID</div><div class=\"styles_value__x1\">32928991</div></div><a href=\"https://objects.icecat.biz/objects/mmo_32928991.pdf\">Brochure</a></body></html>",
+  "expectTitleIncludes": "Saeco CA6705/60",
+  "expectMarkdownIncludes": [
+    "- **GTIN**: `8710103779032`",
+    "- **Brand**: Saeco",
+    "- **MPN**: `CA6705/60`",
+    "Quantity per pack: 6 pc(s)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

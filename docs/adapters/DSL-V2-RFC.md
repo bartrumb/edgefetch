@@ -551,7 +551,7 @@ vars:
 #### 3.3.11 Singular typed record sub-objects, bracket-balanced JS arrays, array-descending `treeWalk` & scalar `splitSep` (batch 42)
 
 - **`recordTypes[*]` `type: object`:** coerces a JSON object (or the first kept object element of an array, or `.` on the active row/root scope) into a single sanitized `map[string]any` sub-object typed by `fields` (`1..32` sub-fields, nesting up to `MaxRecordObjectDepth = 2`, sharing `unwrapField`, `whenVar`, `itemVars`, `defaultEmpty`, `keepEmpty`, `unlessField`, `firstOnly`, and the `MaxRecordObjectCells` per-record budget with `type: objects`; `maxItems` and `sep` are rejected).
-- **`source.html.jsObjects.<name>.allowArray: true` (P26):** extends the linear quote/escape-aware balanced JS literal reader to accept either `{...}` (`map[string]any`) or `[...]` (`[]any`), selecting whichever delimiter opens first (or immediately after `=` / `:` when `assign: true`) and decoding under the same `maxBytes` (`<= 512 KiB`) and `maxDepth` (`<= 64`) bounds.
+- **`source.html.jsObjects.<name>.allowArray: true` (P26):** extends the linear quote/escape-aware balanced JS literal reader to accept either `{...}` (`map[string]any`) or `[...]` (`[]any`), selecting whichever delimiter opens first (or immediately after `=` / `:` when `assign: true`) and decoding under the same `maxBytes` (`<= 1,500,000`) and `maxDepth` (`<= 64`) bounds.
 - **`collections.*.treeWalk.walkArrays: true`:** when `walkObjectFields: true`, also descends into array-valued fields (and nested arrays or array-valued `rootPaths`) up to `maxDepth` and `maxNodes`, visiting object elements at `path[i]` (for Next.js / React Query / tRPC dehydrated query arrays).
 - **`collections.*.splitSep` (`1..16` bytes, requires `scalarRows: true`):** splits a string scalar at `arrayPath` / `arrayPaths` on `splitSep` into non-blank `{"_value": part}` rows (`<= MaxCollectionItems`) while leaving array values on the standard `scalarRows` path.
 - **`ConditionSpec.fields` (`1..16` non-empty dot-paths of `<= 256` bytes, mutually exclusive with `field` and `var`):** multi-field OR shorthand on condition leaves (`guard.rejectWhen`, `requireWhen`, `filter`, `preferWhere`, `stopWhere`, `variants[].when.condition`, `steps[].when`); holds when any listed field satisfies `op` / `fieldTypes` / `caseInsensitive` (before `not` negation).
@@ -560,7 +560,7 @@ vars:
 
 - **`autoColumns.records.keys: "headers" | "headersSnake"` + `col0Key` & `autoColumns.defaultFirstHeader`:** keys `from: "headerRow"` (or labeled `autoColumns`) records by resolved plain column headers or snake_case header identifiers (with optional `col0Key` override for column 0), and labels blank column-0 header cells via `defaultFirstHeader` (`<= 32` chars).
 - **`source.html.tables.<name>.minCols` & `rowHrefField`, and `sections[].tableSeparator: "compactTrailingSpace"`:** `minCols` (`0..32`) skips narrow layout tables; `rowHrefField` captures the first non-anchor `<a href>` per row; and `"compactTrailingSpace"` emits `|---|---| ` table dividers.
-- **`source.html.jsObjects.<name>.locate[].maxOccurrences`, `source.html.nuxtData.<name>` & `guard.gateChallengePlatform`:** `maxOccurrences` (`0..8`, default `1`) retries multi-occurrence global assignments past empty `{}`/`[]` initializers; `nuxtData` (`<= 4` entries, `maxBytes <= 512 KiB`, `maxObjects <= 200`, depth `<= 4`) hydrates Nuxt 3 / `devalue` flat-indexed `<script id="__NUXT_DATA__">` arrays on `source.html`; and `gateChallengePlatform` exempts passive Cloudflare script tags on `>= 16 KiB` or rich-body content pages.
+- **`source.html.jsObjects.<name>.locate[].maxOccurrences`, `source.html.nuxtData.<name>` & `guard.gateChallengePlatform`:** `maxOccurrences` (`0..8`, default `1`) retries multi-occurrence global assignments past empty `{}`/`[]` initializers; `nuxtData` (`<= 4` entries, `maxBytes <= 1,500,000`, `maxObjects <= 200`, depth `<= 4`) hydrates Nuxt 3 / `devalue` flat-indexed `<script id="__NUXT_DATA__">` arrays on `source.html`; and `gateChallengePlatform` exempts passive Cloudflare script tags on `>= 16 KiB` or rich-body content pages.
 - **`guard.rejectShellProbe`:** probe needles that reject only when the page has no rich-body marker (JSON-LD, `<h1`, `<article`, `<table`, Next/Nuxt state): the conditional empty app-shell check, unlike the unconditional `rejectAnyProbe`.
 - **`source.html.selectAll.<name>.parentHeading` & `sections[].groupBy.compactHeading`:** `parentHeading: { parentCss, headingCss, intoField }` attaches the nearest matching ancestor's heading text to each `selectAll` item (also in `htmlFragments`); `compactHeading: true` renders single-newline `### <group>\n` list/table group headers.
 
@@ -570,6 +570,27 @@ vars:
 - **`guard.rejectSmallPage`:** `[{ maxBytes, anyOf, unlessAny }]` refuses short pages that carry outage or empty-shell wording, and keeps long pages that only mention it.
 - **`op: resolveUrl` `mode: encode` & `op: plainField` `mode: richMarkdown`:** Schema.org link and rich-text rules as steps.
 - **`sections[].columns[].keepLink`:** keeps a one-link table cell whole when its label fits the cell limit.
+
+#### 3.3.14 Empty app mounts with the card in the head (batch 47)
+
+- **`guard.allowMountShell`:** keeps a page whose body is only an empty app mount when `requireVars` finds the card in the head. Needs `rejectNegativeShell` and `requireVars`.
+
+#### 3.3.15 Microdata and replaced links (batch 48)
+
+- **`source.html.jsonLd.<name>.microdata: true`:** when no JSON-LD node matches `types`, reads the page's Microdata items of those types as nodes of the same shape, so one spec covers both markups.
+- **`emit.replaceLinks: true`:** the result holds only the links the spec collects (`linksVars`, `linkTemplates`, `collectLinkVars`). Without it the page's other links follow them. Needs `source.kind` `html` or `hydration`.
+
+#### 3.3.16 JavaScript literals and text with lines (batch 49)
+
+- **`source.html.jsObjects.<name>.locate[].jsLiteral: true`:** reads page state written as JavaScript (single quotes, bare keys, comments, trailing commas). Needs `assign`; not with `allowArray`. `maxBytes` goes up to 1,500,000 here and for `nuxtData`.
+- **`op: plainField` `mode: textLines`:** plain text of an HTML fragment that keeps paragraphs and list lines.
+- **`emit.headingTemplate` with `allowEmptyTitle`:** prints the heading also when the document has no title.
+
+#### 3.3.17 JSON in marked script elements (batch 50)
+
+- **`source.html.jsObjects.<name>.locate[].scriptTag: true`:** looks for the anchor in the opening tags of `<script>` elements that hold JSON and reads the element's whole body (`<script data-product-json>{...}</script>`). Not with `assign` or `allowArray`.
+- **`source.html.jsObjects.<name>.locate[].attribute: true`:** takes the anchor as an attribute name and reads the JSON object in its quoted value (`<div data-product="{&quot;id&quot;:1}">`). Not with `assign`, `scriptTag` or `allowArray`.
+- **`source.html.jsObjects.<name>.requirePaths`:** up to 4 dot-paths; an object where none of them has a value is skipped and the search goes on. Not with `allowArray`.
 
 ---
 

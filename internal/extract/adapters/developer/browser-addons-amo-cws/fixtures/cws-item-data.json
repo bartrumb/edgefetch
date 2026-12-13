@@ -1,0 +1,29 @@
+{
+  "adapterId": "browser-addons-amo-cws",
+  "mode": "html",
+  "inputUrl": "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Bitwarden Password Manager - Chrome Web Store</title><meta property=\"og:title\" content=\"Bitwarden Password Manager - Chrome Web Store\"><meta property=\"og:description\" content=\"Bitwarden easily secures all your passwords\"></head><body><h1>Bitwarden Password Manager</h1><div><span>7M</span><span>users</span></div><div>Version</div><div>2026.11.1</div><script>AF_initDataCallback({key: 'ds:1', hash: '1', data:[], sideChannel: {}});</script><script>AF_initDataCallback({key: 'ds:0', hash: '2', data:[[\"nngceckbapebfimnlniiiahkandclblb\", \"https://lh3.googleusercontent.com/a\", \"Bitwarden Password Manager\", 2.756038647342995, 8279, \"https://lh3.googleusercontent.com/b\", \"Bitwarden easily secures all your passwords\", \"https://bitwarden.com/\", 1, null, null, [\"make_chrome_yours/privacy\", null, 22], 1, null, 7000000, 1]], sideChannel: {}});</script></body></html>",
+  "expectTitleIncludes": "Bitwarden Password Manager",
+  "expectMarkdownIncludes": [
+    "- **Version**: `2026.11.1`\n- **Users**: 7,000,000+\n- **Rating**: 2.8 out of 5, ratings: 8,279"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "item-gone",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Example - Chrome Web Store</title></head><body><h1>Example</h1><div>Version</div><div>1.0</div><p>This item is no longer available.</p></body></html>"
+    }
+  ]
+}

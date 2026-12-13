@@ -71,6 +71,70 @@
     "ok": false
   },
   {
+    "fixture": "product-page-image-objects.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Black Tank",
+      "description": "Narrow cami straps and a button placket.",
+      "markdown": "# Black Tank\n\n- **SKU**: `00005`\n- **Price**: USD 17.99\n- **Availability**: In Stock\n\n## Description\n\nNarrow cami straps and a button placket.",
+      "links": [
+        "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496323.jpg",
+        "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496470.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Narrow cami straps and a button placket.",
+          "handle": "00005",
+          "images": [
+            "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496323.jpg",
+            "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/850496470.jpg"
+          ],
+          "options": [],
+          "origin": "https://mdemo.company.site",
+          "platform": "ecwid",
+          "productId": "00005",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Black Tank",
+          "updatedAt": null,
+          "url": "https://mdemo.company.site/Black-Tank-p109736045",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 17.99,
+              "sku": "00005",
+              "title": "Black Tank",
+              "variantId": "00005"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-image-objects.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-image-objects.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-image-objects.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "product.json",
     "case": "positive",
     "ok": true,

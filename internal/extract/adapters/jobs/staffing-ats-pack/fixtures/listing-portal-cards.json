@@ -1,0 +1,28 @@
+{
+  "adapterId": "staffing-ats-pack",
+  "mode": "html",
+  "inputUrl": "https://jobs.crelate.com/portal/promotive",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Promotive Jobs | Crelate</title></head><body><h1>Promotive Jobs</h1><div class=\"portal-job\"><h3><a href=\"/portal/promotive/job/a1\">Welder</a></h3><span class=\"location\">Reno, NV</span></div><div class=\"portal-job\"><h3><a href=\"/portal/promotive/job/b2\">Firmware Engineer</a></h3><span class=\"location\">San Diego, CA</span></div></body></html>",
+  "expectTitleIncludes": "Staffing ATS Open Roles",
+  "expectMarkdownIncludes": [
+    "Welder",
+    "San Diego, CA"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

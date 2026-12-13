@@ -6,7 +6,7 @@
     "doc": {
       "title": "Solidus Hoodie",
       "description": "Warm fleece pullover hoodie from Solidus.",
-      "markdown": "# Solidus Hoodie\n\n- **SKU**: `SOL-HOODIE-01`\n- **Price**: USD 29.99\n\n## Description\n\nWarm fleece pullover hoodie from Solidus.",
+      "markdown": "# Solidus Hoodie\n\n- **SKU**: `SOL-HOODIE-01`\n- **Price**: USD 29.99\n- **Availability**: In Stock\n\n## Description\n\nWarm fleece pullover hoodie from Solidus.",
       "records": [
         {
           "descriptionText": "Warm fleece pullover hoodie from Solidus.",
@@ -24,7 +24,7 @@
           "url": "https://demo.solidus.io/products/solidus-hoodie",
           "variants": [
             {
-              "available": null,
+              "available": true,
               "compareAt": null,
               "currency": "USD",
               "grams": null,
@@ -58,6 +58,70 @@
   },
   {
     "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Espresso Barista Kit",
+      "description": "A tamper, a knock box and a milk jug.",
+      "markdown": "# Espresso Barista Kit\n\n- **SKU**: `ESPRESSO-BARISTA-KIT-BLACK`\n- **Price**: USD 59.99\n- **Availability**: In Stock\n\n## Description\n\nA tamper, a knock box and a milk jug.\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Color: Black | `ESPRESSO-BARISTA-KIT-BLACK` | USD 59.99 | In Stock |\n| Color: Stainless Steel | `ESPRESSO-BARISTA-KIT-STAINLESS-STEEL` | USD 59.99 | In Stock |",
+      "links": [
+        "https://spree.sh/kit-black.webp",
+        "https://spree.sh/kit-steel.webp"
+      ],
+      "records": [
+        {
+          "descriptionText": "A tamper, a knock box and a milk jug.",
+          "handle": "ESPRESSO-BARISTA-KIT-BLACK",
+          "images": [
+            "https://spree.sh/kit-black.webp",
+            "https://spree.sh/kit-steel.webp"
+          ],
+          "options": [],
+          "origin": "https://demo.spreecommerce.org",
+          "platform": "spree-solidus",
+          "productId": "ESPRESSO-BARISTA-KIT-BLACK",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Espresso Barista Kit",
+          "updatedAt": null,
+          "url": "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 59.99,
+              "sku": "ESPRESSO-BARISTA-KIT-BLACK",
+              "title": "Espresso Barista Kit",
+              "variantId": "ESPRESSO-BARISTA-KIT-BLACK"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-offer-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-list.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offer-list.json",
     "case": "negative:empty-spa-shell",
     "ok": false
   },

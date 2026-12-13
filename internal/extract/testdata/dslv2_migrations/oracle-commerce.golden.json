@@ -109,6 +109,69 @@
     "ok": false
   },
   {
+    "fixture": "product-page-offered-item.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GoodSense Trash Bags, 30-gal.",
+      "description": "TRASH BAG 9CT 30GL",
+      "author": "Good Sense",
+      "markdown": "# GoodSense Trash Bags, 30-gal.\n\n- **Brand**: Good Sense\n- **SKU**: `805937`\n- **Price**: USD 1.50\n- **Availability**: In Stock\n\n## Description\n\nTRASH BAG 9CT 30GL",
+      "links": [
+        "https://www.dollartree.com/ccstore/v1/images/?source=/file/products/805937.jpg\u0026height=300\u0026width=300"
+      ],
+      "records": [
+        {
+          "descriptionText": "TRASH BAG 9CT 30GL",
+          "handle": "805937",
+          "images": [
+            "https://www.dollartree.com/ccstore/v1/images/?source=/file/products/805937.jpg\u0026height=300\u0026width=300"
+          ],
+          "options": [],
+          "origin": "https://www.dollartree.com",
+          "platform": "oracle-commerce",
+          "productId": "805937",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "GoodSense Trash Bags, 30-gal.",
+          "updatedAt": null,
+          "url": "https://www.dollartree.com/trash-bags/805937",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 1.5,
+              "sku": "805937",
+              "title": "GoodSense Trash Bags, 30-gal.",
+              "variantId": "805937"
+            }
+          ],
+          "vendor": "Good Sense"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-offered-item.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offered-item.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-offered-item.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "search.json",
     "case": "positive",
     "ok": true,

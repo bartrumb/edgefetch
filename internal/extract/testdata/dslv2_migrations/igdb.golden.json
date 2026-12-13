@@ -543,5 +543,67 @@
     "fixture": "default.json",
     "case": "negative:maintenance",
     "ok": false
+  },
+  {
+    "fixture": "game-page-details.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hades II",
+      "description": "Short text from the page head.",
+      "markdown": "# Hades II\n\n- **Release Date**: 2025-09-25\n- **Developer**: Supergiant Games\n- **Publisher**: Supergiant Games\n- **Platforms**: Mac, PlayStation 5, Xbox Series X|S\n- **Genres**: Role-playing (RPG), Adventure\n\nShort text from the page head.\n\n## About\n\nLonger text about the game.",
+      "records": [
+        {
+          "developer": "Supergiant Games",
+          "genres": [
+            "Role-playing (RPG)",
+            "Adventure"
+          ],
+          "platforms": [
+            "Mac",
+            "PlayStation 5",
+            "Xbox Series X|S"
+          ],
+          "publisher": "Supergiant Games",
+          "releaseDate": "2025-09-25",
+          "title": "Hades II"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "game-page-details.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "game-page-details.json",
+    "case": "negative:challenge",
+    "ok": false
+  },
+  {
+    "fixture": "game-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hades II",
+      "description": "Battle beyond the Underworld with dark sorcery.",
+      "markdown": "# Hades II\n\nBattle beyond the Underworld with dark sorcery.",
+      "records": [
+        {
+          "title": "Hades II"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "game-page.json",
+    "case": "negative:not-found",
+    "ok": false
+  },
+  {
+    "fixture": "game-page.json",
+    "case": "negative:challenge",
+    "ok": false
   }
 ]

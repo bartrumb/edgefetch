@@ -1520,6 +1520,20 @@ func isSchemeDowngradeRedirect(origURL string, hop int, parsedCur *url.URL, allo
 	return allow(&cloned) == nil
 }
 
+const robotsDowngradeReason = "robots_unreachable: robots.txt is only served over http (HTTPS-to-HTTP redirect downgrade is not permitted)"
+
+// sameHostHTTPSUpgrade returns next over HTTPS when an HTTPS page redirects to plain HTTP on its own host and default
+// port, else nil.
+func sameHostHTTPSUpgrade(cur, next *url.URL) *url.URL {
+	if cur.Scheme != "https" || next.Scheme != "http" || !strings.EqualFold(cur.Hostname(), next.Hostname()) ||
+		(next.Port() != "" && next.Port() != "80") || (cur.Port() != "" && cur.Port() != "443") {
+		return nil
+	}
+	up := *next
+	up.Scheme, up.Host = "https", cur.Host
+	return &up
+}
+
 func isSyntheticRedirectBlockBody(status int, body []byte) bool {
 	if status != http.StatusForbidden || len(body) == 0 || len(body) > 512 {
 		return false
@@ -2269,6 +2283,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 	robotsCtx, cancelAll := context.WithTimeout(context.WithoutCancel(ctx), robTimeout)
 	defer cancelAll()
 	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+	visited := map[string]bool{curURL.String(): true}
 
 	for hop := 0; hop <= MaxRedirects; hop++ {
 		if c.allow != nil {
@@ -2356,11 +2371,28 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 				}, politeness.DefaultThrottlePause
 			}
 			nextURL := curURL.ResolveReference(locURL)
-			if c.allow != nil {
-				if err := c.allow(nextURL); err != nil {
+			if upgraded := sameHostHTTPSUpgrade(curURL, nextURL); upgraded != nil {
+				// The file is asked for over HTTPS instead; nothing is ever sent in clear text. A site that answers the
+				// upgraded address with the same redirect has no HTTPS copy, and that is not the same as having no rules.
+				if visited[upgraded.String()] {
 					return &politeness.RobotsEntry{
 						Distressed: true,
-						Reason:     "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error()),
+						Reason:     robotsDowngradeReason,
+						ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+					}, politeness.DefaultThrottlePause
+				}
+				nextURL = upgraded
+			}
+			visited[nextURL.String()] = true
+			if c.allow != nil {
+				if err := c.allow(nextURL); err != nil {
+					reason := "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error())
+					if isSchemeDowngradeRedirect(curURL.String(), 1, nextURL, c.allow) {
+						reason = robotsDowngradeReason
+					}
+					return &politeness.RobotsEntry{
+						Distressed: true,
+						Reason:     reason,
 						ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
 					}, politeness.DefaultThrottlePause
 				}

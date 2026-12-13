@@ -1,0 +1,50 @@
+{
+  "adapterId": "medusa",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/dk/products/hoodie",
+  "mockPayload": "<!doctype html><html><head><title>Hoodie | Shop</title></head><body><h1>Sale</h1><div data-testid=\"product-title\">Zip <i>Hoodie</i></div><p data-testid=\"product-description\">Heavy [cotton].</p><script>self.__next_f.push([1,\"{\\\"title\\\":\\\"Other name\\\",\\\"handle\\\":\\\"hoodie\\\",\\\"sku\\\":\\\"H`_14\\\",\\\"barcode\\\":\\\"7867694356973\\\",\\\"currency_code\\\":\\\"eur\\\",\\\"amount\\\":6500,\\\"calculated_amount\\\":62.3,\\\"thumbnail\\\":\\\"https://cdn.example.com/h i.png\\\",\\\"variants\\\":[\\\"variant_01\\\"]}\"])</script></body></html>",
+  "expectTitleIncludes": "Zip Hoodie",
+  "expectMarkdownIncludes": [
+    "- **Handle**: `hoodie`",
+    "- **SKU**: `H_14`",
+    "- **GTIN**: `7867694356973`",
+    "- **Price**: EUR 62.30"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "plain-next-site",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Hoodie</title></head><body><h1>Zip Hoodie</h1><p>Lamps for every room of the house, shipped in two days.</p><script>self.__next_f.push([1,\"{\\\"title\\\":\\\"Hoodie\\\",\\\"sku\\\":\\\"A\\\"}\"])</script></body></html>"
+    },
+    {
+      "name": "title-id-only",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Hoodie</title></head><body><h1 data-testid=\"product-title\">Zip Hoodie</h1><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    },
+    {
+      "name": "product-id-only",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Hoodie</title></head><body><h1>Zip Hoodie</h1><p>Lamps for every room of the house, shipped in two days.</p><script>self.__next_f.push([1,\"{\\\"id\\\":\\\"prod_01\\\",\\\"sku\\\":\\\"A\\\"}\"])</script></body></html>"
+    },
+    {
+      "name": "medusa-blog",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Blog</title><meta name=\"generator\" content=\"medusajs\"></head><body><h1>News</h1><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    }
+  ]
+}

@@ -3076,7 +3076,7 @@ export async function executeExtractCall(params: {
 
         // P4: Prepend structured JobPosting facts header so pay/workplace/location rank #1 during passage selection!
         if (jobPosting) {
-          const jpHdr = formatJobPostingHeaderMarkdown(jobPosting);
+          const jpHdr = formatJobPostingHeaderMarkdown(jobPosting, md);
           if (jpHdr && !/\*\*Compensation\*\*:/.test(md.slice(0, 400))) {
             const safeJpTitle = sanitizeInlineHtmlInMarkdown(jobPosting.title, finalUrl).replace(/\s+/g, ' ').trim();
             const safeJpHdr = sanitizeInlineHtmlInMarkdown(jpHdr, finalUrl).trim();

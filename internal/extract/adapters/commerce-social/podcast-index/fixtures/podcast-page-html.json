@@ -1,0 +1,22 @@
+{
+  "adapterId": "podcast-index",
+  "mode": "html",
+  "inputUrl": "https://podcastindex.org/podcast/920666",
+  "mockPayload": "<!doctype html><!-- Trimmed by hand to the parts the adapter reads. --><html lang=\"en\"><head><title>Podcasting 2.0 - Podcast Index</title><meta property=\"og:title\" content=\"Podcasting 2.0\"><meta property=\"og:description\" content=\"The Podcast Index presents Podcasting 2.0.\"><script type=\"application/ld+json\">{\"@type\": \"PodcastSeries\", \"name\": \"Podcasting 2.0\", \"description\": \"The Podcast Index presents Podcasting 2.0, upgrading podcasting.\"}</script></head><body></body></html>",
+  "expectTitleIncludes": "Podcasting 2.0",
+  "expectMarkdownIncludes": [
+    "# Podcasting 2.0\n\nThe Podcast Index presents Podcasting 2.0, upgrading podcasting."
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>"
+    }
+  ]
+}

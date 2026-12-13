@@ -416,7 +416,8 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 				continue
 			}
 			if req.Method == "Fetch.enable" {
-				cdpSawFetchEnable.Store(true)
+				// The challenge guard alone pauses Document responses; header injection needs a request-stage pattern first.
+				cdpSawFetchEnable.Store(!bytes.Contains(raw, []byte(`"patterns":[{"requestStage":"Response"`)))
 			}
 			send := func(v any) {
 				b, _ := json.Marshal(v)
@@ -630,7 +631,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 		t.Fatalf("expected auto render with copied ResponseHeaders, got %+v", rAuto[0])
 	}
 	if cdpSawFetchEnable.Load() {
-		t.Fatal("expected cross-origin renderMode=auto redirect to strip X-Test before CDP (Fetch.enable must not be called)")
+		t.Fatal("expected cross-origin renderMode=auto redirect to strip X-Test before CDP (Fetch.enable must not intercept requests)")
 	}
 
 	// gap>0 + 429 Retry-After: 30 -> bumpGlobalThrottle.

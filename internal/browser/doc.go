@@ -26,5 +26,6 @@
 //  3. Outbound TCP dials attach `politeness.RejectNonPublicPeer` (`net.Dialer.Control`) so DNS-rebinding targets
 //     resolving to RFC 1918, loopback, link-local, CGNAT, NAT64, or IPv6 transition prefixes abort before SYN.
 //  4. Rendered DOMs are checked via `extract.DetectRenderedChallenge`; anti-bot/CAPTCHA challenges halt
-//     immediately with [ErrChallengeDetected] and are never clicked through or waited out.
+//     immediately with [ErrChallengeDetected] and are never clicked through or waited out. A challenge
+//     document is refused at the response stage, before its own script can run and solve it.
 package browser

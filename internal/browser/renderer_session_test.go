@@ -869,7 +869,7 @@ func TestR11S4ResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T
 		case "Target.attachToTarget":
 			send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-r11-s4"}})
 		case "Fetch.enable":
-			fetchEnabled.Store(true)
+			fetchEnabled.Store(pausesRequests(req.Params))
 			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
 		case "Page.getFrameTree":
 			u, _ := curDocURL.Load().(string)

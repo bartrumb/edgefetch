@@ -932,11 +932,19 @@ func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *Dec
 	}
 	var bullets []string
 	var rows [][]string
+	var listings []string
 	if doc != nil {
 		if sub := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".releaseheader .subheader, .artistheader .subheader")), 200); sub != "" {
-			bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(sub))
+			// The "~" before the entity type is the site's decoration, not part of the value.
+			if sub = strings.TrimSpace(strings.TrimPrefix(sub, "~")); sub != "" {
+				bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(sub))
+			}
 		}
+		listings = wave3MediaMusicBrainzListings(doc)
 		for _, tr := range doc.Select("table.tbl tbody tr", wave3MediaMaxRecords) {
+			if len(listings) > 0 {
+				break // an artist, label or release-group page lists entities; only a release page has tracks
+			}
 			tds := tr.Select("td", 6)
 			if len(tds) >= 2 {
 				pos := SanitizeSchemaPlainField(waveCommonCleanText(tds[0].Text()), 16)
@@ -952,7 +960,7 @@ func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *Dec
 		}
 	}
 	desc := waveCommonExtractMetaDesc(rawHTML)
-	if len(bullets) == 0 && len(rows) == 0 && desc == "" {
+	if len(bullets) == 0 && len(rows) == 0 && len(listings) == 0 && desc == "" {
 		return nil
 	}
 	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
@@ -962,6 +970,7 @@ func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *Dec
 	if desc != "" {
 		blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(desc))
 	}
+	blocks = append(blocks, listings...)
 	if len(rows) > 0 {
 		blocks = append(blocks, "## Tracklist\n\n"+formatDeclarativeGFMTable([]string{"#", "Title", "Length"}, rows))
 	}
@@ -972,6 +981,76 @@ func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *Dec
 		Markdown:    strings.Join(blocks, "\n\n"),
 		Records:     []map[string]any{{"title": title}},
 	}
+}
+
+// wave3MediaMusicBrainzListings renders the entity tables of a MusicBrainz page (`table.tbl` whose thead names two or
+// more columns) with their own columns, one section per table. Tables with a Year column are the artist's discography,
+// grouped under the preceding heading (Album, Single, ...). A release's medium table has one thead cell ("CD 1") and is
+// not a listing.
+func wave3MediaMusicBrainzListings(doc *HTMLDoc) []string {
+	var blocks []string
+	heading, inDiscography, total := "", false, 0
+	for _, n := range doc.Select("h2, h3, table.tbl", 200) {
+		if n.Tag() != "table" {
+			heading = SanitizeSchemaPlainField(waveCommonCleanText(n.Text()), 120)
+			continue
+		}
+		ths := n.Select("thead th", 12)
+		type column struct {
+			idx  int
+			name string
+		}
+		var cols []column
+		hasYear := false
+		for i, th := range ths {
+			if name := SanitizeSchemaPlainField(waveCommonCleanText(th.Text()), 60); name != "" { // checkbox columns have no name
+				cols = append(cols, column{i, name})
+				hasYear = hasYear || strings.EqualFold(name, "Year")
+			}
+		}
+		if len(cols) < 2 || cols[0].name == "#" {
+			continue
+		}
+		var rows [][]string
+		for _, tr := range n.Select("tbody tr", wave3MediaMaxRecords) {
+			if total >= wave3MediaMaxRecords {
+				break
+			}
+			tds := tr.Select("td", 12)
+			if len(tds) != len(ths) {
+				continue
+			}
+			row, filled := make([]string, len(cols)), false
+			for i, c := range cols {
+				v := SanitizeSchemaPlainField(waveCommonCleanText(tds[c.idx].Text()), 180)
+				filled = filled || v != ""
+				row[i] = wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(v), "-")
+			}
+			if filled {
+				rows, total = append(rows, row), total+1
+			}
+		}
+		if len(rows) == 0 {
+			continue
+		}
+		names := make([]string, len(cols))
+		for i, c := range cols {
+			names[i] = escapeDeclMarkdownBrackets(c.name)
+		}
+		table := formatDeclarativeGFMTable(names, rows)
+		switch {
+		case !hasYear:
+			table = "## " + escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(heading, "Listing")) + "\n\n" + table
+		case heading != "" && !strings.EqualFold(heading, "Discography"):
+			table = "### " + escapeDeclMarkdownBrackets(heading) + "\n\n" + table
+		}
+		if hasYear && !inDiscography {
+			table = "## Discography\n\n" + table
+		}
+		inDiscography = hasYear
+		blocks = append(blocks, table)
+	}
+	return blocks
 }
 
 // ── #379 Discogs (`discogs_html`; `discogs_json` runs the adapter's dslV2 spec) ──────────────────

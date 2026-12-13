@@ -7,6 +7,22 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 
+### Fixed
+- **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
+  (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
+  then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
+  on another node, or replaced by the SPA or Wayback fallback, also when an older node reports them as `ok`.
+- The browser refuses a challenge page before its script can run, also with `renderMode: "always"`, after a click, and
+  in a kept session.
+- A challenge on a site's own API endpoint is final for the page too; the page itself is no longer fetched afterwards.
+- `musicbrainz-coverart`: artist pages list their releases under "Discography" with the real columns, not as a
+  tracklist. Release pages keep the tracklist.
+- `edx-coursera` no longer cuts financial aid, credits, workload, language and similar course facts mid-word.
+- Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
+
 ## [2.8.55] - 2026-12-12
 
 ### Added

@@ -1,0 +1,14 @@
+{
+  "adapterId": "edx-coursera",
+  "mode": "html",
+  "inputUrl": "https://www.coursera.org/learn/introduction-to-public-health",
+  "mockPayload": "<!doctype html><html><head><title>Introduction to Public Health | Coursera</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Course\", \"name\": \"Introduction to Public Health\", \"description\": \"How communities measure and improve health.\", \"provider\": {\"@type\": \"Organization\", \"name\": \"Example University\"}, \"financialAidEligible\": \"Financial Aid available for eligible students and learners on reduced income\", \"numberOfCredits\": \"3 credits towards the Master of Public Health degree\", \"courseWorkload\": \"Approximately 12 weeks at 6 to 8 hours a week, with an optional two-week capstone project at the end\", \"programType\": \"Professional Certificate with graded assignments, peer review and a final supervised capstone\", \"inLanguage\": \"English, with subtitles in Spanish, French, Portuguese and Arabic\"}</script></head><body><h1>Introduction to Public Health</h1></body></html>",
+  "expectTitleIncludes": "Introduction to Public Health",
+  "expectMarkdownIncludes": [
+    "Financial Aid available for eligible students and learners on reduced income",
+    "3 credits towards the Master of Public Health degree",
+    "Approximately 12 weeks at 6 to 8 hours a week, with an optional two-week capstone project at the end",
+    "Professional Certificate with graded assignments, peer review and a final supervised capstone",
+    "English, with subtitles in Spanish, French, Portuguese and Arabic"
+  ]
+}

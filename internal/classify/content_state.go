@@ -980,9 +980,6 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 
 	// --- Layer 2 & Layer 4: Structural Content Veto & Payload Geometry Check on 200 OK ---
 	if status >= 200 && status < 300 {
-		if visibleWords >= 120 {
-			return nil
-		}
 		if hasRichSchemaJSONLDCSGo(sample) {
 			return nil
 		}
@@ -999,6 +996,15 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				return nil
 			}
 		}
+	}
+
+	checkTitle := extractRawTitle(sample)
+	if checkTitle == "" {
+		checkTitle = in.Title
+	}
+	browserCheck := detectBrowserCheckPage(in.RawHTML, checkTitle, visibleWords)
+	if status >= 200 && status < 300 && visibleWords >= 120 {
+		return browserCheck
 	}
 
 	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, hydration JSON, Markdown fences, & blockquotes ---
@@ -1198,14 +1204,8 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				Summary:    "anti-bot challenge page (" + effectiveTitle + ")",
 			}
 		}
-		anubisSrc := scrubbedLower
-		if len(noDataScripts) != len(noComments) || noDataScripts != noComments {
-			anubisSrc = strings.ToLower(stripWafDropBlocksLinearCSGo(noComments, false, false))
-		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
-			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			hasAnubisPoWMarkersCSGo(anubisSrc) ||
-			hasHashcashPoWMarkersCSGo(scrubbedLower) {
+			strings.Contains(scrubbedLower, "please wait while we check your browser") {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",
@@ -1214,6 +1214,11 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				Summary:    "JavaScript / proof-of-work anti-bot interstitial",
 			}
 		}
+	}
+
+	// 9b. Pages whose script passes the check by itself (proof of work, Fastly client challenge, Anubis).
+	if browserCheck != nil {
+		return browserCheck
 	}
 
 	// 10. Azure Front Door / Application Gateway WAF HTTP 406 block (< 60 visible words, <= 16 KiB body)
@@ -2480,9 +2485,7 @@ func hasAnubisPoWMarkersCSGo(lowerBody string) bool {
 	if hasPhrase && (strings.Contains(lowerBody, "anubis") || hasScriptOrAsset) {
 		return true
 	}
-	return hasScriptOrAsset && strings.Contains(lowerBody, "/.within.website/x/xess/") &&
-		(strings.Contains(lowerBody, `id="anubis_version"`) || strings.Contains(lowerBody, `id='anubis_version'`) ||
-			strings.Contains(lowerBody, `id="anubis_challenge"`) || strings.Contains(lowerBody, `id='anubis_challenge'`))
+	return hasAnubisStructureCSGo(lowerBody)
 }
 
 func hasHashcashPoWMarkersCSGo(lowerBody string) bool {
@@ -3309,11 +3312,10 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	}
 	if ((status >= 200 && status < 300) || status == 403 || status == 429 || status == 445) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
-		anubisCandidate := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 65_536), false, false))
-		if hasAnubisPoWMarkersCSGo(anubisCandidate) {
+		if m := detectBrowserCheckPage(rawHTML, title, max(words, cleanVisibleWordCount())); m != nil {
 			return ContentStateResult{
 				State:      "temporarily_unavailable",
-				Reason:     "Anubis proof-of-work anti-bot challenge interstitial.",
+				Reason:     "HTTP " + strconv.Itoa(status) + " response is a browser proof-of-work verification challenge.",
 				Confidence: 0.92,
 			}
 		}
@@ -3366,13 +3368,6 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 		if words < 25 && cleanVisibleWordCount() < 25 {
 			lowVisibleCS := strings.ToLower(cleanVisibleHTML)
-			if strings.Contains(lowF5, "bot-need-challenge") || strings.Contains(lowVisibleCS, "bot-need-challenge") {
-				return ContentStateResult{
-					State:      "temporarily_unavailable",
-					Reason:     "HTTP " + strconv.Itoa(status) + " response is an anti-bot challenge interstitial (bot-need-challenge).",
-					Confidence: 0.90,
-				}
-			}
 			if (strings.Contains(lowF5, "missing authentication token") || strings.Contains(lowVisibleCS, "missing authentication token") || strings.Contains(strings.ToLower(proseOnly), "missing authentication token")) &&
 				!strings.Contains(lowF5, "<article") &&
 				!strings.Contains(lowF5, "<table") {
@@ -3381,17 +3376,6 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Reason:     "HTTP " + strconv.Itoa(status) + " thin response is a Missing Authentication Token gateway error shell.",
 					Confidence: 0.90,
 				}
-			}
-		}
-		if strings.Contains(lowF5, "/__meb_verify") ||
-			strings.Contains(lowF5, "/_fs-ch-") ||
-			(cleanVisibleWordCount() < 80 && hasHashcashPoWMarkersCSGo(lowF5)) ||
-			(strings.EqualFold(strings.TrimSpace(title), "verifying your browser") &&
-				(strings.Contains(lowF5, "verify") || strings.Contains(lowF5, "challenge"))) {
-			return ContentStateResult{
-				State:      "temporarily_unavailable",
-				Reason:     "HTTP " + strconv.Itoa(status) + " response is a browser proof-of-work verification challenge.",
-				Confidence: 0.92,
 			}
 		}
 	}
@@ -3407,7 +3391,6 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowChallengeRaw, "kp_uidz") ||
 				strings.Contains(lowChallengeRaw, "_incapsula_resource") ||
 				strings.Contains(lowChallengeRaw, "x-amzn-waf-action") ||
-				(cleanVisibleWordCount() < 80 && hasHashcashPoWMarkersCSGo(lowChallengeRaw)) ||
 				reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",

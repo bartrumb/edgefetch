@@ -20,7 +20,7 @@ Formats Oracle Taleo career-section job boards via the public /careersection/res
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `taleo-full` | host: `*.taleo.net`, equals: `/careersection/rest/jobboard/searchjobs`, query: `portal, section` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `taleo-full` | prefix: `/careersection/` | `legacy/taleo_full_html` ([wave3JobsExtractTaleoFillList](../../../wave3_jobs_public.go#L1377-L1506)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Parses Oracle Taleo api.fillList(...) single-quoted URL-escaped JS token arrays for listRequisition and descRequisition alongside FreeMarker .ftllist/.mastercontentpanel3 DOM. |
+| `html` | `taleo-full` | prefix: `/careersection/` | `legacy/taleo_full_html` ([Wave3JobsPublicRunHTML](../../../wave3_jobs_public.go#L178-L206)) | Migrate me: `needs-primitive:html-table-kv` — Parses Oracle Taleo api.fillList(...) single-quoted URL-escaped JS token arrays for listRequisition and descRequisition alongside FreeMarker .ftllist/.mastercontentpanel3 DOM. |
 
 ## Fixtures & Testing
 

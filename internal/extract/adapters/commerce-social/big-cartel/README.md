@@ -5,7 +5,7 @@ Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins
 
 - **ID:** `big-cartel`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `shop.bigcartel.com`
@@ -21,12 +21,13 @@ Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins
 |---|---|---|---|---|
 | `twin` | `big-cartel#twin-0` | hosts: `shop.bigcartel.com`, equals: `/products.json` \| host: `*.bigcartel.com`, equals: `/products.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `big-cartel#twin-1` | `/product/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `big-cartel` | `*` | `legacy/big_cartel_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Big Cartel storefront HTML engine with product option matrix extraction. |
+| `html` | `big-cartel` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/catalog.json`](./fixtures/catalog.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-image-list.json`](./fixtures/product-page-image-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- big-cartel

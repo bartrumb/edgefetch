@@ -5,7 +5,7 @@ Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML 
 
 - **ID:** `spree-solidus`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `demo.spreecommerce.org`, `demo.solidus.io`
@@ -21,11 +21,12 @@ Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML 
 |---|---|---|---|---|
 | `twin` | `spree-solidus#twin-0` | equals: `/api/v2/storefront/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `spree-solidus#twin-1` | `/api/v2/storefront/products/{id}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `spree-solidus` | `*` | `legacy/spree_solidus_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Spree and Solidus storefront HTML engine with schema and variant option parsing. |
+| `html` | `spree-solidus` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-offer-list.json`](./fixtures/product-page-offer-list.json)
 - [`fixtures/storefront-list.json`](./fixtures/storefront-list.json)
 - [`fixtures/storefront-product.json`](./fixtures/storefront-product.json)
 

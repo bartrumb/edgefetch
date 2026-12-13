@@ -5,7 +5,7 @@ Extracts Square Online storefront product JSON-LD, Microdata, and __BOOTSTRAP_ST
 
 - **ID:** `square-online`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.pessosices.com`
@@ -18,11 +18,16 @@ Extracts Square Online storefront product JSON-LD, Microdata, and __BOOTSTRAP_ST
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `square-online` | `*` | `legacy/square_online_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Square Online storefront HTML engine parsing __BOOTSTRAP_STATE__ commerce payloads. |
+| `html` | `square-online` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-brand.json`](./fixtures/product-brand.json)
+- [`fixtures/product-schema.json`](./fixtures/product-schema.json)
+- [`fixtures/shop-categories.json`](./fixtures/shop-categories.json)
+- [`fixtures/shop-links-only.json`](./fixtures/shop-links-only.json)
+- [`fixtures/shop-page-title.json`](./fixtures/shop-page-title.json)
 
 ```bash
 npm --prefix hub run adapter:test -- square-online

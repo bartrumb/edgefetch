@@ -5,7 +5,7 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 
 - **ID:** `woocommerce`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `woocommerce.com`
@@ -20,11 +20,16 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 |---|---|---|---|---|
 | `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `woocommerce` | `*` | `legacy/woocommerce_html` ([extractWooCommerceProductHTMLDeclHTML](../../../declarative_html.go#L2985-L3209)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal WooCommerce storefront HTML engine with variation JSON and schema normalization. |
+| `html` | `woocommerce` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-body-class.json`](./fixtures/product-page-body-class.json)
+- [`fixtures/product-page-html.json`](./fixtures/product-page-html.json)
+- [`fixtures/product-page-offer-spellings.json`](./fixtures/product-page-offer-spellings.json)
+- [`fixtures/product-page-post-id-as-sku.json`](./fixtures/product-page-post-id-as-sku.json)
+- [`fixtures/product-page-single-offer.json`](./fixtures/product-page-single-offer.json)
 - [`fixtures/product.json`](./fixtures/product.json)
 
 ```bash

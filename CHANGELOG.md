@@ -2,7 +2,7 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.57] - 2026-12-13
 
 ### Fixed
 - `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
@@ -72,6 +72,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `open-icecat` product pages show brand, GTIN, product code and category.
   - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
   - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.56] - 2026-12-13
 

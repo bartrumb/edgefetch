@@ -5,7 +5,7 @@ Page-key adapter extracting Shopify Hydrogen SSR __remixContext loaderData (shop
 
 - **ID:** `shopify-hydrogen`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `hydrogen.shop`
@@ -18,11 +18,13 @@ Page-key adapter extracting Shopify Hydrogen SSR __remixContext loaderData (shop
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `shopify-hydrogen` | `*` | `legacy/shopify_hydrogen_html` ([wave3StoreExtractHydrogenHTML](../../../wave3_store_addons.go#L552-L732)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Remix/Hydrogen __remixContext and Oxygen storefront GraphQL hydration payloads. |
+| `html` | `shopify-hydrogen` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-and-lists.json`](./fixtures/product-and-lists.json)
+- [`fixtures/shop-only.json`](./fixtures/shop-only.json)
 
 ```bash
 npm --prefix hub run adapter:test -- shopify-hydrogen

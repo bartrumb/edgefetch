@@ -5,7 +5,7 @@ Extracts public staffing job boards and postings from Crelate, JobDiva, and Ceip
 
 - **ID:** `staffing-ats-pack`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `jobs.crelate.com`, `app.crelate.com`, `*.jobdiva.com`, `*.ceipal.com`
@@ -20,7 +20,7 @@ Extracts public staffing job boards and postings from Crelate, JobDiva, and Ceip
 |---|---|---|---|---|
 | `twin` | `staffing-ats-pack-crelate-rss` | hosts: `jobs.crelate.com, app.crelate.com`, prefix: `/portal/` | Pure Data (`DSL v1`, `text` twin) | - |
 | `twin` | `staffing-ats-pack` | hosts: `jobs.crelate.com, app.crelate.com`, prefix: `/api/` \| prefix: `/jobs/api/` \| prefix: `/api/` \| hosts: `*.jobdiva.com`, prefix: `/portal/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `staffing-ats-pack` | `*` | `legacy/staffing_ats_pack_html` ([wave3JobsExtractStaffingATSPackHTML](../../../wave3_jobs_public.go#L1610-L1702)) | Migrate me: `needs-primitive:hydration-balanced-json` — Enforces Crelate/JobDiva/Ceipal universalEngine prefilters, Organization Portal Disabled rejection, recursive __NEXT_DATA__ scanning, and JobPosting JSON-LD normalization. |
+| `html` | `staffing-ats-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -28,6 +28,7 @@ Extracts public staffing job boards and postings from Crelate, JobDiva, and Ceip
 - [`fixtures/crelate-api.json`](./fixtures/crelate-api.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/jobdiva-nested.json`](./fixtures/jobdiva-nested.json)
+- [`fixtures/listing-portal-cards.json`](./fixtures/listing-portal-cards.json)
 
 ```bash
 npm --prefix hub run adapter:test -- staffing-ats-pack

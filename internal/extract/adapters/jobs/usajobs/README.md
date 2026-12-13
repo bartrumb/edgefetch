@@ -29,6 +29,7 @@ Extracts federal job search listings and codelists from data.usajobs.gov (with A
 - [`fixtures/html-jobposting-itemlist.json`](./fixtures/html-jobposting-itemlist.json)
 - [`fixtures/html-jobposting-ld.json`](./fixtures/html-jobposting-ld.json)
 - [`fixtures/html-jsonld-generic-cards.json`](./fixtures/html-jsonld-generic-cards.json)
+- [`fixtures/html-page-location-and-pay-range.json`](./fixtures/html-page-location-and-pay-range.json)
 - [`fixtures/html-search-cards.json`](./fixtures/html-search-cards.json)
 
 ```bash

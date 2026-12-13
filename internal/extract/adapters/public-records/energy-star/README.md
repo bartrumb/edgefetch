@@ -5,7 +5,7 @@ Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and ene
 
 - **ID:** `energy-star`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `data.energystar.gov`, `www.energystar.gov`, `energystar.gov`
 
@@ -21,11 +21,12 @@ Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and ene
 |---|---|---|---|---|
 | `twin` | `energy-star#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `energy-star#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `energy-star` | hosts: `www.energystar.gov, energystar.gov, data.energystar.gov` | `legacy/energy_star_html` ([wave3GTINExtractEnergyStarHTML](../../../wave3_gtin_identity.go#L937-L1001)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests ENERGY STAR Socrata JSON twin); HTML spec fallback lacks dedicated HTML fixture. |
+| `html` | `energy-star` | hosts: `www.energystar.gov, energystar.gov, data.energystar.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-html.json`](./fixtures/product-page-html.json)
 - [`fixtures/route-1-web-view.json`](./fixtures/route-1-web-view.json)
 
 ```bash

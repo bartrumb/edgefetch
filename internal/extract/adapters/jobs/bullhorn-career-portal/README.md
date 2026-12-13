@@ -5,7 +5,7 @@ Extracts open JobOrder listings from public-rest*.bullhornstaffing.com REST endp
 
 - **ID:** `bullhorn-career-portal`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.bullhornstaffing.com`
@@ -19,13 +19,15 @@ Extracts open JobOrder listings from public-rest*.bullhornstaffing.com REST endp
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bullhorn-career-portal` | host: `*.bullhornstaffing.com`, prefix: `/rest-services/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bullhorn-career-portal` | `*` | `legacy/bullhorn_portal_html` ([wave3JobsExtractBullhornHTML](../../../wave3_jobs_public.go#L1119-L1179)) | Migrate me: `needs-primitive:html-select-all` — Combines universalEngine Bullhorn/OSCP host-and-marker prefiltering, polymorphic JobPosting JSON-LD normalization, and career card/detail DOM fallbacks with posting total/returned metadata. |
+| `html` | `bullhorn-career-portal` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/joborder-entity.json`](./fixtures/joborder-entity.json)
 - [`fixtures/joborder-search-mixed.json`](./fixtures/joborder-search-mixed.json)
+- [`fixtures/listing-json-ld-array.json`](./fixtures/listing-json-ld-array.json)
+- [`fixtures/posting-json-ld.json`](./fixtures/posting-json-ld.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bullhorn-career-portal

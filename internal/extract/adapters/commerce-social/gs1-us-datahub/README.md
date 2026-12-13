@@ -5,7 +5,7 @@ Extracts Verified by GS1 / GS1 US Data Hub GTIN brand-owner, GLN, company prefix
 
 - **ID:** `gs1-us-datahub`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.gs1us.org`, `www.gs1us.org`, `gs1us.org`, `gepir.gs1.org`, `www.gs1.org`
 
@@ -20,13 +20,14 @@ Extracts Verified by GS1 / GS1 US Data Hub GTIN brand-owner, GLN, company prefix
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `gs1-us-datahub` | hosts: `api.gs1us.org` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `gs1-us-datahub` | hosts: `www.gs1us.org, gs1us.org, gepir.gs1.org, www.gs1.org` | `legacy/gs1_us_html` ([wave3GTINExtractGS1USHTML](../../../wave3_gtin_identity.go#L580-L687)) | Migrate me: `needs-primitive:html-table-kv` — Key-gated adapter with strict GS1 company-prefix and GTIN check-digit validation in Go. |
+| `html` | `gs1-us-datahub` | hosts: `www.gs1us.org, gs1us.org, gepir.gs1.org, www.gs1.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/company-only.json`](./fixtures/company-only.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/gtins-multi-list.json`](./fixtures/gtins-multi-list.json)
+- [`fixtures/lookup-page-comparison-table.json`](./fixtures/lookup-page-comparison-table.json)
 
 ```bash
 npm --prefix hub run adapter:test -- gs1-us-datahub

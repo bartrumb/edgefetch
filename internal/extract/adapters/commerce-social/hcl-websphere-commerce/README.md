@@ -5,7 +5,7 @@ Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/productview REST J
 
 - **ID:** `hcl-websphere-commerce`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.childrensplace.com`
@@ -20,13 +20,14 @@ Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/productview REST J
 |---|---|---|---|---|
 | `twin` | `hcl-websphere-commerce#twin-0` | `/wcs/resources/store/{storeId}/productview/byPartNumber/{partNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `hcl-websphere-commerce#twin-1` | `/wcs/resources/store/{storeId}/productview/byId/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `hcl-websphere-commerce` | `*` | `legacy/hcl_wcs_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal HCL WebSphere Commerce HTML engine parsing catEntry/entitledItem catalog state. |
+| `html` | `hcl-websphere-commerce` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/by-id.json`](./fixtures/by-id.json)
 - [`fixtures/by-part-number.json`](./fixtures/by-part-number.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-html.json`](./fixtures/product-page-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- hcl-websphere-commerce

@@ -5,7 +5,7 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 
 - **ID:** `open-product-wikidata-gtin`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `opengtindb.org`, `www.opengtindb.org`, `query.wikidata.org`
 
@@ -19,11 +19,12 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 |---|---|---|---|---|
 | `twin` | `open-product-wikidata-gtin#twin-0` | query: `ean` \| query: `ean` | Pure Data (`DSL v2`, `text` twin) | - |
 | `twin` | `open-product-wikidata-gtin#twin-1` | hosts: `query.wikidata.org`, equals: `/sparql` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | `legacy/open_product_wikidata_html` ([wave3GTINExtractOpenProductWikidataHTML](../../../wave3_gtin_identity.go#L877-L933)) | Migrate me: `needs-primitive:html-table-kv` — Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables. |
+| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/entry-page-layout-tables.json`](./fixtures/entry-page-layout-tables.json)
 - [`fixtures/gtin-only.json`](./fixtures/gtin-only.json)
 - [`fixtures/name-invalid-gtin-field.json`](./fixtures/name-invalid-gtin-field.json)
 - [`fixtures/sparql-bindings.json`](./fixtures/sparql-bindings.json)

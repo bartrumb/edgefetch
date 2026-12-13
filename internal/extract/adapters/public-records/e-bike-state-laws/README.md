@@ -25,6 +25,7 @@ Extracts electric-bicycle state legislation and statutory definitions from NCSL 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/national-report-washington-dc.json`](./fixtures/national-report-washington-dc.json)
 
 ```bash
 npm --prefix hub run adapter:test -- e-bike-state-laws

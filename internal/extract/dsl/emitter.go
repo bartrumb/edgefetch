@@ -76,7 +76,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 
 	// A route offered someone else's page stops here, before guards, parsing and its other vars.
-	if rawRequiredVarBlank(&spec, input.Body) {
+	if rawRequiredVarBlank(&spec, input.Body, input.Params) {
 		return nil, false
 	}
 
@@ -1393,7 +1393,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	if emit.BlockOrder == "dom" {
 		bodyStartsH1 := strings.HasPrefix(bodyText, "# ")
 		h1Line := ""
-		if title != "" {
+		if heading != "" {
 			h1Line = "# " + escapeUnescapedMarkdownBrackets(heading)
 		}
 		if blockquote != "" {
@@ -1456,7 +1456,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	} else {
 		onlyBodyAlreadyTitled := bodyText != "" && strings.HasPrefix(bodyText, "# ") &&
 			len(metaParts) == 0 && blockquote == "" && intro == "" && len(bulletLines) == 0 && len(kvBlocks) == 0 && len(renderedSections) == 0
-		if !onlyBodyAlreadyTitled && title != "" {
+		if !onlyBodyAlreadyTitled && heading != "" {
 			blocks = append(blocks, "# "+escapeUnescapedMarkdownBrackets(heading))
 		}
 		if len(metaParts) > 0 {

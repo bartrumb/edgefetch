@@ -94,6 +94,9 @@ type ExecuteOptions struct {
 	HTMLToMarkdown HTMLToMarkdownFunc
 	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
 	HTMLToMarkdownNoImages HTMLToMarkdownFunc
+	// JSLiteralToJSON backs `jsObjects` `jsLiteral`: it returns the JavaScript object literal at the start of src as
+	// strict JSON. Nil leaves such a locator on the strict JSON reader.
+	JSLiteralToJSON func(src string) (string, bool)
 	// ExtractMainDocument backs `source.html.cleanPreset: "html_document"` with full main-content HTML-to-Markdown
 	// extraction (Title, Description, Author, PublishedTime, Markdown, Links). Nil falls back to HTMLToMarkdown.
 	ExtractMainDocument func(rawHTML, baseURL string) *Document
@@ -353,6 +356,9 @@ type JSObjectLocator struct {
 	Assign         bool   `json:"assign,omitempty"`
 	MaxBytes       int    `json:"maxBytes,omitempty"`
 	MaxOccurrences int    `json:"maxOccurrences,omitempty"`
+	// JSLiteral (batch 49) reads the object as a JavaScript literal: ExecuteOptions.JSLiteralToJSON rewrites single
+	// quotes, unquoted keys, comments and trailing commas to strict JSON first. Script is never run. It needs Assign.
+	JSLiteral bool `json:"jsLiteral,omitempty"`
 }
 
 // HTMLSelectAllSpec extracts up to `MaxSelectAllItems` (`500`) repeated elements as `[]map[string]any`.
@@ -1133,6 +1139,7 @@ type EmitSpec struct {
 	// HeadingTemplate (PRIMITIVES-RFC P16) is the text of the `# ` heading when it differs from the document
 	// title. When it expands to a non-empty string it replaces the title in the H1 (escaped and sanitized like
 	// the title); doc.Title is unchanged. `{_returned}` / `{_total}` work as in titleTemplate.
+	// With `allowEmptyTitle`, a document whose title is empty still gets this heading (batch 49).
 	HeadingTemplate       string `json:"headingTemplate,omitempty"`
 	TitleWhenVar          string `json:"titleWhenVar,omitempty"`
 	TitleFallbackTemplate string `json:"titleFallbackTemplate,omitempty"`

@@ -602,6 +602,17 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fcc_id_html", "public-records/fcc-id", []string{"device-page-detail-tables.json"}},
 		{"energy_star_html", "public-records/energy-star", []string{"product-page-html.json"}},
 		{"fcc_test_report_html", "public-records/fcc-test-report", []string{"exhibit-page-html.json"}},
+		// DSL v2 batch 49: public-sector, staffing and small-business job boards.
+		{"smb_ats_full_html", "jobs/smb-ats-full", []string{"listing-cards.json", "listing-link-with-space.json"}},
+		{"edu_job_boards_html", "jobs/edu-job-boards", []string{"default.json", "listing-lister-items.json"}},
+		{"healthcare_careers_html", "jobs/healthcare-careers", []string{"default.json", "listing-item-list.json", "posting-less-than-sign.json"}},
+		{"neogov_html", "jobs/neogov", []string{"default.json", "listing-agency-page.json"}},
+		{"paradox_olivia_html", "jobs/paradox-olivia", []string{"default.json", "listing-next-data.json"}},
+		{"staffing_ats_pack_html", "jobs/staffing-ats-pack", []string{"default.json", "listing-portal-cards.json"}},
+		{"bullhorn_portal_html", "jobs/bullhorn-career-portal", []string{"listing-json-ld-array.json", "posting-json-ld.json"}},
+		{"ukg_pro_html", "jobs/ukg-paylocity-dover", []string{"ukg-state-long-links.json"}},
+		{"paylocity_html", "jobs/ukg-paylocity-dover", []string{"default.json"}},
+		{"dover_html", "jobs/ukg-paylocity-dover", []string{"dover-next-data.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -643,6 +654,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 // `uses: legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
 func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	switch {
+	case mode == "ukg_pro_html", mode == "paylocity_html", mode == "dover_html":
+		return func(rawHTML, baseURL string, _ func() string, _ string) *DeclarativePostFetchResult {
+			return runExternalHTMLModeForTest(mode, rawHTML, baseURL)
+		}
 	case wave2cScienceDSLV2HTMLModes[mode] != "":
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return wave2cScienceRunHTMLResult(mode, rawHTML, baseURL, extractorID)

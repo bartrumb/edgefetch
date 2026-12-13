@@ -27,6 +27,14 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
 
 ### Changed
+- **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
+  The output changes where the old one was wrong:
+  - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"
+    no longer splits its row, and tags and entities in titles, locations and pay are shown as text.
+  - `smb-ats-full`, `edu-job-boards`, `healthcare-careers`, `neogov`, `paradox-olivia`, `staffing-ats-pack` and
+    `bullhorn-career-portal`: a description keeps the text after a "<" ("GFR <15 ml/min"), links with spaces or
+    brackets are encoded instead of dropped, and page-state boards of more than 100 jobs report their real total.
+  - A page with real job postings is read also when it carries a Cloudflare Turnstile widget.
 - **Seventeen more site extractors are pure-data specs (DSL batch 48).** 1,031 of 1,124 routes (91.7%) are pure data.
   The output changes where the old one was wrong or incomplete:
   - Storefront product pages (`vtex`, `sap-commerce-occ`, `oracle-commerce`, `hcl-websphere-commerce`,

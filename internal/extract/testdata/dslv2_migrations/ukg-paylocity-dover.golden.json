@@ -49,6 +49,68 @@
     "ok": false
   },
   {
+    "fixture": "dover-next-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Inc — Dover Job Board (2 open roles)",
+      "markdown": "# Example Inc — Dover Job Board (2 open roles)\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Founding Engineer](https://app.dover.com/apply/example/founding-engineer) | Remote; Boston, MA | 2026-11-20 |\n| [Designer](https://app.dover.com/apply/example/j2) | Austin, TX | - |",
+      "links": [
+        "https://app.dover.com/apply/example/founding-engineer",
+        "https://app.dover.com/apply/example/j2"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://app.dover.com/apply/example/founding-engineer",
+          "company": "Example Inc",
+          "compensation": "USD 150000 - 190000",
+          "description": "Build the product.",
+          "id": "j1",
+          "location": "Remote; Boston, MA",
+          "locations": [
+            "Remote",
+            "Boston, MA"
+          ],
+          "postedAt": "2026-11-20T10:00:00Z",
+          "source": "dover",
+          "title": "Founding Engineer",
+          "url": "https://app.dover.com/apply/example/founding-engineer"
+        },
+        {
+          "applyUrl": "https://app.dover.com/apply/example/j2",
+          "company": "Example Inc",
+          "compensation": "$120k",
+          "id": "j2",
+          "location": "Austin, TX",
+          "locations": [
+            "Austin, TX"
+          ],
+          "source": "dover",
+          "title": "Designer",
+          "url": "https://app.dover.com/apply/example/j2"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "dover-next-data.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "feed-array.json",
     "case": "positive",
     "ok": true,
@@ -202,6 +264,64 @@
   {
     "fixture": "feed-board.json",
     "case": "negative:not-json",
+    "ok": false
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Health Careers",
+      "markdown": "# Example Health Careers\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Registered Nurse, Intensive Care \\| Night Shift](https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001) | Austin, TX | 2026-11-20 |\n| [Clerk](https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/) | Dallas, TX | 2026-11-21 |",
+      "links": [
+        "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001",
+        "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001",
+          "compensation": "$45.00 - $60.00 per hour",
+          "id": "7f1a2b3c-0000-4a4a-9b9b-000000000001",
+          "location": "Austin, TX",
+          "locations": [
+            "Austin, TX"
+          ],
+          "postedAt": "2026-11-20",
+          "source": "ukg",
+          "title": "Registered Nurse, Intensive Care | Night Shift",
+          "url": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/OpportunityDetail?opportunityId=7f1a2b3c-0000-4a4a-9b9b-000000000001"
+        },
+        {
+          "applyUrl": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/",
+          "id": "2",
+          "location": "Dallas, TX",
+          "locations": [
+            "Dallas, TX"
+          ],
+          "postedAt": "2026-11-21",
+          "source": "ukg",
+          "title": "Clerk",
+          "url": "https://recruiting.ultipro.com/EXA1000EXAMP/JobBoard/0a5b9b36-ee5c-4c0a-a0b3-d0d6e0c5dcf5/"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "ukg-state-long-links.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   }
 ]

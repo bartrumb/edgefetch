@@ -1980,6 +1980,8 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "plainField":
 			if st.Mode == "escapeMarkdown" {
 				cur = capScalarOutput(evalEscapeMarkdownPlainField(ScalarToString(cur), st.MaxChars))
+			} else if st.Mode == "textLines" {
+				cur = capScalarOutput(evalTextLinesPlainField(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
 			} else if h := opts.Sanitizer; st.Mode == "richMarkdown" && h != nil && h.SanitizeRichField != nil {
 				cur = capScalarOutput(h.SanitizeRichField(ScalarToString(cur), origURL, st.MaxChars))
 			} else {

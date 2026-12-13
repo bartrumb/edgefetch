@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -1037,6 +1038,7 @@ func executeDSLV2HTMLRouteGo(
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:              htmlToMD,
 		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
+		JSLiteralToJSON:             dslJSLiteralToJSONGo,
 		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
 		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
 		Sanitizer:                   hooks,
@@ -1093,6 +1095,18 @@ func dslEncodedHTTPSURLHookGo(raw, baseURL string) string {
 	}
 	ref.Scheme = "https"
 	return SanitizeSchemaHTTPSURL(ref.String(), baseURL)
+}
+
+// dslJSLiteralToJSONGo backs `jsObjects` `jsLiteral`: the balanced object literal at the start of src as strict JSON.
+func dslJSLiteralToJSONGo(src string) (string, bool) {
+	raw, _, ok := extractBalancedJSObjectAtM4(src, 0, len(src))
+	if !ok {
+		return "", false
+	}
+	if !json.Valid([]byte(raw)) {
+		raw = normalizeJSObjectLiteralToJSONM4(raw)
+	}
+	return raw, json.Valid([]byte(raw))
 }
 
 // dslExtractMainHTMLDocumentGo backs `source.html.cleanPreset: "html_document"` with the shared main-content

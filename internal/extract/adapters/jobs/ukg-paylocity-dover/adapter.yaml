@@ -116,27 +116,460 @@ routes:
 htmlRoutes:
   # UKG Pro: strictly */JobBoard/* (robots.txt Disallow: / & Disallow: */JobBoardView)
   - id: ukg-paylocity-dover
-    uses: legacy/ukg_pro_html
-    justification: "Extracts UKG Pro window.__PRELOADED_STATE__ opportunities with multi-location string-slice records[].locations and robots-strict JobBoard path validation."
     match:
       hosts:
         - recruiting.ultipro.com
       pathContainsSegment: JobBoard
       minSegments: 3
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireVars:
+          - jobBoard
+      source:
+        kind: html
+        html:
+          jsObjects:
+            st:
+              locate:
+                - anchor: window.__PRELOADED_STATE__
+                  assign: true
+                  jsLiteral: true
+                  maxBytes: 1500000
+                  maxOccurrences: 8
+              maxDepth: 64
+      collections:
+        rows:
+          arrayPaths:
+            - st.opportunities
+            - st.jobs
+          caseInsensitive: true
+      vars:
+        h1T:
+          cssText:
+            - h1
+        ttT:
+          cssText:
+            - title
+        board:
+          coalesceVars:
+            - h1T
+            - ttT
+          default: UKG Pro Job Board
+        jobBoard:
+          template: '{requestUrl}'
+          steps:
+            - op: regex
+              mode: capture
+              pattern: (?i)^https?://[^/?#]+/(?:[^?#]*/)?jobboard[^?#]*
+            - op: when
+              when:
+                op: matches
+                not: true
+                value: (?i)/jobboardview
+              else: ''
+      emit:
+        titleTemplate: '{board}'
+        pagination:
+          totalFromCollection: true
+          pageSize: 250
+        sections:
+          - arrayPath: rows
+            limit: 250
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars:
+              - safeUrl
+            itemVars:
+              title:
+                paths:
+                  - Title
+                  - title
+                  - JobTitle
+                  - jobTitle
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              id:
+                paths:
+                  - Id
+                  - id
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              loc:
+                paths:
+                  - Location
+                  - location
+                  - Locations
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              comp:
+                paths:
+                  - Compensation
+                  - compensation
+                  - Salary
+                  - salary
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              posted:
+                paths:
+                  - PostedDate
+                  - postedDate
+                  - postedAt
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+                  - op: regex
+                    mode: capture
+                    pattern: ^.{1,10}
+              rawUrl:
+                paths:
+                  - ApplyUrl
+                  - applyUrl
+                  - Url
+                  - url
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              page:
+                template: '{requestUrl}'
+              link:
+                coalesceVars:
+                  - rawUrl
+                  - page
+              postedCell:
+                coalesceVars:
+                  - posted
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^.{1,10}
+              safeUrl:
+                coalesceVars:
+                  - link
+                steps:
+                  - op: regex
+                    mode: match
+                    pattern: ^https://
+                  - op: resolveUrl
+                    mode: encode
+              tEsc:
+                coalesceVars:
+                  - title
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+              roleLink:
+                template: '[{tEsc}]({safeUrl})'
+                whenVars:
+                  - safeUrl
+                markdownFormatted: true
+              role:
+                coalesceVars:
+                  - roleLink
+                  - tEsc
+                markdownFormatted: true
+              locEsc:
+                coalesceVars:
+                  - loc
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+              postEsc:
+                coalesceVars:
+                  - postedCell
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+            columns:
+              - header: Role
+                template: '{role}'
+                keepLink: true
+              - header: Location
+                template: '{locEsc}'
+              - header: Posted
+                template: '{postEsc}'
+            recordFields:
+              title: '{title}'
+              id: '{id}'
+              location: '{loc}'
+              postedAt: '{posted}'
+              url: '{safeUrl}'
+              applyUrl: '{safeUrl}'
+              source: ukg
+              locations: '{loc}'
+              compensation: '{comp}'
+            recordTypes:
+              locations:
+                type: array
 
   # Paylocity HTML fallback (e.g., when feed returns 404; window.pageData or HTML)
   - id: ukg-paylocity-dover
-    uses: legacy/paylocity_html
-    justification: "Parses Paylocity window.pageData JS assignments and emits string-slice records[].locations matching the JSON feed record schema."
     match:
       hosts:
         - recruiting.paylocity.com
       pathPrefix: /recruiting/jobs/
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          jsObjects:
+            st:
+              locate:
+                - anchor: window.pageData
+                  assign: true
+                  jsLiteral: true
+                  maxBytes: 1500000
+                  maxOccurrences: 8
+              maxDepth: 64
+      collections:
+        rows:
+          arrayPaths:
+            - st.Jobs
+          caseInsensitive: true
+      vars:
+        h1T:
+          cssText:
+            - h1
+        ttT:
+          cssText:
+            - title
+        board:
+          coalesceVars:
+            - h1T
+            - ttT
+          default: Paylocity Job Board
+      emit:
+        titleTemplate: '{board}'
+        pagination:
+          totalFromCollection: true
+          pageSize: 250
+        sections:
+          - arrayPath: rows
+            limit: 250
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars:
+              - safeUrl
+            itemVars:
+              title:
+                paths:
+                  - Title
+                  - title
+                  - JobTitle
+                  - jobTitle
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              rawId:
+                paths:
+                  - JobId
+                  - jobId
+                  - Id
+                  - id
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              id:
+                coalesceVars:
+                  - rawId
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              loc:
+                paths:
+                  - LocationName
+                  - locationName
+                  - Location
+                  - location
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              posted:
+                paths:
+                  - PublishedDate
+                  - publishedDate
+                  - PostedDate
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+                  - op: regex
+                    mode: capture
+                    pattern: ^.{1,10}
+              rawUrl:
+                paths:
+                  - JobUrl
+                  - jobUrl
+                  - ApplyUrl
+                  - applyUrl
+                  - Url
+                  - url
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              segId:
+                coalesceVars:
+                  - rawId
+                steps:
+                  - op: when
+                    when:
+                      op: matches
+                      not: true
+                      value: ^\.{1,2}$
+                    else: ''
+                  - op: urlEncode
+                    mode: component
+              idUrl:
+                template: https://recruiting.paylocity.com/Recruiting/Jobs/Details/{segId}
+                whenVars:
+                  - segId
+              link:
+                coalesceVars:
+                  - rawUrl
+                  - idUrl
+              postedCell:
+                coalesceVars:
+                  - posted
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^.{1,10}
+              safeUrl:
+                coalesceVars:
+                  - link
+                steps:
+                  - op: regex
+                    mode: match
+                    pattern: ^https://
+                  - op: resolveUrl
+                    mode: encode
+              tEsc:
+                coalesceVars:
+                  - title
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+              roleLink:
+                template: '[{tEsc}]({safeUrl})'
+                whenVars:
+                  - safeUrl
+                markdownFormatted: true
+              role:
+                coalesceVars:
+                  - roleLink
+                  - tEsc
+                markdownFormatted: true
+              locEsc:
+                coalesceVars:
+                  - loc
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+              postEsc:
+                coalesceVars:
+                  - postedCell
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+            columns:
+              - header: Role
+                template: '{role}'
+                keepLink: true
+              - header: Location
+                template: '{locEsc}'
+              - header: Posted
+                template: '{postEsc}'
+            recordFields:
+              title: '{title}'
+              id: '{id}'
+              location: '{loc}'
+              postedAt: '{posted}'
+              url: '{safeUrl}'
+              applyUrl: '{safeUrl}'
+              source: paylocity
+              locations: '{loc}'
+            recordTypes:
+              locations:
+                type: array
 
   # Dover SSR HTML (__NEXT_DATA__) — strictly HTML, never /api/
   - id: ukg-paylocity-dover
-    uses: legacy/dover_html
-    justification: "Extracts Dover __NEXT_DATA__ job boards and detail pages with string-slice records[].locations and dot-segment slug traversal rejection."
     match:
       anyOf:
         - hosts:
@@ -158,3 +591,551 @@ htmlRoutes:
             - assets
             - _next
             - login
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireVars:
+          - props
+      source:
+        kind: html
+        html:
+          jsObjects:
+            nd:
+              locate:
+                - anchor: id="__NEXT_DATA__"
+                  maxBytes: 1500000
+                - anchor: id='__NEXT_DATA__'
+                  maxBytes: 1500000
+                - anchor: id=__NEXT_DATA__
+                  maxBytes: 1500000
+              maxDepth: 64
+      collections:
+        rows:
+          arrayPaths:
+            - nd.props.pageProps.jobs
+            - nd.props.pageProps.jobPostings
+            - nd.props.pageProps.openRoles
+          caseInsensitive: true
+      vars:
+        props:
+          lenOf: nd.props.pageProps
+          caseInsensitive: true
+        company:
+          paths:
+            - nd.props.pageProps.company.name
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: plainField
+              maxChars: 4000
+        coSlugJson:
+          paths:
+            - nd.props.pageProps.company.slug
+          caseInsensitive: true
+          pathTypes:
+            - string
+            - number
+            - bool
+          steps:
+            - op: trim
+        pathSlug:
+          template: '{requestUrl}'
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: (?i)^https?://[^/?#]+/+jobs/+([^/?#]+)
+            - op: urlDecode
+              mode: path
+        coSlug:
+          coalesceVars:
+            - coSlugJson
+            - pathSlug
+        coSeg:
+          coalesceVars:
+            - coSlug
+          steps:
+            - op: when
+              when:
+                op: matches
+                not: true
+                value: ^\.{1,2}$
+              else: ''
+            - op: urlEncode
+              mode: component
+        pageBase:
+          template: '{requestUrl}'
+          steps:
+            - op: regex
+              mode: replace
+              pattern: /*(?:[?#].*)?$
+              to: ''
+        dover:
+          template: '{requestUrl}'
+          steps:
+            - op: regex
+              mode: match
+              pattern: (?i)^https?://(?:app\.dover\.com(?:[:/?#]|$)|[^/?#:]+\.dover\.com(?::\d+)?/+jobs/+[^/?#])
+      emit:
+        titleTemplate: '{company} — Dover Job Board ({_returned} open roles)'
+        titleWhenVar: company
+        titleFallbackTemplate: Dover Job Board
+        pagination:
+          totalFromCollection: true
+          pageSize: 250
+        sections:
+          - arrayPath: rows
+            limit: 250
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars:
+              - safeUrl
+            itemVars:
+              title:
+                paths:
+                  - title
+                  - JobTitle
+                  - jobTitle
+                  - Title
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              id:
+                paths:
+                  - id
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              loc1:
+                paths:
+                  - location
+                  - locationName
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              locNl:
+                paths:
+                  - locations
+                caseInsensitive: true
+                each:
+                  coalesceVars:
+                    - lStr
+                    - lObj
+                eachVars:
+                  lStr:
+                    paths:
+                      - _value
+                    pathTypes:
+                      - string
+                    steps:
+                      - op: plainField
+                        maxChars: 4000
+                      - op: when
+                        when:
+                          op: equals
+                          valueVar: loc1
+                          not: true
+                        else: ''
+                  lObj:
+                    paths:
+                      - name
+                      - location
+                      - city
+                      - label
+                      - title
+                    caseInsensitive: true
+                    pathTypes:
+                      - string
+                      - number
+                      - bool
+                    steps:
+                      - op: plainField
+                        maxChars: 4000
+                      - op: when
+                        when:
+                          op: equals
+                          valueVar: loc1
+                          not: true
+                        else: ''
+                dedupe: {}
+                join: "\n"
+              locAll:
+                template: '-'
+                steps:
+                  - op: joinNonEmpty
+                    values:
+                      - '{loc1}'
+                      - '{locNl}'
+                    sep: "\n"
+              loc:
+                coalesceVars:
+                  - locAll
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \s*\n\s*
+                    to: '; '
+              rawUrl:
+                paths:
+                  - url
+                  - applyUrl
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+              relUrl:
+                coalesceVars:
+                  - rawUrl
+                steps:
+                  - op: regex
+                    mode: match
+                    pattern: ^/(?:[^/].*)?$
+                  - op: resolveUrl
+                    mode: encode
+              slug:
+                paths:
+                  - slug
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: trim
+                  - op: when
+                    when:
+                      op: matches
+                      not: true
+                      value: ^\.{1,2}$
+                    else: ''
+                  - op: urlEncode
+                    mode: component
+              coSlugUrl:
+                template: https://app.dover.com/apply/{coSeg}/{slug}
+                whenVars:
+                  - slug
+                  - dover
+                  - coSeg
+              bareSlugUrl:
+                template: https://app.dover.com/apply/{slug}
+                whenVars:
+                  - slug
+                  - dover
+                steps:
+                  - op: when
+                    when:
+                      var: coSlug
+                      op: matches
+                      value: \S
+                      not: true
+                    else: ''
+              siteSlugUrl:
+                template: '{pageBase}/{slug}'
+                whenVars:
+                  - slug
+                steps:
+                  - op: when
+                    when:
+                      var: dover
+                      op: matches
+                      value: \S
+                      not: true
+                    else: ''
+              link:
+                coalesceVars:
+                  - relUrl
+                  - rawUrl
+                  - coSlugUrl
+                  - bareSlugUrl
+                  - siteSlugUrl
+                  - page
+              page:
+                template: '{requestUrl}'
+              comp1:
+                paths:
+                  - compensation
+                  - salary
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              mn1:
+                paths:
+                  - compensation_min
+                  - compensationMin
+                  - salary_min
+                  - salaryMin
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              mx1:
+                paths:
+                  - compensation_max
+                  - compensationMax
+                  - salary_max
+                  - salaryMax
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              top:
+                coalesceVars:
+                  - mn1
+                  - mx1
+              mn2:
+                paths:
+                  - compensation.min
+                  - compensation.minValue
+                  - compensation.minimum
+                  - salary.min
+                  - salary.minValue
+                  - salary.minimum
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+                  - op: when
+                    when:
+                      var: top
+                      op: matches
+                      value: \S
+                      not: true
+                    else: ''
+              mx2:
+                paths:
+                  - compensation.max
+                  - compensation.maxValue
+                  - compensation.maximum
+                  - salary.max
+                  - salary.maxValue
+                  - salary.maximum
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+                  - op: when
+                    when:
+                      var: top
+                      op: matches
+                      value: \S
+                      not: true
+                    else: ''
+              cur1:
+                paths:
+                  - compensation_currency
+                  - compensationCurrency
+                  - currency
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              cur2:
+                paths:
+                  - compensation.currency
+                  - salary.currency
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+                  - op: when
+                    when:
+                      var: top
+                      op: matches
+                      value: \S
+                      not: true
+                    else: ''
+              mn:
+                coalesceVars:
+                  - mn1
+                  - mn2
+              mx:
+                coalesceVars:
+                  - mx1
+                  - mx2
+              cur:
+                coalesceVars:
+                  - cur1
+                  - cur2
+              range:
+                template: '{mn} - {mx}'
+                whenVars:
+                  - mn
+                  - mx
+              from:
+                template: '{mn}+'
+                whenVars:
+                  - mn
+              upTo:
+                template: up to {mx}
+                whenVars:
+                  - mx
+              amount:
+                coalesceVars:
+                  - range
+                  - from
+                  - upTo
+              curAmount:
+                template: '{cur} {amount}'
+                whenVars:
+                  - cur
+                  - amount
+              comp:
+                coalesceVars:
+                  - comp1
+                  - curAmount
+                  - amount
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              posted:
+                paths:
+                  - postedAt
+                  - publishedAt
+                  - createdAt
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 4000
+              desc:
+                paths:
+                  - description
+                caseInsensitive: true
+                pathTypes:
+                  - string
+                  - number
+                  - bool
+                steps:
+                  - op: plainField
+                    maxChars: 1000
+              postedCell:
+                coalesceVars:
+                  - posted
+                steps:
+                  - op: regex
+                    mode: capture
+                    pattern: ^.{1,10}
+              safeUrl:
+                coalesceVars:
+                  - link
+                steps:
+                  - op: regex
+                    mode: match
+                    pattern: ^https://
+                  - op: resolveUrl
+                    mode: encode
+              tEsc:
+                coalesceVars:
+                  - title
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+              roleLink:
+                template: '[{tEsc}]({safeUrl})'
+                whenVars:
+                  - safeUrl
+                markdownFormatted: true
+              role:
+                coalesceVars:
+                  - roleLink
+                  - tEsc
+                markdownFormatted: true
+              locEsc:
+                coalesceVars:
+                  - loc
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+              postEsc:
+                coalesceVars:
+                  - postedCell
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \\?([\[\]])
+                    to: \${1}
+                markdownFormatted: true
+            columns:
+              - header: Role
+                template: '{role}'
+                keepLink: true
+              - header: Location
+                template: '{locEsc}'
+              - header: Posted
+                template: '{postEsc}'
+            recordFields:
+              title: '{title}'
+              id: '{id}'
+              location: '{loc}'
+              postedAt: '{posted}'
+              url: '{safeUrl}'
+              applyUrl: '{safeUrl}'
+              source: dover
+              company: '{company}'
+              locations: '{locAll}'
+              compensation: '{comp}'
+              description: '{desc}'
+            recordTypes:
+              locations:
+                type: array
+                sep: "\n"

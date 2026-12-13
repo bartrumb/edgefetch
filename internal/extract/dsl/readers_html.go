@@ -36,6 +36,7 @@ type htmlReadContext struct {
 	htmlToMD     HTMLToMarkdownFunc
 	// htmlToMDNoImages and sanitizer back the P31 cssRichText field reader.
 	htmlToMDNoImages HTMLToMarkdownFunc
+	jsLiteralToJSON  func(string) (string, bool)
 	sanitizer        *SanitizerHooks
 	currentMD        string
 	getCurrentMD     func() string
@@ -420,6 +421,7 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 		doc:              cachedDoc,
 		htmlToMD:         opts.HTMLToMarkdown,
 		htmlToMDNoImages: opts.HTMLToMarkdownNoImages,
+		jsLiteralToJSON:  opts.JSLiteralToJSON,
 		sanitizer:        opts.Sanitizer,
 		currentMD:        input.CurrentMarkdown,
 		getCurrentMD:     input.GetCurrentMarkdown,
@@ -489,7 +491,7 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 		}
 	}
 	for _, name := range sortedMapKeys(hs.JSObjects) {
-		if val := readJSValue(input.Body, hs.JSObjects[name]); val != nil {
+		if val := readJSValueWith(input.Body, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
 			rootObj[name] = val
 		}
 	}

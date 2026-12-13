@@ -30,7 +30,13 @@ func wave3JobsTestMatchHTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, ra
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	for _, hr := range m.HTMLRoutes {
 		if _, ok := matchDeclarativeRoute(hr.Match, u, host, rawParts); ok {
-			return hr.EffectiveMode(), true
+			mode := hr.EffectiveMode()
+			for legacy, id := range wave3JobsDSLV2HTMLModes {
+				if mode == "dsl_v2" && id == m.ID {
+					mode = legacy // a migrated route still answers to its legacy name
+				}
+			}
+			return mode, true
 		}
 	}
 	return "", false

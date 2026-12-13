@@ -331,7 +331,7 @@ func TestWave2cHealthTransportManifestsAndCollisionGuards(t *testing.T) {
 	}
 
 	// Verify zero duplicate domain / cross-domain collisions across ALL manifests including socrata.yaml
-	if errV := ValidateDeclarativeManifests(allManifests); errV != nil {
+	if errV := ValidateDeclarativeManifestSetClaims(allManifests); errV != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", errV)
 	}
 

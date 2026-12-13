@@ -5855,6 +5855,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "allowMountShell": {
+              "type": "boolean"
+            },
             "extraNotFoundSubstrings": {},
             "fallbackUnlessVars": {},
             "gateChallengePlatform": {

@@ -66,7 +66,7 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 		allSlice = append(allSlice, *m)
 	}
 
-	if err := ValidateDeclarativeManifests(allSlice); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(allSlice); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 

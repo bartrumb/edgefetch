@@ -14,6 +14,7 @@ var legacyDefectFixtures = map[string]bool{
 	"mitre-cwe-capec/live-cwe-entry.json":                        true,
 	"sheldon-brown/article-footer-h1.json":                       true, // legacy title was the footer heading
 	"finalsite/home-element-h1.json":                             true, // legacy title was a news list heading
+	"acalog/index-script-notice.json":                            true, // legacy description opened with the "Javascript is currently not supported" notice
 	"edx-coursera/long-course-facts.json":                        true, // legacy cut course facts mid-word at 40 or 80 characters
 	"spotify-web-api/track-page-artist-name.json":                true, // legacy printed the artist's URL as the artist
 	"tmdb/tv-page-first-air-date.json":                           true, // legacy had no date for TV series

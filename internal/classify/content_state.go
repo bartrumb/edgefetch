@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxHTMLScanCharsCSGo = 2 * 1024 * 1024
@@ -246,7 +248,7 @@ func stripTagsQuoteAwareCSGo(s string, maxBytes int) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(bounded, cur) {
 				if c1 != '/' {
 					quote = ch
 				}
@@ -507,7 +509,7 @@ func stripVisibleHTMLDropBlocksLinearCSGo(rawHTML string) string {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(rawHTML, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur + 1
@@ -724,7 +726,7 @@ func hasRichSchemaJSONLDCSGo(sample string) bool {
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(sample, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur + 1
@@ -1424,7 +1426,7 @@ func scanOpenTagsLinearCSGo(rawHTML, targetTagLower string, maxBytes int, onTag 
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur
@@ -2173,7 +2175,7 @@ func hasNonEmptyElementMatchingCSGo(rawHTML string, matchTagAndAttrs func(tagLow
 				if ch == quote {
 					quote = 0
 				}
-			} else if ch == '"' || ch == '\'' {
+			} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, cur) {
 				quote = ch
 			} else if ch == '>' {
 				openEnd = cur + 1
@@ -2221,7 +2223,7 @@ func hasNonEmptyElementMatchingCSGo(rawHTML string, matchTagAndAttrs func(tagLow
 							if ch == oq {
 								oq = 0
 							}
-						} else if ch == '"' || ch == '\'' {
+						} else if (ch == '"' || ch == '\'') && htmlquote.OpensValue(src, oc) {
 							oq = ch
 						} else if ch == '>' {
 							oEnd = oc + 1

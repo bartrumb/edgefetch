@@ -5,7 +5,7 @@ Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobble
 
 - **ID:** `setlist-lastfm`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.setlist.fm`, `www.setlist.fm`, `setlist.fm`, `ws.audioscrobbler.com`, `www.last.fm`, `last.fm`
 
@@ -21,12 +21,13 @@ Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobble
 |---|---|---|---|---|
 | `twin` | `setlist-lastfm#twin-0` | hosts: `api.setlist.fm`, prefix: `/rest/1.0/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `setlist-lastfm#twin-1` | hosts: `ws.audioscrobbler.com`, prefix: `/2.0` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `setlist-lastfm` | hosts: `www.setlist.fm, setlist.fm, www.last.fm, last.fm` | `legacy/setlist_lastfm_html` ([wave3MediaExtractSetlistLastfmHTML](../../../wave3_media_lyrics.go#L1120-L1203)) | Migrate me: `needs-primitive:html-select-all` — Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture. |
+| `html` | `setlist-lastfm` | hosts: `www.setlist.fm, setlist.fm, www.last.fm, last.fm` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/lastfm-album.json`](./fixtures/lastfm-album.json)
+- [`fixtures/lastfm-artist-page.json`](./fixtures/lastfm-artist-page.json)
 - [`fixtures/lastfm-artist.json`](./fixtures/lastfm-artist.json)
 - [`fixtures/lastfm-track.json`](./fixtures/lastfm-track.json)
 - [`fixtures/setlist-many-songs.json`](./fixtures/setlist-many-songs.json)

@@ -40,10 +40,10 @@ func TestNodeRateLimitedRecordsCooldownAndFailsOver(t *testing.T) {
 		t.Fatalf("expected cooldown to honor RetryAfterMs=90000, got %s remaining", time.Until(cdUntil))
 	}
 
-	if !replyHitStopOrChallenge(crawl.FetchReply{Results: []crawl.Result{{Outcome: classify.OutcomeRateLimited}}}) {
+	if !replyMayMoveOn(crawl.FetchReply{Results: []crawl.Result{{Outcome: classify.OutcomeRateLimited}}}) {
 		t.Fatal("expected rate_limited to trigger local-hub peer failover")
 	}
-	if replyHitStopOrChallenge(crawl.FetchReply{Results: []crawl.Result{{Outcome: classify.OutcomeOK}}}) {
+	if replyMayMoveOn(crawl.FetchReply{Results: []crawl.Result{{Outcome: classify.OutcomeOK}}}) {
 		t.Fatal("ok result must not trigger peer failover")
 	}
 }

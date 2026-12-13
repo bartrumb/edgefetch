@@ -122,8 +122,12 @@ func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) err
 		if fetchURL == "" {
 			continue
 		}
-		if doc, ok := fetchTwinURL(ctx, cand, u, fetchURL, allow, fetch, exp); ok {
+		doc, ok := fetchTwinURL(ctx, cand, u, fetchURL, allow, fetch, exp)
+		if ok {
 			return doc, true
+		}
+		if doc != nil && sameSiteHost(fetchURL, u) {
+			return doc, false
 		}
 	}
 	return nil, false
@@ -151,8 +155,14 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		twinSpan.End(false, "twin_fetch_failed")
 		return nil, false
 	}
+	markChallengeResults(&rep)
 	tRes := rep.Results[0]
 	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
+	if tRes.Outcome == classify.OutcomeChallenge {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_challenge")
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
+	}
 	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge
 	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || tRes.Status != http.StatusOK || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)

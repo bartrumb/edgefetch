@@ -69,6 +69,16 @@
     "ok": false
   },
   {
+    "fixture": "long-course-facts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Introduction to Public Health",
+      "description": "How communities measure and improve health.",
+      "markdown": "# Introduction to Public Health\n\n- **Schema Type**: course\n- **Provider**: Example University\n- **Program Type**: Professional Certificate with graded assignments, peer review and a final supervised capstone\n- **Credits**: 3 credits towards the Master of Public Health degree\n- **Workload / Duration**: Approximately 12 weeks at 6 to 8 hours a week, with an optional two-week capstone project at the end\n- **Language**: English, with subtitles in Spanish, French, Portuguese and Arabic\n- **Financial Aid Eligible**: Financial Aid available for eligible students and learners on reduced income\n\nHow communities measure and improve health."
+    }
+  },
+  {
     "fixture": "results-list.json",
     "case": "positive",
     "ok": true,

@@ -746,26 +746,26 @@ htmlRoutes:
             - primaryList[0].educationalLevel
           steps:
             - op: plainField
-              maxChars: 120
+              maxChars: 200
         credential:
           paths:
             - primaryList[0].educationalCredentialAwarded
             - primaryList[0].occupationalCredentialAwarded
           steps:
             - op: plainField
-              maxChars: 160
+              maxChars: 240
         programType:
           paths:
             - primaryList[0].programType
           steps:
             - op: plainField
-              maxChars: 80
+              maxChars: 200
         occCategory:
           paths:
             - primaryList[0].occupationalCategory
           steps:
             - op: plainField
-              maxChars: 120
+              maxChars: 240
         credits:
           paths:
             - primaryList[0].numberOfCredits
@@ -775,7 +775,7 @@ htmlRoutes:
             - number
           steps:
             - op: plainField
-              maxChars: 40
+              maxChars: 200
         workload:
           paths:
             - primaryList[0].courseWorkload
@@ -783,7 +783,7 @@ htmlRoutes:
             - primaryList[0].timeToComplete
           steps:
             - op: plainField
-              maxChars: 80
+              maxChars: 200
         inLang:
           paths:
             - primaryList[0].inLanguage
@@ -792,7 +792,7 @@ htmlRoutes:
             - string
           steps:
             - op: plainField
-              maxChars: 40
+              maxChars: 120
         finAid:
           paths:
             - primaryList[0].financialAidEligible
@@ -801,7 +801,7 @@ htmlRoutes:
             - bool
           steps:
             - op: plainField
-              maxChars: 40
+              maxChars: 200
         rawPrice:
           paths:
             - primaryList[0].offers.price

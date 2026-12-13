@@ -2,6 +2,24 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
+  (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
+  then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
+  on another node, or replaced by the SPA or Wayback fallback, also when an older node reports them as `ok`.
+- The browser refuses a challenge page before its script can run, also with `renderMode: "always"`, after a click, and
+  in a kept session.
+- A challenge on a site's own API endpoint is final for the page too; the page itself is no longer fetched afterwards.
+- `musicbrainz-coverart`: artist pages list their releases under "Discography" with the real columns, not as a
+  tracklist. Release pages keep the tracklist.
+- `edx-coursera` no longer cuts financial aid, credits, workload, language and similar course facts mid-word.
+- Greenhouse job locations name each place once ("Dublin, IE", not "Dublin, IE, IE").
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 46), so cached pages get these fixes.
+
 ## [2.8.55] - 2026-12-12
 
 ### Added

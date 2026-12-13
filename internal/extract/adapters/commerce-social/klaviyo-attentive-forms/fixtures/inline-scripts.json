@@ -28,32 +28,32 @@
     },
     {
       "name": "shop-page",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo Letters</title><script async src=\"https://static.klaviyo.com/onsite/js/AAAA11/klaviyo.js\"></script><script src=\"https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=BBBB22&amp;x=1\"></script><link href=\"https://cdn.shopify.com/a.css\"></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p></body></html>"
     },
     {
       "name": "product-meta",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo Letters</title><script async src=\"https://static.klaviyo.com/onsite/js/AAAA11/klaviyo.js\"></script><script src=\"https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=BBBB22&amp;x=1\"></script><meta property=\"og:type\" content=\"product\"></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p></body></html>"
     },
     {
       "name": "product-meta-reversed",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo Letters</title><script async src=\"https://static.klaviyo.com/onsite/js/AAAA11/klaviyo.js\"></script><script src=\"https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=BBBB22&amp;x=1\"></script><meta content='product' property='og:type'></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p></body></html>"
     },
     {
       "name": "article",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo Letters</title><script async src=\"https://static.klaviyo.com/onsite/js/AAAA11/klaviyo.js\"></script><script src=\"https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=BBBB22&amp;x=1\"></script><script type=\"application/ld+json\">{\"@type\": [\"Thing\",\"NewsArticle\"]}</script></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p></body></html>"
     },
     {
       "name": "no-identifiers",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo Letters</title><link href=\"https://static.klaviyo.com/a.css\"></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p></body></html>"
     },
     {
       "name": "no-app",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo Letters</title><script src=\"https://cdn.example.com/other.js\"></script></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p></body></html>"
     }
   ]

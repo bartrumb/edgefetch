@@ -1,0 +1,29 @@
+{
+  "adapterId": "wix-stores",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/p/cup",
+  "mockPayload": "<!doctype html><html><head><title>Cup</title><script type=\"application/ld+json\">{\"@type\": \"Product\", \"brand\": \"Vivi\"}</script></head><body><p>Lamps for every room of the house, shipped in two days.</p><script type=\"application/json\" id=\"wix-warmup-data\">{\"appsWarmupData\": {\"1380b703-ce81-ff05-f115-39571d94dfcd\": {\"productPage_USD_x\": {\"catalog\": {\"product\": {\"id\": 7, \"sku\": 77, \"name\": 2026, \"price\": 5, \"discountedPrice\": 6, \"currency\": \"EUR\", \"isInStock\": true}}}}}}</script></body></html>",
+  "expectTitleIncludes": "2026",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `77`",
+    "- **Price**: EUR 6.00",
+    "- **Availability**: In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

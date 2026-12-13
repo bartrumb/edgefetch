@@ -475,6 +475,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/batavus",
 	"commerce-social/shopify-hydrogen",
 	"commerce-social/recharge-bold-subscriptions",
+	"commerce-social/square-online",
+	"commerce-social/squarespace-commerce",
+	"commerce-social/wix-stores",
 	"commerce-social/klaviyo-attentive-forms",
 }
 

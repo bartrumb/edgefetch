@@ -106,6 +106,8 @@ func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) 
 		var val any
 		if loc.ScriptTag {
 			val = locateScriptTagObject(src, loc, depth, spec.RequirePaths)
+		} else if loc.Attribute {
+			val = locateAttributeObject(src, loc, depth, spec.RequirePaths)
 		} else {
 			val = locateJSValue(src, loc, depth, spec.AllowArray, spec.RequirePaths, jsLiteral)
 		}
@@ -171,6 +173,52 @@ func locateScriptTagObject(src string, loc JSObjectLocator, maxDepth int, requir
 		seen++
 		parsed, okJSON := decodeBoundedJSON([]byte(src[open.openEnd:closeStart]), maxBytes, maxDepth, 0)
 		if obj, _ := parsed.(map[string]any); okJSON && len(obj) > 0 && jsObjectHasAnyPath(obj, requirePaths) {
+			return obj
+		}
+	}
+	return nil
+}
+
+// locateAttributeObject reads the JSON object in the first quoted value of the attribute named loc.Anchor (`attribute`).
+// The search moves on past every value it read, and at most maxOccurrences values without an end are scanned.
+func locateAttributeObject(src string, loc JSObjectLocator, maxDepth int, requirePaths []string) any {
+	if loc.Anchor == "" || len(loc.Anchor) > MaxJSObjectAnchorChars {
+		return nil
+	}
+	anchor := asciiLowerString(loc.Anchor)
+	maxBytes, maxOcc := jsObjectLimits(loc)
+	if indexFoldASCII(src, anchor) < 0 {
+		return nil
+	}
+	// Folded once: indexFoldASCII looks for both cases up to the end on every call, which is quadratic over many hits.
+	folded := asciiLowerString(src)
+	for pos, seen := 0, 0; seen < maxOcc && pos < len(src); {
+		rel := strings.Index(folded[pos:], anchor)
+		if rel < 0 {
+			return nil
+		}
+		start := pos + rel
+		pos = start + len(anchor)
+		if start == 0 || (!isHTMLWsByte(src[start-1]) && src[start-1] != '"' && src[start-1] != '\'') {
+			continue
+		}
+		at := skipJSObjectSpace(src, pos)
+		if at >= len(src) || src[at] != '=' {
+			continue
+		}
+		at = skipJSObjectSpace(src, at+1)
+		if at >= len(src) || (src[at] != '"' && src[at] != '\'') {
+			continue
+		}
+		seen++
+		pos = at + 1
+		end := strings.IndexByte(src[pos:min(pos+maxBytes, len(src))], src[at])
+		if end < 0 {
+			continue
+		}
+		parsed, ok := decodeBoundedJSON([]byte(stdhtml.UnescapeString(src[pos:pos+end])), maxBytes, maxDepth, 0)
+		pos += end + 1
+		if obj, _ := parsed.(map[string]any); ok && len(obj) > 0 && jsObjectHasAnyPath(obj, requirePaths) {
 			return obj
 		}
 	}
@@ -388,6 +436,9 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 			}
 			if loc.ScriptTag && (loc.Assign || jo.AllowArray) {
 				return fmt.Sprintf("%s.scriptTag reads one JSON object, so not with assign or allowArray", la)
+			}
+			if loc.Attribute && (loc.Assign || loc.ScriptTag || jo.AllowArray) {
+				return fmt.Sprintf("%s.attribute reads one JSON object, so not with assign, scriptTag or allowArray", la)
 			}
 			if loc.MaxOccurrences < 0 || loc.MaxOccurrences > MaxJSObjectOccurrences {
 				return fmt.Sprintf("%s.maxOccurrences must be 0..%d", la, MaxJSObjectOccurrences)

@@ -1,0 +1,995 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \u0026 Gelato",
+      "description": "Fresh handmade Italian ices and gelato.",
+      "author": "Pesso's Ices",
+      "markdown": "# Ice Cream \u0026 Gelato\n\n- **Store**: Pesso's Ices\n- **Currency**: `USD`\n- **Store Mode**: pickup\n- **Accepting Orders**: Yes\n\n## Description\n\nFresh handmade Italian ices and gelato.\n\n## Store Categories\n- [Gelato](https://www.pessosices.com/shop/gelato/2)",
+      "records": [
+        {
+          "descriptionText": "Fresh handmade Italian ices and gelato.",
+          "handle": "ice cream gelato",
+          "images": [],
+          "options": [],
+          "origin": "https://www.pessosices.com",
+          "platform": "square-online",
+          "productId": "ML123456",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Ice Cream \u0026amp; Gelato",
+          "updatedAt": null,
+          "url": "https://www.pessosices.com/product/ice-cream-gelato/92",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": null,
+              "title": "Ice Cream \u0026amp; Gelato",
+              "variantId": "ML123456"
+            }
+          ],
+          "vendor": "Pesso's Ices"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-brand.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cup",
+      "author": "Lumo \\# Co",
+      "markdown": "# Cup\n\n- **Brand**: Lumo \\# Co\n- **SKU**: `C_1`",
+      "records": [
+        {
+          "handle": "C_1",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "square-online",
+          "productId": "C_1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Cup",
+          "updatedAt": null,
+          "url": "https://shop.example.com/product/cup/5",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": "C_1",
+              "title": "Cup",
+              "variantId": "C_1"
+            }
+          ],
+          "vendor": "Lumo \\# Co"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-brand.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-brand.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-brand.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product-brand.json",
+    "case": "negative:menu-address",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cup",
+      "markdown": "# Cup\n\n- **SKU**: `C_1`\n- **Price**: USD 5.00",
+      "records": [
+        {
+          "handle": "C_1",
+          "images": null,
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "square-online",
+          "productId": "C_1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Cup",
+          "updatedAt": null,
+          "url": "https://shop.example.com/product/cup/5",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 5,
+              "sku": "C_1",
+              "title": "Cup",
+              "variantId": "C_1"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-schema.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-schema.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \u0026 Gelato",
+      "description": "Fresh ices \\[daily\\].",
+      "author": "Ices \\# Ltd",
+      "markdown": "# Ice Cream \u0026 Gelato\n\n- **Store**: Ices \\# Ltd\n- **Currency**: `USD`\n- **Store Mode**: pick\\_up \\# x\n- **Accepting Orders**: No\n\n## Description\n\nFresh ices \\[daily\\].\n\n## Store Categories\n- [Gelato \\[new\\] \u0026 more](https://shop.example.com/shop/gelato/2)\n- Extra 10\n- Extra 11\n- Extra 12\n- Extra 13\n- Extra 14\n- Extra 15\n- Extra 16\n- Extra 17\n- Extra 18\n- Extra 19\n- Extra 20\n- Extra 21\n- Extra 22\n- Extra 23\n- Extra 24\n- Extra 25\n- Extra 26\n- Extra 27\n- Extra 28\n- Extra 29\n- [Cones](https://shop.example.com/cones)\n- 2026\n- Extra 5\n- Extra 6",
+      "links": [
+        "https://cdn.example.com/a%20b.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Fresh ices \\[daily\\].",
+          "handle": "ice cream",
+          "images": [
+            "https://cdn.example.com/a%20b.jpg"
+          ],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "square-online",
+          "productId": "ML1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Ice Cream \u0026amp; Gelato",
+          "updatedAt": null,
+          "url": "https://shop.example.com/shop/ice-cream/92",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": null,
+              "title": "Ice Cream \u0026amp; Gelato",
+              "variantId": "ML1"
+            }
+          ],
+          "vendor": "Ices \\# Ltd"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:restaurant-menu",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \u0026 Gelato",
+      "description": "Fresh ices [daily].",
+      "markdown": "# Ice Cream \u0026 Gelato\n\n- **Restaurant**: Ices # Ltd\n\n- **Vertical**: `restaurant`\n- **Currency**: `usd`\n- **Order Mode**: pick_up # x\n\nFresh ices \\[daily\\].\n\n## Menu Categories\n\n- [Gelato [new] \u0026 more](https://shop.example.com/shop/gelato/2)\n- Extra 10\n- Extra 11\n- Extra 12\n- Extra 13\n- Extra 14\n- Extra 15\n- Extra 16\n- Extra 17\n- Extra 18\n- Extra 19\n- Extra 20\n- Extra 21\n- Extra 22\n- Extra 23\n- Extra 24\n- Extra 25\n- Extra 26\n- Extra 27\n- Extra 28\n- Extra 29\n- Cones\n- 2026\n- Extra 5\n- Extra 6\n- Extra 7\n- Extra 8\n- Extra 9",
+      "links": [
+        "https://shop.example.com/shop/gelato/2"
+      ],
+      "records": [
+        {
+          "kind": "menu-category",
+          "name": "Gelato [new] \u0026 more",
+          "platform": "square-online-restaurant",
+          "url": "https://shop.example.com/shop/gelato/2"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 10",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 11",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 12",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 13",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 14",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 15",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 16",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 17",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 18",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 19",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 20",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 21",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 22",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 23",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 24",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 25",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 26",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 27",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 28",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 29",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Cones",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "2026",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 5",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 6",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 7",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 8",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 9",
+          "platform": "square-online-restaurant"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:quick-serve",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \u0026 Gelato",
+      "description": "Fresh ices [daily].",
+      "markdown": "# Ice Cream \u0026 Gelato\n\n- **Restaurant**: Ices # Ltd\n\n- **Currency**: `usd`\n- **Order Mode**: pick_up # x\n\nFresh ices \\[daily\\].\n\n## Menu Categories\n\n- [Gelato [new] \u0026 more](https://shop.example.com/shop/gelato/2)\n- Extra 10\n- Extra 11\n- Extra 12\n- Extra 13\n- Extra 14\n- Extra 15\n- Extra 16\n- Extra 17\n- Extra 18\n- Extra 19\n- Extra 20\n- Extra 21\n- Extra 22\n- Extra 23\n- Extra 24\n- Extra 25\n- Extra 26\n- Extra 27\n- Extra 28\n- Extra 29\n- Cones\n- 2026\n- Extra 5\n- Extra 6\n- Extra 7\n- Extra 8\n- Extra 9",
+      "links": [
+        "https://shop.example.com/shop/gelato/2"
+      ],
+      "records": [
+        {
+          "kind": "menu-category",
+          "name": "Gelato [new] \u0026 more",
+          "platform": "square-online-restaurant",
+          "url": "https://shop.example.com/shop/gelato/2"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 10",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 11",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 12",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 13",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 14",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 15",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 16",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 17",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 18",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 19",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 20",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 21",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 22",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 23",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 24",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 25",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 26",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 27",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 28",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 29",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Cones",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "2026",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 5",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 6",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 7",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 8",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 9",
+          "platform": "square-online-restaurant"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:menu-link",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \u0026 Gelato",
+      "description": "Fresh ices [daily].",
+      "markdown": "# Ice Cream \u0026 Gelato\n\n- **Restaurant**: Ices # Ltd\n\n- **Currency**: `usd`\n- **Order Mode**: pick_up # x\n\nFresh ices \\[daily\\].\n\n## Menu Categories\n\n- [Gelato [new] \u0026 more](https://shop.example.com/shop/gelato/2)\n- Extra 10\n- Extra 11\n- Extra 12\n- Extra 13\n- Extra 14\n- Extra 15\n- Extra 16\n- Extra 17\n- Extra 18\n- Extra 19\n- Extra 20\n- Extra 21\n- Extra 22\n- Extra 23\n- Extra 24\n- Extra 25\n- Extra 26\n- Extra 27\n- Extra 28\n- Extra 29\n- Cones\n- 2026\n- Extra 5\n- Extra 6\n- Extra 7\n- Extra 8\n- Extra 9",
+      "links": [
+        "https://shop.example.com/shop/gelato/2"
+      ],
+      "records": [
+        {
+          "kind": "menu-category",
+          "name": "Gelato [new] \u0026 more",
+          "platform": "square-online-restaurant",
+          "url": "https://shop.example.com/shop/gelato/2"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 10",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 11",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 12",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 13",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 14",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 15",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 16",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 17",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 18",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 19",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 20",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 21",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 22",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 23",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 24",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 25",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 26",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 27",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 28",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 29",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Cones",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "2026",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 5",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 6",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 7",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 8",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 9",
+          "platform": "square-online-restaurant"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:menu-text",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \u0026 Gelato",
+      "description": "Fresh ices [daily].",
+      "markdown": "# Ice Cream \u0026 Gelato\n\n- **Restaurant**: Ices # Ltd\n\n- **Currency**: `usd`\n- **Order Mode**: pick_up # x\n\nFresh ices \\[daily\\].\n\n## Menu Categories\n\n- [Gelato [new] \u0026 more](https://shop.example.com/shop/gelato/2)\n- Extra 10\n- Extra 11\n- Extra 12\n- Extra 13\n- Extra 14\n- Extra 15\n- Extra 16\n- Extra 17\n- Extra 18\n- Extra 19\n- Extra 20\n- Extra 21\n- Extra 22\n- Extra 23\n- Extra 24\n- Extra 25\n- Extra 26\n- Extra 27\n- Extra 28\n- Extra 29\n- Cones\n- 2026\n- Extra 5\n- Extra 6\n- Extra 7\n- Extra 8\n- Extra 9",
+      "links": [
+        "https://shop.example.com/shop/gelato/2"
+      ],
+      "records": [
+        {
+          "kind": "menu-category",
+          "name": "Gelato [new] \u0026 more",
+          "platform": "square-online-restaurant",
+          "url": "https://shop.example.com/shop/gelato/2"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 10",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 11",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 12",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 13",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 14",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 15",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 16",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 17",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 18",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 19",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 20",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 21",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 22",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 23",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 24",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 25",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 26",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 27",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 28",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 29",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Cones",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "2026",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 5",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 6",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 7",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 8",
+          "platform": "square-online-restaurant"
+        },
+        {
+          "kind": "menu-category",
+          "name": "Extra 9",
+          "platform": "square-online-restaurant"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:empty-state",
+    "ok": false
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:other-state",
+    "ok": false
+  },
+  {
+    "fixture": "shop-categories.json",
+    "case": "negative:no-marker",
+    "ok": false
+  },
+  {
+    "fixture": "shop-links-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ice cream",
+      "description": "Ices \\[by\\] the sea.",
+      "markdown": "# ice cream\n\n## Description\n\nIces \\[by\\] the sea.",
+      "records": [
+        {
+          "descriptionText": "Ices \\[by\\] the sea.",
+          "handle": "ice cream",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "square-online",
+          "productId": "ice cream",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "ice cream",
+          "updatedAt": null,
+          "url": "https://shop.example.com/shop/ice-cream",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": null,
+              "title": "ice cream",
+              "variantId": "default"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-links-only.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-links-only.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-links-only.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "shop-page-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ice Cream \\# Shop",
+      "markdown": "# Ice Cream \\# Shop\n\n- **Accepting Orders**: Yes",
+      "records": [
+        {
+          "handle": "ice cream",
+          "images": [],
+          "options": [],
+          "origin": "https://shop.example.com",
+          "platform": "square-online",
+          "productId": "ice cream",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Ice Cream \\# Shop",
+          "updatedAt": null,
+          "url": "https://shop.example.com/shop/ice-cream",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": null,
+              "sku": null,
+              "title": "Ice Cream \\# Shop",
+              "variantId": "default"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "shop-page-title.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "shop-page-title.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "shop-page-title.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -16,6 +16,11 @@ type b50Shop struct {
 var b50Shops = []b50Shop{
 	{"woocommerce", "https://woo.example.com/product/lumo-lamp/", `<script src="https://woo.example.com/wp-content/plugins/woocommerce/a.js"></script>`, "Price"},
 	{"recharge-bold-subscriptions", "https://shop.example.com/products/lumo-lamp", `<script src="https://static.rechargecdn.com/widget.js"></script><div selling_plans_size="2"></div>`, "Price"},
+	{"medusa", "https://shop.example.com/products/lumo-lamp", `<meta name="generator" content="medusajs">`, "Price"},
+	{"square-online", "https://shop.example.com/product/lumo-lamp/92", `<!--square-online-featureflags-->`, "Price"},
+	{"squarespace-commerce", "https://shop.example.com/shop/p/lumo-lamp", `<script>Static.SQUARESPACE_CONTEXT = {"productType":1};</script>`, "Price"},
+	{"wix-stores", "https://shop.example.com/product-page/lumo-lamp", `<meta name="wix-viewer-model" content="wixstores">`, "Price"},
+	{"prestashop", "https://shop.example.com/lamps/12-lumo-lamp.html", `<meta name="generator" content="PrestaShop">`, "Price"},
 }
 
 // b50Reading is one spelling of a product and the lines it must give.
@@ -66,6 +71,8 @@ func b50Readings() (out []b50Reading) {
 	add(`"sku":"A_1","color":"Red # x","material":"Steel [x]"`, `- **Color**: Red \# x`, `- **Material**: Steel \[x\]`)
 	add(`"sku":"A_1","aggregateRating":{"ratingValue":" 4.5 ","bestRating":"5","reviewCount":"12"}`, "- **Rating**: 4.5/5 (12 reviews)")
 	add(`"sku":"A_1","aggregateRating":{"ratingValue":4,"ratingCount":7}`, "- **Rating**: 4 (7 ")
+	add(`"sku":"A_1","brand":{"name":"Lumo # Co"}`, `- **Brand**: Lumo \# Co`)
+	add(`"sku":"A_1","brand":"Lumo # Co"`, `- **Brand**: Lumo \# Co`)
 	add(`"sku":"A_1","category":["Lamps & more"]`, "- **Category**: Lamps & more")
 	for state, want := range map[string]string{"OutOfStock": "Out of Stock", "sold out": "Sold Out", "Discontinued": "Discontinued", "https://schema.org/InStock": "In Stock", "PreOrder": "Pre-order", "PreSale": "Pre-sale", "BackOrder": "Backorder", "OnlineOnly": "Online Only", "InStoreOnly": "In Store Only", "LimitedAvailability": "Limited Availability"} {
 		add(fmt.Sprintf(`"sku":"A_1","hasVariant":[{"name":"Small","sku":"B_1","price":"6","priceCurrency":"EUR","availability":%q},{"name":"Large","offers":[{"sku":"B_2","price":"7","priceCurrency":"EUR","availability":%q}]}]`, state, state),
@@ -99,6 +106,9 @@ func TestDSLV2Batch50StorefrontReadings(t *testing.T) {
 				continue
 			}
 			for _, want := range r.want {
+				if s.adapter == "prestashop" {
+					want = strings.Replace(want, "| Attribute | Value |", "| Feature | Value |", 1)
+				}
 				if want = strings.ReplaceAll(want, "PRICE", s.price); !strings.Contains(got.Markdown+"\n\n", want) {
 					t.Errorf("%s %s\nwant %q in\n%s", s.adapter, r.product, want, got.Markdown)
 				}

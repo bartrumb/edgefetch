@@ -1,0 +1,29 @@
+{
+  "adapterId": "prestashop",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/grills/3364-kettle-grill.html",
+  "mockPayload": "<!doctype html><html><head><title>Grill</title><script>prestashop.urls</script><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Grill\", \"sku\": \"G_1\", \"image\": \"https://cdn.example.com/g.jpg\", \"offers\": {\"price\": \"300\", \"priceCurrency\": \"EUR\"}}</script></head><body><div id=\"product-details\" data-product=\"{&quot;id_product&quot;: 3364, &quot;name&quot;: &quot;Kettle # Grill&quot;, &quot;reference&quot;: &quot;OTHER&quot;, &quot;manufacturer_name&quot;: &quot;Weber #&quot;, &quot;category_name&quot;: &quot;Grills #&quot;, &quot;price_amount&quot;: 339.15, &quot;regular_price_amount&quot;: 399, &quot;currency&quot;: &quot; eur &quot;, &quot;quantity&quot;: 8.7, &quot;ean13&quot;: &quot;007&quot;, &quot;upc&quot;: &quot;0077924129551&quot;, &quot;availability&quot;: &quot; Available &quot;, &quot;description_short&quot;: &quot;&lt;p&gt;A &lt;b&gt;round&lt;/b&gt; grill&lt;/p&gt;&quot;, &quot;images&quot;: [{&quot;large&quot;: {&quot;url&quot;: &quot;https://cdn.example.com/l g.jpg&quot;}, &quot;url&quot;: &quot;https://cdn.example.com/no.jpg&quot;}, {&quot;bySize&quot;: {&quot;large_default&quot;: {&quot;url&quot;: &quot;//cdn.example.com/b.jpg&quot;}}, &quot;url&quot;: &quot;https://cdn.example.com/small.jpg&quot;}, {&quot;url&quot;: &quot;https://cdn.example.com/b.jpg&quot;}, {&quot;url&quot;: &quot;https://cdn.example.com/c.jpg&quot;}, {&quot;url&quot;: &quot;mailto:a@example.com&quot;}], &quot;features&quot;: [{&quot;name&quot;: &quot;Surface&quot;, &quot;value&quot;: &quot;57 cm&quot;}, {&quot;name&quot;: &quot;Weight&quot;, &quot;value&quot;: 20}, {&quot;name&quot;: &quot;Empty&quot;}, {&quot;value&quot;: &quot;x&quot;}]}\"></div></body></html>",
+  "expectTitleIncludes": "Grill",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `G_1`",
+    "- **Price**: EUR 300.00",
+    "- **Compare At**: EUR 399.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

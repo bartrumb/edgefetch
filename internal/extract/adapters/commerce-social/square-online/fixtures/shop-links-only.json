@@ -1,0 +1,26 @@
+{
+  "adapterId": "square-online",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/shop/ice-cream",
+  "mockPayload": "<!doctype html><html><head><title></title><meta name=\"description\" content=\"Ices [by] the sea.\"><script src=\"https://cdn3.editmysite.com/app/website/a.js\"></script></head><body><div id=\"app\"></div><script>var a=\"__BOOTSTRAP_STATE__\";window.__BOOTSTRAP_STATE__ = {\"commerceLinks\": {\"categories\": []}};</script></body></html>",
+  "expectMarkdownIncludes": [
+    "Ices \\[by\\] the sea."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

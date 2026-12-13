@@ -998,7 +998,9 @@ htmlRoutes:
               map: { outofstock: Out of Stock, soldout: Sold Out, discontinued: Discontinued, instock: In Stock, preorder: Pre-order, presale: Pre-sale, backorder: Backorder, onlineonly: Online Only, instoreonly: In Store Only, limitedavailability: Limited Availability }
         available:
           coalesceVars: [ stockState ]
-          steps: [ { op: lookup, map: { outofstock: 'false', soldout: 'false', discontinued: 'false' }, default: 'true' } ]
+          steps:
+            - op: lookup
+              map: { outofstock: 'false', soldout: 'false', discontinued: 'false', instock: 'true', preorder: 'true', presale: 'true', backorder: 'true', onlineonly: 'true', instoreonly: 'true', limitedavailability: 'true' }
         ownCategory:
           paths: [ 'products[0].category' ]
           each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ] }

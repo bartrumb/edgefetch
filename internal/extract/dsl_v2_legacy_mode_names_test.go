@@ -619,6 +619,11 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"shopify_hydrogen_html", "commerce-social/shopify-hydrogen", []string{"default.json"}},
 		{"recharge_bold_subscriptions_html", "commerce-social/recharge-bold-subscriptions", []string{"default.json"}},
 		{"klaviyo_attentive_forms_html", "commerce-social/klaviyo-attentive-forms", []string{"default.json"}},
+		{"squarespace_html", "commerce-social/squarespace-commerce", []string{"product-description.json", "shop-grid.json"}},
+		{"square_online_html", "commerce-social/square-online", []string{"product-schema.json", "shop-categories.json"}},
+		{"wix_stores_html", "commerce-social/wix-stores", []string{"product-options-page-state.json", "product-stores-app-schema.json"}},
+		{"medusa_html", "commerce-social/medusa", []string{"product-state-decimals.json", "product-schema.json"}},
+		{"prestashop_html", "commerce-social/prestashop", []string{"product-attribute.json", "product-schema-sale.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

@@ -218,9 +218,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// identity pages of wave3_gtin_identity: 17 newly pure-data htmlRoutes (127 -> 110).
 	// DSL v2 batch 49 (jsObjects jsLiteral, plainField textLines) retired 7 job boards of wave3_jobs_public and the UKG Pro,
 	// Paylocity and Dover boards of m4_extractors: 10 newly pure-data htmlRoutes (110 -> 100).
-	// DSL v2 batch 50 (jsObjects scriptTag, requirePaths) retires storefront product pages (100 -> 95).
-	if rep1.Summary.DistinctEntryPoints.Total < 95 {
-		t.Fatalf("expected >= 100 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 50 (jsObjects scriptTag, requirePaths, attribute) retires 10 storefront product pages (100 -> 90).
+	if rep1.Summary.DistinctEntryPoints.Total < 90 {
+		t.Fatalf("expected >= 90 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

@@ -346,7 +346,7 @@
           "url": "https://woo.example.com/lamps/lumo-bulb/",
           "variants": [
             {
-              "available": true,
+              "available": null,
               "compareAt": null,
               "currency": null,
               "grams": null,

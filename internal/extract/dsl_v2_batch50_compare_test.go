@@ -13,6 +13,7 @@ import (
 var (
 	// b50ScriptText also matches a script URL that the old sanitizer replaced with "#".
 	b50ScriptText = regexp.MustCompile(`(?i)javascript:|\]\(#\)|^(?:- SKU: )?&?(?:amp;)?#8203;$|^- SKU:$`)
+	b50Claims     = regexp.MustCompile(`variants\[[0-9]+\]\.(?:available|currency)$`)
 	b50Space      = regexp.MustCompile(`\s+`)
 	b50Tags       = regexp.MustCompile(`</?[a-z][a-z0-9]{0,5}>`)
 	b50Origin     = regexp.MustCompile(`(https://example\.com)/([\s)|]|$)`)
@@ -33,6 +34,9 @@ func b50Plain(s string) string {
 // b50Lost lists every fact of the Go result that the spec result does not have. Data only the spec has is not listed.
 func b50Lost(legacy, spec *DeclarativePostFetchResult) (lost []string) {
 	miss := func(what string, want, got any) {
+		if want == "unknown" && strings.Contains(spec.Markdown, "**Availability**") {
+			return // the page names a stock state that the Go did not know, such as Discontinued
+		}
 		if b50ScriptText.MatchString(b50Plain(fmt.Sprint(want))) {
 			return // the DSL drops text that is a script URL or a zero-width space
 		}
@@ -140,6 +144,10 @@ func b50Covers(path string, want, got any, miss func(string, any, any)) {
 			miss(path, want, got)
 		}
 	case nil:
+		// A stock or currency that the Go did not know must not appear from nowhere.
+		if got != nil && b50Claims.MatchString(path) {
+			miss(path, "unknown", got)
+		}
 	default:
 		if want != got {
 			miss(path, want, got)

@@ -215,6 +215,17 @@
     "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "data-product", "scriptTag": true, "assign": true } ] } } } }, "emit": { "titleTemplate": "T" } }
   },
   {
+    "name": "P26 jsObjects attribute",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "data-product", "attribute": true, "maxOccurrences": 8 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects attribute with scriptTag",
+    "valid": false,
+    "error": "attribute reads one JSON object",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "data-product", "attribute": true, "scriptTag": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
     "name": "P26 jsObjects too many requirePaths",
     "valid": false,
     "error": "requirePaths allows at most 4",

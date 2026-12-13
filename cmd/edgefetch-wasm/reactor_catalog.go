@@ -186,7 +186,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{
-			"result": catalog.ExtractSquarespaceCommerceHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
+			"result": extract.ApplyAdapterDSLV2HTMLAs("squarespace-commerce", rawStr, m.URL, m.ExtractorID),
 		}, true, nil
 
 	case "commerce_is_bigcommerce_html":

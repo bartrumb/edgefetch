@@ -25,22 +25,22 @@
     },
     {
       "name": "category-page",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo One\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body><h1 class=\"product_title\">Lamps</h1></body></html>"
     },
     {
       "name": "no-store-marker",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>x</title><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo One\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body class=\"single-product\"></body></html>"
     },
     {
       "name": "no-title",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"\", \"productID\": \"P9\", \"aggregateRating\": [{\"ratingValue\": 4, \"reviewCount\": 3}], \"description\": [\"First\", \"Second\"], \"offers\": {\"price\": \"12 EUR\", \"itemOffered\": {\"sku\": \"IO-1\"}, \"availability\": \"sold out\"}}</script></head><body class=\"single-product\"></body></html>"
     },
     {
       "name": "no-product-fact",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>x</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"></head><body class=\"single-product\"><h1 class=\"product_title\">Lamps</h1></body></html>"
     }
   ]

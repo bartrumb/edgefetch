@@ -1720,7 +1720,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray', 'requirePaths']),
-  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral', 'scriptTag']),
+  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral', 'scriptTag', 'attribute']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading']),
   htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
@@ -3564,6 +3564,8 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (loc.jsLiteral && (!loc.assign || jo.allowArray)) return `${la}.jsLiteral needs assign and an object, not allowArray`;
       if (loc.scriptTag !== undefined && typeof loc.scriptTag !== 'boolean') return `${la}.scriptTag must be a boolean`;
       if (loc.scriptTag && (loc.assign || jo.allowArray)) return `${la}.scriptTag reads one JSON object, so not with assign or allowArray`;
+      if (loc.attribute !== undefined && typeof loc.attribute !== 'boolean') return `${la}.attribute must be a boolean`;
+      if (loc.attribute && (loc.assign || loc.scriptTag || jo.allowArray)) return `${la}.attribute reads one JSON object, so not with assign, scriptTag or allowArray`;
       if (!isIntIn(loc.maxOccurrences, 0, L.jsObjectOccurrences)) return `${la}.maxOccurrences must be 0..${L.jsObjectOccurrences}`;
     }
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;

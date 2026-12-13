@@ -28,17 +28,17 @@
     },
     {
       "name": "other-remix-app",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo</title><script>window.__remixContext = {};window.__remixContext = {\"state\": {\"loaderData\": {\"root\": {\"product\": {\"title\": \"Plan\", \"handle\": \"plan\"}}}}};</script></head><body><a href=\"https://www.shopify.com/\">x</a><p>Our plans for teams of every size.</p></body></html>"
     },
     {
       "name": "no-store-data",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo</title><script>window.__remixContext = {};window.__remixContext = {\"state\": {\"loaderData\": {\"root\": {\"cdn\": \"https://cdn.shopify.com/x\"}}}};</script></head><body><p>Lamps for every room of the house, shipped in two days. Read the news about our lamps.</p></body></html>"
     },
     {
       "name": "no-loader-data",
-      "status": 200,
+      "status": 404,
       "payload": "<!doctype html><html><head><title>Lumo</title><script>window.__remixContext = {\"a\":\"gid://shopify/x\"};</script></head><body><p>Lamps for every room of the house.</p></body></html>"
     }
   ]

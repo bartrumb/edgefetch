@@ -16,9 +16,6 @@ var (
 )
 
 func init() {
-	extract.RegisterExternalHTMLModeLazy("squarespace_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSquarespaceCommerceHTML(baseURL, rawHTML, "", extractorID))
-	})
 	extract.RegisterExternalHTMLModeLazy("bigcommerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractBigCommerceHTML(baseURL, rawHTML, "", extractorID))
 	})
@@ -32,10 +29,6 @@ func init() {
 		mode string
 		id   string
 	}{
-		{"wix_stores_html", "wix-stores"},
-		{"square_online_html", "square-online"},
-		{"medusa_html", "medusa"},
-		{"prestashop_html", "prestashop"},
 		{"legacy_cart_html", "legacy-cart"},
 		{"headless_commerce_html", "headless-commerce"},
 	} {

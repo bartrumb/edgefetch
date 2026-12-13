@@ -20,7 +20,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
   overflowed and every page parsed all of them again.
 - Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
-- **More storefront extractors are pure-data specs (DSL batch 50).** 1,047 of 1,124 routes (93.2%) are pure data.
+- **More storefront extractors are pure-data specs (DSL batch 50).** 1,052 of 1,124 routes (93.6%) are pure data.
   The output changes where the old one was wrong or incomplete:
   - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names
     no currency is no longer labelled USD; pages with only the analytics object show the option names, availability,
@@ -37,6 +37,14 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `shopify-hydrogen`: menu entries are no longer listed as products, products keep the page's order instead of a
     random one, the page's own product keeps its price and vendor when a list on the page repeats it, and collections
     next to a product are listed.
+  - `squarespace-commerce`: a product page gets the same card as the other shops, with brand, availability, images and
+    GTIN, instead of a table of one row. A blog or portfolio grid without a price is no longer listed as products.
+  - `wix-stores`: the page state also gives brand and GTIN from Schema.org, every picture and all options, and shows the
+    old price of a sale. The stock, price and SKU of the first option are no longer printed as those of the product.
+  - `prestashop`: the brand, category, stock, pictures, description, features and regular price in the page's own product
+    data fill what Schema.org lacks, and the product reference is used as its ID.
+  - `medusa` and `square-online`: show brand, category, MPN, rating, specifications and all images.
+  - All of them: descriptions keep bold text and lists, and a page with the title "Loading" is not read as a product.
 - **Ten more job boards are pure-data specs (DSL batch 49).** 1,041 of 1,124 routes (92.6%) are pure data.
   The output changes where the old one was wrong:
   - `ukg-paylocity-dover`: a job with a long link keeps it (the table cell was cut inside the link), a title with "|"

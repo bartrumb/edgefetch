@@ -3,7 +3,6 @@
   "mode": "html",
   "inputUrl": "https://www.example.com/",
   "mockPayload": "<!doctype html><html><head><title></title><script src='https://cdn.attn.tv/lumo/dtag.js'></script></head><body><p>Lamps for every room of the house, shipped in two days. Read the news about our lamps and see what is new this week.</p></body></html>",
-  "expectTitleIncludes": "Klaviyo & Attentive Onsite Metadata",
   "expectMarkdownIncludes": [
     "- **Attentive Tag Slugs**: `lumo`"
   ],

@@ -45,7 +45,7 @@
           "handle": "city-bike",
           "images": [],
           "options": [],
-          "origin": "https://www.batavus.nl",
+          "origin": "https://batavus.com",
           "platform": "shopify",
           "productId": "city-bike",
           "productType": null,
@@ -53,7 +53,7 @@
           "tags": [],
           "title": "City Bike",
           "updatedAt": null,
-          "url": "https://www.batavus.nl/products/city-bike",
+          "url": "https://batavus.com/nl-nl/products/city-bike",
           "variants": [
             {
               "available": false,

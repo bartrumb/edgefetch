@@ -24,7 +24,7 @@ func assertSpansJSONMatchesAST(t *testing.T, repoRoot string, rep *InventoryRepo
 	if err := json.Unmarshal(outBuf.Bytes(), &got); err != nil {
 		t.Fatalf("--spans-json output is not JSON: %v", err)
 	}
-	if len(rep.EntryPoints) < 95 || len(got.EntryPoints) != len(rep.EntryPoints) {
+	if len(rep.EntryPoints) < 90 || len(got.EntryPoints) != len(rep.EntryPoints) {
 		t.Fatalf("--spans-json resolved %d entry points, AST analysis has %d", len(got.EntryPoints), len(rep.EntryPoints))
 	}
 	for _, ep := range rep.EntryPoints {

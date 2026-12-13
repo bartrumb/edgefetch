@@ -59,6 +59,9 @@ func b48Page(shop b48Shop, ld, body string) string {
 }
 
 func b48LegacyRun(id, page, pageURL string) *PostFetchSiteResult {
+	if slices.ContainsFunc(b50Shops, func(s b48Shop) bool { return s.id == id }) {
+		return b50ExtractWave2bCommerceHTML(pageURL, page, "", id)
+	}
 	switch id {
 	case "big-cartel", "spree-solidus", "saleor", "ecwid":
 		if hasPrimaryShopifyOrWooMarkersWave2b(page) {
@@ -229,8 +232,11 @@ func b48SlotLabel(slot, x string) string {
 	return fmt.Sprintf("%.30q", x)
 }
 
-func TestDSLV2Batch48CommerceSweep(t *testing.T) {
-	for i, shop := range b48Shops {
+func TestDSLV2Batch48CommerceSweep(t *testing.T) { b48Sweep(t, b48Shops) }
+
+func b48Sweep(t *testing.T, shops []b48Shop) {
+	t.Helper()
+	for i, shop := range shops {
 		t.Run(shop.id, func(t *testing.T) {
 			n := 0
 			for j, seed := range b48LDSeeds {
@@ -243,7 +249,7 @@ func TestDSLV2Batch48CommerceSweep(t *testing.T) {
 				}
 				// The specs share one template, so each shop takes its part of the sweep.
 				b48SweepJSON(ld, func() {
-					if n++; n%len(b48Shops) != i || t.Failed() {
+					if n++; n%len(shops) != i || t.Failed() {
 						return
 					}
 					raw, _ := json.Marshal(ld)
@@ -265,8 +271,11 @@ func TestDSLV2Batch48CommerceSweep(t *testing.T) {
 	}
 }
 
-func TestDSLV2Batch48CommerceParity(t *testing.T) {
-	for i, shop := range b48Shops {
+func TestDSLV2Batch48CommerceParity(t *testing.T) { b48Parity(t, b48Shops) }
+
+func b48Parity(t *testing.T, shops []b48Shop) {
+	t.Helper()
+	for i, shop := range shops {
 		t.Run(shop.id, func(t *testing.T) {
 			rng := rand.New(rand.NewSource(int64(4800 + i)))
 			cards, trials := 0, 1500
@@ -305,13 +314,16 @@ func TestDSLV2Batch48CommerceParity(t *testing.T) {
 }
 
 // Pages that are no product page of the shop: other platforms, listings, refusals and soft errors.
-func TestDSLV2Batch48CommerceShells(t *testing.T) {
+func TestDSLV2Batch48CommerceShells(t *testing.T) { b48Shells(t, b48Shops) }
+
+func b48Shells(t *testing.T, shops []b48Shop) {
+	t.Helper()
 	other := []b48Shop{
 		{"shopify", `<script src="https://cdn.shopify.com/s/a.js"></script>`, ""},
 		{"woo", `<link rel="stylesheet" href="/wp-content/plugins/woocommerce/a.css">`, ""},
 		{"none", "", ""},
 	}
-	for _, shop := range b48Shops {
+	for _, shop := range shops {
 		for _, o := range append(slices.Clone(b48Shops), other...) {
 			both := shop
 			both.head = o.head

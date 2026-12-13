@@ -369,6 +369,10 @@ type JSObjectLocator struct {
 	// application/json or text/json), ASCII case-insensitive, and reads that element's whole body:
 	// `<script data-product-json>{...}</script>`. MaxOccurrences counts such elements. Not with Assign or JSLiteral.
 	ScriptTag bool `json:"scriptTag,omitempty"`
+	// Attribute (batch 50) takes the anchor as an attribute name, ASCII case-insensitive, and reads the object in that
+	// attribute's quoted value after HTML entities are decoded: `<div data-product="{&quot;id&quot;:1}">`.
+	// MaxOccurrences counts such attributes. Not with Assign, JSLiteral, ScriptTag or AllowArray.
+	Attribute bool `json:"attribute,omitempty"`
 }
 
 // HTMLSelectAllSpec extracts up to `MaxSelectAllItems` (`500`) repeated elements as `[]map[string]any`.

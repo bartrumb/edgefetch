@@ -96,6 +96,11 @@ func registerBuiltinHTMLModesStorefronts() {
 		"saleor_html":          "saleor",
 		"shopify_html":         "shopify",
 		"woocommerce_html":     "woocommerce",
+		"squarespace_html":     "squarespace-commerce",
+		"square_online_html":   "square-online",
+		"wix_stores_html":      "wix-stores",
+		"medusa_html":          "medusa",
+		"prestashop_html":      "prestashop",
 	})
 }
 

@@ -5,7 +5,7 @@ Extracts product and recurring selling-plan subscription metadata from storefron
 
 - **ID:** `recharge-bold-subscriptions`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `us.whogivesacrap.org`
@@ -18,11 +18,14 @@ Extracts product and recurring selling-plan subscription metadata from storefron
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `recharge-bold-subscriptions` | `*` | `legacy/recharge_bold_subscriptions_html` ([wave3StoreExtractRechargeBoldHTML](../../../wave3_store_addons.go#L736-L1001)) | Migrate me: `needs-primitive:hydration-balanced-json` — Detects Recharge, Bold, Skio, Ordergroove, and Stay AI subscription widgets and interval rules. |
+| `html` | `recharge-bold-subscriptions` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-bold-wording.json`](./fixtures/product-page-bold-wording.json)
+- [`fixtures/product-page-counted-plans.json`](./fixtures/product-page-counted-plans.json)
+- [`fixtures/product-page-listed-plans.json`](./fixtures/product-page-listed-plans.json)
 
 ```bash
 npm --prefix hub run adapter:test -- recharge-bold-subscriptions

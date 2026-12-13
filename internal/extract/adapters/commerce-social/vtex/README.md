@@ -5,7 +5,7 @@ Extracts VTEX storefront product JSON from /api/catalog_system/pub/products/sear
 
 - **ID:** `vtex`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.motorola.com.br`
@@ -21,11 +21,12 @@ Extracts VTEX storefront product JSON from /api/catalog_system/pub/products/sear
 | `twin` | `vtex#twin-0` | equals: `/api/catalog_system/pub/products/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `vtex#twin-1` | prefix: `/api/catalog_system/pub/products/search/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `vtex#twin-2` | `/api/catalog_system/pub/products/variations/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `vtex` | `*` | `legacy/vtex_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal VTEX IO/Legacy storefront HTML engine decoding __STATE__ Apollo cache graphs. |
+| `html` | `vtex` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-own-sku-as-gtin.json`](./fixtures/product-page-own-sku-as-gtin.json)
 - [`fixtures/search-slug.json`](./fixtures/search-slug.json)
 - [`fixtures/variations.json`](./fixtures/variations.json)
 

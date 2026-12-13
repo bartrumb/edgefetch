@@ -5,7 +5,7 @@ Extracts FCC OET Equipment Authorization System (EAS) grant metadata and test-re
 
 - **ID:** `fcc-test-report`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `apps.fcc.gov`
 
@@ -18,13 +18,14 @@ Extracts FCC OET Equipment Authorization System (EAS) grant metadata and test-re
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | `legacy/fcc_test_report_html` ([wave3GTINExtractFCCTestReportHTML](../../../wave3_gtin_identity.go#L1022-L1100)) | Migrate me: `needs-primitive:html-table-kv` — Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering on OET exhibit attachments plus dynamic KV table rows. |
+| `html` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/eas-grants.json`](./fixtures/eas-grants.json)
 - [`fixtures/eas-single.json`](./fixtures/eas-single.json)
+- [`fixtures/exhibit-page-html.json`](./fixtures/exhibit-page-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fcc-test-report

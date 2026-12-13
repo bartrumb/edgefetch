@@ -5,7 +5,7 @@ Extracts Oracle Commerce Cloud /ccstore/v1 and /ccstoreui/v1 product and search 
 
 - **ID:** `oracle-commerce`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.dollartree.com`
@@ -22,12 +22,13 @@ Extracts Oracle Commerce Cloud /ccstore/v1 and /ccstoreui/v1 product and search 
 | `twin` | `oracle-commerce#twin-0` | `/ccstore/v1/products/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `oracle-commerce#twin-1` | `/ccstoreui/v1/products/{productId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `oracle-commerce#twin-2` | equals: `/ccstore/v1/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `oracle-commerce` | `*` | `legacy/oracle_commerce_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Oracle Commerce ATG/OCC HTML engine parsing clientConfiguration and product JSON-LD. |
+| `html` | `oracle-commerce` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/ccstoreui-product.json`](./fixtures/ccstoreui-product.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-offered-item.json`](./fixtures/product-page-offered-item.json)
 - [`fixtures/search.json`](./fixtures/search.json)
 
 ```bash

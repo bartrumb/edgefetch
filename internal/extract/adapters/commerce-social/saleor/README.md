@@ -5,7 +5,7 @@ Extracts Saleor Storefront bounded /graphql/ product queries (including EditorJS
 
 - **ID:** `saleor`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `demo.saleor.io`, `storefront1.saleor.cloud`
@@ -19,11 +19,12 @@ Extracts Saleor Storefront bounded /graphql/ product queries (including EditorJS
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `saleor` | equals: `/graphql, /graphql/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `saleor` | `*` | `legacy/saleor_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Saleor storefront HTML engine parsing Next.js/Apollo SSR product graphs. |
+| `html` | `saleor` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-variants.json`](./fixtures/product-page-variants.json)
 - [`fixtures/product.json`](./fixtures/product.json)
 
 ```bash

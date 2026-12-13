@@ -2395,7 +2395,7 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
   });
   assert.equal(scrapeRes.status, 200);
   assert.equal(liveFetched, 1, 'v30 scrape cache entry MUST be invalidated after bump to v44');
-  assert.equal(scrapeRes.body.pipelineVersion, 47);
+  assert.equal(scrapeRes.body.pipelineVersion, 48);
 
   // 2. `readArtifactPage` sanitizes unhardened `v44` document on cache miss and caches per sha!
   await bucket.put(

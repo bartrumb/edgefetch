@@ -189,8 +189,19 @@
   {
     "name": "P26 jsObjects maxBytes over the cap",
     "valid": false,
-    "error": "maxBytes must be 0..524288",
-    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "x", "maxBytes": 524289 } ] } } } }, "emit": { "titleTemplate": "T" } }
+    "error": "maxBytes must be 0..1500000",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "x", "maxBytes": 1500001 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects jsLiteral",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "window.x", "assign": true, "jsLiteral": true, "maxBytes": 1500000 } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects jsLiteral needs assign",
+    "valid": false,
+    "error": "jsLiteral needs assign and an object",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "locate": [ { "anchor": "window.x", "jsLiteral": true } ] } } } }, "emit": { "titleTemplate": "T" } }
   },
   {
     "name": "P26 jsObjects maxDepth over the cap",
@@ -614,9 +625,20 @@
     "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "richMarkdown", "maxChars": 100}, {"op": "resolveUrl", "mode": "encode"}]}}, "emit": {"titleTemplate": "{a}"}}
   },
   {
+    "name": "plainField textLines",
+    "valid": true,
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "textLines", "maxChars": 16000}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
+    "name": "plainField textLines needs maxChars",
+    "valid": false,
+    "error": "plainField requires maxChars",
+    "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "textLines"}]}}, "emit": {"titleTemplate": "{a}"}}
+  },
+  {
     "name": "plainField unknown mode",
     "valid": false,
-    "error": "must be escapeMarkdown or richMarkdown",
+    "error": "must be escapeMarkdown, richMarkdown or textLines",
     "spec": {"source": {"kind": "html"}, "vars": {"a": {"cssText": ["h1"], "steps": [{"op": "plainField", "mode": "html", "maxChars": 100}]}}, "emit": {"titleTemplate": "{a}"}}
   },
   {

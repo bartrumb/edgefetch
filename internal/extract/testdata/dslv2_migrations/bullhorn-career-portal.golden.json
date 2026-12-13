@@ -139,5 +139,90 @@
     "fixture": "joborder-search-mixed.json",
     "case": "negative:empty-results-json",
     "ok": false
+  },
+  {
+    "fixture": "listing-json-ld-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Recruiter — Example Staffing",
+      "author": "Example Staffing",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Recruiter — Example Staffing\n\n- **Company**: Example Staffing\n- **Location**: Denver, CO, US\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-11-20\n- **URL**: https://careers.example-staffing.bullhornstaffing.com/jobs/1",
+      "links": [
+        "https://careers.example-staffing.bullhornstaffing.com/jobs/1"
+      ],
+      "records": [
+        {
+          "company": "Example Staffing",
+          "datePosted": "2026-11-20",
+          "employmentType": "FULL_TIME",
+          "location": "Denver, CO, US",
+          "title": "Recruiter",
+          "url": "https://careers.example-staffing.bullhornstaffing.com/jobs/1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "listing-json-ld-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "listing-json-ld-array.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "listing-json-ld-array.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "posting-json-ld.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Recruiter — Example Staffing",
+      "author": "Example Staffing",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Recruiter — Example Staffing\n\n- **Company**: Example Staffing\n- **Location**: Denver, CO, US\n- **Employment Type**: FULL_TIME\n- **Compensation**: USD 60000 - 75000 / year\n- **Posted**: 2026-11-20\n- **URL**: https://careers.example-staffing.bullhornstaffing.com/jobs/1\n\n## Description\n\nFind engineers for clients.\n\n- Phone screens",
+      "links": [
+        "https://careers.example-staffing.bullhornstaffing.com/jobs/1"
+      ],
+      "records": [
+        {
+          "company": "Example Staffing",
+          "datePosted": "2026-11-20",
+          "employmentType": "FULL_TIME",
+          "location": "Denver, CO, US",
+          "salary": "USD 60000 - 75000 / year",
+          "title": "Recruiter",
+          "url": "https://careers.example-staffing.bullhornstaffing.com/jobs/1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "posting-json-ld.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "posting-json-ld.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "posting-json-ld.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

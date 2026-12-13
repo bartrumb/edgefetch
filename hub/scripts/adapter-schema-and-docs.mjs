@@ -400,7 +400,7 @@ export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div'
 export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path', 'component']);
 export const DSL_V2_URL_QUERY_MODES = new Set(['get', 'set', 'delete']);
 export const DSL_V2_TREE_TEXT_MODES = new Set(['editorjs']);
-export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown', 'richMarkdown']);
+export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown', 'richMarkdown', 'textLines']);
 export const DSL_V2_RESOLVE_URL_MODES = new Set(['encode']);
 // PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
 export const DSL_V2_CHECK_DIGIT_SCHEMES = new Set(['gtin', 'isbn10', 'isbn13', 'issn', 'luhn']);
@@ -1720,7 +1720,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
   htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
-  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences']),
+  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading']),
   htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
@@ -3003,7 +3003,7 @@ export function validateTextSanitizeStepV2(st) {
       return `plainField requires maxChars 1..${DSL_V2_MAX_PLAIN_FIELD_CHARS}`;
     }
     if (st.mode !== undefined && st.mode !== '' && !DSL_V2_PLAIN_FIELD_MODES.has(st.mode)) {
-      return `plainField.mode ${JSON.stringify(String(st.mode))} must be escapeMarkdown or richMarkdown`;
+      return `plainField.mode ${JSON.stringify(String(st.mode))} must be escapeMarkdown, richMarkdown or textLines`;
     }
   }
   if (st.op === 'resolveUrl' && st.mode !== undefined && st.mode !== '' && !DSL_V2_RESOLVE_URL_MODES.has(st.mode)) {
@@ -3420,7 +3420,7 @@ export function validateFallbackUnlessVarsV2(spec) {
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
   jsonLdRefPaths: 12, jsonLdRefPathSegments: 4, jsonLdRefPathChars: 128,
-  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 512 * 1024, jsObjectDepth: 64,
+  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 1500000, jsObjectDepth: 64,
   nuxtDataSpecs: 4, nuxtDataObjects: 200,
 });
 
@@ -3560,6 +3560,8 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (anchor.trim() !== anchor) return `${la}.anchor must not start or end with whitespace`;
       if (/[{}\r\n\0]/.test(anchor)) return `${la}.anchor must not contain braces, newlines or NUL`;
       if (!isIntIn(loc.maxBytes, 0, L.jsObjectBytes)) return `${la}.maxBytes must be 0..${L.jsObjectBytes}`;
+      if (loc.jsLiteral !== undefined && typeof loc.jsLiteral !== 'boolean') return `${la}.jsLiteral must be a boolean`;
+      if (loc.jsLiteral && (!loc.assign || jo.allowArray)) return `${la}.jsLiteral needs assign and an object, not allowArray`;
       if (!isIntIn(loc.maxOccurrences, 0, L.jsObjectOccurrences)) return `${la}.maxOccurrences must be 0..${L.jsObjectOccurrences}`;
     }
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;

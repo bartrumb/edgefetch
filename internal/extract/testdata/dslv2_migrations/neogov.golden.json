@@ -431,5 +431,50 @@
     "fixture": "json-root-array.json",
     "case": "negative:empty-array",
     "ok": false
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "County of Los Angeles",
+      "markdown": "# County of Los Angeles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Civil Engineer](https://www.governmentjobs.com/careers/lacounty/jobs/4567890/civil-engineer) | Public Works | Alhambra, CA | - | - |\n| [Librarian](https://www.governmentjobs.com/careers/lacounty/jobs/4567891/librarian) | County Library | Downey, CA | - | - |",
+      "links": [
+        "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/civil-engineer",
+        "https://www.governmentjobs.com/careers/lacounty/jobs/4567891/librarian"
+      ],
+      "records": [
+        {
+          "company": "Public Works",
+          "location": "Alhambra, CA",
+          "title": "Civil Engineer",
+          "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/civil-engineer"
+        },
+        {
+          "company": "County Library",
+          "location": "Downey, CA",
+          "title": "Librarian",
+          "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567891/librarian"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "listing-agency-page.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

@@ -4099,11 +4099,11 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 	case "bosch_help_html":
 		out = runBoschHelpExtractorDeclHTML(ctx, extractorID)
 	case "ukg_pro_html":
-		out = runUkgProHTMLExtractorDeclHTML(ctx, extractorID)
+		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 0, ctx.rawHTML, ctx.baseURL, nil, extractorID)
 	case "paylocity_html":
-		out = runPaylocityHTMLExtractorDeclHTML(ctx, extractorID)
+		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 1, ctx.rawHTML, ctx.baseURL, nil, extractorID)
 	case "dover_html":
-		out = runDoverHTMLExtractorDeclHTML(ctx, extractorID)
+		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 2, ctx.rawHTML, ctx.baseURL, nil, extractorID)
 	case "sitecore_jss_html":
 		out = runSitecoreJSSHTMLExtractorDeclHTML(ctx, extractorID)
 	case "giant_liv_html":

@@ -55,8 +55,8 @@ func TestPageScreenAgreesWithExecute(t *testing.T) {
 			}
 			spec := hr.DSLV2.Spec()
 			for _, p := range append(append([]page(nil), own[m.ID]...), sample...) {
-				rej, ok := hr.DSLV2.RejectsPage(p.body, p.url)
 				in := dsl.Input{Body: p.body, URL: p.url}
+				rej, ok := hr.DSLV2.RejectsPage(in)
 				doc, emitted := dsl.Execute(*spec, in, dsl.ExecuteOptions{})
 				switch {
 				case rej:

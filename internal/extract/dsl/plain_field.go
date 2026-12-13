@@ -179,8 +179,8 @@ func ValidateTextSanitizeStep(st StepSpec) string {
 		if st.MaxChars < 1 || st.MaxChars > MaxPlainFieldChars {
 			return "plainField requires maxChars 1.." + strconv.Itoa(MaxPlainFieldChars)
 		}
-		if st.Mode != "" && st.Mode != "escapeMarkdown" && st.Mode != "richMarkdown" {
-			return "plainField.mode " + strconv.Quote(st.Mode) + " must be escapeMarkdown or richMarkdown"
+		if st.Mode != "" && st.Mode != "escapeMarkdown" && st.Mode != "richMarkdown" && st.Mode != "textLines" {
+			return "plainField.mode " + strconv.Quote(st.Mode) + " must be escapeMarkdown, richMarkdown or textLines"
 		}
 	}
 	if st.Op == "resolveUrl" && st.Mode != "" && st.Mode != "encode" {

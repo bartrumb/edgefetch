@@ -1,5 +1,7 @@
 package dsl
 
+import "strings"
+
 // RejectsPage reports whether Execute is certain to reject an HTML page before reading it, judged by the same two
 // checks Execute starts with (rawRequiredVarBlank and evalPreParseGuard). It answers from a small part of the spec that
 // stays in memory, so a route that is not for this page costs no decode and no slot in the decoded-spec LRU.
@@ -9,7 +11,7 @@ package dsl
 //
 // passed reports that the checks ran and let the page through; set ExecuteOptions.PageScreened to it so Execute does not
 // repeat them. When both results are false the screen cannot judge this spec, and Execute runs the checks itself.
-func (l *LazySpec) RejectsPage(body, pageURL string) (rejected, passed bool) {
+func (l *LazySpec) RejectsPage(input Input) (rejected, passed bool) {
 	if l == nil {
 		return false, false
 	}
@@ -22,10 +24,10 @@ func (l *LazySpec) RejectsPage(body, pageURL string) (rejected, passed bool) {
 	if s == nil {
 		return false, false
 	}
-	if IsNeverGuard(s.Guard) || rawRequiredVarBlank(s, body) {
+	input.Params = paramsWithPageAddress(input)
+	if IsNeverGuard(s.Guard) || rawRequiredVarBlank(s, input.Body, input.Params) {
 		return true, false
 	}
-	input := Input{Body: body, URL: pageURL}
 	ok := evalPreParseGuard(input, s.Guard, s.Source.Kind, &variantEvalCache{input: input})
 	return !ok, ok
 }
@@ -37,8 +39,11 @@ func newPageScreen(spec *Spec) *Spec {
 		return nil
 	}
 	out := &Spec{Guard: spec.Guard, Source: SourceSpec{Kind: spec.Source.Kind}}
-	if spec.Fallback != nil || (spec.Source.HTML != nil && spec.Source.HTML.CleanPreset != "") {
-		out.Fallback = &Spec{} // rawRequiredVarBlank does not judge such a spec
+	if spec.Fallback != nil {
+		out.Fallback = &Spec{} // rawRequiredVarBlank only asks whether there is one
+	}
+	if spec.Source.HTML != nil && spec.Source.HTML.CleanPreset != "" {
+		out.Source.HTML = &HTMLSourceSpec{CleanPreset: spec.Source.HTML.CleanPreset}
 		return out
 	}
 	out.Vars = make(map[string]VarSpec)
@@ -48,7 +53,11 @@ func newPageScreen(spec *Spec) *Spec {
 		if _, done := out.Vars[name]; done || !ok || depth > 4 {
 			return
 		}
-		if v.RegexExtract == nil && len(v.CoalesceVars) == 0 && len(v.WhenVars) == 0 {
+		address := v.Template == "{host}" || v.Template == "{requestUrl}"
+		if _, shadowed := spec.Vars[strings.Trim(v.Template, "{}")]; address && shadowed {
+			return // a var of that name replaces the page's address, so certainlyBlankVar answers false
+		}
+		if v.RegexExtract == nil && len(v.CoalesceVars) == 0 && len(v.WhenVars) == 0 && !address {
 			return // certainlyBlankVar answers false for any other shape, as it does for a missing var
 		}
 		out.Vars[name] = v

@@ -1,0 +1,28 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.homerun.co/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Jobs at Acme</title></head><body><h1>Join Acme</h1><div class=\"job-opening\"><a href=\"/backend-engineer\">Backend Engineer</a><span class=\"location\">Amsterdam</span></div><div class=\"job-opening\"><a href=\"/product-designer\">Product Designer</a><span class=\"location\">Remote</span></div></body></html>",
+  "expectMarkdownIncludes": [
+    "[Backend Engineer](https://acme.homerun.co/backend-engineer)",
+    "Amsterdam",
+    "Product Designer"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

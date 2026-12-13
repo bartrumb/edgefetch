@@ -39,6 +39,9 @@ var legacyDefectFixtures = map[string]bool{
 	"upcitemdb-barcodelookup/product-page-barcode-as-model.json": true, // legacy printed the barcode as title and model
 	"open-product-wikidata-gtin/entry-page-layout-tables.json":   true, // legacy read only the page layout table
 	"fcc-id/device-page-detail-tables.json":                      true, // legacy read only the first details table
+	"smb-ats-full/listing-link-with-space.json":                  true, // legacy dropped a job link that has a space
+	"healthcare-careers/posting-less-than-sign.json":             true, // legacy lost the description after "&lt;15"
+	"ukg-paylocity-dover/ukg-state-long-links.json":              true, // legacy cut a long linked cell inside its link and split the row at "|"
 	"ecfr/current-part-appendices.json":                          true, // legacy named every appendix after its part and stopped at 25 rows
 	"e-bike-state-laws/national-report-washington-dc.json":       true, // legacy took "Washington, D.C." for Washington State
 	"usajobs/html-page-location-and-pay-range.json":              true, // legacy missed the location and printed only the lowest pay

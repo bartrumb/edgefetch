@@ -98,6 +98,92 @@
     "ok": false
   },
   {
+    "fixture": "listing-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "",
+      "markdown": "# Open Positions\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Backend Engineer](https://acme.homerun.co/backend-engineer) | - | Amsterdam | - | - |\n| [Product Designer](https://acme.homerun.co/product-designer) | - | Remote | - | - |",
+      "links": [
+        "https://acme.homerun.co/backend-engineer",
+        "https://acme.homerun.co/product-designer"
+      ],
+      "records": [
+        {
+          "location": "Amsterdam",
+          "title": "Backend Engineer",
+          "url": "https://acme.homerun.co/backend-engineer"
+        },
+        {
+          "location": "Remote",
+          "title": "Product Designer",
+          "url": "https://acme.homerun.co/product-designer"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "listing-cards.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "listing-cards.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "listing-cards.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "listing-link-with-space.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "",
+      "markdown": "# Open Positions\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Field Service Engineer](https://acme.homerun.co/jobs/Field%20Service%20Engineer) | - | Utrecht | - | - |\n| [Planner](https://acme.homerun.co/jobs/planner) | - | Utrecht | - | - |",
+      "links": [
+        "https://acme.homerun.co/jobs/Field%20Service%20Engineer",
+        "https://acme.homerun.co/jobs/planner"
+      ],
+      "records": [
+        {
+          "location": "Utrecht",
+          "title": "Field Service Engineer",
+          "url": "https://acme.homerun.co/jobs/Field%20Service%20Engineer"
+        },
+        {
+          "location": "Utrecht",
+          "title": "Planner",
+          "url": "https://acme.homerun.co/jobs/planner"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "listing-link-with-space.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "listing-link-with-space.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "listing-link-with-space.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "manatal-board-no-org.json",
     "case": "positive",
     "ok": true,

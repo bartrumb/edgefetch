@@ -403,5 +403,48 @@
     "fixture": "jobdiva-nested.json",
     "case": "negative:empty-envelope",
     "ok": false
+  },
+  {
+    "fixture": "listing-portal-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Staffing ATS Open Roles",
+      "markdown": "# Staffing ATS Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Welder](https://jobs.crelate.com/portal/promotive/job/a1) | - | Reno, NV | - | - |\n| [Firmware Engineer](https://jobs.crelate.com/portal/promotive/job/b2) | - | San Diego, CA | - | - |",
+      "links": [
+        "https://jobs.crelate.com/portal/promotive/job/a1",
+        "https://jobs.crelate.com/portal/promotive/job/b2"
+      ],
+      "records": [
+        {
+          "location": "Reno, NV",
+          "title": "Welder",
+          "url": "https://jobs.crelate.com/portal/promotive/job/a1"
+        },
+        {
+          "location": "San Diego, CA",
+          "title": "Firmware Engineer",
+          "url": "https://jobs.crelate.com/portal/promotive/job/b2"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "listing-portal-cards.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "listing-portal-cards.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "listing-portal-cards.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

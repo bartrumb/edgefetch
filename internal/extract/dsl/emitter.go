@@ -22,33 +22,38 @@ func Execute(spec Spec, input Input, opts ExecuteOptions) (*Document, bool) {
 	return executeWithDepth(spec, input, opts, 0, nil)
 }
 
+// paramsWithPageAddress returns a copy of input.Params with requestUrl, twinFetchUrl, host and origin filled in.
+func paramsWithPageAddress(input Input) map[string]string {
+	cloned := make(map[string]string, len(input.Params)+2)
+	for k, v := range input.Params {
+		cloned[k] = v
+	}
+	if cloned["requestUrl"] == "" && input.URL != "" {
+		cloned["requestUrl"] = input.URL
+	}
+	if cloned["twinFetchUrl"] == "" && input.FetchURL != "" {
+		cloned["twinFetchUrl"] = input.FetchURL
+	}
+	if input.URL != "" && (cloned["host"] == "" || cloned["origin"] == "") {
+		if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil {
+			if cloned["host"] == "" && u.Hostname() != "" {
+				cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
+			}
+			if cloned["origin"] == "" && u.Scheme != "" && u.Host != "" {
+				cloned["origin"] = asciiLowerString(u.Scheme) + "://" + asciiLowerString(u.Host)
+			}
+		}
+	}
+	return cloned
+}
+
 func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc *variantEvalCache) (*Document, bool) {
 	if depth > 4 || IsNeverGuard(spec.Guard) {
 		// `guard: { never: true }` (never_guard.go): the route never emits, whatever the body.
 		return nil, false
 	}
 	if depth == 0 {
-		cloned := make(map[string]string, len(input.Params)+2)
-		for k, v := range input.Params {
-			cloned[k] = v
-		}
-		if cloned["requestUrl"] == "" && input.URL != "" {
-			cloned["requestUrl"] = input.URL
-		}
-		if cloned["twinFetchUrl"] == "" && input.FetchURL != "" {
-			cloned["twinFetchUrl"] = input.FetchURL
-		}
-		if input.URL != "" && (cloned["host"] == "" || cloned["origin"] == "") {
-			if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil {
-				if cloned["host"] == "" && u.Hostname() != "" {
-					cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
-				}
-				if cloned["origin"] == "" && u.Scheme != "" && u.Host != "" {
-					cloned["origin"] = asciiLowerString(u.Scheme) + "://" + asciiLowerString(u.Host)
-				}
-			}
-		}
-		input.Params = cloned
+		input.Params = paramsWithPageAddress(input)
 		vc = &variantEvalCache{input: input}
 	} else {
 		if input.Params == nil {
@@ -78,7 +83,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 
 	// A route offered someone else's page stops here, before guards, parsing and its other vars.
 	screened := opts.PageScreened && depth == 0
-	if !screened && rawRequiredVarBlank(&spec, input.Body) {
+	if !screened && rawRequiredVarBlank(&spec, input.Body, input.Params) {
 		return nil, false
 	}
 
@@ -1395,7 +1400,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	if emit.BlockOrder == "dom" {
 		bodyStartsH1 := strings.HasPrefix(bodyText, "# ")
 		h1Line := ""
-		if title != "" {
+		if heading != "" {
 			h1Line = "# " + escapeUnescapedMarkdownBrackets(heading)
 		}
 		if blockquote != "" {
@@ -1458,7 +1463,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	} else {
 		onlyBodyAlreadyTitled := bodyText != "" && strings.HasPrefix(bodyText, "# ") &&
 			len(metaParts) == 0 && blockquote == "" && intro == "" && len(bulletLines) == 0 && len(kvBlocks) == 0 && len(renderedSections) == 0
-		if !onlyBodyAlreadyTitled && title != "" {
+		if !onlyBodyAlreadyTitled && heading != "" {
 			blocks = append(blocks, "# "+escapeUnescapedMarkdownBrackets(heading))
 		}
 		if len(metaParts) > 0 {

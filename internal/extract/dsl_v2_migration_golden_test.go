@@ -467,6 +467,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/smartetailing",
 	"public-records/fcc-id",
 	"public-records/energy-star",
+	// DSL v2 batch 49: job boards. The other adapters of the batch are listed above.
+	"jobs/edu-job-boards",
+	"jobs/healthcare-careers",
+	"jobs/paradox-olivia",
 }
 
 type dslV2MigrationGoldenCase struct {

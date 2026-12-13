@@ -29,7 +29,7 @@ const (
 	MaxJSObjectOccurrences = 8
 	// DefaultJSObjectBytes / MaxJSObjectBytes bound the bytes one locator scans for the closing brace.
 	DefaultJSObjectBytes = 250_000
-	MaxJSObjectBytes     = 512 << 10
+	MaxJSObjectBytes     = 1_500_000
 	// DefaultJSObjectDepth / MaxJSObjectDepth bound the decoded nesting.
 	DefaultJSObjectDepth = 32
 	MaxJSObjectDepth     = 64
@@ -82,7 +82,9 @@ func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
 
 // readJSValue evaluates one P26 entry: a map[string]any (or []any when spec.AllowArray is true) from the first
 // locator that yields one, else nil.
-func readJSValue(body string, spec HTMLJSObjectSpec) any {
+func readJSValue(body string, spec HTMLJSObjectSpec) any { return readJSValueWith(body, spec, nil) }
+
+func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) (string, bool)) any {
 	depth := spec.MaxDepth
 	if depth <= 0 {
 		depth = DefaultJSObjectDepth
@@ -98,7 +100,7 @@ func readJSValue(body string, spec HTMLJSObjectSpec) any {
 		if i >= MaxJSObjectLocators {
 			break
 		}
-		if val := locateJSValue(src, loc, depth, spec.AllowArray); val != nil {
+		if val := locateJSValue(src, loc, depth, spec.AllowArray, jsLiteral); val != nil {
 			return val
 		}
 	}
@@ -109,7 +111,7 @@ func readJSValue(body string, spec HTMLJSObjectSpec) any {
 // brace-balanced object (or bracket-balanced array when allowArray is true) after it. The delimiter count is one forward
 // pass that tracks double-quoted strings and backslash escapes, so closing delimiters or `</script>` inside a string never
 // close early; it stops at maxBytes. Depth is enforced by decodeBoundedJSON.
-func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray bool) any {
+func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray bool, jsLiteral func(string) (string, bool)) any {
 	if loc.Anchor == "" || len(loc.Anchor) > MaxJSObjectAnchorChars {
 		return nil
 	}
@@ -171,11 +173,16 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 				break
 			}
 		}
-		end := balancedDelimEnd(src, pos, openCh, closeCh, maxBytes)
-		if end < 0 {
-			continue
+		var parsed any
+		ok := false
+		if loc.JSLiteral && jsLiteral != nil {
+			if strict, valid := jsLiteral(src[pos:min(pos+maxBytes, len(src))]); valid {
+				// Quoting keys can lengthen the text, so the rewritten JSON may be up to twice as long.
+				parsed, ok = decodeBoundedJSON([]byte(strict), 2*maxBytes, maxDepth, 0)
+			}
+		} else if end := balancedDelimEnd(src, pos, openCh, closeCh, maxBytes); end >= 0 {
+			parsed, ok = decodeBoundedJSON([]byte(src[pos:end]), maxBytes, maxDepth, 0)
 		}
-		parsed, ok := decodeBoundedJSON([]byte(src[pos:end]), maxBytes, maxDepth, 0)
 		if !ok {
 			continue
 		}
@@ -307,6 +314,9 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 			}
 			if loc.MaxBytes < 0 || loc.MaxBytes > MaxJSObjectBytes {
 				return fmt.Sprintf("%s.maxBytes must be 0..%d", la, MaxJSObjectBytes)
+			}
+			if loc.JSLiteral && (!loc.Assign || jo.AllowArray) {
+				return fmt.Sprintf("%s.jsLiteral needs assign and an object, not allowArray", la)
 			}
 			if loc.MaxOccurrences < 0 || loc.MaxOccurrences > MaxJSObjectOccurrences {
 				return fmt.Sprintf("%s.maxOccurrences must be 0..%d", la, MaxJSObjectOccurrences)

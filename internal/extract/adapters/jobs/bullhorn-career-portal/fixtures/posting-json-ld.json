@@ -1,0 +1,29 @@
+{
+  "adapterId": "bullhorn-career-portal",
+  "mode": "html",
+  "inputUrl": "https://careers.example-staffing.bullhornstaffing.com/jobs/1",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Recruiter | Example Staffing</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Recruiter\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Example Staffing\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Denver\", \"addressRegion\": \"CO\", \"addressCountry\": \"US\"}}, \"employmentType\": \"FULL_TIME\", \"datePosted\": \"2026-11-20\", \"baseSalary\": {\"@type\": \"MonetaryAmount\", \"currency\": \"USD\", \"value\": {\"@type\": \"QuantitativeValue\", \"minValue\": 60000, \"maxValue\": 75000, \"unitText\": \"YEAR\"}}, \"description\": \"<p>Find engineers for clients.</p><ul><li>Phone screens</li></ul>\"}</script></head><body><h1>Recruiter</h1></body></html>",
+  "expectTitleIncludes": "Recruiter",
+  "expectMarkdownIncludes": [
+    "Denver",
+    "60000",
+    "Phone screens"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

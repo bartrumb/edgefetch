@@ -1701,6 +1701,8 @@ test('ADAPTER-12: M1-C jobs.ts (ATS specs, feeds, Workday CXS, x402, verify & se
   const jp = extractJobPostingJsonLd(ldHtml, 'https://acme.com/jobs/1');
   assert.equal(jp?.title, 'Staff Systems Engineer');
   assert.match(formatJobPostingHeaderMarkdown(jp!), /Acme Corp/);
+  // Facts an adapter already printed are not repeated.
+  assert.doesNotMatch(formatJobPostingHeaderMarkdown(jp!, '# Job\n\n- **Company**: Acme Corp\n'), /Acme Corp/);
   assert.equal(isJobLegalBoilerplateChunk('We are an equal opportunity employer and value diversity.', 'Equal Opportunity'), true);
   assert.equal(isJobLegalBoilerplateChunk('Design distributed protocols in Rust and Go.', 'Responsibilities'), false);
 

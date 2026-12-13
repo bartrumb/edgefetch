@@ -268,6 +268,14 @@ type ParallelArraysSpec struct {
 	Fields              map[string]string        `json:"fields"`
 	MaxItems            int                      `json:"maxItems,omitempty"`
 	PriorityFilterAfter *PriorityFilterAfterSpec `json:"priorityFilterAfter,omitempty"`
+	PrefixFilter        *PrefixFilterSpec        `json:"prefixFilter,omitempty"`
+}
+
+// PrefixFilterSpec keeps only zipped rows whose Field starts with the URL parameter Param (case-insensitive). Without
+// that parameter it is off; with it, PriorityFilterAfter is off.
+type PrefixFilterSpec struct {
+	Field string `json:"field"`
+	Param string `json:"param"`
 }
 
 // PriorityFilterAfterSpec restricts zipped rows beyond Index to an allowed set of Field values.

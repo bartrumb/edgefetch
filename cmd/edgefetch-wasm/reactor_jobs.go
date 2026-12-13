@@ -201,11 +201,12 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 	case "jobs_format_header_md":
 		var p struct {
 			JobPosting jobs.StructuredJobPosting `json:"jobPosting"`
+			Markdown   string                    `json:"markdown"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"markdown": jobs.FormatJobPostingHeaderMarkdown(p.JobPosting)}, true, nil
+		return map[string]any{"markdown": jobs.MissingJobPostingHeaderMarkdown(p.JobPosting, p.Markdown)}, true, nil
 
 	case "jobs_is_legal_boilerplate":
 		var p struct {

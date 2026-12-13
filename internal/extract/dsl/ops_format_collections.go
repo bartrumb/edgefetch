@@ -1805,7 +1805,7 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 	var rawArr []map[string]any
 	var tupleCols []string
 	if cp.ParallelArrays != nil {
-		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
+		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, params, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {

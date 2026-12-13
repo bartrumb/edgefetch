@@ -1714,7 +1714,8 @@ export const DSL_V2_SCHEMA_KEYS = {
   findInArray: new Set([
     'arrayPath', 'matchField', 'matchFields', 'endsWithField', 'matchTemplate', 'endsWithTemplate', 'ignoreCase',
   ]),
-  parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter']),
+  parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter', 'prefixFilter']),
+  prefixFilter: new Set(['field', 'param']),
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
@@ -2896,6 +2897,9 @@ function validateParallelArraysV2(pa, ctxPath, assertKeysFn) {
   }
   if (pa.priorityFilterAfter !== undefined) {
     assertKeysFn(pa.priorityFilterAfter, DSL_V2_SCHEMA_KEYS.priorityFilterAfter, `${ctxPath}.priorityFilterAfter`);
+  }
+  if (pa.prefixFilter !== undefined) {
+    assertKeysFn(pa.prefixFilter, DSL_V2_SCHEMA_KEYS.prefixFilter, `${ctxPath}.prefixFilter`);
   }
 }
 

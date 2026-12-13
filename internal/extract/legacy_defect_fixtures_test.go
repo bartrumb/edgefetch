@@ -40,6 +40,7 @@ var legacyDefectFixtures = map[string]bool{
 	"fcc-id/device-page-detail-tables.json":                      true, // legacy read only the first details table
 	"ecfr/current-part-appendices.json":                          true, // legacy named every appendix after its part and stopped at 25 rows
 	"e-bike-state-laws/national-report-washington-dc.json":       true, // legacy took "Washington, D.C." for Washington State
+	"usajobs/html-page-location-and-pay-range.json":              true, // legacy missed the location and printed only the lowest pay
 	"apple-app-store/version-after-release-notes.json":           true, // legacy read the version from the release notes
 }
 

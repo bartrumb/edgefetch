@@ -7,6 +7,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
 - `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
+- `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
+  and paged URLs still return the page, because the feed cannot filter.
+- `sec-edgar` respects the filing type in a company URL (`type=10-K`) instead of listing the newest filings of every type.
+- `usajobs` job pages show the location and the full pay range instead of only the lowest pay.
+- Job pages without a salary no longer show company, location, type and date twice.
 - `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
   and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
 - **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open

@@ -119,6 +119,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	intendedTwinChanges := map[string]string{
 		"https://reverb.com/marketplace?query=fender+stratocaster":            "reverb", // v2.8.45 #8: new marketplace search twin
 		"https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle": "neogov", // /careers/{agency}/rss was retired upstream
+		"https://www.governmentjobs.com/careers/lacounty":                     "neogov", // the careers page loads its jobs by script
+		"https://www.schooljobs.com/careers/lausd":                            "neogov",
 	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.

@@ -299,7 +299,7 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 	}
 
 	if js.ParallelArrays != nil {
-		rows := zipParallelArrays(rootObj, js.ParallelArrays, 0)
+		rows := zipParallelArrays(rootObj, js.ParallelArrays, input.Params, 0)
 		into := js.IntoField
 		if into == "" {
 			into = "items"
@@ -447,7 +447,7 @@ func evalFindInArray(rootObj map[string]any, fia *FindInArraySpec, params map[st
 }
 
 // zipParallelArrays zips parallel column arrays under BasePath into `[]map[string]any` (`maxItems <= 2000`).
-func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, sectionLimit int) []map[string]any {
+func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, params map[string]string, sectionLimit int) []map[string]any {
 	if pa == nil || len(pa.Fields) == 0 {
 		return nil
 	}
@@ -469,9 +469,16 @@ func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, sectionLi
 			}
 		}
 	}
+	wantPrefix := ""
+	if pa.PrefixFilter != nil {
+		wantPrefix = strings.ToLower(strings.TrimSpace(params[pa.PrefixFilter.Param]))
+	}
 	capItems := pa.MaxItems
 	if capItems <= 0 {
 		capItems = 500
+		if wantPrefix != "" {
+			capItems = MaxCollectionItems
+		}
 	}
 	if capItems > MaxCollectionItems {
 		capItems = MaxCollectionItems
@@ -493,7 +500,11 @@ func zipParallelArrays(rootObj map[string]any, pa *ParallelArraysSpec, sectionLi
 				rowObj[alias] = colMap[alias][i]
 			}
 		}
-		if pa.PriorityFilterAfter != nil && len(out) >= pa.PriorityFilterAfter.Index {
+		if wantPrefix != "" {
+			if !strings.HasPrefix(strings.ToLower(ScalarToString(rowObj[pa.PrefixFilter.Field])), wantPrefix) {
+				continue
+			}
+		} else if pa.PriorityFilterAfter != nil && len(out) >= pa.PriorityFilterAfter.Index {
 			if !allowSet[ScalarToString(rowObj[pa.PriorityFilterAfter.Field])] {
 				continue
 			}

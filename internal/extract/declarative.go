@@ -437,6 +437,11 @@ type DeclarativeParallelArraysSpec struct {
 		Field       string   `json:"field"`
 		AllowValues []string `json:"allowValues"`
 	} `json:"priorityFilterAfter,omitempty"`
+	// PrefixFilter keeps only rows whose Field starts with the URL parameter Param. Without that parameter it is off.
+	PrefixFilter *struct {
+		Field string `json:"field"`
+		Param string `json:"param"`
+	} `json:"prefixFilter,omitempty"`
 }
 
 // DeclarativeSortSpec sorts array rows before rendering.
@@ -6622,9 +6627,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 						}
 					}
 				}
-				if maxLen > 500 {
-					maxLen = 500
+				wantPrefix := ""
+				if pa.PrefixFilter != nil {
+					wantPrefix = strings.ToLower(strings.TrimSpace(m.params[pa.PrefixFilter.Param]))
 				}
+				maxRows := 500
+				if wantPrefix != "" {
+					maxRows = 2000
+				}
+				maxLen = min(maxLen, maxRows)
 				allowSet := make(map[string]bool)
 				if pa.PriorityFilterAfter != nil {
 					for _, av := range pa.PriorityFilterAfter.AllowValues {
@@ -6638,7 +6649,11 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 							rowObj[alias] = colMap[alias][i]
 						}
 					}
-					if pa.PriorityFilterAfter != nil && len(rawArr) >= pa.PriorityFilterAfter.Index {
+					if wantPrefix != "" {
+						if !strings.HasPrefix(strings.ToLower(jsonScalarToString(rowObj[pa.PrefixFilter.Field])), wantPrefix) {
+							continue
+						}
+					} else if pa.PriorityFilterAfter != nil && len(rawArr) >= pa.PriorityFilterAfter.Index {
 						if !allowSet[jsonScalarToString(rowObj[pa.PriorityFilterAfter.Field])] {
 							continue
 						}

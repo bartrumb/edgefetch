@@ -233,6 +233,43 @@
     "ok": false
   },
   {
+    "fixture": "html-page-location-and-pay-range.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Software Engineer — Departmental Offices",
+      "author": "Departmental Offices",
+      "publishedTime": "2026-11-16",
+      "markdown": "# Software Engineer — Departmental Offices\n\n- **Company**: Departmental Offices\n- **Location**: Location Negotiable After Selection\n- **Compensation**: $106,437 - $197,200 per year\n- **Posted**: 2026-11-16\n- **URL**: https://www.usajobs.gov/job/800100300\n\n## Description\n\nFormulate technical strategies and standards.",
+      "links": [
+        "https://www.usajobs.gov/job/800100300"
+      ],
+      "records": [
+        {
+          "company": "Departmental Offices",
+          "datePosted": "2026-11-16",
+          "location": "Location Negotiable After Selection",
+          "salary": "$106,437 - $197,200 per year",
+          "title": "Software Engineer",
+          "url": "https://www.usajobs.gov/job/800100300"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page-location-and-pay-range.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page-location-and-pay-range.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "html-search-cards.json",
     "case": "positive",
     "ok": true,

@@ -1,0 +1,24 @@
+{
+  "adapterId": "usajobs",
+  "mode": "html",
+  "inputUrl": "https://www.usajobs.gov/job/800100300",
+  "mockPayload": "<!doctype html><html><head><title>USAJOBS - Job Announcement</title><script type=\"application/ld&#x2B;json\">{\"@context\":\"http://www.schema.org\",\"@type\":\"JobPosting\",\"baseSalary\":{\"@type\":\"MonetaryAmount\",\"currency\":\"USD\",\"value\":{\"@type\":\"QuantitativeValue\",\"value\":106437.00,\"unitText\":\"YEAR\"}},\"datePosted\":\"11/16/2026\",\"description\":\"Formulate technical strategies and standards.\",\"title\":\"Software Engineer\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Departmental Offices\"}}</script></head><body><main><h1>Software Engineer</h1><div class=\"location-item mt-2\" data-location-text=\"location negotiable after selection\"><div class=\"font-bold\"><svg><use href=\"/img/icons/sprite.svg#location_on\" /></svg> Location Negotiable After Selection </div></div><dl class=\"mt-4\"><dt class=\"font-bold\" title=\"The salary range for the job.\">Salary</dt><dd> $106,437 - $197,200 per year </dd></dl><dl class=\"mt-4\"><dt class=\"font-bold\">Pay scale &amp; grade</dt><dd> GS 14 - 15 </dd></dl><div class=\"location-item mt-2\" data-location-text=\"location negotiable after selection\"><div class=\"font-bold\"><svg><use href=\"/img/icons/sprite.svg#location_on\" /></svg> Location Negotiable After Selection </div></div><dl class=\"mt-4\"><dt class=\"font-bold\" title=\"The salary range for the job.\">Salary</dt><dd> $106,437 - $197,200 per year </dd></dl><dl class=\"mt-4\"><dt class=\"font-bold\">Pay scale &amp; grade</dt><dd> GS 14 - 15 </dd></dl></main></body></html>",
+  "expectTitleIncludes": "Software Engineer",
+  "expectMarkdownIncludes": [
+    "- **Location**: Location Negotiable After Selection\n",
+    "- **Compensation**: $106,437 - $197,200 per year\n",
+    "- **Posted**: 2026-11-16"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

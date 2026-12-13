@@ -52,6 +52,36 @@ routes:
               charset: slug
               maxLen: 80
             - rss
+        # The careers page loads its job list by script. The feed cannot filter or page, so such URLs keep the page.
+        - hosts:
+            - governmentjobs.com
+            - www.governmentjobs.com
+            - "*.governmentjobs.com"
+            - schooljobs.com
+            - www.schooljobs.com
+            - "*.schooljobs.com"
+          exactSegments: true
+          pathSegments:
+            - careers
+            - param: agency
+              charset: slug
+              maxLen: 80
+              reserved:
+                - home
+          queryParams:
+            - names:
+                - keywords
+                - keyword
+                - page
+                - "location[0]"
+                - "department[0]"
+                - "category[0]"
+                - "jobType[0]"
+                - "salary"
+              param: filter
+              optional: true
+              allowValues:
+                - unfiltered
     twin:
       id: neogov-rss
       fetchUrl: "https://{host}/SearchEngine/JobsFeed?agency={agency}"

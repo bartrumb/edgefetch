@@ -495,7 +495,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		hasArray := false
 		if sec.ParallelArrays != nil {
 			hasArray = true
-			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, MaxCollectionItems)
+			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, input.Params, MaxCollectionItems)
 			rawSourceLen = len(rawArr)
 		} else if sec.ObjectEntries != nil {
 			rawArr, rawSourceLen = extractObjectEntries(rootObj, sec.ObjectEntries)

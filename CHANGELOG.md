@@ -2,31 +2,14 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.8.57] - 2026-12-13
+## [Unreleased]
 
 ### Fixed
-- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
-  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
-- A private `scrape` of a large text or data file keeps the file for its caller and returns a `set:` artifact ID. Only
-  public scrapes did before; a private one of a 4 to 16 MiB file came back empty and a larger one failed.
-- `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
-- `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
-- `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
-  and paged URLs still return the page, because the feed cannot filter.
-- `sec-edgar` respects the filing type in a company URL (`type=10-K`) instead of listing the newest filings of every type.
-- `usajobs` job pages show the location and the full pay range instead of only the lowest pay.
-- Job pages without a salary no longer show company, location, type and date twice.
-- `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
-  and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
 - Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;
   they were read as `§ion=` and `®ion=`.
 
 ### Changed
-- A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
-  turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
-  overflowed and every page parsed all of them again.
-- The built-in extractor specs are held in memory once instead of twice, which saves about 4 MiB in the Worker.
-- Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
+- Stored Markdown is rebuilt on the next read (pipeline version 48), so cached pages get these changes.
 - **Cycling, status page, news and public catalog extractors are pure-data specs (DSL batch 51).** 1,066 of 1,124 routes
   (94.8%) are pure data. The output changes where the old one was wrong or incomplete:
   - `courseleaf`: catalogs that write a course title without periods ("CSCI 1300 (4) Title") are read. Up to 300 courses
@@ -45,6 +28,30 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `cpsc-ebike-battery` and `ebike-state-laws`: show longer texts and list items.
   - Text that a page writes with encoded brackets (`&#91;a&#93;(b)`) no longer turns into a link.
   - Pages over 2 MiB lose embedded image data first, so their text is read.
+
+## [2.8.57] - 2026-12-13
+
+### Fixed
+- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
+  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
+- A private `scrape` of a large text or data file keeps the file for its caller and returns a `set:` artifact ID. Only
+  public scrapes did before; a private one of a 4 to 16 MiB file came back empty and a larger one failed.
+- `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
+- `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
+- `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
+  and paged URLs still return the page, because the feed cannot filter.
+- `sec-edgar` respects the filing type in a company URL (`type=10-K`) instead of listing the newest filings of every type.
+- `usajobs` job pages show the location and the full pay range instead of only the lowest pay.
+- Job pages without a salary no longer show company, location, type and date twice.
+- `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
+  and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
+
+### Changed
+- A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
+  turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
+  overflowed and every page parsed all of them again.
+- The built-in extractor specs are held in memory once instead of twice, which saves about 4 MiB in the Worker.
+- Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
 - **More storefront extractors are pure-data specs (DSL batch 50).** 1,052 of 1,124 routes (93.6%) are pure data.
   The output changes where the old one was wrong or incomplete:
   - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names

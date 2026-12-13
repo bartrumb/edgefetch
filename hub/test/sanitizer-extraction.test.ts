@@ -198,7 +198,7 @@ function assertNoActiveHtmlOrJsLinksOutsideCode(md: string, contextLabel: string
 
 async function runRound6StreamASubtests(t: TestContext): Promise<void> {
 await t.test('R6-H1 & M9: Indented/list/blockquote code fence desync, backslash code-span false positive, fence header cost, and SCRAPE_PIPELINE_VERSION = 37', () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 48);
 
   // 1. Indented fence dedent & top-level 1..3 space fence normalization (`r6A/h1.mjs`, `r6A/h1diff.mjs`)
   const h1IndentJs = fin(' ```\nx\n ```\n[k](javascript:alert(1))');
@@ -2292,8 +2292,8 @@ function buildGeneratedAdversarialMarkdownCorpus(): Array<{ id: string; md: stri
 }
 
 test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPage NEVER falls back to < v37 cached Markdown', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
-  assert.equal(STORAGE_PIPELINE_VERSION, 47);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 48);
+  assert.equal(STORAGE_PIPELINE_VERSION, 48);
   assert.equal(SCRAPE_PIPELINE_VERSION, STORAGE_PIPELINE_VERSION);
 
   const bucket = new MemoryR2Bucket();
@@ -4278,8 +4278,8 @@ test('Round 9 (H2 & Mediums): Destination <10ms up to 1MiB, Storage v32 clamping
   }
 
   // 2. Storage `SCRAPE_PIPELINE_VERSION === 37`, clamping `pipelineVersion < 37`, and `< 5ms` per-page O(window) slicing on `1 MiB` doc!
-  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
-  assert.equal(STORAGE_PIPELINE_VERSION, 47);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 48);
+  assert.equal(STORAGE_PIPELINE_VERSION, 48);
 
   const bucket = new MemoryR2Bucket();
   const staleSha = 'a'.repeat(64);
@@ -4786,8 +4786,8 @@ function assertStrictS1ProseSafety(sanitizedMd: string, label: string, allowPdfM
 }
 
 test('Round 10 (S1): < restorer removed, SCRAPE_PIPELINE_VERSION === 37, every prose < escaped, and 512 KiB `<a>` runs in < 25 ms', () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 47);
-  assert.equal(STORAGE_PIPELINE_VERSION, 47);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 48);
+  assert.equal(STORAGE_PIPELINE_VERSION, 48);
 
   // 1. Confirm `escapeResidualLtPreservingSafeCodeSpansLinear` and false dialect-agreement comment are completely gone
   assert.equal('escapeResidualLtPreservingSafeCodeSpansLinear' in scrapeAdvancedExports, false);

@@ -21,6 +21,8 @@ var (
 )
 
 const (
+	// b51RawLink is a stress text; a page that shows it as text must not give a link.
+	b51RawLink     = "[label](https://example.org/x)"
 	b51MaxFailures = 12
 	// b51Share runs one of this many changed pages; a test run with 1 checks all of them in about 40 s.
 	b51Share = 7
@@ -91,7 +93,7 @@ func b51Same(lost, label, page string, spec *DeclarativePostFetchResult) bool {
 	if m == nil || spec == nil {
 		return false
 	}
-	if strings.Contains(label, " json ") && b51Scalar.MatchString(m[1]) {
+	if strings.Contains(label, " json ") && !strings.Contains(strings.ToLower(lost), "price") && b51Scalar.MatchString(m[1]) {
 		return true
 	}
 	if strings.Contains(m[1], "Jerry") && strings.Contains(m[1], "https://") || strings.Contains(page, `href="Tom &amp;amp; Jerry`) && strings.Contains(lost, "## Manuals") {
@@ -105,7 +107,7 @@ func b51Same(lost, label, page string, spec *DeclarativePostFetchResult) bool {
 	case "text", "title", "description":
 		return b51Has(all, v)
 	case "link":
-		return slices.Contains(spec.Links, m[1]+"/") || strings.ContainsAny(m[1], "&<>'")
+		return slices.Contains(spec.Links, m[1]+"/") || strings.ContainsAny(m[1], "<>'")
 	case "table row":
 		return !slices.ContainsFunc(strings.Split(strings.Trim(v, "| "), " | "), func(c string) bool { return !b51Has(all, c) })
 	}
@@ -161,6 +163,9 @@ func (c b51Case) run(t *testing.T, label, page, pageURL string) (card, failed bo
 		return b51Same(l, label, page, spec) || c.allow != nil && c.allow(l, page, pageURL, legacy, spec)
 	})
 	lost = append(lost, b51Invented(page, pageURL, spec)...)
+	if spec != nil && strings.Contains(spec.Markdown, b51RawLink) && !strings.Contains(legacy.Markdown, b51RawLink) {
+		lost = append(lost, "page text became a link")
+	}
 	if len(lost) > 0 {
 		got := ""
 		if spec != nil {

@@ -288,6 +288,7 @@ htmlRoutes:
             paths: [ 'articles[0].headline', 'articles[0].name' ]
             pathTypes: [ string, number ]
             steps: [ { op: plainField, maxChars: 350 } ]
+          bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
           desc: { paths: [ 'articles[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }
           oneAuthor:
             paths: [ 'articles[0].author.name', 'articles[0].author' ]
@@ -314,6 +315,6 @@ htmlRoutes:
           authorVar: author
           publishedTimeVar: pubDate
           bullets: [ { label: By, template: '{author}', whenVar: author }, { label: Published, template: '{pubDate}', whenVar: pubDate } ]
-          bodyVar: desc
+          bodyVar: bodyText
           sections: [ { textVar: ldBody, whenVar: ldBody } ]
           appendCurrentMdDelta: { minExtraChars: 0 }

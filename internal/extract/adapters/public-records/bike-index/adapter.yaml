@@ -1117,6 +1117,7 @@ htmlRoutes:
         ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
         pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 256 } ] }
         title: { coalesceVars: [ headingText, ogTitle, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
         desc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1000 } ] }
         bikeId:
           template: '{requestUrl}'
@@ -1137,7 +1138,7 @@ htmlRoutes:
       emit:
         titleTemplate: '{title}'
         descriptionVar: desc
-        bodyVar: desc
+        bodyVar: bodyText
         linksVars: [ page ]
         bullets: [ { label: Bike Index ID, template: '{bikeCode}', whenVar: bikeCode } ]
         sections:

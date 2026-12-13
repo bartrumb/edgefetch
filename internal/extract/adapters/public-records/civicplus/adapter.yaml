@@ -114,7 +114,7 @@ htmlRoutes:
                   - { op: regex, mode: replace, pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))', to: 'https://${1}' }
                   - { op: regex, pattern: '^https://' }
               main: { coalesceVars: [ agenda, page ] }
-              linked: { whenVars: [ name, main ], template: '[{name}]({main})', markdownFormatted: true }
+              linked: { whenVars: [ name, main ], template: '[{name}]({main})', safeMarkdownTpl: true, markdownFormatted: true }
               untitled: { whenVars: [ main ], template: '[Agenda]({main})', markdownFormatted: true }
               cell: { coalesceVars: [ linked, name, untitled ] }
               minutesCell: { whenVars: [ minutes ], template: '[Minutes]({minutes})', markdownFormatted: true }

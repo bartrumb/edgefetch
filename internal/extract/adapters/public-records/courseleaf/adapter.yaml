@@ -151,9 +151,9 @@ htmlRoutes:
                 coalesceVars: [ details ]
                 steps: [ { op: regex, mode: capture, pattern: '(?im)^(?:requisite|prereq)[^:\n]*: (.+)$', group: 1 } ]
               grading: { coalesceVars: [ details ], steps: [ { op: regex, mode: capture, pattern: '(?im)^grading[^:\n]*: (.+)$', group: 1 } ] }
-              creditsLine: { whenVars: [ credits ], template: "- **Credits**: {credits}\n", markdownFormatted: true }
-              requisitesLine: { whenVars: [ requisites ], template: "- **Requisites**: {requisites}\n", markdownFormatted: true }
-              gradingLine: { whenVars: [ grading ], template: "- **Grading**: {grading}\n", markdownFormatted: true }
+              creditsLine: { whenVars: [ credits ], template: "- **Credits**: {credits}\n", steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
+              requisitesLine: { whenVars: [ requisites ], template: "- **Requisites**: {requisites}\n", steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
+              gradingLine: { whenVars: [ grading ], template: "- **Grading**: {grading}\n", steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' } ], markdownFormatted: true }
               both: { whenVars: [ cno, name ], literal: '1' }
             itemBlockTemplate: "## {cno} \u2014 {name}\n\n{creditsLine}{requisitesLine}{gradingLine}\n{about}"
             recordTypes:

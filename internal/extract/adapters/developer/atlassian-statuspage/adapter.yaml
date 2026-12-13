@@ -345,5 +345,49 @@ htmlRoutes:
   - id: atlassian-statuspage
     match:
       exactSegments: false
-    uses: legacy/statuspage_html
-    justification: Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [ cdn.statuspage.io, statuspage.io/assets/, statuspage.io/api/v2/, sp-container, component-inner-container, powered by statuspage, data-component-id ]
+        requireVars: [ _facts ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            compRows:
+              css: '.component-inner-container'
+              maxItems: 200
+              keepEmpty: true
+              fields:
+                name: { cssText: [ '.name' ] }
+                status: { cssText: [ '.component-status' ] }
+                statusCode: { cssAttr: { selector: ':scope', attr: data-component-status } }
+                id: { cssAttr: { selector: ':scope', attr: data-component-id } }
+      collections: { namedRows: { arrayPath: compRows, filter: { all: [ { field: name, op: exists } ] } } }
+      vars:
+        pageName: { cssText: [ '.page-name' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 } ] }
+        siteName: { metaKeys: [ 'og:site_name' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        pageTitle: { cssText: [ 'head > title', title ], steps: [ { op: plainField, maxChars: 240 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle } ] }
+        title: { coalesceVars: [ pageName, headingText, siteName, pageTitle, slugTitle ] }
+        status: { cssText: [ '.page-status .status' ], steps: [ { op: plainField, maxChars: 200 } ] }
+        _rows: { lenOf: namedRows, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        total: { lenOf: compRows }
+        _facts: { coalesceVars: [ status, _rows ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: status
+        bullets: [ { label: Status, template: '{status}', whenVar: status } ]
+        sections:
+          - arrayPath: namedRows
+            limit: 25
+            requireItemVar: cName
+            itemVars:
+              cName: { paths: [ name ], steps: [ { op: plainField, maxChars: 160 } ] }
+              cStat: { paths: [ status, statusCode ], steps: [ { op: plainField, maxChars: 120 } ] }
+              cId: { paths: [ id ], steps: [ { op: plainField, maxChars: 64 } ] }
+              cell: { coalesceVars: [ cStat ], default: '-' }
+            columns: [ { header: Component, template: '{cName}' }, { header: Status, template: '{cell}' } ]
+            recordFields: { type: component, name: '{cName}', id: '{cId}', status: '{cStat}' }
+        pagination: { totalVar: total, omitFalseTruncated: true }

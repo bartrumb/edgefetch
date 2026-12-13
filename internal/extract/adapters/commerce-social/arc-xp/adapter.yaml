@@ -173,5 +173,147 @@ htmlRoutes:
   - id: arc-xp
     match:
       exactSegments: false
-    uses: legacy/arc_xp_html
-    justification: "Extracts balanced Fusion.globalContent JSON from HTML scripts and delegates formatting to arc-xp's pure-data dslV2 spec."
+    mode: dsl_v2
+    dslV2:
+      # The same article object as the twin route reads, taken from the page script: keep the two in step.
+      guard:
+        requireAnyProbe: [ fusion.globalcontent, fusion.contextpath, fusion.layout, fusion-metadata, /pf/resources/, /pf/dist/, arcpublishing.com/pf/, arcpublishing.com/resizer/ ]
+        fallbackUnlessVars: [ docTitle ]
+      source:
+        kind: html
+        html: { jsObjects: { ans: { locate: [ { anchor: Fusion.globalContent, assign: true, maxBytes: 1500000 } ], maxDepth: 64 } } }
+      collections:
+        htmlElems:
+          arrayPath: ans.content_elements
+          filter:
+            all:
+              - { field: type, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:header|list)[\s\x00-\x1f\x7f]*$' }
+              - { field: content, fieldTypes: [ string ], op: contains, value: '<' }
+      vars:
+        hlBasic: { paths: [ ans.headlines.basic ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 } ] }
+        topTitle: { paths: [ ans.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 } ] }
+        docTitle: { coalesceVars: [ hlBasic, topTitle ] }
+        subBasic: { paths: [ ans.subheadlines.basic ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+        descBasic: { paths: [ ans.description.basic ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+        desc: { coalesceVars: [ subBasic, descBasic ] }
+        pub1:
+          paths: [ ans.publish_date ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        pub2:
+          paths: [ ans.display_date ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        pubDate: { coalesceVars: [ pub1, pub2 ] }
+        author:
+          paths: [ ans.credits.by ]
+          pathTypes: [ array ]
+          each: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          join: ', '
+        docId: { paths: [ ans._id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+        _elemHtmlJoin: { paths: [ htmlElems ], each: { paths: [ content ], pathTypes: [ string, number, bool ] }, join: "\n" }
+        _elemLinks: { coalesceVars: [ _elemHtmlJoin ], collectLinks: true, steps: [ { op: htmlToMd } ] }
+      emit:
+        titleTemplate: '{docTitle}'
+        descriptionVar: desc
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets: [ { label: By, template: '{author}', whenVar: author }, { label: Published, template: '{pubDate}', whenVar: pubDate } ]
+        sections:
+          - { textVar: desc, whenVar: desc }
+          - arrayPath: ans.content_elements
+            requireItemVar: elemOut
+            itemVars:
+              et: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+              hdrTxt:
+                paths: [ content ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: when, when: { var: et, op: equals, value: header } }, { op: plainField, maxChars: 400 } ]
+              hdrOut: { template: '## {hdrTxt}', safeMarkdownTpl: true, whenVars: [ hdrTxt ], markdownFormatted: true }
+              listItems:
+                paths: [ items ]
+                pathTypes: [ array ]
+                eachVars: { liTxt: { paths: [ content ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] } }
+                each: { template: '- {liTxt}', whenVars: [ liTxt ] }
+                join: "\n"
+              listOut: { coalesceVars: [ listItems ], markdownFormatted: true, steps: [ { op: when, when: { var: et, op: equals, value: list } } ] }
+              qHtml:
+                paths: [ content ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: when, when: { var: et, op: equals, value: quote } }
+                  - { op: trim }
+                  - { op: when, when: { op: contains, value: '<' } }
+                  - { op: htmlToMd }
+              qPlain:
+                paths: [ content ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: when, when: { var: et, op: equals, value: quote } }
+                  - { op: trim }
+                  - { op: when, when: { not: true, op: contains, value: '<' } }
+                  - { op: plainField, maxChars: 8000 }
+              qOut:
+                coalesceVars: [ qHtml, qPlain ]
+                markdownFormatted: true
+                steps: [ { op: replaceLiteral, from: "\n", to: "\n> " }, { op: regex, mode: replace, pattern: '(?s)^(.+)$', to: '> ${1}' } ]
+              dHtml:
+                paths: [ content ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: when, when: { var: et, not: true, op: in, values: [ header, quote, list ] } }
+                  - { op: trim }
+                  - { op: when, when: { op: contains, value: '<' } }
+                  - { op: htmlToMd }
+              dPlain:
+                paths: [ content ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: when, when: { var: et, not: true, op: in, values: [ header, quote, list ] } }
+                  - { op: trim }
+                  - { op: when, when: { not: true, op: contains, value: '<' } }
+                  - { op: plainField, maxChars: 8000 }
+              dOut: { coalesceVars: [ dHtml, dPlain ], markdownFormatted: true }
+              elemOut: { coalesceVars: [ hdrOut, listOut, qOut, dOut ], markdownFormatted: true }
+            itemBlockTemplate: '{elemOut}'
+        recordFields: { title: '{docTitle}', id: '{docId}', publishedTime: '{pubDate}' }
+      fallback:
+        guard:
+          requireAnyProbe: [ fusion.globalcontent, fusion.contextpath, fusion.layout, fusion-metadata, /pf/resources/, /pf/dist/, arcpublishing.com/pf/, arcpublishing.com/resizer/ ]
+          rejectNegativeShell: true
+          requireVars: [ heading ]
+        source: { kind: html, html: { jsonLd: { articles: { types: [ NewsArticle, Article ], maxNodes: 50 } } } }
+        vars:
+          heading:
+            paths: [ 'articles[0].headline', 'articles[0].name' ]
+            pathTypes: [ string, number ]
+            steps: [ { op: plainField, maxChars: 350 } ]
+          desc: { paths: [ 'articles[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }
+          oneAuthor:
+            paths: [ 'articles[0].author.name', 'articles[0].author' ]
+            pathTypes: [ string ]
+            steps: [ { op: plainField, maxChars: 200 } ]
+          authorList:
+            paths: [ 'articles[0].author' ]
+            pathTypes: [ array ]
+            each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+            join: ', '
+          author: { coalesceVars: [ oneAuthor, authorList ] }
+          pubDate:
+            paths: [ 'articles[0].datePublished' ]
+            steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+          pageMd: { mainContentMd: true }
+          ldBody:
+            paths: [ 'articles[0].articleBody' ]
+            pathTypes: [ string ]
+            steps: [ { op: plainField, maxChars: 8000 }, { op: when, when: { var: pageMd, op: exists, not: true } } ]
+        emit:
+          titleTemplate: '{heading}'
+          blockOrder: dom
+          descriptionVar: desc
+          authorVar: author
+          publishedTimeVar: pubDate
+          bullets: [ { label: By, template: '{author}', whenVar: author }, { label: Published, template: '{pubDate}', whenVar: pubDate } ]
+          bodyVar: desc
+          sections: [ { textVar: ldBody, whenVar: ldBody } ]
+          appendCurrentMdDelta: { minExtraChars: 0 }

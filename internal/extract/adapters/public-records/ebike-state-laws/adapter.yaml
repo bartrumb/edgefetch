@@ -3,6 +3,7 @@
 id: ebike-state-laws
 name: US E-Bike & Bicycle State Laws
 category: public-records
+dsl: 2
 description: "Extracts US state electric bicycle and cycling statutes from PeopleForBikes Prismic/Next.js state tables and League of American Bicyclists state law profiles."
 domains:
   - peopleforbikes.org
@@ -19,5 +20,161 @@ htmlRoutes:
   - id: ebike-state-laws
     match:
       exactSegments: false
-    uses: legacy/ebike_state_laws_html
-    justification: "3-way BikeLeague #lab-state-content empty-shell check, PeopleForBikes Prismic __NEXT_DATA__ node array, and policy HTML fallback."
+    mode: dsl_v2
+    dslV2:
+      # An unknown state slug answers 200 with an empty content box; this branch then finds no rows and declines.
+      variants:
+        - when: { cssExists: '#lab-state-content' }
+          extract:
+            guard: { rejectNegativeShell: true, requireVars: [ title ] }
+            source:
+              kind: html
+              html:
+                selectAll:
+                  labText:
+                    css: p
+                    withinCss: '#lab-state-content'
+                    maxItems: 120
+                    fields: { text: { cssText: [ ':scope' ] }, label: { cssText: [ strong ] } }
+                  labBlocks:
+                    css: 'p, li'
+                    excludeCss: [ li p, li li ]
+                    withinCss: '#lab-state-content'
+                    maxItems: 240
+                    fields: { text: { cssText: [ ':scope' ] } }
+            collections: { labRows: { arrayPath: labBlocks }, labRecords: { arrayPath: labText, limit: 25 } }
+            vars:
+              stateName: { cssText: [ '#lab-state-content h3' ], steps: [ { op: plainField, maxChars: 256 } ] }
+              headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+              title: { coalesceVars: [ stateName, headingText ], steps: [ { op: rejectNegativeTitle } ] }
+              page: { template: '{requestUrl}' }
+              total: { lenOf: labRecords }
+            emit:
+              titleTemplate: '{title}'
+              linksVars: [ page ]
+              sections:
+                - arrayPath: labRows
+                  limit: 240
+                  listStyle: bullet
+                  itemVars: { t: { paths: [ text ], steps: [ { op: plainField, maxChars: 4000 } ] } }
+                  requireItemVar: t
+                  itemTemplate: '{t}'
+                  failIfEmptyRows: true
+                - arrayPath: labRecords
+                  limit: 25
+                  itemVars:
+                    t: { paths: [ text ], steps: [ { op: plainField, maxChars: 1200 } ] }
+                    label: { paths: [ label ], steps: [ { op: plainField, maxChars: 96 }, { op: regex, mode: replace, pattern: ':$', to: '' } ] }
+                  requireItemVar: t
+                  recordTypes:
+                    source: { type: string, template: bikeleague }
+                    state: { type: string, template: '{title}' }
+                    text: { type: string, template: '{t}' }
+                    url: { type: string, template: '{requestUrl}' }
+                    category: { type: string, template: '{label}' }
+              pagination: { totalVar: total, returnedVar: total }
+      fallback:
+        guard: { rejectNegativeShell: true, fallbackUnlessVars: [ _table ] }
+        source: { kind: html, html: { jsObjects: { nextData: { locate: [ { anchor: __NEXT_DATA__, maxBytes: 1500000 } ], maxDepth: 64 } } } }
+        collections:
+          states:
+            arrayPath: nextData.props.pageProps.page
+            filter:
+              any:
+                - { field: 'node.location[0].text', op: exists }
+                - { field: node._meta.uid, op: exists }
+                - { field: 'location[0].text', op: exists }
+                - { field: _meta.uid, op: exists }
+        vars:
+          total: { lenOf: nextData.props.pageProps.page, pathTypes: [ array ] }
+          listed: { lenOf: states }
+          shown: { coalesceVars: [ listed ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+          _table: { coalesceVars: [ total ], steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        emit:
+          titleTemplate: PeopleForBikes Electric Bicycle State Laws
+          bullets: [ { label: Total Jurisdictions, template: '{total}' }, { label: Returned, template: '{shown}' } ]
+          sections:
+            - heading: State E-Bike Laws
+              arrayPath: states
+              limit: 25
+              requireItemVar: state
+              itemVars:
+                place:
+                  paths: [ 'node.location[0].text', 'location[0].text' ]
+                  pathTypes: [ number, string ]
+                  steps: [ { op: plainField, maxChars: 128 } ]
+                uid: { paths: [ node._meta.uid, _meta.uid ], pathTypes: [ number, string ], steps: [ { op: plainField, maxChars: 128 } ] }
+                state: { coalesceVars: [ place, uid ] }
+                published:
+                  paths: [ node._meta.lastPublicationDate, _meta.lastPublicationDate ]
+                  steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+                pdf:
+                  paths: [ node.ebike_laws.url, ebike_laws.url ]
+                  pathTypes: [ string ]
+                  steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ]
+              columns:
+                - { header: Jurisdiction, template: '{state}' }
+                - { header: UID, template: '{uid}' }
+                - { header: Published, template: '{published}' }
+                - { header: Summary PDF, template: '{pdf}' }
+              collectLinkVars: [ pdf ]
+              recordTypes:
+                source: { type: string, template: peopleforbikes }
+                state: { type: string, template: '{state}' }
+                uid: { type: string, template: '{uid}' }
+                publishedDate: { type: string, template: '{published}' }
+                lawPdfUrl: { type: string, template: '{pdf}' }
+              failIfEmptyRows: true
+          pagination: { totalVar: total }
+        fallback:
+          guard: { rejectNegativeShell: true, requireVars: [ title, _facts ] }
+          source:
+            kind: html
+            html:
+              selectAll:
+                mainText: { css: p, withinCss: main, maxItems: 30, fields: { text: { cssText: [ ':scope' ] } } }
+                articleText: { css: p, withinCss: article, maxItems: 30, fields: { text: { cssText: [ ':scope' ] } } }
+                pageText: { css: p, maxItems: 30, fields: { text: { cssText: [ ':scope' ] } } }
+          collections:
+            paras:
+              arrayPaths: [ mainText, articleText, pageText ]
+              filter: { all: [ { field: text, op: matches, value: '(?s)^\s*\S.{23,}' } ] }
+              dedupeBy: { keyPaths: [ text ] }
+          vars:
+            headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+            ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
+            title: { coalesceVars: [ headingText, ogTitle ], steps: [ { op: rejectNegativeTitle } ] }
+            desc: { metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 1000 } ] }
+            author: { metaKeys: [ author ], steps: [ { op: plainField, maxChars: 128 } ] }
+            modified:
+              metaKeys: [ 'article:modified_time' ]
+              steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+            issued:
+              metaKeys: [ 'article:published_time' ]
+              steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+            published: { coalesceVars: [ modified, issued ] }
+            _paraCount: { lenOf: paras, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+            _facts: { coalesceVars: [ desc, _paraCount ] }
+            page: { template: '{requestUrl}' }
+            one: { literal: '1' }
+          emit:
+            titleTemplate: '{title}'
+            descriptionVar: desc
+            authorVar: author
+            publishedTimeVar: published
+            bodyVar: desc
+            linksVars: [ page ]
+            sections:
+              - arrayPath: paras
+                limit: 30
+                listStyle: none
+                itemVars:
+                  t: { paths: [ text ], steps: [ { op: plainField, maxChars: 1000 }, { op: regex, mode: replace, pattern: '^#', to: '\#' } ] }
+                requireItemVar: t
+                itemTemplate: "{t}\n"
+            recordTypes:
+              source: { type: string, template: ebike-state-laws }
+              title: { type: string, template: '{title}' }
+              url: { type: string, template: '{requestUrl}' }
+              publishedTime: { type: string, template: '{published}' }
+            pagination: { totalVar: one, returnedVar: one }

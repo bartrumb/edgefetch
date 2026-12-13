@@ -75,5 +75,32 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "news-schema-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo opens a workshop",
+      "description": "The shop opened on Friday.",
+      "author": "A. Writer, B. Writer",
+      "publishedTime": "2026-01-02T03:04:05Z",
+      "markdown": "# Lumo opens a workshop\n\n- **By**: A. Writer, B. Writer\n- **Published**: 2026-01-02T03:04:05Z\n\nThe shop opened on Friday."
+    }
+  },
+  {
+    "fixture": "news-schema-fallback.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "news-schema-fallback.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "news-schema-fallback.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

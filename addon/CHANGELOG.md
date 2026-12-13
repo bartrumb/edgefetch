@@ -14,6 +14,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - Job pages without a salary no longer show company, location, type and date twice.
 - `ecfr` names each appendix, figure and table of a part with its own citation and title instead of repeating the part,
   and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
+- Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;
+  they were read as `§ion=` and `®ion=`.
 
 ### Changed
 - A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
@@ -21,6 +23,24 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   overflowed and every page parsed all of them again.
 - The built-in extractor specs are held in memory once instead of twice, which saves about 4 MiB in the Worker.
 - Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
+- **Cycling, status page, news and public catalog extractors are pure-data specs (DSL batch 51).** 1,066 of 1,124 routes
+  (94.8%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `courseleaf`: catalogs that write a course title without periods ("CSCI 1300 (4) Title") are read. Up to 300 courses
+    are listed instead of 100, "1.5 Credits" stays whole, and prerequisite lines no longer replace the description.
+  - `status-page-pack`: the current Better Stack layout is read with its components and uptime. The title is the name of
+    the page, not its state or "Past Incidents", and GitLab (status.io), Raycast and Cachet pages list each component.
+  - `civicplus`: lists up to 200 meetings instead of 50, with packet links and the name of each board.
+  - `sram-docs`: long manuals are complete (the old text stopped at 28 KB), and tool lists are shown.
+  - `giant-liv-bikes`: the manual list shows every file, with its folder.
+  - `trailforks-mtb-project` and `sram-docs`: the text keeps headings, lists and links.
+  - `specialized` and `outdoor-retail-specs`: a price without a currency is no longer labelled USD, and "4.299,00" is
+    read as 4299 instead of 4.29. Specifications keep their group and their spelling.
+  - `stackexchange-qa`: only the accepted answer is marked as accepted, and up to 30 answers are considered.
+  - `arc-xp`: an article read from Schema.org keeps its author and date next to the page text. A page without an article
+    is read like any other page.
+  - `cpsc-ebike-battery` and `ebike-state-laws`: show longer texts and list items.
+  - Text that a page writes with encoded brackets (`&#91;a&#93;(b)`) no longer turns into a link.
+  - Pages over 2 MiB lose embedded image data first, so their text is read.
 - **More storefront extractors are pure-data specs (DSL batch 50).** 1,052 of 1,124 routes (93.6%) are pure data.
   The output changes where the old one was wrong or incomplete:
   - `shopify` and `batavus`: prices printed as decimals are read as amounts (12.5 was shown as 0.13); a page that names

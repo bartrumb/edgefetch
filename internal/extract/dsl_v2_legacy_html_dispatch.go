@@ -80,6 +80,27 @@ func dispatchLegacyHTMLModeToDSLV2Route(adapterID string, routeIdx int, rawHTML,
 	return nil
 }
 
+// registerBuiltinHTMLModesBatch51 registers the cycling, status page and public catalog modes that moved to dslV2 routes
+// in DSL v2 batch 51; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesBatch51() {
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"specialized_html":          "specialized",
+		"outdoor_retail_specs_html": "outdoor-retail-specs",
+		"trailforks_mtb_html":       "trailforks-mtb-project",
+		"giant_liv_html":            "giant-liv-bikes",
+		"sram_docs_html":            "sram-docs",
+		"bike_index_html":           "bike-index",
+		"ebike_state_laws_html":     "ebike-state-laws",
+		"cpsc_ebike_battery_html":   "cpsc-ebike-battery",
+		"arc_xp_html":               "arc-xp",
+		"statuspage_html":           "atlassian-statuspage",
+		"status_page_pack_html":     "status-page-pack",
+		"civicplus_agenda_html":     "civicplus",
+		"courseleaf_courses_html":   "courseleaf",
+		"stackexchange_html":        "stackexchange-qa",
+	})
+}
+
 // registerBuiltinHTMLModesStorefronts registers the storefront product pages that moved from internal/catalog to dslV2
 // routes (DSL v2 batches 48 and 50); called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesStorefronts() {

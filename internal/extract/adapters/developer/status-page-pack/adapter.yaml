@@ -1342,5 +1342,152 @@ htmlRoutes:
   - id: status-page-pack
     match:
       exactSegments: false
-    uses: legacy/status_page_pack_html
-    justification: Scans 150 KiB probe for hosted status-platform fingerprints while explicitly deferring Atlassian Statuspage markers.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [ skin-instatus, 'instatus.com/?utm_source=status-page', incidents.betterstack.com/assets/status_pages, status-page__, static.status.io/, statusio_, 'powered by <a href="https://cachethq.io' ]
+        rejectAnyProbe: [ cdn.statuspage.io, sp-container, powered by statuspage, 'id="__next_error__"', 'application error: a client-side exception' ]
+        rejectNegativeShell: true
+        requireVars: [ title, _facts ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            # Cachet: some rows hold the component name as bare text beside its status.
+            cachetRows:
+              css: '.components .list-group-item'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name:
+                  cssText: [ '.name', '.component-name', '.component_name', '.status-page__resource-name', strong, '.section-toggle .truncate', a.links, span ]
+                status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
+                iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
+                text: { cssText: [ ':scope' ] }
+            componentRows:
+              css: '.component'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name:
+                  cssText: [ '.name', '.component-name', '.component_name', '.status-page__resource-name', strong, '.section-toggle .truncate', a.links, span ]
+                status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
+                iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
+                text: { cssText: [ ':scope' ] }
+            rowRows:
+              css: '.component-row'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name:
+                  cssText: [ '.name', '.component-name', '.component_name', '.status-page__resource-name', strong, '.section-toggle .truncate', a.links, span ]
+                status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
+                iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
+                text: { cssText: [ ':scope' ] }
+            listRows:
+              css: '.list-group-item'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name:
+                  cssText: [ '.name', '.component-name', '.component_name', '.status-page__resource-name', strong, '.section-toggle .truncate', a.links, span ]
+                status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
+                iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
+                text: { cssText: [ ':scope' ] }
+            resourceRows:
+              css: '.status-page__resource'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name:
+                  cssText: [ '.name', '.component-name', '.component_name', '.status-page__resource-name', strong, '.section-toggle .truncate', a.links, span ]
+                status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
+                iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
+                text: { cssText: [ ':scope' ] }
+            # Better Stack v2: one block per group, with a line per monitored resource inside it.
+            sectionRows:
+              css: 'div[id^="section-"]'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name:
+                  cssText: [ '.name', '.component-name', '.component_name', '.status-page__resource-name', strong, '.section-toggle .truncate', a.links, span ]
+                status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
+                iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
+                text: { cssText: [ ':scope' ] }
+            uptimeRows:
+              css: '.section-content > div'
+              maxItems: 200
+              excludeCss: [ template ]
+              parentHeading: { parentCss: 'div[id^="section-"]', headingCss: '.section-toggle .truncate', intoField: group }
+              fields: { name: { cssText: [ '.truncate' ] }, uptime: { cssText: [ span ] } }
+      collections:
+        componentRowsNamed: { arrayPath: componentRows, filter: { all: [ { field: name, op: exists } ] } }
+        rowRowsNamed: { arrayPath: rowRows, filter: { all: [ { field: name, op: exists } ] } }
+        resourceRowsNamed: { arrayPath: resourceRows, filter: { all: [ { field: name, op: exists } ] } }
+        comps: { arrayPaths: [ cachetRows, componentRowsNamed, rowRowsNamed, listRows, resourceRowsNamed, sectionRows ] }
+      vars:
+        # Better Stack puts the overall state in the h1 and the name of the page only in the head.
+        betterIcon: { cssAttr: { selector: 'link[href*="betterstack.com/assets/status_pages"]', attr: href } }
+        # The only h1 of a Cachet page is the heading of its incident list.
+        timelineHeading: { cssText: [ '.section-timeline h1' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle } ] }
+        ogName: { metaKeys: [ 'og:site_name', 'og:title' ], steps: [ { op: plainField, maxChars: 240 } ] }
+        pageTitle: { cssText: [ 'head > title', title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle } ] }
+        siteHeading:
+          coalesceVars: [ headingText ]
+          steps:
+            - { op: when, when: { var: betterIcon, op: exists, not: true } }
+            - { op: when, when: { var: timelineHeading, op: exists, not: true } }
+        title: { coalesceVars: [ siteHeading, ogName, pageTitle, headingText, slugTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        betterState:
+          coalesceVars: [ headingText ]
+          steps: [ { op: plainField, maxChars: 200 }, { op: when, when: { var: betterIcon, op: exists } } ]
+        banner: { cssText: [ '.status-banner', '.page-status', '#statusbar_text', '.alert', h2 ], steps: [ { op: plainField, maxChars: 200 } ] }
+        status: { coalesceVars: [ betterState, banner ] }
+        rowCount: { lenOf: comps, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        one: { literal: '1' }
+        total: { coalesceVars: [ rowCount, one ] }
+        shown: { coalesceVars: [ total ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        _facts: { coalesceVars: [ status, rowCount ] }
+      emit:
+        titleTemplate: '{title}'
+        bullets: [ { label: Status, template: '{status}', whenVar: status } ]
+        sections:
+          - heading: Components
+            arrayPath: comps
+            limit: 25
+            requireItemVar: cName
+            itemVars:
+              named: { paths: [ name ], steps: [ { op: plainField, maxChars: 140 } ] }
+              bare:
+                paths: [ text ]
+                steps:
+                  - { op: plainField, maxChars: 200 }
+                  - { op: regex, mode: replace, pattern: '\s+(?:Operational|Performance Issues|Partial Outage|Major Outage|Unknown)$', to: '' }
+                  - { op: plainField, maxChars: 140 }
+              cName: { coalesceVars: [ named, bare ] }
+              cStat: { paths: [ status, iconStatus ], steps: [ { op: plainField, maxChars: 64 } ] }
+              cell: { coalesceVars: [ cStat ], default: '-' }
+            columns: [ { header: Component, template: '{cName}' }, { header: Status, template: '{cell}' } ]
+            recordTypes:
+              type: { type: string, template: component }
+              name: { type: string, template: '{cName}' }
+              status: { type: string, template: '{cStat}' }
+          - heading: Uptime
+            arrayPath: uptimeRows
+            limit: 100
+            requireItemVar: pct
+            itemVars:
+              'n': { paths: [ name ], steps: [ { op: plainField, maxChars: 140 } ] }
+              g: { paths: [ group ], steps: [ { op: plainField, maxChars: 140 } ] }
+              pct:
+                paths: [ uptime ]
+                steps: [ { op: plainField, maxChars: 40 }, { op: regex, mode: capture, pattern: '([0-9.]+%) uptime', group: 1 } ]
+            columns: [ { header: Resource, template: '{n}' }, { header: Group, template: '{g}' }, { header: Uptime, template: '{pct}' } ]
+        recordTypes:
+          type: { type: string, template: status_summary }
+          name: { type: string, template: '{title}' }
+          status: { type: string, template: '{status}' }
+        pagination: { totalVar: total, returnedVar: shown }

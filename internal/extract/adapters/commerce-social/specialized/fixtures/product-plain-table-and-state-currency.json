@@ -1,0 +1,31 @@
+{
+  "adapterId": "specialized",
+  "mode": "html",
+  "inputUrl": "https://www.specialized.com/gb/en/lumo-trail-comp/p/900123",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Trail Comp</title><meta property=\"og:title\" content=\"Lumo Trail Comp\"></head><body><main><div data-testid=\"pdp-pricing\">3,250.50</div><script>self.x={\"price\":{\"raw\":3250.5,\"currency\":\"GBP\"}}</script><table class=\"tech-specs\"><tr><td>Weight</td><td>13.9 kg</td></tr><tr><td>Colour</td><td>Black</td></tr></table><div id=\"technical-specifications\"><p>Travel: 140 mm</p><dl><dt>Seatpost</dt><dd>Dropper</dd></dl></div></main></body></html>",
+  "expectTitleIncludes": "Lumo Trail Comp",
+  "expectMarkdownIncludes": [
+    "- **Price**: 3250.50 GBP",
+    "| Weight | 13.9 kg |",
+    "| Colour | Black |",
+    "| Travel | 140 mm |",
+    "| Seatpost | Dropper |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

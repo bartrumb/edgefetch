@@ -1,0 +1,29 @@
+{
+  "adapterId": "civicplus",
+  "mode": "html",
+  "inputUrl": "https://www.gulfshoresal.gov/CivicAlerts.aspx",
+  "mockPayload": "<!doctype html><html><head><title>CivicAlerts • Lumo Town, CO • CivicEngage</title></head><body><div data-cpRole=\"x\"><h1>News Flash</h1><a href=\"/CivicAlerts.aspx?AID=41\">Road closed</a><a href=\"/CivicAlerts.aspx?AID=42\">Pool opens</a></div></body></html>",
+  "expectTitleIncludes": "News Flash",
+  "expectMarkdownIncludes": [
+    "- **Items**: 2",
+    "| Road closed | [View](https://www.gulfshoresal.gov/CivicAlerts.aspx?AID=41) |",
+    "| Pool opens |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

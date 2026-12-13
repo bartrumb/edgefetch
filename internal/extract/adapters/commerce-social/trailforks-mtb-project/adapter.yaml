@@ -337,5 +337,63 @@ htmlRoutes:
   - id: trailforks-mtb-project
     match:
       exactSegments: false
-    uses: legacy/trailforks_mtb_html
-    justification: "Key-gated Trailforks/MTB Project adapter with custom metric conversions and no HTML fixture."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ title, _facts ] }
+      source: { kind: html, html: { jsonLd: { crumbs: { types: [ BreadcrumbList ] }, nodes: { types: [ '*' ], maxNodes: 60 } } } }
+      collections:
+        geoRows:
+          arrayPath: nodes
+          filter:
+            all:
+              - { field: geo.latitude, op: gte, num: -90 }
+              - { field: geo.latitude, op: lte, num: 90 }
+              - { field: geo.longitude, op: gte, num: -180 }
+              - { field: geo.longitude, op: lte, num: 180 }
+          limit: 1
+      vars:
+        headingText: { cssText: [ 'h1#trail-title', h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ headingText, ogTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        desc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        stats: { cssText: [ '#trail-stats-bar', '.trail-stats' ], steps: [ { op: plainField, maxChars: 600 } ] }
+        # The toolbox is a menu of edit and upload links inside the text box.
+        trailMd:
+          cssHtmlToMd: [ '#trail-text', '.trail-description' ]
+          cssHtmlToMdExclude: [ '#toolbox', '.improve-page-link', button, script, style ]
+          cssHtmlToMdNoImages: true
+        body: { coalesceVars: [ trailMd, desc ] }
+        region:
+          paths: [ 'crumbs[0].itemListElement' ]
+          each: { paths: [ name, item.name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 96 } ] }
+          join: ' > '
+        lat:
+          paths: [ 'geoRows[0].geo.latitude' ]
+          pathTypes: [ number, string ]
+          steps: [ { op: trim }, { op: math, fn: round, args: [ '.' ], decimals: 6 } ]
+        lng:
+          paths: [ 'geoRows[0].geo.longitude' ]
+          pathTypes: [ number, string ]
+          steps: [ { op: trim }, { op: math, fn: round, args: [ '.' ], decimals: 6 } ]
+        coords: { template: '{lat}, {lng}', whenVars: [ lat, lng ] }
+        _facts: { coalesceVars: [ stats, body, coords, region ] }
+        page: { template: '{requestUrl}' }
+        one: { literal: '1' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        bodyVar: body
+        linksVars: [ page ]
+        bullets:
+          - { label: Region, template: '{region}', whenVar: region }
+          - { label: Trail Stats, template: '{stats}', whenVar: stats }
+          - { label: Coordinates, template: '{coords}', whenVar: coords }
+        recordTypes:
+          source: { type: string, template: trailforks-mtb-project }
+          title: { type: string, template: '{title}' }
+          url: { type: string, template: '{requestUrl}' }
+          stats: { type: string, template: '{stats}' }
+          region: { type: string, template: '{region}' }
+          latitude: { type: number, template: '{lat}' }
+          longitude: { type: number, template: '{lng}' }
+        pagination: { totalVar: one, returnedVar: one }

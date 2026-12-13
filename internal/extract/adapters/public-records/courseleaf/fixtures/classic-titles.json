@@ -1,0 +1,30 @@
+{
+  "adapterId": "courseleaf",
+  "mode": "html",
+  "inputUrl": "https://catalog.unc.edu/courses/acct/",
+  "mockPayload": "<!doctype html><html><head><title>Accounting &lt; Lumo University</title><link rel=\"stylesheet\" href=\"/css/courseleaf.css\"></head><body><main id=\"contentarea\"><h1>Accounting</h1><div class=\"courseblock\"><p class=\"courseblocktitle\"><strong>ACCT 2010. Principles of Accounting. 3 Credit Hours.</strong></p><p class=\"courseblockdesc\">Debits and credits.</p></div><div class=\"courseblock\"><p class=\"courseblocktitle\"><strong>ACCT 2020. Cost Accounting. 1.5 Credits.</strong></p><p class=\"courseblockdesc\">Costs.</p></div></main></body></html>",
+  "expectTitleIncludes": "Accounting",
+  "expectMarkdownIncludes": [
+    "## ACCT 2010 — Principles of Accounting",
+    "- **Credits**: 3 Credit Hours",
+    "## ACCT 2020 — Cost Accounting",
+    "- **Credits**: 1.5 Credits"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

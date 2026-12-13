@@ -1,0 +1,29 @@
+{
+  "adapterId": "giant-liv-bikes",
+  "mode": "html",
+  "inputUrl": "https://www.liv-cycling.com/global/campaigns/lumo-story",
+  "mockPayload": "<!doctype html><html><head><title>The Lumo Story</title></head><body><main><h1>The Lumo Story</h1><h2>First ride</h2><p>We took the bike to the hills.</p><p>See <a href=\"/global/lumo-advanced\">the bike</a> or <a href=\"/global/shop/checkout\">buy it</a>.</p></main></body></html>",
+  "expectTitleIncludes": "The Lumo Story",
+  "expectMarkdownIncludes": [
+    "## First ride",
+    "We took the bike to the hills.",
+    "[the bike](https://www.liv-cycling.com/global/lumo-advanced)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

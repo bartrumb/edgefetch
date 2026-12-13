@@ -3,6 +3,7 @@
 id: outdoor-retail-specs
 name: Outdoor & Cycling Retail Spec Extractor
 category: commerce-social
+dsl: 2
 description: "Strictly rate-limited and robots-enforced HTML adapter for REI, Backcountry, and Competitive Cyclist product pages and technical specification tables."
 domains:
   - rei.com
@@ -24,5 +25,152 @@ htmlRoutes:
   - id: outdoor-retail-specs
     match:
       exactSegments: false
-    uses: legacy/outdoor_retail_specs_html
-    justification: "Extracts REI, Backcountry, and Patagonia technical gear spec tables, weights, and materials."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ title, _facts ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { products: { types: [ product, productgroup ], exactTypes: true, microdata: true } }
+          selectAll: { pageRow: { css: '*', maxItems: 1, keepEmpty: true, fields: { lang: { cssAttr: { selector: ':scope', attr: lang } } } } }
+          tables:
+            specTable: { css: table, withinFirst: [ table.tech-specs, '#specs', '.product-specs' ], hasHeader: false, maxRows: 200 }
+            techTable: { css: table.tech-specs, hasHeader: false, maxRows: 200 }
+          dlKv: { specDl: { css: dl, normalizeKeys: false } }
+      collections:
+        offerRows: { arrayPaths: [ 'products[0].offers', 'products[0].hasVariant[0].offers' ], asArray: true }
+        pricedOffer:
+          arrayPath: offerRows
+          limit: 1
+          filter: { all: [ { field: price, op: matches, value: '[1-9]' }, { field: price, op: matches, value: '^\s*-', not: true } ] }
+        dlRows: { objectEntries: { paths: [ specDl ], valueField: value } }
+        tableRows: { arrayPaths: [ techTable, specTable ], filter: { all: [ { field: col0, op: truthy }, { field: col1, op: truthy } ] } }
+        specRows: { arrayPaths: [ tableRows, dlRows ] }
+      vars:
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ ldName, headingText, ogTitle, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        ldName: { paths: [ 'products[0].name' ], pathTypes: [ number, string ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ldDesc: { paths: [ 'products[0].description' ], pathTypes: [ number, string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        desc: { coalesceVars: [ ldDesc, metaDesc ] }
+        ldBrand:
+          paths: [ 'products[0].brand.name', 'products[0].brand[0].name', 'products[0].brand' ]
+          pathTypes: [ number, string ]
+          steps: [ { op: plainField, maxChars: 128 } ]
+        siteName: { metaKeys: [ 'og:site_name' ], steps: [ { op: plainField, maxChars: 128 } ] }
+        storeName:
+          template: '{host}'
+          steps:
+            - { op: regex, mode: replace, pattern: '^www\.', to: '' }
+            - { op: lookup, map: { rei.com: REI Co-op, backcountry.com: Backcountry, competitivecyclist.com: Competitive Cyclist } }
+        brand: { coalesceVars: [ ldBrand, siteName, storeName ] }
+        sku:
+          paths: [ 'products[0].sku', 'products[0].mpn' ]
+          pathTypes: [ number, string ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: replaceLiteral, from: '`', to: '' } ]
+        skuCode: { whenVars: [ sku ], template: '`{sku}`', markdownFormatted: true }
+        gtin:
+          paths: [ 'products[0].gtin13', 'products[0].gtin12', 'products[0].gtin14', 'products[0].gtin8', 'products[0].gtin', 'pricedOffer[0].gtin13', 'pricedOffer[0].gtin12', 'pricedOffer[0].gtin' ]
+          each:
+            paths: [ _value ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: regex, mode: replace, pattern: '[ -]', to: '' }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ]
+          limit: 1
+        gtinCode: { whenVars: [ gtin ], template: '`{gtin}`', markdownFormatted: true }
+        ldPriceRaw: { paths: [ 'pricedOffer[0].price' ], pathTypes: [ number, string ] }
+        ldCurrency:
+          paths: [ 'pricedOffer[0].priceCurrency', 'offerRows[0].priceCurrency', 'offerRows[1].priceCurrency' ]
+          pathTypes: [ string ]
+          steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ]
+        ldStock:
+          paths: [ 'pricedOffer[0].availability', 'offerRows[0].availability' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: case, case: lower }
+            - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+            - op: regex
+              mode: capture
+              pattern: 'outofstock|soldout|notavailable|unavailable|discontinued|preorder|backorder|limitedavailability|instock|available|onlineonly|instoreonly'
+            - op: lookup
+              map: { outofstock: OutOfStock, soldout: OutOfStock, notavailable: OutOfStock, unavailable: OutOfStock, discontinued: OutOfStock, preorder: PreOrder, backorder: BackOrder, limitedavailability: LimitedAvailability, instock: InStock, available: InStock, onlineonly: InStock, instoreonly: InStock }
+        priceRaw: { coalesceVars: [ ldPriceRaw ] }
+        priceToken:
+          coalesceVars: [ priceRaw ]
+          steps: [ { op: when, when: { op: matches, value: '^\s*-', not: true } }, { op: regex, mode: capture, pattern: '[0-9](?:[0-9.,]*[0-9])?' } ]
+        priceEuro:
+          coalesceVars: [ priceToken ]
+          steps:
+            - { op: regex, pattern: '^[0-9.]+,[0-9]{1,2}$' }
+            - { op: replaceLiteral, from: '.', to: '' }
+            - { op: replaceLiteral, from: ',', to: '.' }
+        pricePlain:
+          coalesceVars: [ priceToken ]
+          steps: [ { op: when, when: { op: matches, value: ',[0-9]{1,2}$', not: true } }, { op: replaceLiteral, from: ',', to: '' } ]
+        price:
+          coalesceVars: [ priceEuro, pricePlain ]
+          steps:
+            - { op: math, fn: add, args: [ '.' ], decimals: 2 }
+            - { op: regex, pattern: '^(?:[0-9]{1,6}\.[0-9]*[1-9][0-9]*|[0-9]{0,6}[1-9][0-9]{0,6}\.00)$' }
+        currencyWord:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: regex, mode: capture, pattern: '(?i)\b(?:USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR|BRL)\b' }
+            - { op: case, case: upper }
+        currencySign:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: regex, mode: capture, pattern: '\x{00A3}|\x{20AC}' }
+            - { op: regex, mode: replace, pattern: '\x{00A3}', to: GBP }
+            - { op: regex, mode: replace, pattern: '\x{20AC}', to: EUR }
+        # The three stores sell in the United States only, so their $ is USD. A price without any sign stays without a currency.
+        dollarSign: { coalesceVars: [ signs ], steps: [ { op: regex, mode: capture, pattern: '\$' }, { op: replaceLiteral, from: '$', to: USD } ] }
+        currency: { whenVars: [ price ], coalesceVars: [ ldCurrency, currencyWord, currencySign, dollarSign ] }
+        priceText: { whenVars: [ price ], template: '{price}', steps: [ { op: joinNonEmpty, values: [ '{price}', '{currency}' ], sep: ' ' } ] }
+        _specCount: { lenOf: specRows, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        total: { lenOf: specRows, default: '0', steps: [ { op: math, fn: add, args: [ '.', '1' ] } ] }
+        returned: { coalesceVars: [ total ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        _facts: { coalesceVars: [ price, sku, gtin, _specCount ] }
+        page: { template: '{requestUrl}' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        linksVars: [ page ]
+        bullets:
+          - { label: Brand, template: '{brand}', whenVar: brand }
+          - { label: SKU, template: '{skuCode}', whenVar: skuCode }
+          - { label: GTIN, template: '{gtinCode}', whenVar: gtinCode }
+          - { label: Price, template: '{priceText}', whenVar: priceText }
+          - { label: Availability, template: '{ldStock}', whenVar: ldStock }
+        bodyVar: desc
+        sections:
+          - arrayPath: pageRow
+            limit: 1
+            recordTypes:
+              type: { type: string, template: product }
+              title: { type: string, template: '{title}' }
+              url: { type: string, template: '{requestUrl}' }
+              brand: { type: string, template: '{brand}' }
+              sku: { type: string, template: '{sku}' }
+              gtin: { type: string, template: '{gtin}' }
+              price: { type: string, template: '{price}' }
+              currency: { type: string, template: '{currency}' }
+              availability: { type: string, template: '{ldStock}' }
+          - heading: Technical Specifications
+            arrayPath: specRows
+            limit: 200
+            requireItemVar: both
+            itemVars:
+              specName:
+                paths: [ name, col0, key ]
+                steps: [ { op: plainField, maxChars: 100 }, { op: regex, mode: replace, pattern: '\s*:+$', to: '' } ]
+              specValue: { paths: [ value, col1 ], steps: [ { op: plainField, maxChars: 400 } ] }
+              both: { whenVars: [ specName, specValue ], literal: '1' }
+            columns: [ { header: Attribute, template: '{specName}' }, { header: Value, template: '{specValue}' } ]
+            recordLimit: 24
+            recordTypes:
+              type: { type: string, template: spec }
+              name: { type: string, template: '{specName}' }
+              value: { type: string, template: '{specValue}' }
+        pagination: { totalVar: total, returnedVar: returned }

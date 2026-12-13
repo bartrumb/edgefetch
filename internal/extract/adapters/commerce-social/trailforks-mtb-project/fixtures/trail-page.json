@@ -1,0 +1,31 @@
+{
+  "adapterId": "trailforks-mtb-project",
+  "mode": "html",
+  "inputUrl": "https://www.mtbproject.com/trail/900200/lumo-ridge",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Ridge | MTB Project</title><meta property=\"og:description\" content=\"A flowing ridge trail.\"><script type=\"application/ld+json\">{\"@type\": \"BreadcrumbList\", \"itemListElement\": [{\"position\": 1, \"name\": \"Colorado\"}, {\"position\": 2, \"item\": {\"name\": \"Boulder\"}}]}</script><script type=\"application/ld+json\">{\"@type\": \"LocalBusiness\", \"name\": \"Lumo Ridge\", \"geo\": {\"latitude\": 40.0150001, \"longitude\": \"-105.27\"}}</script></head><body><h1 id=\"trail-title\">Lumo Ridge</h1><div id=\"trail-stats-bar\"><span>4.2</span> Miles <span>Singletrack</span></div><div id=\"trail-text\"><div id=\"toolbox\"><a href=\"/edit/1\">Edit this page</a></div><h3>Overview</h3><p>Ride it <a href=\"/trail/900201/lumo-creek\">with Lumo Creek</a>.</p><p>Dogs on a leash.</p></div></body></html>",
+  "expectTitleIncludes": "Lumo Ridge",
+  "expectMarkdownIncludes": [
+    "- **Region**: Colorado > Boulder",
+    "- **Trail Stats**: 4.2 Miles Singletrack",
+    "- **Coordinates**: 40.015000, -105.270000",
+    "[with Lumo Creek](https://www.mtbproject.com/trail/900201/lumo-creek)",
+    "Dogs on a leash."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -88,9 +88,7 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 // IsRound2HTMLMode reports whether mode is handled by the round-2 HTML extractors.
 func IsRound2HTMLMode(mode string) bool {
 	switch mode {
-	case "civicplus_agenda_html",
-		"courseleaf_courses_html",
-		"chambermaster_html",
+	case "chambermaster_html",
 		"schema_recipe_html",
 		"job_boards_jsonld_html",
 		"laserfiche_missing_repo_html":
@@ -131,10 +129,6 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	}
 	var out *DeclarativePostFetchResult
 	switch mode {
-	case "civicplus_agenda_html":
-		out = round2RunCivicPlusAgenda(rawHTML, u, extractorID)
-	case "courseleaf_courses_html":
-		out = round2RunCourseLeaf(rawHTML, u, extractorID)
 	case "chambermaster_html":
 		out = round2RunChamberMaster(rawHTML, u, extractorID)
 	case "schema_recipe_html":
@@ -153,10 +147,6 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 // round2Fingerprint is the cheap per-mode pre-check: the platform marker or a JSON-LD script token.
 func round2Fingerprint(mode, rawHTML string) bool {
 	switch mode {
-	case "civicplus_agenda_html":
-		return round2IsCivicPlus(rawHTML)
-	case "courseleaf_courses_html":
-		return round2IsCourseLeaf(rawHTML)
 	case "chambermaster_html":
 		return round2IsChamberMaster(rawHTML)
 	case "laserfiche_missing_repo_html":

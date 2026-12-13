@@ -163,27 +163,26 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		return false
 	}
 	switch mode {
-	case "shopify_html", "woocommerce_html", "icims_portal", "gist_files", "stackexchange_html",
+	case "shopify_html", "woocommerce_html", "icims_portal", "gist_files",
 		"reddit_shreddit", "xenforo_html", "squarespace_html", "bigcommerce_html",
-		"sfcc_html", "shopware_magento_html", "sram_docs_html", "bosch_help_html",
+		"sfcc_html", "shopware_magento_html", "bosch_help_html",
 		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
-		"giant_liv_html", "vtex_html", "sap_occ_html", "oracle_commerce_html",
+		"vtex_html", "sap_occ_html", "oracle_commerce_html",
 		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
 		"bazaarvoice_html", "powerreviews_html", "yotpo_html", "stockist_html",
 		"storemapper_html", "storerocket_html", "yext_locator_html", "smartetailing_html",
-		"statuspage_html", "aem_html", "arc_xp_html", "townnews_blox_html",
+		"aem_html", "townnews_blox_html",
 		"ecwid_html", "big_cartel_html", "wix_stores_html", "square_online_html",
 		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
 		"legacy_cart_html", "headless_commerce_html", "constructor_io_html",
 		"bloomreach_discovery_html", "klevu_html", "coveo_html", "small_search_html",
 		"okendo_html", "judgeme_html", "stamped_loox_junip_html",
-		"dealer_locator_pack_html", "bike_index_html", "specialized_html",
-		"outdoor_retail_specs_html", "trailforks_mtb_html", "ebike_state_laws_html",
-		"cpsc_ebike_battery_html", "freshdesk_portal_html", "intercom_help_html",
+		"dealer_locator_pack_html",
+		"freshdesk_portal_html", "intercom_help_html",
 		"helpscout_docs_html", "kb_platform_pack_html", "servicenow_kb_html",
 		"salesforce_knowledge_html", "confluence_public_html", "notion_public_site_html",
 		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
-		"status_page_pack_html", "changelog_roadmap_html", "hubspot_cms_html":
+		"changelog_roadmap_html", "hubspot_cms_html":
 		return true
 	}
 	return IsWave2cLawHTMLMode(mode) || IsWave2cMoneyHTMLMode(mode) || IsWave2cEconHTMLMode(mode) ||
@@ -991,6 +990,18 @@ func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL s
 	}, true
 }
 
+// dslV2Body is the page a spec reads. The readers stop at dsl.MaxHTMLBytes; a page over that loses its inline images
+// first, because a few base64 pictures ahead of the text would push all of it out of reach.
+func (ctx *htmlExtractContextDeclHTML) dslV2Body() string {
+	if len(ctx.rawHTML) <= dsl.MaxHTMLBytes {
+		return ctx.rawHTML
+	}
+	if ctx.dslBody == "" {
+		ctx.dslBody = stripDataImageURIsDeclHTML(truncateUTF8SafeFullDocGo(ctx.rawHTML, HardMaxHTMLDocChars))
+	}
+	return ctx.dslBody
+}
+
 func executeDSLV2HTMLRouteGo(
 	hr DeclarativeHTMLRouteSpec,
 	ctx *htmlExtractContextDeclHTML,
@@ -1001,7 +1012,8 @@ func executeDSLV2HTMLRouteGo(
 	if hr.DSLV2 == nil {
 		return nil
 	}
-	rejected, screened := hr.DSLV2.RejectsPage(dsl.Input{Body: ctx.rawHTML, URL: ctx.baseURL, Params: params})
+	body := ctx.dslV2Body()
+	rejected, screened := hr.DSLV2.RejectsPage(dsl.Input{Body: body, URL: ctx.baseURL, Params: params})
 	if rejected {
 		return nil
 	}
@@ -1034,7 +1046,7 @@ func executeDSLV2HTMLRouteGo(
 		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown
 	}
 	v2Doc, ok := dsl.Execute(*spec, dsl.Input{
-		Body:               ctx.rawHTML,
+		Body:               body,
 		URL:                ctx.baseURL,
 		Params:             params,
 		CurrentMarkdown:    ctx.currentMD,

@@ -140,5 +140,47 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "trail-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Ridge",
+      "description": "A flowing ridge trail.",
+      "markdown": "# Lumo Ridge\n\n- **Region**: Colorado \u003e Boulder\n- **Trail Stats**: 4.2 Miles Singletrack\n- **Coordinates**: 40.015000, -105.270000\n\n### Overview\n\nRide it [with Lumo Creek](https://www.mtbproject.com/trail/900201/lumo-creek).\n\nDogs on a leash.",
+      "links": [
+        "https://www.mtbproject.com/trail/900200/lumo-ridge"
+      ],
+      "records": [
+        {
+          "latitude": 40.015,
+          "longitude": -105.27,
+          "region": "Colorado \u003e Boulder",
+          "source": "trailforks-mtb-project",
+          "stats": "4.2 Miles Singletrack",
+          "title": "Lumo Ridge",
+          "url": "https://www.mtbproject.com/trail/900200/lumo-ridge"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "trail-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "trail-page.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "trail-page.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
   }
 ]

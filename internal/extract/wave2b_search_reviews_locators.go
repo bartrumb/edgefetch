@@ -1,11 +1,7 @@
 package extract
 
 import (
-	"fmt"
-	"math"
-	"strconv"
 	"strings"
-	"time"
 )
 
 var wave2bJSONErrorOpts = waveJSONErrorOpts{
@@ -80,13 +76,6 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		return nil
 	}
 	switch mode {
-	case "bike_index_html",
-		"specialized_html",
-		"outdoor_retail_specs_html",
-		"trailforks_mtb_html",
-		"ebike_state_laws_html",
-		"cpsc_ebike_battery_html":
-		return runWave2bCyclingHTMLMode(mode, ctx, extractorID)
 	case "freshdesk_portal_html",
 		"intercom_help_html",
 		"helpscout_docs_html",
@@ -100,71 +89,12 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		"classic_forum_pack_html",
 		"modern_community_pack_html":
 		return runWave2bCommunityHTMLMode(mode, ctx, extractorID)
-	case "status_page_pack_html",
-		"changelog_roadmap_html",
+	case "changelog_roadmap_html",
 		"hubspot_cms_html":
 		return runWave2bStatusChangelogCMSHTMLMode(mode, ctx, extractorID)
 	default:
 		return nil
 	}
-}
-
-func normalizeCurrencyWave2b(raw any) string {
-	s := strings.ToUpper(strings.TrimSpace(jsonScalarToString(raw)))
-	if waveCommonIsCurrency3(s, false) {
-		return s
-	}
-	return ""
-}
-
-func normalizeDateWave2b(raw string) string {
-	s := SanitizeSchemaPlainField(raw, 64)
-	if s == "" {
-		return ""
-	}
-	if iso := normalizeISODateWave2a(s); iso != "" {
-		return iso
-	}
-	if yyyy, mm, dd, ok := waveCommonParseYMDSlashDate(s, 1, true); ok {
-		cand := fmt.Sprintf("%s-%s-%s", yyyy, mm, dd)
-		if _, err := time.Parse("2006-01-02", cand); err == nil {
-			return cand
-		}
-	}
-	return ""
-}
-
-func parseValidLatLngWave2b(latVal, lngVal any) (float64, float64, bool) {
-	lat, okLat := parseFiniteFloatWave2b(latVal)
-	lng, okLng := parseFiniteFloatWave2b(lngVal)
-	if !okLat || !okLng {
-		return 0, 0, false
-	}
-	if lat < -90 || lat > 90 || lng < -180 || lng > 180 {
-		return 0, 0, false
-	}
-	if lat == 0 && lng == 0 {
-		return 0, 0, false
-	}
-	return math.Round(lat*1e6) / 1e6, math.Round(lng*1e6) / 1e6, true
-}
-
-func parseFiniteFloatWave2b(v any) (float64, bool) {
-	if f, ok := jsonValueToFloat(v); ok {
-		if !math.IsNaN(f) && !math.IsInf(f, 0) {
-			return f, true
-		}
-		return 0, false
-	}
-	s := strings.TrimSpace(jsonScalarToString(v))
-	if s == "" {
-		return 0, false
-	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-		return 0, false
-	}
-	return f, true
 }
 
 func extractNextDataJSONDeclHTML(rawHTML string) string {

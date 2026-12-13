@@ -1,0 +1,36 @@
+{
+  "adapterId": "stackexchange-qa",
+  "mode": "html",
+  "inputUrl": "https://bicycles.stackexchange.com/questions/900400/how-do-i-true-a-wheel",
+  "mockPayload": "<!doctype html><html><head><title>wheels - How do I true a wheel?</title></head><body><div id=\"question-header\"><h1><a href=\"/q/900400\">How do I true a wheel? [closed]</a></h1></div><div id=\"question\" data-score=\"12\"><div class=\"s-prose js-post-body\"><p>My wheel <em>wobbles</em>.</p><pre><code>left 2 mm</code></pre></div><a class=\"post-tag\" href=\"/questions/tagged/wheels\">wheels</a><a class=\"post-tag\" href=\"/questions/tagged/spokes\">spokes</a><span class=\"comment-copy\">Which spokes?</span></div><div id=\"answer-1\" class=\"answer\" data-score=\"30\"><div class=\"js-vote-count\">30</div><div class=\"js-accepted-answer-indicator d-none\"></div><div class=\"s-prose js-post-body\"><p>Buy a new one.</p></div></div><div id=\"answer-2\" class=\"answer js-accepted-answer\" data-score=\"8\"><div class=\"js-vote-count\">8</div><div class=\"js-accepted-answer-indicator\"></div><div class=\"s-prose js-post-body\"><p>Turn the nipples a quarter turn at a time.</p></div><span class=\"comment-copy\">This worked.</span></div><div id=\"answer-3\" class=\"answer\" data-score=\"-2\"><div class=\"js-vote-count\">-2</div><div class=\"js-accepted-answer-indicator d-none\"></div><div class=\"s-prose js-post-body\"><p>Ignore it.</p></div></div></body></html>",
+  "expectTitleIncludes": "How do I true a wheel?",
+  "expectMarkdownIncludes": [
+    "**Votes**: 12",
+    "`wheels`, `spokes`",
+    "My wheel *wobbles*.",
+    "left 2 mm",
+    "Which spokes?",
+    "Accepted Answer (Score: 8)",
+    "Turn the nipples",
+    "This worked.",
+    "Answer 2 (Score: 30)",
+    "Answer 3 (Score: -2)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

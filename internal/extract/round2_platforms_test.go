@@ -301,7 +301,7 @@ func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	}
 	// WAF/challenge shells never produce output.
 	challenge := `<!doctype html><html><head><title>Just a moment...</title></head><body>cf-browser-verification catAgendaRow civicplus</body></html>`
-	if out := Round2RunHTML("civicplus_agenda_html", challenge, "https://www.gulfshoresal.gov/AgendaCenter", ""); out != nil {
+	if out := ApplyAdapterDSLV2HTML("civicplus", challenge, "https://www.gulfshoresal.gov/AgendaCenter"); out != nil {
 		t.Errorf("civicplus fired on a challenge page")
 	}
 }

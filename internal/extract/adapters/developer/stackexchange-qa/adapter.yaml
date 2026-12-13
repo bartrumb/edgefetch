@@ -3,6 +3,7 @@
 id: stackexchange-qa
 name: "Stack Overflow & Stack Exchange Q&A"
 category: developer
+dsl: 2
 description: "Upgrades Stack Overflow / Stack Exchange URLs to keyless API v2.3 native Markdown (with HTML fallback), sorting the Accepted Answer first."
 domains:
   - stackoverflow.com
@@ -146,5 +147,95 @@ htmlRoutes:
         - questions
         - param: qid
           charset: digits
-    uses: legacy/stackexchange_html
-    justification: "Extracts Stack Exchange question + accepted/top-voted answers with vote scores, comment threads, and code-block preservation."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, questionMd ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            question:
+              css: '#question'
+              maxItems: 1
+              fields:
+                score: { cssAttr: { selector: ':scope', attr: data-score } }
+                votes: { cssText: [ '.js-vote-count' ] }
+                md: { cssHtmlToMd: [ '.s-prose', '.js-post-body', '.post-text' ] }
+                comments: { cssAllText: { selector: '.comment-copy', limit: 6, join: "\n" } }
+                id: { cssAttr: { selector: ':scope', attr: id } }
+                cls: { cssAttr: { selector: ':scope', attr: class } }
+                mark: { cssAttr: { selector: '.js-accepted-answer-indicator', attr: class } }
+            tagRows: { css: '#question a.post-tag', maxItems: 16, fields: { text: { cssText: [ ':scope' ] } } }
+            answers:
+              css: 'div[id^="answer-"]'
+              maxItems: 30
+              fields:
+                score: { cssAttr: { selector: ':scope', attr: data-score } }
+                votes: { cssText: [ '.js-vote-count' ] }
+                md: { cssHtmlToMd: [ '.s-prose', '.js-post-body', '.post-text' ] }
+                comments: { cssAllText: { selector: '.comment-copy', limit: 6, join: "\n" } }
+                id: { cssAttr: { selector: ':scope', attr: id } }
+                cls: { cssAttr: { selector: ':scope', attr: class } }
+                mark: { cssAttr: { selector: '.js-accepted-answer-indicator', attr: class } }
+      vars:
+        headerText: { cssText: [ '#question-header h1', h1 ], steps: [ { op: plainField, maxChars: 500 } ] }
+        title: { coalesceVars: [ headerText ], steps: [ { op: regex, mode: replace, pattern: '(?i)\s*\[(?:duplicate|closed)\]\s*$', to: '' } ] }
+        votes: { paths: [ 'question[0].score', 'question[0].votes' ], steps: [ { op: plainField, maxChars: 40 } ] }
+        tags:
+          paths: [ tagRows ]
+          each:
+            paths: [ text ]
+            steps:
+              - { op: plainField, maxChars: 80 }
+              - { op: replaceLiteral, from: '`', to: "'" }
+              - { op: regex, mode: replace, pattern: '^(.+)$', to: '`${1}`' }
+          dedupe: {}
+          limit: 8
+          join: ', '
+          markdownFormatted: true
+        questionMd: { cssHtmlToMd: [ '#question .s-prose', '#question .js-post-body', '#question .post-text' ], markdownFormatted: true }
+        questionComments:
+          regexSplit: { template: '{commentText}', pattern: "\n", limit: 6 }
+          eachVars: { line: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 } ] } }
+          each: { template: '> - *Comment*: {line}', whenVars: [ line ], safeMarkdownTpl: true }
+          join: "\n"
+          markdownFormatted: true
+        commentText: { paths: [ 'question[0].comments' ] }
+      collections:
+        ranked:
+          arrayPath: answers
+          filter: { all: [ { field: id, op: matches, value: '(?i)^answer-[0-9]+$' }, { field: md, op: exists } ] }
+          sort:
+            - when:
+                any:
+                  - { field: cls, op: matches, value: '(?:^|\s)(?:js-)?accepted-answer(?:\s|$)' }
+                  - { all: [ { field: mark, op: exists }, { field: mark, op: matches, value: '(?:^|\s)d-none(?:\s|$)', not: true } ] }
+              dir: desc
+            - { paths: [ score, votes ], type: num, dir: desc }
+      emit:
+        titleTemplate: '{title}'
+        metaLine: [ { label: Votes, template: '{votes}', whenVar: votes }, { label: Tags, template: '{tags}', whenVar: tags } ]
+        sections:
+          - { heading: Question, textVar: questionMd }
+          - { textVar: questionComments, whenVar: questionComments }
+          - arrayPath: ranked
+            limit: 8
+            requireItemVar: md
+            itemVars:
+              points: { paths: [ score, votes ], steps: [ { op: regex, mode: capture, pattern: '^\s*[+-]?[0-9]+\s*$' }, { op: trim } ], default: '0' }
+              md: { paths: [ md ], markdownFormatted: true }
+              notes: { paths: [ comments ] }
+              comments:
+                regexSplit: { template: '{notes}', pattern: "\n", limit: 6 }
+                eachVars: { line: { paths: [ _value ], steps: [ { op: plainField, maxChars: 2000 } ] } }
+                each: { template: '> - *Comment*: {line}', whenVars: [ line ], safeMarkdownTpl: true }
+                join: "\n"
+                markdownFormatted: true
+              byClass: { paths: [ cls ], steps: [ { op: regex, pattern: '(?:^|\s)(?:js-)?accepted-answer(?:\s|$)' } ] }
+              # Every answer carries the accepted mark; it is hidden (d-none) on all but the accepted one.
+              byMark: { paths: [ mark ], steps: [ { op: when, when: { op: matches, value: '(?:^|\s)d-none(?:\s|$)', not: true } } ] }
+              accepted: { coalesceVars: [ byClass, byMark ] }
+              acceptedHead: { whenVars: [ accepted ], template: '✅ Accepted Answer (Score: {points})' }
+              head: { coalesceVars: [ acceptedHead, plainHead ] }
+              plainHead: { template: 'Answer {index1} (Score: {points})' }
+            itemBlockTemplate: "## {head}\n\n{md}\n\n{comments}"

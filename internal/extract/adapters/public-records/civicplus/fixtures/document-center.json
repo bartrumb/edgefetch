@@ -1,0 +1,29 @@
+{
+  "adapterId": "civicplus",
+  "mode": "html",
+  "inputUrl": "https://www.gulfshoresal.gov/DocumentCenter/Index/12",
+  "mockPayload": "<!doctype html><html><head><title>Document Center • Lumo Town, CO • CivicEngage</title></head><body><div data-cpRole=\"x\"><a href=\"/DocumentCenter/View/31/Budget-2026\">Budget 2026</a><a href=\"/DocumentCenter/View/32/Map\">Trail Map</a><a href=\"/DocumentCenter/View/31/Budget-2026\">Budget 2026</a></div></body></html>",
+  "expectTitleIncludes": "Document Center",
+  "expectMarkdownIncludes": [
+    "- **Items**: 2",
+    "| Budget 2026 | [View](https://www.gulfshoresal.gov/DocumentCenter/View/31/Budget-2026) |",
+    "| Trail Map |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 id: cpsc-ebike-battery
 name: E-Bike Battery Safety Standards (UL 2849)
 category: public-records
+dsl: 2
 description: "Extracts UL 2849 / UL 2271 e-bike electrical system and battery certification guidance from ul.com (complementing cpsc-recalls and ebike-state-laws)."
 domains:
   - ul.com
@@ -17,5 +18,101 @@ htmlRoutes:
   - id: cpsc-ebike-battery
     match:
       exactSegments: false
-    uses: legacy/cpsc_ebike_battery_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ title, _facts, _standard, _topic ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { nodes: { types: [ WebPage, Article, NewsArticle, BlogPosting, TechArticle, Report, FAQPage, Service ], maxNodes: 60 } }
+          selectAll:
+            mainText: { css: p, withinCss: main, maxItems: 80, fields: { text: { cssText: [ ':scope' ] } } }
+            articleText: { css: p, withinCss: article, maxItems: 80, fields: { text: { cssText: [ ':scope' ] } } }
+            pageText: { css: p, maxItems: 80, fields: { text: { cssText: [ ':scope' ] } } }
+      collections:
+        paras:
+          arrayPaths: [ mainText, articleText, pageText ]
+          filter: { all: [ { field: text, op: matches, value: '(?s)^\s*\S.{23,}' } ] }
+          dedupeBy: { keyPaths: [ text ] }
+      vars:
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        metaDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        ldDesc: { paths: [ nodes ], each: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }, limit: 1 }
+        desc: { coalesceVars: [ metaDesc, ldDesc ] }
+        metaAuthor: { metaKeys: [ author ], steps: [ { op: plainField, maxChars: 128 } ] }
+        ldAuthor:
+          paths: [ nodes ]
+          each: { paths: [ author.name, author ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 128 } ] }
+          limit: 1
+        author: { coalesceVars: [ metaAuthor, ldAuthor ] }
+        modified:
+          metaKeys: [ 'article:modified_time' ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        issued:
+          metaKeys: [ 'article:published_time' ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        ldModified:
+          paths: [ nodes ]
+          each:
+            paths: [ dateModified ]
+            steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+          limit: 1
+        ldIssued:
+          paths: [ nodes ]
+          each:
+            paths: [ datePublished ]
+            steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+          limit: 1
+        published: { coalesceVars: [ modified, issued, ldModified, ldIssued ] }
+        paraText: { paths: [ paras ], each: { paths: [ text ], steps: [ { op: plainField, maxChars: 1000 } ] }, limit: 24, join: ' ' }
+        pathText:
+          template: '{requestUrl}'
+          steps: [ { op: regex, mode: replace, pattern: '[?#].*$', to: '' }, { op: regex, mode: replace, pattern: '^https?://[^/]+', to: '' } ]
+        allText: { template: '{title} {desc} {paraText}' }
+        topicText: { template: '{allText} {pathText}', steps: [ { op: case, case: lower } ] }
+        # ul.com covers every product safety standard; only pages about e-bike or battery standards belong here.
+        _standard: { coalesceVars: [ topicText ], steps: [ { op: regex, mode: capture, pattern: 'ul ?2849|ul ?2271|en 15194' } ] }
+        _topic:
+          coalesceVars: [ topicText ]
+          steps: [ { op: regex, mode: capture, pattern: 'e-bike|ebike|electric bike|electric bicycle|micromobility|battery' } ]
+        standards:
+          coalesceVars: [ allText ]
+          steps:
+            - { op: case, case: upper }
+            - op: regex
+              mode: findAll
+              pattern: '\b(?:(?:ANSI/CAN/)?UL\s*(?:2849|2271|2272|2580)|16\s*CFR\s*(?:PART\s*)?120[0-9]|ASTM\s*[A-Z][0-9]+(?:-[0-9]+)?)\b'
+              dedupe: true
+              limit: 12
+            - { op: join, sep: ', ' }
+        _paraCount: { lenOf: paras, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _facts: { coalesceVars: [ desc, _paraCount ] }
+        page: { template: '{requestUrl}' }
+        one: { literal: '1' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: Standards, template: '{standards}', whenVar: standards }
+          - { label: Updated, template: '{published}', whenVar: published }
+        bodyVar: desc
+        linksVars: [ page ]
+        sections:
+          - arrayPath: paras
+            limit: 24
+            listStyle: none
+            itemVars: { t: { paths: [ text ], steps: [ { op: plainField, maxChars: 1000 }, { op: regex, mode: replace, pattern: '^#', to: '\#' } ] } }
+            requireItemVar: t
+            itemTemplate: "{t}\n"
+        recordTypes:
+          source: { type: string, template: ul-ebike-battery }
+          title: { type: string, template: '{title}' }
+          url: { type: string, template: '{requestUrl}' }
+          updatedDate: { type: string, template: '{published}' }
+          standards: { type: array, template: '{standards}', sep: ', ' }
+        pagination: { totalVar: one, returnedVar: one }

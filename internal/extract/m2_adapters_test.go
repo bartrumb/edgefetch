@@ -19,7 +19,7 @@ func TestM2AllTwelveManifestsRegisteredAndValid(t *testing.T) {
 	if err := dec.Decode(&bundle); err != nil {
 		t.Fatalf("Decode compiled.json: %v", err)
 	}
-	if err := ValidateDeclarativeManifests(bundle.Manifests); err != nil {
+	if err := ValidateDeclarativeManifestSetClaims(bundle.Manifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests failed: %v", err)
 	}
 

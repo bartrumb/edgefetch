@@ -1833,5 +1833,84 @@ htmlRoutes:
         - gepir.gs1.org
         - www.gs1.org
       exactSegments: false
-    uses: legacy/gs1_us_html
-    justification: Key-gated adapter with strict GS1 company-prefix and GTIN check-digit validation in Go.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        extraNotFoundSubstrings: [ forbidden, upc not found, product not found, chemical not found ]
+        rejectAnyProbe: [ _incapsula_resource, incapsula incident id, cf-mitigated, /_fs-ch-, /__meb_verify, barcode lookup security verification, security check | fcc id, enable javascript and cookies to continue, __next_error__ ]
+        requireVars: [ _pageOk, _siteOk, title, _content ]
+      source:
+        kind: html
+        html:
+          dlKv:
+            defs: { css: dl, normalizeKeys: false }
+          tables:
+            cells: { css: table, headers: [ k, v, x ], hasHeader: false, maxRows: 60, maxCols: 3 }
+          selectAll:
+            textRows: { css: "main p, article p, .cmp-text p, .text p", maxItems: 8, fields: { text: { cssText: [ ":scope" ] } } }
+      collections:
+        defRows: { objectEntries: { paths: [ defs ], keyField: k, valueField: v }, filter: { all: [ { field: v, op: matches, value: '\S' } ] } }
+        # A comparison table has more columns; its second column is not the value of the first.
+        pairRows: { arrayPath: cells, filter: { all: [ { field: v, op: matches, value: '\S' }, { field: x, op: matches, value: '\S', not: true } ] } }
+        facts: { arrayPath: defRows, concat: [ pairRows ], dedupeBy: { keyPaths: [ k ]  } }
+        codeRows: { arrayPath: facts, filter: { all: [ { field: k, op: matches, value: '(?i)gtin|upc|ean' } ] } }
+      vars:
+        _badPath: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)error=(?:1|true)|/(?:404|not-found|maintenance|page-not-found)|/error\.(?:aspx|html?)(?:[?#]|$)' } ] }
+        # A page that hides itself from robots and shows almost no text is an interstitial.
+        _hidden: { metaKeys: [ robots ], steps: [ { op: regex, pattern: '(?i)noindex.*nofollow' } ] }
+        _bodyText: { whenVars: [ _hidden ], cssText: [ body ], steps: [ { op: regex, pattern: '(?s)^.{40}' } ] }
+        _blank: { whenVars: [ _hidden ], literal: "1", steps: [ { op: when, when: { var: _bodyText, op: truthy, not: true } } ] }
+        _pageOk: { literal: "1", steps: [ { op: when, when: { all: [ { var: _badPath, op: truthy, not: true }, { var: _blank, op: truthy, not: true } ] } } ] }
+        _siteUrl: { template: "{requestUrl}", steps: [ { op: regex, pattern: '(?i)^https?://[^/]*(?:gs1us\.org|gs1\.org)' } ] }
+        _siteText: { regexExtract: { source: probe, pattern: '(?i)(gs1|gepir|gtin|company prefix)', group: 1 } }
+        _siteOk: { coalesceVars: [ _siteUrl, _siteText ] }
+        _genericTitles: { literal: "search\nlogin\nlog in\nsignin\nsign in\ngs1us\ngs1 us\nicecat\nupcitemdb\nbarcodelookup\nbarcode lookup\nenergystar\nenergy star\nprop65\nprop 65" }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        ogTitle: { metaKeys: [ og:title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 240 }, { op: rejectNegativeTitle, valuesVar: _genericTitles }, { op: when, when: { op: matches, value: '(?i)\b(?:forbidden|(?:upc|product|chemical) not found)\b', not: true } } ] }
+        metaText: { metaKeys: [ og:description, description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle ] }
+        gtin:
+          paths: [ codeRows ]
+          each: { paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        prosePlain:
+          paths: [ textRows ]
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 500 }, { op: when, when: { op: matches, value: '^(?s:.{24,})' } } ] }
+          limit: 10
+          join: " "
+          steps: [ { op: plainField, maxChars: 260 } ]
+        prose:
+          markdownFormatted: true
+          paths: [ textRows ]
+          each: { paths: [ text ], steps: [ { op: plainField, maxChars: 500 }, { op: when, when: { op: matches, value: '^(?s:.{24,})' } }, { op: plainField, mode: escapeMarkdown, maxChars: 500 } ] }
+          limit: 10
+          join: "\n\n"
+        factLines:
+          paths: [ facts ]
+          each: { template: "- **{key}**: {cell}", whenVars: [ row ] }
+          eachVars:
+            key: { paths: [ k ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 80 }, { op: regex, mode: replace, pattern: ':+$', to: "" } ] }
+            isCode: { coalesceVars: [ key ], steps: [ { op: regex, pattern: '(?i)gtin|upc|ean' } ] }
+            code: { whenVars: [ isCode ], paths: [ v ], steps: [ { op: trim }, { op: regex, pattern: '^[0-9 -]{8,32}$' }, { op: regex, mode: replace, pattern: '[ -]+', to: "" }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+            plain: { paths: [ v ], steps: [ { op: when, when: { var: isCode, op: truthy, not: true } }, { op: plainField, mode: escapeMarkdown, maxChars: 240 } ] }
+            cell: { coalesceVars: [ code, plain ] }
+            row: { whenVars: [ key, cell ], literal: "1" }
+          limit: 11
+          join: "\n"
+          markdownFormatted: true
+        gtinLine: { whenVars: [ gtin ], template: "- **GTIN**: `{gtin}`", markdownFormatted: true }
+        lines: { literal: "1", steps: [ { op: joinNonEmpty, values: [ "{gtinLine}", "{factLines}" ], sep: "\n" } ], markdownFormatted: true }
+        overview: { coalesceVars: [ prose, metaText ] }
+        summary: { coalesceVars: [ metaText, prosePlain ], steps: [ { op: plainField, maxChars: 600 } ] }
+        _content: { coalesceVars: [ prose, factLines, metaText ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: summary
+        sections:
+          - { textVar: lines, whenVar: lines }
+          - { heading: Overview, textVar: overview, whenVar: overview }
+        recordFields: { title: "{title}", gtin: "{gtin}" }

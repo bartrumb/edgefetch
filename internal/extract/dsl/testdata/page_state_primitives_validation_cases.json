@@ -486,6 +486,40 @@
     "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Dataset"], "exactTypes": true, "expandItemLists": true}}}}, "emit": {"titleTemplate": "T"}}
   },
   {
+    "name": "P25 jsonLd microdata",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["product"], "maxNodes": 100, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with exactTypes",
+    "valid": true,
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Product"], "exactTypes": true, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with expandItemLists",
+    "valid": false,
+    "error": "microdata cannot be combined with expandItemLists, nested or resolveRefs",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["product"], "expandItemLists": true, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with nested",
+    "valid": false,
+    "error": "microdata cannot be combined with expandItemLists, nested or resolveRefs",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Product"], "exactTypes": true, "nested": true, "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata with resolveRefs",
+    "valid": false,
+    "error": "microdata cannot be combined with expandItemLists, nested or resolveRefs",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["Product"], "exactTypes": true, "resolveRefs": ["brand"], "microdata": true}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
+    "name": "P25 jsonLd microdata not a boolean",
+    "valid": false,
+    "error": "microdata",
+    "spec": {"source": {"kind": "html", "html": {"jsonLd": {"p": {"types": ["product"], "microdata": "yes"}}}}, "emit": {"titleTemplate": "T"}}
+  },
+  {
     "name": "P25 jsonLd too many resolveRefs",
     "valid": false,
     "error": "resolveRefs allows at most 12 paths",
@@ -618,5 +652,22 @@
     "valid": false,
     "error": "allowMountShell",
     "spec": {"guard": {"rejectNegativeShell": true, "allowMountShell": "yes", "requireVars": ["t"]}, "source": {"kind": "html"}, "vars": {"t": {"metaKeys": ["og:title"]}}, "emit": {"titleTemplate": "{t}"}}
+  },
+  {
+    "name": "emit replaceLinks on an HTML source",
+    "valid": true,
+    "spec": {"source": {"kind": "html"}, "emit": {"titleTemplate": "T", "replaceLinks": true}}
+  },
+  {
+    "name": "emit replaceLinks on a JSON source",
+    "valid": false,
+    "error": "emit.replaceLinks needs source.kind html or hydration",
+    "spec": {"source": {"kind": "json"}, "emit": {"titleTemplate": "T", "replaceLinks": true}}
+  },
+  {
+    "name": "emit replaceLinks not a boolean",
+    "valid": false,
+    "error": "replaceLinks",
+    "spec": {"source": {"kind": "html"}, "emit": {"titleTemplate": "T", "replaceLinks": "yes"}}
   }
 ]

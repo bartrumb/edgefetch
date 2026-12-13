@@ -575,6 +575,11 @@ vars:
 
 - **`guard.allowMountShell`:** keeps a page whose body is only an empty app mount when `requireVars` finds the card in the head. Needs `rejectNegativeShell` and `requireVars`.
 
+#### 3.3.15 Microdata and replaced links (batch 48)
+
+- **`source.html.jsonLd.<name>.microdata: true`:** when no JSON-LD node matches `types`, reads the page's Microdata items of those types as nodes of the same shape, so one spec covers both markups.
+- **`emit.replaceLinks: true`:** the result holds only the links the spec collects (`linksVars`, `linkTemplates`, `collectLinkVars`). Without it the page's other links follow them. Needs `source.kind` `html` or `hydration`.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

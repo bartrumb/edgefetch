@@ -584,6 +584,24 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"bugzilla_html", "developer/bugzilla", []string{"default.json"}},
 		{"vscode_marketplace_html", "developer/vscode-open-vsx", []string{"item-page-jicontent.json"}},
 		{"chrome_web_store_html", "developer/browser-addons-amo-cws", []string{"cws-item-data.json"}},
+		// DSL v2 batch 48: storefront product pages, GTIN and equipment identity pages.
+		{"vtex_html", "commerce-social/vtex", []string{"product-page-own-sku-as-gtin.json"}},
+		{"sap_occ_html", "commerce-social/sap-commerce-occ", []string{"product-page-images-and-color.json"}},
+		{"oracle_commerce_html", "commerce-social/oracle-commerce", []string{"product-page-offered-item.json"}},
+		{"hcl_wcs_html", "commerce-social/hcl-websphere-commerce", []string{"product-page-html.json"}},
+		{"lightspeed_ecom_html", "commerce-social/lightspeed-ecom", []string{"product-page-microdata.json"}},
+		{"smartetailing_html", "commerce-social/smartetailing", []string{"product-page-spec-tables.json"}},
+		{"big_cartel_html", "commerce-social/big-cartel", []string{"product-page-image-list.json"}},
+		{"spree_solidus_html", "commerce-social/spree-solidus", []string{"product-page-offer-list.json"}},
+		{"saleor_html", "commerce-social/saleor", []string{"product-page-variants.json"}},
+		{"ecwid_html", "commerce-social/ecwid", []string{"product-page-image-objects.json"}},
+		{"gs1_us_html", "commerce-social/gs1-us-datahub", []string{"lookup-page-comparison-table.json"}},
+		{"open_icecat_html", "commerce-social/open-icecat", []string{"product-page-attribute-blocks.json"}},
+		{"upcitemdb_barcodelookup_html", "commerce-social/upcitemdb-barcodelookup", []string{"product-page-barcode-as-model.json"}},
+		{"open_product_wikidata_html", "commerce-social/open-product-wikidata-gtin", []string{"entry-page-layout-tables.json"}},
+		{"fcc_id_html", "public-records/fcc-id", []string{"device-page-detail-tables.json"}},
+		{"energy_star_html", "public-records/energy-star", []string{"product-page-html.json"}},
+		{"fcc_test_report_html", "public-records/fcc-test-report", []string{"exhibit-page-html.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

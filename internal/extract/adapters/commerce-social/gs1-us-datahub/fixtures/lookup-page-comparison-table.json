@@ -1,0 +1,27 @@
+{
+  "adapterId": "gs1-us-datahub",
+  "mode": "html",
+  "inputUrl": "https://www.gs1us.org/tools/gs1-company-database-gepir",
+  "mockPayload": "<!doctype html><html><head><title>GS1 Company Database | GS1 US</title><meta name=\"description\" content=\"Search the GS1 Database by barcode or company.\"></head><body><main><h1>Validate GS1 Identifiers</h1><p>Search the database and look up barcodes, GTINs and GLNs.</p><table><tr><th>Features</th><th>Free lookup</th><th>Data Hub</th></tr><tr><td>Searches per day</td><td>30</td><td>Unlimited</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Validate GS1 Identifiers",
+  "expectMarkdownIncludes": [
+    "look up barcodes, GTINs and GLNs"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -20,6 +20,216 @@
     }
   },
   {
+    "fixture": "current-part-appendices.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "eCFR Search: Changes in Title 16 :: Part 1512",
+      "markdown": "# eCFR Search: Changes in Title 16 :: Part 1512\n\n- **Returned**: 28 of 28\n\n## Results\n\n| Citation | Heading | Effective | Excerpt |\n| --- | --- | --- | --- |\n| 16 CFR Figure 1 to Part 1512 | Bicycle Front Fork Cantilever Bending Test Rig | 2016-10-02 | - |\n| 16 CFR Table 1 to Part 1512 | Minimum Candlepower per Incident Foot-Candle for Clear Reflector 1 | 2016-10-02 | - |\n| 16 CFR 1512.1 | Example heading 1. | 2016-10-02 | - |\n| 16 CFR 1512.2 | Example heading 2. | 2016-10-02 | - |\n| 16 CFR 1512.3 | Example heading 3. | 2016-10-02 | - |\n| 16 CFR 1512.4 | Example heading 4. | 2016-10-02 | - |\n| 16 CFR 1512.5 | Example heading 5. | 2016-10-02 | - |\n| 16 CFR 1512.6 | Example heading 6. | 2016-10-02 | - |\n| 16 CFR 1512.7 | Example heading 7. | 2016-10-02 | - |\n| 16 CFR 1512.8 | Example heading 8. | 2016-10-02 | - |\n| 16 CFR 1512.9 | Example heading 9. | 2016-10-02 | - |\n| 16 CFR 1512.10 | Example heading 10. | 2016-10-02 | - |\n| 16 CFR 1512.11 | Example heading 11. | 2016-10-02 | - |\n| 16 CFR 1512.12 | Example heading 12. | 2016-10-02 | - |\n| 16 CFR 1512.13 | Example heading 13. | 2016-10-02 | - |\n| 16 CFR 1512.14 | Example heading 14. | 2016-10-02 | - |\n| 16 CFR 1512.15 | Example heading 15. | 2016-10-02 | - |\n| 16 CFR 1512.16 | Example heading 16. | 2016-10-02 | - |\n| 16 CFR 1512.17 | Example heading 17. | 2016-10-02 | - |\n| 16 CFR 1512.18 | Example heading 18. | 2016-10-02 | - |\n| 16 CFR 1512.19 | Example heading 19. | 2016-10-02 | - |\n| 16 CFR 1512.20 | Example heading 20. | 2016-10-02 | - |\n| 16 CFR 1512.21 | Example heading 21. | 2016-10-02 | - |\n| 16 CFR 1512.22 | Example heading 22. | 2016-10-02 | - |\n| 16 CFR 1512.23 | Example heading 23. | 2016-10-02 | - |\n| 16 CFR 1512.24 | Example heading 24. | 2016-10-02 | - |\n| 16 CFR 1512.25 | Example heading 25. | 2016-10-02 | - |\n| 16 CFR 1512.26 | Example heading 26. | 2016-10-02 | - |",
+      "records": [
+        {
+          "citation": "16 CFR Figure 1 to Part 1512",
+          "heading": "Bicycle Front Fork Cantilever Bending Test Rig",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Appendix"
+        },
+        {
+          "citation": "16 CFR Table 1 to Part 1512",
+          "heading": "Minimum Candlepower per Incident Foot-Candle for Clear Reflector 1",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Appendix"
+        },
+        {
+          "citation": "16 CFR 1512.1",
+          "heading": "Example heading 1.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.2",
+          "heading": "Example heading 2.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.3",
+          "heading": "Example heading 3.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.4",
+          "heading": "Example heading 4.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.5",
+          "heading": "Example heading 5.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.6",
+          "heading": "Example heading 6.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.7",
+          "heading": "Example heading 7.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.8",
+          "heading": "Example heading 8.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.9",
+          "heading": "Example heading 9.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.10",
+          "heading": "Example heading 10.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.11",
+          "heading": "Example heading 11.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.12",
+          "heading": "Example heading 12.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.13",
+          "heading": "Example heading 13.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.14",
+          "heading": "Example heading 14.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.15",
+          "heading": "Example heading 15.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.16",
+          "heading": "Example heading 16.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.17",
+          "heading": "Example heading 17.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.18",
+          "heading": "Example heading 18.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.19",
+          "heading": "Example heading 19.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.20",
+          "heading": "Example heading 20.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.21",
+          "heading": "Example heading 21.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.22",
+          "heading": "Example heading 22.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.23",
+          "heading": "Example heading 23.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.24",
+          "heading": "Example heading 24.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.25",
+          "heading": "Example heading 25.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        },
+        {
+          "citation": "16 CFR 1512.26",
+          "heading": "Example heading 26.",
+          "source": "ecfr",
+          "startsOn": "2016-10-02",
+          "type": "Section"
+        }
+      ],
+      "total": 28,
+      "returned": 28,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "current-part.json",
     "case": "positive",
     "ok": true,

@@ -182,6 +182,15 @@ func ValidateAllowMountShell(g *GuardSpec) string {
 	return ""
 }
 
+// ValidateReplaceLinks holds the compile-time rule of `emit.replaceLinks` (mirrored by replaceLinksReason in
+// hub/scripts/adapter-schema-and-docs.mjs). It returns "" when the spec is valid.
+func ValidateReplaceLinks(spec Spec) string {
+	if spec.Emit.ReplaceLinks && spec.Source.Kind != "" && spec.Source.Kind != "html" && spec.Source.Kind != "hydration" {
+		return "emit.replaceLinks needs source.kind html or hydration"
+	}
+	return ""
+}
+
 func isNegativeSoftErrorURL(rawURL string, exemptions []string) bool {
 	u, err := url.Parse(rawURL)
 	if err != nil {

@@ -1,0 +1,29 @@
+{
+  "adapterId": "oracle-commerce",
+  "mode": "html",
+  "inputUrl": "https://www.dollartree.com/trash-bags/805937",
+  "mockPayload": "<!doctype html><html><head><title>Trash Bags</title><script src=\"/ccstoreui/v1/app.js\"></script><script type=\"application/ld+json\">{\"@context\": \"http://schema.org\", \"@type\": \"Product\", \"name\": \"GoodSense Trash Bags, 30-gal.\", \"description\": \"TRASH BAG 9CT 30GL\", \"brand\": \"Good Sense\", \"image\": \"https://www.dollartree.com/ccstore/v1/images/?source=/file/products/805937.jpg&height=300&width=300\", \"offers\": [{\"@type\": \"Offer\", \"price\": 1.5, \"priceCurrency\": \"USD\", \"availability\": \"http://schema.org/InStock\", \"itemOffered\": {\"@type\": \"IndividualProduct\", \"productID\": \"805937\", \"color\": \"Default\"}}]}</script></head><body><h1>Trash Bags</h1></body></html>",
+  "expectTitleIncludes": "GoodSense Trash Bags",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `805937`",
+    "USD 1.50",
+    "- **Availability**: In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

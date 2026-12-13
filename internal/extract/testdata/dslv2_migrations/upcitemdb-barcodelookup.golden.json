@@ -77,6 +77,44 @@
     "ok": false
   },
   {
+    "fixture": "product-page-barcode-as-model.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "LIFEWTR Premium Purified Bottled Water",
+      "description": "UPC 012000161155 is associated with LIFEWTR Premium Purified Bottled Water.",
+      "author": "LIFEWTR",
+      "markdown": "# LIFEWTR Premium Purified Bottled Water\n\n- **GTIN**: `012000161155`\n- **Brand**: LIFEWTR\n- **Category**: Food / Beverages / Water\n\n## Product Details\n\n| Field | Value |\n| --- | --- |\n| UPC-A | 012000161155 |\n| Brand | LIFEWTR |\n| Model # | 012000161155 |\n\n## Store Prices\n\n| Store | Listing | Price | Last Updated |\n| --- | --- | --- | --- |\n| Target | LIFEWTR 1 L Bottle | $1.49 | 2020-09-21 |\n\n## Other Names\n\n| Name |\n| --- |\n| LIFEWTR 1 liter |",
+      "links": [
+        "https://img.example.com/lifewtr.jpg"
+      ],
+      "records": [
+        {
+          "brand": "LIFEWTR",
+          "category": "Food / Beverages / Water",
+          "gtin": "012000161155",
+          "image": "https://img.example.com/lifewtr.jpg",
+          "title": "LIFEWTR Premium Purified Bottled Water"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product-page-barcode-as-model.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-barcode-as-model.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "product-page-barcode-as-model.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "upcitemdb-v1-single-bound.json",
     "case": "positive",
     "ok": true,

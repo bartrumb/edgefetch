@@ -123,6 +123,9 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 		if r := ExtractWave2bCommerceHTML("https://example.com/product", emptyShell, "", id); r != nil {
 			t.Fatalf("adapter %q matched empty SPA shell: %+v", id, r)
 		}
+		if r := extract.ApplyAdapterDSLV2HTML(id, emptyShell, "https://example.com/product"); r != nil {
+			t.Fatalf("adapter %q dslV2 route matched empty SPA shell: %+v", id, r)
+		}
 	}
 
 	// #14 legacy-cart: nopCommerce microdata + Kendo template noise filter
@@ -141,7 +144,7 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 
 	// Non-commerce Big Cartel marketing URL (www.bigcartel.com) must return nil
 	bcMarketing := `<!doctype html><html><head><meta name="generator" content="Big Cartel"><script type="application/ld+json">{"@type":"Product","name":"Pricing Plan"}</script></head><body><h1>Pricing</h1></body></html>`
-	if r := ExtractWave2bCommerceHTML("https://www.bigcartel.com/product/pricing", bcMarketing, "", "big-cartel"); r != nil {
+	if r := extract.ApplyAdapterDSLV2HTML("big-cartel", bcMarketing, "https://www.bigcartel.com/product/pricing"); r != nil {
 		t.Fatalf("expected www.bigcartel.com to be excluded, got %+v", r)
 	}
 

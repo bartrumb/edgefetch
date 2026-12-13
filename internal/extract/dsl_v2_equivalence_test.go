@@ -333,6 +333,9 @@ func convertV1TwinExtractToDSL2(twinKind string, ext DeclarativeExtractSpec) dsl
 					AllowValues: append([]string(nil), s.ParallelArrays.PriorityFilterAfter.AllowValues...),
 				}
 			}
+			if pf := s.ParallelArrays.PrefixFilter; pf != nil {
+				pa.PrefixFilter = &dsl.PrefixFilterSpec{Field: pf.Field, Param: pf.Param}
+			}
 			sec.ParallelArrays = pa
 		}
 		if s.Filter != nil {

@@ -345,7 +345,54 @@ htmlRoutes:
                 t:
                   cssText:
                     - :scope
+            # The posting's JSON-LD has no location and only the lowest pay.
+            pageLocs:
+              css: .location-item
+              maxItems: 10
+              fields:
+                t:
+                  cssText:
+                    - .font-bold
+            pageFacts:
+              css: dl
+              maxItems: 40
+              fields:
+                k:
+                  cssText:
+                    - dt
+                v:
+                  cssText:
+                    - dd
       vars:
+        pageLoc:
+          paths:
+            - pageLocs
+          each:
+            paths:
+              - t
+            steps:
+              - op: plainField
+                maxChars: 120
+          dedupe: {}
+          join: "; "
+        pagePay:
+          paths:
+            - pageFacts
+          each:
+            template: "{k}: {v}"
+          eachVars:
+            k:
+              paths:
+                - k
+            v:
+              paths:
+                - v
+          join: " | "
+          steps:
+            - op: regex
+              mode: capture
+              group: 1
+              pattern: Salary:\s*(\$[\d,.]+ - \$[\d,.]+ per [a-z]+)
         urlChk:
           template: u:{requestUrl}
           steps:
@@ -723,10 +770,12 @@ htmlRoutes:
             - locRemote
             - locs
             - remoteOnly
+            - pageLoc
         recLoc:
           coalesceVars:
             - locs
             - remoteOnly
+            - pageLoc
         salCur:
           paths:
             - postings.0.baseSalary.currency
@@ -897,6 +946,7 @@ htmlRoutes:
             - salUnit
         salary:
           coalesceVars:
+            - pagePay
             - salWithUnit
             - salCurAmt
         empArr:

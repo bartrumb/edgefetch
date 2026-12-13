@@ -12,7 +12,10 @@
       ],
       "records": [
         {
+          "applicant": "Apple Inc.",
+          "equipmentClass": "DTS - Digital Transmission System",
           "fccId": "BCG-E3542A",
+          "grantDate": "2024-09-10",
           "title": "FCC OET Equipment Authorization: FCC ID BCG-E3542A"
         }
       ]
@@ -127,6 +130,41 @@
   {
     "fixture": "eas-single.json",
     "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "exhibit-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OET Exhibits List",
+      "markdown": "# OET Exhibits List\n\n- **FCC ID**: `ABC-123`\n\n## Equipment Authorization Details\n\n| Field | Value |\n| --- | --- |\n| Applicant | Example Radio Inc. |\n| Grant Date | 10/13/2020 |\n\n## Test Reports \u0026 Exhibits\n\n| Exhibit | URL |\n| --- | --- |\n| Test Report | https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=1 |",
+      "links": [
+        "https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=1"
+      ],
+      "records": [
+        {
+          "applicant": "Example Radio Inc.",
+          "fccId": "ABC-123",
+          "grantDate": "10/13/2020",
+          "title": "OET Exhibits List"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "exhibit-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "exhibit-page-html.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "exhibit-page-html.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   }
 ]

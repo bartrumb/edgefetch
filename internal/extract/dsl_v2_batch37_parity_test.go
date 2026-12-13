@@ -1198,7 +1198,8 @@ func frozenBatch37ECFRSearch(root map[string]any, results []any, origURL string)
 		if !okM {
 			continue
 		}
-		if len(recs) >= wave2cLawMaxRecords {
+		// Changed on purpose after the migration: the search lists up to 100 rows (the page size it asks for), not 25.
+		if len(recs) >= 100 {
 			truncated = true
 			break
 		}

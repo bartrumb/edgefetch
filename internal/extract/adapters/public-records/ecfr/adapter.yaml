@@ -266,7 +266,7 @@ dslV2:
           sections:
             - heading: Results
               arrayPath: objs
-              limit: 25
+              limit: 100
               limitAfterRequire: true
               requireItemVar: hasRow
               failIfEmptyRows: true
@@ -323,6 +323,26 @@ dslV2:
                   steps:
                     - op: plainField
                       maxChars: 32
+                appendix:
+                  paths:
+                    - hierarchy.appendix
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 120
+                hApp:
+                  paths:
+                    - headings.appendix
+                  pathTypes:
+                    - string
+                    - number
+                    - bool
+                  steps:
+                    - op: plainField
+                      maxChars: 240
                 hSec:
                   paths:
                     - headings.section
@@ -356,6 +376,7 @@ dslV2:
                 heading:
                   coalesceVars:
                     - hSec
+                    - hApp
                     - hPart
                     - hTit
                 excerpt:
@@ -375,6 +396,12 @@ dslV2:
                     - section
                   steps:
                     - op: trim
+                citeApp:
+                  template: "{cfrTitle} CFR {appendix}"
+                  whenVars:
+                    - appendix
+                  steps:
+                    - op: trim
                 citePart:
                   template: "{cfrTitle} CFR Part {part}"
                   whenVars:
@@ -388,6 +415,7 @@ dslV2:
                 cite:
                   coalesceVars:
                     - citeSec
+                    - citeApp
                     - citePart
                     - citeBase
                 citeNonTrivial:

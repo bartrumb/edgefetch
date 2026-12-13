@@ -38,6 +38,9 @@ var legacyDefectFixtures = map[string]bool{
 	"upcitemdb-barcodelookup/product-page-barcode-as-model.json": true, // legacy printed the barcode as title and model
 	"open-product-wikidata-gtin/entry-page-layout-tables.json":   true, // legacy read only the page layout table
 	"fcc-id/device-page-detail-tables.json":                      true, // legacy read only the first details table
+	"ecfr/current-part-appendices.json":                          true, // legacy named every appendix after its part and stopped at 25 rows
+	"e-bike-state-laws/national-report-washington-dc.json":       true, // legacy took "Washington, D.C." for Washington State
+	"apple-app-store/version-after-release-notes.json":           true, // legacy read the version from the release notes
 }
 
 func isLegacyDefectFixture(path string) bool {

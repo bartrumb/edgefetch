@@ -2,7 +2,7 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.58] - 2026-12-13
 
 ### Fixed
 - Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;

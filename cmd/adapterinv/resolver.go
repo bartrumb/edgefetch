@@ -37,6 +37,7 @@ type rawManifest struct {
 	Uses            string         `json:"uses"`
 	Routes          []rawRoute     `json:"routes"`
 	HTMLRoutes      []rawHTMLRoute `json:"htmlRoutes"`
+	Catalog         map[string]any `json:"catalog"`
 }
 
 type rawRoute struct {

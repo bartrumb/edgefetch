@@ -295,3 +295,19 @@ func TestWave3CommunityNonHijackAndASPNetDateBounds(t *testing.T) {
 		t.Fatalf("valid ASP.NET date failed: got %q", okDate)
 	}
 }
+
+// Production traces: a blog review came back as "Platform: Mbin / Kbin" because its WordPress theme uses the class
+// entry--single. The other names are just as common in blog themes.
+func TestFediversePackLeavesBlogPostsAlone(t *testing.T) {
+	for _, class := range []string{"entry entry--single entry--review post", "entry__meta", "comments-tree", "entry-comment"} {
+		html := `<!doctype html><html><head><title>Electric scooter review - Example Blog</title><meta property="og:site_name" content="Example Blog"><meta name="description" content="We rode this electric scooter for a month."></head><body><article class="` + class + `"><h1>Electric scooter review</h1><p>We rode this electric scooter for a month and it has plenty of power for city hills.</p></article></body></html>`
+		if got := Wave3CommunityRunHTML("fediverse_pack_html", html, "https://blog.example.com/2023/07/25/scooter-review/", ""); got != nil {
+			t.Errorf("class %q: claimed as fediverse: %.200q", class, got.Markdown)
+		}
+	}
+	// Markup of a live Mbin thread.
+	mbin := `<!doctype html><html><head><title>Budget gap - Magazine - Example</title><meta property="og:site_name" content="Example"></head><body><div id="middle" class="page page-entry-single"><h1>Budget gap</h1><article class="entry section subject isSingle entry--single section--top"><a class="magazine-inline">fragen</a><p>The instance has a budget gap this month and asks its members for help.</p></article></div></body></html>`
+	if got := Wave3CommunityRunHTML("fediverse_pack_html", mbin, "https://mbin.example/m/fragen/t/1/budget-gap", ""); got == nil || !strings.Contains(got.Markdown, "budget gap this month") {
+		t.Errorf("a real Mbin thread is no longer read: %+v", got)
+	}
+}

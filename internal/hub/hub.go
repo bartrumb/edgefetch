@@ -1384,7 +1384,8 @@ func (s *Server) DispatchOrFallback(
 			if call.Options.IncludeBody {
 				s.hydrateArtifacts(&rep)
 			}
-			if replyHitStopOrChallenge(rep) && preferredSite == "" {
+			markChallengeResults(&rep)
+			if replyMayMoveOn(rep) && preferredSite == "" {
 				if next := s.pickAgent(primaryHost, "", needsBrowser, triedSites); next != nil {
 					next.mu.Lock()
 					next.busy = false
@@ -1425,21 +1426,12 @@ func (s *Server) DispatchOrFallback(
 		localCtx = crawl.WithSetStore(dispCtx, localSetStore{store: s.store, ownerID: owner})
 	}
 	rep := crawl.ExecuteCallWithTrace(localCtx, s.cfg.FallbackCrawler, call, derivedHdr, crawl.CallLogger(s.log, derivedHdr), nil)
-	if replyHitStopOrChallenge(rep) && !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
+	if replyMayMoveOn(rep) && !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
 		if peerRep, peerVia, ok := s.tryPeerHandoff(dispCtx, call, primaryHost, traceMap); ok {
 			return peerRep, peerVia, http.StatusOK, nil
 		}
 	}
 	return rep, "local-hub", http.StatusOK, nil
-}
-
-func replyHitStopOrChallenge(rep crawl.FetchReply) bool {
-	for _, r := range rep.Results {
-		if r.Outcome == classify.OutcomeStop || r.Outcome == classify.OutcomeRateLimited || r.Outcome == classify.OutcomeChallenge || r.Outcome == classify.OutcomeNotTried {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Server) hasConnectedCandidate(preferredSite string, needsBrowser bool) bool {
@@ -1555,7 +1547,8 @@ func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, prima
 		if resp.StatusCode != http.StatusOK || decErr != nil {
 			continue
 		}
-		if replyHitStopOrChallenge(peerReply) {
+		markChallengeResults(&peerReply)
+		if replyMayMoveOn(peerReply) {
 			cd := defaultCooldownDur
 			for _, r := range peerReply.Results {
 				if r.RetryAfterMs > 0 {

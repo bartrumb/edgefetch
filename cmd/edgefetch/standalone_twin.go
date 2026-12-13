@@ -26,6 +26,11 @@ func standaloneScrapeURL(targetURL string) string {
 
 func standaloneTwinResult(ctx context.Context, id, targetURL, query string, crawler *crawl.Crawler, allow func(*url.URL) error, exp *otel.Exporter) (crawl.Result, bool) {
 	doc, ok := hub.ResolvePreFetchTwin(ctx, targetURL, allow, hub.LocalTwinFetch(crawler, "local"), exp)
+	if !ok && doc != nil { // the adapter's endpoint on this host answered with a bot challenge, which is final
+		res := doc.Result
+		res.ID, res.URL, res.Kind, res.ExtractorID = id, targetURL, classify.KindScrape, doc.AdapterID
+		return res, true
+	}
 	if !ok {
 		return crawl.Result{}, false
 	}

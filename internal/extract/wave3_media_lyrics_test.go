@@ -594,3 +594,49 @@ You know the rules and so do I
 		t.Fatalf("azlyrics comment-before-div compatibility failed: %+v", resLegacy)
 	}
 }
+
+// An artist page lists release groups, not tracks: the section keeps the page's own columns. A release page keeps its
+// tracklist. Both payloads are hand-written (musicbrainz.org answers automated readers with a browser check).
+func TestMusicBrainzArtistDiscographyAndReleaseTracklist(t *testing.T) {
+	load := func(name string) (string, string) {
+		raw, err := os.ReadFile("adapters/commerce-social/musicbrainz-coverart/fixtures/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fx struct {
+			InputURL    string `json:"inputUrl"`
+			MockPayload string `json:"mockPayload"`
+		}
+		if err := json.Unmarshal(raw, &fx); err != nil {
+			t.Fatal(err)
+		}
+		return fx.MockPayload, fx.InputURL
+	}
+	for _, tc := range []struct {
+		fixture           string
+		includes, exclude []string
+	}{
+		{"artist-discography-synthetic.json",
+			[]string{"- **Details**: Group\n", "## Discography\n\n### Album\n", "Year | Title | Artist | Rating | Releases", "| 2008 | Third | Portishead | - | 18 |", "### Single\n"},
+			[]string{"Tracklist", "Length", "~"}},
+		{"release-tracklist-synthetic.json",
+			[]string{"- **Details**: Release by Portishead", "## Tracklist\n", "| 1 | Mysterons | 5:02 |"},
+			[]string{"Discography", "CD 1", "~"}},
+	} {
+		page, pageURL := load(tc.fixture)
+		r := Wave3MediaLyricsRunHTML("musicbrainz_html", page, pageURL, "musicbrainz-coverart")
+		if r == nil {
+			t.Fatalf("%s: no result", tc.fixture)
+		}
+		for _, want := range tc.includes {
+			if !strings.Contains(r.Markdown, want) {
+				t.Errorf("%s: missing %q in:\n%s", tc.fixture, want, r.Markdown)
+			}
+		}
+		for _, bad := range tc.exclude {
+			if strings.Contains(r.Markdown, bad) {
+				t.Errorf("%s: unexpected %q in:\n%s", tc.fixture, bad, r.Markdown)
+			}
+		}
+	}
+}

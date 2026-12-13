@@ -175,8 +175,9 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 	if vetoed {
 		return nil
 	}
+	browserCheck := detectBrowserCheckPage(rawStr, extractRawTitle(rawStr), visibleWords)
 	if status >= 200 && status < 300 && visibleWords >= 120 {
-		return nil
+		return browserCheck
 	}
 
 	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, and SSR hydration JSON before body pattern matching ---
@@ -299,7 +300,7 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 	}
 
-	// 9. Generic interstitial shell (`<title>Verify you are human</title>`, NCBI JS check, or Anubis PoW gate on < 80-word shell)
+	// 9. Generic interstitial shell (`<title>Verify you are human</title>`, NCBI JS check on < 80-word shell)
 	if visibleWords < 80 {
 		if reGenericTitle.MatchString(title) &&
 			(strings.Contains(scrubbedLower, "g-recaptcha") || strings.Contains(scrubbedLower, "h-captcha") || strings.Contains(scrubbedLower, "cf-turnstile")) {
@@ -312,9 +313,7 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 			}
 		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
-			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			(strings.Contains(scrubbedLower, "making sure you're not a bot") && strings.Contains(scrubbedLower, "anubis")) ||
-			hasHashcashPoWMarkersCSGo(scrubbedLower) {
+			strings.Contains(scrubbedLower, "please wait while we check your browser") {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",
@@ -323,6 +322,11 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 				Summary:    "JavaScript / proof-of-work anti-bot interstitial",
 			}
 		}
+	}
+
+	// 9b. Pages whose script passes the check by itself (proof of work, Fastly client challenge, Anubis).
+	if browserCheck != nil {
+		return browserCheck
 	}
 
 	// 10. Azure Front Door / Application Gateway WAF HTTP 406 block (< 60 visible words, <= 16 KiB body)

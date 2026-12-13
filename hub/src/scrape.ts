@@ -31,6 +31,8 @@ import {
 import {
   buildTwinHubRequestSpec,
   classifyWireErrorItemWaf,
+  isChallengeWireItem,
+  isFinalTwinChallenge,
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
   decodeWireItemBodyText,
@@ -4529,6 +4531,8 @@ export async function executeScrapeCall(params: {
     callerRespectRobots && canUseAtsAdapter
       ? resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: payload.atsLiteBoard === true })
       : null;
+  // The reply of an adapter fetch that stands in for the page fetch below: the page itself, or a final bot challenge.
+  let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (atsSpec) {
     try {
       const atsRes = await executeHubFetch(
@@ -4577,6 +4581,13 @@ export async function executeScrapeCall(params: {
         let activeAtsFetchUrl = atsSpec.fetchUrl;
         const atsNodeDoc = readNodeSiteDoc<AtsFormattedDoc>(atsItem, atsSpec.id);
         if (atsItem) delete atsItem.siteDoc;
+        if (atsItem && !atsNodeDoc && isFinalTwinChallenge(atsItem, atsSpec.fetchUrl, normalizedUrl, atsBody)) {
+          reusedTwinFetchRes = {
+            status: 200,
+            via: atsVia,
+            bodyText: JSON.stringify({ results: [{ ...atsItem, body: atsBody, bodyEncoding: 'utf-8' }] }),
+          };
+        }
         if (
           (atsSpec.id === 'greenhouse-board' || atsSpec.id === 'greenhouse-eu-board') &&
           payload.atsLiteBoard !== true &&
@@ -4642,6 +4653,7 @@ export async function executeScrapeCall(params: {
         }
         if (
           atsItem &&
+          !reusedTwinFetchRes &&
           isTrustedTwinRedirectUrl(atsSpec.id, activeAtsFetchUrl, atsItem, selfHost) &&
           (atsItem.outcome === 'ok' || (atsItem.truncated === true && atsItem.status === 200)) &&
           (atsBody.trim().length > 0 || atsNodeDoc)
@@ -5120,7 +5132,6 @@ export async function executeScrapeCall(params: {
     registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
       ? registryTwinCandidate
       : null;
-  let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (registryTwin) {
     const isPageKeyTwin = Boolean(registryTwin.requiresPageKeyOptIn || registryTwin.authMode === 'page-key');
     const isKeyAuthTwin = registryTwin.authMode === 'key';
@@ -5221,6 +5232,7 @@ export async function executeScrapeCall(params: {
       let activeAccept = registryTwin.accept;
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
+      let finalTwinChallenge = false;
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
         const keyOut = await executeKeyedTwinOfficialFetch({
@@ -5388,11 +5400,17 @@ export async function executeScrapeCall(params: {
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
           }
+          if (!twinNodeDoc && isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody)) {
+            formatted = null;
+            finalTwinChallenge = true;
+            reusedTwinFetchRes = twinRes;
+          }
         }
       }
 
       if (
         registryTwin.fallbackFetchUrl &&
+        !finalTwinChallenge &&
         (!formatted || formatted.markdown.trim().length === 0)
       ) {
         const fbUrl = registryTwin.fallbackFetchUrl;
@@ -5454,6 +5472,7 @@ export async function executeScrapeCall(params: {
       const govPrimaryOversized = twinItem?.bodyOmitted === true || twinItem?.truncated === true;
       if (
         registryTwin.id === 'us-cfr-govinfo' &&
+        !finalTwinChallenge &&
         !registryTwin.fetchUrl.includes('/wssearch/getContentDetail') &&
         (!formatted || formatted.markdown.trim().length === 0 || govPrimaryOversized)
       ) {
@@ -8146,6 +8165,8 @@ export async function executeScrapeCall(params: {
     !/JobPosting/i.test(rawBodyStr);
   const hasThinExternalIframe =
     !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+  // A challenge page never reaches this point (the WAF gate above answers it), but content-state knows more transient pages
+  // (maintenance, "try again later"); a browser cannot help with those or with a closed posting.
   if (
     !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
@@ -8163,16 +8184,18 @@ export async function executeScrapeCall(params: {
     effectiveRenderMode === 'auto' &&
     item.rendered !== true &&
     (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe) &&
-    classifyContentState({
-      status: typeof item.status === 'number' ? item.status : 200,
-      url: normalizedUrl,
-      finalUrl,
-      title: extracted?.title,
-      markdown: extracted?.markdown ?? '',
-      rawHtml: rawBodyStr,
-      rendered: false,
-      nowMs: now,
-    }).state !== 'closed_posting'
+    !['closed_posting', 'temporarily_unavailable'].includes(
+      classifyContentState({
+        status: typeof item.status === 'number' ? item.status : 200,
+        url: normalizedUrl,
+        finalUrl,
+        title: extracted?.title,
+        markdown: extracted?.markdown ?? '',
+        rawHtml: rawBodyStr,
+        rendered: false,
+        nowMs: now,
+      }).state,
+    )
   ) {
     try {
       const autoBrowserRes = await executeHubFetch(
@@ -10393,7 +10416,8 @@ export async function executeInteractCall(params: {
       })();
     // YouTube blocks headless Chromium (`HeadlessChrome`) with HTTP 401/403 while permitting polite plain HTTP watch-page
     // fetches (`ytInitialPlayerResponse.videoDetails`), so stateless metadata/transcript probes degrade gracefully to HTTP scrape.
-    if (isYouTubeUrl && actions.length === 0 && !keepSession && !closeSession && !parsedSession.agentSessionId) {
+    // A bot challenge is final, so it is reported instead.
+    if (isYouTubeUrl && !isChallengeWireItem(item) && actions.length === 0 && !keepSession && !closeSession && !parsedSession.agentSessionId) {
       const ytFallback = await executeHubFetch(
         'auto',
         JSON.stringify({

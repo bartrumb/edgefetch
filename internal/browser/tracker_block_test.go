@@ -101,7 +101,7 @@ func runMockCDPTrackerRender(
 					},
 				})
 			case "Fetch.enable":
-				fetchEnabled = true
+				fetchEnabled = pausesRequests(rpc.Params)
 				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{}})
 			case "Fetch.continueRequest":
 				var p struct {

@@ -448,6 +448,36 @@ export function classifyWireErrorItemWaf(
   return { rawErrBody, errWaf };
 }
 
+/** Whether a node's item is a bot challenge, including one an older node reported under another outcome. */
+export function isChallengeWireItem(item: Record<string, unknown> | undefined, rawBody?: string): boolean {
+  if (!item) return false;
+  if (item.outcome === 'challenge' || (item.waf && typeof item.waf === 'object')) return true;
+  const body = rawBody ?? (typeof item.body === 'string' ? item.body : '');
+  if (item.outcome === 'ok' && !/^\s*</.test(body)) return false; // a successful API document, not an HTML page
+  return Boolean(classifyWireErrorItemWaf(rawBody === undefined ? item : { ...item, body: rawBody, bodyEncoding: 'utf-8' }).errWaf);
+}
+
+/**
+ * A bot challenge is final. When a page's adapter endpoint is on the page's own host (ignoring `www.`), its challenge
+ * also covers the page, so the page itself is not fetched or rendered afterwards.
+ */
+export function isFinalTwinChallenge(
+  item: Record<string, unknown> | undefined,
+  fetchUrl: string,
+  pageUrl: string,
+  rawBody?: string,
+): boolean {
+  const hostOf = (u: string): string => {
+    try {
+      return new URL(u).hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  };
+  const host = hostOf(fetchUrl);
+  return host !== '' && host === hostOf(pageUrl) && isChallengeWireItem(item, rawBody);
+}
+
 export function selectRawBodyForContentState(params: {
   rawBodyStr: string;
   contentType?: unknown;

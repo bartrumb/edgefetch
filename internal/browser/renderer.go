@@ -251,6 +251,8 @@ type retainedSession struct {
 	targetID                    string
 	cdpSessionID                string
 	mainFrameID                 string
+	challengeGuardOn            bool              // Document responses are paused even though requests are not
+	challenge                   *blockedChallenge // set once a top-level document was refused as a bot challenge
 	viewportWidth               int
 	viewportHeight              int
 	deviceScaleFactor           float64
@@ -512,7 +514,7 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 		return nil
 	}
 	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{
-		"patterns": []map[string]any{{"urlPattern": "*"}},
+		"patterns": fetchPatterns(true),
 	}, nil); err != nil {
 		s.mu.Lock()
 		s.fetchEnabled = false
@@ -606,7 +608,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 				case "Network.loadingFailed":
 					s.noteNetworkLoadingFailed(ev.Params)
 				case "Fetch.requestPaused":
-					if s.isFetchEnabled() {
+					if !s.handleResponsePaused(cdp, ev.Params) && s.isFetchEnabled() {
 						s.handleRequestPaused(cdp, ev.Params)
 					}
 				}
@@ -694,7 +696,7 @@ func (s *retainedSession) enableOriginScopedHeaders(ctx context.Context, cdp *cd
 	}
 
 	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{
-		"patterns": []map[string]any{{"urlPattern": "*"}},
+		"patterns": fetchPatterns(true),
 	}, nil); err != nil {
 		s.mu.Lock()
 		s.fetchEnabled = false
@@ -2672,7 +2674,8 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	cleanupOnExit := !task.KeepSession || task.CloseSession
 	defer func() {
 		sess.clearUncommittedStepHeaders()
-		if retErr != nil && !resumed {
+		// A challenge always ends the session: an open tab would keep running the challenge script until the next turn.
+		if retErr != nil && (!resumed || errors.Is(retErr, ErrChallengeDetected)) {
 			cleanupOnExit = true
 		}
 		if cleanupOnExit {
@@ -2699,6 +2702,15 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 			r.mu.Unlock()
 		}
 	}()
+
+	defer func() {
+		if ch := sess.blockedByChallenge(); ch != nil {
+			out, retErr = ch.output(out)
+		}
+	}()
+	if err := sess.ensureChallengeGuard(ctx, cdp); err != nil {
+		return Output{}, err
+	}
 
 	events, unsub := cdp.subscribe()
 	defer unsub()
@@ -2762,7 +2774,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 			}
 			if why := extract.DetectRenderedChallenge(preHTML); why != "" {
 				st, hClone := sess.snapshotResponseMeta()
-				return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+				return Output{Status: st, Headers: hClone, FinalURL: preURL, HTML: preHTML, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 			}
 		}
 	}
@@ -2778,6 +2790,9 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		actionResults = make([]ActionResult, 0, len(task.Actions))
 	}
 	for i, act := range task.Actions {
+		if sess.blockedByChallenge() != nil {
+			return Output{ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, ErrChallengeDetected
+		}
 		if task.IncludeActionScreenshots && strings.EqualFold(strings.TrimSpace(act.Type), "observe") {
 			act.Screenshot = true
 		}
@@ -2803,7 +2818,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	}
 	st, hClone := sess.snapshotResponseMeta()
 	if why := extract.DetectRenderedChallenge(htmlStr); why != "" {
-		return Output{Status: st, Headers: hClone, FinalURL: finalURL, ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+		return Output{Status: st, Headers: hClone, FinalURL: finalURL, HTML: htmlStr, ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 	}
 
 	stopAndDrainHarvester()
@@ -3442,6 +3457,8 @@ func (r *Renderer) finishActionNavigationIfStarted(
 	}
 	if tracker.navStarted {
 		loadTimer := time.NewTimer(actionNavLoadTimeout)
+		guardTick := time.NewTicker(50 * time.Millisecond)
+		defer guardTick.Stop()
 		for !tracker.loadFired {
 			select {
 			case ev := <-events:
@@ -3452,6 +3469,11 @@ func (r *Renderer) finishActionNavigationIfStarted(
 				}
 			case <-loadTimer.C:
 				tracker.loadFired = true
+			case <-guardTick.C:
+				if sess.blockedByChallenge() != nil {
+					loadTimer.Stop()
+					return ErrChallengeDetected
+				}
 			case <-cdp.closeCh:
 				loadTimer.Stop()
 				return cdp.crashError("during interact Page.loadEventFired wait")

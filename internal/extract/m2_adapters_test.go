@@ -377,3 +377,31 @@ func TestM2RegressionFixesChallengerRound1(t *testing.T) {
 		t.Fatalf("expected fullName fallback to name -> 'jq (Homebrew Formula)', got ok=%v doc=%+v", ok, hbJqDoc)
 	}
 }
+
+// Production traces: the app asked this API by title, manufacturer and date, and every request was refused as unfiltered.
+func TestCpscRecallGuardAcceptsTheFiltersTheAPIApplies(t *testing.T) {
+	const base = "https://www.saferproducts.gov/RestWebServices/Recall?format=json"
+	for _, q := range []string{"&RecallTitle=shimano", "&Manufacturer=Giant%20Bicycle", "&RecallDateStart=2026-11-01",
+		"&ProductName=e-bike&RecallDateStart=2020-01-01", "&upc=012345678905", "&Hazard=fire%2C+burn", "&ProductType=a&RecallTitle=bike"} {
+		if blocked, msg := CheckUnboundedTwinEndpointGuard(base + q); blocked {
+			t.Errorf("%s refused: %s", q, msg)
+		}
+	}
+	for _, q := range []string{"", "&RecallTitle=", "&RecallHeading=bike", "&Units=5", "&RecallNumber=bad!&RecallTitle=bike"} {
+		if blocked, msg := CheckUnboundedTwinEndpointGuard(base + q); !blocked || !strings.Contains(msg, "RecallTitle") {
+			t.Errorf("%q: blocked = %v, message %q", q, blocked, msg)
+		}
+	}
+}
+
+func TestBoschErrorCodeLongPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://help.bosch-ebike.com/en/help-center/errorcodes/error/6A0004": "https://help.bosch-ebike.com/v2/error_code?externalID=6A0004&languageId=en",
+		"https://help.bosch-ebike.com/us/help-center/errorcodes/error/531":    "https://help.bosch-ebike.com/v2/error_code?externalID=531&languageId=en",
+		"https://help.bosch-ebike.com/#/help-center/errorcodes/error/440":     "https://help.bosch-ebike.com/v2/error_code?externalID=440&languageId=en",
+	} {
+		if twin, ok := ResolveDeclarativeTwin(in); !ok || twin.FetchURL != want {
+			t.Errorf("%s -> ok=%v %+v", in, ok, twin)
+		}
+	}
+}

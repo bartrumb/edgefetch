@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxHTMLScanBytesSliceGo = 2 * 1024 * 1024
@@ -1490,9 +1492,9 @@ func markDeadTagScanPathSliceGo(src string, fromIdx, stopIdx int, deadMask []uin
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		}
 	}
@@ -1534,9 +1536,9 @@ func findTagOpenEndQuoteAwareSliceGo(src string, fromIdx int, deadRef *htmlScann
 			if ch == '\'' {
 				state = 0
 			}
-		} else if ch == '"' {
+		} else if ch == '"' && htmlquote.OpensValue(src, i) {
 			state = 1
-		} else if ch == '\'' {
+		} else if ch == '\'' && htmlquote.OpensValue(src, i) {
 			state = 2
 		} else if ch == '>' {
 			return i

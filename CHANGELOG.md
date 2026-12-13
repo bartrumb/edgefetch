@@ -13,6 +13,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Zenodo record's license.
 - A site whose `robots.txt` redirects to `http://` on the same host is read: the file is fetched over HTTPS instead. Where
   that is not possible the refusal now says `scheme_downgrade`, not that the address is private. Nodes need this version.
+- **A stray quote in a tag no longer hides the rest of the page.** Markup such as `<svg role="img" ">` made the tag
+  scanners skip ahead to the next quote. EUR-Lex regulations came back as about 100 words; they are now complete. A
+  quote opens a value only after `=`, as in browsers.
+- CPSC recall API links (`saferproducts.gov/RestWebServices/Recall`) filtered by title, manufacturer, date, hazard and
+  the API's other filters were refused as unfiltered. They now work; only requests with no real filter are refused.
+- `bosch-ebike-help`: error-code links of the form `/help-center/errorcodes/error/<code>` return the code's details.
+- Traces record a path excluded by `robots.txt` as `robots_disallowed` instead of `error`.
 - `acalog`: a catalog's "Javascript is currently not supported" notice is no longer part of the description.
 - **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
   (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and

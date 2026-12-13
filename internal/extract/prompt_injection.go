@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const maxPromptInjectionScanBytesPIGo = 8 * 1024 * 1024
@@ -2125,9 +2127,9 @@ func DetectPromptInjection(markdown, rawHTML string) PromptInjectionResult {
 						if ch == quote {
 							quote = 0
 						}
-					} else if ch == '"' && !noCloseDbl {
+					} else if ch == '"' && !noCloseDbl && htmlquote.OpensValue(rawForHidden, j) {
 						quote = '"'
-					} else if ch == '\'' && !noCloseSgl {
+					} else if ch == '\'' && !noCloseSgl && htmlquote.OpensValue(rawForHidden, j) {
 						quote = '\''
 					} else if ch == '>' {
 						break

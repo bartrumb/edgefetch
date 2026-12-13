@@ -3496,14 +3496,15 @@ export async function executeScrapeCall(params: {
       parsedUrl = new URL(normalizedUrl);
     }
   }
-  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
-  if (unboundedBlocked) {
-    return unboundedBlocked;
-  }
   // Target hostname on the scrape span, so adapter coverage can be read per domain from traces (the URL itself is
   // only on sampled child fetch spans). Hostname only, and never for private scrapes.
   if (!isPrivateScrape) {
     setActiveSpanAttribute('edgefetch.target_host', parsedUrl.hostname.toLowerCase(), activeTracer ?? undefined);
+  }
+  const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
+  if (unboundedBlocked) {
+    setActiveSpanAttribute('edgefetch.outcome', 'skip', activeTracer ?? undefined);
+    return unboundedBlocked;
   }
   const detectOnlyHit = classifyDetectOnly(normalizedUrl);
   if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
@@ -6518,7 +6519,13 @@ export async function executeScrapeCall(params: {
     if (errWaf?.vendor) {
       setActiveSpanAttribute('edgefetch.waf.vendor', errWaf.vendor, activeTracer ?? undefined);
     }
-    setActiveSpanAttribute('edgefetch.outcome', String(effectiveOutcome), activeTracer ?? undefined);
+    // Trace label only: a path the site's robots.txt excludes is a correct refusal, not a failure. The reply is unchanged.
+    const isRobotsRefusal = effectiveOutcome === 'error' && /^robots\.txt disallowed/i.test(scrubbedProblem ?? '');
+    setActiveSpanAttribute(
+      'edgefetch.outcome',
+      isRobotsRefusal ? 'robots_disallowed' : String(effectiveOutcome),
+      activeTracer ?? undefined,
+    );
     const effectiveProb = errWaf ? errWaf.summary : scrubbedProblem;
     const robotsHint =
       /robots\.txt disallowed/i.test(effectiveProb) && !/^robots_unreachable\b/i.test(effectiveProb)

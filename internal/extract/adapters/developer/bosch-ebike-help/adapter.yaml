@@ -47,6 +47,31 @@ routes:
               minLen: 3
               maxLen: 6
               transform: upper
+        # /<lang>/help-center/errorcodes/error/<code>
+        - pathSegments:
+            - param: lang
+              allowValues: [ cs, da, de, en, es, fr, it, nl, "no", pl, sv ]
+            - help-center
+            - errorcodes
+            - error
+            - param: code
+              charset: hex
+              minLen: 3
+              maxLen: 6
+              transform: upper
+        # /help-center/errorcodes/error/<code> (and country-prefixed /us/help-center/errorcodes/error/<code>)
+        - optionalLeadingLocale: true
+          defaults:
+            lang: en
+          pathSegments:
+            - help-center
+            - errorcodes
+            - error
+            - param: code
+              charset: hex
+              minLen: 3
+              maxLen: 6
+              transform: upper
         # /er/<code> (short QR-code form; no optionalLeadingLocale because "er" itself looks like a locale)
         - defaults:
             lang: en
@@ -77,7 +102,7 @@ routes:
         codeFromUrl:
           template: "{requestUrl}"
           steps:
-            - { op: regex, mode: capture, pattern: '(?i)(?:/help-center/error/|/er/)([0-9a-f]{3,6})(?:[/?#]|$)', group: 1 }
+            - { op: regex, mode: capture, pattern: '(?i)(?:/help-center/(?:errorcodes/)?error/|/er/)([0-9a-f]{3,6})(?:[/?#]|$)', group: 1 }
             - { op: case, case: upper }
         codeParam:
           template: "{code}"

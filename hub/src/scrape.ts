@@ -8547,7 +8547,8 @@ export async function executeScrapeCall(params: {
     // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
     // again duplicated Category / Operating System bullets (live-bench #6).
     !extracted?.extractorId?.startsWith('schema-') &&
-    countTextWords(markdown) < 60
+    // Page text that the core added below a short adapter card does not make the card itself any longer.
+    countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
     markdown = topHeadingMatch

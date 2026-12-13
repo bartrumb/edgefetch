@@ -9,6 +9,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   index) returned empty text, and for some users no artifact ID, while saying the file was stored. The node now keeps
   it like any larger file: the reply has its start and a `set:` artifact ID. Nodes need this version. The warning no
   longer claims a stored copy when there is none.
+- A short adapter card followed by the page text keeps the facts that only the page's structured data names, such as a
+  Zenodo record's license.
+- A site whose `robots.txt` redirects to `http://` on the same host is read: the file is fetched over HTTPS instead. Where
+  that is not possible the refusal now says `scheme_downgrade`, not that the address is private. Nodes need this version.
+- `acalog`: a catalog's "Javascript is currently not supported" notice is no longer part of the description.
 - **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
   (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
   then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried

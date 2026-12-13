@@ -43,5 +43,17 @@
     "fixture": "default.json",
     "case": "negative:robots-disallowed-ajax-route",
     "ok": false
+  },
+  {
+    "fixture": "index-script-notice.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2026-2027 University Catalog",
+      "markdown": "# 2026-2027 University Catalog\n\n- **Catalog**: Example Academic Catalog\n- **Platform**: Acalog\n\n## Description\n\nThe catalog lists every degree program and course the university offers this year.",
+      "links": [
+        "https://csulb.catalog.acalog.com/content.php?catoid=12\u0026navoid=1405"
+      ]
+    }
   }
 ]

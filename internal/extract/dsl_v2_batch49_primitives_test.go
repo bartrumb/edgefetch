@@ -48,7 +48,7 @@ func TestDSLJSLiteralCostIsLinear(t *testing.T) {
 		dslJSLiteralToJSONGo("{" + strings.Repeat(unit, size/len(unit)) + "}")
 		normalizeJSObjectLiteralToJSONM4("{a:" + strings.Repeat(unit, size/len(unit)) + "}")
 	}
-	if d := time.Since(start); d > 60*time.Second { // far above the linear cost, far below the minutes of a quadratic one
+	if d := time.Since(start); d > 20*time.Second { // 2.5 s with -race, minutes if quadratic; listed in ci.yml CPU_BUDGET_TESTS
 		t.Errorf("hostile literals took %v", d)
 	}
 	if _, ok := dslJSLiteralToJSONGo("{a:" + strings.Repeat("`${", 1000) + "1" + strings.Repeat("}`", 1000) + "}"); ok {

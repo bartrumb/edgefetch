@@ -2,7 +2,7 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.57] - 2026-12-13
 
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
@@ -75,6 +75,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `open-icecat` product pages show brand, GTIN, product code and category.
   - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
   - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.56] - 2026-12-13
 

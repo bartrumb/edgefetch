@@ -5,7 +5,7 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 - **ID:** `shopify`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.myshopify.com`
@@ -23,7 +23,7 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 | `twin` | `shopify` | scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L2635-L2960)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
+| `html` | `shopify` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -31,6 +31,18 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/product-js.json`](./fixtures/product-js.json)
 - [`fixtures/product-json.json`](./fixtures/product-json.json)
+- [`fixtures/product-page-aggregate-offer.json`](./fixtures/product-page-aggregate-offer.json)
+- [`fixtures/product-page-analytics-data.json`](./fixtures/product-page-analytics-data.json)
+- [`fixtures/product-page-analytics-single.json`](./fixtures/product-page-analytics-single.json)
+- [`fixtures/product-page-analytics-with-schema-variants.json`](./fixtures/product-page-analytics-with-schema-variants.json)
+- [`fixtures/product-page-decimal-prices.json`](./fixtures/product-page-decimal-prices.json)
+- [`fixtures/product-page-feed-json.json`](./fixtures/product-page-feed-json.json)
+- [`fixtures/product-page-microdata.json`](./fixtures/product-page-microdata.json)
+- [`fixtures/product-page-offer-spellings.json`](./fixtures/product-page-offer-spellings.json)
+- [`fixtures/product-page-schema-offers.json`](./fixtures/product-page-schema-offers.json)
+- [`fixtures/product-page-stock-from-aggregate-offer.json`](./fixtures/product-page-stock-from-aggregate-offer.json)
+- [`fixtures/product-page-stock-from-schema-variants.json`](./fixtures/product-page-stock-from-schema-variants.json)
+- [`fixtures/product-page-theme-json.json`](./fixtures/product-page-theme-json.json)
 
 ```bash
 npm --prefix hub run adapter:test -- shopify

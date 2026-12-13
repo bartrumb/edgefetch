@@ -5,7 +5,7 @@ Extracts PrestaShop storefront JSON-LD, data-product attributes, features tables
 
 - **ID:** `prestashop`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.esprit-barbecue.fr`
@@ -19,11 +19,19 @@ Extracts PrestaShop storefront JSON-LD, data-product attributes, features tables
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `prestashop` | hosts: `www.esprit-barbecue.fr`, query: `action` \| query: `action, ajax` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `prestashop` | `*` | `legacy/prestashop_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:html-select-all` — Universal PrestaShop HTML engine parsing data-product JSON attributes and prestashop globals. |
+| `html` | `prestashop` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-attribute-available-to-order.json`](./fixtures/product-attribute-available-to-order.json)
+- [`fixtures/product-attribute-fills-schema.json`](./fixtures/product-attribute-fills-schema.json)
+- [`fixtures/product-attribute-in-stock-count.json`](./fixtures/product-attribute-in-stock-count.json)
+- [`fixtures/product-attribute-sold-out.json`](./fixtures/product-attribute-sold-out.json)
+- [`fixtures/product-attribute-unavailable.json`](./fixtures/product-attribute-unavailable.json)
+- [`fixtures/product-attribute.json`](./fixtures/product-attribute.json)
+- [`fixtures/product-schema-sale.json`](./fixtures/product-schema-sale.json)
+- [`fixtures/quantity-written-as-text.json`](./fixtures/quantity-written-as-text.json)
 - [`fixtures/quickview.json`](./fixtures/quickview.json)
 
 ```bash

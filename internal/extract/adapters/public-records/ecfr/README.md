@@ -27,6 +27,7 @@ Public eCFR Versioner and Search API adapter enforcing strict robots.txt politen
 ## Fixtures & Testing
 
 - [`fixtures/agencies.json`](./fixtures/agencies.json)
+- [`fixtures/current-part-appendices.json`](./fixtures/current-part-appendices.json)
 - [`fixtures/current-part.json`](./fixtures/current-part.json)
 - [`fixtures/current-section.json`](./fixtures/current-section.json)
 - [`fixtures/current-title.json`](./fixtures/current-title.json)

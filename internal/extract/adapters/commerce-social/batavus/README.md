@@ -5,7 +5,7 @@ Formats batavus.com collection listings (models, colours, recommended prices, li
 
 - **ID:** `batavus`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `batavus.com`
 
@@ -19,14 +19,16 @@ Formats batavus.com collection listings (models, colours, recommended prices, li
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `batavus` | `/blogs/{blog}/{article}` | Pure Data (DSL v1 `dom`) | - |
-| `html` | `batavus` | `/collections/{handle}` | Pure Data (DSL v1 `dom`) | - |
-| `html` | `batavus` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L2635-L2960)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
+| `html` | `batavus` | `/blogs/{blog}/{article}` | Pure Data (DSL v2) | - |
+| `html` | `batavus` | `/collections/{handle}` | Pure Data (DSL v2) | - |
+| `html` | `batavus` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/batavus-collection.json`](./fixtures/batavus-collection.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-analytics-with-schema-variants.json`](./fixtures/product-page-analytics-with-schema-variants.json)
+- [`fixtures/product-page-schema-variants.json`](./fixtures/product-page-schema-variants.json)
 
 ```bash
 npm --prefix hub run adapter:test -- batavus

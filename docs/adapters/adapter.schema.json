@@ -5736,6 +5736,7 @@
                 "$ref": "#/$defs/DslV2RecordType"
               }
             },
+            "replaceLinks": {},
             "sections": {
               "type": "array",
               "items": {
@@ -7313,6 +7314,7 @@
                   "editorjs",
                   "escapeMarkdown",
                   "richMarkdown",
+                  "textLines",
                   "encode"
                 ],
                 "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown|richMarkdown. resolveUrl: encode."

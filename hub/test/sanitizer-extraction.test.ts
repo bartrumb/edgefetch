@@ -2371,11 +2371,11 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
   if (rederivedRes.ok) {
     assert.equal(rederivedRes.page.content, `Re-derived v33 from ${rawBytes.byteLength}B raw: &lt;svg onload=1>`);
   }
-  const persistedV33 = await bucket.get(`derived/47/markdown/${written.contentSha256}`);
-  assert.ok(persistedV33, 're-derived v47 Markdown must be persisted at derived/47/markdown/<sha>');
+  const persistedV33 = await bucket.get(`derived/48/markdown/${written.contentSha256}`);
+  assert.ok(persistedV33, 're-derived v48 Markdown must be persisted at derived/48/markdown/<sha>');
 
   // 1. `executeScrapeCall` with `maxAgeMs: 60_000` MUST ignore v30 cached document and fetch fresh v44!
-  await bucket.delete(`derived/47/markdown/${written.contentSha256}`);
+  await bucket.delete(`derived/48/markdown/${written.contentSha256}`);
   let liveFetched = 0;
   const scrapeRes = await executeScrapeCall({
     payload: { url: 'https://cache-v30.example.com/', maxAgeMs: 60_000 },
@@ -2399,7 +2399,7 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
 
   // 2. `readArtifactPage` sanitizes unhardened `v44` document on cache miss and caches per sha!
   await bucket.put(
-    `derived/47/markdown/${written.contentSha256}`,
+    `derived/48/markdown/${written.contentSha256}`,
     '> ```html\n<img src=x onerror=1>\n> ```\n\nfresh v42 <img src=x onerror=1> and `Vec<T>`',
   );
   const hitV33 = await readArtifactPage({

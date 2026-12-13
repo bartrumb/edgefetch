@@ -22,6 +22,7 @@ Extracts structured iOS/macOS App Store metadata (developer, rating, review coun
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/version-after-release-notes.json`](./fixtures/version-after-release-notes.json)
 
 ```bash
 npm --prefix hub run adapter:test -- apple-app-store

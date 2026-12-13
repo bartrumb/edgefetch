@@ -5,7 +5,7 @@ Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus
 
 - **ID:** `lightspeed-ecom`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.kayasieraden.nl`
@@ -20,12 +20,13 @@ Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `lightspeed-ecom` | hosts: `www.kayasieraden.nl` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `lightspeed-ecom` | `*` | `legacy/lightspeed_ecom_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal Lightspeed eCom HTML engine with multi-region currency and variant extraction. |
+| `html` | `lightspeed-ecom` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/collection.json`](./fixtures/collection.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-page-microdata.json`](./fixtures/product-page-microdata.json)
 
 ```bash
 npm --prefix hub run adapter:test -- lightspeed-ecom

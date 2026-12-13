@@ -4435,10 +4435,11 @@ export async function executeScrapeCall(params: {
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
         // A text or data file over the byte cap is stored as an artifact set (see `largeTextResponse`). Not when the
-        // caller asked for checks or bytes that only work on the whole body.
+        // caller asked for checks or bytes that only work on the whole body. A private scrape gets a private set.
         ...(env.ARTIFACTS &&
-        retentionMode &&
-        retentionMode !== 'off' &&
+        (isPrivateScrape
+          ? payload.ephemeral !== true && callerRespectRobots && sanitizeStorageUserId(userId) !== 'anonymous'
+          : retentionMode && retentionMode !== 'off') &&
         renderMode !== 'always' &&
         inlineActions.length === 0 &&
         !rawBase64Requested &&
@@ -6617,6 +6618,7 @@ export async function executeScrapeCall(params: {
       body: {
         ok: true,
         cached: false,
+        ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         url: normalizedUrl,
         finalUrl: resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost),

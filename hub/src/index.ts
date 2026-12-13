@@ -1752,6 +1752,7 @@ export default {
           let bodyRetentionOpt: ArtifactRetention | 'off' | undefined;
           let bodyCollectionId: string | undefined;
           let mayStoreSets = false;
+          let wantsPrivateSet = false;
           let bodyChanged = false;
           const rawBase64RequestIds = new Set<string>();
           try {
@@ -1797,6 +1798,8 @@ export default {
               const storesLarge = storeMissingArtifacts && wantsIncludeBody;
               for (const reqItem of parsedCall.requests) {
                 if (!reqItem || typeof reqItem !== 'object') continue;
+                // A private scrape turns retention off and still asks to keep a large file, for its caller only.
+                wantsPrivateSet ||= !storeMissingArtifacts && artifactRetention === 'off' && reqItem.storeLarge === true;
                 // A body over the byte cap is stored as an artifact set instead of failing with too_large.
                 // So is the raw feed a site adapter turned into a document on the node.
                 if (env.ARTIFACTS && reqItem.storeLarge !== true && (storesLarge || reqItem.siteDoc)) {
@@ -1827,7 +1830,15 @@ export default {
               : effectiveRetentionPref ?? (env.ARTIFACTS && wantsIncludeBody ? 'transient' : undefined);
           const setPolicy = mayStoreSets ? { sets: { maxBytes: MAX_ARTIFACT_SET_BYTES } } : {};
           const artifactPolicy: ArtifactDispatchPolicy | undefined =
-            !env.ARTIFACTS || !resolvedRetention || !(wantsIncludeBody || effectiveRetentionPref === 'stored')
+            env.ARTIFACTS && wantsPrivateSet && wantsIncludeBody
+              ? {
+                  mode: 'sets',
+                  retention: 'transient',
+                  maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
+                  ...setPolicy,
+                  setUserId: tenantUserId,
+                }
+              : !env.ARTIFACTS || !resolvedRetention || !(wantsIncludeBody || effectiveRetentionPref === 'stored')
               ? undefined
               : !isPrivateTenant
                 ? { mode: 'r2', retention: resolvedRetention, maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES, ...setPolicy }

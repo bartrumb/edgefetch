@@ -5,7 +5,7 @@ Opt-in page-key adapter for Medusa /store/products API twins with Next.js RSC, J
 
 - **ID:** `medusa`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `next.medusajs.com`, `www.mattsleeps.com`
@@ -21,11 +21,20 @@ Opt-in page-key adapter for Medusa /store/products API twins with Next.js RSC, J
 |---|---|---|---|---|
 | `twin` | `medusa#twin-0` | `/store/products` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `medusa#twin-1` | `/store/products/{id}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `medusa` | `*` | `legacy/medusa_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L330-L545)) | Migrate me: `needs-primitive:currency-format` — Universal MedusaJS storefront HTML engine parsing Next.js RSC and product JSON-LD state. |
+| `html` | `medusa` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-schema.json`](./fixtures/product-schema.json)
+- [`fixtures/product-state-cents-only.json`](./fixtures/product-state-cents-only.json)
+- [`fixtures/product-state-code-only.json`](./fixtures/product-state-code-only.json)
+- [`fixtures/product-state-decimals.json`](./fixtures/product-state-decimals.json)
+- [`fixtures/product-state-major-amount.json`](./fixtures/product-state-major-amount.json)
+- [`fixtures/product-state-minor-units.json`](./fixtures/product-state-minor-units.json)
+- [`fixtures/product-state-price-only.json`](./fixtures/product-state-price-only.json)
+- [`fixtures/product-state-yen.json`](./fixtures/product-state-yen.json)
+- [`fixtures/product-title-only.json`](./fixtures/product-title-only.json)
 - [`fixtures/product.json`](./fixtures/product.json)
 
 ```bash

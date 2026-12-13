@@ -2,9 +2,13 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.57] - 2026-12-13
 
 ### Fixed
+- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
+  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
+- A private `scrape` of a large text or data file keeps the file for its caller and returns a `set:` artifact ID. Only
+  public scrapes did before; a private one of a 4 to 16 MiB file came back empty and a larger one failed.
 - `apple-app-store` reads the version from the page's version label, not from a version named in the release notes.
 - `e-bike-state-laws` no longer labels a national report that mentions "Washington, D.C." as Washington State.
 - `neogov` lists an agency's open jobs for its careers page (`/careers/{agency}`), not only for the feed URL. Filtered
@@ -88,6 +92,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `open-icecat` product pages show brand, GTIN, product code and category.
   - `open-product-wikidata-gtin` reads the product entry of opengtindb.org instead of the page layout.
   - `fcc-id` reads every details table of fccid.io, with applicant, device, model and frequencies.
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.56] - 2026-12-13
 

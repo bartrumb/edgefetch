@@ -5,7 +5,7 @@ Detects Squarespace Commerce storefronts structurally and formats ?format=json-p
 
 - **ID:** `squarespace-commerce`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `commerce.squarespace.com`
@@ -18,11 +18,15 @@ Detects Squarespace Commerce storefronts structurally and formats ?format=json-p
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `squarespace-commerce` | `*` | `legacy/squarespace_html` ([ExtractSquarespaceCommerceHTML](../../../../catalog/squarespace.go#L533-L666)) | Migrate me: `needs-primitive:html-select-all` — Universal Squarespace Commerce HTML engine parsing Static.SQUARESPACE_CONTEXT product state. |
+| `html` | `squarespace-commerce` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-description.json`](./fixtures/product-description.json)
+- [`fixtures/shop-grid-generic-cards.json`](./fixtures/shop-grid-generic-cards.json)
+- [`fixtures/shop-grid-without-heading.json`](./fixtures/shop-grid-without-heading.json)
+- [`fixtures/shop-grid.json`](./fixtures/shop-grid.json)
 
 ```bash
 npm --prefix hub run adapter:test -- squarespace-commerce

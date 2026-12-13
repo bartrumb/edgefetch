@@ -5,7 +5,7 @@ Extracts structured public-sector job feeds and postings from NeoGov GovernmentJ
 
 - **ID:** `neogov`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `governmentjobs.com`, `www.governmentjobs.com`, `*.governmentjobs.com`, `schooljobs.com`, `www.schooljobs.com`, `*.schooljobs.com`
 
@@ -19,17 +19,19 @@ Extracts structured public-sector job feeds and postings from NeoGov GovernmentJ
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `neogov-rss` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/SearchEngine/JobsFeed`, query: `agency` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/careers/{agency}/rss` | Pure Data (`DSL v1`, `text` twin) | - |
+| `twin` | `neogov-rss` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/SearchEngine/JobsFeed`, query: `agency` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/careers/{agency}/rss` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, `/careers/{agency}`, query: `keywords` | Pure Data (`DSL v1`, `text` twin) | - |
 | `twin` | `neogov-json` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com`, prefix: `/api/` \| hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `neogov` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` | `legacy/neogov_html` ([wave3JobsExtractNeoGovHTML](../../../wave3_jobs_public.go#L991-L1115)) | Migrate me: `needs-primitive:html-select-all` — Enforces NeoGov/SchoolJobs marker prefilters and combines single-vs-list JobPosting JSON-LD normalization with /careers/ path-aware DOM detail and board fallbacks. |
+| `html` | `neogov` | hosts: `governmentjobs.com, www.governmentjobs.com, *.governmentjobs.com, schooljobs.com, www.schooljobs.com, *.schooljobs.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/careers-page.json`](./fixtures/careers-page.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/jobs-feed-legacy-rss-url.json`](./fixtures/jobs-feed-legacy-rss-url.json)
 - [`fixtures/jobs-feed.json`](./fixtures/jobs-feed.json)
 - [`fixtures/json-envelope.json`](./fixtures/json-envelope.json)
 - [`fixtures/json-root-array.json`](./fixtures/json-root-array.json)
+- [`fixtures/listing-agency-page.json`](./fixtures/listing-agency-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- neogov

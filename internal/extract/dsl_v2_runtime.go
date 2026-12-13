@@ -1001,6 +1001,10 @@ func executeDSLV2HTMLRouteGo(
 	if hr.DSLV2 == nil {
 		return nil
 	}
+	rejected, screened := hr.DSLV2.RejectsPage(dsl.Input{Body: ctx.rawHTML, URL: ctx.baseURL, Params: params})
+	if rejected {
+		return nil
+	}
 	spec := hr.DSLV2.Spec()
 	if spec == nil {
 		return nil
@@ -1042,6 +1046,7 @@ func executeDSLV2HTMLRouteGo(
 		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
 		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
 		Sanitizer:                   hooks,
+		PageScreened:                screened,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil

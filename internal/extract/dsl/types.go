@@ -91,6 +91,9 @@ type Input struct {
 
 // ExecuteOptions configures optional host callbacks for Execute.
 type ExecuteOptions struct {
+	// PageScreened skips the checks that LazySpec.RejectsPage has already run on this spec, body and URL.
+	PageScreened bool
+
 	HTMLToMarkdown HTMLToMarkdownFunc
 	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
 	HTMLToMarkdownNoImages HTMLToMarkdownFunc

@@ -1,6 +1,7 @@
 package crawl
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
@@ -37,10 +38,14 @@ type SiteDocSpec struct {
 // siteDocSlot lets one large feed be spooled and parsed at a time, which bounds temp disk and memory per node.
 var siteDocSlot = make(chan struct{}, 1)
 
-type siteDocResult struct {
+// spooledResult is what the node made of a body over the byte cap: the adapter's document, the stored copy of the
+// text, or both. Without a document, text is the start of the body.
+type spooledResult struct {
 	adapterID string
 	doc       json.RawMessage
 	bytes     int64
+	set       *artifactset.Summary
+	text      string
 }
 
 func maxFeedBytes() int64 {
@@ -52,8 +57,8 @@ func maxFeedBytes() int64 {
 	return DefaultMaxFeedBytes
 }
 
-func siteDocTimeoutFor(r Request) time.Duration {
-	if r.SiteDoc == nil {
+func siteDocTimeoutFor(ctx context.Context, r Request) time.Duration {
+	if r.SiteDoc == nil && setStoreFor(ctx, r) == nil {
 		return 0
 	}
 	return siteDocTimeout
@@ -62,16 +67,13 @@ func siteDocTimeoutFor(r Request) time.Duration {
 // wantsSiteDoc reports whether a body over the byte cap may be finished on this node. Challenges and error pages never
 // qualify: they are classified from the prefix exactly as before.
 func wantsSiteDoc(r Request, resp *http.Response, prefix []byte) bool {
-	return r.SiteDoc != nil && r.SiteDoc.PageURL != "" &&
-		resp.StatusCode == http.StatusOK &&
-		resp.Header.Get("cf-mitigated") == "" &&
-		classify.ClassifyWAF(resp.StatusCode, resp.Header, prefix) == nil
+	return r.SiteDoc != nil && r.SiteDoc.PageURL != "" && servedNormally(resp, prefix)
 }
 
-// streamSiteDoc spools prefix plus the rest of the response to a temp file and runs the page's site adapter over it.
-// It returns nil when the feed is over the disk cap or no adapter produced a document; the caller then reports the
-// body as too large, as it did before.
-func streamSiteDoc(r Request, resp *http.Response, prefix []byte) (*siteDocResult, error) {
+// spoolLargeBody writes prefix plus the rest of the response to a temp file, runs the page's site adapter over it when
+// the request names one, and stores the text when store is not nil. It returns nil when the body is over the disk cap
+// or nothing came of it; the caller then reports it as too large.
+func spoolLargeBody(r Request, resp *http.Response, prefix []byte, store SetStore) (*spooledResult, error) {
 	ctx := resp.Request.Context()
 	select {
 	case siteDocSlot <- struct{}{}:
@@ -80,6 +82,9 @@ func streamSiteDoc(r Request, resp *http.Response, prefix []byte) (*siteDocResul
 		return nil, ctx.Err()
 	}
 	limit := maxFeedBytes()
+	if r.SiteDoc == nil {
+		limit = min(limit, artifactset.MaxBytes) // nothing else can use a larger body
+	}
 	if resp.ContentLength > limit {
 		return nil, nil
 	}
@@ -96,6 +101,9 @@ func streamSiteDoc(r Request, resp *http.Response, prefix []byte) (*siteDocResul
 	}
 	n, err := io.Copy(f, io.LimitReader(resp.Body, limit-int64(len(prefix))+1))
 	if err != nil {
+		if r.SiteDoc == nil {
+			return nil, nil
+		}
 		return nil, err
 	}
 	size := n + int64(len(prefix))
@@ -105,6 +113,14 @@ func streamSiteDoc(r Request, resp *http.Response, prefix []byte) (*siteDocResul
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, nil
 	}
+	contentType := resp.Header.Get("Content-Type")
+	if r.SiteDoc == nil {
+		set, text := storeSet(ctx, store, r, contentType, size, f)
+		if set == nil {
+			return nil, nil
+		}
+		return &spooledResult{bytes: size, set: set, text: text}, nil
+	}
 	id, doc := formatSiteFeed(*r.SiteDoc, r.URL, f, size)
 	if doc == nil {
 		return nil, nil
@@ -113,7 +129,8 @@ func streamSiteDoc(r Request, resp *http.Response, prefix []byte) (*siteDocResul
 	if err != nil || len(raw) > maxSiteDocBytes {
 		return nil, nil
 	}
-	return &siteDocResult{adapterID: id, doc: raw, bytes: size}, nil
+	set, _ := storeSet(ctx, store, r, contentType, size, f)
+	return &spooledResult{adapterID: id, doc: raw, bytes: size, set: set}, nil
 }
 
 // formatSiteFeed resolves the adapter for spec.PageURL and formats the feed fetched from feedURL. The adapter must

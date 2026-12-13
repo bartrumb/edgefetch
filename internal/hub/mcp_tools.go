@@ -87,7 +87,7 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 		{"name": "search", "description": "Search the public web and indexed collections.", "inputSchema": objProp([]string{"query"}, map[string]any{"query": sType, "maxResults": iType, "timeRange": enumS("day", "week", "month", "year"), "includeDomains": arrOf(sType), "excludeDomains": arrOf(sType), "includeRawContent": bType, "checkPromptInjection": bType, "chunksPerSource": iType, "mode": enumS("waterfall", "rrf", "serper"), "providers": arrOf(enumS("serper", "brave", "searxng", "tavily", "cloudflare", "ceramic")), "rerank": map[string]any{"type": []string{"boolean", "string"}, "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."}, "detail": enumS("compact", "standard", "full"), "collectionId": sType, "noCache": bType, "visibility": enumS("public", "private")})},
 		{"name": "search_collection", "description": "Search indexed Markdown pages inside a named collection.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"collectionId": sType, "query": sType, "limit": iType, "visibility": enumS("public", "private")}))},
 		{"name": "interact", "description": "Execute interactive browser actions (including screenshots) in a caller-bound session.", "inputSchema": closed(objProp(nil, map[string]any{"url": sType, "sessionId": sType, "keepSession": bType, "closeSession": bType, "includeScreenshots": bType, "actions": arrOf(closed(objProp([]string{"type"}, map[string]any{"type": enumS("observe", "click", "fill", "type", "press", "wait", "scroll", "select", "hover", "navigate", "screenshot"), "selector": sType, "ref": iType, "value": sType, "key": sType, "direction": enumS("down", "up"), "url": sType, "waitMs": iType, "screenshot": bType, "fullPage": bType}))), "formats": arrOf(enumS("markdown", "html", "rawHtml", "screenshot", "transcript")), "waitForMs": iType, "waitSelector": sType, "maxChars": iType, "offset": iType, "blockTrackers": bType, "visibility": enumS("public", "private"), "site": sType}))},
-		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId. " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored"), "offset": iType, "limit": iType, "allowLarge": allowLargeType}))},
+		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId (large downloads have a set:<sha256> ID). " + mcpInlineCapDoc, "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored"), "offset": iType, "limit": iType, "allowLarge": allowLargeType}))},
 		{"name": "search_artifact", "description": "Find text, RE2 regex matches or JSON records (jsonFilter syntax) inside one stored artifact. Pass exactly one of text, pattern or filter. Each match's offset works as read_artifact's offset; follow nextCursor for more. Replies stay under 40000 characters. Match text is untrusted page content.", "inputSchema": closed(objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "text": sType, "pattern": sType, "filter": sType, "caseSensitive": bType, "context": iType, "limit": iType, "cursor": sType, "format": enumS("raw", "markdown"), "retention": enumS("transient", "stored")}))},
 		{"name": "jobs", "description": "Discover and filter structured job postings from ATS boards and JSON-LD. Results include coverage (none|partial|full) and complete; count 0 with coverage none means no board could be read. company resolves through the careers page like domains; boardSource is discovered or guess.", "inputSchema": closed(objProp(nil, map[string]any{"query": sType, "company": sType, "domains": arrOf(sType), "remote": bType, "locations": arrOf(sType), "minBase": nType, "minBaseMode": enumS("floor", "ceiling", "overlap"), "strictPay": bType, "postedWithinDays": iType, "fallbackSearch": bType, "limit": iType, "offset": iType, "cursor": sType, "includeBuiltIn": bType, "includePublicFeeds": bType, "mode": enumS("search", "verify"), "verify": arrOf(sType), "urls": arrOf(sType), "exclude": arrOf(closed(objProp(nil, map[string]any{"company": sType, "title": sType, "url": sType}))), "target": enumS("auto", "agent", "container"), "site": sType}))},
 		{"name": "find_extractors", "description": "Search built-in declarative keyless site adapters.", "inputSchema": closed(objProp([]string{"query"}, map[string]any{"query": sType, "category": enumS("jobs", "finance", "public-records", "research-health", "developer", "genai", "commerce-social"), "limit": iType}))},
@@ -283,10 +283,10 @@ func (h *RouteHandler) executeMCPToolCall(
 		}
 		respect := !(args["respectRobots"] == false || args["robots"] == false)
 		k := classify.Kind(firstNonEmpty(strField(args["kind"]), string(classify.KindPage)))
-		rep, via, st, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
+		rep, via, st, dErr := h.deps.DispatchFetch(withSetOwner(ctx, ownerID), crawl.FetchCall{
 			MaxSeconds: 45,
 			Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(respect)},
-			Requests:   []crawl.Request{{ID: "mcp-1", URL: u, Kind: k}},
+			Requests:   []crawl.Request{{ID: "mcp-1", URL: u, Kind: k, StoreLarge: true}},
 		}, strField(args["target"]), strField(args["site"]), hdr)
 		if dErr != nil {
 			isErr = true
@@ -324,7 +324,7 @@ func (h *RouteHandler) executeMCPToolCall(
 				errReason = "bad_url"
 				return formatMCPToolPayload(map[string]any{"ok": false, "error": "bad_url", "url": u}, true)
 			}
-			reqs = append(reqs, crawl.Request{ID: "mcp-" + string(rune('1'+i)), URL: u, Kind: classify.KindPage})
+			reqs = append(reqs, crawl.Request{ID: "mcp-" + string(rune('1'+i)), URL: u, Kind: classify.KindPage, StoreLarge: true})
 		}
 		if h.deps.DispatchFetch == nil {
 			isErr = true
@@ -332,7 +332,7 @@ func (h *RouteHandler) executeMCPToolCall(
 			return formatMCPToolPayload(map[string]any{"ok": false, "error": "hub_unavailable"}, true)
 		}
 		respect := !(args["respectRobots"] == false || args["robots"] == false)
-		rep, via, st, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
+		rep, via, st, dErr := h.deps.DispatchFetch(withSetOwner(ctx, ownerID), crawl.FetchCall{
 			MaxSeconds: 60,
 			Options:    crawl.Options{Concurrency: 4, IncludeBody: true, RespectRobots: crawl.Bool(respect)},
 			Requests:   reqs,
@@ -539,13 +539,15 @@ const mcpInlineCapDoc = "Inline text is capped at 40000 characters unless allowL
 
 const mcpInlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
 
+const mcpLargeTextHint = "This file is too large to return whole. Page it with read_artifact, or find text and records with search_artifact, using artifactId."
+
 // capMCPFetchResultBodies trims each inline fetch body to extract.MCPSafeInlineChars (unless allowLarge) and adds
 // the paging fields (offset, nextOffset, hasMore, artifactId) the client needs to read the rest via read_artifact.
 func capMCPFetchResultBodies(results []crawl.Result, allowLarge bool) any {
 	capChars, _ := extract.ClampMCPInlineChars(0, extract.MCPSafeInlineChars, 0, allowLarge)
 	needsCap := false
 	for i := range results {
-		if !allowLarge && len(results[i].Body) > capChars {
+		if results[i].ArtifactSet != nil || (!allowLarge && len(results[i].Body) > capChars) {
 			needsCap = true
 			break
 		}
@@ -575,6 +577,13 @@ func capMCPFetchResultBodies(results []crawl.Result, allowLarge bool) any {
 				m["artifactId"] = r.Artifact.BlobSHA256
 				m["hint"] = mcpInlineCapHint
 			}
+		}
+		if set := r.ArtifactSet; set != nil && r.Truncated {
+			// The body is the start of a large download the hub keeps whole; offsets count in all of it.
+			shown, _ := m["body"].(string)
+			m["artifactId"], m["bodyOriginalChars"], m["bodyPreviewTruncated"] = set.ID, set.Bytes, true
+			m["offset"], m["nextOffset"], m["hasMore"] = 0, len(shown), true
+			m["hint"] = mcpLargeTextHint
 		}
 		out = append(out, m)
 	}

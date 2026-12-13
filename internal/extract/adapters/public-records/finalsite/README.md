@@ -24,6 +24,7 @@ Extracts Finalsite K-12 school and independent school calendar events, news anno
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/home-element-h1.json`](./fixtures/home-element-h1.json)
 
 ```bash
 npm --prefix hub run adapter:test -- finalsite

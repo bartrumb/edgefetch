@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -196,6 +197,11 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		revalPayload, revalETag = h.peekScrapeCacheForRevalidation(ctx, u, ownerID)
 	}
 
+	// Text and data files over the byte cap are kept as artifact sets, except for a private scrape, which stores nothing.
+	if respectRobots && strings.TrimSpace(req.Visibility) != "private" {
+		ctx = withSetOwner(ctx, ownerID)
+	}
+
 	formats, wantScreenshot := normalizeScrapeFormats(req.Formats)
 	kind := classify.KindScrape
 	interactSpec := req.interactSpec
@@ -248,6 +254,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		Requests: []crawl.Request{{
 			ID: "scrape-1", URL: u, Kind: kind, Formats: formats, OnlyMainContent: crawl.Bool(onlyMain), IncludeImages: req.IncludeImages, IfNoneMatch: revalETag,
 			DiscoverLlms: crawl.Bool(true), Query: req.Query, RenderMode: req.RenderMode, WaitForMs: waitMs, Mobile: req.Mobile, Interact: interactSpec,
+			StoreLarge: interactSpec == nil,
 		}},
 	}
 
@@ -328,6 +335,15 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		return payOut, via, statusOut
 	}
 
+	if res.ArtifactSet != nil && res.Truncated && res.Outcome == classify.OutcomeOK {
+		out := largeTextScrapeOutput(u, res, rawBody, via, req.MaxChars)
+		if span != nil {
+			span.SetAttribute("crawler.outcome", string(res.Outcome))
+		}
+		projectScrapeFormats(out, askedFormats)
+		return out, via, statusOut
+	}
+
 	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, onlyMain, req, hdr, ownerID)
 	if len(res.Trace) > 0 {
 		out["trace"] = res.Trace
@@ -366,6 +382,30 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	return out, finalVia, statusOut
 }
 
+// largeTextScrapeOutput answers a scrape of a text or data file the hub keeps as an artifact set: its start, and the
+// ID to read and search the rest. Offsets count in the stored text.
+func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxChars int) map[string]any {
+	set := res.ArtifactSet
+	next := len(start)
+	if maxChars > 0 && maxChars < next {
+		for next = maxChars; next > 0 && !utf8.RuneStart(start[next]); next-- {
+		}
+	}
+	md := extract.SanitizeScrapedMarkdown(start[:next])
+	out := map[string]any{
+		"ok": true, "cached": false, "url": u, "finalUrl": firstNonEmpty(res.FinalURL, res.URL, u), "via": via,
+		"status": res.Status, "outcome": res.Outcome, "rendered": false, "timing": res.Timing,
+		"markdown": md, "text": md, "metadata": map[string]any{"sourceURL": u, "contentType": res.ContentType},
+		"contentSha256": set.ContentSHA256, "artifactId": set.ID, "artifactSet": set,
+		"truncated": true, "totalChars": set.Bytes, "nextOffset": next, "remainingChars": set.Bytes - next,
+		"warnings": []string{mcpLargeTextHint + " Other formats and filters were not applied."},
+	}
+	if len(res.Trace) > 0 {
+		out["trace"] = res.Trace
+	}
+	return out
+}
+
 // tryPreFetchTwin serves u from its adapter's twin. A non-nil body with ok=false is the final answer for a twin that met
 // a bot challenge on the page's own host.
 func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, bool) {
@@ -392,6 +432,9 @@ func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req Scrape
 		"title": doc.Title, "description": doc.Description, "markdown": doc.Markdown, "text": doc.Markdown,
 		"links": doc.Links, "metadata": map[string]any{"title": doc.Title, "description": doc.Description, "sourceURL": u},
 		"rendered": false, "timing": doc.Result.Timing,
+	}
+	if set := doc.Result.ArtifactSet; set != nil {
+		out["artifactId"], out["artifactSet"] = set.ID, set
 	}
 	if doc.Author != "" {
 		out["author"] = doc.Author

@@ -5,13 +5,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
-- Site adapters no longer use a logo or banner heading as the page title: `sheldon-brown`, `mitre-cwe-capec`,
-  `bugzilla`, `bis-entity-list`, `bts-transtats`, `eia`, `fed-h15-datadownload`, `openstreetmap`, `finalsite` and
-  `enterprise-ats-full` (Avature) now use the heading of the page itself.
-- `supremecourt-gov` lists every opinion of a term instead of the first table only (67 of 67 instead of 10 of 10).
-- `eia` reads all three price tables of the Gasoline and Diesel Fuel Update, each under its own heading and with its
-  real column names.
-- `us-ebike-oems` shows the model specification tables of Benno pages as label and value pairs instead of empty rows.
 - **A browser proof-of-work check is a final challenge.** Pages that ask the browser to compute a hash before they open
   (MusicBrainz "Verifying your browser", Fastly, Hashcash, Anubis) were reported as `ok` or temporarily unavailable and
   then rendered, and the browser solved the check. They now return outcome `challenge`. They are not rendered, retried
@@ -39,6 +32,24 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - `discogs` shows the artist, label, catalog number, format, country, year and genres of a release.
   - `igdb` game pages show release date, developer, publisher, platforms, genres and the long description.
   - `discogs`, `tmdb` and the other catalog sites no longer refuse items whose ID starts with 404.
+
+## [2.8.55] - 2026-12-12
+
+### Added
+- **Large text, JSON, XML and CSV downloads are kept instead of failing** (#479). A file over the hub's request limit used to return `too_large`, or only a finished site document. The node now streams it to disk and stores all of it in R2 (or the self-hosted hub's data directory), in blocks of about 1 MiB, up to 256 MiB. `fetch_url` and `scrape` return the start of the file and a `set:` artifact ID that `read_artifact`, `search_artifact` and `GET /v1/artifacts/{id}` accept. Reads and searches open only the blocks they need. Hub and node both need this version; with an older one, results are as before. See "Large Downloads" in `docs/USAGE.md`.
+
+### Fixed
+- Site adapters no longer use a logo or banner heading as the page title: `sheldon-brown`, `mitre-cwe-capec`,
+  `bugzilla`, `bis-entity-list`, `bts-transtats`, `eia`, `fed-h15-datadownload`, `openstreetmap`, `finalsite` and
+  `enterprise-ats-full` (Avature) now use the heading of the page itself (#480).
+- `supremecourt-gov` lists every opinion of a term instead of the first table only (67 of 67 instead of 10 of 10).
+- `eia` reads all three price tables of the Gasoline and Diesel Fuel Update, each under its own heading and with its
+  real column names.
+- `us-ebike-oems` shows the model specification tables of Benno pages as label and value pairs instead of empty rows.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 45), so cached pages get these fixes (#480).
+- Generated manifests, schema and inventory are regenerated.
 
 ## [2.8.54] - 2026-12-12
 

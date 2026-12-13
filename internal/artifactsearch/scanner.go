@@ -32,6 +32,7 @@ type found struct {
 	TextOffset int    `json:"to"`
 	TextLength int    `json:"tn"`
 	Truncated  bool   `json:"tt,omitempty"`
+	Tok        string `json:"k,omitempty"` // tokenizer position after a record, for a cursor that continues at Next
 }
 
 // Scanner searches a document fed to it in consecutive chunks. All exported fields are its serialized carry-over
@@ -50,9 +51,14 @@ type Scanner struct {
 	Pos     int  `json:"p,omitempty"`
 	Resumed bool `json:"r,omitempty"`
 
-	Work    int64   `json:"w,omitempty"`
-	Stopped bool    `json:"st,omitempty"`
-	StopOff int     `json:"so,omitempty"`
+	Work    int64  `json:"w,omitempty"`
+	Stopped bool   `json:"st,omitempty"`
+	StopOff int    `json:"so,omitempty"`
+	StopTok string `json:"sk,omitempty"`
+	// Partial marks a search over a block set. It may begin after the start of the document, and it stops as soon as
+	// the reply is full or Left bytes have been searched, so one call reads a bounded number of blocks.
+	Partial bool    `json:"pt,omitempty"`
+	Left    int     `json:"lf,omitempty"`
 	Total   int     `json:"t,omitempty"`
 	Matches []found `json:"m,omitempty"`
 	// Ready counts the leading Matches whose Text is filled in.
@@ -71,6 +77,28 @@ type Scanner struct {
 // NewScanner starts a search. utf16 selects UTF-16 code units (the Worker's read_artifact) over bytes (the Go hub's).
 func NewScanner(q *Query, utf16 bool) *Scanner {
 	return &Scanner{Q: *q, UTF16: utf16, AnchorLine: 1, Resumed: q.Resume == 0, JSON: jsonState{Rec: recNone}}
+}
+
+// NewPartialScanner starts a search whose first chunk begins at artifact offset off on line line (1-based), which must
+// be a StartOffset the caller derived from the query. It stops after about maxBytes of text, or once the reply is full.
+func NewPartialScanner(q *Query, utf16 bool, off, line, maxBytes int) *Scanner {
+	s := NewScanner(q, utf16)
+	s.AnchorOff, s.AnchorLine = off, line
+	s.Resumed = off >= q.Resume
+	s.Partial, s.Left = true, max(1, maxBytes)
+	return s
+}
+
+// StartOffset is the first artifact offset a resumed search needs to see: the cursor position, less the context a match
+// right after it may show. A filter cursor without a tokenizer position has to start over.
+func (q *Query) StartOffset() int {
+	if q.Filter != "" {
+		if q.Tok == "" {
+			return 0
+		}
+		return q.Resume
+	}
+	return max(0, q.Resume-max(1, q.Context)*utf8.UTFMax)
 }
 
 // LoadScanner restores a Scanner serialized with json.Marshal.
@@ -103,12 +131,19 @@ func (s *Scanner) Feed(chunk string, final bool) *Error {
 	if err := s.prepare(); err != nil {
 		return err
 	}
-	if s.Stopped && s.Ready == len(s.Matches) {
+	if s.Done() {
 		return nil
 	}
 	s.Buf = append(s.Buf, chunk...)
 	if !s.Stopped {
 		if s.filter != nil {
+			if s.Partial && s.Q.Tok != "" && s.JSON.Mode == jsonStart {
+				if !s.resume(final) {
+					return nil
+				}
+				s.JSON, _ = parseToken(s.Q.Tok)
+				s.JSON.Scan = s.Pos
+			}
 			s.scanJSON(final)
 		} else if s.resume(final) {
 			if s.literal != nil {
@@ -119,8 +154,34 @@ func (s *Scanner) Feed(chunk string, final bool) *Error {
 		}
 	}
 	s.fillText(final)
+	if s.Partial && !s.Stopped && !final {
+		s.Left -= len(chunk)
+		if s.Left <= 0 || s.Full || len(s.Matches) >= s.Q.Limit {
+			s.suspend()
+		}
+	}
 	s.trim()
 	return nil
+}
+
+// suspend ends the search at a position a cursor can continue from. It waits for more text while that position is
+// where this call began, so every call makes progress.
+func (s *Scanner) suspend() {
+	at, tok := s.Pos, ""
+	if s.filter != nil {
+		var ok bool
+		if at, tok, ok = s.suspendJSON(); !ok {
+			return
+		}
+	}
+	if !s.Resumed && s.filter == nil {
+		return
+	}
+	if at <= s.Anchor && s.AnchorOff <= s.Q.Resume && s.Total == 0 {
+		return
+	}
+	s.stop(at)
+	s.StopTok = tok
 }
 
 // resume moves Pos to the cursor offset. It reports false while that offset is still ahead.
@@ -201,9 +262,11 @@ func (s *Scanner) emit(start, end int) {
 	}
 	s.advance(start)
 	n := s.units(s.Buf[start:end])
-	s.Matches = append(s.Matches, found{
-		Offset: s.AnchorOff, Line: s.AnchorLine, Length: n, Next: s.AnchorOff + n, Start: start, End: end,
-	})
+	m := found{Offset: s.AnchorOff, Line: s.AnchorLine, Length: n, Next: s.AnchorOff + n, Start: start, End: end}
+	if s.filter != nil {
+		m.Tok = s.JSON.afterRecord()
+	}
+	s.Matches = append(s.Matches, m)
 }
 
 // fillText cuts the text window of each retained match once everything it needs has been fed.

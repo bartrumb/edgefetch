@@ -24,7 +24,7 @@ const (
 	MaxContextChars     = 2000
 	// maxPatternInsts bounds the compiled RE2 program, so `(x{900}){...}` style patterns cannot multiply the work.
 	maxPatternInsts = 1000
-	maxCursorLen    = 96
+	maxCursorLen    = 256
 
 	// HTTP statuses. The WASM build must not link net/http or crypto.
 	statusBadRequest    = 400
@@ -55,6 +55,9 @@ type Query struct {
 	// Resume is the artifact offset the cursor continues from; Before counts the matches earlier pages reported.
 	Resume int `json:"resume,omitempty"`
 	Before int `json:"before,omitempty"`
+	// Tok is the JSON tokenizer position at Resume (filter cursors only, see jsonState.token). It lets a search that
+	// does not start at the beginning of the document go on from there; a whole-document search ignores it.
+	Tok string `json:"tok,omitempty"`
 	// Key ties a cursor to the artifact, format and query it was issued for.
 	Key string `json:"key"`
 }
@@ -147,15 +150,25 @@ func intArg(v any, def, lo, hi int) int {
 	return int(math.Max(float64(lo), math.Min(float64(hi), math.Floor(f))))
 }
 
-// cursorAt formats the cursor that continues at offset after `before` matches.
-func (q *Query) cursorAt(offset, before int) string {
-	return fmt.Sprintf("s1.%s.%d.%d", q.Key, offset, before)
+// cursorAt formats the cursor that continues at offset after `before` matches. tok is empty for text and pattern.
+func (q *Query) cursorAt(offset, before int, tok string) string {
+	c := fmt.Sprintf("s1.%s.%d.%d", q.Key, offset, before)
+	if tok != "" {
+		c += "." + tok
+	}
+	return c
 }
 
 func (q *Query) applyCursor(c string) bool {
 	parts := strings.Split(c, ".")
-	if len(c) > maxCursorLen || len(parts) != 4 || parts[0] != "s1" || parts[1] != q.Key {
+	if len(c) > maxCursorLen || len(parts) < 4 || len(parts) > 5 || parts[0] != "s1" || parts[1] != q.Key {
 		return false
+	}
+	if len(parts) == 5 {
+		if _, ok := parseToken(parts[4]); !ok || q.Filter == "" {
+			return false
+		}
+		q.Tok = parts[4]
 	}
 	off, err1 := strconv.ParseInt(parts[2], 10, 53)
 	before, err2 := strconv.ParseInt(parts[3], 10, 53)

@@ -1234,7 +1234,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'read_artifact',
       description:
-        'Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging. ' +
+        'Reads a character slice of a stored response artifact by artifactId (a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, an `md:<sha256>` markdownArtifactId from scrape, or a `set:<sha256>` large download) using offset and limit paging. ' +
         MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Read Paged Crawl Artifact',
@@ -1248,7 +1248,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
         properties: {
           artifactId: {
             type: 'string',
-            description: '64-character hex SHA-256 artifact ID (from fetch_url/fetch_batch/scrape) OR `md:<sha256>` (markdownArtifactId from scrape).',
+            description: 'The artifactId, markdownArtifactId or artifactSet.id from an earlier reply: a 64-character hex SHA-256, `md:<sha256>`, or `set:<sha256>` for a large download.',
           },
           format: {
             type: 'string',
@@ -1287,7 +1287,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
         properties: {
           artifactId: {
             type: 'string',
-            description: '64-character hex SHA-256 artifact ID OR `md:<sha256>` markdownArtifactId, as for read_artifact.',
+            description: '64-character hex SHA-256, `md:<sha256>` or `set:<sha256>` artifact ID, as for read_artifact.',
           },
           text: {
             type: 'string',
@@ -2005,7 +2005,17 @@ export function truncateResultBodies(
       recordOutcomeShift(origOutcome, copy.outcome);
     }
 
-    if (typeof copy.body === 'string' && copy.body.length > inlineMaxChars) {
+    const set = copy.artifactSet as { id?: string; chars?: number } | undefined;
+    if (set?.id && copy.truncated === true) {
+      // The body is the start of a large download the hub keeps as an artifact set; offsets count in the whole text.
+      copy.artifactId = set.id;
+      if (typeof copy.body === 'string') copy.body = copy.body.slice(0, inlineMaxChars);
+      copy.offset = 0;
+      copy.nextOffset = typeof copy.body === 'string' ? copy.body.length : 0;
+      copy.hasMore = true;
+      copy.bodyOriginalChars = set.chars;
+      copy.bodyPreviewTruncated = true;
+    } else if (typeof copy.body === 'string' && copy.body.length > inlineMaxChars) {
       const totalChars = copy.body.length;
       copy.body = copy.body.slice(0, inlineMaxChars);
       copy.truncated = true;

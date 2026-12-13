@@ -96,6 +96,7 @@ import {
   type NodeRelayResult,
   type SiteStatsStore,
 } from './agent-hub';
+import { MAX_ARTIFACT_SET_BYTES } from './artifact-set';
 import { nodeProcessingEnabled, processOnNode, scrapeNeedsHub } from './node-processing';
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import {
@@ -1750,6 +1751,8 @@ export default {
           let maxInlineBodyBytesOpt: number | undefined;
           let bodyRetentionOpt: ArtifactRetention | 'off' | undefined;
           let bodyCollectionId: string | undefined;
+          let mayStoreSets = false;
+          let bodyChanged = false;
           const rawBase64RequestIds = new Set<string>();
           try {
             const parsedCall = JSON.parse(body) as {
@@ -1763,6 +1766,8 @@ export default {
                 id?: unknown;
                 kind?: unknown;
                 formats?: unknown;
+                storeLarge?: unknown;
+                siteDoc?: unknown;
               }>;
             };
             wantsIncludeBody = Boolean(parsedCall.options?.includeBody);
@@ -1789,8 +1794,17 @@ export default {
               }
             }
             if (Array.isArray(parsedCall.requests)) {
+              const storesLarge = storeMissingArtifacts && wantsIncludeBody;
               for (const reqItem of parsedCall.requests) {
-                if (!reqItem || typeof reqItem.id !== 'string' || !reqItem.id) continue;
+                if (!reqItem || typeof reqItem !== 'object') continue;
+                // A body over the byte cap is stored as an artifact set instead of failing with too_large.
+                // So is the raw feed a site adapter turned into a document on the node.
+                if (env.ARTIFACTS && reqItem.storeLarge !== true && (storesLarge || reqItem.siteDoc)) {
+                  reqItem.storeLarge = true;
+                  bodyChanged = true;
+                }
+                mayStoreSets ||= reqItem.storeLarge === true;
+                if (typeof reqItem.id !== 'string' || !reqItem.id) continue;
                 const isBinaryKind = reqItem.kind === 'binary';
                 const hasRawBase64Format =
                   Array.isArray(reqItem.formats) &&
@@ -1799,6 +1813,7 @@ export default {
                   rawBase64RequestIds.add(reqItem.id);
                 }
               }
+              if (bodyChanged) body = JSON.stringify(parsedCall);
             }
           } catch {
             wantsIncludeBody = false;
@@ -1810,10 +1825,21 @@ export default {
             effectiveRetentionPref === 'off'
               ? undefined
               : effectiveRetentionPref ?? (env.ARTIFACTS && wantsIncludeBody ? 'transient' : undefined);
+          const setPolicy = mayStoreSets ? { sets: { maxBytes: MAX_ARTIFACT_SET_BYTES } } : {};
           const artifactPolicy: ArtifactDispatchPolicy | undefined =
-            !isPrivateTenant && env.ARTIFACTS && (wantsIncludeBody || effectiveRetentionPref === 'stored') && resolvedRetention
-              ? { mode: 'r2', retention: resolvedRetention, maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES }
-              : undefined;
+            !env.ARTIFACTS || !resolvedRetention || !(wantsIncludeBody || effectiveRetentionPref === 'stored')
+              ? undefined
+              : !isPrivateTenant
+                ? { mode: 'r2', retention: resolvedRetention, maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES, ...setPolicy }
+                : mayStoreSets
+                  ? {
+                      mode: 'sets',
+                      retention: resolvedRetention,
+                      maxContentBytes: MAX_ARTIFACT_CONTENT_BYTES,
+                      ...setPolicy,
+                      setUserId: tenantUserId,
+                    }
+                  : undefined;
 
           const startedAtMs = Date.now();
           const activeParent = getActiveRequestTracer();
@@ -1869,7 +1895,7 @@ export default {
                     if (Array.isArray(parsedReply.results)) {
                       let mutated = false;
                       for (const item of parsedReply.results) {
-                        if (!item || typeof item !== 'object' || item.outcome !== 'ok' || typeof item.body !== 'string') {
+                        if (!item || typeof item !== 'object' || item.outcome !== 'ok' || typeof item.body !== 'string' || item.artifactSet) {
                           continue;
                         }
                         let rawBytes: Uint8Array;
@@ -3715,7 +3741,7 @@ export default {
               { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
             );
           }
-          const artifactPath = url.pathname.slice('/v1/artifacts/'.length).trim().toLowerCase().replace(/^md%3a/, 'md:');
+          const artifactPath = url.pathname.slice('/v1/artifacts/'.length).trim().toLowerCase().replace(/^(md|set)%3a/, '$1:');
           const search = artifactPath.endsWith('/search');
           const blobSha256 = search ? artifactPath.slice(0, -'/search'.length) : artifactPath;
           return await handleArtifactGetRequest({

@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.8.54",
+    "version": "2.8.55",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 422 keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -725,7 +725,7 @@
         ],
         "operationId": "getArtifact",
         "summary": "Read or page a stored artifact from R2",
-        "description": "Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256` or `md:<sha256>` derived Markdown) using character `offset` and `limit`.",
+        "description": "Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`.",
         "security": [
           {
             "bearerAuth": []
@@ -741,7 +741,7 @@
             "name": "blobSha256",
             "in": "path",
             "required": true,
-            "description": "64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.",
+            "description": "64-character lowercase hex SHA-256 (`blobSha256`), `md:<sha256>` derived Markdown ID, or `set:<sha256>` ID of a large download (`artifactSet.id`).",
             "schema": {
               "type": "string"
             }
@@ -901,7 +901,7 @@
             "name": "blobSha256",
             "in": "path",
             "required": true,
-            "description": "64-character lowercase hex SHA-256 (`blobSha256`) or `md:<sha256>` derived Markdown ID.",
+            "description": "64-character lowercase hex SHA-256 (`blobSha256`), `md:<sha256>` derived Markdown ID, or `set:<sha256>` ID of a large download (`artifactSet.id`).",
             "schema": {
               "type": "string"
             }
@@ -6207,6 +6207,12 @@
                 "artifact": {
                   "type": "object"
                 },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "artifactSet": {
+                  "$ref": "#/components/schemas/ArtifactSet"
+                },
                 "trace": {
                   "type": "array",
                   "items": {
@@ -6604,6 +6610,55 @@
           }
         }
       },
+      "ArtifactSet": {
+        "type": "object",
+        "description": "A text, JSON, XML or CSV download over the hub request limit, stored in blocks of about 1 MiB (up to 256 MiB in all). The reply holds its start; read or search the rest with `id`.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^set:[0-9a-f]{64}$"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "SHA-256 of the whole file."
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "chars": {
+            "type": "integer",
+            "description": "Length in UTF-16 code units."
+          },
+          "lines": {
+            "type": "integer"
+          },
+          "blocks": {
+            "type": "integer"
+          },
+          "retention": {
+            "type": "string",
+            "enum": [
+              "transient",
+              "stored"
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "contentSha256",
+          "bytes",
+          "blocks"
+        ]
+      },
       "ScrapeResponse": {
         "type": "object",
         "properties": {
@@ -6650,6 +6705,13 @@
           },
           "markdown": {
             "type": "string"
+          },
+          "artifactId": {
+            "type": "string",
+            "description": "Stored raw response, readable with `read_artifact` / `GET /v1/artifacts/{id}`. Starts with `set:` for a large download."
+          },
+          "artifactSet": {
+            "$ref": "#/components/schemas/ArtifactSet"
           },
           "chunks": {
             "type": "array",
@@ -8261,12 +8323,12 @@
       },
       "McpTool_ReadArtifactInput": {
         "title": "Read Paged Crawl Artifact (MCP read_artifact)",
-        "description": "Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
+        "description": "Reads a character slice of a stored response artifact by artifactId (a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, an `md:<sha256>` markdownArtifactId from scrape, or a `set:<sha256>` large download) using offset and limit paging. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "artifactId": {
             "type": "string",
-            "description": "64-character hex SHA-256 artifact ID (from fetch_url/fetch_batch/scrape) OR `md:<sha256>` (markdownArtifactId from scrape)."
+            "description": "The artifactId, markdownArtifactId or artifactSet.id from an earlier reply: a 64-character hex SHA-256, `md:<sha256>`, or `set:<sha256>` for a large download."
           },
           "format": {
             "type": "string",
@@ -8315,7 +8377,7 @@
         "properties": {
           "artifactId": {
             "type": "string",
-            "description": "64-character hex SHA-256 artifact ID OR `md:<sha256>` markdownArtifactId, as for read_artifact."
+            "description": "64-character hex SHA-256, `md:<sha256>` or `set:<sha256>` artifact ID, as for read_artifact."
           },
           "text": {
             "type": "string",

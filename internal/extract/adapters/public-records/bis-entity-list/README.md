@@ -23,7 +23,9 @@ Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidan
 
 ## Fixtures & Testing
 
+- [`fixtures/banner-then-main-h1.json`](./fixtures/banner-then-main-h1.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/press-release-h2.json`](./fixtures/press-release-h2.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bis-entity-list

@@ -34,15 +34,22 @@ func ashbyFeed(n int) string {
 
 func feedCrawler(t *testing.T, status int, body string) *Crawler {
 	t.Helper()
+	return feedCrawlerWith(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	})
+}
+
+func feedCrawlerWith(t *testing.T, serve http.HandlerFunc) *Crawler {
+	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/robots.txt" {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
+		serve(w, r)
 	}))
 	t.Cleanup(srv.Close)
 	tlsCfg := srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()

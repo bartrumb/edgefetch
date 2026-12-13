@@ -17,10 +17,12 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -190,6 +192,8 @@ type RouteDeps struct {
 	StoreScrapeCache        func(ctx context.Context, entry ScrapeCacheEntry) error
 	PersistMarkdownArtifact func(ctx context.Context, markdown, ownerID, visibility string) (artifactID string, err error)
 	ReadArtifactPage        func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error)
+	// OpenArtifactSet opens a large download by the hash in its `set:` ID, under the same access rules.
+	OpenArtifactSet func(ctx context.Context, req ArtifactSliceRequest, sha string) (*hubstore.ArtifactSet, bool)
 	// OpenArtifactText backs search_artifact with the same access rules as ReadArtifactPage.
 	OpenArtifactText     func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string)
 	RecordHostTelemetry  func(ctx context.Context, ev HostTelemetryEvent)
@@ -427,6 +431,20 @@ func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibil
 }
 
 func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string) {
+	if set, isSet := h.openSet(ctx, req); isSet {
+		if set == nil {
+			return nil, http.StatusNotFound, "artifact_not_found"
+		}
+		text, start, ok := set.Page(req.Offset, req.Limit)
+		if !ok {
+			return nil, http.StatusNotFound, "artifact_not_found"
+		}
+		pg := &ArtifactSlicePage{ArtifactID: set.ID, Content: text, Format: "raw", TotalChars: set.Index.Bytes, ReturnedChars: len(text), Offset: start}
+		if end := start + len(text); end < set.Index.Bytes {
+			pg.Truncated, pg.NextOffset = true, &end
+		}
+		return pg, http.StatusOK, ""
+	}
 	if h.deps.ReadArtifactPage != nil {
 		pg, st, code, _ := h.deps.ReadArtifactPage(ctx, req)
 		return pg, st, code
@@ -469,6 +487,20 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	return &ArtifactSlicePage{ArtifactID: req.ArtifactID, Content: s, Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md), ReturnedChars: len(s), Offset: off, Truncated: truncated, NextOffset: next}, http.StatusOK, ""
 }
 
+// openSet resolves a `set:` ID. isSet is false for any other ID; set is nil when the caller cannot have it.
+func (h *RouteHandler) openSet(ctx context.Context, req ArtifactSliceRequest) (set *hubstore.ArtifactSet, isSet bool) {
+	id := strings.ToLower(strings.TrimSpace(req.ArtifactID))
+	if !strings.HasPrefix(id, artifactset.IDPrefix) {
+		return nil, false
+	}
+	if sha, ok := artifactset.SHAFromID(id); ok && h.deps.OpenArtifactSet != nil {
+		if found, ok := h.deps.OpenArtifactSet(ctx, req, sha); ok {
+			return found, true
+		}
+	}
+	return nil, true
+}
+
 // memoryArtifact looks an artifact up in the process-local store used when no disk store is configured.
 func (h *RouteHandler) memoryArtifact(req ArtifactSliceRequest) (text string, status int, errCode string) {
 	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
@@ -492,9 +524,18 @@ func (h *RouteHandler) memoryArtifact(req ArtifactSliceRequest) (text string, st
 // rules, keeping the reply within maxChars. Offsets are bytes, the unit readArtifact pages in.
 func (h *RouteHandler) searchArtifact(ctx context.Context, req ArtifactSliceRequest, args map[string]any, maxChars int) (*artifactsearch.Result, *artifactsearch.Error) {
 	format := firstNonEmpty(req.Format, "markdown")
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.ArtifactID)), artifactset.IDPrefix) {
+		format = "raw" // a set has one form, so its cursors work whatever format says
+	}
 	q, qErr := artifactsearch.ParseQuery(args, strings.ToLower(strings.TrimSpace(req.ArtifactID))+"|"+format)
 	if qErr != nil {
 		return nil, qErr
+	}
+	if set, isSet := h.openSet(ctx, req); isSet {
+		if set == nil {
+			return nil, &artifactsearch.Error{Status: http.StatusNotFound, Code: "artifact_not_found", Message: "Artifact was not found or has expired."}
+		}
+		return set.Search(q, set.ID, maxChars)
 	}
 	var doc *ArtifactDocument
 	var st int

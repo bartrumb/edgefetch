@@ -24,6 +24,7 @@ Extracts Class 1/2/3 ratings, battery Wh, motor specs, and model specifications 
 
 ## Fixtures & Testing
 
+- [`fixtures/benno-model-tables.json`](./fixtures/benno-model-tables.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

@@ -5,7 +5,7 @@ Public and optionally keyed Discogs REST API adapter for releases, masters, arti
 
 - **ID:** `discogs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.discogs.com`, `www.discogs.com`, `discogs.com`
 
@@ -24,13 +24,15 @@ Public and optionally keyed Discogs REST API adapter for releases, masters, arti
 | `twin` | `discogs#twin-2` | hosts: `www.discogs.com, discogs.com`, `/master/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `discogs#twin-3` | hosts: `www.discogs.com, discogs.com`, `/artist/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `discogs#twin-4` | hosts: `www.discogs.com, discogs.com`, `/label/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `discogs` | hosts: `www.discogs.com, discogs.com` | `legacy/discogs_html` ([wave3MediaExtractDiscogsHTML](../../../wave3_media_lyrics.go#L979-L1028)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge. |
+| `html` | `discogs` | hosts: `www.discogs.com, discogs.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-database-search.json`](./fixtures/api-database-search.json)
 - [`fixtures/api-label.json`](./fixtures/api-label.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/release-page-album-artist.json`](./fixtures/release-page-album-artist.json)
+- [`fixtures/release-page-id-404.json`](./fixtures/release-page-id-404.json)
 - [`fixtures/www-artist.json`](./fixtures/www-artist.json)
 - [`fixtures/www-label.json`](./fixtures/www-label.json)
 - [`fixtures/www-master.json`](./fixtures/www-master.json)

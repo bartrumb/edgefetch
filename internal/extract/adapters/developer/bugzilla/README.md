@@ -5,7 +5,7 @@ Universal Bugzilla extractor supporting direct /rest/bug/ JSON endpoints and rob
 
 - **ID:** `bugzilla`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `bugzilla.kernel.org`, `bugzilla.mozilla.org`
@@ -21,12 +21,14 @@ Universal Bugzilla extractor supporting direct /rest/bug/ JSON endpoints and rob
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bugzilla` | prefix: `/rest/bug/`, `/{reqPath...}` \| prefix: `/bugzilla/rest/bug/`, `/{reqPath...}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bugzilla` | equals: `/show_bug.cgi, /bugzilla/show_bug.cgi`, query: `id` | `legacy/bugzilla_html` ([wave3DevExtractBugzillaHTML](../../../wave3_dev_infra.go#L606-L660)) | Migrate me: `needs-primitive:html-select-all` — Renders 0-indexed ### Comment N prose subsections across Bugzilla comment threads. |
+| `html` | `bugzilla` | equals: `/show_bug.cgi, /bugzilla/show_bug.cgi`, query: `id` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/bmo-banner-h1.json`](./fixtures/bmo-banner-h1.json)
+- [`fixtures/bmo-status-and-comments.json`](./fixtures/bmo-status-and-comments.json)
 - [`fixtures/bugzilla-rest.json`](./fixtures/bugzilla-rest.json)
+- [`fixtures/classic-component-link.json`](./fixtures/classic-component-link.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

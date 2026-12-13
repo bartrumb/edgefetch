@@ -5,7 +5,7 @@ Official keyed Podcast Index v1.0 API adapter (PODCASTINDEX_API_KEY + PODCASTIND
 
 - **ID:** `podcast-index`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `api.podcastindex.org`, `podcastindex.org`, `www.podcastindex.org`
 
@@ -20,12 +20,13 @@ Official keyed Podcast Index v1.0 API adapter (PODCASTINDEX_API_KEY + PODCASTIND
 |---|---|---|---|---|
 | `twin` | `podcast-index#twin-0` | hosts: `api.podcastindex.org`, prefix: `/api/1.0/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `podcast-index#twin-1` | hosts: `podcastindex.org, www.podcastindex.org`, `/podcast/{feedId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `podcast-index` | hosts: `podcastindex.org, www.podcastindex.org` | `legacy/podcast_index_html` ([wave3MediaExtractSchemaEntityHTML](../../../wave3_media_lyrics.go#L118-L157)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Podcast Index adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `podcast-index` | hosts: `podcastindex.org, www.podcastindex.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/episodes-list.json`](./fixtures/episodes-list.json)
+- [`fixtures/podcast-page-html.json`](./fixtures/podcast-page-html.json)
 - [`fixtures/podcast-page-twin.json`](./fixtures/podcast-page-twin.json)
 
 ```bash

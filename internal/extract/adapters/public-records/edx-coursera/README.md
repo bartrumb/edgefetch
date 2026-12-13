@@ -26,6 +26,7 @@ Extracts edX course catalog API JSON and Coursera / edX public course landing pa
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/long-course-facts.json`](./fixtures/long-course-facts.json)
 - [`fixtures/results-list.json`](./fixtures/results-list.json)
 - [`fixtures/results-single.json`](./fixtures/results-single.json)
 

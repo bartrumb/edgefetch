@@ -189,7 +189,7 @@
           "url": "https://www.example-wcs-store.com/hydraulic-jack",
           "variants": [
             {
-              "available": true,
+              "available": null,
               "compareAt": null,
               "currency": "USD",
               "grams": null,

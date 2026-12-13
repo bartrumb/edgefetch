@@ -130,7 +130,8 @@ func b48Text(res, legacy *extract.DeclarativePostFetchResult) string {
 				v := maps.Clone(vs[0].(map[string]any))
 				lv := legacy.Records[i]["variants"].([]any)[0].(map[string]any)
 				for _, k := range []string{"available", "sku", "price", "currency"} {
-					if lv[k] == nil {
+					// Stock the Go left unknown may only be filled in from what the page says, which the Markdown then shows.
+					if lv[k] == nil && (k != "available" || strings.Contains(res.Markdown, "- **Availability**: ")) {
 						v[k] = nil
 					}
 				}

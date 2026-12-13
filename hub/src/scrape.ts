@@ -6884,7 +6884,9 @@ export async function executeScrapeCall(params: {
         ...(stringFormats.has('text') ? { text: '' } : {}),
         ...(overItemTrace ? { trace: overItemTrace } : {}),
         warnings: [
-          'Document too large for edge processing (> 4 MiB WASM input budget); raw artifact stored without truncated sanitization.',
+          overArt?.blobSha256
+            ? 'Document too large for edge processing (> 4 MiB WASM input budget); raw artifact stored without truncated sanitization.'
+            : 'Document too large for edge processing (> 4 MiB WASM input budget) and no copy was stored. fetch_url returns its raw text.',
         ],
         metadata: {
           ...(overTitle ? { title: overTitle } : {}),

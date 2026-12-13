@@ -907,6 +907,7 @@ func (c *Crawler) RunWithSink(ctx context.Context, reqs []Request, opts Options,
 				}
 				reqStart := time.Now()
 				res, cancelled := c.runRequestWithRedirects(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
+				keepUnextractedText(reqCtx, r, opts, &res)
 				reqEnd := time.Now()
 				res.traceSpanID = fetchSpanID
 				res.traceStart = reqStart

@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -78,7 +79,36 @@ func wantsLargeText(r Request, resp *http.Response, prefix []byte) bool {
 		return false
 	}
 	return r.SiteDoc == nil && !hasFormat(r.Formats, "base64") && !hasFormat(r.Formats, "rawBase64") &&
-		servedNormally(resp, prefix) && isLargeText(resp, prefix)
+		servedNormally(resp, prefix) && isLargeText(resp.Header.Get("Content-Type"), responsePath(resp), prefix)
+}
+
+// keepUnextractedText stores a scraped text or data file that is under the byte cap but over the inline limit and that no
+// formatter could turn into Markdown within that limit. Its body is about to be dropped from the result, so without
+// the stored copy the caller would get neither text nor an ID.
+func keepUnextractedText(ctx context.Context, r Request, opts Options, res *Result) {
+	if opts.MaxInlineBodyBytes <= 0 || len(res.Body) <= opts.MaxInlineBodyBytes || res.BodyEncoding == "base64" ||
+		r.Kind != classify.KindScrape || r.SiteDoc != nil || res.ArtifactSet != nil || res.Outcome != classify.OutcomeOK ||
+		res.Status != http.StatusOK || (res.ExtractedOnNode && !res.MarkdownOverBudget) {
+		return
+	}
+	store := setStoreFor(ctx, r)
+	if store == nil || hasFormat(r.Formats, "base64") || hasFormat(r.Formats, "rawBase64") {
+		return
+	}
+	page, name := res.FinalURL, ""
+	if page == "" {
+		page = r.URL
+	}
+	if u, err := url.Parse(page); err == nil {
+		name = u.Path
+	}
+	if !isLargeText(res.ContentType, name, []byte(res.Body[:min(len(res.Body), 64<<10)])) {
+		return
+	}
+	if set, first := storeSet(ctx, store, r, res.ContentType, int64(len(res.Body)), strings.NewReader(res.Body)); set != nil {
+		res.ArtifactSet, res.Body, res.BodyEncoding, res.Truncated = set, first, "utf-8", true
+		res.ExtractedOnNode, res.MarkdownOverBudget = false, false
+	}
 }
 
 func servedNormally(resp *http.Response, prefix []byte) bool {
@@ -88,10 +118,10 @@ func servedNormally(resp *http.Response, prefix []byte) bool {
 }
 
 // isLargeText accepts text, JSON, XML, CSV and NDJSON by media type, and untyped downloads by file name.
-func isLargeText(resp *http.Response, prefix []byte) bool {
-	ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+func isLargeText(contentType, name string, prefix []byte) bool {
+	ct, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
-		ct, _, _ = strings.Cut(strings.ToLower(resp.Header.Get("Content-Type")), ";")
+		ct, _, _ = strings.Cut(strings.ToLower(contentType), ";")
 		ct = strings.TrimSpace(ct)
 	}
 	sub := ct[strings.IndexByte(ct, '/')+1:]
@@ -103,14 +133,14 @@ func isLargeText(resp *http.Response, prefix []byte) bool {
 		switch strings.TrimPrefix(sub, "x-") {
 		case "json", "ndjson", "jsonl", "jsonlines", "json-seq", "json-lines", "xml", "csv", "yaml", "sql", "geo+json", "rss+xml", "atom+xml":
 		case "octet-stream", "binary", "download":
-			if !hasTextExtension(resp) {
+			if !hasTextExtension(name) {
 				return false
 			}
 		default:
 			return false
 		}
 	case ct == "":
-		if !hasTextExtension(resp) {
+		if !hasTextExtension(name) {
 			return false
 		}
 	default:
@@ -124,11 +154,15 @@ func isLargeText(resp *http.Response, prefix []byte) bool {
 	return bytes.IndexByte(head, 0) < 0 && !bytes.HasPrefix(start, []byte("<!doctype html")) && !bytes.HasPrefix(start, []byte("<html"))
 }
 
-func hasTextExtension(resp *http.Response) bool {
+func responsePath(resp *http.Response) string {
 	if resp.Request == nil || resp.Request.URL == nil {
-		return false
+		return ""
 	}
-	switch strings.ToLower(path.Ext(resp.Request.URL.Path)) {
+	return resp.Request.URL.Path
+}
+
+func hasTextExtension(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
 	case ".json", ".ndjson", ".jsonl", ".geojson", ".csv", ".tsv", ".txt", ".xml", ".log", ".md", ".yaml", ".yml", ".sql":
 		return true
 	}

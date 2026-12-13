@@ -2,6 +2,14 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `scrape` of a text or data file between 4 and 16 MiB that nothing can convert to Markdown (for example a large XML
+  index) returned empty text, and for some users no artifact ID, while saying the file was stored. The node now keeps
+  it like any larger file: the reply has its start and a `set:` artifact ID. Nodes need this version. The warning no
+  longer claims a stored copy when there is none.
+
 ## [2.8.55] - 2026-12-12
 
 ### Added

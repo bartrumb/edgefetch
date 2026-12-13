@@ -1719,8 +1719,8 @@ export const DSL_V2_SCHEMA_KEYS = {
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
-  htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray']),
-  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral']),
+  htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray', 'requirePaths']),
+  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral', 'scriptTag', 'attribute']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading']),
   htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
@@ -3420,7 +3420,7 @@ export function validateFallbackUnlessVarsV2(spec) {
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
   jsonLdRefPaths: 12, jsonLdRefPathSegments: 4, jsonLdRefPathChars: 128,
-  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 1500000, jsObjectDepth: 64,
+  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 1500000, jsObjectDepth: 64, jsObjectRequirePaths: 4,
   nuxtDataSpecs: 4, nuxtDataObjects: 200,
 });
 
@@ -3562,10 +3562,21 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (!isIntIn(loc.maxBytes, 0, L.jsObjectBytes)) return `${la}.maxBytes must be 0..${L.jsObjectBytes}`;
       if (loc.jsLiteral !== undefined && typeof loc.jsLiteral !== 'boolean') return `${la}.jsLiteral must be a boolean`;
       if (loc.jsLiteral && (!loc.assign || jo.allowArray)) return `${la}.jsLiteral needs assign and an object, not allowArray`;
+      if (loc.scriptTag !== undefined && typeof loc.scriptTag !== 'boolean') return `${la}.scriptTag must be a boolean`;
+      if (loc.scriptTag && (loc.assign || jo.allowArray)) return `${la}.scriptTag reads one JSON object, so not with assign or allowArray`;
+      if (loc.attribute !== undefined && typeof loc.attribute !== 'boolean') return `${la}.attribute must be a boolean`;
+      if (loc.attribute && (loc.assign || loc.scriptTag || jo.allowArray)) return `${la}.attribute reads one JSON object, so not with assign, scriptTag or allowArray`;
       if (!isIntIn(loc.maxOccurrences, 0, L.jsObjectOccurrences)) return `${la}.maxOccurrences must be 0..${L.jsObjectOccurrences}`;
     }
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;
     if (jo.allowArray !== undefined && typeof jo.allowArray !== 'boolean') return `${at}.allowArray must be a boolean`;
+    const rp = jo.requirePaths ?? [];
+    if (!Array.isArray(rp) || rp.length > L.jsObjectRequirePaths || (rp.length > 0 && jo.allowArray)) {
+      return `${at}.requirePaths allows at most ${L.jsObjectRequirePaths} paths and no allowArray`;
+    }
+    for (const p of rp) {
+      if (typeof p !== 'string' || p.trim() === '' || p.length > 256) return `${at}.requirePaths entries must be 1..256 chars`;
+    }
   }
   const nuxtData = hs.nuxtData ?? {};
   const ndNames = Object.keys(nuxtData).sort();

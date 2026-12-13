@@ -12,7 +12,6 @@ import (
 
 var (
 	reWooProductTwinPath = newLazyRegexp(`(?i)^(?:/[a-z]{2}(?:-[a-z]{2})?)?/product/([a-z0-9._~%-]+)/?$`)
-	reWooSinglePath      = newLazyRegexp(`(?i)/product/[^/]+`)
 	reLeadingMarkdownH1  = newLazyRegexp(`^#\s+[^\n]+\n+`)
 	reNonAlnumSlug       = newLazyRegexp(`[^a-z0-9]+`)
 )

@@ -1,0 +1,30 @@
+{
+  "adapterId": "woocommerce",
+  "mode": "html",
+  "inputUrl": "https://woo.example.com/product/lumo-desk-lamp/?ref=1",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Desk Lamp</title><link rel=\"stylesheet\" href=\"/wp-content/plugins/woocommerce/assets/a.css\"><script type=\"application/ld+json\">{\"@graph\": [{\"@type\": \"BreadcrumbList\", \"itemListElement\": [{\"@type\": \"ListItem\", \"name\": \"Lamps\"}, {\"@type\": \"ListItem\", \"name\": \"Lumo\"}]}, {\"@type\": \"Product\", \"name\": \"Lumo Desk Lamp\", \"sku\": \"WC_1\", \"gtin\": \"4006381333931\", \"description\": \"<p>A <b>warm<\\/b> lamp.<\\/p>\", \"image\": [\"https://woo.example.com/a.jpg\", \"https://woo.example.com/b.jpg\"], \"releaseDate\": \"2025-01-02\", \"dateModified\": \"2025-02-02T01:02:03Z\", \"offers\": [{\"@type\": \"Offer\", \"priceSpecification\": [{\"@type\": \"UnitPriceSpecification\", \"price\": \"12.50\", \"priceCurrency\": \"EUR\"}], \"availability\": \"http://schema.org/InStock\"}]}]}</script></head><body></body></html>",
+  "expectTitleIncludes": "Lumo Desk Lamp",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `WC_1`",
+    "- **Price**: EUR 12.50",
+    "- **Availability**: In Stock",
+    "A **warm** lamp."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

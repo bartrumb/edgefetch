@@ -347,6 +347,9 @@ type HTMLJSObjectSpec struct {
 	Locate     []JSObjectLocator `json:"locate"`
 	MaxDepth   int               `json:"maxDepth,omitempty"`
 	AllowArray bool              `json:"allowArray,omitempty"`
+	// RequirePaths (batch 50) skips an object where none of these dot-paths holds a non-blank scalar, a non-empty array or
+	// a non-empty object, and goes on to the next occurrence or locator. Not with AllowArray.
+	RequirePaths []string `json:"requirePaths,omitempty"`
 }
 
 // JSObjectLocator finds the first occurrence of the literal Anchor (case-sensitive, 1..MaxJSObjectAnchorChars bytes).
@@ -362,6 +365,14 @@ type JSObjectLocator struct {
 	// JSLiteral (batch 49) reads the object as a JavaScript literal: ExecuteOptions.JSLiteralToJSON rewrites single
 	// quotes, unquoted keys, comments and trailing commas to strict JSON first. Script is never run. It needs Assign.
 	JSLiteral bool `json:"jsLiteral,omitempty"`
+	// ScriptTag (batch 50) looks for the anchor in the opening tags of `<script>` elements that hold JSON (type absent,
+	// application/json or text/json), ASCII case-insensitive, and reads that element's whole body:
+	// `<script data-product-json>{...}</script>`. MaxOccurrences counts such elements. Not with Assign or JSLiteral.
+	ScriptTag bool `json:"scriptTag,omitempty"`
+	// Attribute (batch 50) takes the anchor as an attribute name, ASCII case-insensitive, and reads the object in that
+	// attribute's quoted value after HTML entities are decoded: `<div data-product="{&quot;id&quot;:1}">`.
+	// MaxOccurrences counts such attributes. Not with Assign, JSLiteral, ScriptTag or AllowArray.
+	Attribute bool `json:"attribute,omitempty"`
 }
 
 // HTMLSelectAllSpec extracts up to `MaxSelectAllItems` (`500`) repeated elements as `[]map[string]any`.

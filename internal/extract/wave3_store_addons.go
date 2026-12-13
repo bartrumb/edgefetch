@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/url"
-	"strconv"
 	"strings"
 )
 
@@ -17,13 +15,6 @@ const (
 )
 
 var (
-	wave3StoreRxKlaviyoCID    = newLazyRegexp(`(?i)(?:static\.klaviyo\.com/onsite/js/(?:([A-Za-z0-9]{4,16})/klaviyo\.js|klaviyo\.js\?company_id=([A-Za-z0-9]{4,16}))|[?&]company_id=([A-Za-z0-9]{4,16})|_learnq\.push\(\s*\[\s*['"]account['"]\s*,\s*['"]([A-Za-z0-9]{4,16})['"])`)
-	wave3StoreRxKlaviyoFormID = newLazyRegexp(`(?i)(?:data-klaviyo-form-id\s*=\s*["']([A-Za-z0-9]{4,16})["']|klaviyo-form-([A-Za-z0-9]{4,16}))`)
-	wave3StoreRxAttentiveTag  = newLazyRegexp(`(?i)https?://cdn\.attn\.tv/([a-z0-9_-]{2,64})/dtag\.js`)
-	wave3StoreRxSellingSize   = newLazyRegexp(`(?i)selling_plans_size\s*[:=]\s*["']?(\d+)["']?`)
-	wave3StoreRxRechargeShop  = newLazyRegexp(`(?i)rechargecdn\.com/[^\s"'<>]*[?&]shop=([a-z0-9.-]+)`)
-	wave3StoreRxProductJSONLD = newLazyRegexp(`(?i)"@type"\s*:\s*(?:"(?:https?://schema\.org/)?(?:Product|ProductGroup|Article|NewsArticle|BlogPosting|Recipe|Event|Course|JobPosting)"|\[[^\]]{0,240}"(?:https?://schema\.org/)?(?:Product|ProductGroup|Article|NewsArticle|BlogPosting|Recipe|Event|Course|JobPosting)")`)
-	wave3StoreRxOGTypeProduct = newLazyRegexp(`(?is)<meta\b[^>]*(?:property\s*=\s*["']og:type["'][^>]*content\s*=\s*["']product["']|content\s*=\s*["']product["'][^>]*property\s*=\s*["']og:type["'])`)
 	wave3StoreRxHydratedTrack = newLazyRegexp(`(?i)(?:"trackingNumber"|"tracking_number"|"checkpoints"|"trackingStatus"|"deliveryStatus"|"orderNumber"|"order_number"|"courierSlug"|"slug"\s*:\s*"(?:ups|usps|fedex|dhl|ontrac|lasership|dpd|royal-mail))`)
 )
 
@@ -93,18 +84,23 @@ func registerBuiltinHTMLModesWave3StoreAddons() {
 		})
 	}
 	for _, mode := range []string{
-		"shopify_hydrogen_html",
-		"recharge_bold_subscriptions_html",
 		"aftership_tracking_html",
 		"branded_tracking_pack_html",
 		"gorgias_reamaze_html",
-		"klaviyo_attentive_forms_html",
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3StoreAddonsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}
+	registerDSLV2DispatchHTMLModes(wave3StoreDSLV2Modes)
+}
+
+// wave3StoreDSLV2Modes maps the modes that DSL v2 batch 50 replaced to the adapters that read their pages now.
+var wave3StoreDSLV2Modes = map[string]string{
+	"shopify_hydrogen_html":            "shopify-hydrogen",
+	"recharge_bold_subscriptions_html": "recharge-bold-subscriptions",
+	"klaviyo_attentive_forms_html":     "klaviyo-attentive-forms",
 }
 
 // IsWave3StoreAddonsHTMLMode reports whether mode is handled by Category I Store Add-Ons HTML extractors (#263-#270).
@@ -164,14 +160,6 @@ func wave3StoreMatchesModePrefilter(mode, rawHTML string) bool {
 		probe256K = probe256K[:256*1024]
 	}
 	switch mode {
-	case "shopify_hydrogen_html":
-		return containsAnyFoldASCIIExtract(probe256K, "__remixcontext")
-	case "recharge_bold_subscriptions_html":
-		return containsAnyFoldASCIIExtract(rawHTML,
-			"rechargecdn.com", "rechargepayments.com", "rc-widget", "rc-selling-plans",
-			"variant-purchase-selector", "selling_plans_size", "selling_plan_groups",
-			"boldapps.net", "bold-subscriptions", "bold_subscriptions", "bold-ro__", "bsub-widget",
-		)
 	case "aftership_tracking_html":
 		if containsAnyFoldASCIIExtract(probe256K, "aftership") {
 			return true
@@ -181,8 +169,6 @@ func wave3StoreMatchesModePrefilter(mode, rawHTML string) bool {
 		return containsAnyFoldASCIIExtract(probe256K, "narvar", "parcelpanel", "routeapp.io", "tracking.route.com", "route tracking", "malomo", "wonderment")
 	case "gorgias_reamaze_html":
 		return containsAnyFoldASCIIExtract(rawHTML, "gorgias.help", "gorgias-help", "reamaze.com") || containsAnyFoldASCIIExtract(probe256K, "reamaze")
-	case "klaviyo_attentive_forms_html":
-		return containsAnyFoldASCIIExtract(rawHTML, "static.klaviyo.com", "klaviyo.js", "klaviyo-form", "_learnq", "cdn.attn.tv", "attn.tv")
 	default:
 		return true
 	}
@@ -193,6 +179,9 @@ func wave3StoreMatchesModePrefilter(mode, rawHTML string) bool {
 func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if mode == "shopify_filter_apps_html" || mode == "rebuy_searchanise_html" {
 		return runCompanionNoOpHTML()
+	}
+	if id := wave3StoreDSLV2Modes[mode]; id != "" {
+		return ApplyAdapterDSLV2HTMLAs(id, rawHTML, baseURL, extractorID)
 	}
 	if !IsWave3StoreAddonsHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
@@ -216,18 +205,12 @@ func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "shopify_hydrogen_html":
-		res = wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID)
-	case "recharge_bold_subscriptions_html":
-		res = wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID)
 	case "aftership_tracking_html":
 		res = wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID)
 	case "branded_tracking_pack_html":
 		res = wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID)
 	case "gorgias_reamaze_html":
 		res = wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID)
-	case "klaviyo_attentive_forms_html":
-		res = wave3StoreExtractKlaviyoAttentiveHTML(rawHTML, baseURL, extractorID)
 	}
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -304,83 +287,6 @@ func wave3StoreLowerProbe(rawHTML string, maxBytes int) string {
 	return strings.ToLower(truncateUTF8SafeFullDocGo(rawHTML, maxBytes))
 }
 
-func wave3StoreCollectWindows(rawHTML string, anchors []string, back, fwd, maxHits int) string {
-	if rawHTML == "" || len(anchors) == 0 || maxHits <= 0 {
-		return ""
-	}
-	var sb strings.Builder
-	hits := 0
-	for _, anchor := range anchors {
-		pos := 0
-		for pos < len(rawHTML) && hits < maxHits {
-			rel := indexFoldASCIIExtract(rawHTML[pos:], anchor)
-			if rel < 0 {
-				break
-			}
-			hit := pos + rel
-			start := hit - back
-			if start < 0 {
-				start = 0
-			}
-			end := hit + fwd
-			if end > len(rawHTML) {
-				end = len(rawHTML)
-			}
-			sb.WriteString(rawHTML[start:end])
-			sb.WriteByte('\n')
-			hits++
-			pos = hit + len(anchor)
-		}
-		if hits >= maxHits {
-			break
-		}
-	}
-	return sb.String()
-}
-
-func wave3StoreValidateCurrency(raw string) string {
-	c := strings.ToUpper(strings.TrimSpace(raw))
-	if waveCommonIsCurrency3(c, false) {
-		return c
-	}
-	return ""
-}
-
-func wave3StoreValidatePrice(v any) (string, bool) {
-	switch t := v.(type) {
-	case json.Number:
-		f, err := t.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 {
-			return "", false
-		}
-		return strconv.FormatFloat(f, 'f', 2, 64), true
-	case float64:
-		if math.IsNaN(t) || math.IsInf(t, 0) || t < 0 {
-			return "", false
-		}
-		return strconv.FormatFloat(t, 'f', 2, 64), true
-	case int:
-		if t < 0 {
-			return "", false
-		}
-		return strconv.Itoa(t) + ".00", true
-	case string:
-		s := strings.TrimSpace(t)
-		if s == "" {
-			return "", false
-		}
-		clean := strings.TrimSpace(strings.TrimLeft(s, "$€£¥"))
-		clean = strings.ReplaceAll(clean, ",", "")
-		f, err := strconv.ParseFloat(clean, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 {
-			return "", false
-		}
-		return strconv.FormatFloat(f, 'f', 2, 64), true
-	default:
-		return "", false
-	}
-}
-
 func wave3StoreValidateISODate(raw string) string {
 	s := strings.TrimSpace(raw)
 	if d, ok := waveCommonMatchISODatePrefix(s, false); ok {
@@ -448,557 +354,6 @@ func wave3StoreAsSlice(v any) []any {
 }
 
 // ── #262: Shopify Storefront GraphQL JSON Formatter ─────────────────────────────────────────────
-
-func wave3StoreExtractGraphQLNodes(conn map[string]any) []map[string]any {
-	if conn == nil {
-		return nil
-	}
-	var out []map[string]any
-	if edges := wave3StoreAsSlice(conn["edges"]); len(edges) > 0 {
-		for _, e := range edges {
-			if em := waveCommonAsMap(e); em != nil {
-				if node := waveCommonAsMap(em["node"]); node != nil {
-					out = append(out, node)
-				}
-			}
-		}
-		return out
-	}
-	if nodes := wave3StoreAsSlice(conn["nodes"]); len(nodes) > 0 {
-		for _, n := range nodes {
-			if nm := waveCommonAsMap(n); nm != nil {
-				out = append(out, nm)
-			}
-		}
-	}
-	return out
-}
-
-func wave3StoreFormatMoneyV2(m map[string]any) string {
-	if m == nil {
-		return ""
-	}
-	priceStr, okP := wave3StoreValidatePrice(m["amount"])
-	if !okP {
-		return ""
-	}
-	cur := wave3StoreValidateCurrency(wave3StorePlain(m["currencyCode"], 10))
-	if cur != "" {
-		return cur + " " + priceStr
-	}
-	return priceStr
-}
-
-// ── #263: Shopify Hydrogen (__remixContext) HTML Extractor ──────────────────────────────────────
-
-func wave3StoreContainsShopifyHydrogenToken(s string) bool {
-	return strings.Contains(s, "gid://shopify/") ||
-		strings.Contains(s, "checkout.hydrogen.shop") ||
-		strings.Contains(s, "cdn.shopify.com") ||
-		strings.Contains(s, "myshopify.com") ||
-		strings.Contains(s, "shopify.com")
-}
-
-func wave3StoreWalkHydrogenData(val any, shopInfo *map[string]any, products *[]map[string]any, collections *[]map[string]any, depth int) {
-	if depth > 6 || val == nil {
-		return
-	}
-	switch t := val.(type) {
-	case map[string]any:
-		if s := waveCommonAsMap(t["shop"]); s != nil && wave3StorePlain(s["name"], 120) != "" && *shopInfo == nil {
-			*shopInfo = s
-		}
-		if p := waveCommonAsMap(t["product"]); p != nil && wave3StorePlain(p["title"], 200) != "" {
-			*products = append(*products, p)
-		}
-		for _, arrKey := range []string{"products", "recommendedProducts", "featuredProducts", "items"} {
-			if conn := waveCommonAsMap(t[arrKey]); conn != nil {
-				*products = append(*products, wave3StoreExtractGraphQLNodes(conn)...)
-			} else if arr := wave3StoreAsSlice(t[arrKey]); len(arr) > 0 {
-				for _, it := range arr {
-					if m := waveCommonAsMap(it); m != nil && wave3StorePlain(m["title"], 200) != "" {
-						*products = append(*products, m)
-					}
-				}
-			}
-		}
-		for _, colKey := range []string{"collections", "featuredCollections"} {
-			if colConn := waveCommonAsMap(t[colKey]); colConn != nil {
-				*collections = append(*collections, wave3StoreExtractGraphQLNodes(colConn)...)
-			} else if colArr := wave3StoreAsSlice(t[colKey]); len(colArr) > 0 {
-				for _, it := range colArr {
-					if m := waveCommonAsMap(it); m != nil && wave3StorePlain(m["title"], 160) != "" {
-						*collections = append(*collections, m)
-					}
-				}
-			}
-		}
-		for k, v := range t {
-			if k == "shop" || k == "product" || k == "products" || k == "recommendedProducts" || k == "featuredProducts" || k == "items" || k == "collections" || k == "featuredCollections" {
-				continue
-			}
-			wave3StoreWalkHydrogenData(v, shopInfo, products, collections, depth+1)
-		}
-	case []any:
-		for i, it := range t {
-			if i >= 20 {
-				break
-			}
-			wave3StoreWalkHydrogenData(it, shopInfo, products, collections, depth+1)
-		}
-	}
-}
-
-func wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	slice := truncateUTF8SafeFullDocGo(rawHTML, 256*1024)
-	if !strings.Contains(slice, "__remixContext") {
-		return nil
-	}
-	idx := strings.Index(slice, "__remixContext")
-	if idx < 0 {
-		return nil
-	}
-	tail := rawHTML[idx:]
-	if !wave3StoreContainsShopifyHydrogenToken(truncateUTF8SafeFullDocGo(tail, 1024*1024)) {
-		return nil
-	}
-	braceRel := strings.IndexByte(tail, '{')
-	if braceRel < 0 || braceRel > 48 {
-		return nil
-	}
-	rawJSON, _, ok := ExtractBalancedJSONAt(tail, braceRel, 1024*1024)
-	if !ok || rawJSON == "" || !wave3StoreContainsShopifyHydrogenToken(rawJSON) {
-		return nil
-	}
-	parsed, okP := decodeJSONWithNumbers([]byte(rawJSON))
-	if !okP || parsed == nil {
-		return nil
-	}
-	root := waveCommonAsMap(parsed)
-	state := waveCommonAsMap(root["state"])
-	loaderData := waveCommonAsMap(state["loaderData"])
-	if len(loaderData) == 0 {
-		return nil
-	}
-	if errs := waveCommonAsMap(state["errors"]); len(errs) > 0 && len(loaderData) <= 1 {
-		// Remix error boundary without active route data
-		if _, hasRootOnly := loaderData["root"]; hasRootOnly && len(loaderData) == 1 {
-			return nil
-		}
-	}
-
-	var shopInfo map[string]any
-	var products []map[string]any
-	var collections []map[string]any
-	wave3StoreWalkHydrogenData(loaderData, &shopInfo, &products, &collections, 0)
-
-	doc := ParseHTMLDoc(rawHTML, 256*1024)
-	shopName := wave3StorePlain(shopInfo["name"], 160)
-	shopDesc := wave3StorePlain(shopInfo["description"], 400)
-	pageTitle := wave3StoreFirstNonEmpty(
-		wave3StorePlain(doc.Text("h1"), 220),
-		wave3StorePlain(doc.Text("title"), 220),
-		shopName,
-	)
-
-	if len(products) == 0 && len(collections) == 0 && shopName == "" {
-		return nil
-	}
-
-	var md []string
-	var recs []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-
-	md = append(md, "# "+escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(pageTitle, "Shopify Hydrogen Storefront")))
-	var metaBullets []string
-	if shopName != "" {
-		metaBullets = append(metaBullets, "- **Store**: "+escapeDeclMarkdownBrackets(shopName))
-	}
-	metaBullets = append(metaBullets, "- **Framework**: Shopify Hydrogen (Remix SSR)")
-	if prim := waveCommonAsMap(shopInfo["primaryDomain"]); prim != nil {
-		if pu := waveCommonResolveHTTPURL(wave3StorePlain(prim["url"], 300), baseURL, true); pu != "" {
-			metaBullets = append(metaBullets, "- **Domain**: "+pu)
-			wave3StoreAppendLink(&links, seenLinks, pu)
-		}
-	}
-	md = append(md, strings.Join(metaBullets, "\n"))
-	if shopDesc != "" {
-		md = append(md, shopDesc)
-	}
-
-	seenProd := map[string]bool{}
-	var prodRows []string
-	for _, p := range products {
-		if len(recs) >= wave3StoreMaxRecords {
-			break
-		}
-		pt := wave3StorePlain(p["title"], 200)
-		if pt == "" {
-			continue
-		}
-		ph := wave3StorePlain(p["handle"], 140)
-		key := strings.ToLower(pt + "|" + ph)
-		if seenProd[key] {
-			continue
-		}
-		seenProd[key] = true
-		vendor := wave3StorePlain(p["vendor"], 120)
-		pr := waveCommonAsMap(p["priceRange"])
-		price := wave3StoreFormatMoneyV2(waveCommonAsMap(pr["minVariantPrice"]))
-		if price == "" {
-			if sv := waveCommonAsMap(p["selectedVariant"]); sv != nil {
-				price = wave3StoreFormatMoneyV2(waveCommonAsMap(sv["price"]))
-			}
-		}
-		pURL := ""
-		if ph != "" {
-			pURL = waveCommonResolveHTTPURL("/products/"+ph, baseURL, true)
-			wave3StoreAppendLink(&links, seenLinks, pURL)
-		}
-		titleCell := escapeDeclMarkdownBrackets(pt)
-		if pURL != "" {
-			titleCell = fmt.Sprintf("[%s](%s)", titleCell, pURL)
-		}
-		prodRows = append(prodRows, fmt.Sprintf("| %s | %s | %s |",
-			titleCell, escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(vendor, "-")), wave3StoreFirstNonEmpty(price, "-")))
-		rec := map[string]any{"type": "product", "title": pt}
-		if ph != "" {
-			rec["handle"] = ph
-		}
-		if vendor != "" {
-			rec["vendor"] = vendor
-		}
-		if price != "" {
-			rec["price"] = price
-		}
-		if pURL != "" {
-			rec["url"] = pURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(prodRows) > 0 {
-		md = append(md, "## Products\n\n| Product | Vendor | Price |\n|---|---|---|\n"+strings.Join(prodRows, "\n"))
-	}
-
-	var colLines []string
-	for i, c := range collections {
-		if i >= 15 {
-			break
-		}
-		ct := wave3StorePlain(c["title"], 160)
-		if ct == "" {
-			continue
-		}
-		ch := wave3StorePlain(c["handle"], 120)
-		cURL := ""
-		if ch != "" {
-			cURL = waveCommonResolveHTTPURL("/collections/"+ch, baseURL, true)
-			wave3StoreAppendLink(&links, seenLinks, cURL)
-		}
-		if cURL != "" {
-			colLines = append(colLines, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(ct), cURL))
-		} else {
-			colLines = append(colLines, "- "+escapeDeclMarkdownBrackets(ct))
-		}
-		if len(recs) < wave3StoreMaxRecords {
-			recs = append(recs, map[string]any{"type": "collection", "title": ct, "handle": ch})
-		}
-	}
-	if len(colLines) > 0 {
-		md = append(md, "## Collections\n\n"+strings.Join(colLines, "\n"))
-	}
-
-	if len(recs) == 0 && shopName != "" {
-		// Shop metadata present — ensure meaningful DOM content exists so empty shell is rejected
-		bodyText := waveCommonCleanText(doc.Text("main"))
-		if bodyText == "" {
-			bodyText = waveCommonCleanText(doc.Text("body"))
-		}
-		if len(bodyText) < 40 && shopDesc == "" {
-			return nil
-		}
-		recs = append(recs, map[string]any{"type": "shop", "name": shopName, "framework": "shopify-hydrogen"})
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pageTitle,
-		Description: shopDesc,
-		Markdown:    strings.Join(md, "\n\n"),
-		Links:       links,
-		Records:     recs,
-	}
-}
-
-// ── #264: Recharge & Bold Subscriptions HTML Extractor ──────────────────────────────────────────
-
-func wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Cheap byte prefilter: must contain Recharge or Bold Subscriptions markers
-	hasRechargeMarker := strings.Contains(rawHTML, "rechargecdn.com") ||
-		strings.Contains(rawHTML, "rechargepayments.com") ||
-		strings.Contains(rawHTML, "rc-widget") ||
-		strings.Contains(rawHTML, "rc-selling-plans") ||
-		strings.Contains(rawHTML, "variant-purchase-selector") ||
-		strings.Contains(rawHTML, "selling_plans_size") ||
-		strings.Contains(rawHTML, "selling_plan_groups")
-	hasBoldMarker := strings.Contains(rawHTML, "boldapps.net") ||
-		strings.Contains(rawHTML, "bold-subscriptions") ||
-		strings.Contains(rawHTML, "bold_subscriptions") ||
-		strings.Contains(rawHTML, "bold-ro__") ||
-		strings.Contains(rawHTML, "bsub-widget")
-	if !hasRechargeMarker && !hasBoldMarker {
-		return nil
-	}
-
-	// Non-preemption guard: verify genuine subscription / selling-plan data is present
-	// so normal Shopify PDPs without active subscriptions fall through cleanly to shopify_html.
-	hasSellingPlans := false
-	explicitZeroPlans := false
-	if idx := indexFoldASCIIExtract(rawHTML, "selling_plans_size"); idx >= 0 {
-		winEnd := idx + 64
-		if winEnd > len(rawHTML) {
-			winEnd = len(rawHTML)
-		}
-		if m := wave3StoreRxSellingSize.FindStringSubmatch(rawHTML[idx:winEnd]); len(m) == 2 {
-			if n, err := strconv.Atoi(m[1]); err == nil {
-				if n > 0 {
-					hasSellingPlans = true
-				} else {
-					explicitZeroPlans = true
-				}
-			}
-		}
-	}
-	if !hasSellingPlans {
-		hasSellingPlans = indexFoldASCIIExtract(rawHTML, "selling_plan_groups") >= 0 ||
-			indexFoldASCIIExtract(rawHTML, "rc-option--subsave") >= 0 ||
-			indexFoldASCIIExtract(rawHTML, "bold-ro__recurring") >= 0 ||
-			indexFoldASCIIExtract(rawHTML, "bsub-widget__plan") >= 0
-		if !hasSellingPlans && !explicitZeroPlans {
-			probe := truncateUTF8SafeFullDocGo(rawHTML, 128*1024)
-			hasSellingPlans = indexFoldASCIIExtract(probe, `data-one-time-only="false"`) >= 0 ||
-				indexFoldASCIIExtract(probe, `data-one-time-only='false'`) >= 0 ||
-				indexFoldASCIIExtract(probe, "subscribe & save") >= 0 ||
-				indexFoldASCIIExtract(probe, "subscribe &amp; save") >= 0 ||
-				indexFoldASCIIExtract(probe, "subscribe and save") >= 0 ||
-				indexFoldASCIIExtract(probe, "delivery every") >= 0
-		}
-	}
-	if !hasSellingPlans {
-		return nil
-	}
-
-	doc := ParseHTMLDoc(rawHTML, 512*1024)
-	title := wave3StoreFirstNonEmpty(
-		wave3StorePlain(doc.Text("h1"), 220),
-		wave3StorePlain(doc.AttrOf(`meta[property="og:title"]`, "content"), 220),
-		wave3StorePlain(doc.Text("title"), 220),
-	)
-	if title == "" {
-		return nil
-	}
-
-	var provider []string
-	if hasRechargeMarker {
-		provider = append(provider, "Recharge")
-	}
-	if hasBoldMarker {
-		provider = append(provider, "Bold Subscriptions")
-	}
-
-	// Extract Product context from JSON-LD + meta tags + DOM
-	brand := wave3StorePlain(doc.AttrOf(`meta[property="og:site_name"]`, "content"), 140)
-	price := ""
-	currency := wave3StoreValidateCurrency(doc.AttrOf(`meta[property="product:price:currency"]`, "content"))
-	if pMeta := doc.AttrOf(`meta[property="product:price:amount"]`, "content"); pMeta != "" {
-		if pv, okP := wave3StoreValidatePrice(pMeta); okP {
-			price = pv
-		}
-	}
-	sku := ""
-	desc := wave3StorePlain(doc.AttrOf(`meta[name="description"]`, "content"), 500)
-	availability := ""
-
-	for _, m := range ExtractJSONLDObjects(rawHTML, 25) {
-		isProduct := false
-		if tp, okT := m["@type"].(string); okT && strings.EqualFold(tp, "Product") {
-			isProduct = true
-		} else if tps, okArr := m["@type"].([]any); okArr {
-			for _, t := range tps {
-				if ts, okS := t.(string); okS && strings.EqualFold(ts, "Product") {
-					isProduct = true
-					break
-				}
-			}
-		}
-		if !isProduct {
-			continue
-		}
-		if pt := wave3StorePlain(m["name"], 220); pt != "" {
-			title = pt
-		}
-		if b := waveCommonAsMap(m["brand"]); b != nil {
-			brand = wave3StoreFirstNonEmpty(wave3StorePlain(b["name"], 140), brand)
-		} else if bs := wave3StorePlain(m["brand"], 140); bs != "" {
-			brand = bs
-		}
-		sku = wave3StoreFirstNonEmpty(wave3StorePlain(m["sku"], 80), sku)
-		desc = wave3StoreFirstNonEmpty(wave3StorePlain(m["description"], 1200), desc)
-		offers := waveCommonAsMap(m["offers"])
-		if offers == nil {
-			if arr := wave3StoreAsSlice(m["offers"]); len(arr) > 0 {
-				offers = waveCommonAsMap(arr[0])
-			}
-		}
-		if offers != nil {
-			if pv, okP := wave3StoreValidatePrice(offers["price"]); okP {
-				price = pv
-			} else if pv, okP := wave3StoreValidatePrice(offers["lowPrice"]); okP {
-				price = pv
-			}
-			if c := wave3StoreValidateCurrency(wave3StorePlain(offers["priceCurrency"], 10)); c != "" {
-				currency = c
-			}
-			if av := wave3StorePlain(offers["availability"], 80); av != "" {
-				availability = av
-			}
-		}
-		break
-	}
-
-	// Extract selling_plan_groups JSON if embedded
-	type planItem struct {
-		Group string
-		Name  string
-		Info  string
-	}
-	var plans []planItem
-	seenPlan := map[string]bool{}
-	if idx := strings.Index(rawHTML, `"selling_plan_groups"`); idx >= 0 {
-		tail := rawHTML[idx+len(`"selling_plan_groups"`):]
-		if arrStart := strings.IndexByte(tail, '['); arrStart >= 0 && arrStart < 16 {
-			if rawArr, _, okArr := ExtractBalancedJSONAt(tail, arrStart, 128*1024); okArr {
-				if parsedArr, okJ := decodeJSONWithNumbers([]byte(rawArr)); okJ {
-					for _, g := range wave3StoreAsSlice(parsedArr) {
-						gm := waveCommonAsMap(g)
-						if gm == nil {
-							continue
-						}
-						gName := wave3StorePlain(gm["name"], 120)
-						for _, sp := range wave3StoreAsSlice(gm["selling_plans"]) {
-							spm := waveCommonAsMap(sp)
-							if spm == nil {
-								continue
-							}
-							spName := wave3StorePlain(spm["name"], 160)
-							spDesc := wave3StorePlain(spm["description"], 200)
-							if spName != "" && !seenPlan[spName] {
-								seenPlan[spName] = true
-								plans = append(plans, planItem{Group: gName, Name: spName, Info: spDesc})
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// Also extract DOM subscription options (Recharge/Bold selectors)
-	for _, opt := range doc.Select(`variant-purchase-selector option, .rc-selling-plans option, .rc-option__label, .bold-ro__recurring-lbl, .bsub-widget__plan-header, [data-selling-plan-id]`, 25) {
-		txt := waveCommonCleanText(opt.Text())
-		if len(txt) < 3 || len(txt) > 160 || seenPlan[txt] {
-			continue
-		}
-		seenPlan[txt] = true
-		plans = append(plans, planItem{Group: "Subscription Option", Name: txt})
-	}
-
-	shopDomain := ""
-	if idx := indexFoldASCIIExtract(rawHTML, "rechargecdn.com"); idx >= 0 {
-		winEnd := idx + 256
-		if winEnd > len(rawHTML) {
-			winEnd = len(rawHTML)
-		}
-		if sm := wave3StoreRxRechargeShop.FindStringSubmatch(rawHTML[idx:winEnd]); len(sm) == 2 {
-			shopDomain = sm[1]
-		}
-	}
-
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	bullets = append(bullets, "- **Subscription Provider**: "+strings.Join(provider, ", "))
-	if brand != "" {
-		bullets = append(bullets, "- **Brand**: "+escapeDeclMarkdownBrackets(brand))
-	}
-	if price != "" {
-		priceOut := price
-		if currency != "" {
-			priceOut = currency + " " + price
-		}
-		bullets = append(bullets, "- **Price**: "+priceOut)
-	}
-	if sku != "" {
-		bullets = append(bullets, "- **SKU**: `"+sku+"`")
-	}
-	if availability != "" {
-		bullets = append(bullets, "- **Availability**: "+escapeDeclMarkdownBrackets(availability))
-	}
-	if shopDomain != "" {
-		bullets = append(bullets, "- **Shop**: `"+shopDomain+"`")
-	}
-	if m := wave3StoreRxSellingSize.FindStringSubmatch(rawHTML); len(m) == 2 {
-		bullets = append(bullets, "- **Selling Plans Count**: "+m[1])
-	}
-	md = append(md, strings.Join(bullets, "\n"))
-
-	if desc != "" {
-		md = append(md, "## Product Details\n\n"+desc)
-	}
-
-	var planRecs []map[string]any
-	if len(plans) > 0 {
-		var rows []string
-		for i, p := range plans {
-			if i >= 20 {
-				break
-			}
-			rows = append(rows, fmt.Sprintf("| %s | %s | %s |",
-				escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(p.Group, "-")),
-				escapeDeclMarkdownBrackets(p.Name),
-				escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(p.Info, "-"))))
-			planRecs = append(planRecs, map[string]any{
-				"group": p.Group,
-				"name":  p.Name,
-				"info":  p.Info,
-			})
-		}
-		md = append(md, "## Subscription Plans\n\n| Group | Plan | Details |\n|---|---|---|\n"+strings.Join(rows, "\n"))
-	}
-
-	rec := map[string]any{
-		"title":     title,
-		"providers": provider,
-	}
-	if price != "" {
-		rec["price"] = price
-	}
-	if currency != "" {
-		rec["currency"] = currency
-	}
-	if len(planRecs) > 0 {
-		rec["selling_plans"] = planRecs
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: wave3StorePlain(desc, 260),
-		Markdown:    strings.Join(md, "\n\n"),
-		Records:     []map[string]any{rec},
-	}
-}
 
 // ── #265: Shopify Filter Apps (Boost Commerce / Globo) JSON Formatter ───────────────────────────
 
@@ -1588,167 +943,6 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 		Description: desc,
 		Markdown:    strings.Join(md, "\n\n"),
 		Links:       links,
-		Records:     recs,
-	}
-}
-
-// ── #270: Klaviyo & Attentive Read-Only Onsite Form / Tag Metadata Extractor ────────────────────
-
-func wave3StoreExtractKlaviyoAttentiveHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Cheap byte prefilter
-	hasKlaviyo := strings.Contains(rawHTML, "static.klaviyo.com") ||
-		strings.Contains(rawHTML, "klaviyo.js") ||
-		strings.Contains(rawHTML, "klaviyo-form") ||
-		strings.Contains(rawHTML, "_learnq")
-	hasAttentive := strings.Contains(rawHTML, "cdn.attn.tv") ||
-		strings.Contains(rawHTML, "attn.tv")
-	if !hasKlaviyo && !hasAttentive {
-		return nil
-	}
-
-	// CRITICAL Alphabetical Preemption Yield:
-	// "klaviyo-attentive-forms" precedes "shopify" ("s") and "woocommerce" ("w") in reg.universal!
-	// MUST yield (return nil) on product/collection PDPs, commerce platforms, and Product/Article/Recipe/Event/Course/JobPosting JSON-LD pages.
-	if u, err := url.Parse(strings.TrimSpace(baseURL)); err == nil {
-		lowPath := strings.ToLower(u.Path)
-		if strings.Contains(lowPath, "/products/") || strings.Contains(lowPath, "/product/") || strings.Contains(lowPath, "/collections/") {
-			return nil
-		}
-	}
-	probe := truncateUTF8SafeFullDocGo(rawHTML, 256*1024)
-	if indexFoldASCIIExtract(rawHTML, "shopify.shop") >= 0 ||
-		indexFoldASCIIExtract(rawHTML, "cdn.shopify.com") >= 0 ||
-		indexFoldASCIIExtract(rawHTML, "woocommerce-") >= 0 ||
-		indexFoldASCIIExtract(probe, `og:type="product"`) >= 0 ||
-		indexFoldASCIIExtract(probe, `og:type='product'`) >= 0 ||
-		(indexFoldASCIIExtract(probe, "og:type") >= 0 && wave3StoreRxOGTypeProduct.MatchString(probe)) {
-		return nil
-	}
-	if hasJSONLDScriptToken(rawHTML) {
-		for _, obj := range ExtractJSONLDObjects(rawHTML, 40) {
-			for _, t := range normalizeSchemaTypesSchemaGo(obj["@type"]) {
-				switch strings.ToLower(t) {
-				case "product", "productgroup", "article", "newsarticle", "blogposting", "recipe", "event", "course", "jobposting":
-					return nil
-				}
-			}
-		}
-	}
-	if typeProbe := wave3StoreCollectWindows(rawHTML, []string{`"@type"`}, 16, 256, 20); typeProbe != "" && wave3StoreRxProductJSONLD.MatchString(typeProbe) {
-		return nil
-	}
-
-	// Extract read-only Klaviyo & Attentive metadata (NEVER submit forms) using bounded anchor windows
-	var companyIDs []string
-	seenCID := map[string]bool{}
-	if cidProbe := wave3StoreCollectWindows(rawHTML, []string{"klaviyo.js", "company_id=", "_learnq"}, 96, 160, 12); cidProbe != "" {
-		for _, m := range wave3StoreRxKlaviyoCID.FindAllStringSubmatch(cidProbe, 10) {
-			cid := wave3StoreFirstNonEmpty(m[1], m[2], m[3], m[4])
-			if cid != "" && !seenCID[cid] {
-				seenCID[cid] = true
-				companyIDs = append(companyIDs, cid)
-			}
-		}
-	}
-
-	var formIDs []string
-	seenFID := map[string]bool{}
-	if fidProbe := wave3StoreCollectWindows(rawHTML, []string{"klaviyo-form"}, 32, 96, 15); fidProbe != "" {
-		for _, m := range wave3StoreRxKlaviyoFormID.FindAllStringSubmatch(fidProbe, 15) {
-			fid := wave3StoreFirstNonEmpty(m[1], m[2])
-			if fid != "" && !seenFID[fid] {
-				seenFID[fid] = true
-				formIDs = append(formIDs, fid)
-			}
-		}
-	}
-
-	var attentiveSlugs []string
-	seenAtt := map[string]bool{}
-	if attProbe := wave3StoreCollectWindows(rawHTML, []string{"cdn.attn.tv"}, 16, 120, 10); attProbe != "" {
-		for _, m := range wave3StoreRxAttentiveTag.FindAllStringSubmatch(attProbe, 10) {
-			slug := strings.TrimSpace(m[1])
-			if slug != "" && !seenAtt[slug] {
-				seenAtt[slug] = true
-				attentiveSlugs = append(attentiveSlugs, slug)
-			}
-		}
-	}
-
-	if len(companyIDs) == 0 && len(formIDs) == 0 && len(attentiveSlugs) == 0 {
-		return nil
-	}
-
-	doc := ParseHTMLDoc(rawHTML, 256*1024)
-	siteTitle := wave3StoreFirstNonEmpty(
-		wave3StorePlain(doc.AttrOf(`meta[property="og:site_name"]`, "content"), 180),
-		wave3StorePlain(doc.Text("h1"), 180),
-		wave3StorePlain(doc.Text("title"), 180),
-		ExtractSlugTitleFromURL(baseURL),
-	)
-	desc := wave3StorePlain(doc.AttrOf(`meta[name="description"]`, "content"), 400)
-
-	// Collect read-only offer / signup prompt snippets if embedded in Klaviyo/Attentive form containers
-	var offerSnippets []string
-	seenOffer := map[string]bool{}
-	for _, sel := range []string{`[class*="klaviyo-form"]`, `[data-testid*="klaviyo"]`, `[id*="attentive"]`} {
-		for _, el := range doc.Select(sel, 8) {
-			txt := waveCommonCleanText(el.Text())
-			if len(txt) >= 6 && len(txt) <= 240 && !seenOffer[txt] {
-				seenOffer[txt] = true
-				offerSnippets = append(offerSnippets, txt)
-			}
-		}
-	}
-
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(siteTitle, "Klaviyo & Attentive Onsite Metadata")))
-	var bullets []string
-	bullets = append(bullets, "- **Extraction Mode**: Read-only onsite marketing & signup metadata (no form submission)")
-	if len(companyIDs) > 0 {
-		bullets = append(bullets, "- **Klaviyo Company IDs**: `"+strings.Join(companyIDs, "`, `")+"`")
-	}
-	if len(formIDs) > 0 {
-		bullets = append(bullets, "- **Klaviyo Form IDs**: `"+strings.Join(formIDs, "`, `")+"`")
-	}
-	if len(attentiveSlugs) > 0 {
-		bullets = append(bullets, "- **Attentive Tag Slugs**: `"+strings.Join(attentiveSlugs, "`, `")+"`")
-	}
-	md = append(md, strings.Join(bullets, "\n"))
-	if desc != "" {
-		md = append(md, desc)
-	}
-	if len(offerSnippets) > 0 {
-		var lines []string
-		for _, o := range offerSnippets {
-			lines = append(lines, "- "+escapeDeclMarkdownBrackets(o))
-		}
-		md = append(md, "## Onsite Signup Offers (Read-Only)\n\n"+strings.Join(lines, "\n"))
-	}
-
-	var recs []map[string]any
-	if len(companyIDs) > 0 || len(formIDs) > 0 {
-		recs = append(recs, map[string]any{
-			"platform":    "klaviyo",
-			"company_ids": companyIDs,
-			"form_ids":    formIDs,
-			"read_only":   true,
-		})
-	}
-	if len(attentiveSlugs) > 0 {
-		recs = append(recs, map[string]any{
-			"platform":   "attentive",
-			"brand_slug": attentiveSlugs[0],
-			"slugs":      attentiveSlugs,
-			"read_only":  true,
-		})
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       siteTitle,
-		Description: desc,
-		Markdown:    strings.Join(md, "\n\n"),
 		Records:     recs,
 	}
 }

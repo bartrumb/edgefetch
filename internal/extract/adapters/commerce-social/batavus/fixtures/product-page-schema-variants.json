@@ -1,0 +1,28 @@
+{
+  "adapterId": "batavus",
+  "mode": "html",
+  "inputUrl": "https://batavus.com/nl-nl/products/city-bike",
+  "mockPayload": "<!doctype html><html><head><title>City Bike</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script type=\"application/ld+json\">{\"@type\": \"ProductGroup\", \"name\": \"City Bike\", \"brand\": \"Batavus\", \"hasVariant\": [{\"@type\": \"Product\", \"@id\": \"#v1\", \"name\": \"City Bike - 53\", \"sku\": \"v1\", \"image\": {\"url\": \"https://cdn.shopify.com/s/files/1/0001/bike.jpg\"}, \"offers\": {\"price\": \"1,200.00\", \"availability\": \"SoldOut\"}}, {\"sku\": \"v2\", \"name\": \"City Bike\", \"offers\": [{\"lowPrice\": 1300, \"availability\": \"OnlineOnly\"}]}]}</script></head><body></body></html>",
+  "expectTitleIncludes": "City Bike",
+  "expectMarkdownIncludes": [
+    "| City Bike - 53 | `v1` | 1200.00 | Out of Stock |",
+    "| City Bike | `v2` | 1300.00 | In Stock |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

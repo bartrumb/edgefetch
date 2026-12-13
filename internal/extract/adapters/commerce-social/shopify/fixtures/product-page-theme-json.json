@@ -1,0 +1,31 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-desk-lamp?variant=1",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Desk Lamp</title><link rel=\"preconnect\" href=\"https://cdn.shopify.com\"><script>Shopify.shop = \"lumo-example.myshopify.com\"; Shopify.currency = {\"active\":\"CAD\",\"rate\":\"1.36\"};</script></head><body><div data-product-id=\"777\">x</div><script type=\"application/json\" data-product-reviews>{\"widget\": \"reviews\", \"count\": 12}</script><script type=\"text/template\" data-product-json>{\"title\":\"Template\"}</script><script type=\"application/json\" data-product-json>{\"id\": 777, \"title\": \"Lumo Desk Lamp & Dimmer\", \"handle\": \"lumo-desk-lamp\", \"description\": \"<p>A <b>warm<\\/b> lamp.<\\/p><ul><li>Dimmable<\\/li><\\/ul><img src=\\\"http://cdn.example.com/plain.png\\\"><script>x()<\\/script>\", \"published_at\": \"2025-01-02T03:04:05-05:00\", \"vendor\": \"Lumo\", \"type\": \"Lamps\", \"tags\": [\"desk_lamps\", \"new\"], \"price\": 4950, \"images\": [\"//cdn.shopify.com/s/files/1/0001/lamp.jpg?v=1\", \"https://cdn.shopify.com/s/files/1/0001/lamp.jpg?v=1\", \"http://cdn.example.com/plain.png\"], \"options\": [\"Finish\", \"Title\"], \"variants\": [{\"id\": 1, \"title\": \"Black\", \"sku\": \"LU_12|BLK\", \"price\": 4950, \"compare_at_price\": 6000, \"available\": true, \"options\": [\"Black\"], \"barcode\": \"00012345\", \"inventory_policy\": \"continue\", \"inventory_quantity\": -2, \"grams\": 1200.4}, {\"id\": 2, \"title\": \"White\", \"sku\": \"LU_12|WHT\", \"price\": 5200, \"compare_at_price\": 0, \"available\": false, \"options\": [\"White\"], \"inventory_policy\": \"deny\", \"inventory_quantity\": 3, \"featured_image\": {\"src\": \"//cdn.shopify.com/s/files/1/0001/white.jpg\"}}, {\"id\": 3, \"title\": \"Default Title\", \"sku\": null, \"price\": 5300, \"available\": true, \"option1\": \"Brass\", \"option2\": \"Default Title\", \"featured_image\": \"//cdn.shopify.com/s/files/1/0001/brass.jpg\"}]}</script></body></html>",
+  "expectTitleIncludes": "Lumo Desk Lamp & Dimmer",
+  "expectMarkdownIncludes": [
+    "- **Tags**: desk\\_lamps, new",
+    "| Black | `LU_12\\|BLK` | CAD 49.50 | CAD 60.00 | Backorder / Preorder |",
+    "| White | `LU_12\\|WHT` | CAD 52.00 | - | Out of Stock |",
+    "| Lumo Desk Lamp & Dimmer | - | CAD 53.00 | - | Available |",
+    "A **warm** lamp."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

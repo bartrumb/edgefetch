@@ -1,0 +1,47 @@
+{
+  "adapterId": "squarespace-commerce",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/shop",
+  "mockPayload": "<!doctype html><html><head><title>Shop</title><script>Static.SQUARESPACE_CONTEXT = {\"productType\":1};</script></head><body><h1>Shop [all]</h1><div class=\"ProductList-item\" data-item-id=\" i1 \"><a href=\"/shop/p/pink\"><h2 class=\"grid-title\">Pink | Legg[ings]</h2></a><div class=\"product-price\">$65.00</div></div><div class=\"product-item\" data-item-id=\"a2\"><a href=\"/a2\"><h2 class=\"grid-title\">A2</h2></a><div class=\"product-price\">A$5</div></div><div class=\"product-item\" data-item-id=\"a3\"><a href=\"/a3\"><h2 class=\"grid-title\">A3</h2></a><div class=\"product-price\">au$5</div></div><div class=\"product-item\" data-item-id=\"a4\"><a href=\"/a4\"><h2 class=\"grid-title\">A4</h2></a><div class=\"product-price\">C$5</div></div><div class=\"product-item\" data-item-id=\"a5\"><a href=\"/a5\"><h2 class=\"grid-title\">A5</h2></a><div class=\"product-price\">CA$5</div></div><div class=\"product-item\" data-item-id=\"a6\"><a href=\"/a6\"><h2 class=\"grid-title\">A6</h2></a><div class=\"product-price\">NZ$5</div></div><div class=\"product-item\" data-item-id=\"a7\"><a href=\"/a7\"><h2 class=\"grid-title\">A7</h2></a><div class=\"product-price\">R$5</div></div><div class=\"product-item\" data-item-id=\"a8\"><a href=\"/a8\"><h2 class=\"grid-title\">A8</h2></a><div class=\"product-price\">HK$5</div></div><div class=\"product-item\" data-item-id=\"a9\"><a href=\"/a9\"><h2 class=\"grid-title\">A9</h2></a><div class=\"product-price\">US$5</div></div><div class=\"product-item\" data-item-id=\"a10\"><a href=\"/a10\"><h2 class=\"grid-title\">A10</h2></a><div class=\"product-price\">£5</div></div><div class=\"product-item\" data-item-id=\"a11\"><a href=\"/a11\"><h2 class=\"grid-title\">A11</h2></a><div class=\"product-price\">usd 1,250</div></div><div class=\"product-item\" data-item-id=\"a12\"><a href=\"/a12\"><h2 class=\"grid-title\">A12</h2></a><div class=\"product-price\">5 eur</div></div><div class=\"grid-item\"><a href=\"https://shop.example.com/shop/p/blue\"><h2 class=\"grid-title\">Blue Top</h2></a><div class=\"product-price\">1.299,00 EUR</div></div><div class=\"product-item\" data-item-id=\"x\"><a href=\"/y\"><h2 class=\"grid-title\"> </h2></a><div class=\"product-price\">$1</div></div><div class=\"product-item\"><a href=\"javascript:alert(1)\"><h2 class=\"grid-title\">Red Top</h2></a><div class=\"product-price\">Sold out</div></div><div class=\"product-item\" data-item-id=\"i5\"><a href=\"/shop/p/gift\"><h2 class=\"grid-title\">Gift Card</h2></a><div class=\"product-price\">from €5</div></div></body></html>",
+  "expectTitleIncludes": "Shop",
+  "expectMarkdownIncludes": [
+    "](https://shop.example.com/shop/p/pink) | USD 65.00 |",
+    "| EUR 1299.00 |",
+    "| BRL 5.00 |",
+    "| USD 1250.00 |",
+    "[Red Top](https://shop.example.com/shop)",
+    "| EUR 5.00 |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "blog-grid",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Journal</title><!-- This is Squarespace. --><script>Static.SQUARESPACE_CONTEXT = {};</script></head><body><h1>Journal</h1><div class=\"grid-item\" data-item-id=\"a1\"><a href=\"/blog/one\"><h2 class=\"grid-title\">How we sew</h2></a></div><div class=\"grid-item\" data-item-id=\"a2\"><a href=\"/blog/two\"><h2 class=\"grid-title\">Summer colours</h2></a></div></body></html>"
+    },
+    {
+      "name": "plain-page",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Lamp</title><!-- This is Squarespace. --></head><body><h1>Lamps</h1><p>Lamps for every room of the house, shipped in two days.</p></body></html>"
+    },
+    {
+      "name": "other-platform",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Lamp</title><script>\"productType\"</script></head><body><div class=\"product-item\" data-item-id=\"a\"><a href=\"/a\"><h2 class=\"grid-title\">Lamp</h2></a><div class=\"product-price\">$5</div></div></body></html>"
+    }
+  ]
+}

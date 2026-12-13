@@ -172,11 +172,11 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 func TestWave2bPrestaShopPrefilterAndLateHeadlessMarkers(t *testing.T) {
 	// 1. PrestaShop ASCII-fold prefilter: non-PrestaShop returns nil; case-insensitive DATA-PRODUCT + id_product matches.
 	nonPS := `<!doctype html><html><head><title>Generic Store</title></head><body><div data-custom="id_product">Widget</div></body></html>`
-	if got := ExtractWave2bCommerceHTML("https://shop.example.com/item", nonPS, "", "prestashop"); got != nil {
+	if got := extract.ApplyAdapterDSLV2HTML("prestashop", nonPS, "https://shop.example.com/item"); got != nil {
 		t.Fatalf("expected non-PrestaShop HTML without data-product to return nil, got %+v", got)
 	}
 	upperPS := `<!doctype html><html><head><title>Grill</title></head><body><div id="product-details" DATA-PRODUCT='{"id_product":42,"name":"Weber Master-Touch","reference":"W5770","price_amount":299.9,"currency":{"iso_code":"EUR"}}'></div></body></html>`
-	psRes := ExtractWave2bCommerceHTML("https://shop.example.com/barbecues/42-weber.html", upperPS, "", "prestashop")
+	psRes := extract.ApplyAdapterDSLV2HTML("prestashop", upperPS, "https://shop.example.com/barbecues/42-weber.html")
 	if psRes == nil || psRes.ExtractorID != "prestashop" || !strings.Contains(psRes.Title, "Weber Master-Touch") {
 		t.Fatalf("expected uppercase DATA-PRODUCT PrestaShop HTML to extract, got %+v", psRes)
 	}

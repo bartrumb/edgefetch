@@ -1,0 +1,29 @@
+{
+  "adapterId": "recharge-bold-subscriptions",
+  "mode": "html",
+  "inputUrl": "https://shop.example.com/products/lumo-coffee",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Coffee</title><script src=\"https://static.rechargecdn.com/assets/widget.js?shop=lumo-example.myshopify.com\"></script><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo Coffee\", \"sku\": \"C_1\", \"offers\": {\"price\": \"9\", \"priceCurrency\": \"EUR\"}}</script></head><body><div selling_plans_size=\"00\"></div><div data-selling-plan-id=\"7\">Every 2 weeks</div></body></html>",
+  "expectTitleIncludes": "Lumo Coffee",
+  "expectMarkdownIncludes": [
+    "- **Selling Plans Count**: 00",
+    "| Subscription Option | Every 2 weeks | - |",
+    "- **SKU**: `C_1`"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

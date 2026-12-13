@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func init() {
@@ -81,7 +82,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{
-			"result": catalog.ExtractShopifyProductHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
+			"result": extract.ApplyAdapterDSLV2HTMLAs("shopify", rawStr, m.URL, m.ExtractorID),
 		}, true, nil
 
 	case "commerce_is_woocommerce_html":
@@ -141,7 +142,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{
-			"result": catalog.ExtractWooCommerceProductHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
+			"result": extract.ApplyAdapterDSLV2HTMLAs("woocommerce", rawStr, m.URL, m.ExtractorID),
 		}, true, nil
 
 	case "commerce_extract_woocommerce_catalog_html":
@@ -185,7 +186,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{
-			"result": catalog.ExtractSquarespaceCommerceHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
+			"result": extract.ApplyAdapterDSLV2HTMLAs("squarespace-commerce", rawStr, m.URL, m.ExtractorID),
 		}, true, nil
 
 	case "commerce_is_bigcommerce_html":

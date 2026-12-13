@@ -1865,7 +1865,7 @@ func frozenBatch35FormatShopifyStorefrontCore(parsed any, host string) *Declarat
 		if prodConn == nil {
 			return nil
 		}
-		pNodes := wave3StoreExtractGraphQLNodes(prodConn)
+		pNodes := b50Wave3StoreExtractGraphQLNodes(prodConn)
 		if len(pNodes) == 0 {
 			return nil
 		}
@@ -1997,7 +1997,7 @@ func frozenBatch35FormatShopifyStorefrontCore(parsed any, host string) *Declarat
 	}
 	var variants []map[string]any
 	if vs, ok := prod["variants"].(map[string]any); ok {
-		vNodes := wave3StoreExtractGraphQLNodes(vs)
+		vNodes := b50Wave3StoreExtractGraphQLNodes(vs)
 		if len(vNodes) > 0 {
 			sb.WriteString("\n## Variants\n\n")
 			round2TableHeader(&sb, []string{"Variant", "SKU", "Price", "Compare At", "Available"})

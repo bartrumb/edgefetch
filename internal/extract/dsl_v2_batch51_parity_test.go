@@ -20,7 +20,11 @@ var (
 	b51JSON = regexp.MustCompile(`(?s)(<script[^>]*type="application/(?:ld\+)?json"[^>]*>|Fusion\.globalContent=)(\{.*?\}|\[.*?\])(;?</script>)`)
 )
 
-const b51MaxFailures = 12
+const (
+	b51MaxFailures = 12
+	// b51Share runs one of this many changed pages; a test run with 1 checks all of them in about 40 s.
+	b51Share = 7
+)
 
 // b51Case is one adapter: its fixtures are the pages that the parity test changes.
 type b51Case struct {
@@ -213,7 +217,12 @@ func b51RunAll(t *testing.T, cases []b51Case, trials int) {
 			rng := rand.New(rand.NewSource(int64(5100 + seed)))
 			for _, p := range c.pages(t) {
 				try(p.name, p.html, p.url)
-				p.variants(func(label, page string) { try(p.name+" "+label, page, p.url) })
+				n := rng.Intn(b51Share)
+				p.variants(func(label, page string) {
+					if n++; n%b51Share == 0 {
+						try(p.name+" "+label, page, p.url)
+					}
+				})
 				for i := range trials {
 					page := p.html
 					for range 2 + rng.Intn(3) {

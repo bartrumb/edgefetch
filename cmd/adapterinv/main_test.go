@@ -229,6 +229,11 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		t.Fatalf("expected 20 manual audit samples, got %d", rep1.ClassifierManualAudit.SampleSize)
 	}
 
+	for _, pa := range rep1.PureDataAdapters {
+		if pa.AdapterID == "shopify" || pa.AdapterID == "woocommerce" {
+			t.Fatalf("%s reads catalogs with Go (catalog.platform), so it is not a pure-data adapter", pa.AdapterID)
+		}
+	}
 	for _, ep := range rep1.EntryPoints {
 		if strings.Contains(ep.File, "\\") {
 			t.Fatalf("entry point %s has non-slash file path %q", ep.ID, ep.File)

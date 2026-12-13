@@ -309,7 +309,8 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 			}
 		}
 
-		if adapterUsedGo {
+		// `catalog.platform` selects a Go catalog reader, so the adapter keeps Go code even when all its routes are data.
+		if adapterUsedGo || m.Catalog != nil {
 			res.AdaptersWithGoCode++
 		} else {
 			sort.Strings(pureModes)

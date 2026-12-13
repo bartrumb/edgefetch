@@ -35,6 +35,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
     `bullhorn-career-portal`: a description keeps the text after a "<" ("GFR <15 ml/min"), links with spaces or
     brackets are encoded instead of dropped, and page-state boards of more than 100 jobs report their real total.
   - A page with real job postings is read also when it carries a Cloudflare Turnstile widget.
+  - Page state written as a JavaScript literal is read in time proportional to its size. A crafted script could keep
+    the reader busy for minutes; such a literal is now refused.
 - **Seventeen more site extractors are pure-data specs (DSL batch 48).** 1,031 of 1,124 routes (91.7%) are pure data.
   The output changes where the old one was wrong or incomplete:
   - Storefront product pages (`vtex`, `sap-commerce-occ`, `oracle-commerce`, `hcl-websphere-commerce`,

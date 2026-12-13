@@ -40,6 +40,25 @@ func b49JSON(v any) string {
 	return string(raw)
 }
 
+// TestDSLJSLiteralCostIsLinear feeds balanced literals whose every part makes the scanners read ahead to the end.
+func TestDSLJSLiteralCostIsLinear(t *testing.T) {
+	const size = 1_500_000
+	start := time.Now()
+	for _, unit := range []string{"=/[", "(/[", "a:/[,", "a:(/[ ,", "return/[", "a(,", "[,", "*a(,", "get a(,", "a:`\\u{`,", "...a,"} {
+		dslJSLiteralToJSONGo("{" + strings.Repeat(unit, size/len(unit)) + "}")
+		normalizeJSObjectLiteralToJSONM4("{a:" + strings.Repeat(unit, size/len(unit)) + "}")
+	}
+	if d := time.Since(start); d > 60*time.Second { // far above the linear cost, far below the minutes of a quadratic one
+		t.Errorf("hostile literals took %v", d)
+	}
+	if _, ok := dslJSLiteralToJSONGo("{a:" + strings.Repeat("`${", 1000) + "1" + strings.Repeat("}`", 1000) + "}"); ok {
+		t.Error("a template literal nested 1,000 deep was accepted")
+	}
+	if got, ok := dslJSLiteralToJSONGo("{a: `x${`y${1}`}`, b: /[/]/g, c: 2}"); !ok || !strings.Contains(got, `"c":`) {
+		t.Errorf("ordinary nesting = %q, %v", got, ok)
+	}
+}
+
 // FuzzDSLJSLiteralToJSON: what the hook accepts is always valid JSON of bounded size.
 func FuzzDSLJSLiteralToJSON(f *testing.F) {
 	f.Add(`{a: 'x', "b": [1,2,],}`)

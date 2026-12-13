@@ -1525,6 +1525,7 @@ htmlRoutes:
           fallback:
             guard:
               requireVars:
+                - notHome
                 - notSpa
                 - title
                 - desc
@@ -1565,6 +1566,14 @@ htmlRoutes:
                         cssRichText:
                           maxChars: 14000
             vars:
+              # A home page has a heading and a main block too, but it is not a job posting.
+              notHome:
+                template: '{requestUrl}'
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: '(?i)^https?://[^/?#]+/?(?:[a-z]{2}(?:[-_][a-z]{2})?/?|(?:home|index)(?:\.[a-z]{3,4})?/?)?(?:\?utm_[^#]*)?(?:#.*)?$'
+                    to: ''
               t1:
                 cssText:
                   - '#jobTitle'

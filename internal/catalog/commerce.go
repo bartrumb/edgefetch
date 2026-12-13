@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
@@ -579,10 +580,7 @@ func escapeGFMCell(val string, maxLen int) string {
 	if s == "" {
 		return "-"
 	}
-	if extract.UTF16Len(s) > maxLen {
-		return sliceUTF16Safe(s, maxLen-1) + "…"
-	}
-	return s
+	return dsl.CutTableCell(s, maxLen)
 }
 
 // FormatGFMTable formats headers and string rows into a GitHub-Flavored Markdown table.

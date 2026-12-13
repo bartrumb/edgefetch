@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"
+		xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"
+		xmlns:atom="http://www.w3.org/2005/Atom" >
+	<channel>
+		<opensearch:totalResults>27955</opensearch:totalResults>
+		<title>Job Search RSS</title>
+		<description></description>
+		<link>https://jobs.chronicle.com/jobsrss/?countrycode=US</link>
+		<atom:link href="https://jobs.chronicle.com/jobsrss/?countrycode=US" rel="self" type="application/rss+xml" />
+		<pubDate>Sun, 13 Dec 2026 18:07:04 -0500</pubDate>
+		<lastBuildDate>Sun, 13 Dec 2026 18:07:04 -0500</lastBuildDate>
+		<generator>The Chronicle of Higher Education Jobs</generator>
+		<item>
+			<title>Metro State University of Minnesota: State University Faculty - Assistant Professor of Industrial Engineering</title>
+			<description>
+Competitive Salary:
+
+Metro State University of Minnesota:
+All Job Postings will close at 12:01 a.m. CT on the specified
+Closing Date (if designated).
+
+Working Title:
+
+State University Faculty - Assistant
+St. Paul, Minnesota, United States
+</description>
+			<link>https://jobs.chronicle.com/job/38076195/state-university-faculty-assistant-professor-of-industrial-engineering/?TrackID=10&amp;utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=general</link>
+			<pubDate>Fri, 11 Dec 2026 05:00:00 -0500</pubDate>
+			<guid isPermaLink="true">https://jobs.chronicle.com/job/38076195/state-university-faculty-assistant-professor-of-industrial-engineering/?TrackID=10&amp;utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=general</guid>
+		</item>
+		<item>
+			<title>Tulane University: Department Chair and Martinez Endowed Chair of Biomedical Engineering</title>
+			<description>
+Salary is commensurate with qualifications and will include an administrative stipend for department chair duties:
+
+Tulane University:
+Job Description Tulane University, one of the nation's premier research institutions, seeks a collaborative and interdisciplinary scholar to serve ...
+New Orleans, Louisiana (US)
+</description>
+			<link>https://jobs.chronicle.com/job/38075019/department-chair-and-martinez-endowed-chair-of-biomedical-engineering/?TrackID=10&amp;utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=general</link>
+			<pubDate>Tue, 08 Dec 2026 15:17:00 -0500</pubDate>
+			<guid isPermaLink="true">https://jobs.chronicle.com/job/38075019/department-chair-and-martinez-endowed-chair-of-biomedical-engineering/?TrackID=10&amp;utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=general</guid>
+		</item>
+	</channel>
+</rss>

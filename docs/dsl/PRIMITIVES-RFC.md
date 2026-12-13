@@ -2273,7 +2273,7 @@ Batch 46 migrates five universal Schema.org HTML modes (`schema_vehicle_html`, `
 - **`guard.rejectSmallPage` (`internal/extract/dsl/small_page_guard.go`):** up to 4 rules `{ maxBytes, anyOf, unlessAny? }` (`maxBytes` `1..65536`, ≤ 16 ASCII texts of ≤ 128 chars per list). A page under `maxBytes` with an `anyOf` text and no `unlessAny` text is refused. Outage wording marks a short page, but is ordinary prose in a long article.
 - **`op: resolveUrl` `mode: encode`:** percent-encodes spaces, parentheses and brackets, and returns an `http` link to the page's own host (no port) as `https`. The result still passes the public-URL gate.
 - **`op: plainField` `mode: richMarkdown`:** the multi-line form of `plainField`. HTML becomes Markdown and line breaks stay; raw HTML and unsafe links are neutralized.
-- **`sections[].columns[].keepLink: true`:** for a cell that is one link, the 180-character cell limit counts only the label, so a long target is not cut into a broken link.
+- **`sections[].columns[].keepLink: true`:** accepted but no longer needed. The 180-character cell limit counts a link by its label in every cell, so a long target is never cut into a broken link.
 
 `internal/extract/dsl_v2_batch46_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, each challenge marker and size limit, and random edits. The intended differences are listed at the top of `dsl_v2_batch46_frozen_test.go`.
 

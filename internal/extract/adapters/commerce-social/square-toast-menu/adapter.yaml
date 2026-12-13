@@ -47,6 +47,7 @@ htmlRoutes:
         requireVars:
           - zzzz_guardRejectOk
           - _okMenuPlat
+          - _notProduct
           - _hasAnyRec
       source:
         kind: html
@@ -166,6 +167,20 @@ htmlRoutes:
           steps:
             - op: regex
               pattern: \.square\.site
+        # The square-online adapter reads a restaurant's /product/ pages.
+        _sqProduct:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              pattern: (?i)^https?://[^/?#]+/product/
+        _notProduct:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                var: _sqProduct
+                op: truthy
+                not: true
         _sqProbe:
           regexExtract:
             source: raw

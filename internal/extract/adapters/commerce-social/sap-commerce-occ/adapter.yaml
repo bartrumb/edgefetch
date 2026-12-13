@@ -120,10 +120,7 @@ dslV2:
                     - pcode
                 codeCell:
                   template: "`{pcode}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 p2f:
                   paths:
                     - price.value

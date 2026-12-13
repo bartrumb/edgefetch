@@ -1076,7 +1076,8 @@ func frozenBatch37ECFRAncestry(ancestors []any) (*DeclarativeFormattedDoc, bool)
 		}
 		recs = append(recs, rec)
 		headingCell := lbl
-		if desc != "" && !strings.EqualFold(lbl, desc) {
+		// The old Go repeated a description that the label already held ("Title 16—Commercial Practices").
+		if desc != "" && !strings.Contains(strings.ToLower(lbl), strings.ToLower(desc)) {
 			if headingCell != "" {
 				headingCell += " — " + desc
 			} else {

@@ -81,10 +81,7 @@ func b46FirstText(vals ...any) any {
 // b46Cell escapes brackets and pipes in a table cell and applies the DSL's 180-character cell cap.
 func b46Cell(s string) string {
 	s = strings.ReplaceAll(escapeDeclMarkdownBrackets(s), "|", `\|`)
-	if r := []rune(s); len(r) > 180 {
-		return sliceRunesMax(s, 179) + "…"
-	}
-	return s
+	return dsl.CutTableCell(s, 180)
 }
 
 // b46VehicleMakeFields are the spellings of brand and make that can stand in for a missing vehicle name.

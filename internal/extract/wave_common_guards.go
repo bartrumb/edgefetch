@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 // Shared lazy guard & utility regex bank for wave*.go and round2_*.go (Phase 1.4).
@@ -1417,6 +1419,7 @@ func waveCommonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter f
 				pushItem(el, depth+1)
 			}
 		case map[string]any:
+			dsl.DecodeJSONLDListStrings(tv)
 			results = append(results, tv)
 			if graph, isArr := tv["@graph"].([]any); isArr {
 				for _, g := range graph {

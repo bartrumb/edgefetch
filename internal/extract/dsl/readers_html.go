@@ -1907,6 +1907,7 @@ func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists b
 				pushItem(el, depth+1)
 			}
 		case map[string]any:
+			DecodeJSONLDListStrings(tv)
 			results = append(results, tv)
 			if graph, isArr := tv["@graph"].([]any); isArr {
 				for _, g := range graph {

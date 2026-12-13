@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Medusa Storefront Catalog",
-      "markdown": "# Medusa Storefront Catalog\n\n- **Platform**: Medusa\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Medusa Zip Hoodie\\] \\(https://next.medusajs.com/products/hoodie) | \\`14002\\` | EUR 62.30 | In Stock |",
+      "markdown": "# Medusa Storefront Catalog\n\n- **Platform**: Medusa\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| [Medusa Zip Hoodie](https://next.medusajs.com/products/hoodie) | `14002` | EUR 62.30 | In Stock |",
       "links": [
         "https://medusa-public-images.s3.eu-west-1.amazonaws.com/hoodie.png"
       ],
@@ -606,7 +606,7 @@
     "doc": {
       "title": "Medusa Fleece Crewneck",
       "description": "Brushed organic fleece crewneck sweatshirt.",
-      "markdown": "# Medusa Fleece Crewneck\n\n- **SKU**: `CRW-L`\n- **GTIN**: `7867694356973`\n- **Price**: USD 54.99\n- **Compare At**: USD 69.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Large | \\`CRW-L\\` | USD 54.99 | In Stock |\n\n## Description\n\nBrushed organic fleece crewneck sweatshirt.",
+      "markdown": "# Medusa Fleece Crewneck\n\n- **SKU**: `CRW-L`\n- **GTIN**: `7867694356973`\n- **Price**: USD 54.99\n- **Compare At**: USD 69.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Large | `CRW-L` | USD 54.99 | In Stock |\n\n## Description\n\nBrushed organic fleece crewneck sweatshirt.",
       "links": [
         "https://medusa-public-images.s3.eu-west-1.amazonaws.com/crewneck.png"
       ],

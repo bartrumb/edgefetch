@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
@@ -332,6 +333,7 @@ func ExtractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 				pushItem(el, depth+1)
 			}
 		case map[string]any:
+			dsl.DecodeJSONLDListStrings(v)
 			results = append(results, v)
 			if graph, ok := v["@graph"].([]any); ok {
 				for _, g := range graph {
@@ -2535,10 +2537,7 @@ func escapeGFMCellSchemaGo(val string, maxLen int) string {
 	if s == "" {
 		return "-"
 	}
-	if utf8.RuneCountInString(s) > maxLen {
-		return sliceRunesMax(s, maxLen-1) + "…"
-	}
-	return s
+	return dsl.CutTableCell(s, maxLen)
 }
 
 func formatGFMTableSchemaGo(headers []string, rows [][]string) string {

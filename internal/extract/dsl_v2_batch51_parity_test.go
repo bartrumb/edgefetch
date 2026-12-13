@@ -109,7 +109,7 @@ func b51Same(lost, label, page string, spec *DeclarativePostFetchResult) bool {
 	case "link":
 		return slices.Contains(spec.Links, m[1]+"/") || strings.ContainsAny(m[1], "<>'")
 	case "table row":
-		return !slices.ContainsFunc(strings.Split(strings.Trim(v, "| "), " | "), func(c string) bool { return !b51Has(all, c) })
+		return !slices.ContainsFunc(strings.Split(strings.Trim(v, "| "), " | "), func(c string) bool { return !b51Has(all, strings.TrimLeft(c, "[")) })
 	}
 	return false
 }

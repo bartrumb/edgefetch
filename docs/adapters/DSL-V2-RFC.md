@@ -569,7 +569,7 @@ vars:
 - **`source.html.jsonLd.<name>` `exactTypes`, `nested` & `resolveRefs`:** whole type names in priority order with the match in `_type`, objects nested inside the nodes, and `{"@id"}` references replaced along listed field paths.
 - **`guard.rejectSmallPage`:** `[{ maxBytes, anyOf, unlessAny }]` refuses short pages that carry outage or empty-shell wording, and keeps long pages that only mention it.
 - **`op: resolveUrl` `mode: encode` & `op: plainField` `mode: richMarkdown`:** Schema.org link and rich-text rules as steps.
-- **`sections[].columns[].keepLink`:** keeps a one-link table cell whole when its label fits the cell limit.
+- **`sections[].columns[].keepLink`:** accepted but no longer needed. Every table cell counts a link by its label and keeps the link target whole when the cell is cut.
 
 #### 3.3.14 Empty app mounts with the card in the head (batch 47)
 

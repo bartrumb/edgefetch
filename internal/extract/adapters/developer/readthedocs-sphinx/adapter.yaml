@@ -33,8 +33,13 @@ htmlRoutes:
             metaKeys:
               - og:title
             sliceMax: 280
-            stripSuffix: ¶
-            trim: true
+            steps:
+              # Themes print the heading's own link as one of these signs.
+              - op: regex
+                mode: replace
+                pattern: \s*[#¶]\s*$
+                to: ""
+              - op: trim
           desc:
             metaKeys:
               - description

@@ -16,6 +16,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   and lists up to 100 results instead of 25, so later sections of a part are no longer missing.
 
 ### Changed
+- A page no longer loads the full spec of every extractor that applies to all sites. A small check that stays in memory
+  turns most of them away first. An ordinary page now loads 17 specs instead of 64 or more; above 64, the cache
+  overflowed and every page parsed all of them again.
 - Stored Markdown is rebuilt on the next read (pipeline version 47), so cached pages get these fixes.
 - **More storefront extractors are pure-data specs (DSL batch 50).** 1,047 of 1,124 routes (93.2%) are pure data.
   The output changes where the old one was wrong or incomplete:

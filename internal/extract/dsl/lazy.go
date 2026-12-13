@@ -32,6 +32,9 @@ type LazySpec struct {
 	// Guarded by lazySpecCache.mu.
 	decoded *Spec
 	elem    *list.Element
+
+	screenOnce sync.Once
+	screen     *Spec // see RejectsPage; nil when only the full spec can decide
 }
 
 // AsAuthored returns a copy of a raw-backed spec whose MarshalJSON emits the recorded JSON instead of re-encoding the

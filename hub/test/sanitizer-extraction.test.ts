@@ -41,6 +41,7 @@ import { resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
 import { postExtractHtml } from './post-fetch-wasm';
 import { extractUniversalSchemaOrg, sanitizeSchemaHttpsUrl } from '../src/extractors/schema-org.ts';
 import { formatYamlFrontmatterCard, parseHtmlDoc } from '../src/extractors/utils.ts';
+import { resetWasmReactor } from '../src/wasm-bridge.ts';
 import { writeVerifiedArtifactToR2 } from '../src/ingest.ts';
 import {
   buildBlockedInfo,
@@ -523,6 +524,9 @@ await t.test('R6-H3: Bare URL & autolink candidates glued to code spans never sw
 });
 
 await t.test('M1: Selector engine dlMap linear colon trim & DOM depth/visit cap (< 150ms on 100K colons and 2 MiB deep DOM)', () => {
+  // Start from a fresh reactor: with memory left over from earlier tests, the 2 MiB document below can cross the 64 MiB
+  // ceiling, and the reactor is then replaced between two calls on the same document, which reads as empty.
+  resetWasmReactor();
   // Warm up parseHtmlDoc + dlMap + select + outerHtml once before timing under 13-way parallel V8 --coverage
   const warmDoc = parseHtmlDoc('<div><dl><dt>Warmup:</dt><dd>ok</dd></dl></div>');
   warmDoc.dlMap();

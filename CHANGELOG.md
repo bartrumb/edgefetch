@@ -2,6 +2,12 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `fediverse-pack` no longer claims ordinary blog posts. Some blog themes use the same class names as Mbin and Kbin, so
+  a product review came back labelled "Platform: Mbin / Kbin". Real Mbin and Kbin threads are still read.
+
 ## [2.8.56] - 2026-12-13
 
 ### Fixed

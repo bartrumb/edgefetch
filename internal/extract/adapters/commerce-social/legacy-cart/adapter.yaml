@@ -58,7 +58,7 @@ htmlRoutes:
         _marker: { regexExtract: { source: raw, pattern: '(?i)(nopcommerce|addproducttocart/|product-specs-box|3d_cart|3dcart|shift4shop|/v/vspfiles/|v65-product-parent|colors_pricebox|product_productprice|catalog/view/theme/)', group: 1 } }
         _address: { template: '{requestUrl}', steps: [ { op: regex, pattern: '(?i)[?&]route=product/product(?:&|$)|_p_[0-9]+\.html' } ] }
         _page: { coalesceVars: [ _address, _marker ] }
-        _shop: { regexExtract: { source: raw, pattern: '(?i)(window.Shopify|Shopify.shop|cdn.shopify.com/|/wp-content/plugins/woocommerce/|woocommerce-page)', group: 1 } }
+        _shop: { regexExtract: { source: raw, pattern: '(?i)(window\.Shopify|Shopify\.shop|cdn\.shopify\.com/|/wp-content/plugins/woocommerce/|woocommerce-page)', group: 1 } }
         _notShop: { literal: '1', steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
         _productCount: { lenOf: products }
         # A page without product data still shows its buy button, code and price.

@@ -75,8 +75,8 @@ htmlRoutes:
         crumbRows: { arrayPath: 'crumbs[0].itemListElement' }
         specs: { arrayPath: 'products[0].additionalProperty', asArray: true, limit: 25 }
       vars:
-        _page: { regexExtract: { source: raw, pattern: '(?i)(demandware.static|demandware.store|Product-Variation|dwvar_|dw.ac)', group: 1 } }
-        _shop: { regexExtract: { source: raw, pattern: '(?i)(window.Shopify|Shopify.shop|cdn.shopify.com/|/wp-content/plugins/woocommerce/|woocommerce-page)', group: 1 } }
+        _page: { regexExtract: { source: raw, pattern: '(?i)(demandware\.static|demandware\.store|Product-Variation|dwvar_|dw\.ac)', group: 1 } }
+        _shop: { regexExtract: { source: raw, pattern: '(?i)(window\.Shopify|Shopify\.shop|cdn\.shopify\.com/|/wp-content/plugins/woocommerce/|woocommerce-page)', group: 1 } }
         _notShop: { literal: '1', steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
         _productCount: { lenOf: products }
         _noData: { literal: '1', steps: [ { op: when, when: { var: _productCount, op: equals, value: '0' } } ] }

@@ -59,8 +59,8 @@ htmlRoutes:
         crumbRows: { arrayPath: 'crumbs[0].itemListElement' }
         specs: { arrayPath: 'item[0].additionalProperty', asArray: true, limit: 25 }
       vars:
-        _page: { regexExtract: { source: raw, pattern: '(?i)(commercetools|productDetailPageSaga|page_ProductDetailsPage|productDetails_htmlContent|insitesofthosting.com|api/v1/websites/current|MozuData|kibo-|elasticpath|ep-product)', group: 1 } }
-        _shop: { regexExtract: { source: raw, pattern: '(?i)(window.Shopify|Shopify.shop|cdn.shopify.com/|/wp-content/plugins/woocommerce/|woocommerce-page)', group: 1 } }
+        _page: { regexExtract: { source: raw, pattern: '(?i)(commercetools|productDetailPageSaga|page_ProductDetailsPage|productDetails_htmlContent|insitesofthosting\.com|api/v1/websites/current|MozuData|kibo-|elasticpath|ep-product)', group: 1 } }
+        _shop: { regexExtract: { source: raw, pattern: '(?i)(window\.Shopify|Shopify\.shop|cdn\.shopify\.com/|/wp-content/plugins/woocommerce/|woocommerce-page)', group: 1 } }
         _notShop: { literal: '1', steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
         _productCount: { lenOf: item }
         _hasProduct: { coalesceVars: [ _productCount ], steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }

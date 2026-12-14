@@ -32,7 +32,7 @@ htmlRoutes:
         apps: { arrayPaths: [ top, deep ], limit: 1 }
       vars:
         _marker: { regexExtract: { source: raw, pattern: '(?i)(softwareapplication|webapplication|mobileapplication)', group: 1 } }
-        _shop: { regexExtract: { source: raw, pattern: '(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)', group: 1 } }
+        _shop: { regexExtract: { source: raw, pattern: '(?i)(shopify\.shop|myshopify\.com|cdn\.shopify\.com|woocommerce-|squarespace|wixstatic)', group: 1 } }
         _noShop: { literal: '1', steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
         _products: { lenOf: products }
         _noProduct: { literal: '1', steps: [ { op: when, when: { var: _products, op: equals, value: '0' } } ] }

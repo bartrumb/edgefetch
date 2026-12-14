@@ -601,6 +601,11 @@ vars:
 - **Attribute values:** an entity name without `;` is decoded only when no letter, digit or `=` follows, as in browsers. `?v=1&section=2` was read as `?v=1§ion=2` before.
 - **Pages over 2 MiB:** inline `data:` images are taken out before the 2 MiB read limit applies.
 
+#### 3.3.19 Plain values in an unnested list (batch 52)
+
+- **`collections.*.unnest[].scalarRows: true`:** a string, number or bool child becomes a `{"_value": child}` row with the stage's `parentFields`, as the collection option of the same name does for the source list. The option is off by default.
+- **`emit.preserveBodyLinksFromVar`:** also takes a var that chooses its body by `coalesceVars`; the links are those of the chosen body.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

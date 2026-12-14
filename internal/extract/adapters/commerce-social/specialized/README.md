@@ -5,7 +5,7 @@ Polite HTML adapter for Specialized product pages extracting technical specifica
 
 - **ID:** `specialized`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `specialized.com`, `www.specialized.com`
 
@@ -17,11 +17,14 @@ Polite HTML adapter for Specialized product pages extracting technical specifica
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `specialized` | `*` | `legacy/specialized_html` ([runSpecializedHTML](../../../wave2b_cycling.go#L262-L586)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Specialized rider-care geometry matrices, part numbers, and Turbo e-bike specs. |
+| `html` | `specialized` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-no-currency-named.json`](./fixtures/product-no-currency-named.json)
+- [`fixtures/product-plain-table-and-state-currency.json`](./fixtures/product-plain-table-and-state-currency.json)
+- [`fixtures/product-schema-price-and-groups.json`](./fixtures/product-schema-price-and-groups.json)
 
 ```bash
 npm --prefix hub run adapter:test -- specialized

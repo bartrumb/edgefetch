@@ -5,7 +5,7 @@ Extracts Arc XP /pf/api/v3/content/fetch ANS JSON twins and inline Fusion.global
 
 - **ID:** `arc-xp`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.clickondetroit.com`
@@ -19,13 +19,14 @@ Extracts Arc XP /pf/api/v3/content/fetch ANS JSON twins and inline Fusion.global
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `arc-xp` | prefix: `/pf/api/v3/content/fetch/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `arc-xp` | `*` | `legacy/arc_xp_html` ([runWave2aHTMLMode[case:arc_xp_html]](../../../wave2a_extractors.go#L561-L589)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts balanced Fusion.globalContent JSON from HTML scripts and delegates formatting to arc-xp's pure-data dslV2 spec. |
+| `html` | `arc-xp` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/ans-content-fetch.json`](./fixtures/ans-content-fetch.json)
 - [`fixtures/ans-global-content-wrap.json`](./fixtures/ans-global-content-wrap.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/news-schema-fallback.json`](./fixtures/news-schema-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- arc-xp

@@ -5,7 +5,7 @@ Extracts bounded Fluid Topics SSR HTML documentation from docs.sram.com, strippi
 
 - **ID:** `sram-docs`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `docs.sram.com`
 
@@ -17,11 +17,13 @@ Extracts bounded Fluid Topics SSR HTML documentation from docs.sram.com, strippi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `sram-docs` | `*` | `legacy/sram_docs_html` ([runSramDocsExtractorDeclHTML](../../../m3_html_modes.go#L1790-L1917)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts SRAM Fluid Topics hydrated documentation views and embedded manual metadata. |
+| `html` | `sram-docs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/manual-data.json`](./fixtures/manual-data.json)
+- [`fixtures/topic-page.json`](./fixtures/topic-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sram-docs

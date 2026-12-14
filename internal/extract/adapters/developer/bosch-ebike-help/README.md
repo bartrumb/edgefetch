@@ -20,7 +20,7 @@ Bosch eBike error codes from help.bosch-ebike.com via the keyless public /v2/err
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bosch-ebike-help` | `/{lang}/help-center/error/{code}` \| `/help-center/error/{code}` \| `/{lang}/help-center/errorcodes/error/{code}` \| `/help-center/errorcodes/error/{code}` \| `/er/{code}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bosch-ebike-help` | `*` | `legacy/bosch_help_html` ([runBoschHelpExtractorDeclHTML](../../../m3_html_modes.go#L2075-L2238)) | `needs-code:complex-graph-or-state-machine` — Rescues streamed React Suspense $RC("B:x","S:x") template slots before FAQ/article DOM extraction. |
+| `html` | `bosch-ebike-help` | `*` | `legacy/bosch_help_html` ([runBoschHelpExtractorDeclHTML](../../../m3_html_modes.go#L1790-L1953)) | `needs-code:complex-graph-or-state-machine` — Rescues streamed React Suspense $RC("B:x","S:x") template slots before FAQ/article DOM extraction. |
 
 ## Fixtures & Testing
 

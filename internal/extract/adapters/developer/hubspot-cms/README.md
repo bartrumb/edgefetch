@@ -20,7 +20,7 @@ Extracts same-origin HubSpot HubDB table rows (/_hcms/api/hubdb/v3/... and /hs/a
 |---|---|---|---|---|
 | `twin` | `hubspot-cms#twin-0` | `/_hcms/api/hubdb/v3/tables/{tableId}/rows` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `hubspot-cms#twin-1` | `/hs/api/hubdb/v2/tables/{tableId}/rows` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `hubspot-cms` | `*` | `legacy/hubspot_cms_html` ([runHubSpotCMSHTML](../../../wave2b_status_changelog_cms.go#L816-L910)) | Migrate me: `needs-primitive:date-format` — Scans 512 KiB HTML probe for late hs_cos_wrapper/hsVars markers and rejects hsVars page_id:0 soft-404 shells. |
+| `html` | `hubspot-cms` | `*` | `legacy/hubspot_cms_html` ([runHubSpotCMSHTML](../../../wave2b_status_changelog_cms.go#L684-L778)) | Migrate me: `needs-primitive:date-format` — Scans 512 KiB HTML probe for late hs_cos_wrapper/hsVars markers and rejects hsVars page_id:0 soft-404 shells. |
 
 ## Fixtures & Testing
 

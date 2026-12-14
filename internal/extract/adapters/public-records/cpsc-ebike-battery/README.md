@@ -5,7 +5,7 @@ Extracts UL 2849 / UL 2271 e-bike electrical system and battery certification gu
 
 - **ID:** `cpsc-ebike-battery`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `ul.com`, `www.ul.com`
 
@@ -19,11 +19,12 @@ Extracts UL 2849 / UL 2271 e-bike electrical system and battery certification gu
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `cpsc-ebike-battery` | `*` | `legacy/cpsc_ebike_battery_html` ([runCpscEbikeBatteryHTML](../../../wave2b_cycling.go#L1134-L1277)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `cpsc-ebike-battery` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/standard-page-schema.json`](./fixtures/standard-page-schema.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cpsc-ebike-battery

@@ -689,7 +689,7 @@ type PreferWhereSpec struct {
 
 // RegexExtractSpec runs a bounded RE2 linear regex capture on HTML or clean text.
 type RegexExtractSpec struct {
-	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | P29 "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes)
+	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | P29 "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes) | "markup" (the raw body without text, JSON-LD and links to other sites, see pageMarkup)
 	Pattern   string `json:"pattern"`
 	Group     int    `json:"group,omitempty"`
 	Transform string `json:"transform,omitempty"` // "" | "upper" | "lower"

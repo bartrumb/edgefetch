@@ -375,7 +375,7 @@
   {
     "name": "P29 regexExtract with an unknown source",
     "valid": false,
-    "error": "must be doc_text_and_img_alts, probe or raw",
+    "error": "must be doc_text_and_img_alts, probe, raw or markup",
     "spec": { "source": { "kind": "html" }, "vars": { "a": { "regexExtract": { "source": "headers", "pattern": "(x)" } } }, "emit": { "titleTemplate": "{a}" } }
   },
   {

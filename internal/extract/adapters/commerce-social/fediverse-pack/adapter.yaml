@@ -480,6 +480,7 @@ htmlRoutes:
           - page-entry-single
           - magazine-inline
         requireVars:
+          - _mbin
           - urlChk
           - misskeyOk
           - title
@@ -653,6 +654,10 @@ htmlRoutes:
           regexExtract:
             source: probe
             pattern: (?i)(content="misskey")
+        _mbin:
+          regexExtract:
+            source: markup
+            pattern: (page-entry-single|magazine-inline)
         _hasSingleEntry:
           regexExtract:
             source: probe

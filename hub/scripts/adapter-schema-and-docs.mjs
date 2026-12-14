@@ -2985,7 +2985,7 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
   if (flt.tagFilterParam !== undefined) assertKeysFn(flt.tagFilterParam, DSL_V2_SCHEMA_KEYS.tagFilterParam, `${ctxPath}.tagFilterParam`);
 }
 
-export const DSL_V2_REGEX_EXTRACT_SOURCES = new Set(['', 'doc_text_and_img_alts', 'probe', 'raw']);
+export const DSL_V2_REGEX_EXTRACT_SOURCES = new Set(['', 'doc_text_and_img_alts', 'probe', 'raw', 'markup']);
 // PRIMITIVES-RFC P29 cap; equal to dsl.MaxPlainFieldChars.
 export const DSL_V2_MAX_PLAIN_FIELD_CHARS = 32000;
 
@@ -3691,7 +3691,7 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
     }
   }
   if (v.regexExtract?.source !== undefined && !DSL_V2_REGEX_EXTRACT_SOURCES.has(v.regexExtract.source)) {
-    throw new Error(`${ctxPath}.regexExtract.source ${JSON.stringify(String(v.regexExtract.source))} must be doc_text_and_img_alts, probe or raw`);
+    throw new Error(`${ctxPath}.regexExtract.source ${JSON.stringify(String(v.regexExtract.source))} must be doc_text_and_img_alts, probe, raw or markup`);
   }
   if (v.caseInsensitive !== undefined) {
     if (typeof v.caseInsensitive !== 'boolean') throw new Error(`${ctxPath}.caseInsensitive: must be a boolean`);

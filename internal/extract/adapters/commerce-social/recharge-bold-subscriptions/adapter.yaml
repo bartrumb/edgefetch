@@ -70,8 +70,8 @@ htmlRoutes:
           limit: 60
       vars:
         _recharge:
-          regexExtract: { source: raw, pattern: '(?i)(rechargecdn\.com|rechargepayments\.com|rc-widget|rc-selling-plans|variant-purchase-selector|selling_plans_size|selling_plan_groups)', group: 1 }
-        _bold: { regexExtract: { source: raw, pattern: '(?i)(boldapps\.net|bold-subscriptions|bold_subscriptions|bold-ro__|bsub-widget)', group: 1 } }
+          regexExtract: { source: markup, pattern: '(?i)(rechargecdn\.com|rechargepayments\.com|rc-widget|rc-selling-plans|variant-purchase-selector|selling_plans_size|selling_plan_groups)', group: 1 }
+        _bold: { regexExtract: { source: markup, pattern: '(?i)(boldapps\.net|bold-subscriptions|bold_subscriptions|bold-ro__|bsub-widget)', group: 1 } }
         _marker: { coalesceVars: [ _recharge, _bold ] }
         planCount: { regexExtract: { source: raw, pattern: "(?i)selling_plans_size\\s*[:=]\\s*[\"']?([0-9]{1,6})\\b", group: 1 } }
         _counted: { regexExtract: { source: raw, pattern: "(?i)selling_plans_size\\s*[:=]\\s*[\"']?0*([1-9])", group: 1 } }

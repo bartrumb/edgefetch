@@ -234,8 +234,8 @@ htmlRoutes:
               pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
         _okIr:
           regexExtract:
-            source: raw
-            pattern: (?i)(wd_newsfeed|wd_item_|wd_script_id|equisolve|irwebsites|nir-widget|ir-news)
+            source: markup
+            pattern: (?i)(wd_newsfeed|wd_item_|wd_script_id|equisolve\.|by equisolve|irwebsites\.|nir-widget|"ir-news| ir-news|-ir-news|/ir-news)
             group: 1
         _ogTitle:
           metaKeys:

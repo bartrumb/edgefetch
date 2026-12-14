@@ -32,7 +32,7 @@ func hasPostParseGuard(g *GuardSpec) bool {
 }
 
 // certainlyBlankVar reports whether a var must evaluate to blank, judging only by raw-body regexes and the page's
-// address. It understands a bare raw regexExtract, a bare coalesceVars, a literal behind whenVars, and a `{host}` or
+// address. It understands a bare raw or markup regexExtract, a bare coalesceVars, a literal behind whenVars, and a `{host}` or
 // `{requestUrl}` template followed by one regex match step; any other shape or extra option (default, fallbackVar, ...)
 // may read more, so the answer is then false, meaning "not known".
 func certainlyBlankVar(vars map[string]VarSpec, name, body string, params map[string]string, depth int) bool {
@@ -44,10 +44,10 @@ func certainlyBlankVar(vars map[string]VarSpec, name, body string, params map[st
 	switch {
 	case v.RegexExtract != nil:
 		rest.RegexExtract = nil
-		if v.RegexExtract.Source != "raw" || !reflect.ValueOf(rest).IsZero() {
+		if (v.RegexExtract.Source != "raw" && v.RegexExtract.Source != "markup") || !reflect.ValueOf(rest).IsZero() {
 			return false
 		}
-		val, _ := evalCachedLinearRegexSubmatch(v.RegexExtract.Pattern, body, v.RegexExtract.Group)
+		val, _ := evalRegexExtractOnPage(v.RegexExtract, body, params["requestUrl"])
 		return strings.TrimSpace(val) == ""
 	case len(v.CoalesceVars) > 0:
 		rest.CoalesceVars = nil

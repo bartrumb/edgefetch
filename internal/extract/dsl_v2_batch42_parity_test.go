@@ -22,7 +22,7 @@ import (
 
 // DSL v2 Batch 42 HTML parity suite: 28,000 differential HTML mutation trials (1,000 per migrated htmlMode)
 // verifying 100% byte-for-byte fixture parity and mutation resilience across the final 28 Wave 2D HTML modes:
-// wave2d_dev (12), wave2d_sports_misc (7), wave2d_retail (5), and wave2d_jobs (4).
+// wave2d_dev (11), wave2d_sports_misc (7), wave2d_retail (5), and wave2d_jobs (4).
 
 type batch42HTMLSeed struct {
 	html string
@@ -280,7 +280,7 @@ func batch42AllModes() []batch42ModeSpec {
 	}
 
 	return []batch42ModeSpec{
-		// wave2d_dev (12)
+		// wave2d_dev (11)
 		mk("deps_dev_html", "deps-dev", "developer/deps-dev", "", runDev),
 		mk("cran_html", "lang-registry-pack", "developer/lang-registry-pack", "cran.r-project.org", runDev),
 		mk("cocoapods_html", "lang-registry-pack", "developer/lang-registry-pack", "cocoapods.org", runDev),
@@ -288,7 +288,7 @@ func batch42AllModes() []batch42ModeSpec {
 		mk("chocolatey_html", "os-package-pack", "developer/os-package-pack", "chocolatey.org", runDev),
 		mk("repology_html", "repology", "developer/repology", "", runDev),
 		mk("mcp_directory_html", "mcp-directories", "developer/mcp-directories", "", runDev),
-		mk("api_docs_portal_html", "api-docs-portals", "developer/api-docs-portals", "", runDev),
+		// api_docs_portal_html is left out: the old Go took any page with the word "stoplight" for an API portal.
 		mk("kaggle_html", "kaggle", "developer/kaggle", "", runDev),
 		mk("replicate_html", "model-hub-pack", "genai/model-hub-pack", "replicate.com", runDev),
 		mk("civitai_html", "model-hub-pack", "genai/model-hub-pack", "civitai.com", runDev),
@@ -321,8 +321,8 @@ func TestBatch42DSLV2HTMLDifferentialParity(t *testing.T) {
 		trialsPerMode = max(250, trialsPerMode/extractRaceSlowdown)
 	}
 	modes := batch42AllModes()
-	if len(modes) != 28 {
-		t.Fatalf("expected 28 Batch 42 HTML modes, got %d", len(modes))
+	if len(modes) != 27 {
+		t.Fatalf("expected 27 Batch 42 HTML modes, got %d", len(modes))
 	}
 	for idx, ms := range modes {
 		ms := ms

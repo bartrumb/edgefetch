@@ -14,6 +14,15 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
 
 ### Fixed
+- `api-docs-portals` reads a page only when it holds an API reference (Redoc, Stoplight Elements or Swagger UI). It took
+  pages that only have a word such as "stoplight" in their text, and guides on documentation sites, and joined their
+  headings and lists into one paragraph. It now also gives the address of the spec when the page has a relative link, and
+  lists the operations of a Swagger UI page one per line.
+- Extractors that recognise a website platform on any host no longer take an article that only names the platform or links
+  to it. An article with a word such as "bullhorn", "blackboard" or "finalsite" lost its normal text to
+  `bullhorn-career-portal`, `blackboard-wcm` or `finalsite`; 31 extractors, among them `hubspot-cms`, `municipal-cms-pack`
+  and `newsletter-archives`, now look for the platform in the page's markup. `cms-price-transparency` asks for a link to a
+  price file. A Javadoc page with a name such as `VfsResource` is no longer read as a Finalsite school page.
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
 - `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of

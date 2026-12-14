@@ -63,6 +63,25 @@ func (c *htmlReadContext) getDoc() *htmlDoc {
 	return c.doc
 }
 
+// regexCorpus is the text a regexExtract reads for a source other than raw and markup (evalRegexExtractOnPage).
+func (c *htmlReadContext) regexCorpus(source string) string {
+	switch source {
+	case "doc_text_and_img_alts":
+		doc := c.getDoc()
+		imgs := doc.selectNodes("img[alt]", 80)
+		alts := make([]string, 0, len(imgs))
+		for _, im := range imgs {
+			alts = append(alts, im.attrOrEmpty("alt"))
+		}
+		return doc.text() + " " + strings.Join(alts, " ")
+	case "probe":
+		// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
+		return c.rawHTML[:min(len(c.rawHTML), 65536)]
+	}
+	ch := c.getCleanHTML()
+	return ch[:min(len(ch), 200_000)]
+}
+
 func (c *htmlReadContext) getCleanHTML() string {
 	if !c.hasCleanHTML {
 		c.cleanHTML = stripScriptsAndStylesLinear(c.rawHTML)

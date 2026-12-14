@@ -30,6 +30,7 @@ options:
   robots_bypass_hosts: []
   allow_no_sandbox_browser: false
   adapter_diagnostics: false
+  max_jobs: 3
 
 schema:
   mode: "list(worker|hub)"
@@ -46,3 +47,4 @@ schema:
     - str?
   allow_no_sandbox_browser: bool?
   adapter_diagnostics: bool?
+  max_jobs: "int(1,4)?"

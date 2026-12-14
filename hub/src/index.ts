@@ -824,6 +824,7 @@ export class AgentHubDO extends DurableObject<Env> {
     const browserVersion = request.headers.get('x-agent-browser-version');
     const browserSandbox = request.headers.get('x-agent-browser-sandbox');
     const capabilities = request.headers.get('x-agent-capabilities');
+    const maxJobs = request.headers.get('x-agent-max-jobs');
     const publicIp = request.headers.get('x-verified-ip') ?? request.headers.get('cf-connecting-ip');
 
     const pair = new WebSocketPair();
@@ -835,6 +836,7 @@ export class AgentHubDO extends DurableObject<Env> {
       browserSandbox,
       publicIp,
       capabilities,
+      maxJobs,
     });
     server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
     this.engine.sendCurrentTrackerListToSocket(server as unknown as HubSocketLike);
@@ -1220,6 +1222,7 @@ export class AgentHubDO extends DurableObject<Env> {
         browserVersion?: string;
         browserSandbox?: string | boolean;
         capabilities?: string[];
+        maxJobs?: number;
         reconnectAttempt?: number;
       };
       if (msg.type === 'agent_hello' || msg.type === 'hello') {

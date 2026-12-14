@@ -66,6 +66,7 @@ sequenceDiagram
 | `X-Agent-Arch` | Yes | `arm64` / `amd64` | Go `runtime.GOARCH`. |
 | `X-Agent-Version` | Yes | `2.1.0` | Binary version reported in `/admin` fleet telemetry. |
 | `X-Agent-Capabilities` | Yes | `http2-v1,scrape-v2,llms-v1,browser-v1,interact-v1,pdf-v1` | Comma-separated capability tokens used by `AgentHubDO` to route `kind: "render"` / `interact` jobs exclusively to Chromium-capable Fat nodes. |
+| `X-Agent-Max-Jobs` | No | `3` | Jobs the node runs at once. The hub clamps it to `1`-`4`; a missing or invalid value means `1`. |
 
 ### TLS & Framing Invariants (`internal/ws`)
 * **ALPN:** Strictly `http/1.1` (RFC 6455 `Upgrade: websocket`).
@@ -83,6 +84,7 @@ Immediately after receiving `101 Switching Protocols`, the Go agent transmits a 
   "arch": "arm64",
   "goVersion": "go1.26.2",
   "capabilities": ["http2-v1", "scrape-v2", "llms-v1", "browser-v1", "interact-v1", "pdf-v1"],
+  "maxJobs": 3,
   "reconnectAttempt": 0,
   "lastError": ""
 }
@@ -92,7 +94,7 @@ Immediately after receiving `101 Switching Protocols`, the Go agent transmits a 
 
 ## 4. Job Dispatch Envelope (`Hub → Agent`)
 
-When `AgentHubDO` selects an idle, non-cooled-down node matching the job's required capabilities (preferring domain affinity + round-robin fairness), it sends a `"dispatch"` text frame:
+When `AgentHubDO` selects a non-cooled-down node with a free job slot matching the job's required capabilities (preferring domain affinity + round-robin fairness), it sends a `"dispatch"` text frame:
 
 ```json
 {

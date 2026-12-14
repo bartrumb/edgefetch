@@ -442,9 +442,9 @@
   {
     "name": "P26 jsObjects locator maxOccurrences out of range",
     "valid": false,
-    "error": "maxOccurrences must be 0..8",
+    "error": "maxOccurrences must be 0..32",
     "spec": {
-      "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 9 } ] } } } },
+      "source": { "kind": "html", "html": { "jsObjects": { "gon": { "locate": [ { "anchor": "window.gon", "assign": true, "maxOccurrences": 33 } ] } } } },
       "emit": { "titleTemplate": "T" }
     }
   },
@@ -725,5 +725,22 @@
     "valid": false,
     "error": "replaceLinks",
     "spec": {"source": {"kind": "html"}, "emit": {"titleTemplate": "T", "replaceLinks": "yes"}}
+  },
+  {
+    "name": "P26 jsObjects nextFlight",
+    "valid": true,
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": true, "requirePaths": [ "data.id" ], "locate": [ { "anchor": "\"campaign\"", "assign": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects nextFlight with scriptTag",
+    "valid": false,
+    "error": "nextFlight reads the page's data stream",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": true, "locate": [ { "anchor": "data-product", "scriptTag": true } ] } } } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "P26 jsObjects nextFlight not a boolean",
+    "valid": false,
+    "error": "nextFlight",
+    "spec": { "source": { "kind": "html", "html": { "jsObjects": { "s": { "nextFlight": "yes", "locate": [ { "anchor": "window.x" } ] } } } }, "emit": { "titleTemplate": "T" } }
   }
 ]

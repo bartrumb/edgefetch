@@ -518,8 +518,16 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 			rootObj[name] = readMicrodataNamed(hctx, hs.JSONLd[name])
 		}
 	}
+	flight, flightRead := "", false
 	for _, name := range sortedMapKeys(hs.JSObjects) {
-		if val := readJSValueWith(input.Body, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
+		src := input.Body
+		if hs.JSObjects[name].NextFlight {
+			if !flightRead {
+				flight, flightRead = nextFlightText(src), true
+			}
+			src = flight
+		}
+		if val := readJSValueIn(src, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
 			rootObj[name] = val
 		}
 	}
@@ -2007,11 +2015,55 @@ func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists b
 		if !okP && strings.IndexByte(raw, '&') >= 0 {
 			parsed, okP = decodeBoundedJSON([]byte(stdhtml.UnescapeString(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
 		}
+		if !okP {
+			parsed, okP = decodeBoundedJSON([]byte(repairJSONQuotes(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
+		}
 		if okP {
 			pushItem(parsed, 0)
 		}
 	}
 	return results
+}
+
+// repairJSONQuotes escapes, in one linear pass, the quotes and control characters that a page wrote unescaped inside its
+// JSON strings. A quote ends a string only when the next character that is not a space is `,`, `}`, `]` or `:`, or when
+// nothing follows. The JSON-LD reader uses it only after strict decoding failed.
+func repairJSONQuotes(raw string) string {
+	var sb strings.Builder
+	sb.Grow(len(raw) + 16)
+	inStr := false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		switch {
+		case !inStr:
+			inStr = c == '"'
+			sb.WriteByte(c)
+		case c == '\\' && i+1 < len(raw):
+			sb.WriteByte(c)
+			i++
+			sb.WriteByte(raw[i])
+		case c == '"':
+			j := i + 1
+			for j < len(raw) && strings.IndexByte(" \t\r\n", raw[j]) >= 0 {
+				j++
+			}
+			if j == len(raw) || strings.IndexByte(",}]:", raw[j]) >= 0 {
+				inStr = false
+				sb.WriteByte('"')
+			} else {
+				sb.WriteString(`\"`)
+			}
+		case c == '\n':
+			sb.WriteString(`\n`)
+		case c == '\r':
+			sb.WriteString(`\r`)
+		case c == '\t':
+			sb.WriteString(`\t`)
+		case c >= 0x20:
+			sb.WriteByte(c)
+		}
+	}
+	return sb.String()
 }
 
 func jsonLDTypeString(obj map[string]any) string {
@@ -3659,6 +3711,12 @@ func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, bracket
 		last = (*brackets)[len(*brackets)-1]
 		*brackets = (*brackets)[:len(*brackets)-1]
 	}
+	if plain && typedHeadingDOM(node) {
+		i := strings.IndexByte(text, '#')
+		sb.WriteString(text[:i])
+		sb.WriteByte('\\')
+		text = text[i:]
+	}
 	for i := 0; i < len(text); i++ {
 		c := text[i]
 		if c == '(' && (gap == afterBracketDOM || gap == spaceAfterBracketDOM && indexFoldASCII(text[i+1:min(len(text), i+24)], "http") >= 0) {
@@ -3687,6 +3745,21 @@ func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, bracket
 		*brackets = append(*brackets, last) // still open: the next text decides
 	}
 	return gap
+}
+
+// typedHeadingDOM reports whether a text outside code starts with the mark of a Markdown heading ("# Title").
+func typedHeadingDOM(node *domNodeDOM) bool {
+	text := strings.TrimLeft(node.data, " \t\r\n")
+	rest := strings.TrimLeft(text, "#")
+	if n := len(text) - len(rest); n == 0 || n > 6 || strings.TrimSpace(rest) == "" || strings.IndexByte(" \t\r\n", rest[0]) < 0 {
+		return false
+	}
+	for p := node.parent; p != nil; p = p.parent {
+		if p.name == "pre" || p.name == "code" {
+			return false
+		}
+	}
+	return true
 }
 
 // encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes. With plain set
@@ -3722,7 +3795,7 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 }
 
 // serializeNodesReplaceDOM also writes the given HTML in place of each element in replace. plain is for text that
-// people typed into a page: Markdown link syntax in it stays text.
+// people typed into a page: Markdown link and heading syntax in it stays text.
 func serializeNodesReplaceDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool, replace map[*domNodeDOM]string, plain bool) string {
 	var sb strings.Builder
 	var brackets []int

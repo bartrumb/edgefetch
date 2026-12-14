@@ -25,6 +25,9 @@ func b52Noise(lost, page string, legacy, spec *DeclarativePostFetchResult) bool 
 	if spec == nil {
 		return b52Scalar.MatchString(`Go "`+legacy.Title+`"`) || b52Bare.MatchString(page)
 	}
+	if strings.Contains(page, "line one\nline two") && strings.Contains(page, "ld+json") {
+		return true // the old Go could not read JSON-LD with a line break inside a text
+	}
 	return b52Scalar.MatchString(lost) || strings.Contains(page, "[[") || strings.Contains(lost, "long words here long words") && strings.Contains(spec.Markdown+spec.Title, "long words here long")
 }
 

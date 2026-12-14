@@ -350,13 +350,18 @@ type HTMLJSObjectSpec struct {
 	// RequirePaths (batch 50) skips an object where none of these dot-paths holds a non-blank scalar, a non-empty array or
 	// a non-empty object, and goes on to the next occurrence or locator. Not with AllowArray.
 	RequirePaths []string `json:"requirePaths,omitempty"`
+	// NextFlight (batch 54) looks for the anchors in the joined `self.__next_f.push([1,"..."])` strings of a Next.js App
+	// Router page instead of the page itself, and puts the stream's text rows back where the object refers to them
+	// (next_flight.go). Not with a scriptTag or attribute locator.
+	NextFlight bool `json:"nextFlight,omitempty"`
 }
 
 // JSObjectLocator finds the first occurrence of the literal Anchor (case-sensitive, 1..MaxJSObjectAnchorChars bytes).
 // With Assign, the anchor must be followed by optional ASCII whitespace, `=` or `:`, optional whitespace and `{`;
 // otherwise the first `{` after the anchor opens the object. The object ends at the matching `}` found by a linear
 // double-quote- and backslash-aware brace count within MaxBytes (default 250000, max MaxJSObjectBytes) and must
-// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas).
+// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas). After `=` or `:` the object may
+// also be the string argument of `JSON.parse('...')` (batch 54).
 type JSObjectLocator struct {
 	Anchor         string `json:"anchor"`
 	Assign         bool   `json:"assign,omitempty"`
@@ -1082,8 +1087,9 @@ type TupleRowsSpec struct {
 // UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.
 //
 //   - An array yields one row per object element.
-//   - An object yields one row, unless `KeyField` is set: then it is read as a map of arrays
-//     (`{"2024-01": [...], ...}`), walked in sorted key order, and each child row gets the map key in `KeyField`.
+//   - An object yields one row, unless `KeyField` is set: then it is read as a map of arrays or of objects
+//     (`{"2024-01": [...], ...}`, `{"dark-mode": {...}, ...}`), walked in sorted key order, and each child row gets
+//     the map key in `KeyField`.
 //
 // Each child row is a shallow copy of the child object plus `ParentFields` (output key -> parent dot-path),
 // which are written last and therefore win over same-named child keys. With `KeepParent`, a parent row that

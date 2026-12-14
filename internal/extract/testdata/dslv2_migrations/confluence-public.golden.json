@@ -30,6 +30,18 @@
     "ok": false
   },
   {
+    "fixture": "cloud-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Engineering handbook",
+      "markdown": "# Engineering handbook\n\n- **Space**: Engineering (ENG)\n\nHow we build Lumo.\n\n## Reviews\n\nTwo people read each change. See [the list](https://lumo.atlassian.net/wiki/spaces/ENG/pages/7).",
+      "links": [
+        "https://lumo.atlassian.net/wiki/spaces/ENG/pages/7"
+      ]
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -100,5 +112,14 @@
     "fixture": "rest-storage-body.json",
     "case": "negative:status-code-500",
     "ok": false
+  },
+  {
+    "fixture": "server-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Release runbook",
+      "markdown": "# Release runbook\n\n- **Space**: Operations\n\nRun the checks in this order.\n\n| Step | Owner |\n| --- | --- |\n| Build | Tam Reed |"
+    }
   }
 ]

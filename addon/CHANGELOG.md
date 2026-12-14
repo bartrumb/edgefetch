@@ -23,6 +23,26 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Storefront, recipe, software and help center extractors are pure-data specs (DSL batch 52).** 1,081 of 1,124 routes
+  (96.2%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `headless-commerce`, `legacy-cart` and `sfcc-demandware`: show availability, category, MPN, color, rating and
+    variants. A price written only with `$` no longer gets a currency, and the product title is no longer used as the
+    SKU. OpenCart and Volusion pages without structured data are read from the buy box.
+  - `sfcc-demandware`: the price and stock come from the first offer that can be bought, and descriptions keep lists.
+  - `costco-sams-club` and `target`: no currency is assumed at Costco, a stock state is shown only when the page gives a
+    known one, and Target shows the brand.
+  - `schema-recipe`: the parts of a recipe are headings with their own steps, and steps written as plain text inside a
+    part are read. Times that are not valid durations and empty rating counts are left out.
+  - `schema-software-app`: a rating scale is shown only when the page states it, ratings are no longer called reviews,
+    a price written as a number is read, and links in the text are kept.
+  - `intercom-help`: collections list the articles of their subcollections, and articles that exist only as page data
+    keep their lists, code and quotes.
+  - `freshdesk-portal`: folder pages name the portal and the path, portals on their own domain are read, and the update
+    shows the day only, because the page gives no time zone.
+  - `helpscout-docs`, `hubspot-cms` and `kb-platform-pack`: no second title or date line. HubSpot posts show the day they
+    were published, not the last change; a site that only links a HubSpot file is no longer read as HubSpot. Helpjuice
+    and KnowledgeOwl pages show their path and date.
+  - Help center pages that only say that an article was not found are no longer returned as an article.
 
 ## [2.8.58] - 2026-12-13
 

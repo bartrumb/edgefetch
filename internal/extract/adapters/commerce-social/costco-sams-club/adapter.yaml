@@ -28,5 +28,102 @@ htmlRoutes:
         - www.costco.ca
         - samsclub.com
         - www.samsclub.com
-    uses: legacy/costco_sams_club_html
-    justification: "Emits typed numeric/GTIN fields with strict GS1 check-digit validation across Costco and Sams Club."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, allowMountShell: true, gateChallengePlatform: true, genericTitles: [ search, product details, item details, costco, "sam's club", sams club ], extraNotFoundSubstrings: [ uh-oh, forbidden ], rejectAnyProbe: [ window.kpsdk, kp_uidz, _incapsula_resource, incapsula incident ], requireVars: [ _product, title ] }
+      source:
+        kind: html
+        html:
+          jsonLd:
+            products: { types: [ product, productgroup ], exactTypes: true, maxNodes: 40 }
+            crumbs: { types: [ BreadcrumbList ], exactTypes: true }
+          jsObjects: { nextData: { locate: [ { anchor: __NEXT_DATA__, maxBytes: 1500000 } ], maxDepth: 64 } }
+      collections:
+        offerRows: { arrayPaths: [ 'products[0].offers.offers', 'products[0].offers' ], asArray: true }
+        pricedOffer:
+          arrayPath: offerRows
+          limit: 1
+          filter: { all: [ { fields: [ price, lowPrice ], op: matches, value: '^[^1-9-]*[1-9]' } ] }
+        item: { arrayPath: nextData.props.pageProps.initialData.data.product, asArray: true, limit: 1 }
+        crumbRows: { arrayPath: 'crumbs[0].itemListElement' }
+      vars:
+        _productCount: { lenOf: products, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _itemCount: { lenOf: item, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _product: { coalesceVars: [ _productCount, _itemCount ] }
+        name: { paths: [ 'products[0].name', 'item[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 400 } ] }
+        heading: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 400 } ] }
+        _okHeading: { coalesceVars: [ heading ], default: none, steps: [ { op: regex, mode: replace, pattern: '(?i)^uh-oh.*$', to: '' } ] }
+        title: { whenVars: [ _okHeading ], coalesceVars: [ name, heading ], steps: [ { op: rejectNegativeTitle } ] }
+        brand: { paths: [ 'products[0].brand.name', 'products[0].brand[0].name', 'products[0].brand', 'item[0].brand' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }
+        sku: { paths: [ 'products[0].sku', 'products[0].productID', 'item[0].usItemId', 'item[0].id' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        gtin:
+          paths: [ 'products[0].gtin13', 'products[0].gtin14', 'products[0].gtin12', 'products[0].gtin8', 'products[0].gtin', 'item[0].upc' ]
+          each: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: trim }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        model: { paths: [ 'products[0].mpn', 'products[0].model.name', 'products[0].model', 'item[0].model' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
+        ldPrice: { paths: [ 'pricedOffer[0].price', 'pricedOffer[0].lowPrice' ], pathTypes: [ string, number ] }
+        itemPrice: { paths: [ 'item[0].priceInfo.currentPrice.price' ], pathTypes: [ string, number ] }
+        priceRaw: { coalesceVars: [ ldPrice, itemPrice ] }
+        priceToken:
+          coalesceVars: [ priceRaw ]
+          steps: [ { op: when, when: { op: matches, value: '^\s*-', not: true } }, { op: regex, mode: capture, pattern: '[0-9](?:[0-9.,]*[0-9])?' } ]
+        priceEuro:
+          coalesceVars: [ priceToken ]
+          steps:
+            - { op: regex, pattern: '^[0-9.]+,[0-9]{1,2}$' }
+            - { op: replaceLiteral, from: '.', to: '' }
+            - { op: replaceLiteral, from: ',', to: '.' }
+        pricePlain:
+          coalesceVars: [ priceToken ]
+          steps: [ { op: when, when: { op: matches, value: ',[0-9]{1,2}$', not: true } }, { op: replaceLiteral, from: ',', to: '' } ]
+        price:
+          coalesceVars: [ priceEuro, pricePlain ]
+          steps: [ { op: math, fn: add, args: [ '.' ], decimals: 2 }, { op: regex, pattern: '[1-9]' } ]
+        # A price without a currency stays without one: costco.ca and costco.com both print a plain $.
+        ldCurrency: { paths: [ 'pricedOffer[0].priceCurrency', 'offerRows[0].priceCurrency', 'products[0].offers.priceCurrency' ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+        itemCurrency: { paths: [ 'item[0].priceInfo.currentPrice.currencyUnit' ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+        currency: { whenVars: [ price ], coalesceVars: [ ldCurrency, itemCurrency ] }
+        priceText: { whenVars: [ price ], template: '{price}', steps: [ { op: joinNonEmpty, values: [ '{price}', '{currency}' ], sep: ' ' } ] }
+        stock:
+          paths: [ 'pricedOffer[0].availability', 'offerRows[0].availability', 'products[0].offers.availability', 'item[0].availabilityStatus' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: case, case: lower }
+            - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+            - op: regex
+              mode: capture
+              pattern: 'outofstock|soldout|notavailable|unavailable|discontinued|preorder|presale|backorder|limitedavailability|instock|available|onlineonly|instoreonly'
+            - op: lookup
+              map: { outofstock: OutOfStock, soldout: SoldOut, notavailable: OutOfStock, unavailable: OutOfStock, discontinued: Discontinued, preorder: PreOrder, presale: PreSale, backorder: BackOrder, limitedavailability: LimitedAvailability, instock: InStock, available: InStock, onlineonly: OnlineOnly, instoreonly: InStoreOnly }
+        rating:
+          paths: [ 'products[0].aggregateRating.ratingValue', 'item[0].averageRating' ]
+          pathTypes: [ string, number ]
+          steps: [ { op: regex, pattern: '^\s*[0-9]{1,3}(?:\.[0-9]+)?\s*$' }, { op: math, fn: add, args: [ '.' ], decimals: 2 }, { op: regex, pattern: '[1-9]' } ]
+        ratingCount: { paths: [ 'products[0].aggregateRating.reviewCount', 'products[0].aggregateRating.ratingCount' ], pathTypes: [ string, number ], steps: [ { op: regex, pattern: '^[1-9][0-9]{0,8}$' } ] }
+        ratingCountText: { whenVars: [ ratingCount ], template: ' ({ratingCount} reviews)' }
+        ratingText: { whenVars: [ rating ], template: '{rating}{ratingCountText}' }
+        category: { paths: [ crumbRows ], each: { paths: [ name, item.name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }, limit: 10, join: ' > ' }
+        desc: { paths: [ 'products[0].description', 'item[0].shortDescription' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8000 } ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        bullets:
+          - { label: Brand, template: '{brand}', whenVar: brand }
+          - { label: SKU, template: '{sku}', whenVar: sku }
+          - { label: GTIN, template: '{gtin}', whenVar: gtin }
+          - { label: Model, template: '{model}', whenVar: model }
+          - { label: Price, template: '{priceText}', whenVar: priceText }
+          - { label: Availability, template: '{stock}', whenVar: stock }
+          - { label: Rating, template: '{ratingText}', whenVar: ratingText }
+          - { label: Category, template: '{category}', whenVar: category }
+        sections: [ { heading: Description, textVar: desc, whenVar: desc } ]
+        recordTypes:
+          title: { type: string, template: '{title}' }
+          url: { type: string, template: '{requestUrl}' }
+          brand: { type: string, template: '{brand}' }
+          sku: { type: string, template: '{sku}' }
+          gtin: { type: string, template: '{gtin}' }
+          price: { type: string, template: '{price}' }
+          currency: { type: string, template: '{currency}' }
+          availability: { type: string, template: '{stock}' }
+          rating: { type: string, template: '{rating}' }

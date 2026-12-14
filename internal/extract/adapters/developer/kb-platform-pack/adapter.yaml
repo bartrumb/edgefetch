@@ -18,5 +18,78 @@ htmlRoutes:
   - id: kb-platform-pack
     match:
       exactSegments: false
-    uses: legacy/kb_platform_pack_html
-    justification: "Unified multi-vendor KB HTML extractor (Document360, GitBook, ReadMe, KnowledgeOwl) with portal-wrapper soft-404 heuristics."
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireVars: [ _marker, _noError, title, _content ]
+      source:
+        kind: html
+        html: { selectAll: { listedLinks: { css: '.faq-nav-content .article-block a', maxItems: 200, fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } } } } }
+      collections:
+        listed: { arrayPath: listedLinks, filter: { all: [ { field: href, op: exists }, { field: text, op: matches, value: '\S' } ] } }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(d360-article|editor360-published-content|editor360-preview-content|helpjuice-article-body-content|helpjuice-editor-content|hg-article-body|faq-nav-content)', group: 1 } }
+        # Only an error text in the article box: the page does not exist or is private.
+        _errorText: { cssText: [ 'article.editor360-preview-content', 'd360-article#articleContent', '.helpjuice-article-body-content', '.helpjuice-editor-content', '.hg-article-body' ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
+        # The title and the first heading of an error page.
+        _titleText: { cssAllText: { selector: 'head title', limit: 4, join: ' | ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        _goodTitle: { coalesceVars: [ _titleText ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _firstH1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        _goodH1: { coalesceVars: [ _firstH1 ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _badTitle: { whenVars: [ _titleText ], literal: '1', steps: [ { op: when, when: { var: _goodTitle, op: truthy, not: true } } ] }
+        _badH1: { whenVars: [ _firstH1 ], literal: '1', steps: [ { op: when, when: { var: _goodH1, op: truthy, not: true } } ] }
+        _anyError: { coalesceVars: [ _errorText, _badTitle, _badH1 ] }
+        _noError: { literal: '1', steps: [ { op: when, when: { var: _anyError, op: truthy, not: true } } ] }
+        body:
+          cssHtmlToMd: [ 'article.editor360-preview-content', 'd360-article#articleContent', '.helpjuice-article-body-content', '.helpjuice-editor-content', '.hg-article-body' ]
+          cssHtmlToMdExclude: [ 'd360-social-sharing, d360-article-more-options, d360-feedback-question, .non-visibility-content, .article-title', 'script, style, noscript' ]
+        # A Helpjuice page holds a hidden dialog with an <h1>, so a plain h1 counts only on the other platforms.
+        _helpjuice: { cssAttr: { selector: '.helpjuice-article-body-content, .helpjuice-editor-content', attr: class } }
+        _plainHeading: { literal: '1', steps: [ { op: when, when: { var: _helpjuice, op: truthy, not: true } } ] }
+        headingText: { cssText: [ h1.article-title, h1.hg-article-title, h1.faq-header ], steps: [ { op: plainField, maxChars: 280 } ] }
+        otherHeading: { whenVars: [ _plainHeading ], cssText: [ 'main h1', 'body h1' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ headingText, otherHeading, ogTitle, pageTitle, slugTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        summary: { cssText: [ p.article-description, .faq-top-description ], steps: [ { op: plainField, maxChars: 360 } ] }
+        path: { cssAllText: { selector: '.breadcrumb-nav a, ul.breadcrumbs a, ul.hg-breadcrumbs a', limit: 10, join: ' > ' }, steps: [ { op: plainField, maxChars: 600 } ] }
+        updated:
+          whenVars: [ body ]
+          cssText: [ '.article-info-top', a.last_updated, '.hg-article .metadata', '.metadata', '.author' ]
+          steps:
+            - { op: plainField, maxChars: 400 }
+            - { op: regex, mode: capture, pattern: '(?i)\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? [0-9]{1,2}, [0-9]{4}|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2})\b' }
+            - { op: formatDate, date: { inputLayouts: [ 'Jan 2, 2006', 'January 2, 2006', '1/2/2006', '2006-01-02' ], output: isoDate, onInvalid: empty } }
+        _noBody: { literal: '1', steps: [ { op: when, when: { var: body, op: truthy, not: true } } ] }
+        _rowCount: { whenVars: [ _noBody ], lenOf: listed, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        shown: { coalesceVars: [ _rowCount ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        _content: { coalesceVars: [ body, _rowCount ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: summary
+        blockquoteTemplate: '> {summary}'
+        blockquoteWhenVar: summary
+        publishedTimeVar: updated
+        bullets:
+          - { label: Path, template: '{path}', whenVar: path }
+          - { label: Updated, template: '{updated}', whenVar: updated }
+        bodyVar: body
+        preserveBodyLinksFromVar: body
+        sections:
+          - arrayPath: listed
+            whenVar: _noBody
+            limit: 25
+            requireItemVar: both
+            dedupeBy: { keyPaths: [ href ] }
+            itemVars:
+              name: { paths: [ text ], steps: [ { op: plainField, maxChars: 180 } ] }
+              link: { paths: [ href ], steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+              both: { whenVars: [ name, link ], literal: '1' }
+            columns: [ { header: Article, template: '{name}' }, { header: URL, template: '{link}' } ]
+            collectLinkVars: [ link ]
+            recordTypes:
+              type: { type: string, template: article }
+              title: { type: string, template: '{name}' }
+              url: { type: string, template: '{link}' }
+        pagination: { totalVar: _rowCount, returnedVar: shown }

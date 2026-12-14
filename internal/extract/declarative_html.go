@@ -138,14 +138,6 @@ func (ctx *htmlExtractContextDeclHTML) getLowerProbe512K() string {
 	return ctx.lowerProbe512K
 }
 
-func (ctx *htmlExtractContextDeclHTML) getLowerProbe200K() string {
-	s := ctx.getLowerProbe512K()
-	if len(s) > 200_000 {
-		return s[:200_000]
-	}
-	return s
-}
-
 func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
 	if !ctx.helpCenterNegChecked {
 		ctx.helpCenterNegResult = waveCommonHasNegativeShell("", ctx.rawHTML, ctx.getLowerProbe64K(), ctx.baseURL, &wave2bHelpCenterNegShellOpts)
@@ -2631,6 +2623,7 @@ func ensureBuiltinHTMLModesRegistered() {
 	builtinHTMLModesOnce.Do(func() {
 		registerBuiltinHTMLModesStorefronts()
 		registerBuiltinHTMLModesBatch51()
+		registerBuiltinHTMLModesBatch52()
 		registerBuiltinHTMLModesWave2UpgradedExtractors()
 		registerBuiltinHTMLModesWave3Community()
 		registerBuiltinHTMLModesWave3CyclingComponents()
@@ -2757,11 +2750,9 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		return runCompanionNoOpHTML()
 	case "townnews_blox_html":
 		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
-	case "freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",
-		"kb_platform_pack_html", "servicenow_kb_html", "salesforce_knowledge_html",
-		"confluence_public_html", "notion_public_site_html",
+	case "notion_public_site_html",
 		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
-		"changelog_roadmap_html", "hubspot_cms_html":
+		"changelog_roadmap_html":
 		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)

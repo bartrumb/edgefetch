@@ -2277,7 +2277,7 @@ Batch 46 migrates five universal Schema.org HTML modes (`schema_vehicle_html`, `
 
 `internal/extract/dsl_v2_batch46_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, each challenge marker and size limit, and random edits. The intended differences are listed at the top of `dsl_v2_batch46_frozen_test.go`.
 
-Two schema.org modes stay in Go. `schema_recipe_html` flattens nested `HowToSection` lists, numbering steps again in each section under its heading. `schema_software_app_html` compares the canonical URL with the page URL, counts article words, and can extract the whole article body. `schema_faq_howto_html` was not part of this batch.
+Two schema.org modes stayed in Go until batch 52: `schema_recipe_html` and `schema_software_app_html`. `schema_faq_howto_html` was not part of this batch.
 
 ### Batch 47: `guard.allowMountShell`
 
@@ -2301,7 +2301,7 @@ Batch 48 migrates seventeen HTML modes. Ten are storefront product pages that sh
 These modes of the same families stay in Go:
 
 - `prestashop_html` falls back to the product JSON in a `data-product` attribute and merges it into the JSON-LD product.
-- `headless_commerce_html` searches the page state for the first object that looks like a product; `legacy_cart_html` and `headless_commerce_html` also fall back to the generic product reader.
+- `headless_commerce_html` and `legacy_cart_html` (moved in batch 52).
 - `wix_stores_html`, `square_online_html` and `medusa_html` read app state (Wix warm-up data, Square bootstrap state, React Server Component chunks) with their own price units.
 - `prop65_warnings_html` maps free table headers to record fields, and its sites refuse automated reads, so no live page could confirm a new spec.
 
@@ -2330,6 +2330,20 @@ Batch 49 migrates ten HTML modes of job boards: `neogov_html`, `bullhorn_portal_
 - **Spaces left by a cut** at the end of `postedAt` are removed.
 
 `taleo_full_html` stays in Go. Taleo's `api.fillList(...)` is a flat list of percent-encoded, single-quoted tokens. The Go finds each job by comparing neighbouring tokens in overlapping windows, and no primitive reads positional tokens that way.
+
+### Batch 52: `unnest.scalarRows` and the links of a chosen body
+
+Batch 52 migrates fifteen HTML modes: the storefronts `headless_commerce_html`, `legacy_cart_html`, `sfcc_html`, `costco_sams_club_html` and `target_html`, the Schema.org modes `schema_recipe_html` and `schema_software_app_html`, and the help centers `freshdesk_portal_html`, `helpscout_docs_html`, `intercom_help_html`, `kb_platform_pack_html`, `confluence_public_html`, `hubspot_cms_html`, `servicenow_kb_html` and `salesforce_knowledge_html`.
+
+- **`collections.*.unnest[].scalarRows: true` (`internal/extract/dsl/collections.go`):** a string, number or bool in the child list becomes a `{"_value": child}` row, and so does a child that is one of them itself. It is the `scalarRows` of a collection for its children. A `HowToSection` may hold its steps as plain strings. Null and nested arrays are skipped. Without the option they are dropped, as before.
+- **`emit.preserveBodyLinksFromVar` with `coalesceVars` (`internal/extract/dsl/ops_format_collections.go`):** a var that picks one of several bodies has the links of the body it picks. Before, only the var that converted the HTML had them.
+
+Two storefront modes stay in Go:
+
+- `bigcommerce_html` reads the option groups of a product form. Groups can hold nested option containers, labels belong to a radio button by `for`, by wrapping it or by standing after it, and each choice consumes its label. That is a state machine over the document order.
+- `shopware_magento_html` joins Magento's swatch configuration by product id: the choices of each attribute list the ids of their variants, and code, price and pictures are separate maps keyed by the same ids. No primitive joins collections by such a list. The same mode serves Shopware 6, so moving only that half would keep the Go.
+
+`dsl_v2_batch52_parity_test.go` in `internal/catalog` and `internal/extract` compares the specs with frozen copies of the Go; the functions named `b52…Allow` there describe each intended difference.
 
 ---
 

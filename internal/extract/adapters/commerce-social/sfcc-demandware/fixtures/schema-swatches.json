@@ -1,0 +1,12 @@
+{
+  "adapterId": "sfcc-demandware",
+  "mode": "html",
+  "inputUrl": "https://www.lumo-style.example/p/lumo-wool-coat/LU-WC-9.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Wool Coat</title><script src=\"/on/demandware.static/Sites-Lumo-Site/-/default/v1/js/main.js\"></script><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Product\", \"name\": \"Lumo Wool Coat\", \"sku\": \"LU-WC-9\", \"mpn\": \"WC-9\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Lumo\"}, \"description\": \"Double-breasted coat in heavy wool.\", \"offers\": {\"@type\": \"Offer\", \"price\": \"289.00\", \"priceCurrency\": \"USD\", \"availability\": \"https://schema.org/InStock\"}}</script></head><body><main class=\"pdp\"><div class=\"product-detail\" data-pid=\"LU-WC-9\"><h1 class=\"product-name\">Lumo Wool Coat</h1><div class=\"attribute\"><ul class=\"swatches color\"><li class=\"selectable\"><a class=\"swatchanchor\" href=\"/on/demandware.store/c1\" title=\"Select Color: Charcoal\">Charcoal</a></li><li class=\"selectable\"><a class=\"swatchanchor\" href=\"/on/demandware.store/c2\" title=\"Select Color: Camel\">Camel</a></li></ul></div><table class=\"product-specs\"><tr><th>Fabric</th><td>80% wool</td></tr><tr><th>Lining</th><td>Viscose</td></tr></table></div></main></body></html>",
+  "expectTitleIncludes": "Lumo Wool Coat",
+  "expectMarkdownIncludes": [
+    "289.00",
+    "LU-WC-9",
+    "80% wool"
+  ]
+}

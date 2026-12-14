@@ -1,0 +1,11 @@
+{
+  "adapterId": "costco-sams-club",
+  "mode": "html",
+  "inputUrl": "https://www.samsclub.com/ip/lumo-camp-chair/20020700393",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Camp Chair - Sam's Club</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"initialData\": {\"data\": {\"product\": {\"usItemId\": \"20020700393\", \"name\": \"Lumo Camp Chair\", \"brand\": \"Lumo\", \"upc\": \"012345678905\", \"shortDescription\": \"Folds flat in its own bag.\", \"availabilityStatus\": \"IN_STOCK\", \"priceInfo\": {\"currentPrice\": {\"price\": 39.98, \"currencyUnit\": \"USD\"}}}}}}}}</script></head><body><main><h1>Lumo Camp Chair</h1></main></body></html>",
+  "expectTitleIncludes": "Lumo Camp Chair",
+  "expectMarkdownIncludes": [
+    "39.98",
+    "Lumo"
+  ]
+}

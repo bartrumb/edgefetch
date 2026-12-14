@@ -18,5 +18,110 @@ htmlRoutes:
   - id: schema-software-app
     match:
       exactSegments: false
-    uses: legacy/schema_software_app_html
-    justification: "Verifies JSON-LD url/@id matches canonical URL and gates on <200 main-content words to avoid hijacking general documentation pages."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ _marker, _noShop, _noProduct, _ownApp, title ] }
+      source:
+        kind: html
+        html:
+          jsonLd:
+            products: { types: [ Product, ProductGroup ], exactTypes: true, nested: true }
+            top: { types: [ SoftwareApplication, WebApplication, MobileApplication ], exactTypes: true, resolveRefs: [ author, publisher, creator, offers, aggregateRating ] }
+            deep: { types: [ SoftwareApplication, WebApplication, MobileApplication ], exactTypes: true, nested: true, resolveRefs: [ author, publisher, creator, offers, aggregateRating ] }
+      collections:
+        apps: { arrayPaths: [ top, deep ], limit: 1 }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(softwareapplication|webapplication|mobileapplication)', group: 1 } }
+        _shop: { regexExtract: { source: raw, pattern: '(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)', group: 1 } }
+        _noShop: { literal: '1', steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
+        _products: { lenOf: products }
+        _noProduct: { literal: '1', steps: [ { op: when, when: { var: _products, op: equals, value: '0' } } ] }
+        # A site can name its app on every page. An article of 200 words or more about something else stays an article.
+        _pageKey: { template: '{requestUrl}', steps: [ { op: regex, mode: replace, pattern: '#.*$', to: '' }, { op: regex, mode: replace, pattern: '(?i)^https?://', to: '' }, { op: regex, mode: replace, pattern: '/+(\?|$)', to: '$1' } ] }
+        _canonKey: { cssAttr: { selector: 'link[rel="canonical" i]', attr: href }, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '#.*$', to: '' }, { op: regex, mode: replace, pattern: '(?i)^https?://', to: '' }, { op: regex, mode: replace, pattern: '/+(\?|$)', to: '$1' } ] }
+        _appUrl: { paths: [ 'apps[0].url' ], pathTypes: [ string ], steps: [ { op: regex, pattern: '\S' } ] }
+        _appId: { paths: [ 'apps[0].@id' ], pathTypes: [ string ], steps: [ { op: regex, pattern: '^\s*[^#\s]' } ] }
+        _appKey: { coalesceVars: [ _appUrl, _appId ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '#.*$', to: '' }, { op: regex, mode: replace, pattern: '(?i)^https?://', to: '' }, { op: regex, mode: replace, pattern: '/+(\?|$)', to: '$1' } ] }
+        _elsewhere: { coalesceVars: [ _appKey ], steps: [ { op: when, when: { all: [ { op: notEquals, valueVar: _pageKey }, { op: notEquals, valueVar: _canonKey } ] } } ] }
+        _inner: { coalesceVars: [ _pageKey ], steps: [ { op: regex, pattern: '/[^/?]' } ] }
+        _longArticle: { whenVars: [ _elsewhere, _inner ], cssText: [ article ], steps: [ { op: regex, pattern: '^\s*(?:\S+\s+){199}\S' } ] }
+        _longMain: { whenVars: [ _elsewhere, _inner ], cssText: [ main ], steps: [ { op: regex, pattern: '^\s*(?:\S+\s+){199}\S' } ] }
+        _siteWide: { coalesceVars: [ _longArticle, _longMain ] }
+        _ownApp: { literal: '1', steps: [ { op: when, when: { var: _siteWide, op: truthy, not: true } } ] }
+        title: { paths: [ 'apps[0].name', 'apps[0].headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 220 } ] }
+        appType: { paths: [ 'apps[0]._type' ], steps: [ { op: regex, pattern: '(?i)^(?:softwareapplication|webapplication|mobileapplication)$' } ], default: SoftwareApplication }
+        version: { paths: [ 'apps[0].softwareVersion', 'apps[0].version' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 }, { op: replaceLiteral, from: "`", to: "'" } ] }
+        versionCode: { whenVars: [ version ], template: '`{version}`', markdownFormatted: true }
+        systems: { paths: [ 'apps[0].operatingSystem' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 } ] }, limit: 8, dedupe: {}, join: ', ' }
+        category: { paths: [ 'apps[0].applicationCategory' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }, limit: 4, dedupe: {}, join: ', ' }
+        subCategory: { paths: [ 'apps[0].applicationSubCategory', 'apps[0].applicationSubCategory[0]' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 }, { op: when, when: { op: notEquals, valueVar: category } } ] }
+        subText: { whenVars: [ subCategory ], template: ' ({subCategory})' }
+        categoryText: { whenVars: [ category ], template: '{category}{subText}' }
+        priceRaw: { paths: [ 'apps[0].offers.price', 'apps[0].offers.lowPrice', 'apps[0].offers[0].price', 'apps[0].offers[0].lowPrice' ], pathTypes: [ string, number ] }
+        priceNum:
+          coalesceVars: [ priceRaw ]
+          steps:
+            - { op: regex, mode: capture, pattern: '^\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]*)?)\s*$', group: 1 }
+            - { op: formatNumber, number: { decimals: 2 } }
+            - { op: regex, mode: replace, pattern: '\.?0+$', to: '' }
+        zeroPrice: { coalesceVars: [ priceRaw ], steps: [ { op: regex, pattern: '^\s*\$?\s*0+(?:\.0*)?\s*$' }, { op: regex, mode: replace, pattern: '^.+$', to: '0' } ] }
+        amount: { coalesceVars: [ zeroPrice, priceNum ] }
+        currency: { paths: [ 'apps[0].offers.priceCurrency', 'apps[0].offers[0].priceCurrency' ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+        price: { whenVars: [ amount ], template: '{amount}', steps: [ { op: joinNonEmpty, values: [ '{amount}', '{currency}' ], sep: ' ' } ] }
+        ratingValue: { paths: [ 'apps[0].aggregateRating.ratingValue', 'apps[0].aggregateRating[0].ratingValue' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 24 } ] }
+        # schema.org does not oblige a site to state the scale, so a missing one stays missing.
+        bestRating: { paths: [ 'apps[0].aggregateRating.bestRating', 'apps[0].aggregateRating[0].bestRating' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 16 } ] }
+        bestText: { whenVars: [ bestRating ], template: ' / {bestRating}' }
+        ratingCount: { paths: [ 'apps[0].aggregateRating.ratingCount', 'apps[0].aggregateRating[0].ratingCount' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 24 } ] }
+        reviewCount: { paths: [ 'apps[0].aggregateRating.reviewCount', 'apps[0].aggregateRating[0].reviewCount' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 24 } ] }
+        ratingsText: { whenVars: [ ratingCount ], template: ' ({ratingCount} ratings)' }
+        reviewsText: { whenVars: [ reviewCount ], template: ' ({reviewCount} reviews)' }
+        countText: { coalesceVars: [ ratingsText, reviewsText ] }
+        rating: { whenVars: [ ratingValue ], template: '{ratingValue}{bestText}{countText}' }
+        authorName: { paths: [ 'apps[0].author' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, dedupe: {}, join: ', ' }
+        publisherName: { paths: [ 'apps[0].publisher' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, dedupe: {}, join: ', ' }
+        creatorName: { paths: [ 'apps[0].creator' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, dedupe: {}, join: ', ' }
+        maker: { coalesceVars: [ authorName, publisherName, creatorName ] }
+        download: { paths: [ 'apps[0].downloadUrl', 'apps[0].installUrl' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+        appLink: { paths: [ 'apps[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+        offerLink: { paths: [ 'apps[0].offers.url', 'apps[0].offers[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+        desc: { paths: [ 'apps[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        # The page's own text follows the card.
+        pageBody: { mainContentMd: true }
+        _firstHeading: { coalesceVars: [ pageBody ], steps: [ { op: regex, mode: capture, pattern: '^# ([^\n]+)', group: 1 }, { op: plainField, maxChars: 220 } ] }
+        _sameHeading: { coalesceVars: [ _firstHeading ], steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true } } ] }
+        bareBody: { whenVars: [ _sameHeading ], coalesceVars: [ pageBody ], steps: [ { op: stripLeadingH1 }, { op: regex, mode: replace, pattern: '^# [^\n]*\s*$', to: '' } ], markdownFormatted: true }
+        _otherHeading: { literal: '1', steps: [ { op: when, when: { var: _sameHeading, op: truthy, not: true } } ] }
+        wholeBody: { whenVars: [ _otherHeading ], coalesceVars: [ pageBody ], steps: [ { op: demoteH1 } ], markdownFormatted: true }
+        body: { coalesceVars: [ bareBody, wholeBody ], markdownFormatted: true }
+        _descInBody: { whenVars: [ desc ], coalesceVars: [ body ], steps: [ { op: when, when: { op: contains, valueVar: desc } } ] }
+        ownDesc: { coalesceVars: [ desc ], steps: [ { op: when, when: { var: _descInBody, op: truthy, not: true } } ] }
+        kind: { literal: SoftwareApplication }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        authorVar: maker
+        bullets:
+          - { label: Schema Type, template: '{appType}' }
+          - { label: Version, template: '{versionCode}', whenVar: versionCode }
+          - { label: Operating System, template: '{systems}', whenVar: systems }
+          - { label: Category, template: '{categoryText}', whenVar: categoryText }
+          - { label: Price, template: '{price}', whenVar: price }
+          - { label: Rating, template: '{rating}', whenVar: rating }
+          - { label: Publisher, template: '{maker}', whenVar: maker }
+          - { label: Download URL, template: '{download}', whenVar: download }
+        linksVars: [ download, appLink, offerLink ]
+        sections:
+          - { textVar: ownDesc, whenVar: ownDesc }
+          - { textVar: body, whenVar: body }
+        preserveBodyLinksFromVar: body
+        recordTypes:
+          kind: { type: string, template: '{kind}' }
+          schemaType: { type: string, template: '{appType}' }
+          name: { type: string, template: '{title}' }
+          version: { type: string, template: '{version}' }
+          operatingSystem: { type: string, template: '{systems}' }
+          applicationCategory: { type: string, template: '{category}' }
+          price: { type: string, template: '{price}' }
+          author: { type: string, template: '{maker}' }
+          downloadUrl: { type: string, template: '{download}' }

@@ -1,0 +1,11 @@
+{
+  "adapterId": "confluence-public",
+  "mode": "html",
+  "inputUrl": "https://lumo.atlassian.net/wiki/spaces/ENG/overview",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Engineering handbook - Lumo - Confluence</title><meta name=\"ajs-space-name\" content=\"Engineering\"><meta name=\"ajs-space-key\" content=\"ENG\"></head><body><main><h1 id=\"title-text\">Engineering handbook</h1><div class=\"ak-renderer-document\"><p>How we build Lumo.</p><h2>Reviews</h2><p>Two people read each change. See <a href=\"https://lumo.atlassian.net/wiki/spaces/ENG/pages/7\">the list</a>.</p></div></main></body></html>",
+  "expectTitleIncludes": "Engineering handbook",
+  "expectMarkdownIncludes": [
+    "How we build Lumo.",
+    "Engineering (ENG)"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "intercom-help",
+  "mode": "html",
+  "inputUrl": "https://lumo.intercom.help/en/articles/7996900-export-your-notes",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Export your notes | Lumo Help Center</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"helpCenterSite\": {\"customDomain\": \"lumo.intercom.help\"}, \"articleContent\": {\"articleId\": \"7996900\", \"title\": \"Export your notes\", \"lastUpdatedDate\": \"2026-04-02T08:00:00Z\", \"blocks\": [{\"type\": \"paragraph\", \"text\": \"Exports hold every note.\"}]}}}}</script></head><body><main id=\"docs-main\"><div class=\"article_body DocsArticle_body\"><article><h1>Export your notes</h1><p>Exports hold every note.</p><h2>File types</h2><ul><li>Markdown</li><li>PDF</li></ul><p>Read about <a href=\"https://lumo.intercom.help/en/articles/7996901\">imports</a>.</p></article></div></main></body></html>",
+  "expectTitleIncludes": "Export your notes",
+  "expectMarkdownIncludes": [
+    "Exports hold every note.",
+    "File types",
+    "Markdown"
+  ]
+}

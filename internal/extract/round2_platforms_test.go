@@ -286,12 +286,12 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
-	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "schema_recipe_html", "job_boards_jsonld_html"} {
+	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "job_boards_jsonld_html"} {
 		if out := Round2RunHTML(mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
 	}
-	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html"} {
+	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html", "schema_recipe_html"} {
 		if out := runSchemaHTMLMode(t, mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
@@ -321,10 +321,11 @@ func TestRound2RepairJSONQuotes(t *testing.T) {
 	}
 }
 
-func TestRound2Duration(t *testing.T) {
+func TestSchemaRecipeDuration(t *testing.T) {
 	for in, want := range map[string]string{"PT30M": "30 min", "PT1H30M": "1 hr 30 min", "P0DT0H20M": "20 min", "PT45S": "45 sec"} {
-		if got := round2Duration(in); got != want {
-			t.Errorf("round2Duration(%q) = %q, want %q", in, got, want)
+		page := `<html><head><title>Toast</title><script type="application/ld+json">{"@type":"Recipe","name":"Toast","totalTime":"` + in + `","recipeIngredient":["bread"],"recipeInstructions":"Toast it."}</script></head><body><h1>Toast</h1></body></html>`
+		if out := ApplyAdapterDSLV2HTML("schema-recipe", page, "https://example.com/toast"); out == nil || !strings.Contains(out.Markdown, "**: "+want+"\n") {
+			t.Errorf("duration %q must read %q, got %+v", in, want, out)
 		}
 	}
 }
@@ -339,7 +340,7 @@ func TestRound2BOMPrefixedBodies(t *testing.T) {
 		t.Fatalf("BOM-prefixed JSON must still format")
 	}
 	html := round2BOM + round2Fixture(t, "schema_recipe.html")
-	if out := Round2RunHTML("schema_recipe_html", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/", ""); out == nil {
+	if out := ApplyAdapterDSLV2HTML("schema-recipe", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"); out == nil {
 		t.Fatal("BOM-prefixed HTML must still extract")
 	}
 	if round2BOM != "\xef\xbb\xbf" {

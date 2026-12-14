@@ -62,6 +62,9 @@ func b48LegacyRun(id, page, pageURL string) *PostFetchSiteResult {
 	if slices.ContainsFunc(b50Shops, func(s b48Shop) bool { return s.id == id }) {
 		return b50ExtractWave2bCommerceHTML(pageURL, page, "", id)
 	}
+	if slices.ContainsFunc(b52Shops, func(s b48Shop) bool { return s.id == id }) {
+		return b52Legacy(id, page, pageURL)
+	}
 	switch id {
 	case "big-cartel", "spree-solidus", "saleor", "ecwid":
 		if hasPrimaryShopifyOrWooMarkersWave2b(page) {

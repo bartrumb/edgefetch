@@ -23,7 +23,6 @@ var (
 
 	waveCommonRxISODate   = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
 	waveCommonRxSlashDate = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?$`)
-	waveCommonRxPriceNum  = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 
 	wave3RxEmptyRootDiv     = newLazyRegexp(`(?i)<div\b[^>]*\bid=["'](?:root|app|__next|react-root)["'][^>]*>\s*</div>`)
 	wave3RxEmptyRootDivMain = newLazyRegexp(`(?i)<div\b[^>]*\bid=["'](?:root|app|__next|react-root|main-content)["'][^>]*>\s*</div>`)
@@ -225,13 +224,6 @@ func waveCommonIsCurrency3(s string, allowLower bool) bool {
 		return false
 	}
 	return true
-}
-
-func waveCommonExtractPriceNum(s string) string {
-	if m := waveCommonRxPriceNum.FindStringSubmatch(s); len(m) >= 2 {
-		return m[1]
-	}
-	return ""
 }
 
 func waveCommonMatchISODatePrefix(s string, strictSpaceTimeEnd bool) (string, bool) {

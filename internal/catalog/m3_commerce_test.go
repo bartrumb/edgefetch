@@ -316,7 +316,7 @@ func TestM3SFCCDemandwareStructuralAndFailOpen(t *testing.T) {
 	}
 
 	// HTML fail-open when Product-Variation returns 403/404.
-	htmlRes := ExtractSFCCProductHTML("https://arbitrary-store.example/p/fx-3", sfccHTML, "", "sfcc-demandware")
+	htmlRes := extract.ApplyAdapterDSLV2HTML("sfcc-demandware", sfccHTML, "https://arbitrary-store.example/p/fx-3")
 	if htmlRes == nil || !strings.Contains(htmlRes.Markdown, "568") {
 		t.Fatalf("expected SFCC HTML fallback with geometry table, got %+v", htmlRes)
 	}

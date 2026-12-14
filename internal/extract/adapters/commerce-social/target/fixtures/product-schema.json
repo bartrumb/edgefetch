@@ -1,0 +1,12 @@
+{
+  "adapterId": "target",
+  "mode": "html",
+  "inputUrl": "https://www.target.com/p/lumo-coffee-maker/-/A-13600112",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Coffee Maker : Target</title><link rel=\"canonical\" href=\"https://www.target.com/p/lumo-coffee-maker/-/A-13600112\"><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Product\", \"name\": \"Lumo Coffee Maker\", \"sku\": \"13600112\", \"gtin13\": \"0012345678905\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Lumo\"}, \"description\": \"Brews twelve cups with a steel filter.\", \"offers\": {\"@type\": \"Offer\", \"price\": \"49.99\", \"priceCurrency\": \"USD\", \"availability\": \"https://schema.org/InStock\"}}</script></head><body><main><h1>Lumo Coffee Maker</h1></main></body></html>",
+  "expectTitleIncludes": "Lumo Coffee Maker",
+  "expectMarkdownIncludes": [
+    "49.99 USD",
+    "0012345678905",
+    "InStock"
+  ]
+}

@@ -19,5 +19,168 @@ htmlRoutes:
   - id: schema-recipe
     match:
       exactSegments: false
-    uses: legacy/schema_recipe_html
-    justification: "Universal Schema.org Recipe walker normalizing ISO-8601 durations, HowToStep arrays, and nutrition."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, allowMountShell: true, requireVars: [ _marker, title ] }
+      source:
+        kind: html
+        html: { jsonLd: { recipes: { types: [ Recipe ], exactTypes: true, maxNodes: 100, nested: true, resolveRefs: [ author ] } } }
+      collections:
+        ingredients: { arrayPaths: [ 'recipes[0].recipeIngredient', 'recipes[0].ingredients', 'recipes[0].recipeIngredient[0]' ], asArray: true, scalarRows: true }
+        stepRows: { arrayPaths: [ 'recipes[0].recipeInstructions', 'recipes[0].recipeInstructions[0]' ], asArray: true, scalarRows: true }
+        # A HowToSection holds the steps of one part of the dish; its name heads their list.
+        parts: { arrayPath: stepRows, filter: { all: [ { field: itemListElement, op: exists } ] } }
+        sectionRows: { arrayPath: parts, unnest: [ { childPath: itemListElement, parentFields: { part: name }, scalarRows: true }, { childPath: itemListElement, parentFields: { part: part }, keepParent: true } ] }
+        plainSteps: { arrayPath: stepRows, filter: { all: [ { field: itemListElement, op: exists, not: true } ] } }
+        allSteps: { arrayPath: plainSteps, concat: [ sectionRows ] }
+        nutrients: { objectEntries: { paths: [ 'recipes[0].nutrition' ], valueField: amount }, filter: { all: [ { field: key, op: in, values: [ servingSize, calories, carbohydrateContent, proteinContent, fatContent, saturatedFatContent, cholesterolContent, sodiumContent, fiberContent, sugarContent ] } ] }, sort: [ { field: key, order: [ servingSize, calories, carbohydrateContent, proteinContent, fatContent, saturatedFatContent, cholesterolContent, sodiumContent, fiberContent, sugarContent ] } ] }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)("recipe"|/recipe")', group: 1 } }
+        title: { paths: [ 'recipes[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 300 } ] }
+        author: { paths: [ 'recipes[0].author' ], each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }, limit: 5, dedupe: {}, join: ', ' }
+        desc: { paths: [ 'recipes[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 2000 } ] }
+        intro: { coalesceVars: [ desc ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 2000 } ] }
+        card: { coalesceVars: [ desc ], steps: [ { op: plainField, maxChars: 300 } ] }
+        published: { paths: [ 'recipes[0].datePublished' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+        prepTime:
+          paths: [ 'recipes[0].prepTime' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: plainField, maxChars: 40 }
+            - { op: case, case: upper }
+            - { op: regex, pattern: '^P(?:[0-9.]+D)?(?:T(?:[0-9.]+H)?(?:[0-9.]+M)?(?:[0-9.]+S)?)?$' }
+            - { op: regex, mode: replace, pattern: '[PT]', to: ' ' }
+            - { op: regex, mode: replace, pattern: '\b0+(?:\.0+)?[DHMS]', to: '' }
+            - { op: regex, mode: replace, pattern: '([0-9])D', to: '$1 day ' }
+            - { op: regex, mode: replace, pattern: '([0-9])H', to: '$1 hr ' }
+            - { op: regex, mode: replace, pattern: '([0-9])M', to: '$1 min ' }
+            - { op: regex, mode: replace, pattern: '([0-9])S', to: '$1 sec ' }
+            - { op: plainField, maxChars: 40 }
+        cookTime:
+          paths: [ 'recipes[0].cookTime' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: plainField, maxChars: 40 }
+            - { op: case, case: upper }
+            - { op: regex, pattern: '^P(?:[0-9.]+D)?(?:T(?:[0-9.]+H)?(?:[0-9.]+M)?(?:[0-9.]+S)?)?$' }
+            - { op: regex, mode: replace, pattern: '[PT]', to: ' ' }
+            - { op: regex, mode: replace, pattern: '\b0+(?:\.0+)?[DHMS]', to: '' }
+            - { op: regex, mode: replace, pattern: '([0-9])D', to: '$1 day ' }
+            - { op: regex, mode: replace, pattern: '([0-9])H', to: '$1 hr ' }
+            - { op: regex, mode: replace, pattern: '([0-9])M', to: '$1 min ' }
+            - { op: regex, mode: replace, pattern: '([0-9])S', to: '$1 sec ' }
+            - { op: plainField, maxChars: 40 }
+        totalTime:
+          paths: [ 'recipes[0].totalTime' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: plainField, maxChars: 40 }
+            - { op: case, case: upper }
+            - { op: regex, pattern: '^P(?:[0-9.]+D)?(?:T(?:[0-9.]+H)?(?:[0-9.]+M)?(?:[0-9.]+S)?)?$' }
+            - { op: regex, mode: replace, pattern: '[PT]', to: ' ' }
+            - { op: regex, mode: replace, pattern: '\b0+(?:\.0+)?[DHMS]', to: '' }
+            - { op: regex, mode: replace, pattern: '([0-9])D', to: '$1 day ' }
+            - { op: regex, mode: replace, pattern: '([0-9])H', to: '$1 hr ' }
+            - { op: regex, mode: replace, pattern: '([0-9])M', to: '$1 min ' }
+            - { op: regex, mode: replace, pattern: '([0-9])S', to: '$1 sec ' }
+            - { op: plainField, maxChars: 40 }
+        yield: { paths: [ 'recipes[0].recipeYield', 'recipes[0].yield' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }, limit: 3, dedupe: {}, join: ' / ' }
+        category: { paths: [ 'recipes[0].recipeCategory' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }, limit: 6, dedupe: {}, join: ', ' }
+        cuisine: { paths: [ 'recipes[0].recipeCuisine' ], each: { paths: [ _value, name ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }, limit: 6, dedupe: {}, join: ', ' }
+        ratingValue: { paths: [ 'recipes[0].aggregateRating.ratingValue', 'recipes[0].aggregateRating[0].ratingValue' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 10 } ] }
+        ratingCount: { paths: [ 'recipes[0].aggregateRating.ratingCount', 'recipes[0].aggregateRating.reviewCount' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 12 } ] }
+        ratingCountText: { whenVars: [ ratingCount ], template: ' ({ratingCount} ratings)' }
+        rating: { whenVars: [ ratingValue ], template: '{ratingValue}{ratingCountText}' }
+        ingredientLines: { paths: [ ingredients ], each: { paths: [ _value, name, text ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 400 } ] }, limit: 80, join: "\n" }
+        stepLines:
+          paths: [ allSteps ]
+          eachVars:
+            own: { paths: [ _value, text ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+            named: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+            step: { coalesceVars: [ own, named ] }
+          each: { template: '{step}', whenVars: [ step ] }
+          limit: 60
+          join: "\n"
+        one: { literal: '1' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: card
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: Author, template: '{author}', whenVar: author }
+          - { label: Prep Time, template: '{prepTime}', whenVar: prepTime }
+          - { label: Cook Time, template: '{cookTime}', whenVar: cookTime }
+          - { label: Total Time, template: '{totalTime}', whenVar: totalTime }
+          - { label: Yield, template: '{yield}', whenVar: yield }
+          - { label: Category, template: '{category}', whenVar: category }
+          - { label: Cuisine, template: '{cuisine}', whenVar: cuisine }
+          - { label: Rating, template: '{rating}', whenVar: rating }
+          - { label: Published, template: '{published}', whenVar: published }
+        bodyVar: intro
+        sections:
+          - heading: Ingredients
+            arrayPath: ingredients
+            limit: 80
+            listStyle: bullet
+            requireItemVar: item
+            itemVars: { item: { paths: [ _value, name, text ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 400 } ] } }
+            itemTemplate: '{item}'
+          - heading: Instructions
+            arrayPath: plainSteps
+            limit: 60
+            listStyle: ordered
+            requireItemVar: step
+            itemVars:
+              own: { paths: [ _value, text ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+              named: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+              step: { coalesceVars: [ own, named ] }
+            itemTemplate: '{step}'
+          - heading: Instructions
+            arrayPath: sectionRows
+            limit: 60
+            listStyle: ordered
+            requireItemVar: step
+            groupBy: { field: part, defaultGroup: Steps, maxGroups: 20, headingTemplate: '{group}' }
+            itemVars:
+              own: { paths: [ _value, text ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+              named: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }
+              step: { coalesceVars: [ own, named ] }
+            itemTemplate: '{step}'
+          - heading: Nutrition
+            arrayPath: nutrients
+            requireItemVar: amount
+            itemVars:
+              nutrient: { paths: [ key ], steps: [ { op: regex, mode: replace, pattern: 'Content$', to: '' } ] }
+              amount: { paths: [ amount ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 40 } ] }
+            columns: [ { header: Nutrient, template: '{nutrient}' }, { header: Amount, template: '{amount}' } ]
+        recordTypes:
+          name: { type: string, template: '{title}' }
+          author: { type: string, template: '{author}' }
+          description: { type: string, template: '{desc}' }
+          datePublished: { type: string, template: '{published}' }
+          prepTime: { type: string, template: '{prepTime}' }
+          cookTime: { type: string, template: '{cookTime}' }
+          totalTime: { type: string, template: '{totalTime}' }
+          yield: { type: string, template: '{yield}' }
+          category: { type: string, template: '{category}' }
+          cuisine: { type: string, template: '{cuisine}' }
+          ratingValue: { type: string, template: '{ratingValue}' }
+          ratingCount: { type: string, template: '{ratingCount}' }
+          ingredients: { type: array, template: '{ingredientLines}', sep: "\n", defaultEmpty: true }
+          instructions: { type: array, template: '{stepLines}', sep: "\n", defaultEmpty: true }
+          nutrition:
+            type: object
+            path: 'recipes[0].nutrition'
+            fields:
+              servingSize: { path: servingSize, steps: [ { op: plainField, maxChars: 40 } ] }
+              calories: { path: calories, steps: [ { op: plainField, maxChars: 40 } ] }
+              carbohydrateContent: { path: carbohydrateContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              proteinContent: { path: proteinContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              fatContent: { path: fatContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              saturatedFatContent: { path: saturatedFatContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              cholesterolContent: { path: cholesterolContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              sodiumContent: { path: sodiumContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              fiberContent: { path: fiberContent, steps: [ { op: plainField, maxChars: 40 } ] }
+              sugarContent: { path: sugarContent, steps: [ { op: plainField, maxChars: 40 } ] }
+        pagination: { totalVar: one, returnedVar: one }

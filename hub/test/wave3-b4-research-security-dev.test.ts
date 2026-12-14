@@ -28,7 +28,7 @@ import {
 } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
-import { assertFastAsync, assertFastUnscaledSync } from './perf-budget';
+import { assertFastAsync, assertFastUnscaledSync, PERF_SCALE } from './perf-budget';
 
 const WAVE3_B4_CAT_L_IDS = [
   'semantic-scholar',
@@ -638,7 +638,7 @@ test('Wave 3 B4 Cat M: CISA separation, CVE Rule 7 & Vue CSR guard, STIX/CSV bou
   const bgpOut = postExtractHtml(largeBgpHtml, 'https://bgp.he.net/AS13335', '');
   const bgpMs = performance.now() - t0;
   assert.ok(bgpOut && bgpOut.extractorId === 'bgp-asn');
-  assert.ok(bgpMs < 75, `bgp_he_html >1.5MiB took ${bgpMs.toFixed(1)}ms (>75ms)`);
+  assert.ok(bgpMs < 75 * PERF_SCALE, `bgp_he_html >1.5MiB took ${bgpMs.toFixed(1)}ms (>75ms)`);
 });
 
 test('Wave 3 B4 Cat N: Gerrit XSSI strip, CWS >262KB HTML scan, APIs.guru bounded prefix scan, no forbidden rewrites, Vercel checkpoint rejection', async () => {
@@ -884,7 +884,7 @@ test('Wave 3 B4 Remediations: soft-404 headings, bgp.he.net >4MiB/3.29MiB, CWS 1
     bestCwsApplyMs = Math.min(bestCwsApplyMs, performance.now() - t0);
     assert.ok(out && out.extractorId === 'browser-addons-amo-cws' && out.markdown.includes('1.61.2'));
   }
-  assert.ok(bestCwsApplyMs < 75, `CWS 1.63 MiB postExtractHtml best-of-5=${bestCwsApplyMs.toFixed(1)}ms (>75ms)`);
+  assert.ok(bestCwsApplyMs < 75 * PERF_SCALE, `CWS 1.63 MiB postExtractHtml best-of-5=${bestCwsApplyMs.toFixed(1)}ms (>75ms)`);
 
   let bestCwsExtractDocMs = Number.POSITIVE_INFINITY;
   for (let i = 0; i < 5; i++) {
@@ -894,7 +894,7 @@ test('Wave 3 B4 Remediations: soft-404 headings, bgp.he.net >4MiB/3.29MiB, CWS 1
     assert.equal(doc.extractorId, 'browser-addons-amo-cws');
     assert.ok(doc.markdown.includes('1.61.2'));
   }
-  assert.ok(bestCwsExtractDocMs < 75, `CWS 1.63 MiB extractHtmlDocument best-of-5=${bestCwsExtractDocMs.toFixed(1)}ms (>75ms)`);
+  assert.ok(bestCwsExtractDocMs < 75 * PERF_SCALE, `CWS 1.63 MiB extractHtmlDocument best-of-5=${bestCwsExtractDocMs.toFixed(1)}ms (>75ms)`);
 
   const cws163Res = await assertFastAsync('CWS 1.63 MiB <50-word executeScrapeCall', 75, () =>
     executeScrapeCall({

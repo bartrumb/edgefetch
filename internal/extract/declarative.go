@@ -236,6 +236,9 @@ type DeclarativeTwinSpec struct {
 	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
 	// for example when its response exceeds MaxBytes.
 	FallbackFetchURL string `json:"fallbackFetchUrl,omitempty"`
+	// NotFoundText is what the endpoint writes in its 404 answer when the requested entry does not exist. Such an answer is
+	// final (IsNotFoundAnswer); any other 404 can mean that the endpoint moved, so the page itself is still read.
+	NotFoundText string `json:"notFoundText,omitempty"`
 	// Companion names one extra text document fetched when the served twin document (primary or fallback) lacks a
 	// non-empty IntoField (npm: the README, empty in many packuments and absent from per-version documents).
 	Companion            *DeclarativeTwinCompanionSpec `json:"companion,omitempty"`
@@ -908,6 +911,23 @@ func (m *DeclarativeTwinMatch) AllowCrossOriginRedirects() bool {
 		return true
 	}
 	return false
+}
+
+// maxTwinNotFoundTextChars caps `twin.notFoundText`.
+const maxTwinNotFoundTextChars = 128
+
+// NotFoundText returns the matched route's `twin.notFoundText`.
+func (m *DeclarativeTwinMatch) NotFoundText() string {
+	if m == nil {
+		return ""
+	}
+	return m.route.Twin.NotFoundText
+}
+
+// IsTwinNotFoundAnswer reports whether an adapter endpoint said that the requested entry does not exist: HTTP 404 with the
+// manifest's `twin.notFoundText` in the body.
+func IsTwinNotFoundAnswer(status int, body, notFoundText string) bool {
+	return status == 404 && notFoundText != "" && strings.Contains(body, notFoundText)
 }
 
 // AllowTruncatedStream reports whether a bounded streaming prefix (`maxBytes < 4 MiB` for text twins, or `cms-price-transparency` / `web-compat-data`) may be formatted when truncated.
@@ -1631,6 +1651,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		}
 		if !validTwinFallbackFetchURLGo(r.Twin.FallbackFetchURL) {
 			return fmt.Errorf("manifest %q route %d twin.fallbackFetchUrl must be an absolute https:// URL template", m.ID, i)
+		}
+		if t := r.Twin.NotFoundText; t != "" && (strings.TrimSpace(t) == "" || len(t) > maxTwinNotFoundTextChars) {
+			return fmt.Errorf("manifest %q route %d twin.notFoundText must be 1..%d chars", m.ID, i, maxTwinNotFoundTextChars)
 		}
 		if c := r.Twin.Companion; c != nil {
 			if r.Twin.Kind != "json" {

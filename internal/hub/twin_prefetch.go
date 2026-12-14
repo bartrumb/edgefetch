@@ -45,6 +45,8 @@ type twinCandidate struct {
 	companionMaxBytes                             int
 	// allowPrefix: the adapter can format the prefix of a body over the size cap (DeclarativeTwinMatch.AllowTruncatedStream).
 	allowPrefix bool
+	// notFoundText marks a 404 that says the entry does not exist (DeclarativeTwinMatch.NotFoundText).
+	notFoundText string
 	// trustsFinalURL checks a redirected feed URL for a document the node already formatted.
 	trustsFinalURL func(finalURL string) bool
 	format         func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
@@ -54,6 +56,7 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 	if twin, ok := extract.ResolveDeclarativeTwin(u); ok {
 		return twinCandidate{
 			allowPrefix:    twin.AllowTruncatedStream(),
+			notFoundText:   twin.NotFoundText(),
 			trustsFinalURL: twin.ValidateRedirectTarget,
 			id:             firstNonEmpty(twin.ID, twin.AdapterID),
 			fetchURL:       twin.FetchURL,
@@ -106,7 +109,8 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 // ResolvePreFetchTwin serves u from its site adapter's twin when one matches: it fetches the twin URL through fetch
 // (robots-checked like any fetch), retries the adapter's fallbackFetchUrl when the primary yields nothing (for
 // example a response over the adapter's size cap), and formats the result as sanitized Markdown. It returns false
-// when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself.
+// when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself. A document
+// returned with false is a final answer: a bot challenge on the page's own host, or an entry that does not exist.
 func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
 	if fetch == nil {
 		return nil, false
@@ -126,7 +130,7 @@ func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) err
 		if ok {
 			return doc, true
 		}
-		if doc != nil && sameSiteHost(fetchURL, u) {
+		if doc != nil && (doc.Result.Outcome == classify.OutcomeNotFound || sameSiteHost(fetchURL, u)) {
 			return doc, false
 		}
 	}
@@ -161,6 +165,12 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if tRes.Outcome == classify.OutcomeChallenge {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_challenge")
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
+	}
+	if extract.IsTwinNotFoundAnswer(tRes.Status, decodeReplyBodyString(tRes), cand.notFoundText) {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(true, "")
+		tRes.Outcome = classify.OutcomeNotFound
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
 	}
 	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge

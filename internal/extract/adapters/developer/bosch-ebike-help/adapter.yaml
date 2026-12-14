@@ -87,6 +87,8 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 524288
+      # An unknown code answers 404 {"internalcode":4040,"message":"Error Code not found"}; the page then shows only the menu.
+      notFoundText: "Error Code not found"
     # Was legacy/bosch_ebike_error_code_json (DSL v2 batch 34).
     dslV2:
       source: { kind: json }

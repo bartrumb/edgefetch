@@ -1312,6 +1312,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
 		}
+		if t := m.NotFoundText(); t != "" {
+			out["notFoundText"] = t
+		}
 		if m.CompanionURL != "" {
 			out["companion"] = map[string]any{
 				"fetchUrl":  m.CompanionURL,
@@ -1524,6 +1527,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"needed": extract.TwinNeedsCompanion(p.Body, p.Field)}, nil
 
+	case "twin_not_found_answer":
+		var p struct {
+			Status       int    `json:"status"`
+			Body         string `json:"body"`
+			NotFoundText string `json:"notFoundText"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{"final": extract.IsTwinNotFoundAnswer(p.Status, p.Body, p.NotFoundText)}, nil
+
 	case "merge_twin_companion":
 		var p struct {
 			Body      string `json:"body"`
@@ -1711,6 +1725,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		if t := m.NotFoundText(); t != "" {
+			out["notFoundText"] = t
 		}
 		if m.CompanionURL != "" {
 			out["companion"] = map[string]any{

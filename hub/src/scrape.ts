@@ -33,6 +33,7 @@ import {
   classifyWireErrorItemWaf,
   isChallengeWireItem,
   isFinalTwinChallenge,
+  isTwinNotFoundAnswer,
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
   decodeWireItemBodyText,
@@ -5235,7 +5236,7 @@ export async function executeScrapeCall(params: {
       let activeAccept = registryTwin.accept;
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
-      let finalTwinChallenge = false;
+      let finalTwinAnswer = false;
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
         const keyOut = await executeKeyedTwinOfficialFetch({
@@ -5403,9 +5404,13 @@ export async function executeScrapeCall(params: {
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
           }
-          if (!twinNodeDoc && isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody)) {
+          if (
+            !twinNodeDoc &&
+            (isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody) ||
+              isTwinNotFoundAnswer(twinItem, registryTwin, twinBody))
+          ) {
             formatted = null;
-            finalTwinChallenge = true;
+            finalTwinAnswer = true;
             reusedTwinFetchRes = twinRes;
           }
         }
@@ -5413,7 +5418,7 @@ export async function executeScrapeCall(params: {
 
       if (
         registryTwin.fallbackFetchUrl &&
-        !finalTwinChallenge &&
+        !finalTwinAnswer &&
         (!formatted || formatted.markdown.trim().length === 0)
       ) {
         const fbUrl = registryTwin.fallbackFetchUrl;
@@ -5475,7 +5480,7 @@ export async function executeScrapeCall(params: {
       const govPrimaryOversized = twinItem?.bodyOmitted === true || twinItem?.truncated === true;
       if (
         registryTwin.id === 'us-cfr-govinfo' &&
-        !finalTwinChallenge &&
+        !finalTwinAnswer &&
         !registryTwin.fetchUrl.includes('/wssearch/getContentDetail') &&
         (!formatted || formatted.markdown.trim().length === 0 || govPrimaryOversized)
       ) {

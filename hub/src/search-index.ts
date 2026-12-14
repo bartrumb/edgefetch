@@ -32,6 +32,7 @@ import {
   buildTwinHubRequestSpec,
   classifyWireErrorItemWaf,
   isFinalTwinChallenge,
+  isTwinNotFoundAnswer,
   decodeWireItemBodyText,
   evaluateTwinResponseRedirect,
   executeKeyedTwinOfficialFetch,
@@ -2203,6 +2204,7 @@ export async function executeExtractCall(params: {
       const r = resMap.get(`ext-${item.idx + 1}`);
       const adapterFetchUrl = atsSpec?.fetchUrl ?? twinSpec?.fetchUrl ?? compUrl;
       if (adapterFetchUrl && isFinalTwinChallenge(r, adapterFetchUrl, item.url)) return false;
+      if (twinSpec && isTwinNotFoundAnswer(r, twinSpec, typeof r?.body === 'string' ? r.body : '')) return false;
       if (!r || r.outcome !== 'ok') {
         if (twinSpec && twinSpec.fetchUrl === item.url && r && explicitRenderMode !== 'always') {
           return false;

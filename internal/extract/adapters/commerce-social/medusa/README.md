@@ -13,7 +13,6 @@ Opt-in page-key adapter for Medusa /store/products API twins with Next.js RSC, J
 ## Example URLs
 
 - `https://next.medusajs.com/dk/products/hoodie`
-- `https://www.mattsleeps.com/en/beds`
 
 ## Routes
 

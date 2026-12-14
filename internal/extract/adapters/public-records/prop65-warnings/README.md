@@ -5,7 +5,7 @@ Extracts California OEHHA Proposition 65 chemical lists and p65warnings.ca.gov c
 
 - **ID:** `prop65-warnings`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `oehha.ca.gov`, `www.oehha.ca.gov`, `p65warnings.ca.gov`, `www.p65warnings.ca.gov`
 
@@ -18,11 +18,15 @@ Extracts California OEHHA Proposition 65 chemical lists and p65warnings.ca.gov c
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `prop65-warnings` | `*` | `legacy/prop65_warnings_html` ([Wave3GTINIdentityRunHTML](../../../wave3_gtin_identity.go#L162-L202)) | Migrate me: `needs-primitive:html-table-kv` — Combines dynamic arbitrary-header OEHHA chemical table column mapping, <dl> KV bullets, and CAS regex extraction. |
+| `html` | `prop65-warnings` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/chemical-list.json`](./fixtures/chemical-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/fact-sheet.json`](./fixtures/fact-sheet.json)
+- [`fixtures/page-with-odd-text.json`](./fixtures/page-with-odd-text.json)
+- [`fixtures/page-without-main.json`](./fixtures/page-without-main.json)
 
 ```bash
 npm --prefix hub run adapter:test -- prop65-warnings

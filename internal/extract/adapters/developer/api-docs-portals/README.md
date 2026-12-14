@@ -8,24 +8,26 @@ Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Red
 - **Tier:** **Go-Backed**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
-- **Domains:** `petstore3.swagger.io`, `redocly.com`, `www.postman.com`, `learn.openapis.org`
+- **Domains:** `petstore3.swagger.io`, `redocly.com`, `www.postman.com`, `petstore.swagger.io`
 
 ## Example URLs
 
 - `https://petstore3.swagger.io/api/v3/openapi.json`
-- `https://learn.openapis.org/`
+- `https://petstore.swagger.io/`
 
 ## Routes
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L321-L520)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
+| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L255-L454)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
 | `html` | `api-docs-portals` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
+- [`fixtures/redoc-relative-spec.json`](./fixtures/redoc-relative-spec.json)
+- [`fixtures/swagger-ui.json`](./fixtures/swagger-ui.json)
 
 ```bash
 npm --prefix hub run adapter:test -- api-docs-portals

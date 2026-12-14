@@ -5,7 +5,7 @@ Polite MusicBrainz WS2 JSON and Cover Art Archive release JSON adapter (1 req/s+
 
 - **ID:** `musicbrainz-coverart`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `musicbrainz.org`, `coverartarchive.org`
 
@@ -21,7 +21,7 @@ Polite MusicBrainz WS2 JSON and Cover Art Archive release JSON adapter (1 req/s+
 |---|---|---|---|---|
 | `twin` | `musicbrainz-coverart#twin-0` | hosts: `musicbrainz.org`, prefix: `/ws/2/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `musicbrainz-coverart#twin-1` | `/release/{mbid}` \| `/release-group/{mbid}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `musicbrainz-coverart` | hosts: `musicbrainz.org` | `legacy/musicbrainz_html` ([wave3MediaExtractMusicBrainzHTML](../../../wave3_media_lyrics.go#L715-L772)) | Migrate me: `needs-primitive:html-table-kv` — Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge. |
+| `html` | `musicbrainz-coverart` | hosts: `musicbrainz.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

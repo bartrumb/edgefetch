@@ -5,7 +5,7 @@ Extracts help-center articles, topic indexes, and Q&A content from Gorgias (__NE
 
 - **ID:** `gorgias-reamaze`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.gorgias.help`, `*.reamaze.com`, `support.burga.com`
@@ -19,11 +19,14 @@ Extracts help-center articles, topic indexes, and Q&A content from Gorgias (__NE
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `gorgias-reamaze` | `*` | `legacy/gorgias_reamaze_html` ([wave3StoreExtractGorgiasReamazeHTML](../../../wave3_store_addons.go#L673-L948)) | Migrate me: `needs-primitive:hydration-balanced-json` — Multi-widget helpdesk/chat detector across Gorgias, Re:amaze, Tidio, and Crisp storefront scripts. |
+| `html` | `gorgias-reamaze` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/gorgias-category.json`](./fixtures/gorgias-category.json)
+- [`fixtures/reamaze-article.json`](./fixtures/reamaze-article.json)
+- [`fixtures/reamaze-topics.json`](./fixtures/reamaze-topics.json)
 
 ```bash
 npm --prefix hub run adapter:test -- gorgias-reamaze

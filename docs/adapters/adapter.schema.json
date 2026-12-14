@@ -5573,6 +5573,9 @@
                         "type": "string",
                         "minLength": 1
                       }
+                    },
+                    "scalarRows": {
+                      "type": "boolean"
                     }
                   }
                 }

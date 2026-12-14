@@ -5,7 +5,7 @@ Extracts Bandcamp album, track, pricing, tag, and tracklist metadata from *.band
 
 - **ID:** `bandcamp`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `*.bandcamp.com`, `bandcamp.com`, `www.bandcamp.com`
 
@@ -18,10 +18,11 @@ Extracts Bandcamp album, track, pricing, tag, and tracklist metadata from *.band
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bandcamp` | hosts: `*.bandcamp.com, bandcamp.com, www.bandcamp.com` | `legacy/bandcamp_html` ([wave3MediaExtractBandcampHTML](../../../wave3_media_lyrics.go#L846-L1052)) | Migrate me: `needs-primitive:hydration-balanced-json` — Decodes HTML-escaped data-tralbum JSON attributes with tracklist duration formatting and lyrics. |
+| `html` | `bandcamp` | hosts: `*.bandcamp.com, bandcamp.com, www.bandcamp.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/album-page.json`](./fixtures/album-page.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

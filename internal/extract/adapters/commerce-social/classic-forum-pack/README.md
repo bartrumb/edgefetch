@@ -5,7 +5,7 @@ Extracts structured posts, authors, timestamps, and quote blocks from Invision C
 
 - **ID:** `classic-forum-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `gtaforums.com`, `forum.doom9.org`, `forum.image-line.com`
@@ -20,11 +20,13 @@ Extracts structured posts, authors, timestamps, and quote blocks from Invision C
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `classic-forum-pack` | `*` | `legacy/classic_forum_pack_html` ([runClassicForumPackHTML](../../../wave2b_communities.go#L352-L395)) | Migrate me: `needs-primitive:html-select-all` — Multi-engine classic forum HTML parser (phpBB, vBulletin, SMF, MyBB, Invision, Flarum). |
+| `html` | `classic-forum-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/phpbb-topic.json`](./fixtures/phpbb-topic.json)
+- [`fixtures/vbulletin-thread.json`](./fixtures/vbulletin-thread.json)
 
 ```bash
 npm --prefix hub run adapter:test -- classic-forum-pack

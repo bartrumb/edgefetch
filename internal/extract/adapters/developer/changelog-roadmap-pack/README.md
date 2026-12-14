@@ -5,7 +5,7 @@ Extracts changelog releases and roadmap items from Canny, Productboard Portal, H
 
 - **ID:** `changelog-roadmap-pack`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `feedback.canny.io`, `portal.productboard.com`, `headwayapp.co`, `app.getbeamer.com`, `updates.launchnotes.io`
@@ -22,12 +22,19 @@ Extracts changelog releases and roadmap items from Canny, Productboard Portal, H
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `changelog-roadmap-pack` | equals: `/changelog.json, /releases.json, /updates.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `changelog-roadmap-pack` | `*` | `legacy/changelog_roadmap_html` ([runChangelogRoadmapHTML](../../../wave2b_status_changelog_cms.go#L209-L279)) | Migrate me: `needs-primitive:hydration-balanced-json` — Parses Canny window.__data with JS :undefined literals, Productboard tab-ID joins, and Beamer skeleton companion upgrades. |
+| `html` | `changelog-roadmap-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/beamer-feed.json`](./fixtures/beamer-feed.json)
+- [`fixtures/canny-board.json`](./fixtures/canny-board.json)
+- [`fixtures/canny-changelog.json`](./fixtures/canny-changelog.json)
+- [`fixtures/canny-home.json`](./fixtures/canny-home.json)
 - [`fixtures/changelog-releases.json`](./fixtures/changelog-releases.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/headway-widget.json`](./fixtures/headway-widget.json)
+- [`fixtures/launchnotes-page.json`](./fixtures/launchnotes-page.json)
+- [`fixtures/productboard-portal.json`](./fixtures/productboard-portal.json)
 - [`fixtures/updates-root-array.json`](./fixtures/updates-root-array.json)
 
 ```bash

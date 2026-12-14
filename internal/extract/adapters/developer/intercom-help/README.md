@@ -5,7 +5,7 @@ Extracts Intercom Help Center articles and collections from __NEXT_DATA__ hydrat
 
 - **ID:** `intercom-help`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `support.claude.com`, `www.intercom.com`
@@ -19,11 +19,14 @@ Extracts Intercom Help Center articles and collections from __NEXT_DATA__ hydrat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `intercom-help` | `*` | `legacy/intercom_help_html` ([runIntercomHelpHTML](../../../wave2b_help_centers.go#L957-L1240)) | `needs-code:complex-graph-or-state-machine` — Recursively renders nested Intercom __NEXT_DATA__ articleContent blocks past >220 KiB head markup while ignoring intl 404 strings. |
+| `html` | `intercom-help` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/article-blocks.json`](./fixtures/article-blocks.json)
+- [`fixtures/collection.json`](./fixtures/collection.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/server-rendered.json`](./fixtures/server-rendered.json)
 
 ```bash
 npm --prefix hub run adapter:test -- intercom-help

@@ -5,7 +5,7 @@ Bounded Range-streaming TSV sample extractor for datasets.imdbws.com *.tsv.gz ar
 
 - **ID:** `imdb-datasets`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `datasets.imdbws.com`, `developer.imdb.com`, `data.imdb.com`
 
@@ -20,11 +20,12 @@ Bounded Range-streaming TSV sample extractor for datasets.imdbws.com *.tsv.gz ar
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `imdb-datasets` | hosts: `datasets.imdbws.com`, `/{datasetFile}` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L614-L711)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture. |
+| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/described-files.json`](./fixtures/described-files.json)
 
 ```bash
 npm --prefix hub run adapter:test -- imdb-datasets

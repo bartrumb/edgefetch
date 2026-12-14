@@ -5,7 +5,7 @@ Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/d
 
 - **ID:** `vanilla-forums`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `forum.onshape.com`, `forum.polkaudio.com`, `forum.linuxfoundation.org`
@@ -23,13 +23,14 @@ Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/d
 | `twin` | `vanilla-forums#twin-0` | `/discussion/{discussionID}/{slug...}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `vanilla-forums#twin-1` | `/api/v2/discussions` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `vanilla-forums#twin-2` | `/api/v2/discussions/{discussionID}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `vanilla-forums` | `*` | `legacy/vanilla_forums_html` ([runVanillaForumsHTML](../../../wave2b_communities.go#L198-L350)) | Migrate me: `needs-primitive:html-select-all` — Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing. |
+| `html` | `vanilla-forums` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/discussion-direct-md.json`](./fixtures/discussion-direct-md.json)
 - [`fixtures/discussions-list.json`](./fixtures/discussions-list.json)
+- [`fixtures/thread-page.json`](./fixtures/thread-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- vanilla-forums

@@ -5,7 +5,7 @@ Extracts public Patreon creator profiles, membership tiers, and public posts fro
 
 - **ID:** `patreon-public`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `www.patreon.com`, `patreon.com`
 
@@ -18,11 +18,14 @@ Extracts public Patreon creator profiles, membership tiers, and public posts fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `patreon-public` | prefix: `/cw/` \| prefix: `/c/` \| prefix: `/posts/` \| `/{creator}` | `legacy/patreon_public_html` ([wave3SocialExtractPatreonHTML](../../../wave3_social_creator.go#L848-L961)) | Migrate me: `needs-primitive:hydration-balanced-json` — Reassembles chunked Next.js __next_f.push RSC flight streams and structured-data creator posts. |
+| `html` | `patreon-public` | prefix: `/cw/` \| prefix: `/c/` \| prefix: `/posts/` \| `/{creator}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/post-for-members.json`](./fixtures/post-for-members.json)
+- [`fixtures/post.json`](./fixtures/post.json)
+- [`fixtures/profile-without-page-data.json`](./fixtures/profile-without-page-data.json)
 
 ```bash
 npm --prefix hub run adapter:test -- patreon-public

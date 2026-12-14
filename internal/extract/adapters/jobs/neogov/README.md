@@ -13,7 +13,6 @@ Extracts structured public-sector job feeds and postings from NeoGov GovernmentJ
 
 - `https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle`
 - `https://www.governmentjobs.com/careers/lacounty`
-- `https://www.schooljobs.com/careers/lausd`
 
 ## Routes
 

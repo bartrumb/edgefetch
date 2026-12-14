@@ -5,7 +5,7 @@ Universal Laserfiche WebLink adapter for city and county records portals. DocVie
 
 - **ID:** `laserfiche-weblink`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `cc-publicdocs.santa-ana.org`, `records.hawaiicounty.gov`, `docs.southbendin.gov`, `weblink.winterspringsfl.org`
@@ -21,14 +21,16 @@ Universal Laserfiche WebLink adapter for city and county records portals. DocVie
 |---|---|---|---|---|
 | `twin` | `laserfiche-weblink#twin-0` | `/{vdir}/DocView.aspx`, query: `id, repo` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `laserfiche-weblink#twin-1` | `/{vdir}/Browse.aspx`, query: `id, repo` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `laserfiche-weblink` | `*` | `legacy/laserfiche_missing_repo_html` ([round2RunLaserficheCrawlerPreRender](../../../round2_laserfiche.go#L27-L91)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-primary adapter (default.json tests Laserfiche WebLink API twin); missing-repo CookieCheck HTML helper lacks HTML fixture. |
+| `html` | `laserfiche-weblink` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/crawler-list.json`](./fixtures/crawler-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/doc-minimal.json`](./fixtures/doc-minimal.json)
 - [`fixtures/doc-rich.json`](./fixtures/doc-rich.json)
 - [`fixtures/doc-string-ids.json`](./fixtures/doc-string-ids.json)
+- [`fixtures/missing-repository.json`](./fixtures/missing-repository.json)
 
 ```bash
 npm --prefix hub run adapter:test -- laserfiche-weblink

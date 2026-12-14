@@ -5,7 +5,7 @@ Extracts shreddit-post prose, subreddit/author/score metadata, and nested shredd
 
 - **ID:** `reddit-thread`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `reddit.com`, `*.reddit.com`
 
@@ -17,11 +17,11 @@ Extracts shreddit-post prose, subreddit/author/score metadata, and nested shredd
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `reddit-thread` | `*` | `legacy/reddit_shreddit` ([runRedditShredditExtractorDeclHTML](../../../declarative_html.go#L1582-L1661)) | Migrate me: `needs-primitive:html-select-all` — Universal Reddit shreddit-post/shreddit-comment custom-element thread tree HTML parser. |
+| `html` | `reddit-thread` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- reddit-thread

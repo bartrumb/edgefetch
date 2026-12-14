@@ -5,7 +5,7 @@ Real song lyrics, artist, album, and annotation/meaning HTML extractor across Ge
 
 - **ID:** `genius-lyrics`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `genius.com`, `www.genius.com`, `www.azlyrics.com`, `azlyrics.com`, `www.musixmatch.com`, `musixmatch.com`, `songmeanings.com`, `www.songmeanings.com`
 
@@ -19,11 +19,15 @@ Real song lyrics, artist, album, and annotation/meaning HTML extractor across Ge
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `genius-lyrics` | hosts: `genius.com, www.genius.com, www.azlyrics.com, azlyrics.com, www.musixmatch.com, musixmatch.com, songmeanings.com, www.songmeanings.com` | `legacy/genius_lyrics_html` ([wave3MediaExtractGeniusLyricsHTML](../../../wave3_media_lyrics.go#L1094-L1426)) | Migrate me: `needs-primitive:hydration-balanced-json` — Four-engine lyrics parser (Genius JSON.parse state, AZLyrics HTML comments, Musixmatch, SongMeanings). |
+| `html` | `genius-lyrics` | hosts: `genius.com, www.genius.com, www.azlyrics.com, azlyrics.com, www.musixmatch.com, musixmatch.com, songmeanings.com, www.songmeanings.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/azlyrics.json`](./fixtures/azlyrics.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/genius-without-state.json`](./fixtures/genius-without-state.json)
+- [`fixtures/musixmatch.json`](./fixtures/musixmatch.json)
+- [`fixtures/songmeanings.json`](./fixtures/songmeanings.json)
 
 ```bash
 npm --prefix hub run adapter:test -- genius-lyrics

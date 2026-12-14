@@ -5,7 +5,7 @@ Extracts Costco and Sam's Club public product pages from schema.org Product JSON
 
 - **ID:** `costco-sams-club`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `costco.com`, `www.costco.com`, `costco.ca`, `www.costco.ca`, `samsclub.com`, `www.samsclub.com`
 
@@ -18,11 +18,13 @@ Extracts Costco and Sam's Club public product pages from schema.org Product JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `costco-sams-club` | hosts: `costco.com, www.costco.com, costco.ca, www.costco.ca, samsclub.com, www.samsclub.com` | `legacy/costco_sams_club_html` ([wave2UpgradedExtractCostcoSamsClubHTML](../../../wave2_upgraded_extractors.go#L487-L686)) | Migrate me: `needs-primitive:hydration-balanced-json` — Emits typed numeric/GTIN fields with strict GS1 check-digit validation across Costco and Sams Club. |
+| `html` | `costco-sams-club` | hosts: `costco.com, www.costco.com, costco.ca, www.costco.ca, samsclub.com, www.samsclub.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/costco-offers.json`](./fixtures/costco-offers.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/samsclub-state.json`](./fixtures/samsclub-state.json)
 
 ```bash
 npm --prefix hub run adapter:test -- costco-sams-club

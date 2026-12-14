@@ -5,7 +5,7 @@ Extracts Target product pages from schema.org Product JSON-LD (including entity-
 
 - **ID:** `target`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `target.com`, `www.target.com`, `redsky.target.com`
 
@@ -17,11 +17,12 @@ Extracts Target product pages from schema.org Product JSON-LD (including entity-
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `target` | hosts: `target.com, www.target.com` | `legacy/target_html` ([wave2UpgradedExtractTargetHTML](../../../wave2_upgraded_extractors.go#L690-L828)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Decodes escaped __TGT_DATA__ JSON strings with typed numeric pricing and TCIN/UPC check-digit validation. |
+| `html` | `target` | hosts: `target.com, www.target.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-schema.json`](./fixtures/product-schema.json)
 
 ```bash
 npm --prefix hub run adapter:test -- target

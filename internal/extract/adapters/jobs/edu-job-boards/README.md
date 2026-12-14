@@ -13,7 +13,6 @@ Extracts academic and K-12 JobPosting JSON-LD, Chronicle RSS feeds, and job boar
 
 - `https://jobs.chronicle.com/job/38070836/director-of-occupational-therapy/`
 - `https://jobs.chronicle.com/jobsrss/?countrycode=US`
-- `https://www.k12jobspot.com/en`
 - `https://www.edjoin.org/Home/Jobs?keywords=teacher&searchType=all`
 
 ## Routes

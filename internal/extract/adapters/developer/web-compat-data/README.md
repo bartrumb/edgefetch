@@ -25,7 +25,7 @@ Extracts browser compatibility and Web Platform Baseline data from api.webstatus
 | `twin` | `web-compat-data#twin-0` | hosts: `api.webstatus.dev`, prefix: `/v1/features/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `web-compat-data#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mdn/browser-compat-data/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `web-compat-data#twin-2` | hosts: `raw.githubusercontent.com`, prefix: `/Fyrd/caniuse/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `twin` | `web-compat-data#twin-3` | hosts: `cdn.jsdelivr.net`, equals: `/npm/web-features/data.json` | `legacy/web_compat_json` ([wave3DevFormatWebCompatText](../../../wave3_dev_infra.go#L1028-L1195)) | `needs-code:streaming-partial-json` — Streams Range-truncated 512 KiB web-features/data.json prefix via json.Decoder under 25ms. |
+| `twin` | `web-compat-data#twin-3` | hosts: `cdn.jsdelivr.net`, equals: `/npm/web-features/data.json` | `legacy/web_compat_json` ([wave3DevFormatWebCompatText](../../../wave3_dev_infra.go#L581-L748)) | `needs-code:streaming-partial-json` — Streams Range-truncated 512 KiB web-features/data.json prefix via json.Decoder under 25ms. |
 | `html` | `web-compat-data` | hosts: `caniuse.com, www.caniuse.com`, `/{feature}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

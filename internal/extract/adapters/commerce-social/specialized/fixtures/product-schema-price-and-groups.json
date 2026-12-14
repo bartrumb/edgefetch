@@ -1,0 +1,34 @@
+{
+  "adapterId": "specialized",
+  "mode": "html",
+  "inputUrl": "https://www.specialized.com/nl/nl/lumo-trail-comp/p/900123",
+  "mockPayload": "<!doctype html><html><head><title>Lumo Trail Comp | Specialized</title><meta property=\"og:description\" content=\"Trail bike with 140 mm of travel.\"><script type=\"application/ld+json\">{\"@type\": \"Product\", \"name\": \"Lumo Trail Comp\", \"sku\": \"900123\", \"offers\": {\"@type\": \"Offer\", \"price\": \"4299.00\", \"priceCurrency\": \"EUR\", \"availability\": \"https://schema.org/OutOfStock\"}}</script></head><body><main><h1>Lumo Trail Comp</h1><div data-testid=\"pdp-pricing\">€ 4.299,00</div><section id=\"technical-specifications\"><div data-testid=\"tech-specs-accordion-children\"><div class=\"grid\"><div><h4>Frameset</h4></div><div><div><p>Frame</p><p>M5 alloy</p></div><div><p>Fork</p><p>Air spring, 140 mm</p></div></div></div><div class=\"grid\"><div><h4>Wheels</h4></div><div><div><p>Front Tire</p><p>29 x 2.3</p></div></div></div></div></section><section id=\"geometry\"><table><thead><tr><th>Size</th><th>S</th><th>M</th></tr></thead><tbody><tr><td>Stack</td><td>600</td><td>615</td></tr><tr><td>Reach</td><td>430</td><td></td></tr></tbody></table></section><div id=\"manual-downloads\"><a href=\"/manuals/lumo trail.pdf\">Owner Manual</a><a href=\"https://media.example.com/fork.pdf\">Fork Manual</a></div></main></body></html>",
+  "expectTitleIncludes": "Lumo Trail Comp",
+  "expectMarkdownIncludes": [
+    "- **SKU**: `900123`",
+    "- **Price**: 4299.00 EUR",
+    "- **Availability**: OutOfStock",
+    "| Fork | Air spring, 140 mm |",
+    "| Front Tire | 29 x 2.3 |",
+    "| Stack | 600 | 615 |",
+    "[Owner Manual](https://www.specialized.com/manuals/lumo%20trail.pdf)",
+    "[Fork Manual](https://media.example.com/fork.pdf)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

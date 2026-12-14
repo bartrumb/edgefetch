@@ -547,8 +547,14 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 	if len(nodes) == 0 {
 		return []any{}
 	}
+	var labels []string
+	if spec.LabelField != "" {
+		nodes, labels = pairLabelSiblings(nodes)
+	}
 	var parentHeadings map[*domNodeDOM]string
-	if ph := spec.ParentHeading; ph != nil && ph.ParentCSS != "" && ph.HeadingCSS != "" && ph.IntoField != "" {
+	if ph := spec.ParentHeading; ph != nil && ph.ParentCSS == "" && ph.HeadingCSS != "" && ph.IntoField != "" {
+		parentHeadings = precedingHeadings(scopeNode, nodes, ph.HeadingCSS)
+	} else if ph != nil && ph.ParentCSS != "" && ph.HeadingCSS != "" && ph.IntoField != "" {
 		pNodes := scopeNode.selectNodes(ph.ParentCSS, MaxSelectAllItems)
 		if len(pNodes) > 0 {
 			parentHeadings = make(map[*domNodeDOM]string, len(pNodes))
@@ -561,9 +567,13 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 	}
 	fieldNames := sortedMapKeys(spec.Fields)
 	out := make([]any, 0, len(nodes))
-	for _, nd := range nodes {
+	for i, nd := range nodes {
 		item := make(map[string]any, len(fieldNames)+1)
 		hasAny := false
+		if labels != nil {
+			item[spec.LabelField] = labels[i]
+			hasAny = labels[i] != ""
+		}
 		for _, fn := range fieldNames {
 			fs := spec.Fields[fn]
 			if fs.DLKv != nil {
@@ -590,7 +600,11 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 		}
 		if len(parentHeadings) > 0 && nd != nil && nd.node != nil {
 			if _, exists := item[spec.ParentHeading.IntoField]; !exists {
-				for anc := nd.node.parent; anc != nil; anc = anc.parent {
+				anc := nd.node.parent
+				if spec.ParentHeading.ParentCSS == "" {
+					anc = nd.node // precedingHeadings keys the items themselves
+				}
+				for ; anc != nil; anc = anc.parent {
 					if h, ok := parentHeadings[anc]; ok {
 						if h != "" {
 							item[spec.ParentHeading.IntoField] = h
@@ -607,6 +621,47 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 			out = append(out, item)
 		}
 	}
+	return out
+}
+
+// pairLabelSiblings takes matched siblings two at a time and returns the second of each pair with the first one's text.
+func pairLabelSiblings(nodes []*htmlNode) ([]*htmlNode, []string) {
+	var values []*htmlNode
+	var labels []string
+	for i := 0; i+1 < len(nodes); i++ {
+		if nodes[i].node.parent == nodes[i+1].node.parent {
+			values = append(values, nodes[i+1])
+			labels = append(labels, strings.TrimSpace(nodes[i].text()))
+			i++
+		}
+	}
+	return values, labels
+}
+
+// precedingHeadings gives each node the text of the last heading before it in scope, in one walk of the tree.
+func precedingHeadings(scope *htmlNode, nodes []*htmlNode, headingCSS string) map[*domNodeDOM]string {
+	headings := make(map[*domNodeDOM]*htmlNode)
+	for _, h := range scope.selectNodes(headingCSS, MaxSelectAllItems) {
+		headings[h.node] = h
+	}
+	if len(headings) == 0 {
+		return nil
+	}
+	wanted := make(map[*domNodeDOM]bool, len(nodes))
+	for _, n := range nodes {
+		wanted[n.node] = true
+	}
+	out := make(map[*domNodeDOM]string, len(nodes))
+	last := ""
+	walkSubtreeElementsDOM(scope.node, scope.budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if h := headings[el]; h != nil {
+			last = strings.TrimSpace(h.text())
+		}
+		if wanted[el] {
+			out[el] = last
+		}
+		return walkContinueDOM
+	})
 	return out
 }
 
@@ -2051,6 +2106,7 @@ type domNodeDOM struct {
 
 	rawTextCached      string
 	hasRawTextCached   bool
+	entityBracket      bool // text with a "]" that the page wrote as an entity
 	cleanTextCached    string
 	hasCleanTextCached bool
 }
@@ -2935,6 +2991,41 @@ func decodeHTMLEntitiesSafeDOM(s string) string {
 	return dec
 }
 
+// decodeHTMLAttrDOM decodes the entities of an attribute value. As in browsers, a name without its ";" counts only when
+// no letter, digit or "=" follows: "?v=1&currentTime=45&section=2" is a query, not "¤tTime" and "§ion".
+func decodeHTMLAttrDOM(s string) string {
+	if strings.IndexByte(s, '&') < 0 {
+		return s
+	}
+	var sb strings.Builder
+	from := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] != '&' {
+			continue
+		}
+		end := i + 1
+		for end < len(s) && isEntityNameByteDOM(s[end]) {
+			end++
+		}
+		if end == i+1 {
+			continue // "&#39;" or a bare "&"
+		}
+		named := end < len(s) && s[end] == ';' || (end == len(s) || s[end] != '=') && utf8.RuneCountInString(stdhtml.UnescapeString(s[i:end])) == 1
+		if !named {
+			sb.WriteString(decodeHTMLEntitiesSafeDOM(s[from:i]))
+			sb.WriteString(s[i:end])
+			from = end
+		}
+		i = end - 1
+	}
+	sb.WriteString(decodeHTMLEntitiesSafeDOM(s[from:]))
+	return sb.String()
+}
+
+func isEntityNameByteDOM(b byte) bool {
+	return isASCIIAlphaDOM(b) || b >= '0' && b <= '9'
+}
+
 func isTagNameBoundaryDOM(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f' || b == '\v' || b == '/' || b == '>'
 }
@@ -3098,7 +3189,7 @@ func parseOpenTagAttribsDOM(html string, p int) (attribs map[string]string, orde
 				if closeRel < 0 {
 					return nil, nil, false, n, false
 				}
-				attrVal = decodeHTMLEntitiesSafeDOM(html[valStart : p+closeRel])
+				attrVal = decodeHTMLAttrDOM(html[valStart : p+closeRel])
 				p += closeRel + 1
 			} else {
 				valStart := p
@@ -3108,7 +3199,7 @@ func parseOpenTagAttribsDOM(html string, p int) (attribs map[string]string, orde
 				if p >= n {
 					return nil, nil, false, n, false
 				}
-				attrVal = decodeHTMLEntitiesSafeDOM(html[valStart:p])
+				attrVal = decodeHTMLAttrDOM(html[valStart:p])
 			}
 		}
 		if attribs == nil {
@@ -3144,6 +3235,7 @@ func buildBoundedDocumentDOM(html string) *domNodeDOM {
 		if txt == "" {
 			return
 		}
+		entityBracket := len(txt) != len(raw) && strings.Count(txt, "]") > strings.Count(raw, "]")
 		parent := stack[len(stack)-1]
 		siblings := parent.children
 		if len(siblings) > 0 && siblings[len(siblings)-1].kind == nodeTextDOM {
@@ -3158,13 +3250,14 @@ func buildBoundedDocumentDOM(html string) *domNodeDOM {
 				coalescedOrder = append(coalescedOrder, last)
 			}
 			coalescedBufs[last] = append(buf, txt...)
+			last.entityBracket = last.entityBracket || entityBracket
 			return
 		}
 		if nodeCount >= maxNodesDOM {
 			halted = true
 			return
 		}
-		appendChildLinearDOM(parent, &domNodeDOM{kind: nodeTextDOM, data: txt})
+		appendChildLinearDOM(parent, &domNodeDOM{kind: nodeTextDOM, data: txt, entityBracket: entityBracket})
 		nodeCount++
 	}
 
@@ -3503,6 +3596,73 @@ type serializeStepDOM struct {
 	closingTag string
 }
 
+// linkGapDOM says what stands between the last "]" of the text written so far and the next character.
+type linkGapDOM uint8
+
+const (
+	noLinkGapDOM linkGapDOM = iota
+	afterBracketDOM
+	spaceAfterBracketDOM
+)
+
+// writeTextDOM writes escaped page text. A page that writes "&#93;(" wants to show a bracket, but the parsed text reads
+// "](", which Markdown takes for a link. So the place of each "]" before a "(" goes into brackets when the page wrote an
+// entity there. The gap carries over to the next text node ("<a>&#91;x&#93;</a>(https://...)"). After a space only
+// "(http" counts: "f[i] (see below)" is prose.
+func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, brackets *[]int) linkGapDOM {
+	text := node.data
+	last := -1
+	if gap != noLinkGapDOM {
+		last = (*brackets)[len(*brackets)-1]
+		*brackets = (*brackets)[:len(*brackets)-1]
+	}
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if c == '(' && (gap == afterBracketDOM || gap == spaceAfterBracketDOM && indexFoldASCII(text[i+1:min(len(text), i+24)], "http") >= 0) {
+			*brackets = append(*brackets, last)
+		}
+		switch {
+		case c == ']' && node.entityBracket:
+			gap, last = afterBracketDOM, sb.Len()
+		case gap != noLinkGapDOM && (c == ' ' || c == '\t' || c == '\r' || c == '\n'):
+			gap = spaceAfterBracketDOM
+		default:
+			gap = noLinkGapDOM
+		}
+		switch c {
+		case '&':
+			sb.WriteString("&amp;")
+		case '<':
+			sb.WriteString("&lt;")
+		case '>':
+			sb.WriteString("&gt;")
+		default:
+			sb.WriteByte(c)
+		}
+	}
+	if gap != noLinkGapDOM {
+		*brackets = append(*brackets, last) // still open: the next text decides
+	}
+	return gap
+}
+
+// encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes.
+func encodeBracketsDOM(out string, at []int) string {
+	if len(at) == 0 {
+		return out
+	}
+	var sb strings.Builder
+	sb.Grow(len(out) + 4*len(at))
+	pos := 0
+	for _, p := range at {
+		sb.WriteString(out[pos:p])
+		sb.WriteString("&#93;")
+		pos = p + 1
+	}
+	sb.WriteString(out[pos:])
+	return sb.String()
+}
+
 func serializeNodesDOM(nodes []*domNodeDOM) string {
 	return serializeNodesSkipDOM(nodes, nil)
 }
@@ -3510,6 +3670,8 @@ func serializeNodesDOM(nodes []*domNodeDOM) string {
 // serializeNodesSkipDOM serializes nodes like serializeNodesDOM but leaves out every node in skip (with its subtree).
 func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) string {
 	var sb strings.Builder
+	var brackets []int
+	linkGap := noLinkGapDOM
 	stack := make([]serializeStepDOM, 0, len(nodes))
 	for i := len(nodes) - 1; i >= 0; i-- {
 		stack = append(stack, serializeStepDOM{node: nodes[i]})
@@ -3536,18 +3698,7 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 			if nd.parent != nil && nd.parent.kind == nodeElementDOM && rawTextSerializerParentsDOM[nd.parent.name] {
 				sb.WriteString(nd.data)
 			} else {
-				for i := 0; i < len(nd.data); i++ {
-					switch nd.data[i] {
-					case '&':
-						sb.WriteString("&amp;")
-					case '<':
-						sb.WriteString("&lt;")
-					case '>':
-						sb.WriteString("&gt;")
-					default:
-						sb.WriteByte(nd.data[i])
-					}
-				}
+				linkGap = writeTextDOM(&sb, nd, linkGap, &brackets)
 			}
 		case nodeElementDOM:
 			sb.WriteByte('<')
@@ -3579,7 +3730,10 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 			}
 		}
 	}
-	return sb.String()
+	if linkGap != noLinkGapDOM {
+		brackets = brackets[:len(brackets)-1]
+	}
+	return encodeBracketsDOM(sb.String(), brackets)
 }
 
 func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
@@ -3677,7 +3831,16 @@ func (n *htmlNode) innerHTML(subSelector ...string) string {
 	if !chargeSerializeBudgetDOM(n.node.children, n.budget) {
 		return ""
 	}
-	return serializeNodesDOM(n.node.children)
+	return tableInnerHTML(n.node, serializeNodesDOM(n.node.children))
+}
+
+// tableInnerHTML puts the <table> tag back around a table's inner HTML. Without it the rows lose their cells in the
+// Markdown conversion ("XS S M" instead of "| XS | S | M |").
+func tableInnerHTML(node *domNodeDOM, inner string) string {
+	if node.name != "table" || inner == "" {
+		return inner
+	}
+	return "<table>" + inner + "</table>"
 }
 
 // innerHTMLExcluding returns the inner HTML of the first element matching selector, leaving out every descendant that
@@ -3702,7 +3865,7 @@ func (n *htmlNode) innerHTMLExcluding(selector string, exclude []string) string 
 	if !chargeSerializeBudgetDOM(target.node.children, target.budget) {
 		return ""
 	}
-	return serializeNodesSkipDOM(target.node.children, skip)
+	return tableInnerHTML(target.node, serializeNodesSkipDOM(target.node.children, skip))
 }
 
 func (n *htmlNode) attrOrEmpty(name string) string {

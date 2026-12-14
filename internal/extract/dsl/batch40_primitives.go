@@ -344,10 +344,10 @@ func ValidateSelectAllExcludeCSS(sa HTMLSelectAllSpec) string {
 		}
 	}
 	if ph := sa.ParentHeading; ph != nil {
-		if strings.TrimSpace(ph.ParentCSS) == "" || len(ph.ParentCSS) > MaxCSSHTMLToMdExcludeSelectorBytes {
+		if ph.ParentCSS != "" && strings.TrimSpace(ph.ParentCSS) == "" || len(ph.ParentCSS) > MaxCSSHTMLToMdExcludeSelectorBytes {
 			return "parentHeading.parentCss must be 1.." + strconv.Itoa(MaxCSSHTMLToMdExcludeSelectorBytes) + " bytes"
 		}
-		if _, ok := parseSelectorDOM(ph.ParentCSS); !ok {
+		if _, ok := parseSelectorDOM(ph.ParentCSS); !ok && ph.ParentCSS != "" {
 			return "parentHeading.parentCss is not a supported CSS selector"
 		}
 		if strings.TrimSpace(ph.HeadingCSS) == "" || len(ph.HeadingCSS) > MaxCSSHTMLToMdExcludeSelectorBytes {
@@ -361,6 +361,14 @@ func ValidateSelectAllExcludeCSS(sa HTMLSelectAllSpec) string {
 		}
 		if _, exists := sa.Fields[ph.IntoField]; exists {
 			return "parentHeading.intoField collides with fields." + ph.IntoField
+		}
+	}
+	if sa.LabelField != "" {
+		if !isValidSelectAllIdent(sa.LabelField) {
+			return "labelField must be a 1..64-char ASCII identifier"
+		}
+		if _, exists := sa.Fields[sa.LabelField]; exists || (sa.ParentHeading != nil && sa.ParentHeading.IntoField == sa.LabelField) {
+			return "labelField collides with another field"
 		}
 	}
 	if sa.ExcludeCSS == nil {

@@ -7,6 +7,31 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
 
+### Fixed
+- Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;
+  they were read as `§ion=` and `®ion=`.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 48), so cached pages get these changes.
+- **Cycling, status page, news and public catalog extractors are pure-data specs (DSL batch 51).** 1,066 of 1,124 routes
+  (94.8%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `courseleaf`: catalogs that write a course title without periods ("CSCI 1300 (4) Title") are read. Up to 300 courses
+    are listed instead of 100, "1.5 Credits" stays whole, and prerequisite lines no longer replace the description.
+  - `status-page-pack`: the current Better Stack layout is read with its components and uptime. The title is the name of
+    the page, not its state or "Past Incidents", and GitLab (status.io), Raycast and Cachet pages list each component.
+  - `civicplus`: lists up to 200 meetings instead of 50, with packet links and the name of each board.
+  - `sram-docs`: long manuals are complete (the old text stopped at 28 KB), and tool lists are shown.
+  - `giant-liv-bikes`: the manual list shows every file, with its folder.
+  - `trailforks-mtb-project` and `sram-docs`: the text keeps headings, lists and links.
+  - `specialized` and `outdoor-retail-specs`: a price without a currency is no longer labelled USD, and "4.299,00" is
+    read as 4299 instead of 4.29. Specifications keep their group and their spelling.
+  - `stackexchange-qa`: only the accepted answer is marked as accepted, and up to 30 answers are considered.
+  - `arc-xp`: an article read from Schema.org keeps its author and date next to the page text. A page without an article
+    is read like any other page.
+  - `cpsc-ebike-battery` and `ebike-state-laws`: show longer texts and list items.
+  - Text that a page writes with encoded brackets (`&#91;a&#93;(b)`) no longer turns into a link.
+  - Pages over 2 MiB lose embedded image data first, so their text is read.
+
 ## [2.8.57] - 2026-12-13
 
 ### Fixed

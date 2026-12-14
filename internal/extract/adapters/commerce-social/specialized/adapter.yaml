@@ -3,6 +3,7 @@
 id: specialized
 name: Specialized Bicycles & Geometry Specs
 category: commerce-social
+dsl: 2
 description: "Polite HTML adapter for Specialized product pages extracting technical specifications, frame geometry tables, pricing, availability, and manual downloads."
 domains:
   - specialized.com
@@ -17,5 +18,211 @@ htmlRoutes:
   - id: specialized
     match:
       exactSegments: false
-    uses: legacy/specialized_html
-    justification: "Extracts Specialized rider-care geometry matrices, part numbers, and Turbo e-bike specs."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ title, _facts ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { products: { types: [ product, productgroup ], exactTypes: true, microdata: true } }
+          selectAll:
+            pageRow: { css: '*', maxItems: 1, keepEmpty: true, fields: { lang: { cssAttr: { selector: ':scope', attr: lang } } } }
+            # Each spec is <div><p>name</p><p>value</p></div>, under an <h4> that sits in a sibling box.
+            specPairs:
+              css: p
+              withinCss: '[data-testid="tech-specs-accordion-children"], #technical-specifications'
+              maxItems: 240
+              labelField: name
+              fields: { value: { cssText: [ ':scope' ] } }
+              parentHeading: { headingCss: h4, intoField: category }
+            specLines:
+              css: p
+              withinCss: '[data-testid="tech-specs-accordion-children"], #technical-specifications'
+              maxItems: 240
+              fields: { line: { cssText: [ ':scope' ] } }
+              parentHeading: { headingCss: h4, intoField: category }
+            manuals:
+              css: 'a[href]'
+              withinCss: '#manual-downloads'
+              maxItems: 40
+              fields: { label: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } }
+          tables:
+            techTable: { css: 'table.tech-specs, #specs table, .product-specs table, #technical-specifications table', hasHeader: false, maxRows: 60 }
+            geometry: { css: '#geometry table, .geometry-table table, .geometry table', hasHeader: false, maxRows: 80, maxCols: 24, minRows: 2, minCols: 2 }
+          dlKv: { specDl: { css: '#technical-specifications dl', normalizeKeys: false } }
+      collections:
+        offerRows: { arrayPaths: [ 'products[0].offers', 'products[0].hasVariant[0].offers' ], asArray: true }
+        pricedOffer:
+          arrayPath: offerRows
+          limit: 1
+          filter: { all: [ { field: price, op: matches, value: '[1-9]' }, { field: price, op: matches, value: '^\s*-', not: true } ] }
+        pairRows:
+          arrayPath: specPairs
+          filter:
+            any:
+              - { field: name, op: matches, value: '^[A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}:\s+.+$', not: true }
+              - { field: value, op: matches, value: '^[A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}:\s+.+$', not: true }
+        lineRows: { arrayPath: specLines, filter: { all: [ { field: line, op: matches, value: '^[A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}:\s+.+$' } ] } }
+        dlRows: { objectEntries: { paths: [ specDl ], valueField: value } }
+        techRows: { arrayPath: techTable }
+        specRows: { arrayPath: pairRows, concat: [ lineRows, dlRows, techRows ], dedupeBy: { keyPaths: [ name, value, line, key, col0, col1 ] } }
+      vars:
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        desc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        ldPriceRaw: { paths: [ 'pricedOffer[0].price' ], pathTypes: [ number, string ] }
+        ldCurrency:
+          paths: [ 'pricedOffer[0].priceCurrency', 'offerRows[0].priceCurrency', 'offerRows[1].priceCurrency' ]
+          pathTypes: [ string ]
+          steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ]
+        ldStock:
+          paths: [ 'pricedOffer[0].availability', 'offerRows[0].availability' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: case, case: lower }
+            - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+            - op: regex
+              mode: capture
+              pattern: 'outofstock|soldout|notavailable|unavailable|discontinued|preorder|backorder|limitedavailability|instock|available|onlineonly|instoreonly'
+            - op: lookup
+              map: { outofstock: OutOfStock, soldout: OutOfStock, notavailable: OutOfStock, unavailable: OutOfStock, discontinued: OutOfStock, preorder: PreOrder, backorder: BackOrder, limitedavailability: LimitedAvailability, instock: InStock, available: InStock, onlineonly: InStock, instoreonly: InStock }
+        shownPrice: { cssText: [ '[data-testid="pdp-pricing"]' ], steps: [ { op: plainField, maxChars: 80 } ] }
+        priceRaw: { coalesceVars: [ ldPriceRaw, shownPrice ] }
+        priceToken:
+          coalesceVars: [ priceRaw ]
+          steps: [ { op: when, when: { op: matches, value: '^\s*-', not: true } }, { op: regex, mode: capture, pattern: '[0-9](?:[0-9.,]*[0-9])?' } ]
+        priceEuro:
+          coalesceVars: [ priceToken ]
+          steps:
+            - { op: regex, pattern: '^[0-9.]+,[0-9]{1,2}$' }
+            - { op: replaceLiteral, from: '.', to: '' }
+            - { op: replaceLiteral, from: ',', to: '.' }
+        pricePlain:
+          coalesceVars: [ priceToken ]
+          steps: [ { op: when, when: { op: matches, value: ',[0-9]{1,2}$', not: true } }, { op: replaceLiteral, from: ',', to: '' } ]
+        price:
+          coalesceVars: [ priceEuro, pricePlain ]
+          steps:
+            - { op: math, fn: add, args: [ '.' ], decimals: 2 }
+            - { op: regex, pattern: '^(?:[0-9]{1,6}\.[0-9]*[1-9][0-9]*|[0-9]{0,6}[1-9][0-9]{0,6}\.00)$' }
+        currencyWord:
+          coalesceVars: [ signs ]
+          steps:
+            - { op: regex, mode: capture, pattern: '(?i)\b(?:USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR|BRL)\b' }
+            - { op: case, case: upper }
+        currencySign:
+          coalesceVars: [ signs ]
+          steps:
+            - { op: regex, mode: capture, pattern: '\x{00A3}|\x{20AC}' }
+            - { op: regex, mode: replace, pattern: '\x{00A3}', to: GBP }
+            - { op: regex, mode: replace, pattern: '\x{20AC}', to: EUR }
+        # JSON-LD may give a plain number; then the price box on the page shows the currency.
+        signs: { template: '{ldPriceRaw} {shownPrice}' }
+        stateCurrency: { regexExtract: { source: raw, pattern: '\\?"raw\\?":[0-9.]+,\\?"currency\\?":\\?"([A-Z]{3})\\?"', group: 1 } }
+        metaCurrency:
+          metaKeys: [ 'product:price:currency', 'og:price:currency' ]
+          steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ]
+        market: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '^https?://[^/]+/([a-z]{2})/', group: 1 } ] }
+        # A bare $ names a currency only together with the country of the store in the URL (/us/, /ca/).
+        marketDollar: { whenVars: [ dollarSign ], coalesceVars: [ market ], steps: [ { op: lookup, map: { us: USD, ca: CAD, au: AUD, nz: NZD } } ] }
+        dollarSign: { coalesceVars: [ signs ], steps: [ { op: regex, mode: capture, pattern: '\$' } ] }
+        currency: { whenVars: [ price ], coalesceVars: [ ldCurrency, currencyWord, currencySign, stateCurrency, metaCurrency, marketDollar ] }
+        priceText: { whenVars: [ price ], template: '{price}', steps: [ { op: joinNonEmpty, values: [ '{price}', '{currency}' ], sep: ' ' } ] }
+        sizeStock:
+          cssAllText: { selector: '[data-testid="in-stock-attribute"]', limit: 20, join: ' | ' }
+          steps:
+            - { op: case, case: lower }
+            - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+            - op: regex
+              mode: capture
+              pattern: 'outofstock|soldout|notavailable|unavailable|discontinued|preorder|backorder|limitedavailability|instock|available|onlineonly|instoreonly'
+            - op: lookup
+              map: { outofstock: OutOfStock, soldout: OutOfStock, notavailable: OutOfStock, unavailable: OutOfStock, discontinued: OutOfStock, preorder: PreOrder, backorder: BackOrder, limitedavailability: LimitedAvailability, instock: InStock, available: InStock, onlineonly: InStock, instoreonly: InStock }
+        stock: { coalesceVars: [ ldStock, sizeStock ] }
+        ldSku:
+          paths: [ 'products[0].sku', 'products[0].mpn' ]
+          pathTypes: [ number, string ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: replaceLiteral, from: '`', to: '' } ]
+        urlSku:
+          template: '{requestUrl}'
+          steps:
+            - { op: regex, mode: capture, pattern: '^https?://[^/]+/(?:[^?#]*/)?p/([^/?#]+)', group: 1 }
+            - { op: urlDecode, mode: path }
+            - { op: plainField, maxChars: 64 }
+            - { op: replaceLiteral, from: '`', to: '' }
+        sku: { coalesceVars: [ ldSku, urlSku ] }
+        skuCode: { whenVars: [ sku ], template: '`{sku}`', markdownFormatted: true }
+        _specCount: { lenOf: specRows, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _geoCount: { lenOf: geometry, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        total: { lenOf: specRows, default: '0', steps: [ { op: math, fn: add, args: [ '.', '1' ] } ] }
+        returned: { coalesceVars: [ total ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        _facts: { coalesceVars: [ price, desc, _specCount, _geoCount ] }
+        page: { template: '{requestUrl}' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        linksVars: [ page ]
+        bullets:
+          - { label: Brand, template: Specialized }
+          - { label: SKU, template: '{skuCode}', whenVar: skuCode }
+          - { label: Price, template: '{priceText}', whenVar: priceText }
+          - { label: Availability, template: '{stock}', whenVar: stock }
+        bodyVar: desc
+        sections:
+          - arrayPath: pageRow
+            limit: 1
+            recordTypes:
+              type: { type: string, template: product }
+              brand: { type: string, template: Specialized }
+              title: { type: string, template: '{title}' }
+              url: { type: string, template: '{requestUrl}' }
+              sku: { type: string, template: '{sku}' }
+              price: { type: string, template: '{price}' }
+              currency: { type: string, template: '{currency}' }
+              availability: { type: string, template: '{stock}' }
+          - heading: Technical Specifications
+            arrayPath: specRows
+            limit: 40
+            requireItemVar: both
+            itemVars:
+              specName:
+                paths: [ name, key, col0, line ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^([A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}):\s+.+$', to: '$1' }
+                  - { op: plainField, maxChars: 100 }
+                  - { op: regex, mode: replace, pattern: '\s*:+$', to: '' }
+              specValue: { paths: [ value, col1, line ], steps: [ { op: plainField, maxChars: 400 } ] }
+              lineValue:
+                paths: [ line ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '^[A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}:\s+(.+)$', group: 1 }
+                  - { op: plainField, maxChars: 400 }
+              val: { coalesceVars: [ lineValue, specValue ] }
+              category: { paths: [ category ], steps: [ { op: plainField, maxChars: 80 } ] }
+              both: { whenVars: [ specName, val ], literal: '1' }
+            columns: [ { header: Specification, template: '{specName}' }, { header: Value, template: '{val}' } ]
+            recordLimit: 24
+            recordTypes:
+              type: { type: string, template: spec }
+              name: { type: string, template: '{specName}' }
+              value: { type: string, template: '{val}' }
+              category: { type: string, template: '{category}' }
+          - heading: Geometry
+            arrayPath: geometry
+            autoColumns: { from: headerRow, headerFallback: '-', maxCols: 24, headerMaxChars: 80, cellMaxChars: 140 }
+          - heading: 'Manuals & Downloads'
+            arrayPath: manuals
+            limit: 20
+            listStyle: bullet
+            dedupeBy: { keyPaths: [ href ] }
+            requireItemVar: fileUrl
+            itemVars:
+              fileUrl:
+                paths: [ href ]
+                steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ]
+              fileName: { paths: [ label ], steps: [ { op: plainField, maxChars: 120 } ], default: Manual PDF }
+            itemTemplate: '[{fileName}]({fileUrl})'
+            collectLinkVars: [ fileUrl ]
+        pagination: { totalVar: total, returnedVar: returned }

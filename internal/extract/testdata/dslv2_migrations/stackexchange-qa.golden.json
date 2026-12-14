@@ -1,0 +1,26 @@
+[
+  {
+    "fixture": "question-and-answers.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How do I true a wheel?",
+      "markdown": "# How do I true a wheel?\n\n**Votes**: 12 · **Tags**: `wheels`, `spokes`\n\n## Question\n\nMy wheel *wobbles*.\n\n```\nleft 2 mm\n```\n\n\u003e - *Comment*: Which spokes?\n\n## ✅ Accepted Answer (Score: 8)\n\nTurn the nipples a quarter turn at a time.\n\n\u003e - *Comment*: This worked.\n\n## Answer 2 (Score: 30)\n\nBuy a new one.\n\n## Answer 3 (Score: -2)\n\nIgnore it."
+    }
+  },
+  {
+    "fixture": "question-and-answers.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "question-and-answers.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "question-and-answers.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

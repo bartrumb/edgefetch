@@ -1080,5 +1080,85 @@ htmlRoutes:
   - id: bike-index
     match:
       exactSegments: false
-    uses: legacy/bike_index_html
-    justification: Twin-primary adapter (default.json tests Bike Index REST v3 twin); HTML <dl> fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ title, _facts ] }
+      source: { kind: html, html: { dlKv: { specs: { css: dl, normalizeKeys: false } } } }
+      collections:
+        specRows: { objectEntries: { paths: [ specs ], valueField: value }, sort: [ { field: key } ] }
+        # A page also lists "other serial/registration/sticker"; the plain label sorts after it.
+        serialRow:
+          arrayPath: specRows
+          filter: { all: [ { field: key, op: matches, value: '(?i)serial' } ] }
+          sort: [ { field: key, dir: desc } ]
+          limit: 1
+        makerRow:
+          arrayPath: specRows
+          filter: { all: [ { field: key, op: matches, value: '(?i)manufacturer|make' } ] }
+          sort: [ { field: key, dir: desc } ]
+          limit: 1
+        modelRow:
+          arrayPath: specRows
+          filter: { all: [ { field: key, op: matches, value: '(?i)model' } ] }
+          sort: [ { field: key, dir: desc } ]
+          limit: 1
+        yearRow:
+          arrayPath: specRows
+          filter: { all: [ { field: key, op: matches, value: '(?i)year' } ] }
+          sort: [ { field: key, dir: desc } ]
+          limit: 1
+        placeRow:
+          arrayPath: specRows
+          filter: { all: [ { field: key, op: matches, value: '(?i)location' } ] }
+          sort: [ { field: key, dir: desc } ]
+          limit: 1
+      vars:
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 256 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        pageTitle: { cssText: [ title ], steps: [ { op: plainField, maxChars: 256 } ] }
+        title: { coalesceVars: [ headingText, ogTitle, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        bodyText: { coalesceVars: [ desc ], steps: [ { op: regex, mode: replace, pattern: '\\*([\[\]])', to: '\${1}' }, { op: replaceLiteral, from: '\](', to: '\]\(' } ], markdownFormatted: true }
+        desc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        bikeId:
+          template: '{requestUrl}'
+          steps:
+            - { op: regex, mode: capture, pattern: '(?i)^https?://[^/]+/bikes/([^/?#]+)', group: 1 }
+            - { op: plainField, maxChars: 64 }
+            - { op: replaceLiteral, from: '`', to: '' }
+        bikeCode: { whenVars: [ bikeId ], template: '`{bikeId}`', markdownFormatted: true }
+        serial: { paths: [ 'serialRow[0].value' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        maker: { paths: [ 'makerRow[0].value' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        model: { paths: [ 'modelRow[0].value' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        year: { paths: [ 'yearRow[0].value' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        place: { paths: [ 'placeRow[0].value' ], steps: [ { op: plainField, maxChars: 256 } ] }
+        _specCount: { lenOf: specRows, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _facts: { coalesceVars: [ bikeId, desc, _specCount ] }
+        page: { template: '{requestUrl}' }
+        one: { literal: '1' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        bodyVar: bodyText
+        linksVars: [ page ]
+        bullets: [ { label: Bike Index ID, template: '{bikeCode}', whenVar: bikeCode } ]
+        sections:
+          - arrayPath: specRows
+            limit: 200
+            listStyle: bullet
+            requireItemVar: both
+            itemVars:
+              k: { paths: [ key ], steps: [ { op: plainField, maxChars: 128 } ] }
+              val: { paths: [ value ], steps: [ { op: plainField, maxChars: 256 } ] }
+              both: { whenVars: [ k, val ], literal: '1' }
+            itemTemplate: '**{k}**: {val}'
+        recordTypes:
+          source: { type: string, template: bike-index }
+          title: { type: string, template: '{title}' }
+          url: { type: string, template: '{requestUrl}' }
+          id: { type: string, template: '{bikeId}' }
+          serial: { type: string, template: '{serial}' }
+          manufacturer: { type: string, template: '{maker}' }
+          frameModel: { type: string, template: '{model}' }
+          year: { type: string, template: '{year}' }
+          stolenLocation: { type: string, template: '{place}' }
+        pagination: { totalVar: one, returnedVar: one }

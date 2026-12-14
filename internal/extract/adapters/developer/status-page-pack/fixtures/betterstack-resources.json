@@ -1,0 +1,29 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "html",
+  "inputUrl": "https://status.raycast.com/",
+  "mockPayload": "<!doctype html><html><head><title>Lumo status</title><link rel=\"icon\" href=\"https://incidents.betterstack.com/assets/status_pages/icon.png\"><meta property=\"og:site_name\" content=\"Lumo status\"></head><body><h1>All services are online</h1><div class=\"status-page__resource\"><span class=\"status-page__resource-name\">Store</span><i title=\"Operational\"></i></div><div class=\"status-page__resource\"><span class=\"status-page__resource-name\">Sync</span><i title=\"Downtime\"></i></div></body></html>",
+  "expectTitleIncludes": "Lumo status",
+  "expectMarkdownIncludes": [
+    "- **Status**: All services are online",
+    "| Store | Operational |",
+    "| Sync | Downtime |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

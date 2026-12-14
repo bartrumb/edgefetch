@@ -391,11 +391,17 @@ type HTMLSelectAllSpec struct {
 	// ParentHeading walks each matched element's ancestors to find the nearest element matching ParentCSS and
 	// stores its trimmed HeadingCSS text under IntoField on the item object.
 	ParentHeading *HTMLParentHeadingSpec `json:"parentHeading,omitempty"`
+	// LabelField (batch 51) reads unmarked label and value siblings (`<div><p>Fork</p><p>Carbon</p></div>`): matched
+	// elements with the same parent are taken two at a time. The first one's text goes to this field and the item is the
+	// second one. An element left without a partner is dropped.
+	LabelField string `json:"labelField,omitempty"`
 }
 
 // HTMLParentHeadingSpec attaches the nearest matching ancestor's heading text to each matched selectAll item.
+// Without ParentCSS (batch 51) the heading is the last one before the item in document order, for lists whose headings
+// are not in a container with their items.
 type HTMLParentHeadingSpec struct {
-	ParentCSS  string `json:"parentCss"`
+	ParentCSS  string `json:"parentCss,omitempty"`
 	HeadingCSS string `json:"headingCss"`
 	IntoField  string `json:"intoField"`
 }

@@ -3,6 +3,7 @@
 id: civicplus
 name: CivicPlus CivicEngage Agenda & Document Portals
 category: public-records
+dsl: 2
 description: "Universal extractor for CivicPlus CivicEngage /AgendaCenter, /DocumentCenter, and /CivicAlerts.aspx pages on city and county domains: meeting dates, agenda titles, agenda/HTML/packet/minutes links, public document directories, and municipal alerts. Fingerprint-gated; never touches robots.txt-disallowed /RSSFeed.aspx."
 domains:
   - www.gulfshoresal.gov
@@ -29,5 +30,207 @@ htmlRoutes:
           exactSegments: false
         - pathEquals:
             - /CivicAlerts.aspx
-    uses: legacy/civicplus_agenda_html
-    justification: Stateful multi-category AgendaCenter tr.catAgendaRow + td.downloads link classifier with DocumentCenter/CivicAlerts fallback.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [ civicplus, civicengage, data-cprole, /agendacenter/viewfile/ ]
+        rejectNegativeShell: true
+        fallbackUnlessVars: [ _rows ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            agendaRows:
+              css: tr.catAgendaRow
+              maxItems: 500
+              parentHeading: { parentCss: div.listing, headingCss: h2, intoField: category }
+              fields:
+                date: { cssAttr: { selector: h3 strong, attr: aria-label } }
+                dateText: { cssText: [ h3 strong ] }
+                head: { cssText: [ h3 ] }
+                title: { cssText: [ p a ] }
+                minutes: { cssAttr: { selector: td.minutes a, attr: href } }
+                files: { cssAllAttr: { selector: 'td.downloads a[href*="/viewfile/agenda/" i]', attr: href, join: ' ' } }
+                page: { cssAttr: { selector: 'td.downloads a[href*="html=true" i]', attr: href } }
+                packet: { cssAttr: { selector: 'td.downloads a[href*="packet=true" i]', attr: href } }
+                htmlHref: { cssAttr: { selector: 'p a[href*="html=true"]', attr: href } }
+                fileHref: { cssAttr: { selector: p a, attr: href } }
+      collections:
+        meetings:
+          arrayPath: agendaRows
+          filter: { any: [ { field: title, op: exists }, { field: dateText, op: exists }, { field: date, op: exists } ] }
+      vars:
+        site:
+          cssText: [ title ]
+          steps: [ { op: regex, mode: capture, pattern: '^[^\x{2022}]*\x{2022}([^\x{2022}]*)', group: 1 }, { op: plainField, maxChars: 120 } ]
+        hostCode: { whenVars: [ host ], template: '(`{host}`)', markdownFormatted: true }
+        total: { lenOf: meetings }
+        _rows: { lenOf: meetings, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        siteTail: { whenVars: [ site ], template: ' — {site}' }
+      emit:
+        titleTemplate: 'Agenda Center{siteTail}'
+        replaceLinks: true
+        bullets: [ { label: Platform, template: 'CivicPlus CivicEngage AgendaCenter {hostCode}' }, { label: Meetings, template: '{total}' } ]
+        sections:
+          - heading: Agendas
+            arrayPath: meetings
+            limit: 200
+            groupBy: { field: category, defaultGroup: Agendas, maxGroups: 50, headingTemplate: '{group}' }
+            itemVars:
+              date:
+                paths: [ date, dateText ]
+                steps: [ { op: regex, mode: replace, pattern: '^Agenda for ', to: '' }, { op: plainField, maxChars: 60 } ]
+              posted:
+                paths: [ head ]
+                steps: [ { op: plainField, maxChars: 200 }, { op: regex, mode: capture, pattern: 'Posted (.+)$', group: 1 } ]
+              name: { paths: [ title ], steps: [ { op: plainField, maxChars: 300 } ] }
+              agenda:
+                paths: [ files, fileHref ]
+                steps:
+                  - { op: regex, mode: capture, pattern: '(?i)(?:^|\s)([^\s?]+)(?:\s|$)', group: 1 }
+                  - { op: replaceLiteral, from: "'", to: '%27' }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: regex, mode: replace, pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))', to: 'https://${1}' }
+                  - { op: regex, pattern: '^https://' }
+              page:
+                paths: [ page, htmlHref ]
+                steps:
+                  - { op: replaceLiteral, from: "'", to: '%27' }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: regex, mode: replace, pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))', to: 'https://${1}' }
+                  - { op: regex, pattern: '^https://' }
+              packet:
+                paths: [ packet ]
+                steps:
+                  - { op: replaceLiteral, from: "'", to: '%27' }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: regex, mode: replace, pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))', to: 'https://${1}' }
+                  - { op: regex, pattern: '^https://' }
+              minutes:
+                paths: [ minutes ]
+                steps:
+                  - { op: replaceLiteral, from: "'", to: '%27' }
+                  - { op: resolveUrl, mode: encode }
+                  - { op: regex, mode: replace, pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))', to: 'https://${1}' }
+                  - { op: regex, pattern: '^https://' }
+              main: { coalesceVars: [ agenda, page ] }
+              linked: { whenVars: [ name, main ], template: '[{name}]({main})', safeMarkdownTpl: true, markdownFormatted: true }
+              untitled: { whenVars: [ main ], template: '[Agenda]({main})', markdownFormatted: true }
+              cell: { coalesceVars: [ linked, name, untitled ] }
+              minutesCell: { whenVars: [ minutes ], template: '[Minutes]({minutes})', markdownFormatted: true }
+              packetCell: { whenVars: [ packet ], template: '[Packet]({packet})', markdownFormatted: true }
+              cat: { paths: [ category ], steps: [ { op: plainField, maxChars: 160 } ] }
+            collectLinkVars: [ minutes, main, packet ]
+            columns:
+              - { header: Meeting Date, template: '{date}' }
+              - { header: Agenda, template: '{cell}' }
+              - { header: Minutes, template: '{minutesCell}' }
+              - { header: Packet, template: '{packetCell}' }
+              - { header: Posted, template: '{posted}' }
+            recordTypes:
+              category: { type: string, template: '{cat}' }
+              meetingDate: { type: string, template: '{date}' }
+              title: { type: string, template: '{name}' }
+              agendaUrl: { type: string, template: '{agenda}' }
+              agendaHtmlUrl: { type: string, template: '{page}' }
+              minutesUrl: { type: string, template: '{minutes}' }
+              packetUrl: { type: string, template: '{packet}' }
+              posted: { type: string, template: '{posted}' }
+        pagination: { totalVar: total }
+      fallback:
+        guard:
+          requireAnyProbe: [ civicplus, civicengage, data-cprole, /agendacenter/viewfile/ ]
+          rejectNegativeShell: true
+          requireVars: [ requestKind, total ]
+        source:
+          kind: html
+          html:
+            selectAll:
+              docLinks:
+                css: 'a[href*="/documentcenter/view/" i]'
+                maxItems: 400
+                fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } }
+              alertLinks:
+                css: 'a[href*="/civicalerts.aspx" i][href*="aid=" i]'
+                maxItems: 400
+                fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } }
+        collections:
+          docs: { arrayPath: docLinks, filter: { all: [ { field: text, op: exists } ] }, dedupeBy: { keyPaths: [ href ] } }
+          alerts: { arrayPath: alertLinks, filter: { all: [ { field: text, op: exists } ] }, dedupeBy: { keyPaths: [ href ] } }
+        vars:
+          requestKind:
+            template: '{requestUrl}'
+            steps:
+              - { op: regex, mode: capture, pattern: '(?i)^https?://[^/]+/(documentcenter|civicalerts\.aspx)', group: 1 }
+              - { op: case, case: lower }
+          isDocs: { coalesceVars: [ requestKind ], steps: [ { op: regex, pattern: '^doc' } ] }
+          isAlerts: { coalesceVars: [ requestKind ], steps: [ { op: regex, pattern: '^civic' } ] }
+          site:
+            cssText: [ title ]
+            steps: [ { op: regex, mode: capture, pattern: '^[^\x{2022}]*\x{2022}([^\x{2022}]*)', group: 1 }, { op: plainField, maxChars: 120 } ]
+          hostCode: { whenVars: [ host ], template: '(`{host}`)', markdownFormatted: true }
+          siteTail: { whenVars: [ site ], template: ' — {site}' }
+          module: { coalesceVars: [ requestKind ], steps: [ { op: lookup, map: { documentcenter: DocumentCenter, civicalerts.aspx: CivicAlerts } } ] }
+          plainTitle:
+            coalesceVars: [ requestKind ]
+            steps: [ { op: lookup, map: { documentcenter: Document Center, civicalerts.aspx: CivicAlerts } } ]
+          headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 160 } ] }
+          siteTitle: { template: '{plainTitle}{siteTail}' }
+          title: { coalesceVars: [ headingText, siteTitle ] }
+          docCount: { lenOf: docs, steps: [ { op: when, when: { op: notEquals, value: '0' } }, { op: when, when: { var: isDocs, op: exists } } ] }
+          alertCount:
+            lenOf: alerts
+            steps: [ { op: when, when: { op: notEquals, value: '0' } }, { op: when, when: { var: isAlerts, op: exists } } ]
+          total: { coalesceVars: [ docCount, alertCount ] }
+        emit:
+          titleTemplate: '{title}'
+          replaceLinks: true
+          bullets: [ { label: Platform, template: 'CivicPlus CivicEngage {module} {hostCode}' }, { label: Items, template: '{total}' } ]
+          sections:
+            - whenVar: isDocs
+              arrayPath: docs
+              limit: 200
+              requireItemVar: url
+              itemVars:
+                label: { paths: [ text ], steps: [ { op: plainField, maxChars: 260 } ] }
+                url:
+                  paths: [ href ]
+                  steps:
+                    - { op: replaceLiteral, from: "'", to: '%27' }
+                    - { op: resolveUrl, mode: encode }
+                    - op: regex
+                      mode: replace
+                      pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))'
+                      to: 'https://${1}'
+                    - { op: regex, pattern: '^https://' }
+                view: { whenVars: [ url ], template: '[View]({url})', markdownFormatted: true }
+              columns: [ { header: Document, template: '{label}' }, { header: Link, template: '{view}' } ]
+              collectLinkVars: [ url ]
+              recordTypes:
+                title: { type: string, template: '{label}' }
+                url: { type: string, template: '{url}' }
+                category: { type: string, template: Document }
+            - whenVar: isAlerts
+              arrayPath: alerts
+              limit: 200
+              requireItemVar: url
+              itemVars:
+                label: { paths: [ text ], steps: [ { op: plainField, maxChars: 260 } ] }
+                url:
+                  paths: [ href ]
+                  steps:
+                    - { op: replaceLiteral, from: "'", to: '%27' }
+                    - { op: resolveUrl, mode: encode }
+                    - op: regex
+                      mode: replace
+                      pattern: '(?i)^http://([^/]+/(?:agendacenter|documentcenter|civicalerts\.aspx))'
+                      to: 'https://${1}'
+                    - { op: regex, pattern: '^https://' }
+                view: { whenVars: [ url ], template: '[View]({url})', markdownFormatted: true }
+              columns: [ { header: Alert, template: '{label}' }, { header: Link, template: '{view}' } ]
+              collectLinkVars: [ url ]
+              recordTypes:
+                title: { type: string, template: '{label}' }
+                url: { type: string, template: '{url}' }
+                category: { type: string, template: Alert }
+          pagination: { totalVar: total }

@@ -1,5 +1,185 @@
 [
   {
+    "fixture": "components-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lumo Cloud",
+      "description": "Partial System Outage",
+      "markdown": "# Lumo Cloud\n\n- **Status**: Partial System Outage\n\n| Component | Status |\n| --- | --- |\n| API | Operational |\n| Web \\| App | partial_outage |\n| Region 0 | Operational |\n| Region 1 | Operational |\n| Region 2 | Operational |\n| Region 3 | Operational |\n| Region 4 | Operational |\n| Region 5 | Operational |\n| Region 6 | Operational |\n| Region 7 | Operational |\n| Region 8 | Operational |\n| Region 9 | Operational |\n| Region 10 | Operational |\n| Region 11 | Operational |\n| Region 12 | Operational |\n| Region 13 | Operational |\n| Region 14 | Operational |\n| Region 15 | Operational |\n| Region 16 | Operational |\n| Region 17 | Operational |\n| Region 18 | Operational |\n| Region 19 | Operational |\n| Region 20 | Operational |\n| Region 21 | Operational |\n| Region 22 | Operational |",
+      "records": [
+        {
+          "id": "c0",
+          "name": "API",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c1",
+          "name": "Web | App",
+          "status": "partial_outage",
+          "type": "component"
+        },
+        {
+          "id": "c3",
+          "name": "Region 0",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c4",
+          "name": "Region 1",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c5",
+          "name": "Region 2",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c6",
+          "name": "Region 3",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c7",
+          "name": "Region 4",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c8",
+          "name": "Region 5",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c9",
+          "name": "Region 6",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c10",
+          "name": "Region 7",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c11",
+          "name": "Region 8",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c12",
+          "name": "Region 9",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c13",
+          "name": "Region 10",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c14",
+          "name": "Region 11",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c15",
+          "name": "Region 12",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c16",
+          "name": "Region 13",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c17",
+          "name": "Region 14",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c18",
+          "name": "Region 15",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c19",
+          "name": "Region 16",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c20",
+          "name": "Region 17",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c21",
+          "name": "Region 18",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c22",
+          "name": "Region 19",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c23",
+          "name": "Region 20",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c24",
+          "name": "Region 21",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "c25",
+          "name": "Region 22",
+          "status": "Operational",
+          "type": "component"
+        }
+      ],
+      "total": 33,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "components-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "components-page.json",
+    "case": "negative:cloudflare-403",
+    "ok": false
+  },
+  {
+    "fixture": "components-page.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

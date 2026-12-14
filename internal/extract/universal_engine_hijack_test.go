@@ -43,8 +43,8 @@ func TestStatusPagePackHTMLRejectsPackagistPageOnUnclaimedHost(t *testing.T) {
 	if ok && res != nil && res.ExtractorID == "status-page-pack" {
 		t.Fatalf("packagist-like page on unclaimed host must not become a status page, got md=%q", res.Markdown)
 	}
-	if hasStatusPagePackFingerprint(html) {
-		t.Fatalf("packagist fixture must carry no status-platform fingerprint")
+	if res := ApplyAdapterDSLV2HTML("status-page-pack", html, "https://php-mirror.example.net/packages/monolog/monolog"); res != nil {
+		t.Fatalf("status-page-pack must refuse the packagist fixture by itself, got md=%q", res.Markdown)
 	}
 }
 
@@ -98,24 +98,23 @@ func TestUniversalEngineDeclaringHostStillRunsAlongsideExplicitOwner(t *testing.
 	}
 }
 
-// Trimmed live captures (2026-11-29) of every host status-page-pack declares. Each one must carry a fingerprint
-// from statusPagePackFingerprintsLower, and the extraction outcome is pinned in both directions: the four pages that
-// produced a status-page-pack result on origin/main before the fingerprint tightening still do (byte-identical
-// Markdown was verified against the untrimmed captures), and the two that produced none still produce none.
+// Trimmed live captures (2026-11-29) of every host status-page-pack declares, with the title and the number of records
+// each must give. Since DSL v2 batch 51 the title is the name of the page (the Go used the state, "All services are
+// online", and on Cachet the heading "Past Incidents"), Cachet gives every component and not only the group names, and
+// the Better Stack v2 and Status.io pages, which the Go refused, are read.
 func TestStatusPagePackHTMLLiveCaptureFingerprints(t *testing.T) {
 	cases := []struct {
 		fixture   string
 		url       string
-		wantID    string // "" = pinned: no declarative result today (update deliberately if extraction support lands)
 		wantFirst string
 		wantRecs  int
 	}{
-		{"status_page_pack_deno_instatus.html", "https://deno.instatus.com/", "status-page-pack", "# deno - Status Page", 1},
-		{"status_page_pack_status_instatus.html", "https://status.instatus.com/", "status-page-pack", "# Instatus - Status Page", 1},
-		{"status_page_pack_status_raycast.html", "https://status.raycast.com/", "status-page-pack", "# All services are online", 5},
-		{"status_page_pack_demo_cachethq.html", "https://demo.cachethq.io/", "status-page-pack", "# Past Incidents", 2},
-		{"status_page_pack_status_betterstack.html", "https://status.betterstack.com/", "", "", 0},
-		{"status_page_pack_status_gitlab.html", "https://status.gitlab.com/", "", "", 0},
+		{"status_page_pack_deno_instatus.html", "https://deno.instatus.com/", "# deno - Status Page", 1},
+		{"status_page_pack_status_instatus.html", "https://status.instatus.com/", "# Instatus - Status Page", 1},
+		{"status_page_pack_status_raycast.html", "https://status.raycast.com/", "# Raycast status", 5},
+		{"status_page_pack_demo_cachethq.html", "https://demo.cachethq.io/", "# Cachet Demo", 6},
+		{"status_page_pack_status_betterstack.html", "https://status.betterstack.com/", "# Better Stack status", 1},
+		{"status_page_pack_status_gitlab.html", "https://status.gitlab.com/", "# GitLab System Status", 23},
 	}
 	for _, tc := range cases {
 		raw, err := os.ReadFile("testdata/" + tc.fixture)
@@ -123,24 +122,11 @@ func TestStatusPagePackHTMLLiveCaptureFingerprints(t *testing.T) {
 			t.Fatalf("read %s: %v", tc.fixture, err)
 		}
 		html := string(raw)
-		probe := html
-		if len(probe) > 150_000 {
-			probe = probe[:150_000]
-		}
-		if !hasStatusPagePackFingerprint(probe) {
-			t.Errorf("%s: live capture carries no status-page-pack fingerprint", tc.fixture)
-		}
 		// The same page on a host nobody declares reaches the universal sweep and must give the same outcome.
 		for _, u := range []string{tc.url, "https://status.unclaimed-host.example/"} {
 			res, ok := ApplyDeclarativeHTMLExtractor(html, u, "", nil)
-			if tc.wantID == "" {
-				if ok && res != nil && res.ExtractorID == "status-page-pack" {
-					t.Errorf("%s @ %s: pinned no-result changed, got md=%q", tc.fixture, u, res.Markdown)
-				}
-				continue
-			}
-			if !ok || res == nil || res.ExtractorID != tc.wantID {
-				t.Errorf("%s @ %s: want extractor %s, got ok=%v res=%+v", tc.fixture, u, tc.wantID, ok, res)
+			if !ok || res == nil || res.ExtractorID != "status-page-pack" {
+				t.Errorf("%s @ %s: got ok=%v res=%+v", tc.fixture, u, ok, res)
 				continue
 			}
 			if first := strings.SplitN(res.Markdown, "\n", 2)[0]; first != tc.wantFirst {
@@ -150,8 +136,5 @@ func TestStatusPagePackHTMLLiveCaptureFingerprints(t *testing.T) {
 				t.Errorf("%s @ %s: records = %d, want %d", tc.fixture, u, len(res.Records), tc.wantRecs)
 			}
 		}
-	}
-	if hasStatusPagePackFingerprint(loadPackagistMonologFixture(t)) {
-		t.Fatalf("packagist fixture must stay fingerprint-negative")
 	}
 }

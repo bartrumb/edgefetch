@@ -272,61 +272,6 @@ func waveCommonParseCompactYMD(s string) (yyyy, mm, dd string, ok bool) {
 	return s[:4], s[4:6], s[6:8], true
 }
 
-func waveCommonParseYMDSlashDate(s string, tailMode int, requireTwoDigits bool) (yyyy, mm, dd string, ok bool) {
-	// tailMode: 0 = end-anchored, 1 = optional ` HH:MM(:SS)?`, 2 = allow any trailing suffix
-	if len(s) < 8 {
-		return "", "", "", false
-	}
-	for i := 0; i < 4; i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return "", "", "", false
-		}
-	}
-	if s[4] != '/' {
-		return "", "", "", false
-	}
-	rest := s[5:]
-	sl := strings.IndexByte(rest, '/')
-	if sl < 1 || sl > 2 || (requireTwoDigits && sl != 2) {
-		return "", "", "", false
-	}
-	mPart := rest[:sl]
-	for i := 0; i < len(mPart); i++ {
-		if mPart[i] < '0' || mPart[i] > '9' {
-			return "", "", "", false
-		}
-	}
-	dRest := rest[sl+1:]
-	dLen := 0
-	for dLen < len(dRest) && dLen < 2 && dRest[dLen] >= '0' && dRest[dLen] <= '9' {
-		dLen++
-	}
-	if dLen < 1 || (requireTwoDigits && dLen != 2) {
-		return "", "", "", false
-	}
-	dPart := dRest[:dLen]
-	tail := dRest[dLen:]
-	if tail != "" {
-		if tailMode == 0 {
-			return "", "", "", false
-		}
-		if tailMode == 1 {
-			tTrim := strings.TrimLeft(tail, " \t")
-			if len(tTrim) == len(tail) || (len(tTrim) != 5 && len(tTrim) != 8) {
-				return "", "", "", false
-			}
-			isDig := func(b byte) bool { return b >= '0' && b <= '9' }
-			if !isDig(tTrim[0]) || !isDig(tTrim[1]) || tTrim[2] != ':' || !isDig(tTrim[3]) || !isDig(tTrim[4]) {
-				return "", "", "", false
-			}
-			if len(tTrim) == 8 && (tTrim[5] != ':' || !isDig(tTrim[6]) || !isDig(tTrim[7])) {
-				return "", "", "", false
-			}
-		}
-	}
-	return s[:4], mPart, dPart, true
-}
-
 func waveCommonFindISODateInText(s string, includeTime bool) string {
 	isDigit := func(b byte) bool { return b >= '0' && b <= '9' }
 	isWord := func(b byte) bool {
@@ -1957,4 +1902,80 @@ func waveCommonFormatTextMode(
 		return nil, false
 	}
 	return waveCommonFinalizeDoc(doc, finOpts), true
+}
+
+func extractTitleLinearQuick(probe string) string {
+	src := probe
+	if strings.Contains(src, "<!--") {
+		src = stripHtmlCommentsLinearGo(src, false)
+	}
+	if indexFoldASCIIExtract(src, "<svg") >= 0 {
+		src = stripHTMLDropTagsDeclHTML(src, map[string]bool{"svg": true})
+	}
+	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
+	if !ok {
+		return ""
+	}
+	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
+	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
+		return ""
+	}
+	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
+}
+
+func extractLinearScriptByPredDeclHTML(rawHTML string, pred func(attrStr string) bool, maxBytes int) []string {
+	limit := len(rawHTML)
+	if limit > maxBytes {
+		limit = maxBytes
+	}
+	src := rawHTML[:limit]
+	var out []string
+	pos := 0
+	for pos < len(src) && len(out) < 16 {
+		open, ok := findOpenTagLinearDeclHTML(src, "script", pred, pos)
+		if !ok {
+			break
+		}
+		if open.selfClosing {
+			pos = open.openEnd
+			continue
+		}
+		cStart, cEnd, cOk := findCloseTagLinearDeclHTML(src, "script", open.openEnd)
+		if !cOk {
+			break
+		}
+		if cStart > open.openEnd && cStart-open.openEnd <= 512*1024 {
+			body := strings.TrimSpace(src[open.openEnd:cStart])
+			if body != "" {
+				out = append(out, body)
+			}
+		}
+		pos = cEnd
+	}
+	return out
+}
+
+func jsonLDHasType(obj map[string]any, wanted string) bool {
+	if obj == nil {
+		return false
+	}
+	wantLower := strings.ToLower(wanted)
+	check := func(s string) bool {
+		s = strings.TrimSpace(strings.ToLower(s))
+		if idx := strings.LastIndexAny(s, "/:"); idx >= 0 {
+			s = s[idx+1:]
+		}
+		return s == wantLower
+	}
+	switch t := obj["@type"].(type) {
+	case string:
+		return check(t)
+	case []any:
+		for _, item := range t {
+			if str, ok := item.(string); ok && check(str) {
+				return true
+			}
+		}
+	}
+	return false
 }

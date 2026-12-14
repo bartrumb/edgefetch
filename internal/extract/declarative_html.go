@@ -5,7 +5,6 @@ import (
 	stdhtml "html"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,6 +50,7 @@ type htmlExtractContextDeclHTML struct {
 	helpCenterNegResult  bool
 	communityNegChecked  bool
 	communityNegResult   bool
+	dslBody              string
 }
 
 func (ctx *htmlExtractContextDeclHTML) getMD() string {
@@ -181,9 +181,6 @@ var (
 	reJSRPublishedDeclHTML     = newLazyRegexp(`(?i)^Published\s+`)
 	reMediaWikiGenDeclHTML     = newLazyRegexp(`(?i)\bcontent=["']MediaWiki\b`)
 	reGistTitleSuffixDeclHTML  = newLazyRegexp(`(?i)\s*·\s*GitHub\s*$`)
-	reSEClosedSuffixDeclHTML   = newLazyRegexp(`(?i)\s*\[(?:duplicate|closed)\]\s*$`)
-	reSEAnswerIDDeclHTML       = newLazyRegexp(`(?i)^answer-\d+$`)
-	reSEAcceptedIndDeclHTML    = newLazyRegexp(`(?i)\bjs-accepted-answer-indicator\b`)
 	reHrefAmpEntDeclHTML       = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
 	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
 
@@ -395,20 +392,6 @@ func findOpenTagLinearDeclHTML(htmlSrc, tagName string, pred func(string) bool, 
 		pos = cachedGt + 1
 	}
 	return linearOpenTagMatchDeclHTML{}, false
-}
-
-func findAllOpenTagsLinearDeclHTML(htmlSrc, tagName string, pred func(string) bool, maxItems int) []linearOpenTagMatchDeclHTML {
-	var out []linearOpenTagMatchDeclHTML
-	pos := 0
-	for pos < len(htmlSrc) && len(out) < maxItems {
-		m, ok := findOpenTagLinearDeclHTML(htmlSrc, tagName, pred, pos)
-		if !ok {
-			break
-		}
-		out = append(out, m)
-		pos = m.openEnd
-	}
-	return out
 }
 
 func findCloseTagLinearDeclHTML(htmlSrc, tagLower string, startPos int) (closeStart, closeEnd int, ok bool) {
@@ -1596,183 +1579,6 @@ func runGistExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID strin
 	}
 }
 
-func runStackExchangeExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	cleanHTML := stripScriptsAndStylesDeclHTML(ctx.rawHTML)
-	var qHeaderInner string
-	if qHeaderOpen, ok := findOpenTagLinearDeclHTML(cleanHTML, "div", func(a string) bool {
-		id, _ := getAttrValueLinearDeclHTML(a, "id")
-		return id == "question-header"
-	}, 0); ok {
-		qHeaderInner, _ = extractBalancedDivAtDeclHTML(cleanHTML, qHeaderOpen.index)
-	}
-	h1Scope := cleanHTML
-	if qHeaderInner != "" {
-		h1Scope = qHeaderInner
-	}
-	h1Inner, _ := findElementInnerLinearDeclHTML(h1Scope, "h1", nil, 0)
-	title := SanitizeScrapedMeta(reSEClosedSuffixDeclHTML.ReplaceAllString(stripTagsInlineLinear(h1Inner), ""))
-
-	qOpen, okQ := findOpenTagLinearDeclHTML(cleanHTML, "div", func(a string) bool {
-		id, _ := getAttrValueLinearDeclHTML(a, "id")
-		return id == "question"
-	}, 0)
-	if !okQ || title == "" {
-		return nil
-	}
-	qInner, okQI := extractBalancedDivAtDeclHTML(cleanHTML, qOpen.index)
-	if !okQI || qInner == "" {
-		return nil
-	}
-
-	extractPostBody := func(block string) string {
-		bodyOpen, okB := findOpenTagLinearDeclHTML(block, "div", func(a string) bool {
-			return attrHasTokenLinearDeclHTML(a, "class", "s-prose") ||
-				attrHasTokenLinearDeclHTML(a, "class", "js-post-body") ||
-				attrHasTokenLinearDeclHTML(a, "class", "post-text")
-		}, 0)
-		if !okB {
-			return ""
-		}
-		inner, okI := extractBalancedDivAtDeclHTML(block, bodyOpen.index)
-		if !okI || inner == "" {
-			return ""
-		}
-		md, _ := ctx.htmlToMD(inner, ctx.baseURL)
-		return strings.TrimSpace(md)
-	}
-
-	extractComments := func(block string) []string {
-		var out []string
-		for _, cm := range findAllElementInnersLinearDeclHTML(block, "span", func(a string) bool {
-			return attrHasTokenLinearDeclHTML(a, "class", "comment-copy")
-		}, 6) {
-			txt := escapeDeclMarkdownBrackets(SanitizeScrapedMeta(stripTagsInlineLinear(cm)))
-			if txt != "" && len(out) < 6 {
-				out = append(out, "> - *Comment*: "+txt)
-			}
-		}
-		return out
-	}
-
-	qScore, hasQScore := getAttrValueLinearDeclHTML(qOpen.attrStr, "data-score")
-	if !hasQScore {
-		vcInner, _ := findElementInnerLinearDeclHTML(qInner, "div", func(a string) bool {
-			return attrHasTokenLinearDeclHTML(a, "class", "js-vote-count")
-		}, 0)
-		qScore = stripTagsInlineLinear(vcInner)
-	}
-	qScore = escapeDeclMarkdownBrackets(SanitizeScrapedMeta(qScore))
-
-	var tags []string
-	seenTag := make(map[string]bool)
-	for _, inner := range findAllElementInnersLinearDeclHTML(qInner, "a", func(a string) bool {
-		return attrHasTokenLinearDeclHTML(a, "class", "post-tag")
-	}, 16) {
-		t := sanitizeDeclInlineCodeVal(SanitizeScrapedMeta(stripTagsInlineLinear(inner)))
-		if t != "" && !seenTag[t] {
-			seenTag[t] = true
-			tags = append(tags, "`"+t+"`")
-			if len(tags) >= 8 {
-				break
-			}
-		}
-	}
-
-	qMd := extractPostBody(qInner)
-	if qMd == "" {
-		return nil
-	}
-
-	sections := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	var qMeta []string
-	if qScore != "" {
-		qMeta = append(qMeta, "**Votes**: "+qScore)
-	}
-	if len(tags) > 0 {
-		qMeta = append(qMeta, "**Tags**: "+strings.Join(tags, ", "))
-	}
-	if len(qMeta) > 0 {
-		sections = append(sections, strings.Join(qMeta, " · "))
-	}
-	sections = append(sections, "## Question\n\n"+qMd)
-	if qComments := extractComments(qInner); len(qComments) > 0 {
-		sections = append(sections, strings.Join(qComments, "\n"))
-	}
-
-	type seAnswer struct {
-		accepted bool
-		score    int
-		md       string
-		comments []string
-	}
-	var answers []seAnswer
-	ansOpens := findAllOpenTagsLinearDeclHTML(cleanHTML, "div", func(a string) bool {
-		id, _ := getAttrValueLinearDeclHTML(a, "id")
-		return reSEAnswerIDDeclHTML.MatchString(id)
-	}, 12)
-	for _, am := range ansOpens {
-		aInner, okA := extractBalancedDivAtDeclHTML(cleanHTML, am.index)
-		if !okA || aInner == "" {
-			continue
-		}
-		head := aInner
-		if len(head) > 2000 {
-			head = head[:2000]
-		}
-		accepted := attrHasTokenLinearDeclHTML(am.attrStr, "class", "accepted-answer") ||
-			attrHasTokenLinearDeclHTML(am.attrStr, "class", "js-accepted-answer") ||
-			reSEAcceptedIndDeclHTML.MatchString(head)
-		scoreRaw, hasScore := getAttrValueLinearDeclHTML(am.attrStr, "data-score")
-		if !hasScore {
-			vcInner, _ := findElementInnerLinearDeclHTML(aInner, "div", func(a string) bool {
-				return attrHasTokenLinearDeclHTML(a, "class", "js-vote-count")
-			}, 0)
-			scoreRaw = stripTagsInlineLinear(vcInner)
-		}
-		score, _ := strconv.Atoi(strings.TrimSpace(scoreRaw))
-		md := extractPostBody(aInner)
-		if md == "" {
-			continue
-		}
-		answers = append(answers, seAnswer{
-			accepted: accepted,
-			score:    score,
-			md:       md,
-			comments: extractComments(aInner),
-		})
-	}
-
-	sort.SliceStable(answers, func(i, j int) bool {
-		if answers[i].accepted != answers[j].accepted {
-			return answers[i].accepted
-		}
-		return answers[i].score > answers[j].score
-	})
-	maxAns := len(answers)
-	if maxAns > 8 {
-		maxAns = 8
-	}
-	for i := 0; i < maxAns; i++ {
-		a := answers[i]
-		var heading string
-		if a.accepted {
-			heading = fmt.Sprintf("## ✅ Accepted Answer (Score: %d)", a.score)
-		} else {
-			heading = fmt.Sprintf("## Answer %d (Score: %d)", i+1, a.score)
-		}
-		sections = append(sections, heading+"\n\n"+a.md)
-		if len(a.comments) > 0 {
-			sections = append(sections, strings.Join(a.comments, "\n"))
-		}
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    strings.Join(sections, "\n\n"),
-	}
-}
-
 func runRedditShredditExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(ctx.rawHTML, 0)
 	shPost := doc.First("shreddit-post")
@@ -2822,6 +2628,7 @@ var builtinHTMLModesOnce sync.Once
 func ensureBuiltinHTMLModesRegistered() {
 	builtinHTMLModesOnce.Do(func() {
 		registerBuiltinHTMLModesStorefronts()
+		registerBuiltinHTMLModesBatch51()
 		registerBuiltinHTMLModesWave2UpgradedExtractors()
 		registerBuiltinHTMLModesWave3Community()
 		registerBuiltinHTMLModesWave3CyclingComponents()
@@ -2926,14 +2733,10 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		out = runMarkdownCleanPresetDeclHTML(hr.CleanPreset, ctx, extractorID)
 	case "gist_files":
 		out = runGistExtractorDeclHTML(ctx, extractorID)
-	case "stackexchange_html":
-		out = runStackExchangeExtractorDeclHTML(ctx, extractorID)
 	case "reddit_shreddit":
 		out = runRedditShredditExtractorDeclHTML(ctx, extractorID)
 	case "xenforo_html":
 		out = runXenForoExtractorDeclHTML(ctx, extractorID)
-	case "sram_docs_html":
-		out = runSramDocsExtractorDeclHTML(ctx, extractorID)
 	case "bosch_help_html":
 		out = runBoschHelpExtractorDeclHTML(ctx, extractorID)
 	case "ukg_pro_html":
@@ -2944,23 +2747,19 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		out = dispatchLegacyHTMLModeToDSLV2Route("ukg-paylocity-dover", 2, ctx.rawHTML, ctx.baseURL, nil, extractorID)
 	case "sitecore_jss_html":
 		out = runSitecoreJSSHTMLExtractorDeclHTML(ctx, extractorID)
-	case "giant_liv_html":
-		out = runGiantLivHTMLExtractorDeclHTML(ctx, extractorID)
 	case "aem_html", "algolia_html", "bazaarvoice_html", "bloomreach_discovery_html",
 		"constructor_io_html", "coveo_html", "dealer_locator_pack_html", "judgeme_html",
 		"klevu_html", "okendo_html", "powerreviews_html", "searchspring_html",
 		"small_search_html", "stamped_loox_junip_html", "stockist_html", "storemapper_html",
 		"storerocket_html", "yext_locator_html", "yotpo_html":
 		return runCompanionNoOpHTML()
-	case "statuspage_html", "arc_xp_html", "townnews_blox_html":
+	case "townnews_blox_html":
 		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
-	case "bike_index_html", "specialized_html", "outdoor_retail_specs_html",
-		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html",
-		"freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",
+	case "freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",
 		"kb_platform_pack_html", "servicenow_kb_html", "salesforce_knowledge_html",
 		"confluence_public_html", "notion_public_site_html",
 		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
-		"status_page_pack_html", "changelog_roadmap_html", "hubspot_cms_html":
+		"changelog_roadmap_html", "hubspot_cms_html":
 		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)

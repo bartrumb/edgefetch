@@ -1,0 +1,29 @@
+{
+  "adapterId": "ebike-state-laws",
+  "mode": "html",
+  "inputUrl": "https://www.bikeleague.org/state-law/colorado",
+  "mockPayload": "<!doctype html><html><head><title>State Laws</title></head><body><main><h1>State Laws</h1><div id=\"lab-state-content\"><h3>Colorado</h3><p><strong>Helmet:</strong> No state law.</p><p><strong>Safe passing:</strong> Three feet.</p><ul><li>Applies to every road.</li></ul><p>Source: statutes.</p></div></main></body></html>",
+  "expectTitleIncludes": "Colorado",
+  "expectMarkdownIncludes": [
+    "- Helmet: No state law.",
+    "- Safe passing: Three feet.",
+    "- Applies to every road."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -102,6 +102,12 @@ func TestLargeDownloadIsStoredReadAndSearched(t *testing.T) {
 				case <-time.After(20 * time.Second):
 					t.Fatal("agent did not connect")
 				}
+				// The node sees the open socket a moment before the hub lists it.
+				for deadline := time.Now().Add(20 * time.Second); !srv.hasConnectedCandidate("node-1", false); time.Sleep(5 * time.Millisecond) {
+					if time.Now().After(deadline) {
+						t.Fatal("hub did not register the agent")
+					}
+				}
 			}
 
 			st, out := getJSON(t, http.MethodPost, ts.URL+"/fetch?target="+via, strings.NewReader(

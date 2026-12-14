@@ -244,7 +244,7 @@ htmlRoutes:
         _prefilter:
           regexExtract:
             source: markup
-            pattern: (?i)(instructure-uploads|\.instructure\.com|ic-app-main|class=["']ic-app|course_syllabus|env\.course)
+            pattern: (?i)(instructure-uploads|\.instructure\.com|ic-app-main|class="ic-app|class='ic-app|course_syllabus|env\.course)
             group: 1
         siteNameMeta:
           metaKeys:

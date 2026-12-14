@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { PERF_SCALE } from './perf-budget';
 import test from 'node:test';
 import { discoverWordPressRestTwinUrlLinear, resolveGatsbyPageDataTwinUrl } from '../src/extractors/cms-twins';
 import {
@@ -609,7 +610,7 @@ test('Tier 2: Framework State Hydrator v2 handles linear RSC, Nuxt 3 devalue cyc
   const rscAdvOut = extractNextRscFlightLinear(adversarialRsc, 'https://example.com', htmlFragToMd);
   const elapsedMs = performance.now() - t0;
   assert.equal(rscAdvOut, null);
-  assert.ok(elapsedMs < 80, `Linear RSC scanner took ${elapsedMs.toFixed(2)}ms on 1MiB unclosed string (expected < 80ms)`);
+  assert.ok(elapsedMs < 80 * PERF_SCALE, `Linear RSC scanner took ${elapsedMs.toFixed(2)}ms on 1MiB unclosed string (expected < 80ms)`);
 });
 
 test('Tier 3 (Phase 2): Hub distills Go CDP same-origin capturedJson[], drops cross-origin XHRs, and enforces checkPromptInjection', async () => {

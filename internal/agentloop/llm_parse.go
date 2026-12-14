@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 // StripThinkBlocksLinear strips closed <think>...</think> reasoning blocks in strictly linear O(N) time (M12).
@@ -12,7 +14,7 @@ func StripThinkBlocksLinear(raw string) string {
 	if len(raw) < 15 || !strings.Contains(raw, "</") {
 		return raw
 	}
-	lower := strings.ToLower(raw)
+	lower := extract.LowerASCII(raw)
 	if !strings.Contains(lower, "</think>") {
 		return raw
 	}
@@ -116,7 +118,7 @@ func ParseFallbackTextToolCalls(content string, allowedToolNames map[string]bool
 		return calls
 	}
 	if len(content) >= 23 && strings.Contains(content, "</") {
-		lower := strings.ToLower(content)
+		lower := extract.LowerASCII(content)
 		if strings.Contains(lower, "</tool_call>") {
 			openIdx := strings.Index(lower, "<tool_call>")
 			for openIdx >= 0 {

@@ -2983,13 +2983,13 @@ func IsObviousUnhydratedCSRShell(rawHTML string) bool {
 	if len(probe) > 262_144 {
 		probe = probe[:262_144]
 	}
-	probeLower := strings.ToLower(probe)
+	probeLower := LowerASCII(probe)
 	if !hasEmptyAppOrDivMountDeclHTML(probe, probeLower) {
 		return false
 	}
 	fullLower := probeLower
 	if len(rawHTML) > len(probe) {
-		fullLower = strings.ToLower(rawHTML)
+		fullLower = LowerASCII(rawHTML)
 	}
 	if hasHTMLTagPrefixDeclHTML(fullLower, "<article") ||
 		hasHTMLTagPrefixDeclHTML(fullLower, "<main") ||

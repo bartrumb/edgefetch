@@ -18,6 +18,7 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -911,8 +912,7 @@ func (c *Crawler) RunWithSink(ctx context.Context, reqs []Request, opts Options,
 					})
 				}
 				reqStart := time.Now()
-				res, cancelled := c.runRequestWithRedirects(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
-				keepUnextractedText(reqCtx, r, opts, &res)
+				res, cancelled := c.runRequest(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
 				reqEnd := time.Now()
 				res.traceSpanID = fetchSpanID
 				res.traceStart = reqStart
@@ -986,6 +986,45 @@ func isRedirectStatus(status int) bool {
 	default:
 		return false
 	}
+}
+
+// runRequest runs one request of a batch. A page that makes a parser panic fails only its own request: without the
+// recover it would end the whole process and every other job on the node.
+func (c *Crawler) runRequest(
+	ctx context.Context,
+	r Request,
+	opts Options,
+	paceInitialHop bool,
+	minPause, maxJitter, gap time.Duration,
+	log *slog.Logger,
+) (res Result, cancelled bool) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Error("crawl_request_panic",
+				slog.String("request_id", r.ID),
+				slog.String("url", redactURLForLog(r.URL)),
+				slog.String("panic", RedactEmbeddedURLs(fmt.Sprint(p))),
+				slog.String("stack", string(debug.Stack())))
+			res = Result{ID: r.ID, URL: r.URL, Kind: r.Kind, Outcome: classify.OutcomeError, Problem: "internal_error: the response could not be processed"}
+			cancelled = false
+		}
+	}()
+	res, cancelled = c.runRequestWithRedirects(ctx, r, opts, paceInitialHop, minPause, maxJitter, gap, log)
+	keepUnextractedText(ctx, r, opts, &res)
+	return res, cancelled
+}
+
+// holdingHost runs work on remote content for a caller that holds hs. If it panics, hs is freed first; the host would
+// otherwise stay locked for every later request to that site.
+func holdingHost(hs *politeness.HostState, work func()) {
+	done := false
+	defer func() {
+		if !done {
+			hs.Release()
+		}
+	}()
+	work()
+	done = true
 }
 
 func (c *Crawler) runRequestWithRedirects(
@@ -1091,7 +1130,8 @@ func (c *Crawler) runRequestWithRedirects(
 		var traceSteps []TraceStep
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
-			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA)
+			var robRes robotsCheckResult
+			holdingHost(hs, func() { robRes = c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA) })
 			if !robRes.allowed {
 				hs.Release()
 				outcome := classify.OutcomeError
@@ -1262,7 +1302,8 @@ func (c *Crawler) runRequestWithRedirects(
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			robStart := c.Now()
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
-			robRes := c.checkRobotsDetailed(ctx, hs, curURLStr, effUA)
+			var robRes robotsCheckResult
+			holdingHost(hs, func() { robRes = c.checkRobotsDetailed(ctx, hs, curURLStr, effUA) })
 			robotsElapsedMs = c.Now().Sub(robStart).Milliseconds()
 			if !robRes.allowed {
 				hs.Release()
@@ -1324,7 +1365,10 @@ func (c *Crawler) runRequestWithRedirects(
 				hopReq.Headers = nil
 			}
 		}
-		res, loc, rawBody := c.fetchSingleHop(ctx, hopReq, opts)
+		var res Result
+		var loc string
+		var rawBody []byte
+		holdingHost(hs, func() { res, loc, rawBody = c.fetchSingleHop(ctx, hopReq, opts) })
 		if res.botAuthSigned {
 			anyBotSigned = true
 		} else if anyBotSigned {

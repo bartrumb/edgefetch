@@ -14,6 +14,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
 
 ### Fixed
+- A page, job feed, calendar or model reply with letters such as "İ", or with bytes that are not valid UTF-8, could stop
+  the program. The reader lowered the text, which changes its length, and then used positions from the copy.
+- An unexpected crash while a node reads one response now fails only that request with `internal_error` and writes
+  `crawl_request_panic` to the log. It used to end the node and all its other jobs.
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
 - `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of

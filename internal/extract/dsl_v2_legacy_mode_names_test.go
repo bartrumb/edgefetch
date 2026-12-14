@@ -639,6 +639,22 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"civicplus_agenda_html", "public-records/civicplus", []string{"default.json", "document-center.json"}},
 		{"courseleaf_courses_html", "public-records/courseleaf", []string{"default.json", "titles-without-periods.json"}},
 		{"stackexchange_html", "developer/stackexchange-qa", []string{"question-and-answers.json"}},
+		// DSL v2 batch 52: storefronts, Schema.org recipes and apps, and help centers.
+		{"headless_commerce_html", "commerce-social/headless-commerce", []string{"default.json", "next-state.json", "schema-variants.json"}},
+		{"legacy_cart_html", "commerce-social/legacy-cart", []string{"default.json", "opencart-page.json", "volusion-page.json"}},
+		{"sfcc_html", "commerce-social/sfcc-demandware", []string{"default.json", "schema-swatches.json"}},
+		{"costco_sams_club_html", "commerce-social/costco-sams-club", []string{"costco-offers.json", "default.json", "samsclub-state.json"}},
+		{"target_html", "commerce-social/target", []string{"default.json", "product-schema.json"}},
+		{"schema_recipe_html", "commerce-social/schema-recipe", []string{"default.json", "plain-text-steps.json", "sections.json"}},
+		{"schema_software_app_html", "developer/schema-software-app", []string{"default.json", "edgefetch-dev.json", "web-app-offers.json"}},
+		{"freshdesk_portal_html", "developer/freshdesk-portal", []string{"custom-domain.json", "default.json", "folder.json"}},
+		{"helpscout_docs_html", "developer/helpscout-docs", []string{"collection.json", "default.json"}},
+		{"intercom_help_html", "developer/intercom-help", []string{"article-blocks.json", "collection.json", "default.json", "server-rendered.json"}},
+		{"kb_platform_pack_html", "developer/kb-platform-pack", []string{"default.json", "helpjuice-article.json", "knowledgeowl-article.json", "knowledgeowl-topic.json"}},
+		{"confluence_public_html", "developer/confluence-public", []string{"cloud-page.json", "server-page.json"}},
+		{"hubspot_cms_html", "developer/hubspot-cms", []string{"blog-post.json", "default.json"}},
+		{"servicenow_kb_html", "developer/servicenow-kb", []string{"default.json", "shown-article.json"}},
+		{"salesforce_knowledge_html", "developer/salesforce-knowledge", []string{"article-parts.json", "default.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

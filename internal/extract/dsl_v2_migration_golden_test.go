@@ -489,6 +489,20 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/civicplus",
 	"public-records/courseleaf",
 	"developer/stackexchange-qa",
+	// DSL v2 batch 52: storefronts, Schema.org recipes and apps, and help centers.
+	"commerce-social/headless-commerce",
+	"commerce-social/legacy-cart",
+	"commerce-social/sfcc-demandware",
+	"commerce-social/costco-sams-club",
+	"commerce-social/target",
+	"commerce-social/schema-recipe",
+	"developer/schema-software-app",
+	"developer/freshdesk-portal",
+	"developer/helpscout-docs",
+	"developer/intercom-help",
+	"developer/kb-platform-pack",
+	"developer/servicenow-kb",
+	"developer/salesforce-knowledge",
 }
 
 type dslV2MigrationGoldenCase struct {

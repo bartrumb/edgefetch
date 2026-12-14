@@ -100,8 +100,18 @@ dslV2:
               - op: plainField
                 mode: escapeMarkdown
                 maxChars: 240
+          searchTerm:
+            template: "{requestUrl}"
+            steps:
+              - op: urlQuery
+                mode: get
+                key: Ntt
+              - op: plainField
+                mode: escapeMarkdown
+                maxChars: 240
           searchTitle:
             coalesceVars:
+              - searchTerm
               - firstRowTitle
               - slugTitle
         emit:
@@ -182,9 +192,13 @@ dslV2:
                   each:
                     paths:
                       - _value
+                    # Live searches write the price as text ("1.500000").
                     pathTypes:
                       - number
+                      - string
                     steps:
+                      - op: regex
+                        pattern: ^[0-9]+(?:\.[0-9]+)?$
                       - op: math
                         fn: add
                         args:
@@ -234,10 +248,7 @@ dslV2:
                     - pMapAny
                 pidCell:
                   template: "`{rPid}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
               columns:
                 - header: Product
                   template: "{rTitle}"
@@ -632,10 +643,7 @@ dslV2:
                 - sid
             sidCell:
               template: "`{sid}`"
-              steps:
-                - op: plainField
-                  mode: escapeMarkdown
-                  maxChars: 240
+              safeMarkdownTpl: true
             cSp1:
               paths:
                 - salePrice

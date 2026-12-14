@@ -1,0 +1,11 @@
+{
+  "adapterId": "freshdesk-portal",
+  "mode": "html",
+  "inputUrl": "https://support.freshdesk.com/support/solutions/folders/275395",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Email setup : Lumo Support</title><meta property=\"og:site_name\" content=\"Lumo Support\"></head><body><main id=\"fw-main-content\"><nav><a class=\"sol-breadcrumb\" href=\"/support/solutions\">Solutions</a></nav><p class=\"page-title\">Email setup</p><ul class=\"folder-items\"><li><a href=\"/support/solutions/articles/1001-forward-mail\">Forward your mail</a></li><li><a href=\"/support/solutions/articles/1002-add-a-mailbox\">Add a mailbox</a></li></ul></main></body></html>",
+  "expectTitleIncludes": "Email setup",
+  "expectMarkdownIncludes": [
+    "Forward your mail",
+    "Add a mailbox"
+  ]
+}

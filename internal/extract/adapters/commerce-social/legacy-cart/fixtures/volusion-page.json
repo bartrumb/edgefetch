@@ -1,0 +1,11 @@
+{
+  "adapterId": "legacy-cart",
+  "mode": "html",
+  "inputUrl": "https://www.lumo-lamps.example/product-p/lu-dl-3.htm",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Desk Lamp</title><link rel=\"stylesheet\" href=\"/v/vspfiles/templates/266/css/Template.css\"><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Product\", \"name\": \"Lumo Desk Lamp\", \"sku\": \"LU-DL-3\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Lumo\"}, \"description\": \"Dimmable lamp with a steel arm.\", \"offers\": {\"@type\": \"Offer\", \"price\": \"58.00\", \"priceCurrency\": \"USD\", \"availability\": \"https://schema.org/InStock\"}}</script></head><body><div id=\"v65-product-parent\"><h1>Lumo Desk Lamp</h1><span class=\"product_code\">LU-DL-3</span><div class=\"productprice\">$58.00</div></div></body></html>",
+  "expectTitleIncludes": "Lumo Desk Lamp",
+  "expectMarkdownIncludes": [
+    "58.00",
+    "LU-DL-3"
+  ]
+}

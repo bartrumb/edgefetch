@@ -1,12 +1,27 @@
 [
   {
+    "fixture": "blog-post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sync without waiting",
+      "description": "Why our sync is fast.",
+      "author": "Ines Moor",
+      "publishedTime": "2026-02-03T09:00:00.000Z",
+      "markdown": "# Sync without waiting\n\n- **Author**: Ines Moor\n- **Published**: 2026-02-03T09:00:00.000Z\n\nWe send only what changed.\n\n## How it works\n\nEach note has a version. [Read more](https://blog.lumo-apps.example/versions).",
+      "links": [
+        "https://blog.lumo-apps.example/versions"
+      ]
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
     "doc": {
       "title": "Content Hub CMS",
       "description": "Build and manage content pages with HubSpot CMS and HubDB.",
-      "markdown": "# Content Hub CMS\n\n# Content Hub CMS\n\nCreate dynamic data-driven pages powered by HubDB tables and serverless functions."
+      "markdown": "# Content Hub CMS\n\nCreate dynamic data-driven pages powered by HubDB tables and serverless functions."
     }
   },
   {

@@ -16,5 +16,85 @@ htmlRoutes:
   - id: salesforce-knowledge
     match:
       exactSegments: false
-    uses: legacy/salesforce_knowledge_html
-    justification: "Extracts hydrated Salesforce Experience Cloud / Aura KB articles while distinguishing header /s/login links from login walls."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectSmallPage: [ { maxBytes: 65536, anyOf: [ sorry to interrupt ], unlessAny: [ techarticle ] } ], requireVars: [ _page, _noError, title, _content ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { articles: { types: [ TechArticle, Article ], exactTypes: true, maxNodes: 40 } }
+          selectAll:
+            # help.salesforce.com shows each part of an article (Description, Resolution, ...) as a label and a box.
+            parts:
+              css: '.article-headers, .article-content'
+              withinCss: c-hc-knowledge-article
+              maxItems: 40
+              fields:
+                cls: { cssAttr: { selector: ':scope', attr: class } }
+                text: { cssText: [ ':scope' ] }
+                md: { cssHtmlToMd: [ ':scope' ] }
+            partLinks: { css: '.article-content a[href]', withinCss: c-hc-knowledge-article, maxItems: 200, fields: { href: { cssAttr: { selector: ':scope', attr: href } } } }
+      collections:
+        picked: { arrayPath: articles, limit: 1 }
+        textParts: { arrayPath: parts, filter: { all: [ { field: cls, op: matches, value: '(?:^|\s)article-headers(?:\s|$)', not: true }, { field: text, op: matches, value: '\S' } ] } }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(forceCommunity|lightning-formatted-rich-text|forceKnowledge|selfServiceArticleLayout)', group: 1 } }
+        _address: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://(?:[^/]*\.force\.com|[^/]*\.my\.site\.com|help\.salesforce\.com|help\.mulesoft\.com)/' } ] }
+        _page: { coalesceVars: [ _address, _marker ] }
+        # Only an error text in the article box: the page does not exist or is private.
+        _errorText: { cssText: [ '.forceCommunityRichText', '.uiOutputRichText', lightning-formatted-rich-text, '.selfServiceArticleLayout .article-content', article.kb-article ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
+        # The title and the first heading of an error page.
+        _titleText: { cssAllText: { selector: 'head title', limit: 4, join: ' | ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        _goodTitle: { coalesceVars: [ _titleText ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _firstH1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        _goodH1: { coalesceVars: [ _firstH1 ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _badTitle: { whenVars: [ _titleText ], literal: '1', steps: [ { op: when, when: { var: _goodTitle, op: truthy, not: true } } ] }
+        _badH1: { whenVars: [ _firstH1 ], literal: '1', steps: [ { op: when, when: { var: _goodH1, op: truthy, not: true } } ] }
+        _anyError: { coalesceVars: [ _errorText, _badTitle, _badH1 ] }
+        _noError: { literal: '1', steps: [ { op: when, when: { var: _anyError, op: truthy, not: true } } ] }
+        headline: { paths: [ 'picked[0].headline', 'picked[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 280 } ] }
+        author:
+          paths: [ 'picked[0].author' ]
+          each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+          limit: 5
+          dedupe: {}
+          join: ', '
+        updated:
+          paths: [ 'picked[0].dateModified', 'picked[0].datePublished' ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        ldBody: { paths: [ 'picked[0].articleBody' ], pathTypes: [ string ], collectLinks: true, steps: [ { op: htmlToMd } ] }
+        _partCount: { lenOf: textParts, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _noLd: { literal: '1', steps: [ { op: when, when: { var: ldBody, op: truthy, not: true } } ] }
+        showParts: { whenVars: [ _noLd, _partCount ], literal: '1' }
+        _noParts: { whenVars: [ _noLd ], literal: '1', steps: [ { op: when, when: { var: _partCount, op: truthy, not: true } } ] }
+        shownBody: { whenVars: [ _noParts ], cssHtmlToMd: [ '.forceCommunityRichText', '.uiOutputRichText', lightning-formatted-rich-text, '.selfServiceArticleLayout .article-content', article.kb-article ], cssHtmlToMdExclude: [ 'script, style, noscript' ], steps: [ { op: when, when: { op: matches, value: '(?i)^\s*loading\W*$|sorry to interrupt|css error', not: true } } ] }
+        # The JSON-LD of an article that the page itself does not show carries a short description.
+        ldDesc: { whenVars: [ _noParts ], paths: [ 'picked[0].description' ], pathTypes: [ string ], steps: [ { op: htmlToMd } ] }
+        body: { coalesceVars: [ ldBody, shownBody, ldDesc ], markdownFormatted: true }
+        _content: { coalesceVars: [ body, showParts ] }
+        partUrls: { whenVars: [ showParts ], paths: [ partLinks ], each: { paths: [ href ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode } ] }, dedupe: {}, join: "\n" }
+        headingText: { cssText: [ '.article-head h1', h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ headline, headingText, ogTitle, pageTitle, slugTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: author
+        publishedTimeVar: updated
+        bullets: [ { label: Author, template: '{author}', whenVar: author }, { label: Updated, template: '{updated}', whenVar: updated } ]
+        bodyVar: body
+        preserveBodyLinksFromVar: body
+        linksVars: [ partUrls ]
+        sections:
+          - arrayPath: parts
+            whenVar: showParts
+            requireItemVar: out
+            itemVars:
+              isHead: { paths: [ cls ], steps: [ { op: regex, pattern: '(?:^|\s)article-headers(?:\s|$)' } ] }
+              label: { whenVars: [ isHead ], paths: [ text ], steps: [ { op: plainField, maxChars: 120 } ] }
+              head: { whenVars: [ label ], template: '## {label}', safeMarkdownTpl: true, markdownFormatted: true }
+              part: { paths: [ md ], steps: [ { op: when, when: { var: isHead, op: truthy, not: true } } ], markdownFormatted: true }
+              out: { coalesceVars: [ head, part ], markdownFormatted: true }
+            itemBlockTemplate: '{out}'

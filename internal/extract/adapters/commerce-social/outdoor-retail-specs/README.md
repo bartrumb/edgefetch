@@ -5,7 +5,7 @@ Strictly rate-limited and robots-enforced HTML adapter for REI, Backcountry, and
 
 - **ID:** `outdoor-retail-specs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `rei.com`, `www.rei.com`, `backcountry.com`, `www.backcountry.com`, `competitivecyclist.com`, `www.competitivecyclist.com`
 
@@ -19,11 +19,13 @@ Strictly rate-limited and robots-enforced HTML adapter for REI, Backcountry, and
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `outdoor-retail-specs` | `*` | `legacy/outdoor_retail_specs_html` ([runOutdoorRetailSpecsHTML](../../../wave2b_cycling.go#L588-L800)) | Migrate me: `needs-primitive:html-table-kv` — Extracts REI, Backcountry, and Patagonia technical gear spec tables, weights, and materials. |
+| `html` | `outdoor-retail-specs` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/product-offer-list-and-dl.json`](./fixtures/product-offer-list-and-dl.json)
+- [`fixtures/product-spec-table-many-rows.json`](./fixtures/product-spec-table-many-rows.json)
 
 ```bash
 npm --prefix hub run adapter:test -- outdoor-retail-specs

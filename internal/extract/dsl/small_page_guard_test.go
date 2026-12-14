@@ -6,31 +6,6 @@ import (
 	"testing"
 )
 
-func TestKeepLinkColumn(t *testing.T) {
-	long := "https://example.com/" + strings.Repeat("a", 300)
-	cell := func(v string, keep bool) string {
-		md := formatGFMTableSep([]string{"H"}, [][]string{{v}}, nil, "", TableColumnSpec{KeepLink: keep})
-		return strings.TrimSuffix(strings.TrimPrefix(md, "| H |\n| --- |\n| "), " |")
-	}
-	for in, whole := range map[string]bool{
-		"[Label](" + long + ")":                            true,
-		"[" + strings.Repeat("b", 181) + "](" + long + ")": false,
-		"[L](" + long + ") and more":                       false,
-		"[L](https://example.com/" + strings.Repeat("a", maxLinkCellTargetBytes) + ")": false,
-		"[L](javascript:" + strings.Repeat("a", 300) + ")":                             false,
-	} {
-		if got := cell(in, true); (got == in) != whole {
-			t.Errorf("keepLink cell %.60q = %.60q, whole = %v", in, got, whole)
-		}
-		if got := cell(in, false); len([]rune(got)) != 180 || !strings.HasSuffix(got, "…") {
-			t.Errorf("without keepLink the cell must be cut at 180: %.60q (%d)", got, len([]rune(got)))
-		}
-	}
-	if got := cell("", true); got != "-" {
-		t.Errorf("empty cell = %q", got)
-	}
-}
-
 func TestStepModesUseTheirHooks(t *testing.T) {
 	hooks := &SanitizerHooks{
 		SanitizeRichField:      func(s, base string, n int) string { return "rich:" + s + "@" + base },

@@ -78,7 +78,10 @@ htmlRoutes:
           regexExtract: { source: raw, pattern: '("selectedVertical":\s?"restaurant"|"quick-serve-restaurant"|/shop/online-menu/|"Online Menu")', group: 1 }
         _menuUrl: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: /shop/online-menu/ } ] }
         _menu: { coalesceVars: [ _menuPage, _menuUrl ] }
-        _notMenu: { literal: '1', steps: [ { op: when, when: { var: _menu, op: truthy, not: true } } ] }
+        _noMenu: { literal: '1', steps: [ { op: when, when: { var: _menu, op: truthy, not: true } } ] }
+        # A restaurant's product page names the menu in its navigation, but it is not the menu.
+        _productUrl: { template: '{requestUrl}', steps: [ { op: regex, pattern: '(?i)^https?://[^/?#]+/product/' } ] }
+        _notMenu: { coalesceVars: [ _noMenu, _productUrl ] }
         _productCount: { lenOf: products }
         _hasProduct: { coalesceVars: [ _productCount ], steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
         _offerCount: { lenOf: offerRows }
@@ -430,7 +433,12 @@ htmlRoutes:
           slug: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, mode: escapeMarkdown, maxChars: 300 } ] }
           title: { coalesceVars: [ ogTitle, pageTitle, slug ] }
           store: { metaKeys: [ 'og:site_name' ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ] }
-          desc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 1000 } ] }
+          _productUrl: { template: '{requestUrl}', steps: [ { op: regex, pattern: '(?i)^https?://[^/?#]+/product/' } ] }
+          _shopUrl: { literal: '1', steps: [ { op: when, when: { var: _productUrl, op: truthy, not: true } } ] }
+          # Square writes the product text in `description`; `og:description` often repeats the name.
+          productDesc: { whenVars: [ _productUrl ], metaKeys: [ description ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 1000 } ] }
+          shopDesc: { metaKeys: [ 'og:description', description ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 1000 } ] }
+          desc: { coalesceVars: [ productDesc, shopDesc ] }
           descCard: { coalesceVars: [ desc ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 260 } ] }
           descRecord: { coalesceVars: [ desc ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 600 } ] }
           currency:
@@ -443,6 +451,8 @@ htmlRoutes:
             pathTypes: [ string, number ]
             steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 64 } ]
           accepting: { paths: [ boot.storeInfo.accepting_orders ], pathTypes: [ bool ] }
+          # The shop taking orders does not say that one product is in stock.
+          available: { whenVars: [ _shopUrl, accepting ], template: '{accepting}' }
           acceptingText: { coalesceVars: [ accepting ], steps: [ { op: lookup, map: { 'true': 'Yes', 'false': 'No' } } ] }
           merchant:
             paths: [ boot.storeInfo.merchant_id ]
@@ -503,6 +513,6 @@ htmlRoutes:
                 price: { type: number, keepEmpty: true }
                 compareAt: { type: number, keepEmpty: true }
                 currency: { type: string, keepEmpty: true, template: '{currency}' }
-                available: { type: bool, template: '{accepting}', keepEmpty: true }
+                available: { type: bool, template: '{available}', keepEmpty: true }
                 grams: { type: number, keepEmpty: true }
                 image: { type: string, keepEmpty: true }

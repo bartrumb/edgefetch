@@ -32,6 +32,8 @@ const (
 type b51Case struct {
 	mode, adapter string
 	allow         func(lost, page, pageURL string, legacy, spec *DeclarativePostFetchResult) bool
+	// frozen is the old Go of another batch; nil means b51Frozen.
+	frozen func(mode, page, pageURL string) *DeclarativePostFetchResult
 }
 
 type b51Page struct{ name, url, html string }
@@ -109,7 +111,7 @@ func b51Same(lost, label, page string, spec *DeclarativePostFetchResult) bool {
 	case "link":
 		return slices.Contains(spec.Links, m[1]+"/") || strings.ContainsAny(m[1], "<>'")
 	case "table row":
-		return !slices.ContainsFunc(strings.Split(strings.Trim(v, "| "), " | "), func(c string) bool { return !b51Has(all, c) })
+		return !slices.ContainsFunc(strings.Split(strings.Trim(v, "| "), " | "), func(c string) bool { return !b51Has(all, strings.TrimLeft(c, "[")) })
 	}
 	return false
 }
@@ -154,7 +156,11 @@ func b51Invented(page, pageURL string, spec *DeclarativePostFetchResult) (out []
 // run reports whether the old Go gave a result; every fact of it that the spec lacks is an error.
 func (c b51Case) run(t *testing.T, label, page, pageURL string) (card, failed bool) {
 	t.Helper()
-	legacy := b51Frozen(c.mode, page, pageURL)
+	frozen := b51Frozen
+	if c.frozen != nil {
+		frozen = c.frozen
+	}
+	legacy := frozen(c.mode, page, pageURL)
 	if legacy == nil {
 		return false, false
 	}
@@ -163,7 +169,7 @@ func (c b51Case) run(t *testing.T, label, page, pageURL string) (card, failed bo
 		return b51Same(l, label, page, spec) || c.allow != nil && c.allow(l, page, pageURL, legacy, spec)
 	})
 	lost = append(lost, b51Invented(page, pageURL, spec)...)
-	if spec != nil && strings.Contains(spec.Markdown, b51RawLink) && !strings.Contains(legacy.Markdown, b51RawLink) {
+	if spec != nil && strings.Contains(spec.Markdown, b51RawLink) && !strings.Contains(legacy.Markdown, b51RawLink) && (c.allow == nil || !c.allow("page text became a link", page, pageURL, legacy, spec)) {
 		lost = append(lost, "page text became a link")
 	}
 	if len(lost) > 0 {

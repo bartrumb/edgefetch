@@ -58,3 +58,14 @@ func TestAdapterDiagnosticsStartupSwitch(t *testing.T) {
 		})
 	}
 }
+
+func TestMaxJobsFlagWinsOverEnv(t *testing.T) {
+	env := func(k string) string { return map[string]string{"EDGEFETCH_MAX_JOBS": "2", "OTHER": "x"}[k] }
+	if got := withMaxJobsFlag([]string{"--mode=agent"}, env)("EDGEFETCH_MAX_JOBS"); got != "2" {
+		t.Fatalf("without the flag the env value must stay, got %q", got)
+	}
+	withFlag := withMaxJobsFlag([]string{"--max-jobs=1"}, env)
+	if withFlag("EDGEFETCH_MAX_JOBS") != "1" || withFlag("OTHER") != "x" {
+		t.Fatal("--max-jobs must replace only EDGEFETCH_MAX_JOBS")
+	}
+}

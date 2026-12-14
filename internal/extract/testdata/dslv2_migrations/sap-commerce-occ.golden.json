@@ -124,7 +124,7 @@
     "ok": true,
     "doc": {
       "title": "bracelet",
-      "markdown": "# bracelet\n\n| Product | Code | Price |\n| --- | --- | --- |\n| Lab-Grown Diamond Link Bracelet | \\`V-238867701\\` | USD 149.99 |\n| Sterling Silver Tennis Bracelet | \\`V-238867702\\` | USD 199.00 |",
+      "markdown": "# bracelet\n\n| Product | Code | Price |\n| --- | --- | --- |\n| Lab-Grown Diamond Link Bracelet | `V-238867701` | USD 149.99 |\n| Sterling Silver Tennis Bracelet | `V-238867702` | USD 199.00 |",
       "records": [
         {
           "handle": "",

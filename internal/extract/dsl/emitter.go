@@ -878,7 +878,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
-						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator, sec.Columns...)
+						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 						if grpH == "" {
 							groupBlocks = append(groupBlocks, tbl)
 						} else if sec.GroupBy.CompactHeading {
@@ -960,7 +960,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				continue
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
-			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator, sec.Columns...)
+			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 			if h != "" {
 				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, tbl))
 			} else {
@@ -1796,7 +1796,12 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 	emptyStr := cellEmptyDefault(col)
 	if col.Template != "" {
 		if col.Code {
-			rendered := stripInvisibleSmugglingChars(strings.TrimSpace(expandPlainTemplate(col.Template, lookup)))
+			rendered := stripInvisibleSmugglingChars(strings.TrimSpace(expandPlainTemplate(col.Template, func(k string) string {
+				if isComposedVar != nil && isComposedVar(k) {
+					return unescapeMarkdownInCode(lookup(k))
+				}
+				return lookup(k)
+			})))
 			if rendered == "" {
 				return emptyStr
 			}
@@ -2029,6 +2034,21 @@ func sanitizeInlineCodeVal(val string) string {
 	return inlineCodeValReplacer.Replace(val)
 }
 
+// unescapeMarkdownInCode undoes the escapes of plainField mode escapeMarkdown for a value that goes into a code span,
+// where Markdown shows a backslash or an entity as it is written. An escaped backtick becomes an apostrophe, so page
+// text cannot close the span. A bare backtick is one the spec wrote, as in a list joined with "`, `", and stays.
+func unescapeMarkdownInCode(val string) string {
+	if !strings.ContainsAny(val, "\\&") {
+		return val
+	}
+	return codeSpanUnescaper.Replace(val)
+}
+
+var codeSpanUnescaper = strings.NewReplacer(
+	"\\`", "'", `\[`, "[", `\]`, "]", `\(`, "(", `\*`, "*", `\_`, "_", `\~`, "~", `\#`, "#",
+	"&lt;", "<", "&gt;", ">", "&amp;", "&",
+)
+
 func percentEncodeUnsafeURLChars(urlStr string) string {
 	needsEncode := false
 	for i := 0; i < len(urlStr); i++ {
@@ -2094,7 +2114,7 @@ func expandSafeMarkdownTemplate(tmpl string, lookup func(string) string, isCompo
 				expanded := expandPlainTemplate(inner, func(k string) string {
 					v := lookup(k)
 					if isComposedVar != nil && isComposedVar(k) {
-						return v
+						return unescapeMarkdownInCode(v)
 					}
 					return sanitizeInlineCodeVal(v)
 				})
@@ -2357,29 +2377,8 @@ func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string
 	if clean == "" {
 		return emptyFallback
 	}
-	if utf8.RuneCountInString(clean) > maxLen {
-		return sliceUTF16UnitsMax(clean, maxLen-1) + "…"
-	}
-	return clean
+	return CutTableCell(clean, maxLen)
 }
-
-// wholeLinkCell returns a cell that is exactly one `[label](https://...)` link with a label of at most maxLen
-// characters, else "". The target is bounded by the public-URL length limit.
-func wholeLinkCell(val string, maxLen int) string {
-	cell := normalizeGFMCell(val)
-	mid := strings.Index(cell, "](https://")
-	if mid < 1 || cell[0] != '[' || cell[len(cell)-1] != ')' {
-		return ""
-	}
-	label, target := cell[1:mid], cell[mid+2:len(cell)-1]
-	if utf8.RuneCountInString(label) > maxLen || len(target) > maxLinkCellTargetBytes || strings.ContainsAny(target, " ()[]<>") {
-		return ""
-	}
-	return cell
-}
-
-// maxLinkCellTargetBytes equals the length limit of a public https URL.
-const maxLinkCellTargetBytes = 2048
 
 func escapeGFMCell(val string, maxLen int) string {
 	return escapeGFMCellWithEmpty(val, maxLen, "-")
@@ -2401,8 +2400,8 @@ const (
 )
 
 // formatGFMTableSep renders a GFM table; `separator` is "", TableSeparatorCompact, or TableSeparatorCompactTrailingSpace.
-// A `keepLink` column keeps a cell that is one link whole when its label fits, because a cut target breaks the link.
-func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string, columns ...TableColumnSpec) string {
+// A cell longer than 180 characters is cut without breaking its links (CutTableCell).
+func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -2434,13 +2433,7 @@ func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, se
 			if colEmpty != nil && i < len(colEmpty) && colEmpty[i] != nil {
 				emptyDef = escapeGFMCellWithEmpty(*colEmpty[i], 180, "")
 			}
-			cells[i] = ""
-			if i < len(columns) && columns[i].KeepLink {
-				cells[i] = wholeLinkCell(v, 180)
-			}
-			if cells[i] == "" {
-				cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
-			}
+			cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
 		}
 		lines = append(lines, "| "+strings.Join(cells, " | ")+rowTail)
 	}

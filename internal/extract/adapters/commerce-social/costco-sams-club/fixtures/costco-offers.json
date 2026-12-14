@@ -1,0 +1,13 @@
+{
+  "adapterId": "costco-sams-club",
+  "mode": "html",
+  "inputUrl": "https://www.costco.com/lumo-trail-cooler.product.100987654.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Trail Cooler | Costco</title><link rel=\"canonical\" href=\"https://www.costco.com/lumo-trail-cooler.product.100987654.html\"><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Product\", \"name\": \"Lumo Trail Cooler, 45 qt\", \"sku\": \"100987654\", \"gtin12\": \"012345678905\", \"brand\": {\"@type\": \"Brand\", \"name\": \"Lumo\"}, \"description\": \"Keeps ice for five days.\", \"offers\": [{\"@type\": \"Offer\", \"price\": \"129.99\", \"priceCurrency\": \"USD\", \"availability\": \"https://schema.org/InStock\"}, {\"@type\": \"Offer\", \"price\": \"149.99\", \"priceCurrency\": \"USD\"}]}</script><script type=\"application/ld+json\">{\"@type\": \"BreadcrumbList\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"name\": \"Outdoor\"}, {\"@type\": \"ListItem\", \"position\": 2, \"name\": \"Coolers\"}]}</script></head><body><main><h1>Lumo Trail Cooler, 45 qt</h1><p>Item 100987654</p></main></body></html>",
+  "expectTitleIncludes": "Lumo Trail Cooler",
+  "expectMarkdownIncludes": [
+    "Lumo",
+    "129.99 USD",
+    "012345678905",
+    "Keeps ice for five days."
+  ]
+}

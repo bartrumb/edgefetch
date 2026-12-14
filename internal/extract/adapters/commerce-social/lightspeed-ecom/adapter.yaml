@@ -419,10 +419,7 @@ dslV2:
                       maxChars: 120
                 codeCell:
                   template: "`{code}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 p2f:
                   paths:
                     - price.price_incl

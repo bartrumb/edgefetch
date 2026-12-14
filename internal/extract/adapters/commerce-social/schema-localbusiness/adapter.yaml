@@ -92,7 +92,7 @@ htmlRoutes:
         _badPage: { coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badH11, _badH12, _badH13, _badH14 ] }
         _pageOk: { literal: "1", steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ] }
         _shop:
-          regexExtract: { source: raw, pattern: "(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)", group: 1 }
+          regexExtract: { source: raw, pattern: "(?i)(shopify\\.shop|myshopify\\.com|cdn\\.shopify\\.com|woocommerce-|squarespace|wixstatic)", group: 1 }
         _notShop: { literal: "1", steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
         _products: { lenOf: others }
         _menus: { lenOf: menus }

@@ -722,6 +722,7 @@ export function validateCollectionsV2(cols) {
       if (typeof st?.childPath !== 'string' || st.childPath.trim() === '') return `collections.${name}.unnest[${i}].childPath is required`;
       if (st.keepParent !== undefined && typeof st.keepParent !== 'boolean') return `collections.${name}.unnest[${i}].keepParent must be a boolean`;
       if (st.includeParent !== undefined && typeof st.includeParent !== 'boolean') return `collections.${name}.unnest[${i}].includeParent must be a boolean`;
+      if (st.scalarRows !== undefined && typeof st.scalarRows !== 'boolean') return `collections.${name}.unnest[${i}].scalarRows must be a boolean`;
       if (st.keepParent === true && st.includeParent === true) {
         return `collections.${name}.unnest[${i}]: keepParent and includeParent are mutually exclusive`;
       }
@@ -1779,7 +1780,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   pinFirst: new Set(['when', 'fromCollection', 'keyField']),
   findArray: new Set(['keys', 'descend', 'itemKeys', 'maxDepth']),
-  unnest: new Set(['childPath', 'parentFields', 'keyField', 'keepParent', 'includeParent']),
+  unnest: new Set(['childPath', 'parentFields', 'keyField', 'keepParent', 'includeParent', 'scalarRows']),
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
@@ -5615,6 +5616,7 @@ export function generateAdapterSchemaObject({
                       keyField: { type: 'string' },
                       keepParent: { type: 'boolean' },
                       includeParent: { type: 'boolean' },
+                      scalarRows: { type: 'boolean' },
                     }),
                   },
                 },

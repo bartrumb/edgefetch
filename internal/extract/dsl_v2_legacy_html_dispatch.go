@@ -101,27 +101,49 @@ func registerBuiltinHTMLModesBatch51() {
 	})
 }
 
+// registerBuiltinHTMLModesBatch52 registers the help center, schema.org and big-box retail modes that moved to dslV2
+// routes in DSL v2 batch 52; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesBatch52() {
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"costco_sams_club_html":     "costco-sams-club",
+		"target_html":               "target",
+		"schema_recipe_html":        "schema-recipe",
+		"schema_software_app_html":  "schema-software-app",
+		"freshdesk_portal_html":     "freshdesk-portal",
+		"helpscout_docs_html":       "helpscout-docs",
+		"intercom_help_html":        "intercom-help",
+		"kb_platform_pack_html":     "kb-platform-pack",
+		"confluence_public_html":    "confluence-public",
+		"hubspot_cms_html":          "hubspot-cms",
+		"servicenow_kb_html":        "servicenow-kb",
+		"salesforce_knowledge_html": "salesforce-knowledge",
+	})
+}
+
 // registerBuiltinHTMLModesStorefronts registers the storefront product pages that moved from internal/catalog to dslV2
-// routes (DSL v2 batches 48 and 50); called once by ensureBuiltinHTMLModesRegistered.
+// routes (DSL v2 batches 48, 50 and 52); called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesStorefronts() {
 	registerDSLV2DispatchHTMLModes(map[string]string{
-		"vtex_html":            "vtex",
-		"sap_occ_html":         "sap-commerce-occ",
-		"oracle_commerce_html": "oracle-commerce",
-		"hcl_wcs_html":         "hcl-websphere-commerce",
-		"lightspeed_ecom_html": "lightspeed-ecom",
-		"smartetailing_html":   "smartetailing",
-		"ecwid_html":           "ecwid",
-		"big_cartel_html":      "big-cartel",
-		"spree_solidus_html":   "spree-solidus",
-		"saleor_html":          "saleor",
-		"shopify_html":         "shopify",
-		"woocommerce_html":     "woocommerce",
-		"squarespace_html":     "squarespace-commerce",
-		"square_online_html":   "square-online",
-		"wix_stores_html":      "wix-stores",
-		"medusa_html":          "medusa",
-		"prestashop_html":      "prestashop",
+		"vtex_html":              "vtex",
+		"sap_occ_html":           "sap-commerce-occ",
+		"oracle_commerce_html":   "oracle-commerce",
+		"hcl_wcs_html":           "hcl-websphere-commerce",
+		"lightspeed_ecom_html":   "lightspeed-ecom",
+		"smartetailing_html":     "smartetailing",
+		"ecwid_html":             "ecwid",
+		"big_cartel_html":        "big-cartel",
+		"spree_solidus_html":     "spree-solidus",
+		"saleor_html":            "saleor",
+		"shopify_html":           "shopify",
+		"woocommerce_html":       "woocommerce",
+		"squarespace_html":       "squarespace-commerce",
+		"square_online_html":     "square-online",
+		"wix_stores_html":        "wix-stores",
+		"medusa_html":            "medusa",
+		"prestashop_html":        "prestashop",
+		"sfcc_html":              "sfcc-demandware",
+		"legacy_cart_html":       "legacy-cart",
+		"headless_commerce_html": "headless-commerce",
 	})
 }
 

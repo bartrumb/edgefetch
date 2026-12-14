@@ -120,7 +120,7 @@ htmlRoutes:
           literal: "1"
           steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ]
         _shop:
-          regexExtract: { source: raw, pattern: "(?i)(shopify.shop|myshopify.com|cdn.shopify.com|woocommerce-|squarespace|wixstatic)", group: 1 }
+          regexExtract: { source: raw, pattern: "(?i)(shopify\\.shop|myshopify\\.com|cdn\\.shopify\\.com|woocommerce-|squarespace|wixstatic)", group: 1 }
         _notShop: { literal: "1", steps: [ { op: when, when: { var: _shop, op: truthy, not: true } } ] }
         _products: { lenOf: shopProducts }
         _noProduct: { literal: "1", steps: [ { op: when, when: { var: _products, op: equals, value: "0" } } ] }

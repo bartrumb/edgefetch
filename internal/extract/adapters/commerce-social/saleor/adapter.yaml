@@ -114,8 +114,7 @@ dslV2:
                   fallbackTemplate: "{requestUrl}"
                 pCell:
                   template: "[{pTitle}]({pUrl})"
-                  steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                  safeMarkdownTpl: true
                 pCat:
                   paths: [node.category.name]
                   pathTypes: [string, number, bool]
@@ -153,8 +152,7 @@ dslV2:
                 v0SkuCell:
                   whenVars: [v0Sku]
                   template: "`{v0Sku}`"
-                  steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                  safeMarkdownTpl: true
                 v0P2f:
                   paths: [node.variants.0.pricing.price.gross.amount, node.variants.0.pricing.price.amount]
                   pathTypes: [number]
@@ -438,13 +436,10 @@ dslV2:
                   pathTypes: [string, number, bool]
                   steps:
                     - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
-                vSkuOrDash:
-                  coalesceVars: [vSku]
-                  default: "-"
                 vSkuCell:
-                  template: "`{vSkuOrDash}`"
-                  steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                  whenVars: [vSku]
+                  template: "`{vSku}`"
+                  safeMarkdownTpl: true
                 vp2f:
                   paths: [pricing.price.gross.amount, pricing.price.amount]
                   pathTypes: [number]

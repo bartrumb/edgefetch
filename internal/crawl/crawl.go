@@ -643,11 +643,16 @@ func (c *Crawler) BrowserInfo() (string, string) {
 	return c.renderer.BrowserInfo()
 }
 
+// CanRender reports whether this node can run a headless browser render (`browser-v1`).
+func (c *Crawler) CanRender() bool {
+	return c != nil && c.renderer != nil && c.renderer.Available()
+}
+
 // Capabilities returns the runtime feature tokens advertised in `X-Agent-Capabilities` (`artifacts-v1`, `site-doc-v1`, `artifact-sets-v1`, plus
 // `browser-v1` when Chromium is present and `pdf-v1` when Poppler `pdftotext` is installed).
 func (c *Crawler) Capabilities() []string {
 	caps := []string{"artifacts-v1", "site-doc-v1", "artifact-sets-v1"}
-	if c != nil && c.renderer != nil && c.renderer.Available() {
+	if c.CanRender() {
 		caps = append(caps, "browser-v1")
 	}
 	if extract.HasPDFToText() {

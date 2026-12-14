@@ -1,0 +1,14 @@
+{
+  "adapterId": "schema-recipe",
+  "mode": "html",
+  "inputUrl": "https://kitchen.lumo-food.example/recipes/lumo-flatbread",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Flatbread</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@graph\": [{\"@type\": \"WebPage\", \"name\": \"Lumo Flatbread\"}, {\"@type\": [\"Recipe\"], \"name\": \"Lumo Flatbread\", \"author\": [{\"@type\": \"Person\", \"name\": \"Ines Moor\"}, {\"@type\": \"Person\", \"name\": \"Tam Reed\"}], \"description\": \"Soft flatbread from one pan.\", \"datePublished\": \"2026-03-04\", \"prepTime\": \"PT1H15M\", \"cookTime\": \"PT10M\", \"recipeYield\": [\"6\", \"6 breads\"], \"recipeCategory\": \"Bread\", \"recipeCuisine\": [\"Levantine\"], \"recipeIngredient\": [\"500 g flour\", \"300 ml water\"], \"recipeInstructions\": [{\"@type\": \"HowToSection\", \"name\": \"Dough\", \"itemListElement\": [{\"@type\": \"HowToStep\", \"text\": \"Mix flour and water.\"}, {\"@type\": \"HowToStep\", \"text\": \"Rest for one hour.\"}]}, {\"@type\": \"HowToSection\", \"name\": \"Baking\", \"itemListElement\": [{\"@type\": \"HowToStep\", \"text\": \"Heat a dry pan.\"}, {\"@type\": \"HowToStep\", \"text\": \"Bake for two minutes a side.\"}]}], \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": \"4.8\", \"ratingCount\": \"57\"}, \"nutrition\": {\"@type\": \"NutritionInformation\", \"calories\": \"210 kcal\", \"proteinContent\": \"6 g\"}}]}</script></head><body><article><h1>Lumo Flatbread</h1></article></body></html>",
+  "expectTitleIncludes": "Lumo Flatbread",
+  "expectMarkdownIncludes": [
+    "1 hr 15 min",
+    "Dough",
+    "Rest for one hour.",
+    "Baking",
+    "210 kcal"
+  ]
+}

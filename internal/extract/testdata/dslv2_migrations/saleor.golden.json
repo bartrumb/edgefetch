@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Saleor Storefront Catalog",
-      "markdown": "# Saleor Storefront Catalog\n\n- **Platform**: Saleor\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Mighty Mug\\] \\(https://storefront1.saleor.cloud/products/mighty-mug) | \\`MM-001\\` | USD 11.99 | In Stock |",
+      "markdown": "# Saleor Storefront Catalog\n\n- **Platform**: Saleor\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| [Mighty Mug](https://storefront1.saleor.cloud/products/mighty-mug) | `MM-001` | USD 11.99 | In Stock |",
       "links": [
         "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png"
       ],
@@ -139,7 +139,7 @@
     "doc": {
       "title": "Mighty Mug",
       "description": "Grip-tech insulated travel mug. - BPA-free - Dishwasher safe",
-      "markdown": "# Mighty Mug\n\n- **Category**: Homewares\n- **SKU**: `MM-001`\n- **Price**: USD 11.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Standard | \\`MM-001\\` | USD 11.99 | In Stock |\n\n## Description\n\nGrip-tech insulated travel mug.\n- BPA-free\n- Dishwasher safe",
+      "markdown": "# Mighty Mug\n\n- **Category**: Homewares\n- **SKU**: `MM-001`\n- **Price**: USD 11.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Standard | `MM-001` | USD 11.99 | In Stock |\n\n## Description\n\nGrip-tech insulated travel mug.\n- BPA-free\n- Dishwasher safe",
       "links": [
         "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png"
       ],

@@ -3,7 +3,6 @@ package extract
 import (
 	"encoding/json"
 	"fmt"
-	"html"
 	"net/url"
 	"strconv"
 	"strings"
@@ -72,7 +71,6 @@ var (
 func registerBuiltinHTMLModesWave3Schema() {
 	for _, mode := range []string{
 		"schema_faq_howto_html",
-		"schema_software_app_html",
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
@@ -116,7 +114,7 @@ func builtInHTMLRouteExcludesHost(adapterID, baseURL string) bool {
 // IsWave3SchemaHTMLMode reports whether mode is handled by Category D Universal Schema.org extractors (#237-#241).
 func IsWave3SchemaHTMLMode(mode string) bool {
 	switch mode {
-	case "schema_faq_howto_html", "schema_software_app_html":
+	case "schema_faq_howto_html":
 		return true
 	default:
 		return false
@@ -127,8 +125,6 @@ func wave3SchemaDefaultExtractorID(mode string) string {
 	switch mode {
 	case "schema_faq_howto_html":
 		return "schema-faq-howto"
-	case "schema_software_app_html":
-		return "schema-software-app"
 	default:
 		return ""
 	}
@@ -169,8 +165,6 @@ func Wave3SchemaRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 	switch mode {
 	case "schema_faq_howto_html":
 		res = wave3SchemaExtractFAQHowTo(graph, rawHTML, baseURL, extractorID)
-	case "schema_software_app_html":
-		res = wave3SchemaExtractSoftwareApp(graph, rawHTML, baseURL, extractorID)
 	}
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -182,8 +176,6 @@ func wave3SchemaPassesModePrefilter(mode, rawHTML, _ string) bool {
 	switch mode {
 	case "schema_faq_howto_html":
 		return wave3SchemaContainsAnyFold(rawHTML, "faqpage", "howto")
-	case "schema_software_app_html":
-		return wave3SchemaContainsAnyFold(rawHTML, "softwareapplication", "webapplication", "mobileapplication")
 	default:
 		return false
 	}
@@ -196,17 +188,6 @@ func wave3SchemaContainsAnyFold(haystack string, needles ...string) bool {
 		}
 	}
 	return false
-}
-
-func wave3SchemaHasCommercePlatformMarkers(rawHTML string) bool {
-	return wave3SchemaContainsAnyFold(rawHTML,
-		"shopify.shop",
-		"myshopify.com",
-		"cdn.shopify.com",
-		"woocommerce-",
-		"squarespace",
-		"wixstatic",
-	)
 }
 
 // ── Shared JSON-LD Graph & Field Helpers ────────────────────────────────────────────────────────
@@ -325,15 +306,6 @@ func wave3SchemaHasEntityType(ent map[string]any, targetLower string) bool {
 	return false
 }
 
-func wave3SchemaFindMatchingType(ent map[string]any, allowed map[string]bool) string {
-	for _, t := range normalizeSchemaTypesSchemaGo(ent["@type"]) {
-		if allowed[strings.ToLower(t)] {
-			return t
-		}
-	}
-	return ""
-}
-
 func wave3SchemaPlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(v, maxLen)
 }
@@ -343,36 +315,6 @@ func wave3SchemaFirstNonEmpty(vals ...string) string {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
 		}
-	}
-	return ""
-}
-
-func wave3SchemaJoinStrings(v any, maxItems, maxItemLen int) string {
-	switch x := v.(type) {
-	case string, json.Number, float64, int, int64:
-		return wave3SchemaPlain(x, maxItemLen)
-	case []any:
-		var parts []string
-		seen := make(map[string]bool)
-		for _, el := range x {
-			if len(parts) >= maxItems {
-				break
-			}
-			var s string
-			switch em := el.(type) {
-			case map[string]any:
-				s = wave3SchemaPlain(firstNonNilSchemaGo(em["name"], em["text"], em["value"]), maxItemLen)
-			default:
-				s = wave3SchemaPlain(el, maxItemLen)
-			}
-			if s != "" && !seen[s] {
-				seen[s] = true
-				parts = append(parts, s)
-			}
-		}
-		return strings.Join(parts, ", ")
-	case map[string]any:
-		return wave3SchemaPlain(firstNonNilSchemaGo(x["name"], x["text"], x["value"]), maxItemLen)
 	}
 	return ""
 }
@@ -481,72 +423,6 @@ func (g *wave3SchemaGraph) extractOffer(raw any, baseURL string) wave3SchemaOffe
 	info.URL = SanitizeSchemaHTTPSURL(offerMap["url"], baseURL)
 	info.Seller = g.extractActorName(offerMap["seller"])
 	return info
-}
-
-func wave3SchemaExtractRating(raw any) string {
-	m, ok := raw.(map[string]any)
-	if !ok || m == nil {
-		return ""
-	}
-	val := wave3SchemaPlain(m["ratingValue"], 24)
-	if val == "" {
-		return ""
-	}
-	best := wave3SchemaPlain(m["bestRating"], 16)
-	cnt := wave3SchemaPlain(firstNonNilSchemaGo(m["ratingCount"], m["reviewCount"]), 24)
-	out := val
-	if best != "" {
-		out += " / " + best
-	} else {
-		out += " / 5"
-	}
-	if cnt != "" {
-		out += " (" + cnt + " reviews)"
-	}
-	return out
-}
-
-// wave3SchemaDedupeBullets keeps the first `- **Label**: value` bullet per label (case-insensitive) so a structured
-// field never renders twice; non-labelled bullets dedupe on their exact text.
-func wave3SchemaDedupeBullets(bullets []string) []string {
-	out := make([]string, 0, len(bullets))
-	seen := make(map[string]bool, len(bullets))
-	for _, b := range bullets {
-		key := strings.TrimSpace(b)
-		if rest, ok := strings.CutPrefix(key, "- **"); ok {
-			if end := strings.Index(rest, "**"); end > 0 {
-				key = "label:" + strings.ToLower(strings.TrimSpace(rest[:end]))
-			}
-		}
-		if key == "" || seen[key] {
-			continue
-		}
-		seen[key] = true
-		out = append(out, b)
-	}
-	return out
-}
-
-// wave3SchemaSoftwareAppBodyMaxRunes bounds the page main body appended under a SoftwareApplication card.
-const wave3SchemaSoftwareAppBodyMaxRunes = 20_000
-
-// wave3SchemaMainBodyMarkdown returns the page's own main-content Markdown (universal extractors skipped, so this
-// never re-enters the adapter sweep) with a leading H1 equal to title removed, since the card already renders it.
-func wave3SchemaMainBodyMarkdown(rawHTML, baseURL, title string) string {
-	ext := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	body := strings.TrimSpace(ext.Markdown)
-	if first, rest, ok := strings.Cut(body, "\n"); ok || strings.HasPrefix(body, "# ") {
-		if h := strings.TrimSpace(strings.TrimPrefix(first, "# ")); strings.HasPrefix(first, "# ") && strings.EqualFold(h, strings.TrimSpace(title)) {
-			body = strings.TrimSpace(rest)
-		}
-	}
-	return sliceRunesMax(body, wave3SchemaSoftwareAppBodyMaxRunes)
 }
 
 func wave3SchemaRenderMarkdown(title string, bullets, sections []string) string {
@@ -851,323 +727,5 @@ func wave3SchemaBuildHowToResult(g *wave3SchemaGraph, howto map[string]any, base
 // ── #239 schema-dataset ─────────────────────────────────────────────────────────────────────────
 
 // ── #240 schema-software-app ────────────────────────────────────────────────────────────────────
-
-var wave3SchemaSoftwareTypes = map[string]bool{
-	"softwareapplication": true,
-	"webapplication":      true,
-	"mobileapplication":   true,
-}
-
-const wave3SchemaSoftwareAppArticleMinWords = 200
-
-var wave3SchemaNonProseDropTags = map[string]bool{
-	"script":   true,
-	"style":    true,
-	"noscript": true,
-	"svg":      true,
-	"iframe":   true,
-	"object":   true,
-	"embed":    true,
-	"nav":      true,
-	"aside":    true,
-	"header":   true,
-	"footer":   true,
-	"form":     true,
-}
-
-func wave3SchemaNormalizeHostPort(u *url.URL) string {
-	if u == nil {
-		return ""
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	host = strings.TrimPrefix(host, "www.")
-	port := u.Port()
-	if port != "" && !((strings.EqualFold(u.Scheme, "https") && port == "443") || (strings.EqualFold(u.Scheme, "http") && port == "80")) {
-		return host + ":" + port
-	}
-	return host
-}
-
-func wave3SchemaSamePageURL(a, b *url.URL) bool {
-	if a == nil || b == nil {
-		return false
-	}
-	if wave3SchemaNormalizeHostPort(a) != wave3SchemaNormalizeHostPort(b) {
-		return false
-	}
-	pathA := strings.TrimRight(a.Path, "/")
-	pathB := strings.TrimRight(b.Path, "/")
-	return pathA == pathB && a.RawQuery == b.RawQuery
-}
-
-func wave3SchemaExtractCanonicalURL(rawHTML string, base *url.URL) *url.URL {
-	if base == nil {
-		return nil
-	}
-	pos := 0
-	for i := 0; i < 64 && pos < len(rawHTML); i++ {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "link", nil, pos)
-		if !ok {
-			break
-		}
-		pos = open.openEnd
-		rel, _ := getAttrValueLinearDeclHTML(open.attrStr, "rel")
-		if !strings.EqualFold(strings.TrimSpace(rel), "canonical") {
-			continue
-		}
-		href, okH := getAttrValueLinearDeclHTML(open.attrStr, "href")
-		if !okH {
-			continue
-		}
-		ref, err := url.Parse(strings.TrimSpace(href))
-		if err != nil {
-			continue
-		}
-		resolved := base.ResolveReference(ref)
-		if resolved.Host != "" && (strings.EqualFold(resolved.Scheme, "https") || strings.EqualFold(resolved.Scheme, "http")) {
-			resolved.Fragment = ""
-			resolved.RawFragment = ""
-			return resolved
-		}
-	}
-	return nil
-}
-
-func wave3SchemaBalancedElementInners(rawHTML, tagLower string, maxItems int) []string {
-	var out []string
-	var noDbl, noSgl bool
-	pos := 0
-	n := len(rawHTML)
-	for pos < n && len(out) < maxItems {
-		openTag, ok := scanNextHTMLTagQuoteAwareGo(rawHTML, pos, &noDbl, &noSgl)
-		if !ok {
-			break
-		}
-		if openTag.tagLower != tagLower || openTag.isClosing {
-			pos = openTag.end
-			continue
-		}
-		if openTag.selfClosing {
-			pos = openTag.end
-			continue
-		}
-		bodyStart := openTag.end
-		depth := 1
-		scanPos := bodyStart
-		closed := false
-		for scanPos < n {
-			innerTag, okInner := scanNextHTMLTagQuoteAwareGo(rawHTML, scanPos, &noDbl, &noSgl)
-			if !okInner {
-				break
-			}
-			if innerTag.tagLower == tagLower {
-				if innerTag.isClosing {
-					depth--
-					if depth == 0 {
-						out = append(out, rawHTML[bodyStart:innerTag.start])
-						pos = innerTag.end
-						closed = true
-						break
-					}
-				} else if !innerTag.selfClosing {
-					depth++
-				}
-			}
-			scanPos = innerTag.end
-		}
-		if !closed {
-			out = append(out, rawHTML[bodyStart:])
-			break
-		}
-	}
-	return out
-}
-
-func wave3SchemaMainOrArticleWords(rawHTML string) int {
-	maxWords := 0
-	for _, tag := range []struct {
-		name  string
-		limit int
-	}{
-		{"article", 8},
-		{"main", 4},
-	} {
-		for _, frag := range wave3SchemaBalancedElementInners(rawHTML, tag.name, tag.limit) {
-			cleaned := stripHTMLDropTagsDeclHTML(frag, wave3SchemaNonProseDropTags)
-			words := countWordsSchemaGo(html.UnescapeString(waveCommonStripHTMLTags(stripHtmlCommentsLinearGo(cleaned, false), true)))
-			if words > maxWords {
-				maxWords = words
-				if maxWords >= wave3SchemaSoftwareAppArticleMinWords {
-					return maxWords
-				}
-			}
-		}
-	}
-	return maxWords
-}
-
-// wave3SchemaIsSiteWideSoftwareAppOnArticle reports whether app describes the site (or another URL)
-// rather than this page while the page itself is a deep content article with substantial prose.
-func wave3SchemaIsSiteWideSoftwareAppOnArticle(app map[string]any, rawHTML string, pageU, canonU *url.URL, cachedMainWords *int) bool {
-	if pageU == nil || pageU.Host == "" || strings.Trim(pageU.Path, "/") == "" {
-		return false
-	}
-	targetRaw := strings.TrimSpace(jsonScalarToString(app["url"]))
-	if targetRaw == "" {
-		idRaw := strings.TrimSpace(jsonScalarToString(app["@id"]))
-		if idRaw != "" && !strings.HasPrefix(idRaw, "#") {
-			targetRaw = idRaw
-		}
-	}
-	if targetRaw == "" {
-		return false
-	}
-	refU, err := url.Parse(targetRaw)
-	if err != nil {
-		return false
-	}
-	appU := pageU.ResolveReference(refU)
-	if appU.Host == "" || (!strings.EqualFold(appU.Scheme, "https") && !strings.EqualFold(appU.Scheme, "http")) {
-		return false
-	}
-	appU.Fragment = ""
-	appU.RawFragment = ""
-
-	if wave3SchemaSamePageURL(appU, pageU) || (canonU != nil && wave3SchemaSamePageURL(appU, canonU)) {
-		return false
-	}
-
-	// JSON-LD url/@id resolves either to the site root on the same registrable host or to a URL other than this page.
-	if *cachedMainWords < 0 {
-		*cachedMainWords = wave3SchemaMainOrArticleWords(rawHTML)
-	}
-	return *cachedMainWords >= wave3SchemaSoftwareAppArticleMinWords
-}
-
-func wave3SchemaExtractSoftwareApp(g *wave3SchemaGraph, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if wave3SchemaHasCommercePlatformMarkers(rawHTML) || g.hasAnyType("product", "productgroup") {
-		return nil
-	}
-	var pageU, canonU *url.URL
-	if parsed, err := url.Parse(strings.TrimSpace(baseURL)); err == nil && parsed.Host != "" {
-		pageU = parsed
-		if strings.Trim(pageU.Path, "/") != "" {
-			canonU = wave3SchemaExtractCanonicalURL(rawHTML, pageU)
-		}
-	}
-	cachedMainWords := -1
-
-	var app map[string]any
-	var appType string
-	for _, ent := range g.entities {
-		if mt := wave3SchemaFindMatchingType(ent, wave3SchemaSoftwareTypes); mt != "" {
-			if wave3SchemaIsSiteWideSoftwareAppOnArticle(ent, rawHTML, pageU, canonU, &cachedMainWords) {
-				continue
-			}
-			app = ent
-			appType = mt
-			break
-		}
-	}
-	if app == nil {
-		return nil
-	}
-
-	name := wave3SchemaPlain(firstNonNilSchemaGo(app["name"], app["headline"]), 220)
-	if name == "" {
-		return nil
-	}
-	version := wave3SchemaPlain(firstNonNilSchemaGo(app["softwareVersion"], app["version"]), 64)
-	osList := wave3SchemaJoinStrings(app["operatingSystem"], 8, 64)
-	category := wave3SchemaJoinStrings(app["applicationCategory"], 4, 80)
-	subCategory := wave3SchemaPlain(app["applicationSubCategory"], 80)
-	author := g.extractActorName(firstNonNilSchemaGo(app["author"], app["publisher"], app["creator"]))
-	offer := g.extractOffer(app["offers"], baseURL)
-	rating := wave3SchemaExtractRating(app["aggregateRating"])
-	downloadURL := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(app["downloadUrl"], app["installUrl"]), baseURL)
-	appURL := SanitizeSchemaHTTPSURL(app["url"], baseURL)
-	desc := wave3SchemaPlain(app["description"], 1200)
-
-	bullets := []string{"- **Schema Type**: " + appType}
-	if version != "" {
-		bullets = append(bullets, "- **Version**: `"+version+"`")
-	}
-	if osList != "" {
-		bullets = append(bullets, "- **Operating System**: "+escapeDeclMarkdownBrackets(osList))
-	}
-	if category != "" {
-		catText := category
-		if subCategory != "" && subCategory != category {
-			catText += " (" + subCategory + ")"
-		}
-		bullets = append(bullets, "- **Category**: "+escapeDeclMarkdownBrackets(catText))
-	}
-	if offer.PriceText != "" {
-		bullets = append(bullets, "- **Price**: "+offer.PriceText)
-	}
-	if rating != "" {
-		bullets = append(bullets, "- **Rating**: "+rating)
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if downloadURL != "" {
-		bullets = append(bullets, "- **Download URL**: "+downloadURL)
-	}
-
-	// Keep the page's own main body alongside the structured card (#6: the edgefetch.dev homepage collapsed to a
-	// 55-word card). The JSON-LD description is dropped when the body already carries it.
-	body := wave3SchemaMainBodyMarkdown(rawHTML, baseURL, name)
-	var sections []string
-	if desc != "" && !strings.Contains(body, desc) {
-		sections = append(sections, escapeDeclMarkdownBlock(desc))
-	}
-	if body != "" {
-		sections = append(sections, body)
-	}
-	bullets = wave3SchemaDedupeBullets(bullets)
-	var links []string
-	seenLink := make(map[string]bool)
-	for _, cand := range []string{downloadURL, appURL, offer.URL} {
-		if cand != "" && !seenLink[cand] {
-			seenLink[cand] = true
-			links = append(links, cand)
-		}
-	}
-
-	rec := map[string]any{
-		"kind":       "SoftwareApplication",
-		"schemaType": appType,
-		"name":       name,
-	}
-	if version != "" {
-		rec["version"] = version
-	}
-	if osList != "" {
-		rec["operatingSystem"] = osList
-	}
-	if category != "" {
-		rec["applicationCategory"] = category
-	}
-	if offer.PriceText != "" {
-		rec["price"] = offer.PriceText
-	}
-	if author != "" {
-		rec["author"] = author
-	}
-	if downloadURL != "" {
-		rec["downloadUrl"] = downloadURL
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Description: desc,
-		Author:      author,
-		Markdown:    wave3SchemaRenderMarkdown(name, bullets, sections),
-		Links:       links,
-		Records:     []map[string]any{rec},
-	}
-}
 
 // ── #241 schema-medical ─────────────────────────────────────────────────────────────────────────

@@ -165,7 +165,7 @@ func isKnownGoHTMLModeGo(mode string) bool {
 	switch mode {
 	case "shopify_html", "woocommerce_html", "icims_portal", "gist_files",
 		"reddit_shreddit", "xenforo_html", "squarespace_html", "bigcommerce_html",
-		"sfcc_html", "shopware_magento_html", "bosch_help_html",
+		"shopware_magento_html", "bosch_help_html",
 		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
 		"vtex_html", "sap_occ_html", "oracle_commerce_html",
 		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
@@ -174,15 +174,13 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"aem_html", "townnews_blox_html",
 		"ecwid_html", "big_cartel_html", "wix_stores_html", "square_online_html",
 		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
-		"legacy_cart_html", "headless_commerce_html", "constructor_io_html",
+		"constructor_io_html",
 		"bloomreach_discovery_html", "klevu_html", "coveo_html", "small_search_html",
 		"okendo_html", "judgeme_html", "stamped_loox_junip_html",
 		"dealer_locator_pack_html",
-		"freshdesk_portal_html", "intercom_help_html",
-		"helpscout_docs_html", "kb_platform_pack_html", "servicenow_kb_html",
-		"salesforce_knowledge_html", "confluence_public_html", "notion_public_site_html",
+		"notion_public_site_html",
 		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
-		"changelog_roadmap_html", "hubspot_cms_html":
+		"changelog_roadmap_html":
 		return true
 	}
 	return IsWave2cLawHTMLMode(mode) || IsWave2cMoneyHTMLMode(mode) || IsWave2cEconHTMLMode(mode) ||

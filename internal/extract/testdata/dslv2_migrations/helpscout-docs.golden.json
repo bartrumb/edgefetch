@@ -1,0 +1,61 @@
+[
+  {
+    "fixture": "collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Getting started",
+      "markdown": "# Getting started\n\n| Article | URL |\n| --- | --- |\n| Install Lumo | https://lumo.helpscoutdocs.com/article/21-install |\n| First run | https://lumo.helpscoutdocs.com/article/22-first-run |",
+      "links": [
+        "https://lumo.helpscoutdocs.com/article/21-install",
+        "https://lumo.helpscoutdocs.com/article/22-first-run"
+      ],
+      "records": [
+        {
+          "title": "Install Lumo",
+          "type": "article",
+          "url": "https://lumo.helpscoutdocs.com/article/21-install"
+        },
+        {
+          "title": "First run",
+          "type": "article",
+          "url": "https://lumo.helpscoutdocs.com/article/22-first-run"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Use DKIM to Help With Email Delivery",
+      "publishedTime": "2026-11-05",
+      "markdown": "# Use DKIM to Help With Email Delivery\n\n- **Path**: Email Setup \u003e DKIM\n- **Updated**: 2026-11-05\n\nAdd the two DKIM CNAME records provided in your Inbox settings to your domain DNS provider.\n\n- Navigate to Manage \u003e Inboxes \u003e Outgoing Email.\n- Verify the DKIM status turns green after DNS propagation.",
+      "returned": 0
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

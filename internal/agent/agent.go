@@ -29,7 +29,7 @@ import (
 
 // Version is the EdgeFetch binary/add-on release version reported in X-Agent-Version and agent_hello.
 // Overridable at build time via -ldflags="-X github.com/bartrumb/edgefetch/v2/internal/agent.Version=...".
-var Version = "2.8.57"
+var Version = "2.8.58"
 
 const (
 	DefaultPingInterval          = 30 * time.Second
@@ -243,119 +243,6 @@ func RunAll(
 	return nil
 }
 
-const maxQueuedDispatches = 8
-
-type dispatchQueue struct {
-	mu             sync.Mutex
-	items          []controlMessage
-	wake           chan struct{}
-	closed         bool
-	latestNonce    map[string]string
-	inflightCancel map[string]context.CancelFunc
-}
-
-func newDispatchQueue() *dispatchQueue {
-	return &dispatchQueue{
-		items:          make([]controlMessage, 0, maxQueuedDispatches),
-		wake:           make(chan struct{}, 1),
-		latestNonce:    make(map[string]string),
-		inflightCancel: make(map[string]context.CancelFunc),
-	}
-}
-
-func (q *dispatchQueue) enqueue(msg controlMessage) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.closed {
-		return false
-	}
-	for i := range q.items {
-		if q.items[i].JobID == msg.JobID {
-			prev := q.latestNonce[msg.JobID]
-			q.items[i] = msg
-			q.latestNonce[msg.JobID] = msg.JobNonce
-			if prev != "" && prev != msg.JobNonce {
-				if cancelFn := q.inflightCancel[msg.JobID]; cancelFn != nil {
-					cancelFn()
-				}
-			}
-			return true
-		}
-	}
-	if len(q.items) >= maxQueuedDispatches {
-		return false
-	}
-	prev := q.latestNonce[msg.JobID]
-	q.latestNonce[msg.JobID] = msg.JobNonce
-	if prev != "" && prev != msg.JobNonce {
-		if cancelFn := q.inflightCancel[msg.JobID]; cancelFn != nil {
-			cancelFn()
-		}
-	}
-	q.items = append(q.items, msg)
-	select {
-	case q.wake <- struct{}{}:
-	default:
-	}
-	return true
-}
-
-func (q *dispatchQueue) pop() (controlMessage, bool) {
-	for {
-		q.mu.Lock()
-		for len(q.items) > 0 {
-			msg := q.items[0]
-			q.items[0] = controlMessage{}
-			q.items = q.items[1:]
-			superseded := q.latestNonce[msg.JobID] != msg.JobNonce
-			q.mu.Unlock()
-			if superseded {
-				continue
-			}
-			return msg, true
-		}
-		if q.closed {
-			q.mu.Unlock()
-			return controlMessage{}, false
-		}
-		q.mu.Unlock()
-		<-q.wake
-	}
-}
-
-func (q *dispatchQueue) registerInflight(jobID, jobNonce string, cancelFn context.CancelFunc) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.latestNonce[jobID] != jobNonce {
-		return false
-	}
-	q.inflightCancel[jobID] = cancelFn
-	return true
-}
-
-func (q *dispatchQueue) finishInflight(jobID, jobNonce string) (superseded bool) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	delete(q.inflightCancel, jobID)
-	cur, exists := q.latestNonce[jobID]
-	if exists && cur != jobNonce {
-		return true
-	}
-	if cur == jobNonce {
-		delete(q.latestNonce, jobID)
-	}
-	return false
-}
-
-func (q *dispatchQueue) close() {
-	q.mu.Lock()
-	if !q.closed {
-		q.closed = true
-		close(q.wake)
-	}
-	q.mu.Unlock()
-}
-
 // Run maintains a persistent outbound WebSocket session to `cfg.HubURL/agent/ws`, automatically reconnecting with
 // full-jitter exponential backoff on network drops and draining in-flight work cleanly on `SIGTERM`.
 func Run(
@@ -378,20 +265,24 @@ func Run(
 		},
 	}
 
-	queue := newDispatchQueue()
+	cfg.MaxJobs = cfg.maxJobs()
+	queue := newDispatchQueue(cfg.MaxJobs, crawler.CanRender)
 	busySem := make(chan struct{}, maxQueuedDispatches)
 	var dispatchWG sync.WaitGroup
-	dispatchWG.Add(1)
-	go func() {
-		defer dispatchWG.Done()
-		for {
-			msg, ok := queue.pop()
-			if !ok {
-				return
+	for range cfg.MaxJobs {
+		dispatchWG.Add(1)
+		go func() {
+			defer dispatchWG.Done()
+			for {
+				job, ok := queue.next()
+				if !ok {
+					return
+				}
+				handleQueuedDispatch(ctx, cfg, crawler, allow, replyClient, log, rtOpts, job.msg, queue)
+				queue.done(job)
 			}
-			handleQueuedDispatch(ctx, cfg, crawler, allow, replyClient, log, rtOpts, msg, queue)
-		}
-	}()
+		}()
+	}
 	defer func() {
 		queue.close()
 		dispatchWG.Wait()
@@ -451,6 +342,7 @@ func runSession(
 ) error {
 	relaySem := make(chan struct{}, maxConcurrentRelays)
 	caps := crawler.Capabilities()
+	maxJobs := cfg.maxJobs()
 	bVer, bSandbox := crawler.BrowserInfo()
 	wsHeaders := map[string]string{
 		"Authorization":        "Bearer " + cfg.AgentToken,
@@ -458,6 +350,7 @@ func runSession(
 		"X-Agent-Arch":         runtime.GOARCH,
 		"X-Agent-Version":      Version,
 		"X-Agent-Capabilities": strings.Join(caps, ","),
+		"X-Agent-Max-Jobs":     strconv.Itoa(maxJobs),
 	}
 	if bSandbox != "" {
 		wsHeaders["X-Agent-Browser-Sandbox"] = bSandbox
@@ -471,7 +364,8 @@ func runSession(
 		slog.String("hub", cfg.HubURL),
 		slog.String("arch", runtime.GOARCH),
 		slog.String("version", Version),
-		slog.String("capabilities", strings.Join(caps, ",")))
+		slog.String("capabilities", strings.Join(caps, ",")),
+		slog.Int("max_jobs", maxJobs))
 
 	helloMap := map[string]any{
 		"type":             "agent_hello",
@@ -479,6 +373,7 @@ func runSession(
 		"arch":             runtime.GOARCH,
 		"goVersion":        runtime.Version(),
 		"capabilities":     caps,
+		"maxJobs":          maxJobs,
 		"reconnectAttempt": reconnectAttempt,
 		"lastError":        lastError,
 	}

@@ -1,0 +1,55 @@
+[
+  {
+    "fixture": "article-parts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Share a report with a partner",
+      "markdown": "# Share a report with a partner\n\n## Description\n\nPartners cannot open the report.\n\n## Resolution\n\nAdd the partner role to the folder. See [roles](https://help.salesforce.com/s/articleView?id=1).",
+      "links": [
+        "https://help.salesforce.com/s/articleView?id=1"
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Configure SAML Single Sign-On for Experience Cloud",
+      "author": "Salesforce Documentation",
+      "publishedTime": "2026-10-20T09:15:00Z",
+      "markdown": "# Configure SAML Single Sign-On for Experience Cloud\n\n- **Author**: Salesforce Documentation\n- **Updated**: 2026-10-20T09:15:00Z\n\nEnable SAML 2.0 SSO in Setup under Single Sign-On Settings and assign the Experience Cloud login URL."
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unhydrated-aura-error-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:auth-wall-login-redirect",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

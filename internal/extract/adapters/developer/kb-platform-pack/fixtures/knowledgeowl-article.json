@@ -1,0 +1,12 @@
+{
+  "adapterId": "kb-platform-pack",
+  "mode": "html",
+  "inputUrl": "https://kb.lumo-desk.example/help/fit-a-new-bulb",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Fit a new bulb | Lumo Desk</title></head><body><div class=\"hg-site\"><ul class=\"hg-breadcrumbs\"><li><a href=\"/help\">Home</a></li><li><a href=\"/help/bulbs\">Bulbs</a></li></ul><div class=\"hg-article\"><h1 class=\"hg-article-title\">Fit a new bulb</h1><div class=\"metadata\">Last modified on 2026-09-01</div><div class=\"hg-article-body\"><p>Unplug the lamp.</p><ol><li>Turn the old bulb left.</li><li>Turn the new bulb right.</li></ol></div></div></div></body></html>",
+  "expectTitleIncludes": "Fit a new bulb",
+  "expectMarkdownIncludes": [
+    "Unplug the lamp.",
+    "2026-09-01",
+    "Turn the new bulb right."
+  ]
+}

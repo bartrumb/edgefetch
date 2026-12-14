@@ -1,0 +1,83 @@
+{
+ "resultsList": {
+  "totalNumRecs": 6328,
+  "records": [
+   {
+    "records": [
+     {
+      "records": null,
+      "attributes": {
+       "sku.repositoryId": [
+        "805937"
+       ],
+       "product.listPrice": [
+        "1.500000"
+       ],
+       "product.brand": [
+        "Good Sense"
+       ],
+       "product.displayName": [
+        "GoodSense Trash Bags, 30-gal., 9-ct. Packs"
+       ],
+       "product.route": [
+        "/good-sense-flap-ties-large-trash-bags-9-pc-pack/805937"
+       ],
+       "record.id": [
+        "sku-DollarProductType-805937..805937"
+       ],
+       "product.repositoryId": [
+        "805937"
+       ]
+      }
+     }
+    ],
+    "attributes": {
+     "product.repositoryId": [
+      "805937"
+     ],
+     "record.id": [
+      "urn:/cloud/data/catalog/sku-DollarProductType-805937..805937"
+     ]
+    }
+   },
+   {
+    "records": [
+     {
+      "records": null,
+      "attributes": {
+       "sku.repositoryId": [
+        "362611"
+       ],
+       "product.listPrice": [
+        "1.500000"
+       ],
+       "product.brand": [
+        "Voila"
+       ],
+       "product.displayName": [
+        "Viola Pet-themed Extra Large Gift Bag, Assorted Designs, 1-ct."
+       ],
+       "product.route": [
+        "/viola-pet-themed-extra-large-gift-bag-assorted-designs-1-ct/362611"
+       ],
+       "record.id": [
+        "sku-DollarProductType-362611..362611"
+       ],
+       "product.repositoryId": [
+        "362611"
+       ]
+      }
+     }
+    ],
+    "attributes": {
+     "product.repositoryId": [
+      "362611"
+     ],
+     "record.id": [
+      "urn:/cloud/data/catalog/sku-DollarProductType-362611..362611"
+     ]
+    }
+   }
+  ]
+ }
+}

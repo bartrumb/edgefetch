@@ -14,6 +14,7 @@ Connects outbound over `wss://` to an external EdgeFetch Hub (such as a Cloudfla
 - **`hub_url`:** Required (`https://hub.example.com`).
 - **`agent_token`:** Required (`>= 24` characters, matching `AGENT_TOKENS` on your Hub).
 - **`site_id`:** Lowercase node identifier (default `site-ha-1`).
+- **`max_jobs`:** Jobs the node runs at once, `1`-`4` (default `3`). Jobs for the same site always run one after another, and one slot stays free of page renders. Set `1` on a machine with little memory.
 
 ### 2. `hub` Mode (Self-Hosted Local Hub + Supervisor Auto-Discovery)
 

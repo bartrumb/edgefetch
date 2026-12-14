@@ -215,6 +215,10 @@ htmlRoutes:
             source: raw
             pattern: (?is)(?:Matter(?:/File)?\s*Number|File\s*Number|Civil\s*Action\s*Number|Docket\s*Number)\s*:?\s*</(?:dt|th|strong|b|span|div|label)>\s*(?:<[^>]+>\s*)?(?:<[^>]+>\s*)?(?:<[^>]+>\s*)?([A-Z0-9][A-Z0-9\-\.\s/:]{2,48})
             group: 1
+          steps:
+            # The search form explains the field in words; a matter number always has a digit.
+            - op: regex
+              pattern: "[0-9]"
         _dateDiv:
           cssText:
             - div.field--name-field-date

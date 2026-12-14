@@ -1099,10 +1099,17 @@ routes:
                   - id
                 sliceMax: 48
                 trim: true
+              # The API still writes http:// for its own images, which it also serves over https.
               img:
                 paths:
                   - image
-                requireHttps: true
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: ^http://(coverartarchive\.org/)
+                    to: https://$1
+                  - op: regex
+                    pattern: ^https://\S+$
               typesJoined:
                 paths:
                   - types

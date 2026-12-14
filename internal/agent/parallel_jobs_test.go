@@ -251,7 +251,7 @@ func TestMaxJobsConfig(t *testing.T) {
 	opts := filepath.Join(t.TempDir(), "options.json")
 	load := func(body, env string) (Config, error) {
 		t.Helper()
-		if err := os.WriteFile(opts, []byte(`{"hub_url":"https://hub.example.com","agent_token":"0123456789abcdef0123456789abcdef","site_id":"s1"`+body+`}`), 0o600); err != nil {
+		if err := os.WriteFile(opts, []byte(`{"hub_url":"https://hub.example.com","agent_token":"`+strings.Repeat("t", 32)+`","site_id":"s1"`+body+`}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return LoadConfigFrom(opts, func(k string) string {

@@ -2345,6 +2345,29 @@ Two storefront modes stay in Go:
 
 `dsl_v2_batch52_parity_test.go` in `internal/catalog` and `internal/extract` compares the specs with frozen copies of the Go; the functions named `b52…Allow` there describe each intended difference.
 
+### Batch 53: quotes, code files and the links of a list
+
+Batch 53 migrates fifteen HTML modes: the forums `xenforo_html`, `vanilla_forums_html`, `classic_forum_pack_html` and `modern_community_pack_html`, `gist_files`, the parcel pages `aftership_tracking_html` and `branded_tracking_pack_html`, `gorgias_reamaze_html`, the court pages `pacer_case_locator_html` and `state_court_portals_html`, `imdb_datasets_html`, `bandcamp_html`, `laserfiche_missing_repo_html`, `townnews_blox_html` and `chambermaster_html`. It extends existing primitives:
+
+- **`cssHtmlToMdExclude` on a `selectAll` field (`internal/extract/dsl/html_exclude.go`):** the option of a var, for the fields of a row. Forum posts hold signatures and buttons inside the text.
+- **`cssHtmlToMdQuotes` on a `selectAll` field (`internal/extract/dsl/html_quotes.go`):** the converter writes a `<blockquote>` as one line. With this option each quote is converted on its own and put back where it stood, up to 24 quotes for a field and four levels. The text of such a field is typed by members, so `[a](https://...)` typed as text is escaped.
+- **`cssAllText.codeFile` on a `selectAll` field (`internal/extract/dsl/html_code_file.go`):** a gist writes a file as one table row for each line. Text collapsed to single spaces loses the indentation.
+- **`emit.preserveBodyLinksFromVar` with a `selectAll`:** the links of all converted posts.
+
+CSS `:not()`, `:nth-child()` and `:nth-of-type()` are not supported and match nothing. Use `excludeCss` or a collection `filter`.
+
+These HTML modes are left for later:
+
+- `changelog_roadmap_html` reads five unrelated page layouts. Canny keeps its entries in an object keyed by id, and no primitive lists the values of an object.
+- `puppet_forge_html` takes one part of a page state of about 1 MB. `jsObjects` would decode all of it.
+- `prop65_warnings_html` finds its columns by parts of their headers.
+- `schema_faq_howto_html` and `job_boards_jsonld_html` choose between one item and a list, with another layout for each.
+- `patreon_public_html` joins fragments of a React stream, and `musicbrainz_html` builds its table columns from the page.
+
+These stay in Go: `sitecore_jss_html` walks a component tree of any depth, `notion_public_site_html` renders nested blocks, `bosch_help_html` reassembles streamed page parts, `taleo_full_html` decodes a positional format, and the formatters for OFAC, CMS and SEC files read a cut-off or very large file as a stream. The universal engines (WordPress, Discourse, GitBook, llms.txt and others) serve many sites with one set of heuristics.
+
+`dsl_v2_batch53_parity_test.go` compares the specs with frozen copies of the Go; the functions named `b53…Allow` there describe each intended difference.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)
@@ -2381,7 +2404,6 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 | `ParseLlmsTxt` | Returns an `LlmsDocument` used by companion lookup, not a scrape `Document`. |
 | `FormatInertiaPagePropsToMarkdown` | Schema-agnostic recursive auto-renderer with key-name heuristics. A universal engine, not an adapter. |
 | `wave3K2FormatCMSArchiveDoc` | Binary magic-byte sniffing (zip/gzip, including mangled UTF-8 forms). |
-| `runXenForoExtractorDeclHTML`: bbcode body conversion only | Site markup dialect. Row index and element exclusion become expressible after P2/P3. |
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
 | `wave3GTINExtractProp65WarningsHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
 

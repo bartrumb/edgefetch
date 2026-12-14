@@ -19,16 +19,21 @@ const (
 
 // ValidateCSSHTMLToMdExclude reports the rule for a var's `cssHtmlToMdExclude`, or "" when it is valid or absent.
 func ValidateCSSHTMLToMdExclude(v VarSpec) string {
-	if v.CSSHTMLToMdExclude == nil {
+	return validateHTMLToMdExclude(v.CSSHTMLToMd, v.CSSHTMLToMdExclude)
+}
+
+// validateHTMLToMdExclude holds the rule for vars and, since batch 53, for `selectAll` fields.
+func validateHTMLToMdExclude(containers, exclude []string) string {
+	if exclude == nil {
 		return ""
 	}
-	if len(v.CSSHTMLToMd) == 0 {
+	if len(containers) == 0 {
 		return "cssHtmlToMdExclude " + CSSHTMLToMdExcludeErrNoSource
 	}
-	if len(v.CSSHTMLToMdExclude) == 0 || len(v.CSSHTMLToMdExclude) > MaxCSSHTMLToMdExclude {
+	if len(exclude) == 0 || len(exclude) > MaxCSSHTMLToMdExclude {
 		return "cssHtmlToMdExclude must list 1.." + strconv.Itoa(MaxCSSHTMLToMdExclude) + " selectors"
 	}
-	for i, sel := range v.CSSHTMLToMdExclude {
+	for i, sel := range exclude {
 		if sel == "" || len(sel) > MaxCSSHTMLToMdExcludeSelectorBytes {
 			return "cssHtmlToMdExclude[" + strconv.Itoa(i) + "] must be 1.." + strconv.Itoa(MaxCSSHTMLToMdExcludeSelectorBytes) + " bytes"
 		}

@@ -1,5 +1,32 @@
 [
   {
+    "fixture": "crawler-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Records - Laserfiche WebLink",
+      "markdown": "# City Records - Laserfiche WebLink\n\n- **Platform**: Laserfiche WebLink (`records.example.gov`)\n\n## Repository Contents\n\n- [Council minutes](https://records.example.gov/WebLink/Browse.aspx?id=20\u0026repo=CityRecords)\n- [Budget 2027](https://records.example.gov/WebLink/DocView.aspx?id=21\u0026repo=CityRecords)",
+      "links": [
+        "https://records.example.gov/WebLink/Browse.aspx?id=20\u0026repo=CityRecords",
+        "https://records.example.gov/WebLink/DocView.aspx?id=21\u0026repo=CityRecords"
+      ],
+      "records": [
+        {
+          "source": "laserfiche-weblink",
+          "title": "Council minutes",
+          "url": "https://records.example.gov/WebLink/Browse.aspx?id=20\u0026repo=CityRecords"
+        },
+        {
+          "source": "laserfiche-weblink",
+          "title": "Budget 2027",
+          "url": "https://records.example.gov/WebLink/DocView.aspx?id=21\u0026repo=CityRecords"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -199,6 +226,24 @@
       ],
       "total": 1,
       "returned": 1
+    }
+  },
+  {
+    "fixture": "missing-repository.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Laserfiche WebLink: missing repo parameter",
+      "markdown": "# Laserfiche WebLink: missing `repo` parameter\n\nThis WebLink portal only serves its records to visitors with a session cookie, which EdgeFetch does not keep. Its document and folder services work without one, but they need the repository name, and this link does not include it.\n\n- **Portal**: `records.example.gov`\n- **Entry ID**: `204418`\n\nAdd `\u0026repo=REPOSITORY_NAME` to the URL and fetch it again, for example `/WebLink/DocView.aspx?id=204418\u0026repo=REPOSITORY_NAME`. WebLink share links and the portal's own Browse and Search links include `repo=`.",
+      "records": [
+        {
+          "entryId": "204418",
+          "error": "missing_repo_parameter",
+          "host": "records.example.gov"
+        }
+      ],
+      "total": 0,
+      "returned": 0
     }
   }
 ]

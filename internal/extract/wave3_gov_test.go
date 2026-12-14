@@ -216,7 +216,7 @@ func TestWave3GovHTMLExtractorsAndGuardrails(t *testing.T) {
 
 	// 5. #208 Laserfiche WebLink missing-repo CookieCheck error guidance
 	lfMissing := `<!doctype html><html><head><title>STR_ERROR_PAGE_TITLE</title></head><body><p id="ErrorMsg">INDEX_COOKIE_WARNING</p></body></html>`
-	if lfRes := Round2RunHTML("laserfiche_missing_repo_html", lfMissing, "https://records.hawaiicounty.gov/WebLink/DocView.aspx?id=991357&dbid=1&cr=1", "laserfiche-weblink"); lfRes == nil || !strings.Contains(lfRes.Markdown, "repo=") {
+	if lfRes := ApplyAdapterDSLV2HTML("laserfiche-weblink", lfMissing, "https://records.hawaiicounty.gov/WebLink/DocView.aspx?id=991357&dbid=1&cr=1"); lfRes == nil || !strings.Contains(lfRes.Markdown, "repo=") {
 		t.Fatalf("laserfiche_missing_repo_html failed: res=%+v", lfRes)
 	}
 

@@ -18,5 +18,78 @@ htmlRoutes:
   - id: aftership-tracking-page
     match:
       exactSegments: false
-    uses: legacy/aftership_tracking_html
-    justification: "Multi-carrier checkpoint parser across AfterShip __NEXT_DATA__, window state, and DOM timelines."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, _service, _content ], rejectNegativeShell: true, allowMountShell: true, genericTitles: [ search, menu, navigation ], extraNotFoundSubstrings: [ forbidden, tracking not found, shipment not found ] }
+      source:
+        kind: html
+        html:
+          jsObjects: { next: { locate: [ { anchor: __NEXT_DATA__, maxBytes: 1000000 } ], maxDepth: 64 } }
+          selectAll:
+            pageRows:
+              css: '.checkpoint, .checkpoints-list li'
+              maxItems: 20
+              fields: { message: { cssText: [ ':scope' ] } }
+      collections:
+        shipment: { arrayPaths: [ next.props.pageProps.tracking, next.props.pageProps.shipment ], asArray: true, limit: 1 }
+        longRows: { arrayPath: pageRows, filter: { all: [ { field: message, op: matches, value: '^.{7}' } ] } }
+        checkpoints: { arrayPaths: [ 'shipment[0].checkpoints', longRows ], limit: 25 }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(aftership|"__NEXT_DATA__")', group: 1 } }
+        _named: { regexExtract: { source: raw, pattern: '(?i)(aftership|"subtag_message")', group: 1 } }
+        _host: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://(?:[^/?#]+\.)?aftership\.com(?:[/?#]|$)' } ] }
+        _service: { coalesceVars: [ _host, _named ] }
+        heading: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 220 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 220 } ] }
+        brand: { paths: [ next.props.pageProps.organization.name, next.props.pageProps.portal.brandName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }
+        title: { coalesceVars: [ heading, pageTitle, brand ], default: AfterShip Order Tracking }
+        dataNumber: { paths: [ 'shipment[0].tracking_number', 'shipment[0].trackingNumber' ], pathTypes: [ string, number ] }
+        pageNumber: { cssText: [ .tracking-number, '[data-testid="tracking-number"]' ] }
+        number: { coalesceVars: [ dataNumber, pageNumber ], steps: [ { op: plainField, maxChars: 80 }, { op: replaceLiteral, from: '`', to: '' } ] }
+        dataCourier: { paths: [ 'shipment[0].courier_name', 'shipment[0].slug', 'shipment[0].courier' ], pathTypes: [ string ] }
+        pageCourier: { cssText: [ .courier-name, '[data-testid="courier-name"]' ] }
+        courier: { coalesceVars: [ dataCourier, pageCourier ], steps: [ { op: plainField, maxChars: 100 } ] }
+        dataStatus: { paths: [ 'shipment[0].subtag_message', 'shipment[0].tag', 'shipment[0].status' ], pathTypes: [ string ] }
+        pageStatus: { cssText: [ .tracking-status, '[data-testid="tracking-status"]' ] }
+        status: { coalesceVars: [ dataStatus, pageStatus ], steps: [ { op: plainField, maxChars: 120 } ] }
+        expected: { paths: [ 'shipment[0].expected_delivery' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 60 } ] }
+        rowCount: { lenOf: checkpoints, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        pageText: { cssText: [ main, .tracking-container, body ], steps: [ { op: plainField, maxChars: 1200 } ] }
+        _longText: { coalesceVars: [ pageText ], steps: [ { op: regex, mode: match, pattern: '^.{80}' } ] }
+        _portal: { whenVars: [ brand, _longText ], literal: portal }
+        _content: { coalesceVars: [ number, status, rowCount, _portal ] }
+        portalText: { coalesceVars: [ pageText ], steps: [ { op: when, when: { var: rowCount, op: truthy, not: true } } ] }
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+          - { label: Merchant, template: '{brand}', whenVar: brand }
+          - { label: Tracking Number, template: '`{number}`', whenVar: number }
+          - { label: Carrier, template: '{courier}', whenVar: courier }
+          - { label: Status, template: '{status}', whenVar: status }
+          - { label: Estimated Delivery, template: '{expected}', whenVar: expected }
+        sections:
+          - heading: Tracking Checkpoints
+            arrayPath: checkpoints
+            itemVars:
+              time: { paths: [ checkpoint_time, time ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+              location: { paths: [ location, city ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }
+              status: { paths: [ tag, subtag_message ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] }
+              message: { paths: [ message ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
+            columns:
+              - { header: Time, template: '{time}', emptyValue: '-' }
+              - { header: Location, template: '{location}', emptyValue: '-' }
+              - { header: Status, template: '{status}', emptyValue: '-' }
+              - { header: Event, template: '{message}', emptyValue: '-' }
+            recordTypes:
+              type: { type: string, template: checkpoint }
+              time: { type: string, template: '{time}' }
+              location: { type: string, template: '{location}' }
+              status: { type: string, template: '{status}' }
+              message: { type: string, template: '{message}' }
+          - heading: Tracking Portal
+            whenVar: portalText
+            textVar: portalText
+        recordTypes:
+          type: { type: string, template: portal }
+          brand: { type: string, template: '{brand}' }
+          tracking_number: { type: string, template: '{number}' }

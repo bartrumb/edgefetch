@@ -1,0 +1,12 @@
+{
+  "adapterId": "gorgias-reamaze",
+  "mode": "html",
+  "inputUrl": "https://lumo-lamps.reamaze.com/kb/lamps/replace-the-bulb",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Replace the bulb - Lumo Lamps</title><script src=\"https://cdn.reamaze.com/assets/reamaze.js\"></script></head><body class=\"faq\"><main><h1 itemprop=\"name\">Replace the bulb</h1><div class=\"kb-article-body\" itemprop=\"text\"><p>Switch the lamp off first.</p><ol><li>Open the cover</li><li>Turn the bulb to the left</li></ol></div></main></body></html>",
+  "expectTitleIncludes": "Replace the bulb",
+  "expectMarkdownIncludes": [
+    "Re:amaze",
+    "Switch the lamp off first.",
+    "Turn the bulb to the left"
+  ]
+}

@@ -286,12 +286,12 @@ func TestRound2SchemaLocalBusinessMode(t *testing.T) {
 func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
-	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "job_boards_jsonld_html"} {
+	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "job_boards_jsonld_html"} {
 		if out := Round2RunHTML(mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
 	}
-	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html", "schema_recipe_html"} {
+	for _, mode := range []string{"schema_event_html", "schema_localbusiness_html", "schema_recipe_html", "chambermaster_html"} {
 		if out := runSchemaHTMLMode(t, mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}
@@ -404,12 +404,12 @@ func TestRound2LaserficheMissingRepoError(t *testing.T) {
 		t.Fatalf("expected a machine-readable error record, got %+v", out.Records)
 	}
 	// A URL that already has repo must not be answered with the error.
-	if o := Round2RunHTML("laserfiche_missing_repo_html", page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&repo=Clerk", ""); o != nil {
+	if o := ApplyAdapterDSLV2HTML("laserfiche-weblink", page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&repo=Clerk"); o != nil {
 		t.Fatal("repo present: no missing-repo error")
 	}
 	// Other sites' cookie errors are not WebLink.
 	other := `<html><head><title>Error</title></head><body><p>Cookies are not enabled.</p></body></html>`
-	if o := Round2RunHTML("laserfiche_missing_repo_html", other, "https://example.com/x?id=1", ""); o != nil {
+	if o := ApplyAdapterDSLV2HTML("laserfiche-weblink", other, "https://example.com/x?id=1"); o != nil {
 		t.Fatal("non-WebLink cookie page must not match")
 	}
 }

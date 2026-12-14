@@ -173,7 +173,6 @@ var (
 	reIETFSectionDeclHTML      = newLazyRegexp(`^(\d+(?:\.\d+){0,3})\.\s+([A-Z][^\r\n]{1,90})$`)
 	reJSRPublishedDeclHTML     = newLazyRegexp(`(?i)^Published\s+`)
 	reMediaWikiGenDeclHTML     = newLazyRegexp(`(?i)\bcontent=["']MediaWiki\b`)
-	reGistTitleSuffixDeclHTML  = newLazyRegexp(`(?i)\s*·\s*GitHub\s*$`)
 	reHrefAmpEntDeclHTML       = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
 	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
 
@@ -472,41 +471,6 @@ func findAllElementInnersLinearDeclHTML(htmlSrc, tagName string, pred func(strin
 		pos = closeEnd
 	}
 	return out
-}
-
-func extractBalancedDivAtDeclHTML(htmlSrc string, openTagIndex int) (string, bool) {
-	if openTagIndex < 0 || openTagIndex+4 > len(htmlSrc) {
-		return "", false
-	}
-	var noDbl, noSgl bool
-	openTag, ok := scanNextHTMLTagQuoteAwareGo(htmlSrc, openTagIndex, &noDbl, &noSgl)
-	if !ok || openTag.start != openTagIndex || openTag.tagLower != "div" || openTag.isClosing {
-		return "", false
-	}
-	if openTag.selfClosing {
-		return "", true
-	}
-	bodyStart := openTag.end
-	depth := 1
-	pos := bodyStart
-	for pos < len(htmlSrc) {
-		tag, okTag := scanNextHTMLTagQuoteAwareGo(htmlSrc, pos, &noDbl, &noSgl)
-		if !okTag {
-			return "", false
-		}
-		if tag.tagLower == "div" {
-			if tag.isClosing {
-				depth--
-				if depth == 0 {
-					return htmlSrc[bodyStart:tag.start], true
-				}
-			} else if !tag.selfClosing {
-				depth++
-			}
-		}
-		pos = tag.end
-	}
-	return "", false
 }
 
 func stripScriptsAndStylesDeclHTML(rawHTML string) string {
@@ -1522,56 +1486,6 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 }
 
 // ── Mode 5, 6, 7: Gist, StackExchange HTML, Reddit Shreddit ─────────────────────────────────────
-
-func runGistExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(ctx.rawHTML, 0)
-	desc := SanitizeScrapedMeta(doc.Text(`div[itemprop="about"]`))
-	titleRaw := SanitizeScrapedMeta(strings.TrimSpace(reGistTitleSuffixDeclHTML.ReplaceAllString(doc.Text("title"), "")))
-
-	var files []string
-	for _, box := range doc.Select("div.file", 20) {
-		name := SanitizeScrapedMeta(box.Text("strong.gist-blob-name"))
-		if name == "" {
-			continue
-		}
-		safeName := escapeDeclMarkdownBrackets(name)
-		if mdArticleHTML := box.HTML("article.markdown-body"); mdArticleHTML != "" {
-			md, _ := ctx.htmlToMD(mdArticleHTML, ctx.baseURL)
-			files = append(files, "## "+safeName+"\n\n"+strings.TrimSpace(md))
-			continue
-		}
-		tds := box.Select("td.blob-code-inner", 2000)
-		if len(tds) > 0 {
-			codeLines := make([]string, len(tds))
-			for i, td := range tds {
-				codeLines[i] = td.Text()
-			}
-			lang, _ := detectDeclarativeFenceLang(name)
-			files = append(files, "## "+safeName+"\n\n"+safeDeclarativeFence(strings.Join(codeLines, "\n"), lang))
-		}
-	}
-	if len(files) == 0 {
-		return nil
-	}
-	title := titleRaw
-	if title == "" {
-		title = desc
-	}
-	if title == "" {
-		title = "GitHub Gist"
-	}
-	sections := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" && desc != title {
-		sections = append(sections, escapeDeclMarkdownBlock(desc))
-	}
-	sections = append(sections, strings.Join(files, "\n\n"))
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(sections, "\n\n"),
-	}
-}
 
 func runRedditShredditExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(ctx.rawHTML, 0)
@@ -2624,6 +2538,7 @@ func ensureBuiltinHTMLModesRegistered() {
 		registerBuiltinHTMLModesStorefronts()
 		registerBuiltinHTMLModesBatch51()
 		registerBuiltinHTMLModesBatch52()
+		registerBuiltinHTMLModesBatch53()
 		registerBuiltinHTMLModesWave2UpgradedExtractors()
 		registerBuiltinHTMLModesWave3Community()
 		registerBuiltinHTMLModesWave3CyclingComponents()
@@ -2726,12 +2641,8 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 			return nil
 		}
 		out = runMarkdownCleanPresetDeclHTML(hr.CleanPreset, ctx, extractorID)
-	case "gist_files":
-		out = runGistExtractorDeclHTML(ctx, extractorID)
 	case "reddit_shreddit":
 		out = runRedditShredditExtractorDeclHTML(ctx, extractorID)
-	case "xenforo_html":
-		out = runXenForoExtractorDeclHTML(ctx, extractorID)
 	case "bosch_help_html":
 		out = runBoschHelpExtractorDeclHTML(ctx, extractorID)
 	case "ukg_pro_html":
@@ -2748,10 +2659,7 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		"small_search_html", "stamped_loox_junip_html", "stockist_html", "storemapper_html",
 		"storerocket_html", "yext_locator_html", "yotpo_html":
 		return runCompanionNoOpHTML()
-	case "townnews_blox_html":
-		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
 	case "notion_public_site_html",
-		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
 		"changelog_roadmap_html":
 		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":

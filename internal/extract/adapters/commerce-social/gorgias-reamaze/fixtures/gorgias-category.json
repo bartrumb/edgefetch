@@ -1,0 +1,12 @@
+{
+  "adapterId": "gorgias-reamaze",
+  "mode": "html",
+  "inputUrl": "https://support.lumo-lamps.example/en-US/articles/orders-31044",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Orders | Lumo Lamps</title><script src=\"https://assets.gorgias.help/_next/static/app.js\"></script></head><body><h1>Orders</h1><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"selectedCategory\": {\"id\": 31044, \"title\": \"Orders\", \"description\": \"Change or follow an order.\", \"articles\": []}, \"childrenArticles\": [{\"id\": 7001, \"title\": \"Change the address\", \"description\": \"Write to us before the parcel leaves.\", \"htmlContent\": \"\\u003cp>Write to us.\\u003c/p>\", \"slug\": \"change-the-address\", \"lastUpdated\": \"2026-11-20T21:21:52.910Z\", \"link\": {\"href\": \"/change-the-address-7001\"}}, {\"id\": 7002, \"title\": \"Follow a parcel\", \"description\": \"Use the link in the message.\", \"slug\": \"follow-a-parcel\", \"lastUpdated\": \"2026-11-19T08:00:00.000Z\", \"link\": {\"href\": \"/follow-a-parcel-7002\"}}]}}}</script></body></html>",
+  "expectTitleIncludes": "Orders",
+  "expectMarkdownIncludes": [
+    "Change or follow an order.",
+    "[Change the address](https://support.lumo-lamps.example/en-US/change-the-address-7001)",
+    "Use the link in the message."
+  ]
+}

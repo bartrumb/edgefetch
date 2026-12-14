@@ -122,8 +122,6 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	modes := []string{
 		"ncaa_espn_html",
-		"pacer_case_locator_html",
-		"state_court_portals_html",
 	}
 	for _, m := range modes {
 		if !IsWave2UpgradedHTMLMode(m) {
@@ -199,19 +197,18 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 
 	// 4. PACER public page strips header "Log In" chrome -> ClassifyContentState == active; login-gated page -> nil -> login_wall
 	pacerPubHTML := `<!doctype html><html><head><title>Find a Case | PACER</title><meta name="description" content="Find federal court cases."></head><body><header><a href="/user/login">Log In</a></header><main><h1>Find a Case</h1><p>Search federal court case dockets and electronic filing records across U.S. district, bankruptcy, and appellate courts using the PACER Case Locator.</p></main></body></html>`
-	rawPacer, okPacer := RunWave2UpgradedHTMLMode("pacer_case_locator_html", pacerPubHTML, "https://pacer.uscourts.gov/find-case")
-	if !okPacer {
-		t.Fatalf("pacer_case_locator_html failed on public pacer.uscourts.gov")
+	resPacer := ApplyAdapterDSLV2HTML("pacer-case-locator", pacerPubHTML, "https://pacer.uscourts.gov/find-case")
+	if resPacer == nil {
+		t.Fatalf("pacer-case-locator failed on public pacer.uscourts.gov")
 	}
-	resPacer := wave2UpgradedDecodeHTML(t, rawPacer)
 	csPub := classify.ClassifyContentState(200, pacerPubHTML, resPacer.Markdown, "https://pacer.uscourts.gov/find-case", resPacer.Title)
 	if csPub.State != "active" {
 		t.Fatalf("public pacer.uscourts.gov classified as %q (%s), want active", csPub.State, csPub.Reason)
 	}
 
 	pacerLoginHTML := `<!doctype html><html><head><title>PACER: Login</title></head><body><h1>Log in to PACER Systems</h1><form><input type="text" name="login"/><input type="password" name="pw"/></form><p>Please log in to access PACER Case Locator.</p></body></html>`
-	if _, okLogin := RunWave2UpgradedHTMLMode("pacer_case_locator_html", pacerLoginHTML, "https://pacer.login.uscourts.gov/csologin/login.jsf"); okLogin {
-		t.Fatalf("pacer_case_locator_html must return false on login gate")
+	if got := ApplyAdapterDSLV2HTML("pacer-case-locator", pacerLoginHTML, "https://pacer.login.uscourts.gov/csologin/login.jsf"); got != nil {
+		t.Fatalf("pacer-case-locator must return nil on login gate")
 	}
 	csLogin := classify.ClassifyContentState(200, pacerLoginHTML, "Log in to PACER Systems\nPlease log in to access PACER Case Locator.", "https://pacer.login.uscourts.gov/csologin/login.jsf", "PACER: Login")
 	if csLogin.State != "login_wall" {
@@ -220,17 +217,16 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 
 	// M7: Public pacer.uscourts.gov Drupal page with header nav link to csologin/login.jsf must extract cleanly
 	pacerHeaderNavHTML := `<!doctype html><html><head><title>Find a Case | PACER</title></head><body><header><nav><a href="https://pacer.login.uscourts.gov/csologin/login.jsf">Log in</a></nav></header><main><h1>Find a Case</h1><p>Use the PACER Case Locator to search federal appellate, district, and bankruptcy court dockets nationwide.</p></main></body></html>`
-	if rawPN, okPN := RunWave2UpgradedHTMLMode("pacer_case_locator_html", pacerHeaderNavHTML, "https://pacer.uscourts.gov/find-case"); !okPN || !strings.Contains(rawPN, "Find a Case") {
-		t.Fatalf("pacer_case_locator_html must ignore csologin/login.jsf in header nav: ok=%v", okPN)
+	if got := ApplyAdapterDSLV2HTML("pacer-case-locator", pacerHeaderNavHTML, "https://pacer.uscourts.gov/find-case"); got == nil || !strings.Contains(got.Markdown, "Find a Case") {
+		t.Fatalf("pacer-case-locator must ignore csologin/login.jsf in header nav: %+v", got)
 	}
 
 	// M7: txcourts.gov >= 16 KB Umbraco court page with passive challenge-platform script must extract cleanly
 	txCourtsHTML := `<!doctype html><html><head><title>Orders &amp; Opinions | Texas Judicial Branch</title><script src="/cdn-cgi/challenge-platform/h/b/scripts/jsd/main.js"></script></head><body><main><div id="content"><h1>Orders &amp; Opinions</h1><p>` + strings.Repeat("The Supreme Court of Texas issued orders and opinions on pending appellate dockets today. ", 200) + `</p></div></main></body></html>`
-	rawTX, okTX := RunWave2UpgradedHTMLMode("state_court_portals_html", txCourtsHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
-	if !okTX {
-		t.Fatalf("state_court_portals_html must not false-positive on passive challenge-platform in >=16KB txcourts.gov page: ok=%v", okTX)
+	resTX := ApplyAdapterDSLV2HTML("state-court-portals", txCourtsHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
+	if resTX == nil {
+		t.Fatal("state-court-portals must not false-positive on passive challenge-platform in >=16KB txcourts.gov page")
 	}
-	resTX := wave2UpgradedDecodeHTML(t, rawTX)
 	if !strings.Contains(resTX.Markdown, "Orders & Opinions") {
 		t.Fatalf("expected decoded txcourts.gov markdown to contain Orders & Opinions, got %q", resTX.Markdown)
 	}
@@ -412,12 +408,11 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 
 func TestWave2StateCourtPortalsNestedDivContent(t *testing.T) {
 	txHTML := `<!doctype html><html><head><title>TJB | SC | Orders &amp; Opinions</title></head><body><div class="container-fluid" id="content"><div id="pageName" class="subsite-name">Supreme Court</div><div class="orders-section"><h1>Orders &amp; Opinions</h1><p>The Supreme Court of Texas issues weekly orders and opinions on Friday mornings throughout the term.</p></div></div></body></html>`
-	outRaw, ok := RunWave2UpgradedHTMLMode("state_court_portals_html", txHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
-	if !ok {
-		t.Fatalf("state_court_portals_html failed on nested div#content (txcourts.gov)")
+	res := ApplyAdapterDSLV2HTML("state-court-portals", txHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
+	if res == nil {
+		t.Fatal("state-court-portals failed on nested div#content (txcourts.gov)")
 	}
-	res := wave2UpgradedDecodeHTML(t, outRaw)
 	if !strings.Contains(res.Markdown, "weekly orders and opinions") {
-		t.Fatalf("state_court_portals_html truncated nested div#content prematurely: %s", res.Markdown)
+		t.Fatalf("state-court-portals truncated nested div#content prematurely: %s", res.Markdown)
 	}
 }

@@ -218,7 +218,7 @@ func TestWave3MediaJSONTextAndHTMLModes(t *testing.T) {
 	}
 
 	imdbHTML := `<!doctype html><html><head><title>IMDb Non-Commercial Datasets</title></head><body><main><h1>IMDb Non-Commercial Datasets</h1><p>Subsets of IMDb data are available for access to customers for personal and non-commercial use.</p><a href="https://datasets.imdbws.com/title.basics.tsv.gz">title.basics.tsv.gz</a></main></body></html>`
-	imdbHRes := Wave3MediaLyricsRunHTML("imdb_datasets_html", imdbHTML, "https://data.imdb.com/non-commercial-datasets/", "imdb-datasets")
+	imdbHRes := ApplyAdapterDSLV2HTML("imdb-datasets", imdbHTML, "https://data.imdb.com/non-commercial-datasets/")
 	if imdbHRes == nil || !strings.Contains(imdbHRes.Markdown, "IMDb Non-Commercial Datasets") || !strings.Contains(imdbHRes.Markdown, "nonCommercialLicense: true") {
 		t.Fatalf("imdb_datasets_html missing license notice: %+v", imdbHRes)
 	}

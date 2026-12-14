@@ -26,7 +26,7 @@ func TestGoEntrySpanResolverLocatesEveryInventoryEntryPoint(t *testing.T) {
 	if err := json.Unmarshal(raw, &inv); err != nil {
 		t.Fatalf("Unmarshal(INVENTORY.json): %v", err)
 	}
-	if len(inv.EntryPoints) < 61 {
+	if len(inv.EntryPoints) < 46 {
 		t.Fatalf("expected the inventory to list Go entry points, got %d", len(inv.EntryPoints))
 	}
 	r := NewGoEntrySpanResolver(repoRoot)

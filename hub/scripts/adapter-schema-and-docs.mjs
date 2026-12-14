@@ -1725,11 +1725,11 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading', 'labelField']),
   htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
-  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
+  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'cssHtmlToMdExclude', 'cssHtmlToMdQuotes', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
   regexSplit: new Set(['template', 'pattern', 'limit']),
   cssAttr: new Set(['selector', 'attr']),
-  cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
+  cssAllText: new Set(['selector', 'limit', 'dedupe', 'join', 'codeFile']),
   cssAllAttr: new Set(['selector', 'attr', 'limit', 'dedupe', 'join']),
   htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'minCols', 'normalizeKeys', 'allTables', 'slidingPairs', 'rowHrefField', 'withinFirst', 'minRows', 'nth']),
   htmlDlKv: new Set(['css', 'normalizeKeys']),
@@ -3060,6 +3060,13 @@ export function validateSelectAllStructuredFieldsV2(sa) {
       || hasList(fs.cssHtmlToMd)
       || (fs.cssRichText !== undefined && fs.cssRichText !== null)
       || fs.stripTags === true;
+    const code = fs.cssAllText?.codeFile;
+    if (code !== undefined && code !== '') {
+      const at = `fields.${name}.cssAllText`;
+      if (typeof code !== 'string' || code.trim() === '' || Buffer.byteLength(code, 'utf8') > 256) return `${at}.codeFile must be 1..256 bytes`;
+      if (!dslV2IntIn(fs.cssAllText.limit ?? 0, 0, 2000)) return `${at}.limit must be 0..2000 with codeFile`;
+      if (fs.cssAllText.join || (fs.cssAllText.dedupe !== undefined && fs.cssAllText.dedupe !== null)) return `${at}.codeFile cannot be combined with join or dedupe`;
+    }
     if (fs.dlKv !== undefined && fs.dlKv !== null) {
       const at = `fields.${name}.dlKv`;
       if (typeof fs.dlKv !== 'object' || Array.isArray(fs.dlKv)) return `${at} must be an object`;
@@ -3090,9 +3097,29 @@ export function validateSelectAllStructuredFieldsV2(sa) {
   return '';
 }
 
+// Mirrors dsl.ValidateCSSHTMLToMdExclude, for a var and for a `selectAll` field (selector grammar is checked in Go).
+function htmlToMdExcludeErrorV2(v) {
+  if (v?.cssHtmlToMdExclude === undefined) return '';
+  if (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0) return 'cssHtmlToMdExclude requires cssHtmlToMd';
+  const ex = v.cssHtmlToMdExclude;
+  if (!Array.isArray(ex) || ex.length === 0 || ex.length > 16) return 'cssHtmlToMdExclude must list 1..16 selectors';
+  const bad = ex.findIndex((sel) => typeof sel !== 'string' || sel.length === 0 || sel.length > 256);
+  return bad < 0 ? '' : `cssHtmlToMdExclude[${bad}] must be 1..256 bytes`;
+}
+
 // Mirrors dsl.ValidateSelectAllExcludeCSS (`excludeCss`, `withinCss`, and `parentHeading` on `selectAll`).
 export function validateSelectAllExcludeCssV2(sa) {
   if (!sa || typeof sa !== 'object') return '';
+  for (const name of Object.keys(sa.fields && typeof sa.fields === 'object' ? sa.fields : {}).sort()) {
+    const err = htmlToMdExcludeErrorV2(sa.fields[name]);
+    if (err) return `fields.${name}.${err}`;
+    const quotes = sa.fields[name]?.cssHtmlToMdQuotes;
+    if (quotes === undefined) continue;
+    if (typeof quotes !== 'boolean') return `fields.${name}.cssHtmlToMdQuotes must be a boolean`;
+    if (quotes && !(Array.isArray(sa.fields[name].cssHtmlToMd) && sa.fields[name].cssHtmlToMd.length > 0)) {
+      return `fields.${name}.cssHtmlToMdQuotes requires cssHtmlToMd`;
+    }
+  }
   if (sa.withinCss !== undefined) {
     if (typeof sa.withinCss !== 'string' || sa.withinCss.trim() === '' || Buffer.byteLength(sa.withinCss, 'utf8') > 256) {
       return 'withinCss must be 1..256 bytes';
@@ -3672,21 +3699,8 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
       throw new Error(`${ctxPath}.caseInsensitive ${DSL_V2_SMALL_PRIMITIVE_ERRORS.caseInsensitiveVar}`);
     }
   }
-  if (v.cssHtmlToMdExclude !== undefined) {
-    // Mirrors internal/extract/dsl/html_exclude.go ValidateCSSHTMLToMdExclude (selector grammar is checked in Go).
-    if (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0) {
-      throw new Error(`${ctxPath}.cssHtmlToMdExclude requires cssHtmlToMd`);
-    }
-    const ex = v.cssHtmlToMdExclude;
-    if (!Array.isArray(ex) || ex.length === 0 || ex.length > 16) {
-      throw new Error(`${ctxPath}.cssHtmlToMdExclude must list 1..16 selectors`);
-    }
-    ex.forEach((sel, i) => {
-      if (typeof sel !== 'string' || sel.length === 0 || sel.length > 256) {
-        throw new Error(`${ctxPath}.cssHtmlToMdExclude[${i}] must be 1..256 bytes`);
-      }
-    });
-  }
+  const excludeErr = htmlToMdExcludeErrorV2(v);
+  if (excludeErr) throw new Error(`${ctxPath}.${excludeErr}`);
   if (v.lenOf !== undefined) {
     if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {
       throw new Error(`${ctxPath}.lenOf: must be a dot-path of 1..256 chars`);
@@ -3723,6 +3737,7 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
   if (v.cssAttr !== undefined) assertKeysFn(v.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.cssAttr`);
   if (v.cssAllText !== undefined) assertKeysFn(v.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.cssAllText`);
+  if (v.cssAllText?.codeFile) throw new Error(`${ctxPath}.cssAllText.codeFile is for selectAll fields only`);
   if (v.regexExtract !== undefined) assertKeysFn(v.regexExtract, DSL_V2_SCHEMA_KEYS.regexExtract, `${ctxPath}.regexExtract`);
   if (v.subFieldsJoin !== undefined) assertKeysFn(v.subFieldsJoin, DSL_V2_SCHEMA_KEYS.subFieldsJoin, `${ctxPath}.subFieldsJoin`);
 

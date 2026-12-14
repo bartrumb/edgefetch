@@ -100,7 +100,7 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	}
 
 	// #64 pacer-case-locator upgraded to auth_mode: html (public pacer.uscourts.gov + login_wall on pcl/pacer.login)
-	if manifests["pacer-case-locator"].AuthMode != "html" || !manifests["pacer-case-locator"].StrictRobots || manifests["pacer-case-locator"].MinIntervalMs < 1500 || len(manifests["pacer-case-locator"].HTMLRoutes) == 0 || manifests["pacer-case-locator"].HTMLRoutes[0].EffectiveMode() != "pacer_case_locator_html" {
+	if manifests["pacer-case-locator"].AuthMode != "html" || !manifests["pacer-case-locator"].StrictRobots || manifests["pacer-case-locator"].MinIntervalMs < 1500 || len(manifests["pacer-case-locator"].HTMLRoutes) == 0 || manifests["pacer-case-locator"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("pacer-case-locator upgraded manifest mismatch: %+v", manifests["pacer-case-locator"])
 	}
 	if pacerHit := classify.ClassifyDetectOnly("https://ecf.nysd.uscourts.gov/cgi-bin/login.pl", ""); pacerHit.Matched {
@@ -155,7 +155,7 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 	}
 
 	// #72 state-court-portals upgraded to auth_mode: html (www.txcourts.gov + research.txcourts.gov; never search.txcourts.gov)
-	if manifests["state-court-portals"].AuthMode != "html" || !manifests["state-court-portals"].StrictRobots || manifests["state-court-portals"].MinIntervalMs < 2000 || manifests["state-court-portals"].MaxConcurrent != 1 || len(manifests["state-court-portals"].HTMLRoutes) == 0 || manifests["state-court-portals"].HTMLRoutes[0].EffectiveMode() != "state_court_portals_html" {
+	if manifests["state-court-portals"].AuthMode != "html" || !manifests["state-court-portals"].StrictRobots || manifests["state-court-portals"].MinIntervalMs < 2000 || manifests["state-court-portals"].MaxConcurrent != 1 || len(manifests["state-court-portals"].HTMLRoutes) == 0 || manifests["state-court-portals"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("state-court-portals upgraded manifest mismatch: %+v", manifests["state-court-portals"])
 	}
 	if scHit := classify.ClassifyDetectOnly("https://research.txcourts.gov/CourtRecordsSearch/#!/home", ""); scHit.Matched {

@@ -606,6 +606,15 @@ vars:
 - **`collections.*.unnest[].scalarRows: true`:** a string, number or bool child becomes a `{"_value": child}` row with the stage's `parentFields`, as the collection option of the same name does for the source list. The option is off by default.
 - **`emit.preserveBodyLinksFromVar`:** also takes a var that chooses its body by `coalesceVars`; the links are those of the chosen body.
 
+#### 3.3.20 Posts, quotes and code files (batch 53)
+
+Three options of a `selectAll` field, and one of `emit`. All are off by default.
+
+- **`cssHtmlToMdExclude`:** leaves elements out of the conversion, as the var option of the same name does. Needs `cssHtmlToMd`.
+- **`cssHtmlToMdQuotes: true`:** each `<blockquote>` becomes `> ` lines in its place, with its own paragraphs and the quotes inside it. Link syntax that a member typed as text stays text. Needs `cssHtmlToMd`.
+- **`cssAllText.codeFile: <selector>`:** the matches are the lines of a code file. They are written as one code fence that keeps indentation and empty lines, with the language of the file name that the selector finds. `limit` is at most 2,000 lines; `join` and `dedupe` are not allowed with it.
+- **`emit.preserveBodyLinksFromVar`:** also takes the name of a `selectAll`; the links are those of its converted fields.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

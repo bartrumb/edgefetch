@@ -15,8 +15,6 @@ const (
 )
 
 var (
-	wave2UpgradedRxHeaderStrip = newLazyRegexp(`(?is)<header\b[^>]*>.*?</header>|<nav\b[^>]*>.*?</nav>|<footer\b[^>]*>.*?</footer>`)
-
 	wave2UpgradedNegShellOpts = waveNegativeShellOpts{
 		URL: waveNegativeURLOpts{
 			RejectErrorAspx:    true,
@@ -38,22 +36,10 @@ var (
 	}
 )
 
-func wave2UpgradedMatchesLoginHeading(s string) bool {
-	norm := strings.ToLower(strings.TrimSpace(waveCommonCollapseSpace(s)))
-	for _, pref := range []string{"log in", "login", "sign in", "pacer: login", "pacer:login", "authentication required"} {
-		if norm == pref || (strings.HasPrefix(norm, pref) && !((norm[len(pref)] >= 'a' && norm[len(pref)] <= 'z') || (norm[len(pref)] >= '0' && norm[len(pref)] <= '9'))) {
-			return true
-		}
-	}
-	return false
-}
-
 // registerBuiltinHTMLModesWave2UpgradedExtractors registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 	for _, mode := range []string{
 		"ncaa_espn_html",
-		"pacer_case_locator_html",
-		"state_court_portals_html",
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
@@ -65,16 +51,14 @@ func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 // IsWave2UpgradedHTMLMode reports whether mode is one of the upgraded Wave 2 HTML extractors.
 func IsWave2UpgradedHTMLMode(mode string) bool {
 	switch mode {
-	case "ncaa_espn_html",
-		"pacer_case_locator_html",
-		"state_court_portals_html":
+	case "ncaa_espn_html":
 		return true
 	default:
 		return false
 	}
 }
 
-// RunWave2UpgradedHTMLMode executes one of the 7 upgraded Wave 2 HTML modes and returns JSON-marshaled DeclarativePostFetchResult.
+// RunWave2UpgradedHTMLMode executes an upgraded Wave 2 HTML mode and returns JSON-marshaled DeclarativePostFetchResult.
 func RunWave2UpgradedHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	if !IsWave2UpgradedHTMLMode(mode) || strings.TrimSpace(rawHTML) == "" {
 		return "", false
@@ -135,10 +119,6 @@ func wave2UpgradedDefaultExtractorID(mode string) string {
 	switch mode {
 	case "ncaa_espn_html":
 		return "ncaa-espn"
-	case "pacer_case_locator_html":
-		return "pacer-case-locator"
-	case "state_court_portals_html":
-		return "state-court-portals"
 	default:
 		return ""
 	}
@@ -164,10 +144,6 @@ func wave2UpgradedRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *D
 	switch mode {
 	case "ncaa_espn_html":
 		return wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID)
-	case "pacer_case_locator_html":
-		return wave2UpgradedExtractPacerHTML(rawHTML, baseURL, extractorID)
-	case "state_court_portals_html":
-		return wave2UpgradedExtractStateCourtPortalsHTML(rawHTML, baseURL, extractorID)
 	default:
 		return nil
 	}
@@ -529,127 +505,4 @@ func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *Dec
 
 // ── 6. PACER Case Locator (`pacer_case_locator_html`) ────────────────────────────────────────────
 
-func wave2UpgradedExtractPacerHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lowURL := strings.ToLower(baseURL)
-	if strings.Contains(lowURL, "pacer.login.uscourts.gov") || strings.Contains(lowURL, "csologin/login") || strings.Contains(lowURL, "/cgi-bin/login") {
-		return nil
-	}
-	probe := truncateUTF8SafeFullDocGo(rawHTML, 65536)
-	lowProbe := asciiLowerExtractString(probe)
-	// Login-gated JSF / CM-ECF / SSO portals must return nil so ClassifyContentState reports login_wall
-	if strings.Contains(lowProbe, `type="password"`) ||
-		strings.Contains(lowProbe, `type='password'`) ||
-		strings.Contains(lowProbe, "log in to pacer systems") ||
-		strings.Contains(lowProbe, "log in to pcl") ||
-		wave2UpgradedMatchesLoginHeading(strings.TrimSpace(extractTitleLinearQuick(probe))) {
-		return nil
-	}
-
-	h1 := waveCommonExtractH1(rawHTML)
-	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(h1, &wave2UpgradedNegShellOpts.Title) || wave2UpgradedMatchesLoginHeading(h1) {
-		return nil
-	}
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-
-	// Extract <main> or <article> and strip Drupal header/nav/footer chrome ("Log In" link in header)
-	frag := ""
-	if mainInner, ok := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); ok {
-		frag = mainInner
-	} else if artInner, ok := findElementInnerLinearDeclHTML(rawHTML, "article", nil, 0); ok {
-		frag = artInner
-	}
-	if frag != "" {
-		frag = wave2UpgradedRxHeaderStrip.ReplaceAllString(frag, " ")
-	}
-	bodyMD := wave2UpgradedFragToMD(frag, baseURL)
-	if bodyMD == "" && desc == "" {
-		return nil
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(h1)
-	md.WriteString("\n\n")
-	if desc != "" {
-		md.WriteString(desc)
-		md.WriteString("\n\n")
-	}
-	if bodyMD != "" {
-		md.WriteString(bodyMD)
-		md.WriteByte('\n')
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       h1,
-		Description: desc,
-		Markdown:    strings.TrimSpace(md.String()),
-		Records:     []map[string]any{{"title": h1, "url": baseURL}},
-	}
-}
-
 // ── 7. State Court Portals (`state_court_portals_html`) ──────────────────────────────────────────
-
-func wave2UpgradedExtractStateCourtPortalsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	probe := truncateUTF8SafeFullDocGo(rawHTML, 65536)
-	lowProbe := asciiLowerExtractString(probe)
-	// Reject login gates and re:SearchTX / Odyssey auth portals
-	if strings.Contains(lowProbe, `type="password"`) ||
-		strings.Contains(lowProbe, `type='password'`) ||
-		strings.Contains(lowProbe, "sign in to continue") ||
-		strings.Contains(lowProbe, "log in to continue") ||
-		wave2UpgradedMatchesLoginHeading(strings.TrimSpace(extractTitleLinearQuick(probe))) {
-		return nil
-	}
-
-	h1 := waveCommonExtractH1(rawHTML)
-	titleTag := waveCommonCleanText(extractTitleLinearQuick(probe))
-	title := wave2UpgradedFirstNonEmpty(h1, titleTag)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2UpgradedNegShellOpts.Title) {
-		return nil
-	}
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-
-	frag := ""
-	if mainInner, ok := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); ok {
-		frag = mainInner
-	} else if open, ok := findOpenTagLinearDeclHTML(rawHTML, "div", func(attrStr string) bool {
-		idVal, _ := getAttrValueLinearDeclHTML(attrStr, "id")
-		clsVal, _ := getAttrValueLinearDeclHTML(attrStr, "class")
-		idLow := strings.ToLower(idVal)
-		clsLow := strings.ToLower(clsVal)
-		return idLow == "main" || idLow == "content" || strings.Contains(clsLow, "main-content")
-	}, 0); ok {
-		if divMain, okBal := extractBalancedDivAtDeclHTML(rawHTML, open.index); okBal {
-			frag = divMain
-		}
-	}
-	if frag != "" {
-		frag = wave2UpgradedRxHeaderStrip.ReplaceAllString(frag, " ")
-	}
-	bodyMD := wave2UpgradedFragToMD(frag, baseURL)
-	if len(bodyMD) < 25 && len(desc) < 20 {
-		return nil
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n")
-	if desc != "" {
-		md.WriteString(desc)
-		md.WriteString("\n\n")
-	}
-	if bodyMD != "" {
-		md.WriteString(bodyMD)
-		md.WriteByte('\n')
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.TrimSpace(md.String()),
-		Records:     []map[string]any{{"title": title, "url": baseURL}},
-	}
-}

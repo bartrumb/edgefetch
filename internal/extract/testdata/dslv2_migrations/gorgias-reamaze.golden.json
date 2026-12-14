@@ -1,0 +1,116 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How to Contact Support",
+      "description": "Reach BURGA customer care 24/7.",
+      "markdown": "# How to Contact Support\n\n- **Help Center**: Gorgias\n- **Updated**: 2026-11-15T10:00:00Z\n\nEmail our support team anytime or start a live chat in the help widget.",
+      "records": [
+        {
+          "platform": "gorgias",
+          "title": "How to Contact Support",
+          "type": "article"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "gorgias-category.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Orders",
+      "description": "Change or follow an order.",
+      "markdown": "# Orders\n\n- **Help Center**: Gorgias\n\nChange or follow an order.\n\n## Articles\n\n- [Change the address](https://support.lumo-lamps.example/en-US/change-the-address-7001) — Write to us before the parcel leaves.\n- [Follow a parcel](https://support.lumo-lamps.example/en-US/follow-a-parcel-7002) — Use the link in the message.",
+      "links": [
+        "https://support.lumo-lamps.example/en-US/change-the-address-7001",
+        "https://support.lumo-lamps.example/en-US/follow-a-parcel-7002"
+      ],
+      "records": [
+        {
+          "category": "Orders",
+          "excerpt": "Write to us before the parcel leaves.",
+          "platform": "gorgias",
+          "title": "Change the address",
+          "type": "article",
+          "updated": "2026-11-20T21:21:52.910Z",
+          "url": "https://support.lumo-lamps.example/en-US/change-the-address-7001"
+        },
+        {
+          "category": "Orders",
+          "excerpt": "Use the link in the message.",
+          "platform": "gorgias",
+          "title": "Follow a parcel",
+          "type": "article",
+          "updated": "2026-11-19T08:00:00.000Z",
+          "url": "https://support.lumo-lamps.example/en-US/follow-a-parcel-7002"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "reamaze-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Replace the bulb",
+      "markdown": "# Replace the bulb\n\n- **Help Center**: Re:amaze\n\nSwitch the lamp off first.\n\n- Open the cover\n- Turn the bulb to the left",
+      "records": [
+        {
+          "platform": "re:amaze",
+          "title": "Replace the bulb",
+          "type": "article"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "reamaze-topics.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How can we help?",
+      "markdown": "# How can we help?\n\n- **Help Center**: Re:amaze\n\n## Articles \u0026 Topics\n\n- [Lamps and bulbs](https://lumo-lamps.reamaze.com/kb/lamps)\n- [Orders and returns](https://lumo-lamps.reamaze.com/kb/orders)",
+      "links": [
+        "https://lumo-lamps.reamaze.com/kb/lamps",
+        "https://lumo-lamps.reamaze.com/kb/orders"
+      ],
+      "records": [
+        {
+          "platform": "re:amaze",
+          "title": "Lamps and bulbs",
+          "type": "article_link",
+          "url": "https://lumo-lamps.reamaze.com/kb/lamps"
+        },
+        {
+          "platform": "re:amaze",
+          "title": "Orders and returns",
+          "type": "article_link",
+          "url": "https://lumo-lamps.reamaze.com/kb/orders"
+        }
+      ]
+    }
+  }
+]

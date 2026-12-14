@@ -163,15 +163,15 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		return false
 	}
 	switch mode {
-	case "shopify_html", "woocommerce_html", "icims_portal", "gist_files",
-		"reddit_shreddit", "xenforo_html", "squarespace_html", "bigcommerce_html",
+	case "shopify_html", "woocommerce_html", "icims_portal",
+		"reddit_shreddit", "squarespace_html", "bigcommerce_html",
 		"shopware_magento_html", "bosch_help_html",
 		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
 		"vtex_html", "sap_occ_html", "oracle_commerce_html",
 		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
 		"bazaarvoice_html", "powerreviews_html", "yotpo_html", "stockist_html",
 		"storemapper_html", "storerocket_html", "yext_locator_html", "smartetailing_html",
-		"aem_html", "townnews_blox_html",
+		"aem_html",
 		"ecwid_html", "big_cartel_html", "wix_stores_html", "square_online_html",
 		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
 		"constructor_io_html",
@@ -179,7 +179,6 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"okendo_html", "judgeme_html", "stamped_loox_junip_html",
 		"dealer_locator_pack_html",
 		"notion_public_site_html",
-		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
 		"changelog_roadmap_html":
 		return true
 	}
@@ -366,6 +365,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 	}
 	if reason := dsl.ValidateCSSHTMLToMdExclude(v); reason != "" {
 		return fmt.Errorf("%s.%s", scope, reason)
+	}
+	if v.CSSAllText != nil && v.CSSAllText.CodeFile != "" {
+		return fmt.Errorf("%s.cssAllText.codeFile is for selectAll fields only", scope)
 	}
 	if reason := dsl.ValidatePathTypes(v); reason != "" {
 		return fmt.Errorf("%s.%s", scope, reason)

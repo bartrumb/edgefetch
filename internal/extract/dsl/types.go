@@ -413,7 +413,13 @@ type HTMLFieldReadSpec struct {
 	CSSAllText  *CSSAllTextSpec `json:"cssAllText,omitempty"`
 	CSSAllAttr  *CSSAllAttrSpec `json:"cssAllAttr,omitempty"`
 	CSSHTMLToMd []string        `json:"cssHtmlToMd,omitempty"`
-	StripTags   bool            `json:"stripTags,omitempty"`
+	// CSSHTMLToMdExclude (batch 53) drops matching descendants from the CSSHTMLToMd container before the conversion, as
+	// the var option of the same name does. It needs CSSHTMLToMd.
+	CSSHTMLToMdExclude []string `json:"cssHtmlToMdExclude,omitempty"`
+	// CSSHTMLToMdQuotes (batch 53) converts each `<blockquote>` in that container on its own, so its paragraphs, lists
+	// and code stay separate `> ` lines in the place where the quote stands (html_quotes.go). It needs CSSHTMLToMd.
+	CSSHTMLToMdQuotes bool `json:"cssHtmlToMdQuotes,omitempty"`
+	StripTags         bool `json:"stripTags,omitempty"`
 	// CSSRichText (PRIMITIVES-RFC P31) reads one element's inner HTML as rich text: Markdown without images
 	// (ExecuteOptions.HTMLToMarkdownNoImages) when it holds a tag, else (or when that Markdown is empty) the
 	// plain-field text. See rich_text.go.
@@ -442,6 +448,9 @@ type CSSAllTextSpec struct {
 	Limit    int    `json:"limit,omitempty"`
 	Dedupe   *bool  `json:"dedupe,omitempty"`
 	Join     string `json:"join,omitempty"`
+	// CodeFile (batch 53, `selectAll` fields only) reads the matches as the lines of one code file: indentation and
+	// empty lines stay, and the result is a fenced block whose language comes from the file name found by this selector.
+	CodeFile string `json:"codeFile,omitempty"`
 }
 
 // HTMLTableSpec parses an HTML `<table>` linearly (`maxRows <= 500`, `maxCols <= 32`) with zero regexes.
@@ -1205,7 +1214,8 @@ type EmitSpec struct {
 	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
 	// other links after them.
 	ReplaceLinks bool `json:"replaceLinks,omitempty"`
-	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52).
+	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52),
+	// or a `selectAll` whose fields use cssHtmlToMd (batch 53).
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`

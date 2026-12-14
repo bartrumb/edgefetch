@@ -54,6 +54,20 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Forum, gist, parcel tracking, court and directory extractors are pure-data specs (DSL batch 53).** 1,096 of 1,124
+  routes (97.5%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `xenforo-thread`, `vanilla-forums`, `classic-forum-pack` and `modern-community-pack`: quotes stand where the page has
+    them, with the page's own "X said:" line, and links in posts are kept. All posts of a page are read, up to 50 or
+    more; the limit was 25. Replies on later pages have their number in the thread, and the first post there is no longer
+    called the original post. Times without a time zone no longer get one.
+  - `github-gist` keeps the indentation and empty lines of the code, and names the language.
+  - `aftership-tracking-page` and `branded-tracking-pack` read ParcelPanel pages and no longer read pages of other
+    services as tracking pages.
+  - `gorgias-reamaze` uses the article links of the page. Links built from a name alone did not work.
+  - `pacer-case-locator` and `state-court-portals` keep the links and the answers of a page, and show the heading once.
+  - `imdb-datasets` lists the dataset files that a page describes. `bandcamp` shows all tags of an album.
+  - `townnews-blox` shows author and date and leaves out teasers and donation requests.
+  - `chambermaster-growthzone` shows the whole address, opening hours and all of the "About" text of a member.
 - **Storefront, recipe, software and help center extractors are pure-data specs (DSL batch 52).** 1,081 of 1,124 routes
   (96.2%) are pure data. The output changes where the old one was wrong or incomplete:
   - `headless-commerce`, `legacy-cart` and `sfcc-demandware`: show availability, category, MPN, color, rating and

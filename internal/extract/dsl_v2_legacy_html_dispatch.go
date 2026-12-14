@@ -101,6 +101,24 @@ func registerBuiltinHTMLModesBatch51() {
 	})
 }
 
+// registerBuiltinHTMLModesBatch53 registers the forum, gist, news, directory and court modes that moved to dslV2 routes in
+// DSL v2 batch 53; called once by ensureBuiltinHTMLModesRegistered. The store and media modes of that batch stay in the
+// tables of their own files.
+func registerBuiltinHTMLModesBatch53() {
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"xenforo_html":                 "xenforo-thread",
+		"vanilla_forums_html":          "vanilla-forums",
+		"classic_forum_pack_html":      "classic-forum-pack",
+		"modern_community_pack_html":   "modern-community-pack",
+		"gist_files":                   "github-gist",
+		"townnews_blox_html":           "townnews-blox",
+		"chambermaster_html":           "chambermaster-growthzone",
+		"laserfiche_missing_repo_html": "laserfiche-weblink",
+		"pacer_case_locator_html":      "pacer-case-locator",
+		"state_court_portals_html":     "state-court-portals",
+	})
+}
+
 // registerBuiltinHTMLModesBatch52 registers the help center, schema.org and big-box retail modes that moved to dslV2
 // routes in DSL v2 batch 52; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesBatch52() {

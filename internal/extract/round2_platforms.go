@@ -88,9 +88,7 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 // IsRound2HTMLMode reports whether mode is handled by the round-2 HTML extractors.
 func IsRound2HTMLMode(mode string) bool {
 	switch mode {
-	case "chambermaster_html",
-		"job_boards_jsonld_html",
-		"laserfiche_missing_repo_html":
+	case "job_boards_jsonld_html":
 		return true
 	default:
 		return false
@@ -119,8 +117,7 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
 	}
-	// The missing-repo mode reads WebLink's own error page, so it must not be filtered as an error shell.
-	if mode != "laserfiche_missing_repo_html" && waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -128,12 +125,8 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	}
 	var out *DeclarativePostFetchResult
 	switch mode {
-	case "chambermaster_html":
-		out = round2RunChamberMaster(rawHTML, u, extractorID)
 	case "job_boards_jsonld_html":
 		out = round2RunJobBoards(rawHTML, u, extractorID)
-	case "laserfiche_missing_repo_html":
-		out = round2RunLaserficheMissingRepo(rawHTML, u, extractorID)
 	}
 	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
@@ -144,19 +137,9 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 // round2Fingerprint is the cheap per-mode pre-check: the platform marker or a JSON-LD script token.
 func round2Fingerprint(mode, rawHTML string) bool {
 	switch mode {
-	case "chambermaster_html":
-		return round2IsChamberMaster(rawHTML)
-	case "laserfiche_missing_repo_html":
-		return round2IsLaserficheCookieError(rawHTML) || round2HasFold(rawHTML, "crawlerprerender")
 	default:
 		return hasJSONLDScriptToken(rawHTML)
 	}
-}
-
-// round2HasFold reports whether s contains any of the lowercase ASCII needles, case-insensitively, without
-// allocating a lowercased copy of the page.
-func round2HasFold(s string, lowerNeedles ...string) bool {
-	return containsAnyFoldASCIIExtract(s, lowerNeedles...)
 }
 
 func round2DefaultExtractorID(mode string) string {
@@ -165,12 +148,8 @@ func round2DefaultExtractorID(mode string) string {
 		return "civicplus"
 	case "courseleaf_courses_html":
 		return "courseleaf"
-	case "chambermaster_html":
-		return "chambermaster-growthzone"
 	case "job_boards_jsonld_html":
 		return "job-boards-jsonld-pack"
-	case "laserfiche_missing_repo_html":
-		return "laserfiche-weblink"
 	default:
 		return ""
 	}

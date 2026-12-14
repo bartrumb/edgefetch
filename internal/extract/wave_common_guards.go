@@ -1616,39 +1616,6 @@ func waveCommonSafeHTTPSURL(raw, baseURL string) string {
 	return ""
 }
 
-func waveCommonResolveHTTPURL(rawRef, baseURL string, allowProtoRel bool) string {
-	ref := strings.TrimSpace(stdhtml.UnescapeString(rawRef))
-	lowRef := strings.ToLower(ref)
-	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(lowRef, "javascript:") || strings.HasPrefix(lowRef, "mailto:") {
-		return ""
-	}
-	if allowProtoRel && strings.HasPrefix(ref, "//") {
-		ref = "https:" + ref
-	}
-	u, err := url.Parse(ref)
-	if err != nil {
-		return ""
-	}
-	if u.IsAbs() {
-		if u.Scheme == "https" || u.Scheme == "http" {
-			return u.String()
-		}
-		return ""
-	}
-	if baseURL == "" {
-		return ""
-	}
-	b, err := url.Parse(baseURL)
-	if err != nil {
-		return ""
-	}
-	res := b.ResolveReference(u)
-	if res.Scheme == "https" || res.Scheme == "http" {
-		return res.String()
-	}
-	return ""
-}
-
 func waveCommonEscapeCell(s string, maxRunes int) string {
 	if maxRunes > 0 {
 		s = SanitizeSchemaPlainField(s, maxRunes)

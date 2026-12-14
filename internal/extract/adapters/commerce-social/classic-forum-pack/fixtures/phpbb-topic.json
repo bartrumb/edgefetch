@@ -1,0 +1,13 @@
+{
+  "adapterId": "classic-forum-pack",
+  "mode": "html",
+  "inputUrl": "https://forum.image-line.com/viewtopic.php?t=350118",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Loop a recording - Image-Line Forum</title></head><body><h2 class=\"topic-title\"><a href=\"./viewtopic.php?t=350118\">Loop a recording</a></h2><div id=\"p2083977\" class=\"post has-profile bg2\"><div class=\"inner\"><dl class=\"postprofile\" id=\"profile2083977\"><dt><a href=\"./memberlist.php?mode=viewprofile&amp;u=977\" style=\"color: #105289;\">TomasK</a></dt><dt><a class=\"postedTime\" href=\"./viewtopic.php?p=2083977#p2083977\">Sat Nov 21, 2026 1:21 pm</a></dt></dl><div class=\"postbody\"><div id=\"post_content2083977\"><h3 class=\"first\"><a href=\"#p2083977\">Loop a recording</a></h3><div class=\"content\">Can the recorder repeat one part of a song?<br>I want several takes.</div></div></div></div></div><div id=\"p2084003\" class=\"post has-profile bg2\"><div class=\"inner\"><dl class=\"postprofile\" id=\"profile2084003\"><dt><a href=\"./memberlist.php?mode=viewprofile&amp;u=903\" style=\"color: #105289;\">OlgaR</a></dt><dt><a class=\"postedTime\" href=\"./viewtopic.php?p=2084003#p2084003\">Sun Nov 22, 2026 8:05 am</a></dt></dl><div class=\"postbody\"><div id=\"post_content2084003\"><h3 class=\"first\"><a href=\"#p2084003\">Loop a recording</a></h3><div class=\"content\"><blockquote class=\"uncited\"><div>Can the recorder repeat one part of a song?</div></blockquote>Yes, turn on <strong>loop recording</strong>.</div></div></div></div></div></body></html>",
+  "expectTitleIncludes": "Loop a recording",
+  "expectMarkdownIncludes": [
+    "TomasK",
+    "I want several takes.",
+    "OlgaR",
+    "> Can the recorder repeat one part of a song?"
+  ]
+}

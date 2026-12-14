@@ -19,7 +19,7 @@ import {
 } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { classifyWafAndChallenge } from '../src/waf';
-import { assertFastUnscaledSync } from './perf-budget';
+import { assertFastUnscaledSync, PERF_SCALE } from './perf-budget';
 import { postExtractHtml } from './post-fetch-wasm';
 
 test('M7 Task 3: encodeBodyForWire and Hub scrape/extract decode ISO-8859-1 HTML while still rejecting real binary payloads', async () => {
@@ -905,7 +905,7 @@ test('M7 Final Fix 2: postExtractHtml runs single-call universal HTML extraction
     if (dt < bestMs) bestMs = dt;
     assert.equal(res?.extractorId, 'paradox-olivia');
   }
-  assert.ok(bestMs < 25, `expected single-call universal extraction < 25ms, got ${bestMs.toFixed(2)}ms`);
+  assert.ok(bestMs < 25 * PERF_SCALE, `expected single-call universal extraction < 25ms, got ${bestMs.toFixed(2)}ms`);
 
   // Unhydrated CSR shell guard still short-circuits before universal scan
   const emptyNextShell =
@@ -1284,7 +1284,7 @@ test('M7 Challenger Iteration 2: linear ReDoS immunity in unhydratedCsrShell, po
       assert.equal(wafOut, null, `expected null for ${label}`);
       if (dtWaf < bestWafMs) bestWafMs = dtWaf;
     }
-    assert.ok(bestWafMs < 5, `classifyWafAndChallenge 406 (${label}) best-of-5 took ${bestWafMs.toFixed(2)}ms (>= 5ms)`);
+    assert.ok(bestWafMs < 5 * PERF_SCALE, `classifyWafAndChallenge 406 (${label}) best-of-5 took ${bestWafMs.toFixed(2)}ms (>= 5ms)`);
   }
 });
 

@@ -54,7 +54,7 @@ htmlRoutes:
           - sign in to view
           - please sign in to continue
       vars:
-        _mark: { regexExtract: { source: raw, pattern: '(?i)(<redoc[\s>]|<elements-api[\s>]|__redoc_state__|class="redoc-wrap|class="swagger-ui)', group: 1 } }
+        _mark: { regexExtract: { source: raw, pattern: '(?i)(<redoc[\s>]|class="redoc-wrap|<elements-api[\s>]|class="swagger-ui|__redoc_state__)', group: 1 } }
         redocSpec: { whenVars: [ _mark ], cssAttr: { selector: redoc, attr: spec-url } }
         stoplightSpec: { whenVars: [ _mark ], cssAttr: { selector: elements-api, attr: apidescriptionurl } }
         swaggerSpec: { whenVars: [ _mark ], cssAttr: { selector: '.swagger-ui .info a.link', attr: href }, steps: [ { op: regex, pattern: '(?i)(?:\.json|\.ya?ml|api-docs)' } ] }

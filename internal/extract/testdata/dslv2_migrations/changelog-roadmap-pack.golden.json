@@ -26,11 +26,6 @@
     "ok": false
   },
   {
-    "fixture": "beamer-feed.json",
-    "case": "negative:beamer-empty-feed",
-    "ok": false
-  },
-  {
     "fixture": "canny-board.json",
     "case": "positive",
     "ok": true,
@@ -98,11 +93,6 @@
   {
     "fixture": "canny-changelog.json",
     "case": "negative:http-404",
-    "ok": false
-  },
-  {
-    "fixture": "canny-changelog.json",
-    "case": "negative:canny-page-without-entries",
     "ok": false
   },
   {

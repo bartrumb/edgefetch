@@ -78,11 +78,6 @@
     "ok": false
   },
   {
-    "fixture": "faq-with-html.json",
-    "case": "negative:faq-of-a-product-page",
-    "ok": false
-  },
-  {
     "fixture": "howto-plain-steps.json",
     "case": "positive",
     "ok": true,

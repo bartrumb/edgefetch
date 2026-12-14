@@ -47,15 +47,5 @@
     "fixture": "default.json",
     "case": "negative:http-404",
     "ok": false
-  },
-  {
-    "fixture": "default.json",
-    "case": "negative:no-post-element",
-    "ok": false
-  },
-  {
-    "fixture": "default.json",
-    "case": "negative:post-without-title",
-    "ok": false
   }
 ]

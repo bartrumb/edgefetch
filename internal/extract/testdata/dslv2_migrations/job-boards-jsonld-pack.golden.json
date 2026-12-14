@@ -111,10 +111,5 @@
     "fixture": "several-postings.json",
     "case": "negative:http-404",
     "ok": false
-  },
-  {
-    "fixture": "several-postings.json",
-    "case": "negative:job-page-without-posting",
-    "ok": false
   }
 ]

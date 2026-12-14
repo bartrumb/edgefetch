@@ -3986,6 +3986,11 @@
             "POST"
           ]
         },
+        "notFoundText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "overridePathIf": {
           "type": "object",
           "additionalProperties": false,

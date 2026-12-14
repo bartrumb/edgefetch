@@ -2,7 +2,7 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.60] - 2026-12-14
 
 ### Fixed
 - `bosch-ebike-help` answers `not_found` for an error code that does not exist. It opened and rendered the help page, which

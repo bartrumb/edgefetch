@@ -2,6 +2,12 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+- A page with one very long line of link reference markers (`]:`) no longer keeps the extractor busy. The time grew with
+  the square of the length: a 1 MB README took almost two minutes.
+
 ## [2.8.60] - 2026-12-14
 
 ### Fixed

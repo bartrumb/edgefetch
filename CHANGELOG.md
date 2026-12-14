@@ -5,6 +5,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- A page with a `<` inside a script no longer comes back empty. Server-rendered Angular pages have such a script above
+  the content, and everything after it was dropped.
+- A result list no longer comes back as only its pager when the site wraps just the pager in `<article>`.
+- `ftc-cases` shows the date of the case again. Since v2.8.50 it took the date of the newest press release in the site menu.
 - `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
   company filter dropped every job and the answer was an empty list with full coverage.
 - `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the

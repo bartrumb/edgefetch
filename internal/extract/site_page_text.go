@@ -13,6 +13,8 @@ const (
 
 	// minArticleWords is the least text `<article>` elements must hold to stand for a page that has more text elsewhere.
 	minArticleWords = 10
+	// maxControlArticleWords is the longest `<article>` text that can be only page controls, such as a pager.
+	maxControlArticleWords = 60
 )
 
 // appendPageTextToThinSiteMarkdown keeps a page's own text when a site adapter returned only a summary of it. Many
@@ -39,13 +41,24 @@ func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 }
 
 // articlesMissPageText reports whether a page's `<article>` elements hold almost no text while the page does. Some
-// shops wrap only gallery images in `<article>`; using those as the page body would return nothing.
+// shops wrap only gallery images in `<article>`; using those as the page body would return nothing. Others wrap only the
+// pager below a result list, which is short text without a heading or paragraph.
 func articlesMissPageText(articlesHTML, pageHTML string) bool {
 	text := func(fragment string) string {
 		return stripHTMLTagsQuoteAwareLinearFullDocGo(fragment, " ", maxHTMLScanCharsFullDocGo)
 	}
-	return countTextWordsUpToFullDocGo(text(articlesHTML), minArticleWords) < minArticleWords &&
-		countTextWordsUpToFullDocGo(text(pageHTML), minPageTextWords) >= minPageTextWords
+	words := countTextWordsUpToFullDocGo(text(articlesHTML), maxControlArticleWords)
+	if words >= minArticleWords && (words >= maxControlArticleWords || !holdsOnlyControls(articlesHTML)) {
+		return false
+	}
+	need := max(minPageTextWords, 5*words)
+	return countTextWordsUpToFullDocGo(text(pageHTML), need) >= need
+}
+
+// holdsOnlyControls reports whether a fragment holds a form control but no heading or paragraph.
+func holdsOnlyControls(fragment string) bool {
+	return hasAnyOpenTagFoldASCIIFullDocGo(fragment, []string{"select", "button", "input"}) &&
+		!hasAnyOpenTagFoldASCIIFullDocGo(fragment, []string{"p", "h1", "h2", "h3", "h4", "h5", "h6"})
 }
 
 // adapterOutputIsComplete reports whether a built-in adapter declares completeOutput.

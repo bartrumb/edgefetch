@@ -23,6 +23,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -207,6 +208,8 @@ type RouteDeps struct {
 	ExecuteWebSearch     func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
 	CatalogStore         *catalog.CatalogStore
 	ListConnectedMcp     func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
+	// SaveConnectedMcpTools stores the sanitised tool list of a connector, which call_tool is later checked against.
+	SaveConnectedMcpTools func(ownerID, serverID, remoteURL string, tools []mcpfed.CachedMCPToolSchema)
 }
 
 const interactSessionTTL = 3 * time.Minute

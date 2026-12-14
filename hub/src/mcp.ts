@@ -3644,6 +3644,8 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     ownerSecret: resolvedDeps.ownerSecret,
     mcpToken: resolvedDeps.mcpToken,
     store: resolvedDeps.oauthStore,
+    // MCP is also served at `/`, so the scope cannot come from the path.
+    callerKeyScope: 'mcp',
   });
   if (!auth.ok) {
     return Response.json(

@@ -2,6 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **A self-hosted hub no longer runs without sign-in when its setup fails.** With a bad vault key or a damaged state file and only `MCP_TOKEN` set, the hub used to accept requests without a token. `edgefetch --mode=hub` now stops with an error.
+- **Removing a GitHub user ends their access.** Sessions, access tokens and refresh tokens on a self-hosted hub now follow the current `GITHUB_ALLOWED_USERS`, `SIGNUP_MODE` and `GITHUB_OWNER_ID`. Organisation membership is checked with GitHub again after five minutes, as on the Cloudflare hub.
+- **Connector tools must be listed before they are called.** A self-hosted hub now saves the list from `list_tools` and refuses a custom connector's tool that is not in it, so the tool allowlist and write consent always apply. Run `list_tools` once for connectors you added earlier.
+- **Signed-in members no longer see the operator's nodes or host statistics** on a self-hosted hub.
+- **Caller keys need the `mcp` scope for MCP at `/` too**, not only at `/mcp`.
+- **Custom request headers stay off once a redirect leaves the requested origin.** They were sent again when the redirect chain came back, or went to another port or scheme of the same host.
+- **Results no longer show the egress proxy's address** in `timing.remoteAddr` or in error messages.
+
 ## [2.8.61] - 2026-12-14
 
 ### Security

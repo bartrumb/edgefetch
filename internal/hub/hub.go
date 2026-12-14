@@ -244,6 +244,9 @@ type Server struct {
 	authMgr    *hubauth.Manager
 	routes     *RouteHandler
 
+	// authInitErr is set when authMgr could not be built; the hub then refuses every request that needs a caller.
+	authInitErr error
+
 	mu                 sync.Mutex
 	startupBypassHosts []string
 	adminBypassRec     mcpfed.StoredRobotsBypassRecord
@@ -284,6 +287,10 @@ func ParseAgentTokensJSON(raw string) (map[string]string, error) {
 	}
 	return out, nil
 }
+
+// AuthSetupError returns why sign-in could not be set up, or nil. A server with such an error answers only the health
+// and public metadata routes.
+func (s *Server) AuthSetupError() error { return s.authInitErr }
 
 // NewServer constructs a ready-to-serve Go Hub `http.Handler`.
 func NewServer(cfg Config) *Server {
@@ -614,6 +621,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.authInitErr != nil {
+		httpSpan.Suppress()
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "auth_setup_failed", "message": "The hub could not set up sign-in, so it refuses requests. See hub_auth_setup_failed in the hub log."})
+		return
+	}
 	if s.authMgr != nil {
 		if !s.cfg.DisableOAuth && s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
 			return

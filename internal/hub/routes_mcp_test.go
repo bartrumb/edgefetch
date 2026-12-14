@@ -78,7 +78,8 @@ func newRouteTestEnv(t *testing.T, opClient *http.Client) *routeTestEnv {
 			if ep == "" {
 				return nil, nil
 			}
-			return []ConnectedMcpConfig{{ID: "docs-mcp", Name: "Docs MCP", EndpointURL: ep, Transport: "streamable-http", AuthType: "headers", Enabled: true, PlainHeaders: map[string]string{"X-Custom-Token": "secret-tok-999"}}}, nil
+			return []ConnectedMcpConfig{{ID: "docs-mcp", Name: "Docs MCP", EndpointURL: ep, Transport: "streamable-http", AuthType: "headers", Enabled: true, PlainHeaders: map[string]string{"X-Custom-Token": "secret-tok-999"},
+				ToolsCache: []map[string]any{{"name": "read_doc", "readOnlyHint": true, "inputSchema": map[string]any{"type": "object"}}}}}, nil
 		},
 	}
 	rte.handler = NewRouteHandler(deps)

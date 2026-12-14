@@ -1257,6 +1257,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			Getenv:             deps.getenv,
 		})
 		defer func() { _ = goHub.Close() }()
+		if err := goHub.AuthSetupError(); err != nil {
+			log.Error("hub_not_started", slog.String("error", "sign-in setup failed: "+err.Error()))
+			_ = ln.Close()
+			return 2
+		}
 		handler = goHub
 	} else {
 		handler = crawl.NewAuthenticatedHandler(crawler, allow, serverToken)

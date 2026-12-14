@@ -207,6 +207,9 @@ func (h *RouteHandler) executeMCPToolCall(
 
 	switch name {
 	case "list_agents":
+		if !p.MaySeeFleet() {
+			return formatMCPToolPayload(map[string]any{"connected": 0, "agents": []any{}}, false)
+		}
 		return formatMCPToolPayload(h.listAgents(), false)
 
 	case "find_extractors":

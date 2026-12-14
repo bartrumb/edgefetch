@@ -53,6 +53,20 @@ func TestSelectAllHTMLToMdQuotes(t *testing.T) {
 	}
 }
 
+// TestQuotedCodeBecomesSpans: code in a quote keeps its lines and indentation without a fence, whatever backticks it has.
+func TestQuotedCodeBecomesSpans(t *testing.T) {
+	for in, want := range map[string]string{
+		"Al:\n\n```go\nif a {\n\tb()\n\n}\n```\n\nend": "Al:\n\n`if a {`\n`\tb()`\n\n`}`\n\nend",
+		"````\na\n```\nx `y`\n````":                    "`a`\n```` ``` ````\n`` x `y` ``",
+		"~~~\na\n```\n~~~":                             "`a`\n```` ``` ````",
+		"inline ```a``` stays":                         "inline ```a``` stays",
+	} {
+		if got := fencesToCodeSpans(in); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
 // TestSelectAllQuotesKeepTypedLinksAsText: link syntax typed into a post or a quote title is text, with or without a quote.
 func TestSelectAllQuotesKeepTypedLinksAsText(t *testing.T) {
 	for _, body := range []string{"<p>[a](/b) (c)</p>", "<blockquote><div>[a](/b) said:</div></blockquote>"} {

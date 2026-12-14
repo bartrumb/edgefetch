@@ -57,7 +57,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Forum, gist, parcel tracking, court and directory extractors are pure-data specs (DSL batch 53).** 1,096 of 1,124
   routes (97.5%) are pure data. The output changes where the old one was wrong or incomplete:
   - `xenforo-thread`, `vanilla-forums`, `classic-forum-pack` and `modern-community-pack`: quotes stand where the page has
-    them, with the page's own "X said:" line, and links in posts are kept. All posts of a page are read, up to 50 or
+    them, with the page's own "X said:" line, quoted code keeps its lines, and links in posts are kept. All posts of a page are read, up to 50 or
     more; the limit was 25. Replies on later pages have their number in the thread, and the first post there is no longer
     called the original post. Times without a time zone no longer get one.
   - `github-gist` keeps the indentation and empty lines of the code, and names the language.

@@ -125,3 +125,16 @@ func TestBatch53PageChecksAreLiteral(t *testing.T) {
 		}
 	}
 }
+
+// TestForumQuoteKeepsCodeAndCells goes through the whole pipeline: its sanitizer escapes a fence in a quote.
+func TestForumQuoteKeepsCodeAndCells(t *testing.T) {
+	const page = `<!doctype html><html><head><title>T</title></head><body><h1 class="p-title-value">Topic</h1><article class="message message--post" data-author="Al"><div class="bbWrapper">` +
+		`<blockquote><p>Bo said:</p><pre><code>for i:
+  a[i](b) &lt;svg onload=1&gt;</code></pre></blockquote><p>Yes.</p><table><tr><td><blockquote>one | two</blockquote></td><td>three</td></tr></table></div></article></body></html>`
+	md := ExtractHTMLDocumentFull(page, FullExtractOptions{BaseURL: "https://forum.example.com/threads/topic.1/", OnlyMainContent: true}).Markdown
+	for _, want := range []string{"> Bo said:\n>\n> `for i:`\n> `  a[i](b) &lt;svg onload=1>`", "| one \\| two | three |"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in:\n%s", want, md)
+		}
+	}
+}

@@ -65,12 +65,15 @@ func quotesToMarkdown(n *htmlNode, skip map[*domNodeDOM]bool, hctx *htmlReadCont
 		if !found {
 			continue // inside an excluded element
 		}
-		body := quotesToMarkdown(q, skip, hctx, depth-1, left)
+		body := fencesToCodeSpans(quotesToMarkdown(q, skip, hctx, depth-1, left))
 		lineStart := before[strings.LastIndexByte(before, '\n')+1:]
 		if strings.Trim(lineStart, " ") == "" && (after == "" || after[0] == '\n') {
 			body = quoteLines(body)
 		} else {
 			body = strings.Join(strings.Fields(body), " ") // in a list item or a table cell
+			if strings.HasPrefix(lineStart, "|") {
+				body = strings.ReplaceAll(strings.ReplaceAll(body, `\|`, "|"), "|", `\|`)
+			}
 		}
 		if body == "" {
 			after = strings.TrimLeft(after, "\n")
@@ -103,4 +106,49 @@ func quoteLines(md string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// fencesToCodeSpans writes each line of a fenced block as a code span. The sanitizer trusts a fence only outside
+// quotes and lists: it escapes the fence lines in a quote and then reads the code as prose.
+func fencesToCodeSpans(md string) string {
+	if !strings.Contains(md, "```") && !strings.Contains(md, "~~~") {
+		return md
+	}
+	lines := strings.Split(md, "\n")
+	out := lines[:0]
+	var fenceCh byte
+	fenceLen := 0
+	for _, line := range lines {
+		ch, n, rest, ok := parseFenceRun(line)
+		switch {
+		case fenceLen == 0 && ok && (ch == '~' || !strings.Contains(rest, "`")):
+			fenceCh, fenceLen = ch, n
+		case fenceLen > 0 && ok && ch == fenceCh && n >= fenceLen && strings.TrimSpace(rest) == "":
+			fenceLen = 0
+		case fenceLen > 0 && strings.TrimSpace(line) != "":
+			out = append(out, codeSpanLine(line))
+		default:
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// codeSpanLine keeps the indentation inside the span and uses more backticks than the line has in a row.
+func codeSpanLine(line string) string {
+	longest, run := 0, 0
+	for i := 0; i < len(line); i++ {
+		if line[i] != '`' {
+			run = 0
+			continue
+		}
+		run++
+		longest = max(longest, run)
+	}
+	line = strings.TrimRight(line, " \t\r")
+	if longest > 0 {
+		line = " " + line + " "
+	}
+	ticks := strings.Repeat("`", longest+1)
+	return ticks + line + ticks
 }

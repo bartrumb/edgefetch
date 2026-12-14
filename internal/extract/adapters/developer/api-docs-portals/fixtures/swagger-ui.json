@@ -1,0 +1,19 @@
+{
+  "adapterId": "api-docs-portals",
+  "mode": "html",
+  "inputUrl": "https://api.example.com/",
+  "mockPayload": "<!doctype html><html><head><title>Swagger UI</title></head><body><div class=\"swagger-ui\"><div class=\"info\"><hgroup class=\"main\"><h1 class=\"title\">Pet Store</h1><a class=\"link\" href=\"/v2/swagger.json\"><span class=\"url\">/v2/swagger.json</span></a></hgroup><div class=\"description\"><p>A sample <b>pet</b> server.</p></div></div><div class=\"opblock\"><div class=\"opblock-summary\"><button><span class=\"opblock-summary-method\">GET</span><div><span class=\"opblock-summary-path\">/pet/{petId}</span><div class=\"opblock-summary-description\">Find a pet</div></div></button></div></div><div class=\"opblock\"><div class=\"opblock-summary\"><button><span class=\"opblock-summary-method\">POST</span><div><span class=\"opblock-summary-path\">/pet</span><div class=\"opblock-summary-description\">Add `x` [y](https://evil.example/)</div></div></button></div></div></div></body></html>",
+  "expectTitleIncludes": "Pet Store",
+  "expectMarkdownIncludes": [
+    "https://api.example.com/v2/swagger.json",
+    "A sample **pet** server.",
+    "- `GET /pet/{petId} Find a pet`\n- `POST /pet Add 'x' [y](https://evil.example/)`"
+  ],
+  "negativeCases": [
+    {
+      "name": "no-portal",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>About Swagger</title></head><body><main><h1>About Swagger</h1><p>Swagger UI and Redocly draw an API reference from a file.</p></main></body></html>"
+    }
+  ]
+}

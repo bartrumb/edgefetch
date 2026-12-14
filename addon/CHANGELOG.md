@@ -14,6 +14,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
 
 ### Fixed
+- `api-docs-portals` reads a page only when it holds an API reference (Redoc, Stoplight Elements or Swagger UI). It took
+  pages that only have a word such as "stoplight" in their text, and guides on documentation sites, and joined their
+  headings and lists into one paragraph. It now also gives the address of the spec when the page has a relative link, and
+  lists the operations of a Swagger UI page one per line.
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
 - `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of

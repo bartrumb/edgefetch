@@ -8,12 +8,12 @@ domains:
   - petstore3.swagger.io
   - redocly.com
   - www.postman.com
-  - learn.openapis.org
+  - petstore.swagger.io
 universalEngine: true
 auth_mode: pub
 exampleUrls:
   - https://petstore3.swagger.io/api/v3/openapi.json
-  - https://learn.openapis.org/
+  - https://petstore.swagger.io/
 routes:
   - match:
       anyOf:
@@ -42,7 +42,10 @@ htmlRoutes:
       dsl: 2
       source:
         kind: html
+      # A page counts only when it holds an API reference, not when its text names such a tool: release notes of a bike
+      # motor said "stoplight". Guides on the sites of these tools are normal pages too.
       guard:
+        requireVars: [ portal, title, hasContent ]
         rejectNegativeShell: true
         rejectWafProbe: true
         rejectAnyProbe:
@@ -50,196 +53,48 @@ htmlRoutes:
           - you must be logged in
           - sign in to view
           - please sign in to continue
-        requireVars:
-          - portalGate
-        fallbackUnlessVars:
-          - _never
       vars:
-        knownHost:
-          template: "{host}"
+        _mark: { regexExtract: { source: raw, pattern: '(?i)(<redoc[\s>]|<elements-api[\s>]|__redoc_state__|class="redoc-wrap|class="swagger-ui)', group: 1 } }
+        redocSpec: { whenVars: [ _mark ], cssAttr: { selector: redoc, attr: spec-url } }
+        stoplightSpec: { whenVars: [ _mark ], cssAttr: { selector: elements-api, attr: apidescriptionurl } }
+        swaggerSpec: { whenVars: [ _mark ], cssAttr: { selector: '.swagger-ui .info a.link', attr: href }, steps: [ { op: regex, pattern: '(?i)(?:\.json|\.ya?ml|api-docs)' } ] }
+        specUrl: { coalesceVars: [ redocSpec, stoplightSpec, swaggerSpec ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        redocPage: { whenVars: [ _mark ], cssAttr: { selector: '.redoc-wrap', attr: class } }
+        swaggerPage: { whenVars: [ _mark ], cssAttr: { selector: '.swagger-ui', attr: class } }
+        portal: { coalesceVars: [ specUrl, redocPage, swaggerPage ] }
+        heading: { cssText: [ h1, '.swagger-ui .info .title' ] }
+        ogTitle: { metaKeys: [ 'og:title' ] }
+        pageTitle: { cssText: [ 'head title', title ] }
+        title:
+          coalesceVars: [ heading, ogTitle, pageTitle ]
           steps:
-            - op: regex
-              mode: match
-              ignoreCase: true
-              pattern: (?:^|\.)(?:redocly\.com|postman\.com|stoplight\.io|swagger\.io|openapis\.org)$
-        portalProbe:
-          regexExtract:
-            source: raw
-            pattern: (<redoc|spec-url=|__redoc_state__|redocly|elements-api|stoplight|postman-public|data-spec-url)
-        portalGate:
-          coalesceVars:
-            - knownHost
-            - portalProbe
-        _never:
-          literal: ""
+            - { op: plainField, maxChars: 260 }
+            - { op: rejectNegativeTitle, values: [ sign in, log in, login, forbidden ] }
+        desc: { metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 600 } ] }
+        body: { whenVars: [ portal ], cssHtmlToMd: [ .redoc-wrap, .swagger-ui .info .description, main, article ], cssHtmlToMdExclude: [ h1, 'script, style, noscript, template, svg', 'button, select, form, nav' ], markdownFormatted: true }
+        # Swagger UI writes each operation into a button.
+        opLines: { whenVars: [ swaggerPage ], cssAllText: { selector: .opblock-summary, limit: 200, join: "\n" }, steps: [ { op: replaceLiteral, from: '`', to: "'" }, { op: replaceLiteral, from: "\n", to: "`\n- `" } ] }
+        operations: { whenVars: [ opLines ], template: '- `{opLines}`', markdownFormatted: true }
+        hasContent: { coalesceVars: [ specUrl, body, operations ] }
+        # Many portals repeat the description at the top of the page.
+        intro: { coalesceVars: [ desc ], steps: [ { op: when, when: { var: body, op: truthy, not: true } } ] }
       emit:
-        titleTemplate: unused
-      fallback:
-        dsl: 2
-        source:
-          kind: html
-          html:
-            selectAll:
-              anchors:
-                css: a[href]
-                maxItems: 60
-                fields:
-                  href:
-                    cssAttr:
-                      selector: :scope
-                      attr: href
-        guard:
-          requireVars:
-            - shellOk
-            - title
-            - hasContent
-        vars:
-          shellOk:
-            literal: "1"
-          pageLinks:
-            paths:
-              - anchors
-            each:
-              paths:
-                - href
-              steps:
-                - op: when
-                  when:
-                    any:
-                      - op: prefix
-                        value: /
-                      - op: prefix
-                        ignoreCase: true
-                        value: https://
-                  else: ""
-                - op: resolveUrl
-            dedupe: {}
-            limit: 20
-            join: |+
-              
-          h1:
-            cssText:
-              - h1
-          ogT:
-            metaKeys:
-              - og:title
-          docT:
-            cssText:
-              - title
-          title:
-            coalesceVars:
-              - h1
-              - ogT
-              - docT
-            steps:
-              - op: plainField
-                maxChars: 260
-              - op: rejectNegativeTitle
-                values:
-                  - sign in
-                  - log in
-                  - login
-                  - deps.dev
-                  - civitai
-                  - replicate
-                  - kaggle
-                  - repology
-                  - docs.rs
-                  - forbidden
-          redocSpec:
-            cssAttr:
-              selector: redoc
-              attr: spec-url
-            requireHttps: true
-          stoplightSpec:
-            cssAttr:
-              selector: elements-api
-              attr: apiDescriptionUrl
-            requireHttps: true
-          specUrl:
-            coalesceVars:
-              - redocSpec
-              - stoplightSpec
-            steps:
-              - op: when
-                when:
-                  op: prefix
-                  ignoreCase: true
-                  value: https://
-                else: ""
-          desc:
-            metaKeys:
-              - description
-              - og:description
-            steps:
-              - op: plainField
-                maxChars: 600
-          descMeta:
-            coalesceVars:
-              - desc
-            sliceMax: 300
-          bodyRaw:
-            cssText:
-              - main
-              - article
-              - body
-            steps:
-              - op: plainField
-                maxChars: 8000
-          bodyOk:
-            coalesceVars:
-              - bodyRaw
-            steps:
-              - op: when
-                when:
-                  op: lenGte
-                  num: 40
-                then: "1"
-                else: ""
-          hasContent:
-            coalesceVars:
-              - specUrl
-              - desc
-              - bodyOk
-          bodyDiff:
-            coalesceVars:
-              - bodyRaw
-            steps:
-              - op: when
-                when:
-                  op: notEquals
-                  valueVar: desc
-                then: "{bodyRaw}"
-                else: ""
-          fullBody:
-            template: "{desc}"
-            steps:
-              - op: joinNonEmpty
-                sep: |+
-                  
-
-                values:
-                  - "{desc}"
-                  - "{bodyDiff}"
-        emit:
-          titleTemplate: "{title}"
-          descriptionVar: descMeta
-          bullets:
-            - label: Portal URL
-              template: "{requestUrl}"
-            - label: OpenAPI Spec URL
-              template: "{specUrl}"
-              whenVar: specUrl
-          bodyVar: fullBody
-          linksVars:
-            - specUrl
-            - pageLinks
-          keepEmptyRecordFields: true
-          recordFields:
-            source: api-docs-portals
-            title: "{title}"
-            url: "{requestUrl}"
-            specUrl: "{specUrl}"
-          pagination:
-            defaultTotal: 1
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        bullets:
+          - { label: Portal URL, template: '{requestUrl}' }
+          - { label: OpenAPI Spec URL, template: '{specUrl}', whenVar: specUrl }
+        sections:
+          - { textVar: intro, whenVar: intro }
+          - { heading: Operations, textVar: operations, whenVar: operations }
+        bodyVar: body
+        preserveBodyLinksFromVar: body
+        linksVars: [ specUrl ]
+        recordFields:
+          source: api-docs-portals
+          title: '{title}'
+          url: '{requestUrl}'
+          specUrl: '{specUrl}'
+        pagination:
+          defaultTotal: 1
 dsl: 2

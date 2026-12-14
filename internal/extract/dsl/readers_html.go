@@ -3670,8 +3670,9 @@ func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, bracket
 	return gap
 }
 
-// encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes.
-func encodeBracketsDOM(out string, at []int) string {
+// encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes. With plain set
+// the "[" before it is written the same way.
+func encodeBracketsDOM(out string, at []int, plain bool) string {
 	if len(at) == 0 {
 		return out
 	}
@@ -3679,6 +3680,11 @@ func encodeBracketsDOM(out string, at []int) string {
 	sb.Grow(len(out) + 4*len(at))
 	pos := 0
 	for _, p := range at {
+		if open := strings.LastIndexByte(out[pos:p], '['); plain && open >= 0 {
+			sb.WriteString(out[pos : pos+open])
+			sb.WriteString("&#91;")
+			pos += open + 1
+		}
 		sb.WriteString(out[pos:p])
 		sb.WriteString("&#93;")
 		pos = p + 1
@@ -3767,7 +3773,7 @@ func serializeNodesReplaceDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool, re
 	if linkGap != noLinkGapDOM {
 		brackets = brackets[:len(brackets)-1]
 	}
-	return encodeBracketsDOM(sb.String(), brackets)
+	return encodeBracketsDOM(sb.String(), brackets, plain)
 }
 
 func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {

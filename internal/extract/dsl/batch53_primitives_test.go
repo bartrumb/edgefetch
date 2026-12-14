@@ -62,7 +62,7 @@ func TestSelectAllQuotesKeepTypedLinksAsText(t *testing.T) {
 				seen += frag
 				return frag, nil
 			}})
-		if !strings.Contains(seen, "[a&#93;(/b)") {
+		if !strings.Contains(seen, "&#91;a&#93;(/b)") {
 			t.Errorf("%s reaches the converter as %q", body, seen)
 		}
 	}

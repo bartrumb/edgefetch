@@ -2,6 +2,14 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
+  company filter dropped every job and the answer was an empty list with full coverage.
+- `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the
+  location of Greenhouse postings.
+
 ## [2.8.61] - 2026-12-14
 
 ### Security

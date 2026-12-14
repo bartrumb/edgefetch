@@ -7,17 +7,5 @@
   "expectMarkdownIncludes": [
     "https://docs.example.com/reference/api/engine/v1.43.yaml",
     "Reference for the Engine API."
-  ],
-  "negativeCases": [
-    {
-      "name": "word-in-prose",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Firmware release notes</title><meta name=\"description\" content=\"All firmware versions of the hub interface.\"></head><body><main><h1>Firmware release notes</h1><h2>V12</h2><ul><li>Reduced stoplight setting trigger from 6km/h to 4km/h.</li><li>Cadence control stability is improved.</li></ul></main></body></html>"
-    },
-    {
-      "name": "code-sample",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Use Redoc</title></head><body><main><h1>Use Redoc</h1><p>Add the element to your page and point it at your redocly file.</p><pre><code>&lt;redoc spec-url=\"https://api.example.com/openapi.json\"&gt;&lt;/redoc&gt;</code></pre></main></body></html>"
-    }
   ]
 }

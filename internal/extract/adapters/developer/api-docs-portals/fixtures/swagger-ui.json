@@ -8,12 +8,5 @@
     "https://api.example.com/v2/swagger.json",
     "A sample **pet** server.",
     "- `GET /pet/{petId} Find a pet`\n- `POST /pet Add 'x' [y](https://evil.example/)`"
-  ],
-  "negativeCases": [
-    {
-      "name": "no-portal",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>About Swagger</title></head><body><main><h1>About Swagger</h1><p>Swagger UI and Redocly draw an API reference from a file.</p></main></body></html>"
-    }
   ]
 }

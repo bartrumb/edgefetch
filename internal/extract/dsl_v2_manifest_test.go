@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -130,6 +131,13 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		"https://misskey.io/notes/au4n1wud00cl0t3s": {"fediverse-pack", "fediverse-pack"},
 	}
 
+	// Reviewed changes of an adapter's own example hosts since v2.8.42: example URL -> its host candidates now. The listed
+	// adapters move to or from the front of the HTML chain; nothing else about the match may change.
+	intendedHostCandidates := map[string][]string{
+		"https://learn.openapis.org/":  nil,                  // a guide, not an API reference: api-docs-portals no longer reads it
+		"https://petstore.swagger.io/": {"api-docs-portals"}, // the new Swagger UI example
+	}
+
 	var changed []string
 	for _, exURL := range exampleURLs {
 		if wantTwin, ok := intendedTwinChanges[exURL]; ok {
@@ -177,6 +185,14 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 			}
 		}
 
+		if want, ok := intendedHostCandidates[exURL]; ok {
+			if !slices.Equal(hostsCur, want) || twinV42 != twinCur {
+				changed = append(changed, exURL+": intended hostCandidates "+strings.Join(want, "->")+" not resolved: "+strings.Join(hostsCur, "->"))
+			}
+			moved := func(id string) bool { return slices.Contains(hostsV42, id) || slices.Contains(hostsCur, id) }
+			htmlV42, htmlCur = slices.DeleteFunc(htmlV42, moved), slices.DeleteFunc(htmlCur, moved)
+			hostsV42 = hostsCur
+		}
 		if prefix, ok := intendedHTMLChainPrefix[exURL]; ok {
 			// The where-report chain is capped, so compare the shared overlap after the new leading route.
 			okChain := len(htmlV42) > 0 && len(htmlCur) >= len(prefix) && reflect.DeepEqual(htmlCur[:len(prefix)], prefix)

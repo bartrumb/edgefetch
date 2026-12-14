@@ -196,7 +196,7 @@ htmlRoutes:
         _prefilter:
           regexExtract:
             source: markup
-            pattern: (?i)(sw-content-layout|schoolwires\.|/schoolwires|cs-calendar|schoolmessenger\.|sw-calendar|sw-module|ui-article|/media/filter/news|blackboard\.com)
+            pattern: (?i)(sw-content-layout|schoolwires\.|"cs-calendar| cs-calendar|schoolmessenger\.|sw-calendar|sw-module|ui-article|/media/filter/news|blackboard\.com)
             group: 1
         ldOrgName:
           paths:
@@ -331,7 +331,7 @@ htmlRoutes:
         isSmPresence:
           regexExtract:
             source: markup
-            pattern: (?i)(schoolmessenger\.|cs-calendar|/media/filter/news)
+            pattern: (?i)(schoolmessenger\.|"cs-calendar| cs-calendar|/media/filter/news)
             group: 1
         platformLabel:
           literal: Blackboard WCM

@@ -71,6 +71,23 @@ func TestHostlessExtractorsDoNotClaimProse(t *testing.T) {
 	wg.Wait()
 }
 
+// TestHostlessExtractorsDoNotClaimSlugs links the article to pages of its own site whose address has an ordinary word, a
+// person's name or a platform's name in it.
+func TestHostlessExtractorsDoNotClaimSlugs(t *testing.T) {
+	var links strings.Builder
+	for _, slug := range strings.Fields(`/tags/blackboard /notes/a-blackboard-for-the-workshop /tags/bullhorn /notes/the-paradox-of-choice /careers
+		/author/olivia-smith /author/olivia /notes/bolivia-by-bike /athletics-calendar /tags/finalsite /notes/vfsresource.html
+		/tags/revize /notes/opencities-and-bikes /tags/coursedog /tags/edlio /tags/acalog /tags/instructure /tags/brightspot
+		/tags/lemmy /tags/peertube /tags/hubspot /tags/medusa /tags/junar /tags/prowly /tags/prezly /tags/prnewswire
+		/tags/memberclicks /tags/yourmembership /tags/crelate /tags/symplr /tags/apptegy /tags/schoolwires /notes/price-transparency`) {
+		links.WriteString(`<p><a href="` + slug + `">An older note</a> tells how it began.</p>`)
+	}
+	page := strings.Replace(proseArticle("the weather"), "<h2>Part two</h2>", links.String()+"<h2>Part two</h2>", 1)
+	if got := claimProseArticle(page); got != "" {
+		t.Errorf("%s claims an ordinary article because of a link on its own site", got)
+	}
+}
+
 func claimProseArticle(page string) string {
 	return ExtractHTMLDocumentFull(page, FullExtractOptions{BaseURL: proseArticleURL, OnlyMainContent: true}).ExtractorID
 }

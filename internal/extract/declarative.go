@@ -3358,6 +3358,11 @@ func asciiLowerExtractByte(b byte) byte {
 	return b
 }
 
+// LowerASCII lowers A-Z only, so a position in the result is the same position in s. Use it, not strings.ToLower, when a
+// position found in the lowered copy is applied to the original: strings.ToLower changes the length of some letters, such
+// as "İ" and the Kelvin sign, and of bytes that are not valid UTF-8.
+func LowerASCII(s string) string { return asciiLowerExtractString(s) }
+
 func asciiLowerExtractString(s string) string {
 	hasUpper := false
 	for i := 0; i < len(s); i++ {

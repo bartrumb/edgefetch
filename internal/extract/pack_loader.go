@@ -479,6 +479,9 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 	if errIssued != nil || errExpires != nil || !expiresAt.After(issuedAt) {
 		return reject("rejected_invalid_envelope", "issuedAt/expiresAt must be valid RFC3339 timestamps with expiresAt > issuedAt")
 	}
+	if expiresAt.Sub(issuedAt) > MaxPackLifetime {
+		return reject("rejected_invalid_envelope", fmt.Sprintf("a pack can be valid for at most %d days", int(MaxPackLifetime.Hours()/24)))
+	}
 	minVer, okMinVer := parseSemverDetailed(env.MinEngineVersion)
 	if !okMinVer {
 		return reject("rejected_invalid_envelope", fmt.Sprintf("invalid minEngineVersion %q", env.MinEngineVersion))
@@ -555,6 +558,9 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_manifest", err.Error())
 	}
 	if err := validateAllDSL1Regexes(bundle.Manifests); err != nil {
+		return reject("rejected_invalid_manifest", err.Error())
+	}
+	if err := checkPackRegexCost(bundle.Manifests); err != nil {
 		return reject("rejected_invalid_manifest", err.Error())
 	}
 
@@ -1288,6 +1294,9 @@ func VerifyPackDoesNotWidenBaseline(baseline, candidate []DeclarativeAdapterMani
 	for i := range candidate {
 		cm := &candidate[i]
 		candByID[cm.ID] = cm
+		if err := checkPackPrivileges(baseByID[cm.ID], cm); err != nil {
+			return err
+		}
 		for _, rawDom := range cm.Domains {
 			d := strings.ToLower(strings.TrimSpace(rawDom))
 			if d != "" {

@@ -13,6 +13,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Caller keys need the `mcp` scope for MCP at `/` too**, not only at `/mcp`.
 - **Custom request headers stay off once a redirect leaves the requested origin.** They were sent again when the redirect chain came back, or went to another port or scheme of the same host.
 - **Results no longer show the egress proxy's address** in `timing.remoteAddr` or in error messages.
+- **`--allow-private` no longer reaches cloud metadata addresses** such as `169.254.169.254`. Home and office networks stay reachable.
+- **Signed adapter packs have tighter limits.** A pack can no longer add an adapter that claims every host or uses an API key, or point such an adapter at a new domain or endpoint. Patterns that would be slow to run are refused, and a pack is valid for at most 180 days. Remote packs are off by default.
 
 ## [2.8.61] - 2026-12-14
 

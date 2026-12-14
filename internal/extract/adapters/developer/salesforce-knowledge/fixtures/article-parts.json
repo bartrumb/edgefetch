@@ -1,0 +1,12 @@
+{
+  "adapterId": "salesforce-knowledge",
+  "mode": "html",
+  "inputUrl": "https://help.salesforce.com/s/articleView?id=000391748&type=1",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Share a report with a partner | Salesforce Help</title></head><body><c-hc-knowledge-article><div class=\"article-head\"><h1>Share a report with a partner</h1></div><div class=\"article-headers\">Description</div><div class=\"article-content forceCommunityRichText\"><p>Partners cannot open the report.</p></div><div class=\"article-headers\">Resolution</div><div class=\"article-content forceCommunityRichText\"><p>Add the partner role to the folder. See <a href=\"https://help.salesforce.com/s/articleView?id=1\">roles</a>.</p></div></c-hc-knowledge-article></body></html>",
+  "expectTitleIncludes": "Share a report with a partner",
+  "expectMarkdownIncludes": [
+    "Partners cannot open the report.",
+    "Add the partner role to the folder.",
+    "Resolution"
+  ]
+}

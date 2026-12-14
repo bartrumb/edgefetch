@@ -18,5 +18,134 @@ htmlRoutes:
   - id: intercom-help
     match:
       exactSegments: false
-    uses: legacy/intercom_help_html
-    justification: "Recursively renders nested Intercom __NEXT_DATA__ articleContent blocks past >220 KiB head markup while ignoring intl 404 strings."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _page, _noError, _noLost, title, _content ] }
+      source:
+        kind: html
+        html:
+          jsObjects: { nextData: { locate: [ { anchor: __NEXT_DATA__, maxBytes: 1500000 } ], maxDepth: 64 } }
+          jsonLd: { articles: { types: [ Article, TechArticle ], exactTypes: true } }
+      collections:
+        subRows: { arrayPath: nextData.props.pageProps.collection.subcollections, unnest: [ { childPath: articleSummaries, parentFields: { section: name } } ] }
+        listed:
+          arrayPaths: [ nextData.props.pageProps.collection.articleSummaries, nextData.props.pageProps.collection.articles, subRows ]
+          concat: [ subRows ]
+          filter: { all: [ { field: title, op: matches, value: '\S' } ] }
+          dedupeBy: { keyPaths: [ url, title ] }
+        # A list block holds its items, and an item its own blocks.
+        blockRows: { arrayPath: nextData.props.pageProps.articleContent.blocks, unnest: [ { childPath: items, parentFields: { listType: type }, keepParent: true }, { childPath: content, parentFields: { listType: listType }, keepParent: true } ] }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(DocsArticle_|DocsCollection_|id="docs-main"|"articleContent"|"helpCenterSite"|"articleSummaries")', group: 1 } }
+        _address: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/]*\.intercom\.help/' } ] }
+        _page: { coalesceVars: [ _address, _marker ] }
+        # "articleContent" and "article" are common words; one of these shows that the page is Intercom's.
+        _site: { paths: [ nextData.props.pageProps.helpCenterSite.customDomain, nextData.props.pageProps.helpCenterSite.defaultLocale, nextData.props.pageProps.helpCenterSite.name, nextData.props.pageProps.articleContent.articleId, 'nextData.props.pageProps.articleContent.blocks[0].type', nextData.props.pageProps.collection.id ], pathTypes: [ string, number ] }
+        _dom: { cssAttr: { selector: '[class*="DocsArticle_"], [class*="DocsCollection_"], #docs-main', attr: class } }
+        _domId: { cssAttr: { selector: '#docs-main', attr: id } }
+        _known: { coalesceVars: [ _address, _site, _dom, _domId ] }
+        # The site shows "Uh oh. That page doesn't exist." with status 200; the same words are in the script of every page.
+        _lost: { cssText: [ main, body ], steps: [ { op: plainField, maxChars: 600 }, { op: regex, pattern: '(?i)uh oh.{0,40}that page doesn|that page doesn.{0,200}uh oh' } ] }
+        _noLost: { whenVars: [ _known ], literal: '1', steps: [ { op: when, when: { var: _lost, op: truthy, not: true } } ] }
+        # Only an error text in the article box: the page does not exist or is private.
+        _errorText: { cssText: [ '.article_body article', article, '#docs-main .article' ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
+        # The title and the first heading of an error page.
+        _titleText: { cssAllText: { selector: 'head title', limit: 4, join: ' | ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        _goodTitle: { coalesceVars: [ _titleText ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _firstH1: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        _goodH1: { coalesceVars: [ _firstH1 ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        _badTitle: { whenVars: [ _titleText ], literal: '1', steps: [ { op: when, when: { var: _goodTitle, op: truthy, not: true } } ] }
+        _badH1: { whenVars: [ _firstH1 ], literal: '1', steps: [ { op: when, when: { var: _goodH1, op: truthy, not: true } } ] }
+        _anyError: { coalesceVars: [ _errorText, _badTitle, _badH1 ] }
+        _noError: { literal: '1', steps: [ { op: when, when: { var: _anyError, op: truthy, not: true } } ] }
+        _collection: { paths: [ nextData.props.pageProps.collection.id, nextData.props.pageProps.collection.name ], pathTypes: [ string, number ] }
+        _article: { literal: '1', steps: [ { op: when, when: { var: _collection, op: truthy, not: true } } ] }
+        # The server renders the whole article, with lists, tables and pictures.
+        shownBody: { whenVars: [ _article ], cssHtmlToMd: [ '.article_body article', article, '#docs-main .article', '#docs-main' ], cssHtmlToMdExclude: [ 'script, style, noscript, nav, h1' ] }
+        _noShown: { whenVars: [ _article ], literal: '1', steps: [ { op: when, when: { var: shownBody, op: truthy, not: true } } ] }
+        blockText:
+          whenVars: [ _noShown ]
+          paths: [ blockRows ]
+          eachVars:
+            kind: { paths: [ type ], pathTypes: [ string ] }
+            list: { paths: [ listType ], pathTypes: [ string ], steps: [ { op: regex, pattern: '(?i)list' }, { op: case, case: lower } ] }
+            isCode: { coalesceVars: [ kind ], steps: [ { op: when, when: { op: equals, value: code } } ] }
+            isText: { literal: '1', steps: [ { op: when, when: { var: isCode, op: truthy, not: true } } ] }
+            codeText: { whenVars: [ isCode ], paths: [ text ], pathTypes: [ string ], steps: [ { op: regex, mode: replace, pattern: '\r\n?', to: "\n" }, { op: replaceLiteral, from: '```', to: "'''" } ] }
+            codeBlock: { whenVars: [ codeText ], template: "```\n{codeText}\n```", markdownFormatted: true }
+            md: { whenVars: [ isText ], paths: [ text ], pathTypes: [ string ], steps: [ { op: htmlToMd } ] }
+            level: { coalesceVars: [ kind ], steps: [ { op: lookup, map: { heading: '## ', subheading: '### ', subheading3: '#### ', callout: '> ', quote: '> ' } } ] }
+            item: { coalesceVars: [ list ], steps: [ { op: lookup, map: { unorderednestedlist: '- ', orderednestedlist: '1. ', list: '- ' } } ] }
+            text: { whenVars: [ md ], template: '{item}{level}{md}', markdownFormatted: true }
+            part: { coalesceVars: [ codeBlock, text ], markdownFormatted: true }
+          each: { template: '{part}', whenVars: [ part ] }
+          join: "\n\n"
+          markdownFormatted: true
+        ldDesc: { whenVars: [ _noShown ], paths: [ 'articles[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 2000 } ] }
+        body: { coalesceVars: [ shownBody, blockText, ldDesc ], markdownFormatted: true }
+        stateTitle: { paths: [ nextData.props.pageProps.articleContent.title, nextData.props.pageProps.collection.name, nextData.props.pageProps.collection.title ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ldTitle: { paths: [ 'articles[0].headline', 'articles[0].name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 280 } ] }
+        headingText: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        slugTitle: { template: '{requestUrl}', steps: [ { op: urlSlugTitle }, { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ stateTitle, headingText, ldTitle, ogTitle, pageTitle, slugTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }
+        summary: { paths: [ nextData.props.pageProps.articleContent.description, nextData.props.pageProps.collection.description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 360 } ] }
+        path: { paths: [ nextData.props.pageProps.breadcrumbs ], each: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }, limit: 10, join: ' > ' }
+        author: { paths: [ nextData.props.pageProps.articleContent.author.name, 'articles[0].author.name', 'articles[0].author[0].name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+        updated:
+          paths: [ nextData.props.pageProps.articleContent.lastUpdatedDate, 'articles[0].dateModified', 'articles[0].datePublished' ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+        _noBody: { literal: '1', steps: [ { op: when, when: { var: body, op: truthy, not: true } } ] }
+        _rowCount: { whenVars: [ _noBody ], lenOf: listed, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        shown: { coalesceVars: [ _rowCount ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        _content: { coalesceVars: [ body, _rowCount, summary ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: summary
+        blockquoteTemplate: '> {summary}'
+        blockquoteWhenVar: summary
+        authorVar: author
+        publishedTimeVar: updated
+        bullets:
+          - { label: Path, template: '{path}', whenVar: path }
+          - { label: Author, template: '{author}', whenVar: author }
+          - { label: Updated, template: '{updated}', whenVar: updated }
+        bodyVar: body
+        preserveBodyLinksFromVar: body
+        sections:
+          - arrayPath: listed
+            whenVar: _noBody
+            limit: 25
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }
+              link: { paths: [ url ], pathTypes: [ string ], steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+              section: { paths: [ section ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+              note: { paths: [ summary ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 220 } ] }
+              day: { paths: [ lastUpdatedDate ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+            columns: [ { header: Article, template: '{name}' }, { header: URL, template: '{link}' }, { header: Section, template: '{section}' } ]
+            collectLinkVars: [ link ]
+            recordTypes:
+              type: { type: string, template: article }
+              title: { type: string, template: '{name}' }
+              url: { type: string, template: '{link}' }
+              section: { type: string, template: '{section}' }
+              summary: { type: string, template: '{note}' }
+              updatedAt: { type: string, template: '{day}' }
+          - heading: Collections
+            arrayPath: nextData.props.pageProps.collection.subcollections
+            limit: 50
+            listStyle: bullet
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }
+              link: { paths: [ url ], pathTypes: [ string ], steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+              count: { paths: [ articleCount ], pathTypes: [ number, string ], steps: [ { op: regex, pattern: '^[0-9]{1,6}$' } ] }
+              countText: { whenVars: [ count ], template: ' ({count} articles)' }
+              linked: { whenVars: [ link ], template: '[{name}]({link})', safeMarkdownTpl: true, markdownFormatted: true }
+              label: { coalesceVars: [ linked, name ] }
+            itemTemplate: '{label}{countText}'
+            collectLinkVars: [ link ]
+        pagination: { totalVar: _rowCount, returnedVar: shown }

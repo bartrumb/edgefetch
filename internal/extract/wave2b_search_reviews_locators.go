@@ -76,21 +76,13 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		return nil
 	}
 	switch mode {
-	case "freshdesk_portal_html",
-		"intercom_help_html",
-		"helpscout_docs_html",
-		"kb_platform_pack_html",
-		"servicenow_kb_html",
-		"salesforce_knowledge_html",
-		"confluence_public_html",
-		"notion_public_site_html":
+	case "notion_public_site_html":
 		return runWave2bHelpCenterHTMLMode(mode, ctx, extractorID)
 	case "vanilla_forums_html",
 		"classic_forum_pack_html",
 		"modern_community_pack_html":
 		return runWave2bCommunityHTMLMode(mode, ctx, extractorID)
-	case "changelog_roadmap_html",
-		"hubspot_cms_html":
+	case "changelog_roadmap_html":
 		return runWave2bStatusChangelogCMSHTMLMode(mode, ctx, extractorID)
 	default:
 		return nil

@@ -19,24 +19,9 @@ func init() {
 	extract.RegisterExternalHTMLModeLazy("bigcommerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractBigCommerceHTML(baseURL, rawHTML, "", extractorID))
 	})
-	extract.RegisterExternalHTMLModeLazy("sfcc_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSFCCProductHTML(baseURL, rawHTML, "", extractorID))
-	})
 	extract.RegisterExternalHTMLModeLazy("shopware_magento_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, "", extractorID))
 	})
-	for _, w2bHTML := range []struct {
-		mode string
-		id   string
-	}{
-		{"legacy_cart_html", "legacy-cart"},
-		{"headless_commerce_html", "headless-commerce"},
-	} {
-		pair := w2bHTML
-		extract.RegisterExternalHTMLModeLazy(pair.mode, func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
-			return postFetchResultToExtract(ExtractWave2bCommerceHTML(baseURL, rawHTML, "", pair.id))
-		})
-	}
 
 	// The Shopify / WooCommerce twins. Batch 39 migrated every commerceMode route to pure-data dslV2 manifests;
 	// these registry entries delegate directly to the pure-data adapter manifests for backwards compatibility.

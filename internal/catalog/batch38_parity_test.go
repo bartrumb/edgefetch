@@ -1512,12 +1512,12 @@ func frozenBatch38EcwidV3(rawJSON, origURL string) *TwinFormattedDoc {
 
 	parseEcwidProduct := func(p map[string]any) (CatalogRecord, string, [][]string, bool) {
 		title := SanitizeCommerceField(jsonScalarToStringCommerce(p["name"]), 400)
-		if title == "" || IsTemplateNoiseGo(title) {
+		if title == "" || b52IsTemplateNoiseGo(title) {
 			return CatalogRecord{}, "", nil, false
 		}
 		prodID := SanitizeCommerceField(jsonScalarToStringCommerce(p["id"]), 120)
 		sku := SanitizeCommerceField(jsonScalarToStringCommerce(p["sku"]), 120)
-		if IsTemplateNoiseGo(sku) {
+		if b52IsTemplateNoiseGo(sku) {
 			sku = ""
 		}
 		if prodID == "" && sku == "" && p["price"] == nil && p["inStock"] == nil {

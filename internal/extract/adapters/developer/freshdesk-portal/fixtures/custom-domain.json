@@ -1,0 +1,12 @@
+{
+  "adapterId": "freshdesk-portal",
+  "mode": "html",
+  "inputUrl": "https://help.lumo-lamps.example/support/solutions/articles/4400-change-the-bulb",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Change the bulb : Lumo Help</title><meta property=\"og:site_name\" content=\"Lumo Help\"></head><body><div class=\"sol-breadcrumb\"><a href=\"/support/solutions\">Solutions</a><a href=\"/support/solutions/folders/44\">Care</a></div><h1 class=\"article-title\">Change the bulb</h1><div class=\"author-info\">Modified on: Wed, 5 Jun, 2024 at 3:22 PM</div><div class=\"article-content-wrapper\"><p>Switch the lamp off first.</p><p>See the <a href=\"https://help.lumo-lamps.example/support/solutions/articles/4401\">bulb list</a>.</p></div></body></html>",
+  "expectTitleIncludes": "Change the bulb",
+  "expectMarkdownIncludes": [
+    "Switch the lamp off first.",
+    "2024-06-05",
+    "Solutions > Care"
+  ]
+}

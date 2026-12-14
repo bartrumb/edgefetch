@@ -1085,6 +1085,7 @@ type UnnestSpec struct {
 	KeyField      string            `json:"keyField,omitempty"`
 	KeepParent    bool              `json:"keepParent,omitempty"`
 	IncludeParent bool              `json:"includeParent,omitempty"` // emit parent (without childPath) immediately before its unnested children
+	ScalarRows    bool              `json:"scalarRows,omitempty"`    // a string, number or bool child becomes {"_value": child}, as in a collection's scalarRows
 }
 
 // FilterSpec filters array elements in O(n) bounded time (`#13`).
@@ -1203,7 +1204,8 @@ type EmitSpec struct {
 	LinkTemplates []string `json:"linkTemplates,omitempty"`
 	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
 	// other links after them.
-	ReplaceLinks             bool                      `json:"replaceLinks,omitempty"`
+	ReplaceLinks bool `json:"replaceLinks,omitempty"`
+	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52).
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`

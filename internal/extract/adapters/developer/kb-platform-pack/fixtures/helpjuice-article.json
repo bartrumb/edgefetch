@@ -1,0 +1,12 @@
+{
+  "adapterId": "kb-platform-pack",
+  "mode": "html",
+  "inputUrl": "https://help.lumo-desk.example/care/clean-the-lamp",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Clean the lamp | Lumo Desk</title></head><body><h1 class=\"intro center\">Sign up</h1><div class=\"breadcrumb-nav\"><a href=\"/\">Home</a><a href=\"/care\">Care</a></div><h1 class=\"article-title\">Clean the lamp</h1><p class=\"article-description\">What to use and what not.</p><div class=\"author\">Ines Moor <a class=\"last_updated\">10/14/2026</a></div><div class=\"helpjuice-article-body-content\"><p>Use a dry cloth.</p><h2>Never</h2><p>Never use water.</p></div></body></html>",
+  "expectTitleIncludes": "Clean the lamp",
+  "expectMarkdownIncludes": [
+    "Use a dry cloth.",
+    "2026-10-14",
+    "What to use and what not."
+  ]
+}

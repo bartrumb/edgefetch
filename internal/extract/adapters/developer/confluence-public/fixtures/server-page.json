@@ -1,0 +1,11 @@
+{
+  "adapterId": "confluence-public",
+  "mode": "html",
+  "inputUrl": "https://wiki.lumo-lamps.example/display/OPS/Release+runbook",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Release runbook - Operations - Lumo Wiki</title><meta name=\"ajs-page-title\" content=\"Release runbook\"><meta name=\"ajs-space-name\" content=\"Operations\"><meta name=\"confluence-base-url\" content=\"https://wiki.lumo-lamps.example\"></head><body><div id=\"main-content\" class=\"wiki-content\"><p>Run the checks in this order.</p><table class=\"confluenceTable\"><tr><th>Step</th><th>Owner</th></tr><tr><td>Build</td><td>Tam Reed</td></tr></table></div></body></html>",
+  "expectTitleIncludes": "Release runbook",
+  "expectMarkdownIncludes": [
+    "Run the checks in this order.",
+    "Tam Reed"
+  ]
+}

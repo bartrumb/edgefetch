@@ -484,5 +484,16 @@
       },
       "emit": { "titleTemplate": "H15" }
     }
+  },
+  {
+    "name": "valid unnest scalarRows with keepParent",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "steps": { "arrayPath": "parts", "unnest": [{ "childPath": "steps", "parentFields": { "part": "name" }, "keepParent": true, "scalarRows": true }] }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
   }
 ]

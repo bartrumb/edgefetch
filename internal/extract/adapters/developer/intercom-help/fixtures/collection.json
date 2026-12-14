@@ -1,0 +1,12 @@
+{
+  "adapterId": "intercom-help",
+  "mode": "html",
+  "inputUrl": "https://lumo.intercom.help/en/collections/3001-billing",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Billing | Lumo Help Center</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"helpCenterSite\": {\"customDomain\": \"lumo.intercom.help\"}, \"collection\": {\"id\": \"3001\", \"name\": \"Billing\", \"description\": \"Invoices and plans.\", \"articleSummaries\": [{\"title\": \"Read an invoice\", \"url\": \"https://lumo.intercom.help/en/articles/1-read-an-invoice\"}], \"subcollections\": [{\"name\": \"Plans\", \"articleSummaries\": [{\"title\": \"Change your plan\", \"url\": \"https://lumo.intercom.help/en/articles/2-change-your-plan\"}]}]}}}}</script></head><body><main id=\"docs-main\"><h1>Billing</h1></main></body></html>",
+  "expectTitleIncludes": "Billing",
+  "expectMarkdownIncludes": [
+    "Read an invoice",
+    "Change your plan",
+    "Plans"
+  ]
+}

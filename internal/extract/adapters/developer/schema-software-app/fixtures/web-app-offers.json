@@ -1,0 +1,12 @@
+{
+  "adapterId": "schema-software-app",
+  "mode": "html",
+  "inputUrl": "https://notes.lumo-apps.example/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Notes</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"WebApplication\", \"name\": \"Lumo Notes\", \"url\": \"https://notes.lumo-apps.example/\", \"applicationCategory\": \"BusinessApplication\", \"operatingSystem\": [\"Windows\", \"macOS\"], \"softwareVersion\": \"3.2.1\", \"author\": {\"@type\": \"Organization\", \"name\": \"Lumo Apps\"}, \"offers\": [{\"@type\": \"Offer\", \"price\": \"4.50\", \"priceCurrency\": \"EUR\"}], \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": \"4.7\", \"bestRating\": \"5\", \"ratingCount\": \"812\"}, \"description\": \"Notes that sync between your devices.\"}</script></head><body><main><h1>Lumo Notes</h1><p>Write once, read <a href=\"https://notes.lumo-apps.example/tour\">everywhere</a>.</p></main></body></html>",
+  "expectTitleIncludes": "Lumo Notes",
+  "expectMarkdownIncludes": [
+    "4.5 EUR",
+    "4.7 / 5 (812 ratings)",
+    "Windows, macOS"
+  ]
+}

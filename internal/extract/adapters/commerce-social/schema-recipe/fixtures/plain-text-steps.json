@@ -1,0 +1,12 @@
+{
+  "adapterId": "schema-recipe",
+  "mode": "html",
+  "inputUrl": "https://kitchen.lumo-food.example/recipes/lumo-lemonade",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Lumo Lemonade</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"Recipe\", \"name\": \"Lumo Lemonade\", \"author\": \"Ines Moor\", \"description\": \"Sharp and cold.\", \"totalTime\": \"PT5M\", \"recipeYield\": \"2 glasses\", \"ingredients\": [\"2 lemons\", \"40 g sugar\"], \"recipeInstructions\": [\"Press the lemons.\", \"Stir in the sugar.\"]}</script></head><body><article><h1>Lumo Lemonade</h1></article></body></html>",
+  "expectTitleIncludes": "Lumo Lemonade",
+  "expectMarkdownIncludes": [
+    "5 min",
+    "2 lemons",
+    "Stir in the sugar."
+  ]
+}

@@ -16,6 +16,44 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
+- Product lists from `big-cartel`, `ecwid`, `lightspeed-ecom`, `medusa`, `oracle-commerce`, `saleor`,
+  `sap-commerce-occ`, `spree-solidus` and `vtex` show their links and product codes as links and code. They were printed
+  as `\[Name\] \(https://...)`. Text written by the page is still escaped, and a code such as `AB_12` has no backslash.
+- A long link in a table cell keeps its whole address; only its label is shortened. The address was cut, so the link did
+  not work (`cpsc-ebike-incidents`, `fpds-sam-contract-awards`, job feeds and others).
+- Job pages that store a list as text show `FULL_TIME` instead of `["FULL_TIME"]`.
+- `medusa` no longer shows one product's code and price for a category page.
+- A Square Online product page is read by `square-online`, not as a restaurant menu. Stock is left out when the page does
+  not state it.
+- `neogov`, `edu-job-boards`, `enterprise-ats-full` and `healthcare-careers` no longer read a site's home page as a job.
+- `ecfr` no longer repeats a title's name ("Title 16—Commercial Practices — Commercial Practices").
+- `oracle-commerce` names a search after the search term and reads prices written as text.
+- RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
+- Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
+  `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Storefront, recipe, software and help center extractors are pure-data specs (DSL batch 52).** 1,081 of 1,124 routes
+  (96.2%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `headless-commerce`, `legacy-cart` and `sfcc-demandware`: show availability, category, MPN, color, rating and
+    variants. A price written only with `$` no longer gets a currency, and the product title is no longer used as the
+    SKU. OpenCart and Volusion pages without structured data are read from the buy box.
+  - `sfcc-demandware`: the price and stock come from the first offer that can be bought, and descriptions keep lists.
+  - `costco-sams-club` and `target`: no currency is assumed at Costco, a stock state is shown only when the page gives a
+    known one, and Target shows the brand.
+  - `schema-recipe`: the parts of a recipe are headings with their own steps, and steps written as plain text inside a
+    part are read. Times that are not valid durations and empty rating counts are left out.
+  - `schema-software-app`: a rating scale is shown only when the page states it, ratings are no longer called reviews,
+    a price written as a number is read, and links in the text are kept.
+  - `intercom-help`: collections list the articles of their subcollections, and articles that exist only as page data
+    keep their lists, code and quotes.
+  - `freshdesk-portal`: folder pages name the portal and the path, portals on their own domain are read, and the update
+    shows the day only, because the page gives no time zone.
+  - `helpscout-docs`, `hubspot-cms` and `kb-platform-pack`: no second title or date line. HubSpot posts show the day they
+    were published, not the last change; a site that only links a HubSpot file is no longer read as HubSpot. Helpjuice
+    and KnowledgeOwl pages show their path and date.
+  - Help center pages that only say that an article was not found are no longer returned as an article.
 
 ## [2.8.58] - 2026-12-13
 

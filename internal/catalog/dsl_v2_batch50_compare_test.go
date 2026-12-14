@@ -18,6 +18,7 @@ var (
 	// b50ScriptText also matches a script URL that the old sanitizer replaced with "#".
 	b50ScriptText = regexp.MustCompile(`(?i)javascript:|\]\(#\)|^(?:- SKU: )?&?(?:amp;)?#8203;$|^- SKU:$`)
 	b50Claims     = regexp.MustCompile(`variants\[[0-9]+\]\.(?:available|currency)$`)
+	b50Code       = regexp.MustCompile("`[^`\n]*`")
 	b50Space      = regexp.MustCompile(`\s+`)
 	b50Tags       = regexp.MustCompile(`</?[a-z][a-z0-9]{0,5}>`)
 	b50Origin     = regexp.MustCompile(`(https://example\.com)/([\s)|]|$)`)
@@ -29,6 +30,8 @@ func b50Plain(s string) string {
 	for range 4 {
 		s = stdhtml.UnescapeString(s)
 	}
+	// A backtick inside a code span reads as an apostrophe or is dropped, depending on the field.
+	s = b50Code.ReplaceAllStringFunc(s, func(code string) string { return strings.ReplaceAll(code, "'", "") })
 	s = strings.NewReplacer(`\`, "", "\u00a0", " ", "`", "", "*", "", "](<", "](", "\u200b", "").Replace(s)
 	s = b50Tags.ReplaceAllString(s, "")
 	s = b50Origin.ReplaceAllString(s, "$1$2")

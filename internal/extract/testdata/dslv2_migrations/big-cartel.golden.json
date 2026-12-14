@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "shop.bigcartel.com — Catalog",
-      "markdown": "# shop.bigcartel.com — Catalog\n\n- **Platform**: Big Cartel\n- **Products Returned**: 2 / 2\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Buy From Artists Tote Bag\\] \\(https://shop.bigcartel.com/product/buy-from-artists-tote-bag) | - | 25.00 | In Stock |\n| \\[Studio Enamel Pin\\] \\(https://shop.bigcartel.com/product/studio-enamel-pin) | - | 12.00 | Out of Stock |",
+      "markdown": "# shop.bigcartel.com — Catalog\n\n- **Platform**: Big Cartel\n- **Products Returned**: 2 / 2\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| [Buy From Artists Tote Bag](https://shop.bigcartel.com/product/buy-from-artists-tote-bag) | - | 25.00 | In Stock |\n| [Studio Enamel Pin](https://shop.bigcartel.com/product/studio-enamel-pin) | - | 12.00 | Out of Stock |",
       "links": [
         "https://assets.bigcartel.com/product_images/398123456/tote.jpg"
       ],

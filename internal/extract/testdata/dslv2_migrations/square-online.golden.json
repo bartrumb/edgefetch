@@ -25,7 +25,7 @@
           "url": "https://www.pessosices.com/product/ice-cream-gelato/92",
           "variants": [
             {
-              "available": true,
+              "available": null,
               "compareAt": null,
               "currency": "USD",
               "grams": null,

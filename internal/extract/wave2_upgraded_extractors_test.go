@@ -121,8 +121,6 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 
 func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	modes := []string{
-		"costco_sams_club_html",
-		"target_html",
 		"ncaa_espn_html",
 		"pacer_case_locator_html",
 		"state_court_portals_html",
@@ -156,11 +154,10 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 
 	// 1. Costco Product JSON-LD + Sam's Club __NEXT_DATA__ + invalid GTIN rejected
 	samsNext := `<!doctype html><html><head><title>Widget - Samsclub.com</title></head><body><h1>Sam's Widget</h1><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"initialData":{"data":{"product":{"usItemId":"20020700393","name":"Sam's Trail Cooler","brand":"MemberMark","upc":"INVALID123","availabilityStatus":"IN_STOCK","priceInfo":{"currentPrice":{"price":129.99,"currencyUnit":"USD"}}}}}}}}</script></body></html>`
-	rawSams, okSams := RunWave2UpgradedHTMLMode("costco_sams_club_html", samsNext, "https://www.samsclub.com/ip/trail-cooler/20020700393")
-	if !okSams {
-		t.Fatalf("costco_sams_club_html failed on Sam's __NEXT_DATA__")
+	resSams := ApplyAdapterDSLV2HTML("costco-sams-club", samsNext, "https://www.samsclub.com/ip/trail-cooler/20020700393")
+	if resSams == nil {
+		t.Fatal("costco-sams-club failed on Sam's __NEXT_DATA__")
 	}
-	resSams := wave2UpgradedDecodeHTML(t, rawSams)
 	if resSams.Title != "Sam's Trail Cooler" || resSams.Records[0]["price"] != "129.99" {
 		t.Fatalf("unexpected Sam's result: %+v", resSams)
 	}
@@ -170,14 +167,14 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 
 	// 2. Target: BOTH entity-encoded ld&#x2B;json AND live SSR HTML without JSON-LD
 	targetLD := `<!doctype html><html><head><title>Target Demo</title><script type="application/ld&#x2B;json">{"@type":"Product","name":"Target Coffee Maker","sku":"136001","gtin12":"012345678905","offers":{"price":"49.99","priceCurrency":"USD"}}</script></head><body><div id="root"></div></body></html>`
-	rawTLD, okTLD := RunWave2UpgradedHTMLMode("target_html", targetLD, "https://www.target.com/p/coffee/-/A-136001")
-	if !okTLD || !strings.Contains(rawTLD, "Target Coffee Maker") || !strings.Contains(rawTLD, "012345678905") {
-		t.Fatalf("target_html failed on ld&#x2B;json: ok=%v raw=%s", okTLD, rawTLD)
+	resTLD := ApplyAdapterDSLV2HTML("target", targetLD, "https://www.target.com/p/coffee/-/A-136001")
+	if resTLD == nil || resTLD.Title != "Target Coffee Maker" || !strings.Contains(resTLD.Markdown, "012345678905") || !strings.Contains(resTLD.Markdown, "49.99 USD") {
+		t.Fatalf("target failed on ld&#x2B;json: %+v", resTLD)
 	}
 	targetSSR := `<!doctype html><html><head><title>Pull-Over Hoodie : Target</title><link rel="canonical" href="https://www.target.com/p/uam-hoodie/-/A-1000000076"><meta name="description" content="Official collegiate pullover hoodie."></head><body><h1>Men's UAM Pull-Over Hoodie</h1><script>window.__TGT_DATA__={"primary_brand":{"name":"NCAA"},"formatted_current_price":"$44.99"};</script></body></html>`
-	rawTSSR, okTSSR := RunWave2UpgradedHTMLMode("target_html", targetSSR, "https://www.target.com/p/uam-hoodie/-/A-1000000076")
-	if !okTSSR || !strings.Contains(rawTSSR, "1000000076") || !strings.Contains(rawTSSR, "NCAA") || !strings.Contains(rawTSSR, "44.99 USD") {
-		t.Fatalf("target_html failed on live SSR without JSON-LD: ok=%v raw=%s", okTSSR, rawTSSR)
+	resTSSR := ApplyAdapterDSLV2HTML("target", targetSSR, "https://www.target.com/p/uam-hoodie/-/A-1000000076")
+	if resTSSR == nil || !strings.Contains(resTSSR.Markdown, "1000000076") || !strings.Contains(resTSSR.Markdown, "NCAA") || !strings.Contains(resTSSR.Markdown, "44.99 USD") {
+		t.Fatalf("target failed on live SSR without JSON-LD: %+v", resTSSR)
 	}
 
 	// 3. NCAA/ESPN __espnfitt__ scoreboard hydration (capped at 25) + NCAA turner_metadata

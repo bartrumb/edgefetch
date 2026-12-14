@@ -82,6 +82,8 @@ type b50Case struct {
 
 func b50Legacy(adapter, page, pageURL string) *extract.DeclarativePostFetchResult {
 	switch adapter {
+	case "headless-commerce", "legacy-cart", "sfcc-demandware":
+		return postFetchResultToExtract(b52Legacy(adapter, page, pageURL))
 	case "squarespace-commerce":
 		return postFetchResultToExtract(b50ExtractSquarespaceCommerceHTML(pageURL, page, "", adapter))
 	}

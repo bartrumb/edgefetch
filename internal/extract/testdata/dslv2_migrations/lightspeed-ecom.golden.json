@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Zilveren Armbanden",
-      "markdown": "# Zilveren Armbanden\n\n| Product | Code | Price |\n| --- | --- | --- |\n| KAYA Zilveren Bedelarmband | \\`ARM-01\\` | EUR 29.95 |\n| Gegraveerde Slavenarmband | \\`ARM-02\\` | EUR 34.95 |",
+      "markdown": "# Zilveren Armbanden\n\n| Product | Code | Price |\n| --- | --- | --- |\n| KAYA Zilveren Bedelarmband | `ARM-01` | EUR 29.95 |\n| Gegraveerde Slavenarmband | `ARM-02` | EUR 34.95 |",
       "records": [
         {
           "handle": "",

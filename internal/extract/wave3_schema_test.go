@@ -41,7 +41,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		]
 	}</script></head><body><h1>Chewy Chocolate Chip Cookies</h1></body></html>`
 
-	recRes := Round2RunHTML("schema_recipe_html", recipeHTML, "https://sallysbakingaddiction.com/chewy-chocolate-chip-cookies/", "")
+	recRes := ApplyAdapterDSLV2HTML("schema-recipe", recipeHTML, "https://sallysbakingaddiction.com/chewy-chocolate-chip-cookies/")
 	if recRes == nil || recRes.ExtractorID != "schema-recipe" {
 		t.Fatalf("schema-recipe positive failed: %+v", recRes)
 	}
@@ -210,11 +210,11 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 		"author":{"@type":"Organization","name":"Microsoft"},
 		"downloadUrl":"https://code.visualstudio.com/download"
 	}</script></head><body><h1>Visual Studio Code</h1></body></html>`
-	swRes := Wave3SchemaRunHTML("schema_software_app_html", swHTML, "https://code.visualstudio.com/", "")
+	swRes := ApplyAdapterDSLV2HTML("schema-software-app", swHTML, "https://code.visualstudio.com/")
 	if swRes == nil || swRes.ExtractorID != "schema-software-app" {
 		t.Fatalf("schema-software-app positive failed: %+v", swRes)
 	}
-	for _, want := range []string{"1.148", "Mac, Linux, Windows", "DeveloperApplication", "0 USD", "4.8 / 5 (4200 reviews)", "Microsoft", "https://code.visualstudio.com/download"} {
+	for _, want := range []string{"1.148", "Mac, Linux, Windows", "DeveloperApplication", "0 USD", "4.8 (4200 ratings)", "Microsoft", "https://code.visualstudio.com/download"} {
 		if !strings.Contains(swRes.Markdown, want) {
 			t.Fatalf("schema-software-app missing %q:\n%s", want, swRes.Markdown)
 		}
@@ -267,7 +267,7 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 	if got := Wave3SchemaRunHTML("schema_faq_howto_html", sallyShape, "https://sallysbakingaddiction.com/cookies/", ""); got != nil {
 		t.Fatalf("schema-faq-howto MUST yield on Recipe @graph, got %+v", got)
 	}
-	if got := Round2RunHTML("schema_recipe_html", sallyShape, "https://sallysbakingaddiction.com/cookies/", ""); got == nil || got.ExtractorID != "schema-recipe" {
+	if got := ApplyAdapterDSLV2HTML("schema-recipe", sallyShape, "https://sallysbakingaddiction.com/cookies/"); got == nil || got.ExtractorID != "schema-recipe" {
 		t.Fatalf("schema-recipe must claim Recipe after schema-faq-howto yields, got %+v", got)
 	}
 
@@ -299,7 +299,7 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 
 	// 3. schema-recipe yields on Product without Recipe
 	productOnly := `<!doctype html><html><head><title>Mug</title><script type="application/ld+json">{"@type":"Product","name":"Coffee Mug","offers":{"@type":"Offer","price":"14.99","priceCurrency":"USD"}}</script></head><body><h1>Mug</h1></body></html>`
-	if got := Round2RunHTML("schema_recipe_html", productOnly, "https://shop.example.com/products/mug", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-recipe", productOnly, "https://shop.example.com/products/mug"); got != nil {
 		t.Fatalf("schema-recipe MUST yield on Product without Recipe, got %+v", got)
 	}
 
@@ -487,7 +487,7 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 	if got := runSchemaHTMLMode(t, "schema_dataset_html", shopifyGraph(`{"@type":"Dataset","name":"Size Chart Dataset"}`), "https://demo.example.com/products/shirt", ""); got != nil {
 		t.Fatalf("schema-dataset MUST yield on Product + Shopify.shop, got %+v", got)
 	}
-	if got := Wave3SchemaRunHTML("schema_software_app_html", shopifyGraph(`{"@type":"SoftwareApplication","name":"Store App"}`), "https://demo.example.com/products/app", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-software-app", shopifyGraph(`{"@type":"SoftwareApplication","name":"Store App"}`), "https://demo.example.com/products/app"); got != nil {
 		t.Fatalf("schema-software-app MUST yield on Product + Shopify.shop, got %+v", got)
 	}
 	if got := runSchemaHTMLMode(t, "schema_vehicle_html", shopifyGraph(`{"@type":"Vehicle","name":"Roof Rack Fitment","vehicleIdentificationNumber":"1HGCM82633A004352"}`), "https://demo.example.com/products/rack", ""); got != nil {
@@ -500,7 +500,7 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 	}
 	// Dealership VDP with @type: ["Product","Car"] and NO Shopify/Woo markers MUST STILL WORK
 	dealerVDP := `<!doctype html><html><head><title>2024 Honda Accord</title><script type="application/ld+json">{"@type":["Product","Car"],"name":"2024 Honda Accord EX","vehicleIdentificationNumber":"1HGCV1F30RA000123","brand":"Honda","model":"Accord","vehicleModelDate":"2024"}</script></head><body><h1>2024 Honda Accord</h1></body></html>`
-	if got := Wave3SchemaRunHTML("schema_software_app_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-software-app", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord"); got != nil {
 		t.Fatalf("dealership VDP must not match schema-software-app, got %+v", got)
 	}
 	if got := runSchemaHTMLMode(t, "schema_vehicle_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got == nil || got.ExtractorID != "schema-vehicle" {
@@ -521,7 +521,7 @@ func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	// (a) Docs subpage with site-root SoftwareApplication JSON-LD and substantial <main>/<article> prose -> yield to article extraction.
 	docsHTML := readSoftwareAppFixture(t, "docs_subpage_site_root_jsonld.html")
 	docsURL := "https://northstar-mesh.example/docs/routing-policies"
-	if got := Wave3SchemaRunHTML("schema_software_app_html", docsHTML, docsURL, ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-software-app", docsHTML, docsURL); got != nil {
 		t.Fatalf("(a) expected schema_software_app_html to yield nil on docs subpage, got %+v", got)
 	}
 	articleDoc := ExtractHTMLDocumentFull(docsHTML, FullExtractOptions{BaseURL: docsURL, OnlyMainContent: true, IncludeImages: true})
@@ -544,17 +544,17 @@ func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 
 	// Verify @id-only site-root and other-URL variants on the same content page also yield.
 	atIDRootHTML := strings.Replace(docsHTML, `"url": "https://northstar-mesh.example/",`, `"@id": "https://northstar-mesh.example/#software",`, 1)
-	if got := Wave3SchemaRunHTML("schema_software_app_html", atIDRootHTML, docsURL, ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-software-app", atIDRootHTML, docsURL); got != nil {
 		t.Fatalf("(a/@id) expected yield when @id resolves to site root, got %+v", got)
 	}
 	otherURLHTML := strings.Replace(docsHTML, `"url": "https://northstar-mesh.example/",`, `"url": "https://github.com/northstar/mesh",`, 1)
-	if got := Wave3SchemaRunHTML("schema_software_app_html", otherURLHTML, docsURL, ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-software-app", otherURLHTML, docsURL); got != nil {
 		t.Fatalf("(a/other-url) expected yield when url resolves to another URL, got %+v", got)
 	}
 
 	// (b) Site's home page with the same SoftwareApplication block and little prose -> keep app card.
 	homeHTML := readSoftwareAppFixture(t, "homepage_site_root_jsonld.html")
-	homeRes := Wave3SchemaRunHTML("schema_software_app_html", homeHTML, "https://northstar-mesh.example/", "")
+	homeRes := ApplyAdapterDSLV2HTML("schema-software-app", homeHTML, "https://northstar-mesh.example/")
 	if homeRes == nil || homeRes.ExtractorID != "schema-software-app" {
 		t.Fatalf("(b) expected schema-software-app card on homepage, got %+v", homeRes)
 	}
@@ -567,11 +567,11 @@ func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	// (c) Dedicated app page whose JSON-LD url equals the page URL (even with >200 words of prose) -> keep app card.
 	appPageHTML := readSoftwareAppFixture(t, "app_page_matching_url_jsonld.html")
 	appPageURL := "https://catalog.northstar-mesh.example/apps/packet-inspector"
-	appRes := Wave3SchemaRunHTML("schema_software_app_html", appPageHTML, appPageURL, "")
+	appRes := ApplyAdapterDSLV2HTML("schema-software-app", appPageHTML, appPageURL)
 	if appRes == nil || appRes.ExtractorID != "schema-software-app" {
 		t.Fatalf("(c) expected schema-software-app card when JSON-LD url matches page URL, got %+v", appRes)
 	}
-	for _, want := range []string{"# Packet Inspector", "- **Version**: `1.9.3`", "- **Publisher**: Northstar Labs", "4.9 / 5 (310 reviews)"} {
+	for _, want := range []string{"# Packet Inspector", "- **Version**: `1.9.3`", "- **Publisher**: Northstar Labs", "4.9 (310 ratings)"} {
 		if !strings.Contains(appRes.Markdown, want) {
 			t.Fatalf("(c) app page card missing %q:\n%s", want, appRes.Markdown)
 		}
@@ -580,7 +580,7 @@ func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	// (d) Short deep download/splash page (< 200 words in <main>) with site-root JSON-LD -> keep app card so thin
 	// download splash pages (e.g. /download/linux or /en-US/firefox/new/) retain structured app metadata.
 	shortDeepHTML := readSoftwareAppFixture(t, "short_deep_download_page.html")
-	shortRes := Wave3SchemaRunHTML("schema_software_app_html", shortDeepHTML, "https://northstar-mesh.example/download/linux", "")
+	shortRes := ApplyAdapterDSLV2HTML("schema-software-app", shortDeepHTML, "https://northstar-mesh.example/download/linux")
 	if shortRes == nil || shortRes.ExtractorID != "schema-software-app" {
 		t.Fatalf("(d) expected short deep download page (< threshold) to retain schema-software-app card, got %+v", shortRes)
 	}
@@ -593,7 +593,7 @@ func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	// After fix: Wave3SchemaRunHTML yields nil and ExtractHTMLDocumentFull returns the full ~1,400+ word article.
 	efSearchHTML := readSoftwareAppFixture(t, "edgefetch_concepts_search.html")
 	efSearchURL := "https://edgefetch.dev/concepts/search/"
-	if got := Wave3SchemaRunHTML("schema_software_app_html", efSearchHTML, efSearchURL, ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-software-app", efSearchHTML, efSearchURL); got != nil {
 		t.Fatalf("saved edgefetch.dev/concepts/search/ HTML must yield nil from schema_software_app_html, got %+v", got)
 	}
 	efArticle := ExtractHTMLDocumentFull(efSearchHTML, FullExtractOptions{BaseURL: efSearchURL, OnlyMainContent: true, IncludeImages: true})
@@ -630,7 +630,7 @@ func TestWave3SchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
 	if err := json.Unmarshal(raw, &fx); err != nil {
 		t.Fatalf("decode fixture: %v", err)
 	}
-	res := Wave3SchemaRunHTML("schema_software_app_html", fx.MockPayload, fx.InputURL, "")
+	res := ApplyAdapterDSLV2HTML("schema-software-app", fx.MockPayload, fx.InputURL)
 	if res == nil || res.ExtractorID != "schema-software-app" {
 		t.Fatalf("expected schema-software-app card on edgefetch.dev homepage, got %+v", res)
 	}
@@ -666,19 +666,5 @@ func TestWave3SchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
 	doc := ExtractHTMLDocumentFull(fx.MockPayload, FullExtractOptions{BaseURL: fx.InputURL, OnlyMainContent: true})
 	if doc.ExtractorID != "schema-software-app" || doc.WordCount < 250 || !strings.Contains(doc.Markdown, "491") {
 		t.Fatalf("full extraction: extractor=%q words=%d has491=%v", doc.ExtractorID, doc.WordCount, strings.Contains(doc.Markdown, "491"))
-	}
-}
-
-func TestWave3SchemaDedupeBullets(t *testing.T) {
-	got := wave3SchemaDedupeBullets([]string{
-		"- **Category**: DeveloperApplication",
-		"- **Operating System**: Linux",
-		"- **Category**: DeveloperApplication",
-		"- **Operating System**: Linux, macOS",
-		"- **Version**: `1.0`",
-	})
-	want := []string{"- **Category**: DeveloperApplication", "- **Operating System**: Linux", "- **Version**: `1.0`"}
-	if strings.Join(got, "|") != strings.Join(want, "|") {
-		t.Fatalf("dedupe = %q, want %q", got, want)
 	}
 }

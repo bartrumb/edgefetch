@@ -6,7 +6,7 @@
   "mockPayload": "{\"catalogEntryView\":[{\"uniqueID\":\"3044219\",\"partNumber\":\"3044219_33C4\",\"name\":\"Girls Basic Super Skinny Jeans\",\"manufacturer\":\"The Childrens Place\",\"buyable\":\"true\",\"longDescription\":\"<p>Stretch cotton denim with adjustable waist tabs.</p>\",\"price\":[{\"usage\":\"Display\",\"value\":\"24.95\",\"currency\":\"USD\"},{\"usage\":\"Offer\",\"value\":\"14.97\",\"currency\":\"USD\"}],\"attributes\":[{\"name\":\"Fabric\",\"values\":[{\"value\":\"79% Cotton\"},{\"value\":\"20% Recycled Cotton\"}]}]}]}",
   "expectTitleIncludes": "Girls Basic Super Skinny Jeans",
   "expectMarkdownIncludes": [
-    "3044219\\_33C4",
+    "`3044219_33C4`",
     "USD 14.97",
     "79% Cotton, 20% Recycled Cotton"
   ],

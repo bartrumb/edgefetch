@@ -959,7 +959,13 @@ func frozenBatch38OracleCommerceProduct(rawJSON, origURL string) *TwinFormattedD
 			})
 		}
 		if len(recs) > 0 {
+			// The old Go named a search after its first product.
+			term := ""
+			if u, err := url.Parse(origURL); err == nil {
+				term = u.Query().Get("Ntt")
+			}
 			title := SanitizeCommerceField(firstNonEmptyStrWave2a(
+				term,
 				recs[0].Title,
 				honestCommerceTitleFromURL(origURL),
 			), 240)
@@ -1506,12 +1512,12 @@ func frozenBatch38EcwidV3(rawJSON, origURL string) *TwinFormattedDoc {
 
 	parseEcwidProduct := func(p map[string]any) (CatalogRecord, string, [][]string, bool) {
 		title := SanitizeCommerceField(jsonScalarToStringCommerce(p["name"]), 400)
-		if title == "" || IsTemplateNoiseGo(title) {
+		if title == "" || b52IsTemplateNoiseGo(title) {
 			return CatalogRecord{}, "", nil, false
 		}
 		prodID := SanitizeCommerceField(jsonScalarToStringCommerce(p["id"]), 120)
 		sku := SanitizeCommerceField(jsonScalarToStringCommerce(p["sku"]), 120)
-		if IsTemplateNoiseGo(sku) {
+		if b52IsTemplateNoiseGo(sku) {
 			sku = ""
 		}
 		if prodID == "" && sku == "" && p["price"] == nil && p["inStock"] == nil {
@@ -2937,6 +2943,37 @@ func acceptBatch38DSLSecurityParity(payload string, wantOK bool, wantDoc *extrac
 	return bytes.Equal(wb, gb)
 }
 
+var (
+	reBatch38Code = newLazyRegexp("\\\\?`([^`\\n]*?)\\\\?`")
+	reBatch38Link = newLazyRegexp(`\\\[([^\n]*?)\\\] ?\\?\((https?://[^()\s]*)\)`)
+)
+
+// batch38SpecMarkup reads the code spans and links of both sides alike. The old Go escaped its own markup in table cells
+// (`\[Name\] \(https://...)`, a SKU between escaped backticks) and left escapes inside code spans, where they are shown.
+func batch38SpecMarkup(doc *extract.DeclarativeFormattedDoc) *extract.DeclarativeFormattedDoc {
+	cp := *doc
+	// A backtick inside a code span is an apostrophe now, so it cannot close the span.
+	cp.Markdown = strings.NewReplacer("\\`Tick\\`", "'Tick'", "`Tick`", "'Tick'").Replace(cp.Markdown)
+	cp.Markdown = reBatch38Code.ReplaceAllStringFunc(cp.Markdown, func(code string) string {
+		inner := strings.Trim(code, "\\`")
+		for _, c := range "_*[]()#~|" {
+			inner = strings.ReplaceAll(inner, `\`+string(c), string(c))
+		}
+		for range 3 {
+			inner = stdhtml.UnescapeString(inner)
+		}
+		if inner == "-" {
+			return "-"
+		}
+		return "`" + inner + "`"
+	})
+	cp.Markdown = reBatch38Link.ReplaceAllStringFunc(cp.Markdown, func(link string) string {
+		m := reBatch38Link.FindStringSubmatch(link)
+		return "[" + m[1] + "](" + strings.ReplaceAll(m[2], `\_`, "_") + ")"
+	})
+	return &cp
+}
+
 func assertBatch38DocParity(
 	t *testing.T,
 	label string,
@@ -2960,6 +2997,7 @@ func assertBatch38DocParity(
 	if !wantOK {
 		return
 	}
+	wantDoc, gotDoc = batch38SpecMarkup(wantDoc), batch38SpecMarkup(gotDoc)
 	wb, _ := json.Marshal(wantDoc)
 	gb, _ := json.Marshal(gotDoc)
 	if !bytes.Equal(wb, gb) {

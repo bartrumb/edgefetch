@@ -1,0 +1,218 @@
+[
+ {
+  "id": 115956303,
+  "name": "RODA x Big Cartel Tee (Benefitting Craft Lake City)",
+  "permalink": "roda-tee",
+  "position": 8,
+  "url": "/product/roda-tee",
+  "status": "active",
+  "created_at": "2025-10-30T15:43:45.000Z",
+  "has_password_protection": false,
+  "images": [
+   {
+    "url": "https://assets.bigcartel.com/product_images/413181165/roda_flat.png?auto=format&fit=max&h=1000&w=1000",
+    "width": 2167,
+    "height": 2167
+   }
+  ],
+  "price": 30.0,
+  "default_price": 30.0,
+  "tax": 0.0,
+  "on_sale": false,
+  "description": "<p>Radiate positivity with this tee, featuring artwork by Big Cartel seller <a href=\"https://josearoda.bigcartel.com/\" rel=\"noopener noreferrer\" target=\"_blank\">José Antonio “Roda” Martinez</a>.</p><p",
+  "has_option_groups": true,
+  "options": [
+   {
+    "id": 466744503,
+    "name": "3XL",
+    "price": 30.0,
+    "sold_out": false,
+    "has_custom_price": true,
+    "option_group_values": [
+     {
+      "id": 54077268,
+      "name": "3XL",
+      "position": 6,
+      "option_group_id": 10202289
+     }
+    ],
+    "isLowInventory": false,
+    "isAlmostSoldOut": false
+   }
+  ],
+  "artists": [],
+  "categories": [
+   {
+    "id": 1421949708,
+    "name": "Artist Series",
+    "permalink": "artist-series",
+    "url": "/category/artist-series"
+   },
+   {
+    "id": 1420825101,
+    "name": "Apparel",
+    "permalink": "apparel",
+    "url": "/category/apparel"
+   }
+  ],
+  "option_groups": [
+   {
+    "id": 10202289,
+    "name": "Sizes",
+    "position": 2,
+    "values": [
+     {
+      "id": 54077253,
+      "name": "S",
+      "position": 1,
+      "option_group_id": 10202289
+     },
+     {
+      "id": 54077256,
+      "name": "M",
+      "position": 2,
+      "option_group_id": 10202289
+     },
+     {
+      "id": 54077259,
+      "name": "L",
+      "position": 3,
+      "option_group_id": 10202289
+     },
+     {
+      "id": 54077262,
+      "name": "XL",
+      "position": 4,
+      "option_group_id": 10202289
+     },
+     {
+      "id": 54077265,
+      "name": "2XL",
+      "position": 5,
+      "option_group_id": 10202289
+     },
+     {
+      "id": 54077268,
+      "name": "3XL",
+      "position": 6,
+      "option_group_id": 10202289
+     },
+     {
+      "id": 54077271,
+      "name": "4XL",
+      "position": 7,
+      "option_group_id": 10202289
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 115956309,
+  "name": "Skate Wizards x Big Cartel Tee (Benefitting Inner-City Arts)",
+  "permalink": "skate-wizards-tee",
+  "position": 9,
+  "url": "/product/skate-wizards-tee",
+  "status": "active",
+  "created_at": "2025-10-30T15:43:54.000Z",
+  "has_password_protection": false,
+  "images": [
+   {
+    "url": "https://assets.bigcartel.com/product_images/413181153/sw_flat.png?auto=format&fit=max&h=1000&w=1000",
+    "width": 2167,
+    "height": 2167
+   }
+  ],
+  "price": 30.0,
+  "default_price": 30.0,
+  "tax": 0.0,
+  "on_sale": false,
+  "description": "<p>Cast your own creative spell in this tee featuring artwork by Big Cartel seller Michael C. Hsiung, co-creator of <a href=\"https://skatewizards.bigcartel.com/\" rel=\"noopener noreferrer\" target=\"_bla",
+  "has_option_groups": true,
+  "options": [
+   {
+    "id": 466744527,
+    "name": "3XL",
+    "price": 30.0,
+    "sold_out": false,
+    "has_custom_price": true,
+    "option_group_values": [
+     {
+      "id": 54077292,
+      "name": "3XL",
+      "position": 6,
+      "option_group_id": 10202295
+     }
+    ],
+    "isLowInventory": false,
+    "isAlmostSoldOut": false
+   }
+  ],
+  "artists": [],
+  "categories": [
+   {
+    "id": 1421949708,
+    "name": "Artist Series",
+    "permalink": "artist-series",
+    "url": "/category/artist-series"
+   },
+   {
+    "id": 1420825101,
+    "name": "Apparel",
+    "permalink": "apparel",
+    "url": "/category/apparel"
+   }
+  ],
+  "option_groups": [
+   {
+    "id": 10202295,
+    "name": "Sizes",
+    "position": 2,
+    "values": [
+     {
+      "id": 54077277,
+      "name": "S",
+      "position": 1,
+      "option_group_id": 10202295
+     },
+     {
+      "id": 54077280,
+      "name": "M",
+      "position": 2,
+      "option_group_id": 10202295
+     },
+     {
+      "id": 54077283,
+      "name": "L",
+      "position": 3,
+      "option_group_id": 10202295
+     },
+     {
+      "id": 54077286,
+      "name": "XL",
+      "position": 4,
+      "option_group_id": 10202295
+     },
+     {
+      "id": 54077289,
+      "name": "2XL",
+      "position": 5,
+      "option_group_id": 10202295
+     },
+     {
+      "id": 54077292,
+      "name": "3XL",
+      "position": 6,
+      "option_group_id": 10202295
+     },
+     {
+      "id": 54077295,
+      "name": "4XL",
+      "position": 7,
+      "option_group_id": 10202295
+     }
+    ]
+   }
+  ]
+ }
+]

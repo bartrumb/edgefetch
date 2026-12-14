@@ -183,6 +183,14 @@ dslV2:
             steps:
               - op: plainField
                 maxChars: 16
+              - op: regex
+                mode: replace
+                pattern: (?i)^t(?:rue)?$
+                to: "Yes"
+              - op: regex
+                mode: replace
+                pattern: (?i)^f(?:alse)?$
+                to: "No"
           city:
             paths:
               - address.city

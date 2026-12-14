@@ -2475,6 +2475,9 @@ func evalStage2Var(
 				if isComposedParent != nil && isComposedParent(cv) {
 					composed = true
 				}
+				if isRootObj && varName != "" && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.bodyLinksByVar[cv] != nil {
+					s1.htmlCtx.bodyLinksByVar[varName] = s1.htmlCtx.bodyLinksByVar[cv] // the links of a body chosen from several
+				}
 				break
 			}
 		}

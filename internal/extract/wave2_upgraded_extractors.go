@@ -15,11 +15,7 @@ const (
 )
 
 var (
-	wave2UpgradedRxTargetTCIN   = newLazyRegexp(`(?i)/-/A-(\d{5,12})(?:[/?#]|$)`)
-	wave2UpgradedRxTargetBrand  = newLazyRegexp(`"primary_brand"\s*:\s*\{\s*"name"\s*:\s*"([^"]{1,120})"`)
-	wave2UpgradedRxTargetPrice  = newLazyRegexp(`"formatted_current_price"\s*:\s*"([^"]{1,40})"`)
-	wave2UpgradedRxTargetRetail = newLazyRegexp(`"current_retail"\s*:\s*([0-9]+(?:\.[0-9]{1,2})?)`)
-	wave2UpgradedRxHeaderStrip  = newLazyRegexp(`(?is)<header\b[^>]*>.*?</header>|<nav\b[^>]*>.*?</nav>|<footer\b[^>]*>.*?</footer>`)
+	wave2UpgradedRxHeaderStrip = newLazyRegexp(`(?is)<header\b[^>]*>.*?</header>|<nav\b[^>]*>.*?</nav>|<footer\b[^>]*>.*?</footer>`)
 
 	wave2UpgradedNegShellOpts = waveNegativeShellOpts{
 		URL: waveNegativeURLOpts{
@@ -55,8 +51,6 @@ func wave2UpgradedMatchesLoginHeading(s string) bool {
 // registerBuiltinHTMLModesWave2UpgradedExtractors registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 	for _, mode := range []string{
-		"costco_sams_club_html",
-		"target_html",
 		"ncaa_espn_html",
 		"pacer_case_locator_html",
 		"state_court_portals_html",
@@ -71,9 +65,7 @@ func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 // IsWave2UpgradedHTMLMode reports whether mode is one of the upgraded Wave 2 HTML extractors.
 func IsWave2UpgradedHTMLMode(mode string) bool {
 	switch mode {
-	case "costco_sams_club_html",
-		"target_html",
-		"ncaa_espn_html",
+	case "ncaa_espn_html",
 		"pacer_case_locator_html",
 		"state_court_portals_html":
 		return true
@@ -141,10 +133,6 @@ func FormatWave2UpgradedJSONMode(mode string, raw []byte, params map[string]stri
 
 func wave2UpgradedDefaultExtractorID(mode string) string {
 	switch mode {
-	case "costco_sams_club_html":
-		return "costco-sams-club"
-	case "target_html":
-		return "target"
 	case "ncaa_espn_html":
 		return "ncaa-espn"
 	case "pacer_case_locator_html":
@@ -174,10 +162,6 @@ func wave2UpgradedRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *D
 		return nil
 	}
 	switch mode {
-	case "costco_sams_club_html":
-		return wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID)
-	case "target_html":
-		return wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID)
 	case "ncaa_espn_html":
 		return wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID)
 	case "pacer_case_locator_html":
@@ -228,72 +212,6 @@ func wave2UpgradedStringVal(v any) string {
 	}
 }
 
-func wave2UpgradedFloatVal(v any) (float64, bool) {
-	switch tv := v.(type) {
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return 0, false
-		}
-		return tv, true
-	case int:
-		return float64(tv), true
-	case int64:
-		return float64(tv), true
-	case json.Number:
-		f, err := tv.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	case string:
-		s := strings.ReplaceAll(strings.TrimSpace(tv), ",", "")
-		if numStr := waveCommonExtractPriceNum(s); numStr != "" {
-			clean := strings.ReplaceAll(numStr, ",", "")
-			f, err := strconv.ParseFloat(clean, 64)
-			if err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
-				return f, true
-			}
-		}
-	}
-	return 0, false
-}
-
-func wave2UpgradedFormatPrice(v any) string {
-	f, ok := wave2UpgradedFloatVal(v)
-	if !ok || f <= 0 {
-		return ""
-	}
-	return strconv.FormatFloat(f, 'f', 2, 64)
-}
-
-func wave2UpgradedNormalizeCurrency(raw string) string {
-	c := strings.ToUpper(strings.TrimSpace(raw))
-	if waveCommonIsCurrency3(c, false) {
-		return c
-	}
-	return ""
-}
-
-func wave2UpgradedNormalizeAvailability(raw string) string {
-	s := strings.ToLower(strings.TrimSpace(raw))
-	if s == "" {
-		return ""
-	}
-	if strings.Contains(s, "instock") || strings.Contains(s, "in_stock") || s == "available" {
-		return "InStock"
-	}
-	if strings.Contains(s, "outofstock") || strings.Contains(s, "out_of_stock") || strings.Contains(s, "soldout") {
-		return "OutOfStock"
-	}
-	if strings.Contains(s, "preorder") {
-		return "PreOrder"
-	}
-	if strings.Contains(s, "backorder") {
-		return "BackOrder"
-	}
-	return strings.TrimSpace(raw)
-}
-
 func wave2UpgradedHasType(obj map[string]any, wanted ...string) bool {
 	ts := strings.ToLower(jsonLDTypeStringDeclHTML(obj))
 	if ts == "" {
@@ -330,35 +248,6 @@ func wave2UpgradedExtractNameField(v any) string {
 	default:
 		return ""
 	}
-}
-
-func wave2UpgradedExtractCanonical(rawHTML string) string {
-	pos := 0
-	for i := 0; i < 64 && pos < len(rawHTML); i++ {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "link", nil, pos)
-		if !ok {
-			break
-		}
-		pos = open.openEnd
-		rel, _ := getAttrValueLinearDeclHTML(open.attrStr, "rel")
-		if strings.EqualFold(strings.TrimSpace(rel), "canonical") {
-			if href, okH := getAttrValueLinearDeclHTML(open.attrStr, "href"); okH && strings.HasPrefix(strings.ToLower(strings.TrimSpace(href)), "https://") {
-				return strings.TrimSpace(href)
-			}
-		}
-	}
-	return ""
-}
-
-func wave2UpgradedExtractScriptByID(rawHTML, id string) string {
-	inner, ok := findElementInnerLinearDeclHTML(rawHTML, "script", func(attrStr string) bool {
-		v, okID := getAttrValueLinearDeclHTML(attrStr, "id")
-		return okID && strings.EqualFold(strings.TrimSpace(v), id)
-	}, 0)
-	if !ok {
-		return ""
-	}
-	return strings.TrimSpace(inner)
 }
 
 func wave2UpgradedExtractBalancedJSONAfterNeedle(src, needle string, maxScan int) map[string]any {
@@ -411,52 +300,6 @@ func wave2UpgradedExtractBalancedJSONAfterNeedle(src, needle string, maxScan int
 	return nil
 }
 
-func wave2UpgradedStrictGTINFromObj(obj map[string]any) string {
-	for _, k := range []string{"gtin14", "gtin13", "gtin12", "gtin8", "gtin", "upc"} {
-		if raw := wave2UpgradedStringVal(obj[k]); raw != "" {
-			if g := NormalizeStrictGTIN(raw); g != "" {
-				return g
-			}
-		}
-	}
-	return ""
-}
-
-func wave2UpgradedExtractOffer(offersRaw any) (price, currency, availability string) {
-	pick := func(m map[string]any) {
-		if price == "" {
-			price = wave2UpgradedFormatPrice(m["price"])
-			if price == "" {
-				price = wave2UpgradedFormatPrice(m["lowPrice"])
-			}
-		}
-		if currency == "" {
-			currency = wave2UpgradedNormalizeCurrency(wave2UpgradedStringVal(m["priceCurrency"]))
-		}
-		if availability == "" {
-			availability = wave2UpgradedNormalizeAvailability(wave2UpgradedStringVal(m["availability"]))
-		}
-	}
-	switch tv := offersRaw.(type) {
-	case map[string]any:
-		pick(tv)
-		if nested, ok := tv["offers"].([]any); ok {
-			for _, el := range nested {
-				if sub, okM := el.(map[string]any); okM {
-					pick(sub)
-				}
-			}
-		}
-	case []any:
-		for _, el := range tv {
-			if sub, okM := el.(map[string]any); okM {
-				pick(sub)
-			}
-		}
-	}
-	return price, currency, availability
-}
-
 func wave2UpgradedFragToMD(frag, baseURL string) string {
 	if strings.TrimSpace(frag) == "" {
 		return ""
@@ -484,348 +327,7 @@ func wave2UpgradedBoolPtr(b bool) *bool {
 
 // ── 1. Costco & Sam's Club (`costco_sams_club_html`) ─────────────────────────────────────────────
 
-func wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	if strings.HasPrefix(strings.ToLower(h1), "uh-oh") || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) {
-		return nil
-	}
-
-	var prodObj map[string]any
-	var breadcrumbs []string
-	for _, obj := range extractJSONLDObjectsDeclHTML(rawHTML, 40) {
-		if prodObj == nil && wave2UpgradedHasType(obj, "Product", "ProductGroup") {
-			prodObj = obj
-		} else if len(breadcrumbs) == 0 && wave2UpgradedHasType(obj, "BreadcrumbList") {
-			if els, ok := obj["itemListElement"].([]any); ok {
-				for _, el := range els {
-					if m, okM := el.(map[string]any); okM {
-						name := wave2UpgradedExtractNameField(m["name"])
-						if name == "" {
-							if itm, okI := m["item"].(map[string]any); okI {
-								name = wave2UpgradedExtractNameField(itm["name"])
-							}
-						}
-						if name != "" {
-							breadcrumbs = append(breadcrumbs, name)
-						}
-					}
-				}
-			}
-		}
-	}
-
-	var nextProd map[string]any
-	if strings.Contains(rawHTML, "__NEXT_DATA__") {
-		if rawNext := wave2UpgradedExtractScriptByID(rawHTML, "__NEXT_DATA__"); rawNext != "" {
-			if parsed, ok := decodeJSONWithNumbers([]byte(rawNext)); ok {
-				if root, okM := parsed.(map[string]any); okM {
-					if p, okP := getByDotPath(root, "props.pageProps.initialData.data.product").(map[string]any); okP && len(p) > 0 {
-						nextProd = p
-					}
-				}
-			}
-		}
-	}
-
-	if prodObj == nil && nextProd == nil {
-		return nil
-	}
-
-	var name, sku, gtin, brand, price, currency, availability, desc, ratingVal, reviewCount, model string
-	if prodObj != nil {
-		name = waveCommonCleanText(wave2UpgradedStringVal(prodObj["name"]))
-		sku = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(prodObj["sku"]), wave2UpgradedStringVal(prodObj["productID"]))
-		gtin = wave2UpgradedStrictGTINFromObj(prodObj)
-		brand = wave2UpgradedExtractNameField(prodObj["brand"])
-		price, currency, availability = wave2UpgradedExtractOffer(prodObj["offers"])
-		desc = waveCommonCleanText(wave2UpgradedStringVal(prodObj["description"]))
-		model = waveCommonCleanText(wave2UpgradedStringVal(prodObj["mpn"]))
-		if ar, ok := prodObj["aggregateRating"].(map[string]any); ok {
-			if rf, okF := wave2UpgradedFloatVal(ar["ratingValue"]); okF && rf > 0 {
-				ratingVal = strconv.FormatFloat(rf, 'f', 2, 64)
-			}
-			if rc, okC := wave2UpgradedFloatVal(ar["reviewCount"]); okC && rc > 0 {
-				reviewCount = strconv.FormatInt(int64(rc), 10)
-			} else if rc, okC := wave2UpgradedFloatVal(ar["ratingCount"]); okC && rc > 0 {
-				reviewCount = strconv.FormatInt(int64(rc), 10)
-			}
-		}
-	}
-
-	if nextProd != nil {
-		name = wave2UpgradedFirstNonEmpty(name, waveCommonCleanText(wave2UpgradedStringVal(nextProd["name"])))
-		sku = wave2UpgradedFirstNonEmpty(sku, wave2UpgradedStringVal(nextProd["usItemId"]), wave2UpgradedStringVal(nextProd["id"]))
-		if gtin == "" {
-			gtin = NormalizeStrictGTIN(wave2UpgradedStringVal(nextProd["upc"]))
-		}
-		brand = wave2UpgradedFirstNonEmpty(brand, waveCommonCleanText(wave2UpgradedStringVal(nextProd["brand"])))
-		model = wave2UpgradedFirstNonEmpty(model, waveCommonCleanText(wave2UpgradedStringVal(nextProd["model"])))
-		desc = wave2UpgradedFirstNonEmpty(desc, waveCommonCleanText(wave2UpgradedStringVal(nextProd["shortDescription"])))
-		availability = wave2UpgradedFirstNonEmpty(availability, wave2UpgradedNormalizeAvailability(wave2UpgradedStringVal(nextProd["availabilityStatus"])))
-		if price == "" {
-			if pInfo, okP := nextProd["priceInfo"].(map[string]any); okP {
-				if curP, okC := pInfo["currentPrice"].(map[string]any); okC {
-					price = wave2UpgradedFormatPrice(curP["price"])
-					if currency == "" {
-						currency = wave2UpgradedNormalizeCurrency(wave2UpgradedStringVal(curP["currencyUnit"]))
-					}
-				}
-			}
-		}
-		if ratingVal == "" {
-			if rf, okF := wave2UpgradedFloatVal(nextProd["averageRating"]); okF && rf > 0 {
-				ratingVal = strconv.FormatFloat(rf, 'f', 2, 64)
-			}
-		}
-	}
-
-	name = wave2UpgradedFirstNonEmpty(name, h1)
-	if name == "" || waveCommonIsNegativeTitle(name, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2UpgradedNegShellOpts.Title) {
-		return nil
-	}
-	if price != "" && currency == "" {
-		if strings.Contains(strings.ToLower(baseURL), "costco.ca") {
-			currency = "CAD"
-		} else {
-			currency = "USD"
-		}
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(name)
-	md.WriteString("\n\n")
-	if brand != "" {
-		md.WriteString("- **Brand**: ")
-		md.WriteString(brand)
-		md.WriteByte('\n')
-	}
-	if sku != "" {
-		md.WriteString("- **SKU**: ")
-		md.WriteString(sku)
-		md.WriteByte('\n')
-	}
-	if gtin != "" {
-		md.WriteString("- **GTIN**: ")
-		md.WriteString(gtin)
-		md.WriteByte('\n')
-	}
-	if model != "" {
-		md.WriteString("- **Model**: ")
-		md.WriteString(model)
-		md.WriteByte('\n')
-	}
-	if price != "" {
-		md.WriteString("- **Price**: ")
-		md.WriteString(price)
-		if currency != "" {
-			md.WriteByte(' ')
-			md.WriteString(currency)
-		}
-		md.WriteByte('\n')
-	}
-	if availability != "" {
-		md.WriteString("- **Availability**: ")
-		md.WriteString(availability)
-		md.WriteByte('\n')
-	}
-	if ratingVal != "" {
-		md.WriteString("- **Rating**: ")
-		md.WriteString(ratingVal)
-		if reviewCount != "" {
-			md.WriteString(" (")
-			md.WriteString(reviewCount)
-			md.WriteString(" reviews)")
-		}
-		md.WriteByte('\n')
-	}
-	if len(breadcrumbs) > 0 {
-		md.WriteString("- **Category**: ")
-		md.WriteString(strings.Join(breadcrumbs, " > "))
-		md.WriteByte('\n')
-	}
-	if desc != "" {
-		md.WriteString("\n## Description\n\n")
-		md.WriteString(desc)
-		md.WriteByte('\n')
-	}
-
-	rec := map[string]any{
-		"title": name,
-		"url":   baseURL,
-	}
-	if brand != "" {
-		rec["brand"] = brand
-	}
-	if sku != "" {
-		rec["sku"] = sku
-	}
-	if gtin != "" {
-		rec["gtin"] = gtin
-	}
-	if price != "" {
-		rec["price"] = price
-		if currency != "" {
-			rec["currency"] = currency
-		}
-	}
-	if availability != "" {
-		rec["availability"] = availability
-	}
-	if ratingVal != "" {
-		rec["rating"] = ratingVal
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Description: desc,
-		Markdown:    strings.TrimSpace(md.String()),
-		Records:     []map[string]any{rec},
-	}
-}
-
 // ── 3. Target (`target_html`) ────────────────────────────────────────────────────────────────────
-
-func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	var prodObj map[string]any
-	for _, obj := range extractJSONLDObjectsDeclHTML(rawHTML, 30) {
-		if wave2UpgradedHasType(obj, "Product", "ProductGroup") {
-			prodObj = obj
-			break
-		}
-	}
-
-	h1 := waveCommonExtractH1(rawHTML)
-	titleTag := waveCommonCleanText(extractTitleLinearQuick(truncateUTF8SafeFullDocGo(rawHTML, 32768)))
-	titleTag = strings.TrimSpace(strings.TrimSuffix(titleTag, ": Target"))
-	canonical := wave2UpgradedExtractCanonical(rawHTML)
-	metaDesc := wave2UpgradedFirstNonEmpty(waveCommonExtractMetaBounded(rawHTML, "description"), waveCommonExtractMetaBounded(rawHTML, "og:description"))
-
-	tcin := ""
-	if m := wave2UpgradedRxTargetTCIN.FindStringSubmatch(baseURL); len(m) == 2 {
-		tcin = m[1]
-	} else if canonical != "" {
-		if m := wave2UpgradedRxTargetTCIN.FindStringSubmatch(canonical); len(m) == 2 {
-			tcin = m[1]
-		}
-	}
-
-	var name, sku, gtin, brand, price, currency, availability, desc string
-	if prodObj != nil {
-		name = waveCommonCleanText(wave2UpgradedStringVal(prodObj["name"]))
-		sku = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(prodObj["sku"]), tcin)
-		gtin = wave2UpgradedStrictGTINFromObj(prodObj)
-		brand = wave2UpgradedExtractNameField(prodObj["brand"])
-		price, currency, availability = wave2UpgradedExtractOffer(prodObj["offers"])
-		desc = waveCommonCleanText(wave2UpgradedStringVal(prodObj["description"]))
-	} else {
-		// Tier 2: Live Target SSR HTML without JSON-LD (verified on A-1000000076)
-		if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(h1, &wave2UpgradedNegShellOpts.Title) {
-			return nil
-		}
-		if tcin == "" && metaDesc == "" && canonical == "" {
-			return nil
-		}
-		name = h1
-		sku = tcin
-		desc = metaDesc
-		if bm := wave2UpgradedRxTargetBrand.FindStringSubmatch(rawHTML); len(bm) == 2 {
-			brand = waveCommonCleanText(bm[1])
-		}
-		if pm := wave2UpgradedRxTargetPrice.FindStringSubmatch(rawHTML); len(pm) == 2 {
-			price = wave2UpgradedFormatPrice(pm[1])
-		} else if rm := wave2UpgradedRxTargetRetail.FindStringSubmatch(rawHTML); len(rm) == 2 {
-			price = wave2UpgradedFormatPrice(rm[1])
-		}
-		if price != "" {
-			currency = "USD"
-		}
-	}
-
-	name = wave2UpgradedFirstNonEmpty(name, h1, titleTag)
-	if name == "" || waveCommonIsNegativeTitle(name, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2UpgradedNegShellOpts.Title) {
-		return nil
-	}
-	if price != "" && currency == "" {
-		currency = "USD"
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(name)
-	md.WriteString("\n\n")
-	if brand != "" {
-		md.WriteString("- **Brand**: ")
-		md.WriteString(brand)
-		md.WriteByte('\n')
-	}
-	if sku != "" {
-		md.WriteString("- **TCIN**: ")
-		md.WriteString(sku)
-		md.WriteByte('\n')
-	}
-	if gtin != "" {
-		md.WriteString("- **GTIN**: ")
-		md.WriteString(gtin)
-		md.WriteByte('\n')
-	}
-	if price != "" {
-		md.WriteString("- **Price**: ")
-		md.WriteString(price)
-		if currency != "" {
-			md.WriteByte(' ')
-			md.WriteString(currency)
-		}
-		md.WriteByte('\n')
-	}
-	if availability != "" {
-		md.WriteString("- **Availability**: ")
-		md.WriteString(availability)
-		md.WriteByte('\n')
-	}
-	if canonical != "" {
-		md.WriteString("- **Canonical**: ")
-		md.WriteString(canonical)
-		md.WriteByte('\n')
-	}
-	if desc != "" {
-		md.WriteString("\n## Description\n\n")
-		md.WriteString(desc)
-		md.WriteByte('\n')
-	}
-
-	rec := map[string]any{
-		"title": name,
-		"url":   wave2UpgradedFirstNonEmpty(canonical, baseURL),
-	}
-	if sku != "" {
-		rec["tcin"] = sku
-	}
-	if gtin != "" {
-		rec["gtin"] = gtin
-	}
-	if brand != "" {
-		rec["brand"] = brand
-	}
-	if price != "" {
-		rec["price"] = price
-		if currency != "" {
-			rec["currency"] = currency
-		}
-	}
-	if availability != "" {
-		rec["availability"] = availability
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Description: desc,
-		Markdown:    strings.TrimSpace(md.String()),
-		Records:     []map[string]any{rec},
-	}
-}
 
 // ── 4. NCAA & ESPN (`ncaa_espn_html`; `ncaa_espn_json` runs the adapter's dslV2 spec) ───────────────────────
 

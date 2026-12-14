@@ -89,7 +89,6 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 func IsRound2HTMLMode(mode string) bool {
 	switch mode {
 	case "chambermaster_html",
-		"schema_recipe_html",
 		"job_boards_jsonld_html",
 		"laserfiche_missing_repo_html":
 		return true
@@ -131,8 +130,6 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	switch mode {
 	case "chambermaster_html":
 		out = round2RunChamberMaster(rawHTML, u, extractorID)
-	case "schema_recipe_html":
-		out = round2RunSchemaRecipe(rawHTML, u, extractorID)
 	case "job_boards_jsonld_html":
 		out = round2RunJobBoards(rawHTML, u, extractorID)
 	case "laserfiche_missing_repo_html":
@@ -170,8 +167,6 @@ func round2DefaultExtractorID(mode string) string {
 		return "courseleaf"
 	case "chambermaster_html":
 		return "chambermaster-growthzone"
-	case "schema_recipe_html":
-		return "schema-recipe"
 	case "job_boards_jsonld_html":
 		return "job-boards-jsonld-pack"
 	case "laserfiche_missing_repo_html":

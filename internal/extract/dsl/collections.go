@@ -353,10 +353,12 @@ func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any 
 	emitArray := func(parent map[string]any, arr []any, key string) bool {
 		capLen := minInt(len(arr), MaxCollectionItems)
 		for _, el := range arr[:capLen] {
-			if child, ok := el.(map[string]any); ok {
-				if !emit(parent, child, st.KeyField, key) {
-					return false
-				}
+			child, ok := el.(map[string]any)
+			if !ok && st.ScalarRows && scalarRowValue(el) {
+				child, ok = map[string]any{EachScalarKey: el}, true
+			}
+			if ok && !emit(parent, child, st.KeyField, key) {
+				return false
 			}
 		}
 		return true
@@ -391,6 +393,10 @@ func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any 
 						}
 					}
 				}
+			}
+		default:
+			if st.ScalarRows && scalarRowValue(child) && !emit(parent, map[string]any{EachScalarKey: child}, "", "") {
+				return out
 			}
 		}
 		if st.KeepParent && len(out) == before && len(parent) > 0 {

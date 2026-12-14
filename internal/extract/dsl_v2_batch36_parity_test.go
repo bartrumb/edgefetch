@@ -703,9 +703,13 @@ func frozenBatch36FormatRDAPJSONCore(parsed any, origURL string) (*DeclarativeFo
 				}
 			}
 			org, email := frozenBatch36ExtractVCardField(enm["vcardArray"])
+			roleText := escapeDeclMarkdownBrackets(strings.Join(roles, ", "))
+			if len([]rune(roleText)) > 180 { // the cell cut of the old Go; the table writer now keeps a URL whole
+				roleText = sliceRunesMax(roleText, 179) + "…"
+			}
 			entityRows = append(entityRows, []string{
 				wave3SecFirstNonEmpty(eh, "-"),
-				wave3SecFirstNonEmpty(strings.Join(roles, ", "), "-"),
+				wave3SecFirstNonEmpty(roleText, "-"),
 				wave3SecFirstNonEmpty(org, "-"),
 				wave3SecFirstNonEmpty(email, "-"),
 			})
@@ -2402,6 +2406,13 @@ func frozenBatch36FormatRunSignupCore(parsed any, origURL string) (*DeclarativeF
 		nextDate := wave3CommNormalizeDate(wave3CommPlain(r["next_date"], 64))
 		lastDate := wave3CommNormalizeDate(wave3CommPlain(r["last_date"], 64))
 		regOpen := wave3CommPlain(r["is_registration_open"], 16)
+		// The API writes T and F; the spec prints them as words.
+		switch strings.ToLower(regOpen) {
+		case "t", "true":
+			regOpen = "Yes"
+		case "f", "false":
+			regOpen = "No"
+		}
 		descRaw := jsonScalarToString(r["description"])
 		descMD := wave3CommFragToMD(descRaw, origURL)
 		if len(descMD) > 1500 {

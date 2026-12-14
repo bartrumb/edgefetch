@@ -569,7 +569,7 @@ vars:
 - **`source.html.jsonLd.<name>` `exactTypes`, `nested` & `resolveRefs`:** whole type names in priority order with the match in `_type`, objects nested inside the nodes, and `{"@id"}` references replaced along listed field paths.
 - **`guard.rejectSmallPage`:** `[{ maxBytes, anyOf, unlessAny }]` refuses short pages that carry outage or empty-shell wording, and keeps long pages that only mention it.
 - **`op: resolveUrl` `mode: encode` & `op: plainField` `mode: richMarkdown`:** Schema.org link and rich-text rules as steps.
-- **`sections[].columns[].keepLink`:** keeps a one-link table cell whole when its label fits the cell limit.
+- **`sections[].columns[].keepLink`:** accepted but no longer needed. Every table cell counts a link by its label and keeps the link target whole when the cell is cut.
 
 #### 3.3.14 Empty app mounts with the card in the head (batch 47)
 
@@ -600,6 +600,11 @@ vars:
 - **Text in converted HTML fragments:** a bracket the page wrote as an entity (`&#93;`) stays text. Before a `(` it could turn into a link.
 - **Attribute values:** an entity name without `;` is decoded only when no letter, digit or `=` follows, as in browsers. `?v=1&section=2` was read as `?v=1§ion=2` before.
 - **Pages over 2 MiB:** inline `data:` images are taken out before the 2 MiB read limit applies.
+
+#### 3.3.19 Plain values in an unnested list (batch 52)
+
+- **`collections.*.unnest[].scalarRows: true`:** a string, number or bool child becomes a `{"_value": child}` row with the stage's `parentFields`, as the collection option of the same name does for the source list. The option is off by default.
+- **`emit.preserveBodyLinksFromVar`:** also takes a var that chooses its body by `coalesceVars`; the links are those of the chosen body.
 
 ---
 

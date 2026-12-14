@@ -4,7 +4,7 @@
   "inputUrl": "https://www.dollartree.com/ccstore/v1/search?Ntt=bag",
   "expectedFetchUrl": "https://www.dollartree.com/ccstore/v1/search?Ntt=bag",
   "mockPayload": "{\"resultsList\":{\"totalNumRecs\":58,\"records\":[{\"attributes\":{\"product.repositoryId\":[\"805937\"],\"product.displayName\":[\"GoodSense Trash Bags, 30-gal.\"],\"product.brand\":[\"Good Sense\"],\"sku.activePrice\":[1.25]}},{\"records\":[{\"attributes\":{\"product.repositoryId\":[\"805938\"],\"product.displayName\":[\"Heavy-Duty Yard Waste Bags\"],\"listPrices\":{\"defaultPriceGroup\":1.5}}}]}]}}",
-  "expectTitleIncludes": "GoodSense Trash Bags",
+  "expectTitleIncludes": "bag",
   "expectMarkdownIncludes": [
     "805937",
     "1.25",

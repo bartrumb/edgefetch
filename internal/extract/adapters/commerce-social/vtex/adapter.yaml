@@ -518,16 +518,10 @@ dslV2:
                   coalesceVars:
                     - itemId
                     - prodId
-                skuOrDash:
-                  coalesceVars:
-                    - skuVal
-                  default: "-"
                 skuCell:
-                  template: "`{skuOrDash}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  whenVars: [skuVal]
+                  template: "`{skuVal}`"
+                  safeMarkdownTpl: true
                 sTier1:
                   paths:
                     - sellers
@@ -1298,10 +1292,7 @@ dslV2:
                     - skuId
                 skuCell:
                   template: "`{skuId}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 p2f:
                   paths:
                     - bestPrice

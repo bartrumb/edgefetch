@@ -23,8 +23,6 @@ func runWave2bStatusChangelogCMSHTMLMode(mode string, ctx *htmlExtractContextDec
 	switch mode {
 	case "changelog_roadmap_html":
 		res = runChangelogRoadmapHTML(ctx, extractorID)
-	case "hubspot_cms_html":
-		res = runHubSpotCMSHTML(ctx, extractorID)
 	default:
 		return nil
 	}
@@ -680,99 +678,3 @@ func runLaunchNotesHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 // -----------------------------------------------------------------------------
 // #60 hubspot-cms (HubSpot CMS HTML; HubDB JSON twins migrated to pure-data dslV2 in batch 37)
 // -----------------------------------------------------------------------------
-
-func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	probe := ctx.rawHTML
-	if len(probe) > 512*1024 {
-		probe = probe[:512*1024]
-	}
-	if !strings.Contains(probe, `content="HubSpot"`) &&
-		!strings.Contains(probe, `content='HubSpot'`) &&
-		!strings.Contains(probe, "hsVars") &&
-		!strings.Contains(probe, "hs_cos_wrapper") &&
-		!strings.Contains(probe, "hubspotusercontent") {
-		return nil
-	}
-	if ctx.getCommunityNeg() {
-		return nil
-	}
-
-	// Reject HubSpot 404s where hsVars has `page_id: 0` alongside empty `<title>` or 404 markers
-	headProbe := probe
-	if len(headProbe) > 65536 {
-		headProbe = headProbe[:65536]
-	}
-	rawTitle := extractTitleLinearQuick(headProbe)
-	if strings.Contains(probe, "page_id") && reWave2bHubSpotZeroPageID.MatchString(probe) && (strings.TrimSpace(rawTitle) == "" || waveCommonIsNegativeTitle(rawTitle, &wave2bHelpCenterNegShellOpts.Title)) {
-		return nil
-	}
-
-	ldArticles := extractHelpCenterJSONLDArticles(ctx.rawHTML, "Article", "BlogPosting", "WebPage")
-	var ldAuthor, ldDate, ldDesc string
-	for _, ld := range ldArticles {
-		ldAuthor = firstNonEmptyWave2a(ldAuthor, extractJSONLDAuthorName(ld["author"]))
-		ldDate = firstNonEmptyWave2a(ldDate, normalizeISODateWave2a(firstNonEmptyWave2a(jsonScalarToString(ld["dateModified"]), jsonScalarToString(ld["datePublished"]))))
-		ldDesc = firstNonEmptyWave2a(ldDesc, SanitizeSchemaPlainField(jsonScalarToString(ld["description"]), 400))
-	}
-
-	stripped := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
-	doc := ParseHTMLDoc(stripped, wave2bStatusCMSMaxHTMLBytes)
-	if hasHelpCenterErrorHeadingInDoc(doc) {
-		return nil
-	}
-
-	title := SanitizeSchemaPlainField(firstNonEmptyWave2a(
-		doc.Text("h1"),
-		doc.AttrOf(`meta[property="og:title"]`, "content"),
-		extractHelpCenterDocTitle(doc),
-		ExtractSlugTitleFromURL(ctx.baseURL),
-	), 280)
-	if title == "" {
-		return nil
-	}
-
-	var bodyEl *HTMLNode
-	for _, sel := range []string{"#hs_cos_wrapper_post_body", ".hs-blog-post", "article", "main", ".hs_cos_wrapper_type_rich_text"} {
-		if cand := doc.First(sel); cand != nil && !isHelpCenterErrorBodyNode(cand, sel == "main") {
-			bodyEl = cand
-			break
-		}
-	}
-	if bodyEl == nil {
-		return nil
-	}
-	bHTML := serializeHTMLNodeExcluding(bodyEl, map[string]bool{"script": true, "style": true, "nav": true, "aside": true, "footer": true}, nil)
-	bodyMD, links := wave2aHTMLToMD(bHTML, ctx.baseURL, ctx.htmlToMD)
-	bodyMD = strings.TrimSpace(bodyMD)
-	if bodyMD == "" {
-		return nil
-	}
-
-	if ldDesc == "" {
-		ldDesc = SanitizeSchemaPlainField(doc.AttrOf(`meta[name="description"]`, "content"), 400)
-	}
-
-	var mdParts []string
-	mdParts = append(mdParts, "# "+escapeMarkdownBracketsOnlyGo(title))
-	var bullets []string
-	if ldAuthor != "" {
-		bullets = append(bullets, "- **Author**: "+escapeMarkdownBracketsOnlyGo(ldAuthor))
-	}
-	if ldDate != "" {
-		bullets = append(bullets, "- **Published**: "+ldDate)
-	}
-	if len(bullets) > 0 {
-		mdParts = append(mdParts, strings.Join(bullets, "\n"))
-	}
-	mdParts = append(mdParts, bodyMD)
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   ldDesc,
-		Author:        ldAuthor,
-		PublishedTime: ldDate,
-		Markdown:      strings.Join(mdParts, "\n\n"),
-		Links:         links,
-	}
-}

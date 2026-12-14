@@ -1085,6 +1085,7 @@ type UnnestSpec struct {
 	KeyField      string            `json:"keyField,omitempty"`
 	KeepParent    bool              `json:"keepParent,omitempty"`
 	IncludeParent bool              `json:"includeParent,omitempty"` // emit parent (without childPath) immediately before its unnested children
+	ScalarRows    bool              `json:"scalarRows,omitempty"`    // a string, number or bool child becomes {"_value": child}, as in a collection's scalarRows
 }
 
 // FilterSpec filters array elements in O(n) bounded time (`#13`).
@@ -1203,7 +1204,8 @@ type EmitSpec struct {
 	LinkTemplates []string `json:"linkTemplates,omitempty"`
 	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
 	// other links after them.
-	ReplaceLinks             bool                      `json:"replaceLinks,omitempty"`
+	ReplaceLinks bool `json:"replaceLinks,omitempty"`
+	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52).
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`
@@ -1248,7 +1250,7 @@ type TableColumnSpec struct {
 	SliceMax        int      `json:"sliceMax,omitempty"`
 	StrictHTTPSLink bool     `json:"strictHttpsLink,omitempty"` // v1 XML items_table `[{label}]({url})` parity
 	EmptyValue      *string  `json:"emptyValue,omitempty"`
-	// KeepLink (batch 46) measures a cell that is one link by its label, so a long target is not cut into a broken link.
+	// KeepLink (batch 46) is accepted for older specs. Every cell now keeps its links whole (CutTableCell).
 	KeepLink bool `json:"keepLink,omitempty"`
 }
 

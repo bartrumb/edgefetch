@@ -145,10 +145,10 @@ func TestWave2dRetailManifestSchemasAndRouting(t *testing.T) {
 			t.Fatalf("%s.yaml upgraded contract mismatch: %+v", id, m)
 		}
 	}
-	if parsed["target"].MinIntervalMs < 2000 || parsed["target"].HTMLRoutes[0].EffectiveMode() != "target_html" {
+	if parsed["target"].MinIntervalMs < 2000 || parsed["target"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("target.yaml mode/interval mismatch: %+v", parsed["target"])
 	}
-	if parsed["costco-sams-club"].MinIntervalMs < 3000 || parsed["costco-sams-club"].HTMLRoutes[0].EffectiveMode() != "costco_sams_club_html" {
+	if parsed["costco-sams-club"].MinIntervalMs < 3000 || parsed["costco-sams-club"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("costco-sams-club.yaml mode/interval mismatch: %+v", parsed["costco-sams-club"])
 	}
 

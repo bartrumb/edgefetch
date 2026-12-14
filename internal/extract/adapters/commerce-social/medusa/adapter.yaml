@@ -12,7 +12,6 @@ auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
   - https://next.medusajs.com/dk/products/hoodie
-  - https://www.mattsleeps.com/en/beds
 dsl: 2
 dslV2:
   defaults:
@@ -495,16 +494,10 @@ dslV2:
                 - op: plainField
                   mode: escapeMarkdown
                   maxChars: 120
-            vSkuOrDash:
-              coalesceVars:
-                - vSku
-              default: "-"
             vSkuCell:
-              template: "`{vSkuOrDash}`"
-              steps:
-                - op: plainField
-                  mode: escapeMarkdown
-                  maxChars: 240
+              whenVars: [vSku]
+              template: "`{vSku}`"
+              safeMarkdownTpl: true
             cCur:
               paths:
                 - calculated_price.currency_code
@@ -1250,10 +1243,7 @@ dslV2:
                   fallbackTemplate: "{requestUrl}"
                 pCell:
                   template: "[{pTitle}]({pUrl})"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 pThumb:
                   paths:
                     - thumbnail
@@ -1342,10 +1332,7 @@ dslV2:
                   whenVars:
                     - v0Sku
                   template: "`{v0Sku}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 v0CalcCur:
                   paths:
                     - variants.0.calculated_price.currency_code
@@ -2024,8 +2011,14 @@ htmlRoutes:
         _rscAmount: { regexExtract: { source: raw, pattern: '\\"amount\\":([0-9]{1,12}(?:\.[0-9]+)?)', group: 1 } }
         _rscThumb: { regexExtract: { source: raw, pattern: '\\"thumbnail\\":\\"(https://[^\\"]{4,400})\\"', group: 1 } }
         _productCount: { lenOf: products }
-        _hasProduct: { coalesceVars: [ _productCount ], steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
-        _noProduct: { literal: '1', steps: [ { op: when, when: { var: _hasProduct, op: truthy, not: true } } ] }
+        # A listing carries the state of many products (cards, upsells, menus), so only a product page may read one.
+        _productPath: { template: '{requestUrl}', steps: [ { op: regex, pattern: '(?i)^https?://[^/?#]+/(?:[^?#]*/)?products?/[^/?#]' } ] }
+        _productBox: { regexExtract: { source: raw, pattern: '(data-testid=["\x27]product-container["\x27])', group: 1 } }
+        _productPage: { coalesceVars: [ _productPath, _productBox ] }
+        _pageProduct: { whenVars: [ _productPage ], template: '{_productCount}', steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _onlyProduct: { coalesceVars: [ _productCount ], steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+        _hasProduct: { coalesceVars: [ _pageProduct, _onlyProduct ] }
+        _noProduct: { whenVars: [ _productPage ], literal: '1', steps: [ { op: when, when: { var: _hasProduct, op: truthy, not: true } } ] }
         stateTitle:
           whenVars: [ _noProduct, _rscTitle ]
           template: '{_rscTitle}'

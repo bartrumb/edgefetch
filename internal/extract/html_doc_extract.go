@@ -5027,6 +5027,14 @@ func extractStackExchangeHTMLFullDocGo(rawHTML, baseURL string, includeImages bo
 	return rawH1, strings.Join(sections, "\n\n"), true
 }
 
+// trimTermColon drops the colon a page writes after a definition term. The Markdown for a term adds its own.
+func trimTermColon(term string) string {
+	if t := strings.TrimRight(strings.TrimSuffix(term, ":"), " "); t != "" {
+		return t
+	}
+	return term
+}
+
 func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string, []string, bool) {
 	if rawHTML == "" {
 		return "", "", nil, false
@@ -5543,7 +5551,7 @@ func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string
 					dtBuf.Reset()
 					needSpace = false
 				} else if tag.isClosing && inDT {
-					term := strings.TrimSpace(dtBuf.String())
+					term := trimTermColon(strings.TrimSpace(dtBuf.String()))
 					dtBuf.Reset()
 					inDT = false
 					if term != "" {
@@ -6374,8 +6382,13 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 
 		rawDocTitle := ""
 		if indexFoldASCIIExtract(metaHTML, "<title") >= 0 {
+			inSVG := false // the <title> of an icon is not the page title
 			scanHTMLTagsSkippingRawTextLinearFullDocGo(metaHTML, func(tag scannedTagFullDocGo) bool {
-				if tag.isClosing || tag.isDeclaration || tag.tagNameLower != "title" {
+				if tag.tagNameLower == "svg" {
+					inSVG = !tag.isClosing && !tag.isSelfClosing
+					return true
+				}
+				if inSVG || tag.isClosing || tag.isDeclaration || tag.tagNameLower != "title" {
 					return true
 				}
 				if tag.isSelfClosing {

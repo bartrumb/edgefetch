@@ -259,7 +259,7 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 			_ = json.Unmarshal(meta, &m)
 		}
 		return map[string]any{
-			"result": catalog.ExtractSFCCProductHTML(m.URL, rawStr, m.CurrentMarkdown, m.ExtractorID),
+			"result": extract.ApplyAdapterDSLV2HTMLAs("sfcc-demandware", rawStr, m.URL, m.ExtractorID),
 		}, true, nil
 
 	case "commerce_is_magento2_html":

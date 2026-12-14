@@ -21,5 +21,94 @@ htmlRoutes:
       hosts:
         - target.com
         - www.target.com
-    uses: legacy/target_html
-    justification: "Decodes escaped __TGT_DATA__ JSON strings with typed numeric pricing and TCIN/UPC check-digit validation."
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, allowMountShell: true, gateChallengePlatform: true, genericTitles: [ search, product details, item details, target ], extraNotFoundSubstrings: [ uh-oh, forbidden ], rejectAnyProbe: [ window.kpsdk, kp_uidz, _incapsula_resource, incapsula incident ], requireVars: [ title, _facts ] }
+      source: { kind: html, html: { jsonLd: { products: { types: [ product, productgroup ], exactTypes: true, maxNodes: 30 } } } }
+      collections:
+        offerRows: { arrayPaths: [ 'products[0].offers.offers', 'products[0].offers' ], asArray: true }
+        pricedOffer:
+          arrayPath: offerRows
+          limit: 1
+          filter: { all: [ { fields: [ price, lowPrice ], op: matches, value: '^[^1-9-]*[1-9]' } ] }
+      vars:
+        _productCount: { lenOf: products, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _noProduct: { literal: '1', steps: [ { op: when, when: { var: _productCount, op: truthy, not: true } } ] }
+        name: { paths: [ 'products[0].name' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 400 } ] }
+        heading: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 400 } ] }
+        pageTitle: { whenVars: [ _productCount ], cssText: [ title ], steps: [ { op: regex, mode: replace, pattern: '\s*: Target\s*$', to: '' }, { op: plainField, maxChars: 400 } ] }
+        title: { coalesceVars: [ name, heading, pageTitle ], steps: [ { op: rejectNegativeTitle } ] }
+        canonical: { cssAttr: { selector: 'link[rel="canonical" i]', attr: href }, steps: [ { op: trim }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://(?:www\.)?target\.com/.*/A-[0-9]{5,12}(?:[/?#]|$)' } ] }
+        urlCode: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '(?i)/-/A-([0-9]{5,12})(?:[/?#]|$)', group: 1 } ] }
+        canonicalCode: { coalesceVars: [ canonical ], steps: [ { op: regex, mode: capture, pattern: '(?i)/-/A-([0-9]{5,12})(?:[/?#]|$)', group: 1 } ] }
+        ldSku: { paths: [ 'products[0].sku' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 } ] }
+        tcin: { coalesceVars: [ ldSku, urlCode, canonicalCode ] }
+        gtin:
+          paths: [ 'products[0].gtin13', 'products[0].gtin14', 'products[0].gtin12', 'products[0].gtin8', 'products[0].gtin' ]
+          each: { paths: [ _value ], pathTypes: [ string, number ], steps: [ { op: trim }, { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+          limit: 1
+        ldBrand: { paths: [ 'products[0].brand.name', 'products[0].brand[0].name', 'products[0].brand' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 200 } ] }
+        stateBrand: { whenVars: [ _noProduct ], regexExtract: { source: raw, pattern: '"primary_brand\\?"\s*:\s*\{[^{}]{0,400}?\\?"name\\?"\s*:\s*\\?"([^"\\]{1,120})', group: 1 }, steps: [ { op: plainField, maxChars: 200 } ] }
+        brand: { coalesceVars: [ ldBrand, stateBrand ] }
+        ldPrice: { paths: [ 'pricedOffer[0].price', 'pricedOffer[0].lowPrice' ], pathTypes: [ string, number ] }
+        shownPrice: { whenVars: [ _noProduct ], regexExtract: { source: raw, pattern: '"formatted_current_price\\?"\s*:\s*\\?"([^"\\]{1,40})', group: 1 } }
+        # A price range ("$20.00 - $45.00") has no single price: take its lower end.
+        statePrice: { whenVars: [ _noProduct ], regexExtract: { source: raw, pattern: '"current_retail\\?"\s*:\s*([0-9]+(?:\.[0-9]{1,2})?)', group: 1 } }
+        priceRaw: { coalesceVars: [ ldPrice, shownPrice, statePrice ] }
+        priceToken:
+          coalesceVars: [ priceRaw ]
+          steps: [ { op: when, when: { op: matches, value: '^\s*-', not: true } }, { op: regex, mode: capture, pattern: '[0-9](?:[0-9.,]*[0-9])?' } ]
+        priceEuro:
+          coalesceVars: [ priceToken ]
+          steps:
+            - { op: regex, pattern: '^[0-9.]+,[0-9]{1,2}$' }
+            - { op: replaceLiteral, from: '.', to: '' }
+            - { op: replaceLiteral, from: ',', to: '.' }
+        pricePlain:
+          coalesceVars: [ priceToken ]
+          steps: [ { op: when, when: { op: matches, value: ',[0-9]{1,2}$', not: true } }, { op: replaceLiteral, from: ',', to: '' } ]
+        price:
+          coalesceVars: [ priceEuro, pricePlain ]
+          steps: [ { op: math, fn: add, args: [ '.' ], decimals: 2 }, { op: regex, pattern: '[1-9]' } ]
+        ldCurrency: { paths: [ 'pricedOffer[0].priceCurrency', 'offerRows[0].priceCurrency', 'products[0].offers.priceCurrency' ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+        # target.com sells in the United States only, so the $ it prints is the US dollar. A bare number names no currency.
+        shownCurrency: { coalesceVars: [ priceRaw ], steps: [ { op: regex, mode: capture, pattern: '\$' }, { op: lookup, map: { '$': USD } } ] }
+        currency: { whenVars: [ price ], coalesceVars: [ ldCurrency, shownCurrency ] }
+        priceText: { whenVars: [ price ], template: '{price}', steps: [ { op: joinNonEmpty, values: [ '{price}', '{currency}' ], sep: ' ' } ] }
+        stock:
+          paths: [ 'pricedOffer[0].availability', 'offerRows[0].availability', 'products[0].offers.availability' ]
+          pathTypes: [ string ]
+          steps:
+            - { op: case, case: lower }
+            - { op: regex, mode: replace, pattern: '[^a-z]+', to: '' }
+            - op: regex
+              mode: capture
+              pattern: 'outofstock|soldout|notavailable|unavailable|discontinued|preorder|presale|backorder|limitedavailability|instock|available|onlineonly|instoreonly'
+            - op: lookup
+              map: { outofstock: OutOfStock, soldout: SoldOut, notavailable: OutOfStock, unavailable: OutOfStock, discontinued: Discontinued, preorder: PreOrder, presale: PreSale, backorder: BackOrder, limitedavailability: LimitedAvailability, instock: InStock, available: InStock, onlineonly: OnlineOnly, instoreonly: InStoreOnly }
+        ldDesc: { paths: [ 'products[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8000 } ] }
+        metaDesc: { whenVars: [ _noProduct ], metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 2000 } ] }
+        desc: { coalesceVars: [ ldDesc, metaDesc ] }
+        _facts: { coalesceVars: [ _productCount, tcin, desc, canonical ] }
+        pageUrl: { template: '{requestUrl}' }
+        link: { coalesceVars: [ canonical, pageUrl ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: desc
+        bullets:
+          - { label: Brand, template: '{brand}', whenVar: brand }
+          - { label: TCIN, template: '{tcin}', whenVar: tcin }
+          - { label: GTIN, template: '{gtin}', whenVar: gtin }
+          - { label: Price, template: '{priceText}', whenVar: priceText }
+          - { label: Availability, template: '{stock}', whenVar: stock }
+          - { label: Canonical, template: '{canonical}', whenVar: canonical }
+        sections: [ { heading: Description, textVar: desc, whenVar: desc } ]
+        recordTypes:
+          title: { type: string, template: '{title}' }
+          url: { type: string, template: '{link}' }
+          tcin: { type: string, template: '{tcin}' }
+          gtin: { type: string, template: '{gtin}' }
+          brand: { type: string, template: '{brand}' }
+          price: { type: string, template: '{price}' }
+          currency: { type: string, template: '{currency}' }
+          availability: { type: string, template: '{stock}' }

@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Bacon \u0026 Bubbles 5K or 1 Mile",
-      "markdown": "# Bacon \u0026 Bubbles 5K or 1 Mile\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/race/68640\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12\n- **Last Date**: 2026-06-13\n- **Location**: Port Huron, MI, 48060\n- **Registration Open**: F\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\n| Event | Distance | Start Time |\n|---|---|---|\n| 5K Run | 5K | 06/12/2027 09:00 |\n\nFamily-friendly fun run along the St. Clair River.",
+      "markdown": "# Bacon \u0026 Bubbles 5K or 1 Mile\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/race/68640\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12\n- **Last Date**: 2026-06-13\n- **Location**: Port Huron, MI, 48060\n- **Registration Open**: No\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\n| Event | Distance | Start Time |\n|---|---|---|\n| 5K Run | 5K | 06/12/2027 09:00 |\n\nFamily-friendly fun run along the St. Clair River.",
       "links": [
         "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
       ],
@@ -88,7 +88,7 @@
     "ok": true,
     "doc": {
       "title": "RunSignup Races (2)",
-      "markdown": "# RunSignup Races (2)\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/races?events=T\n\n### Bacon \u0026 Bubbles 5K or 1 Mile\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12\n- **Last Date**: 2026-06-13\n- **Location**: Port Huron, MI, 48060\n- **Registration Open**: T\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\n| Event | Distance | Start Time |\n|---|---|---|\n| 5K Run | 5K | 06/12/2027 09:00 |\n\nRiverfront 5K and 1 Mile walk.\n\n### Blue Water Half Marathon\n\n- **Race ID**: `70001`\n- **Next Date**: 2027-09-20\n- **Location**: Port Huron, MI\n- **Registration Open**: T\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf",
+      "markdown": "# RunSignup Races (2)\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/races?events=T\n\n### Bacon \u0026 Bubbles 5K or 1 Mile\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12\n- **Last Date**: 2026-06-13\n- **Location**: Port Huron, MI, 48060\n- **Registration Open**: Yes\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\n| Event | Distance | Start Time |\n|---|---|---|\n| 5K Run | 5K | 06/12/2027 09:00 |\n\nRiverfront 5K and 1 Mile walk.\n\n### Blue Water Half Marathon\n\n- **Race ID**: `70001`\n- **Next Date**: 2027-09-20\n- **Location**: Port Huron, MI\n- **Registration Open**: Yes\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf",
       "links": [
         "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile",
         "https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf"

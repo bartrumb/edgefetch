@@ -1,0 +1,157 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Birds",
+      "description": "Hello, we draw birds. New films come out every month . Space History",
+      "author": "Example Birds",
+      "markdown": "# Example Birds\n\n- **Creating**: creating bird films\n- **Members**: 1234\n- **URL**: https://www.patreon.com/ExampleBirds\n\n## About\n\n**Hello, we draw birds.**\n\nNew films come out [every month](https://example.com/films).\n\n- Space\n- History\n\n## Membership\n\n### Free\n\n### Bird Friend\n\n5.50 EUR\n\nYou get:\n\n- Wallpapers\n- Early films\n\n## Public Posts\n\n| Post | Published |\n| --- | --- |\n| [How the owl film was made](https://www.patreon.com/ExampleBirds/posts/owl-film-501) | 2026-11-30T15:00:22.000+00:00 |\n\n## Profiles\n\n- youtube: [Example Birds](https://www.youtube.com/@examplebirds)",
+      "links": [
+        "https://www.patreon.com/ExampleBirds"
+      ],
+      "records": [
+        {
+          "kind": "tier",
+          "price": "Free",
+          "title": "Free",
+          "url": "https://www.patreon.com/checkout/ExampleBirds?rid=1"
+        },
+        {
+          "description": "You get: Wallpapers Early films",
+          "kind": "tier",
+          "price": "5.50 EUR",
+          "title": "Bird Friend",
+          "url": "https://www.patreon.com/checkout/ExampleBirds?rid=2"
+        },
+        {
+          "kind": "post",
+          "publishedAt": "2026-11-30T15:00:22.000+00:00",
+          "title": "How the owl film was made",
+          "url": "https://www.patreon.com/ExampleBirds/posts/owl-film-501"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:login-gate",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "post-for-members.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Early look: the heron",
+      "author": "Example Birds",
+      "publishedTime": "2026-11-30T15:00:22.000+00:00",
+      "markdown": "# Early look: the heron\n\n- **Creator**: Example Birds\n- **Creating**: creating bird films\n- **Published**: 2026-11-30T15:00:22.000+00:00\n- **Access**: Members only\n- **Tags**: Making of\n- **URL**: https://www.patreon.com/ExampleBirds\n\n## Membership\n\n### Free\n\n### Bird Friend\n\n5.50 EUR\n\nYou get:\n\n- Wallpapers\n- Early films",
+      "links": [
+        "https://www.patreon.com/ExampleBirds"
+      ],
+      "records": [
+        {
+          "kind": "tier",
+          "price": "Free",
+          "title": "Free",
+          "url": "https://www.patreon.com/checkout/ExampleBirds?rid=1"
+        },
+        {
+          "description": "You get: Wallpapers Early films",
+          "kind": "tier",
+          "price": "5.50 EUR",
+          "title": "Bird Friend",
+          "url": "https://www.patreon.com/checkout/ExampleBirds?rid=2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "post-for-members.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How the owl film was made",
+      "description": "The owl took three weeks . Tools Pencil Paper",
+      "author": "Example Birds",
+      "publishedTime": "2026-11-30T15:00:22.000+00:00",
+      "markdown": "# How the owl film was made\n\n- **Creator**: Example Birds\n- **Creating**: creating bird films\n- **Published**: 2026-11-30T15:00:22.000+00:00\n- **Tags**: Making of\n- **URL**: https://www.patreon.com/ExampleBirds\n\nThe owl took [three weeks](https://example.com/owl).\n\n### Tools\n\n- Pencil\n- Paper\n\n## Membership\n\n### Free\n\n### Bird Friend\n\n5.50 EUR\n\nYou get:\n\n- Wallpapers\n- Early films",
+      "links": [
+        "https://www.patreon.com/ExampleBirds"
+      ],
+      "records": [
+        {
+          "kind": "tier",
+          "price": "Free",
+          "title": "Free",
+          "url": "https://www.patreon.com/checkout/ExampleBirds?rid=1"
+        },
+        {
+          "description": "You get: Wallpapers Early films",
+          "kind": "tier",
+          "price": "5.50 EUR",
+          "title": "Bird Friend",
+          "url": "https://www.patreon.com/checkout/ExampleBirds?rid=2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "post.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "profile-without-page-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Birds",
+      "description": "Hello, we draw birds.New films come out every month.",
+      "author": "Example Birds",
+      "markdown": "# Example Birds\n\n- **URL**: https://www.patreon.com/ExampleBirds\n\n## About\n\nHello, we draw birds.New films come out every month.",
+      "links": [
+        "https://www.patreon.com/ExampleBirds"
+      ],
+      "records": [
+        {
+          "creator": "Example Birds",
+          "description": "Hello, we draw birds.New films come out every month.",
+          "url": "https://www.patreon.com/ExampleBirds"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "profile-without-page-data.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

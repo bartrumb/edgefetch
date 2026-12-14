@@ -1,0 +1,19 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://updates.example.com/",
+  "mockPayload": "<!doctype html><html><head><title>Example updates</title></head><body><h1>Example updates</h1><div class=\"release announcement\"><div class=\"announcement\"><a href=\"/announcements/shared-views\"><div class=\"announcement-title-container\"><h2>Shared views</h2></div></a><div class=\"category-badge\"><span class=\"category-title\">Views</span></div><div class=\"announcement-date-container\">November 5, 2026</div><div class=\"announcement-excerpt-container\"><p>Share a view with your team.</p></div></div></div><script src=\"https://assets.launchnotes.io/app.js\"></script></body></html>",
+  "expectTitleIncludes": "Example updates",
+  "expectMarkdownIncludes": [
+    "[Shared views](https://updates.example.com/announcements/shared-views)",
+    "**Category**: Views",
+    "**Published**: 2026-11-05"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

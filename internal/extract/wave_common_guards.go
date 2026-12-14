@@ -168,29 +168,6 @@ func waveCommonCollapseSpace(s string) string {
 	return sb.String()
 }
 
-// waveCommonCollapseHorizSpace is the exact O(N) linear equivalent of `[ \t]+.ReplaceAllString(s, " ")`.
-func waveCommonCollapseHorizSpace(s string) string {
-	if s == "" {
-		return ""
-	}
-	var sb strings.Builder
-	sb.Grow(len(s))
-	inSpace := false
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c == ' ' || c == '\t' {
-			if !inSpace {
-				sb.WriteByte(' ')
-				inSpace = true
-			}
-		} else {
-			sb.WriteByte(c)
-			inSpace = false
-		}
-	}
-	return sb.String()
-}
-
 // waveCommonCleanText strips HTML tags with space separation, decodes HTML entities,
 // strips any newly decoded tags, collapses ASCII whitespace, and trims ends.
 func waveCommonCleanText(s string) string {
@@ -207,23 +184,6 @@ func waveCommonCleanText(s string) string {
 		}
 	}
 	return strings.TrimSpace(waveCommonCollapseSpace(s))
-}
-
-func waveCommonIsCurrency3(s string, allowLower bool) bool {
-	if len(s) != 3 {
-		return false
-	}
-	for i := 0; i < 3; i++ {
-		c := s[i]
-		if c >= 'A' && c <= 'Z' {
-			continue
-		}
-		if allowLower && c >= 'a' && c <= 'z' {
-			continue
-		}
-		return false
-	}
-	return true
 }
 
 func waveCommonMatchISODatePrefix(s string, strictSpaceTimeEnd bool) (string, bool) {
@@ -1245,13 +1205,6 @@ func waveCommonExtractMetaBounded(rawHTML, targetKey string) string {
 	return ""
 }
 
-func waveCommonExtractMetaDesc(rawHTML string) string {
-	if og := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 600); og != "" {
-		return og
-	}
-	return SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "description"), 600)
-}
-
 func waveCommonExtractDocMetaTriple(doc *HTMLDoc) (title, desc, siteName string) {
 	if doc == nil {
 		return "", "", ""
@@ -1292,77 +1245,6 @@ func waveCommonExtractH1Bounded(probe string) string {
 		return ""
 	}
 	return waveCommonExtractH1(probe)
-}
-
-func waveCommonExtractDocTitle(doc *HTMLDoc, rawHTML string, titleOpts *waveNegativeTitleOpts, checkNeg, fallbackH2 bool) string {
-	okTitle := func(s string) bool {
-		if s == "" || waveCommonIsGenericTitle(s, titleOpts) {
-			return false
-		}
-		if checkNeg && waveCommonIsNegativeTitle(s, titleOpts) {
-			return false
-		}
-		return true
-	}
-	if doc != nil {
-		if h1 := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 240); okTitle(h1) {
-			return h1
-		}
-	}
-	if og := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240); okTitle(og) {
-		return og
-	}
-	if t := SanitizeSchemaPlainField(waveCommonExtractTitleBounded(rawHTML), 240); okTitle(t) {
-		return t
-	}
-	if fallbackH2 && doc != nil {
-		if h2 := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h2")), 240); okTitle(h2) {
-			return h2
-		}
-	}
-	return ""
-}
-
-func waveCommonExtractNextDataJSON(rawHTML string) string {
-	if indexFoldASCIIExtract(rawHTML, "__next_data__") < 0 {
-		return ""
-	}
-	pos := 0
-	for pos < len(rawHTML) {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "script", func(attrStr string) bool {
-			idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id")
-			return hasID && strings.EqualFold(strings.TrimSpace(idVal), "__NEXT_DATA__")
-		}, pos)
-		if !ok {
-			break
-		}
-		if open.selfClosing {
-			pos = open.openEnd
-			continue
-		}
-		closeStart, closeEnd, okClose := findCloseTagLinearDeclHTML(rawHTML, "script", open.openEnd)
-		if !okClose {
-			break
-		}
-		if closeStart > open.openEnd {
-			return strings.TrimSpace(rawHTML[open.openEnd:closeStart])
-		}
-		pos = closeEnd
-	}
-	return ""
-}
-
-func waveCommonExtractNextDataObj(rawHTML string) map[string]any {
-	raw := waveCommonExtractNextDataJSON(rawHTML)
-	if raw == "" || len(raw) > 2*1024*1024 || raw[0] != '{' {
-		return nil
-	}
-	parsed, ok := decodeJSONWithNumbers([]byte(raw))
-	if !ok {
-		return nil
-	}
-	obj, _ := parsed.(map[string]any)
-	return obj
 }
 
 func waveCommonIsJSONLDScriptAttr(attrStr string) bool {
@@ -1471,15 +1353,6 @@ func waveCommonExtractJSONLDObjects(rawHTML string, maxEntities int, rawFilter f
 		}
 	}
 	return results
-}
-
-func waveCommonHasJSONLDType(obj map[string]any, wanted ...string) bool {
-	for _, w := range wanted {
-		if jsonLDHasType(obj, w) {
-			return true
-		}
-	}
-	return false
 }
 
 // waveCommonExtractAnchors scans `<a href="...">inner</a>` linearly without regex backtracking.

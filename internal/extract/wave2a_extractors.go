@@ -125,10 +125,6 @@ func wave2aHTMLToMD(frag, baseURL string, htmlToMD func(frag, base string) (stri
 	return ext.Markdown, ext.Links
 }
 
-func wave2aPlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)
-}
-
 func wave2aIntPtr(n int) *int {
 	v := n
 	return &v

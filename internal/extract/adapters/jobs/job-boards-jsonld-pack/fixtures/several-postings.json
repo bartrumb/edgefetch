@@ -1,0 +1,23 @@
+{
+  "adapterId": "job-boards-jsonld-pack",
+  "mode": "html",
+  "inputUrl": "https://www.nexxt.com/jobs/nursing-jobs-in-ohio/search",
+  "mockPayload": "<!doctype html><html><head><title>Nursing jobs in Ohio | Nexxt</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@graph\": [{\"@type\": \"JobPosting\", \"title\": \"Registered Nurse\", \"description\": \"Work at Example Health\", \"datePosted\": \"2026-12-01\", \"url\": \"https://www.nexxt.com/jobs/rn-1-job.html\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Example Health\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"addressLocality\": \"Lebanon\", \"addressRegion\": \"OH\", \"addressCountry\": \"US\"}}, \"baseSalary\": {\"currency\": \"USD\", \"value\": {\"value\": 41.5, \"unitText\": \"HOUR\"}}}, {\"@type\": \"JobPosting\", \"title\": \"School Nurse\", \"description\": \"Work at Sample Schools\", \"datePosted\": \"2026-11-28\", \"url\": \"https://www.nexxt.com/jobs/sn-2-job.html\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Sample Schools\"}, \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"addressLocality\": \"Dayton\", \"addressRegion\": \"OH\", \"addressCountry\": \"US\"}}}]}</script></head><body><h1>Nursing jobs in Ohio</h1></body></html>",
+  "expectTitleIncludes": "Nursing jobs in Ohio",
+  "expectMarkdownIncludes": [
+    "| [Registered Nurse](https://www.nexxt.com/jobs/rn-1-job.html) | Example Health | Lebanon, OH, US | USD 41.5 per hour | 2026-12-01 |",
+    "| [School Nurse](https://www.nexxt.com/jobs/sn-2-job.html) |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "job-page-without-posting",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Nexxt</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"WebSite\", \"name\": \"Nexxt\"}</script></head><body><h1>Find a job</h1></body></html>"
+    }
+  ]
+}

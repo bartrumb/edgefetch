@@ -420,7 +420,7 @@ sections:
     emptyRecordFields: { status: "no results" }   # one fallback record when rows are empty
 ```
 
-- `unnest` also accepts a map of arrays (`{date: [...]}`), and injects the key as `keyField`.
+- `unnest` also accepts a map of arrays (`{date: [...]}`) or of objects (`{id: {...}}`, batch 54), and injects the key as `keyField`.
 - The stages compose in a fixed order: source → unnest → concat → filter → dedupe → sort → limit.
 
 **Unlocks:** 28 functions / ~65 routes (~185 est.). Examples: USITC (`results|items|hts|data`), FCC ULS (object-or-array `License`), CivicClerk, RIDB, Paycom, HubDB, BLS `series[].data[]`, ORCID, RxNorm `conceptGroup[].conceptProperties[]`, ESPN and MLB standings, NeoWs, HathiTrust (records + items), the Chronicling and USFS fallback records.
@@ -2250,7 +2250,7 @@ Batch 44 migrates `26` Wave 3 `htmlMode` entry points (`27` `htmlRoutes`) across
 - **`autoColumns.records.keys: "headers" | "headersSnake"` & `col0Key` (`internal/extract/dsl/auto_columns.go`):** extends P7 `AutoColumnsRecordsSpec` so `from: "headerRow"` (and labeled `autoColumns`) sections can key emitted records by resolved plain column headers (`keys: "headers"`, used by Federal Reserve H.15, MSRB EMMA, FFIEC CDR) or normalized lowercase underscore header identifiers with `col1..colN` fallback (`keys: "headersSnake"`, used by OSHA, NLRB, FCC ECFS/ULS, FERC/NRC, Oversight.gov). Optional `col0Key` (`1..64`-char ASCII identifier, restricted to `keys: "headers" | "headersSnake"`) names column 0's record key (e.g. `"instrument"`).
 - **`source.html.tables.<name>.minCols` & `rowHrefField` (`internal/extract/dsl/readers_html.go`, `batch41_primitives.go`):** `minCols` (`0..32`, `mode != "kv"`) skips 1-column layout tables whose first/header row has fewer than `minCols` cells; `rowHrefField` (`1..64`-char ASCII identifier, `mode != "kv"`) captures the first non-anchor `<a href>` with non-empty text inside each `<tr>` onto `rowMap[rowHrefField]` so `section.itemVars` can resolve it with `op: "resolveUrl"` into `recordFields` and `collectLinkVars`. Also supported identically on `source.json.htmlFragments[].tables.<name>`.
 - **`sections[].tableSeparator: "compactTrailingSpace"` (`internal/extract/dsl/emitter.go`):** renders `|---|---| ` table divider rows matching legacy Wave 3 compact separator output where required for byte parity.
-- **`source.html.jsObjects.<name>.locate[].maxOccurrences` (`internal/extract/dsl/script_state.go`):** extends P26 `JSObjectLocator` (`0..8`, default `1`) so pages that guard-initialize a global before populating it (e.g. `window.gon = window.gon || {}; window.gon.k = "x"; window.gon = {...}`) can scan up to `maxOccurrences` anchor hits, preferring the first non-empty object/array over an empty `{}`/`[]` initializer while preserving default single-occurrence P26 semantics when omitted.
+- **`source.html.jsObjects.<name>.locate[].maxOccurrences` (`internal/extract/dsl/script_state.go`):** extends P26 `JSObjectLocator` (`0..8`, `0..32` since batch 54, default `1`) so pages that guard-initialize a global before populating it (e.g. `window.gon = window.gon || {}; window.gon.k = "x"; window.gon = {...}`) can scan up to `maxOccurrences` anchor hits, preferring the first non-empty object/array over an empty `{}`/`[]` initializer while preserving default single-occurrence P26 semantics when omitted.
 - **`guard.gateChallengePlatform` (`internal/extract/dsl/batch40_primitives.go`):** opt-in boolean paired with `guard.rejectWafProbe` that exempts passive `/cdn-cgi/challenge-platform/` script embeds on `>= 16 KiB` content pages (matching `waveCommonHasNegativeShell`'s `GateChallengePlatform`) while keeping default `rejectWafProbe` strict at all sizes.
 
 ### Batch 45: `source.html.selectAll.<name>.parentHeading`, `source.html.nuxtData`, `sections[].groupBy.compactHeading`, and `autoColumns.defaultFirstHeader`
@@ -2278,7 +2278,7 @@ Batch 46 migrates five universal Schema.org HTML modes (`schema_vehicle_html`, `
 
 `internal/extract/dsl_v2_batch46_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, each challenge marker and size limit, and random edits. The intended differences are listed at the top of `dsl_v2_batch46_frozen_test.go`.
 
-Two schema.org modes stayed in Go until batch 52: `schema_recipe_html` and `schema_software_app_html`. `schema_faq_howto_html` was not part of this batch.
+Two schema.org modes stayed in Go until batch 52: `schema_recipe_html` and `schema_software_app_html`. `schema_faq_howto_html` moved in batch 54.
 
 ### Batch 47: `guard.allowMountShell`
 
@@ -2288,7 +2288,7 @@ Batch 47 migrates twelve HTML modes of media, social and developer sites: `tmdb_
 
 `internal/extract/dsl_v2_batch47_parity_test.go` compares the specs with a frozen copy of the Go: every stress value in every field, random edits, and refusal wording, titles and paths. The intended differences are listed at the top of `dsl_v2_batch47_frozen_test.go` and in `TestDSLV2Batch47Shells`.
 
-`musicbrainz_html` stays in Go. It prints every release table of an artist under the table's own heading, with the columns that table has and one row limit across all tables, and no primitive expresses a variable set of tables.
+`musicbrainz_html` stayed in Go until batch 54. It prints every release table of an artist under the table's own heading, with the columns that table has and one row limit across all tables, and no primitive expresses a variable set of tables.
 
 ### Batch 48: `jsonLd.microdata` and `emit.replaceLinks`
 
@@ -2304,7 +2304,7 @@ These modes of the same families stay in Go:
 - `prestashop_html` falls back to the product JSON in a `data-product` attribute and merges it into the JSON-LD product.
 - `headless_commerce_html` and `legacy_cart_html` (moved in batch 52).
 - `wix_stores_html`, `square_online_html` and `medusa_html` read app state (Wix warm-up data, Square bootstrap state, React Server Component chunks) with their own price units.
-- `prop65_warnings_html` maps free table headers to record fields, and its sites refuse automated reads, so no live page could confirm a new spec.
+- `prop65_warnings_html` (moved in batch 54).
 
 ### Batch 49: `jsObjects` `jsLiteral`, `plainField` `mode: textLines`, and the heading of an untitled document
 
@@ -2357,17 +2357,29 @@ Batch 53 migrates fifteen HTML modes: the forums `xenforo_html`, `vanilla_forums
 
 CSS `:not()`, `:nth-child()` and `:nth-of-type()` are not supported and match nothing. Use `excludeCss` or a collection `filter`.
 
-These HTML modes are left for later:
-
-- `changelog_roadmap_html` reads five unrelated page layouts. Canny keeps its entries in an object keyed by id, and no primitive lists the values of an object.
-- `puppet_forge_html` takes one part of a page state of about 1 MB. `jsObjects` would decode all of it.
-- `prop65_warnings_html` finds its columns by parts of their headers.
-- `schema_faq_howto_html` and `job_boards_jsonld_html` choose between one item and a list, with another layout for each.
-- `patreon_public_html` joins fragments of a React stream, and `musicbrainz_html` builds its table columns from the page.
+These HTML modes were left for batch 54: `changelog_roadmap_html`, `puppet_forge_html`, `prop65_warnings_html`, `schema_faq_howto_html`, `job_boards_jsonld_html`, `patreon_public_html` and `musicbrainz_html`.
 
 These stay in Go: `sitecore_jss_html` walks a component tree of any depth, `notion_public_site_html` renders nested blocks, `bosch_help_html` reassembles streamed page parts, `taleo_full_html` decodes a positional format, and the formatters for OFAC, CMS and SEC files read a cut-off or very large file as a stream. The universal engines (WordPress, Discourse, GitBook, llms.txt and others) serve many sites with one set of heuristics.
 
 `dsl_v2_batch53_parity_test.go` compares the specs with frozen copies of the Go; the functions named `b53…Allow` there describe each intended difference.
+
+### Batch 54: objects keyed by id, Next.js page data and blocks in list items
+
+Batch 54 migrates ten HTML modes: `changelog_roadmap_html`, `reddit_shreddit`, `ncaa_espn_html`, `puppet_forge_html`, `prop65_warnings_html`, `job_boards_jsonld_html`, `schema_faq_howto_html`, `genius_lyrics_html`, `patreon_public_html` and `musicbrainz_html`. It is the last batch of this migration. One new option, the rest extends what was there:
+
+- **`source.html.jsObjects.<name>.nextFlight: true` (`internal/extract/dsl/next_flight.go`):** a Next.js App Router page writes its data as strings in `self.__next_f.push([1,"..."])`. One value can be cut across two pushes, and a long text is a row of its own that the object names as `$d6`. The option joins the strings first, looks for the anchors in the result and puts up to 200 such texts back. Any other `$` reference becomes null. Not with `scriptTag` or `attribute`.
+- **`jsObjects` `assign: true` reads `JSON.parse('...')`:** the string argument is decoded and read like an object that stands there. Genius writes its state this way.
+- **`jsObjects` `maxOccurrences` up to 32:** a page can hold many objects under the same key.
+- **`collections.<name>.unnest[].keyField` reads an object of objects:** `{"dark-mode": {...}}` gives a row for each object, with the key in `keyField`. Before, only arrays below the keys gave rows. An object that stands beside arrays still gives none. Canny keeps its posts in this form.
+- **Markdown blocks in list items (`internal/extract/dsl/emitter.go`):** when the `requireItemVar` of a list section is `markdownFormatted`, its paragraphs, lists, quotes and tables stay below the item instead of on one line. This holds for `indentField` sections and for `groupBy`. Fenced code becomes a code span for each line, because the sanitizer trusts a fence only outside lists.
+- **JSON-LD with bare quotes or line breaks inside a text:** `jsonLd` repairs and reads it. Before, only some Go modes did. It applies to every adapter and runs only after strict decoding failed.
+- **`cssHtmlToMdQuotes`:** a line such as `# Title` that a person typed also stays text.
+
+`prop65_warnings_html` and `musicbrainz_html` did not need a primitive for a free set of tables: the page content is converted as Markdown, and only tables with a column for the CAS number give records.
+
+The Prop 65 sites, MusicBrainz, Reddit, Headway and Musixmatch refuse automated reads, so these specs were compared with fixtures only.
+
+`dsl_v2_batch54_parity_test.go` compares the specs with a frozen copy of the Go; the functions named `b54…Allow` there describe each intended difference. `dsl_v2_batch54_declines_test.go` holds pages that a spec must leave alone and pages with Markdown in every name.
 
 ---
 
@@ -2406,7 +2418,6 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 | `FormatInertiaPagePropsToMarkdown` | Schema-agnostic recursive auto-renderer with key-name heuristics. A universal engine, not an adapter. |
 | `wave3K2FormatCMSArchiveDoc` | Binary magic-byte sniffing (zip/gzip, including mangled UTF-8 forms). |
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
-| `wave3GTINExtractProp65WarningsHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
 
 ### Rejected as site-specific primitives in disguise
 

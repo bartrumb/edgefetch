@@ -79,38 +79,5 @@ func appendCommunityLink(links *[]string, seen map[string]bool, raw string, base
 	}
 }
 
-func formatMarkdownTable(headers []string, rows [][]string) string {
-	if len(headers) == 0 || len(rows) == 0 {
-		return ""
-	}
-	var sb strings.Builder
-	sb.WriteString("| ")
-	for i, h := range headers {
-		if i > 0 {
-			sb.WriteString(" | ")
-		}
-		sb.WriteString(strings.ReplaceAll(h, "|", "\\|"))
-	}
-	sb.WriteString(" |\n|")
-	for range headers {
-		sb.WriteString(" --- |")
-	}
-	for _, r := range rows {
-		sb.WriteString("\n| ")
-		for i := range headers {
-			if i > 0 {
-				sb.WriteString(" | ")
-			}
-			cell := "-"
-			if i < len(r) && strings.TrimSpace(r[i]) != "" {
-				cell = strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(r[i]), "\n", " "), "|", "\\|")
-			}
-			sb.WriteString(cell)
-		}
-		sb.WriteString(" |")
-	}
-	return sb.String()
-}
-
 // Keep unused-warning clean if sort is needed in helpers.
 var _ = sort.Slice

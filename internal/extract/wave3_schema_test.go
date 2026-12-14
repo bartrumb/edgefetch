@@ -142,7 +142,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 			{"@type":"Question","@id":"https://yoast.com/#q1","name":"Is JSON-LD supported?","acceptedAnswer":{"@type":"Answer","text":"Yes, natively."}}
 		]
 	}</script></head><body><h1>Yoast FAQ</h1></body></html>`
-	faqRes := Wave3SchemaRunHTML("schema_faq_howto_html", faqHTML, "https://yoast.com/features/structured-data/faq-block/", "")
+	faqRes := ApplyAdapterDSLV2HTML("schema-faq-howto", faqHTML, "https://yoast.com/features/structured-data/faq-block/")
 	if faqRes == nil || faqRes.ExtractorID != "schema-faq-howto" || !strings.Contains(faqRes.Markdown, "Is JSON-LD supported?") || !strings.Contains(faqRes.Markdown, "Yes, natively.") {
 		t.Fatalf("schema-faq-howto FAQPage failed: %+v", faqRes)
 	}
@@ -161,7 +161,7 @@ func TestWave3SchemaAllEightAdaptersPositive(t *testing.T) {
 			]}
 		]
 	}</script></head><body><h1>How to Tie a Tie</h1></body></html>`
-	htRes := Wave3SchemaRunHTML("schema_faq_howto_html", howToHTML, "https://www.wikihow.com/Tie-a-Tie", "")
+	htRes := ApplyAdapterDSLV2HTML("schema-faq-howto", howToHTML, "https://www.wikihow.com/Tie-a-Tie")
 	if htRes == nil || htRes.ExtractorID != "schema-faq-howto" {
 		t.Fatalf("schema-faq-howto HowTo failed: %+v", htRes)
 	}
@@ -264,7 +264,7 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 			{"@type":"Recipe","name":"Chocolate Chip Cookies","recipeIngredient":["Flour"]}
 		]
 	}</script></head><body><h1>Cookies</h1></body></html>`
-	if got := Wave3SchemaRunHTML("schema_faq_howto_html", sallyShape, "https://sallysbakingaddiction.com/cookies/", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("schema-faq-howto", sallyShape, "https://sallysbakingaddiction.com/cookies/"); got != nil {
 		t.Fatalf("schema-faq-howto MUST yield on Recipe @graph, got %+v", got)
 	}
 	if got := ApplyAdapterDSLV2HTML("schema-recipe", sallyShape, "https://sallysbakingaddiction.com/cookies/"); got == nil || got.ExtractorID != "schema-recipe" {
@@ -273,7 +273,7 @@ func TestWave3SchemaAlphabeticalPrecedenceAndYields(t *testing.T) {
 
 	for _, blockingType := range []string{"Product", "JobPosting", "Course", "SoftwareApplication", "MedicalWebPage", "MedicalCondition"} {
 		html := fmt.Sprintf(`<!doctype html><html><head><title>Page</title><script type="application/ld+json">{"@graph":[{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Q?","acceptedAnswer":{"@type":"Answer","text":"A."}}]},{"@type":%q,"name":"Entity"}]}</script></head><body><h1>Page</h1></body></html>`, blockingType)
-		if got := Wave3SchemaRunHTML("schema_faq_howto_html", html, "https://example.com/page", ""); got != nil {
+		if got := ApplyAdapterDSLV2HTML("schema-faq-howto", html, "https://example.com/page"); got != nil {
 			t.Fatalf("schema-faq-howto MUST yield when %s is in @graph, got %+v", blockingType, got)
 		}
 	}

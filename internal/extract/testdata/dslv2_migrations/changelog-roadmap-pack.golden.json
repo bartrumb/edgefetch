@@ -1,5 +1,153 @@
 [
   {
+    "fixture": "beamer-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "What's new at Example",
+      "markdown": "# What's new at Example\n\n## Weekly digest\n\n- **Published**: 2026-11-20\n- **Category**: New, Email\n\nWe send a [digest](https://example.com/digest) each week.\n\n- Top pages\n- New comments",
+      "links": [
+        "https://example.com/digest"
+      ],
+      "records": [
+        {
+          "category": "New, Email",
+          "excerpt": "We send a [digest](https://example.com/digest) each week. - Top pages - New comments",
+          "id": "101",
+          "publishedAt": "2026-11-20",
+          "title": "Weekly digest"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "beamer-feed.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "beamer-feed.json",
+    "case": "negative:beamer-empty-feed",
+    "ok": false
+  },
+  {
+    "fixture": "canny-board.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Feature requests | Example",
+      "markdown": "# Feature requests | Example\n\n## [CSV export](https://example.canny.io/features/p/csv-export)\n\n- **Status**: under review\n- **Votes**: 118\n- **Comments**: 12\n- **Board**: Feature requests\n\nExport every table.\n\n## [Dark mode](https://example.canny.io/features/p/dark-mode)\n\n- **Status**: planned\n- **Votes**: 42\n- **Comments**: 7\n- **Board**: Feature requests\n\nPlease add a dark theme.\n\n- Editor\n- Reports",
+      "links": [
+        "https://example.canny.io/features/p/csv-export",
+        "https://example.canny.io/features/p/dark-mode"
+      ],
+      "records": [
+        {
+          "board": "Feature requests",
+          "comments": 12,
+          "excerpt": "Export every table.",
+          "id": "p2",
+          "status": "under review",
+          "title": "CSV export",
+          "url": "https://example.canny.io/features/p/csv-export",
+          "votes": 118
+        },
+        {
+          "board": "Feature requests",
+          "comments": 7,
+          "excerpt": "Please add a dark theme. - Editor - Reports",
+          "id": "p1",
+          "status": "planned",
+          "title": "Dark mode",
+          "url": "https://example.canny.io/features/p/dark-mode",
+          "votes": 42
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "canny-board.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "canny-changelog.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Changelog | Example",
+      "markdown": "# Changelog | Example\n\n## Faster search\n\n- **Published**: 2026-11-12T09:00:00.000Z\n- **Type**: improved, fixed\n\nResults now appear in **half the time**.\n\n## Two-step login\n\n- **Published**: 2026-10-30T15:19:00.000Z\n- **Type**: new\n\nProtect your account with a code.\n\n# For owners\n- Require it for every member\n  - in the [team settings](https://example.canny.io/settings/team)\n- Reset it for one member",
+      "records": [
+        {
+          "excerpt": "Results now appear in **half the time**.",
+          "id": "e2",
+          "publishedAt": "2026-11-12T09:00:00.000Z",
+          "title": "Faster search",
+          "type": "improved, fixed"
+        },
+        {
+          "excerpt": "Protect your account with a code. # For owners - Require it for every member - in the [team settings](https://example.canny.io/settings/team) - Reset it for one member",
+          "id": "e1",
+          "publishedAt": "2026-10-30T15:19:00.000Z",
+          "title": "Two-step login",
+          "type": "new"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "canny-changelog.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "canny-changelog.json",
+    "case": "negative:canny-page-without-entries",
+    "ok": false
+  },
+  {
+    "fixture": "canny-home.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Feature requests | Example",
+      "markdown": "# Feature requests | Example\n\n## [CSV export](https://example.canny.io/features/p/csv-export)\n\n- **Status**: under review\n- **Votes**: 118\n- **Comments**: 12\n- **Board**: Feature requests\n\nExport every table.\n\n## [Dark mode](https://example.canny.io/features/p/dark-mode)\n\n- **Status**: planned\n- **Votes**: 42\n- **Comments**: 7\n- **Board**: Feature requests\n\nPlease add a dark theme.\n\n- Editor\n- Reports\n\n## Boards\n- [Bugs](https://example.canny.io/bugs)\n- [Feature requests](https://example.canny.io/features) (58 active posts)",
+      "links": [
+        "https://example.canny.io/features/p/csv-export",
+        "https://example.canny.io/features/p/dark-mode",
+        "https://example.canny.io/bugs",
+        "https://example.canny.io/features"
+      ],
+      "records": [
+        {
+          "board": "Feature requests",
+          "comments": 12,
+          "excerpt": "Export every table.",
+          "id": "p2",
+          "status": "under review",
+          "title": "CSV export",
+          "url": "https://example.canny.io/features/p/csv-export",
+          "votes": 118
+        },
+        {
+          "board": "Feature requests",
+          "comments": 7,
+          "excerpt": "Please add a dark theme. - Editor - Reports",
+          "id": "p1",
+          "status": "planned",
+          "title": "Dark mode",
+          "url": "https://example.canny.io/features/p/dark-mode",
+          "votes": 42
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "canny-home.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "changelog-releases.json",
     "case": "positive",
     "ok": true,
@@ -47,10 +195,7 @@
           "publishedAt": "2026-11-14T16:30:00Z",
           "title": "Custom Post Statuses"
         }
-      ],
-      "total": 1,
-      "returned": 1,
-      "truncated": false
+      ]
     }
   },
   {
@@ -76,6 +221,82 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "headway-widget.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example changelog",
+      "markdown": "# Example changelog\n\n## New editor\n\n- **Published**: 2026-11-02T08:00:00Z\n- **Category**: improvement\n\nThe editor has *new* shortcuts.\n\n```\nctrl + k\nctrl + j\n```",
+      "records": [
+        {
+          "category": "improvement",
+          "excerpt": "The editor has *new* shortcuts. ``` ctrl + k ctrl + j ```",
+          "publishedAt": "2026-11-02T08:00:00Z",
+          "title": "New editor"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "headway-widget.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "launchnotes-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example updates",
+      "markdown": "# Example updates\n\n## [Shared views](https://updates.example.com/announcements/shared-views)\n\n- **Published**: 2026-11-05\n- **Category**: Views\n\nShare a view with your team.",
+      "links": [
+        "https://updates.example.com/announcements/shared-views"
+      ],
+      "records": [
+        {
+          "category": "Views",
+          "excerpt": "Share a view with your team.",
+          "publishedAt": "2026-11-05",
+          "title": "Shared views",
+          "url": "https://updates.example.com/announcements/shared-views"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "launchnotes-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "productboard-portal.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Product Portal",
+      "markdown": "# Example Product Portal\n\n## Documents API\n\n- **Tab**: Released\n\nRead your documents from a program.\n\n## Offline mode\n\n- **Tab**: Under consideration\n\nWork without a network.\n\n- Read pages\n- Edit drafts",
+      "records": [
+        {
+          "excerpt": "Read your documents from a program.",
+          "id": "c2",
+          "tab": "Released",
+          "title": "Documents API"
+        },
+        {
+          "excerpt": "Work without a network. - Read pages - Edit drafts",
+          "id": "c1",
+          "tab": "Under consideration",
+          "title": "Offline mode"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "productboard-portal.json",
+    "case": "negative:http-404",
     "ok": false
   },
   {

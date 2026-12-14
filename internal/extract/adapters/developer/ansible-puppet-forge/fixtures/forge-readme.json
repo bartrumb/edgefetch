@@ -1,0 +1,26 @@
+{
+  "adapterId": "ansible-puppet-forge",
+  "mode": "html",
+  "inputUrl": "https://forge.puppet.com/modules/exampleco/webapp/readme",
+  "mockPayload": "<!doctype html><html><head><title>exampleco/webapp - Puppet Forge</title></head><body><div id=\"__next\"><h1>webapp</h1></div><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"module\": {\"slug\": \"exampleco-webapp\", \"name\": \"webapp\", \"owner\": {\"username\": \"exampleco\"}, \"downloads\": 51234, \"supported\": false, \"endorsement\": \"partner\", \"feedback_score\": 91, \"updated_at\": \"2026-10-02 05:17:25 -0800\", \"deprecated_at\": \"2026-11-01 00:00:00 -0800\", \"superseded_by\": {\"slug\": \"exampleco-webapp2\"}, \"current_release\": {\"slug\": \"exampleco-webapp-2.1.0\", \"module\": {\"slug\": \"exampleco-webapp\", \"name\": \"webapp\", \"owner\": {\"username\": \"exampleco\"}}, \"version\": \"2.1.0\", \"metadata\": {\"summary\": \"Installs and configures the example web app.\", \"license\": \"Apache-2.0\", \"source\": \"https://github.com/exampleco/puppet-webapp\"}, \"created_at\": \"2026-10-01 05:17:25 -0800\"}, \"releases\": [{\"slug\": \"exampleco-webapp-2.1.0\", \"version\": \"2.1.0\"}], \"homepage_url\": \"https://github.com/exampleco/puppet-webapp\"}, \"release\": {\"slug\": \"exampleco-webapp-2.1.0\", \"module\": {\"slug\": \"exampleco-webapp\", \"name\": \"webapp\", \"owner\": {\"username\": \"exampleco\"}}, \"version\": \"2.1.0\", \"metadata\": {\"summary\": \"Installs and configures the example web app.\", \"license\": \"Apache-2.0\", \"source\": \"https://github.com/exampleco/puppet-webapp\"}, \"created_at\": \"2026-10-01 05:17:25 -0800\", \"readme\": \"# webapp\\n\\n## Usage\\n\\nDeclare the class and set `port`. <script>alert(1)<\\/script> See [the guide](https://docs.example.com/webapp) or [this](javascript:alert(1)).\\n\\n```yaml\\nwebapp::sites:\\n  main:\\n    port: 8080\\n```\\n\\n* Debian\\n  * 12\\n  * 13\\n\", \"reference\": \"long text\"}, \"requestedTab\": null, \"tabs\": []}}, \"page\": \"/modules/[...path]\"}</script></body></html>",
+  "expectTitleIncludes": "exampleco-webapp",
+  "expectMarkdownIncludes": [
+    "**Version**: `2.1.0`",
+    "**Deprecated**: 2026-11-01",
+    "    port: 8080",
+    "  * 12",
+    "[the guide](https://docs.example.com/webapp)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "module-page-without-data",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Puppet Forge</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

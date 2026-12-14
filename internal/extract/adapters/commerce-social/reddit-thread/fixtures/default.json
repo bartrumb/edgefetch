@@ -1,0 +1,31 @@
+{
+  "adapterId": "reddit-thread",
+  "mode": "html",
+  "inputUrl": "https://www.reddit.com/r/selfhosted/comments/1fixture/how_do_you_back_up/",
+  "mockPayload": "<!doctype html><html><head><title>Backups of a small home server : selfhosted</title></head><body><shreddit-app>\n<shreddit-post id=\"t3_1fixture\" post-title=\"How do you back up a small home server?\" author=\"rack_owner\" score=\"312\" comment-count=\"4\" created-timestamp=\"2026-11-20T09:15:00.000000+0000\" subreddit-prefixed-name=\"r/selfhosted\" permalink=\"/r/selfhosted/comments/1fixture/how_do_you_back_up/\" content-href=\"https://www.reddit.com/r/selfhosted/comments/1fixture/how_do_you_back_up/\">\n<h1 slot=\"title\">How do you back up a small home server?</h1>\n<div slot=\"text-body\"><div class=\"md\"><p>I have <strong>two disks</strong> and read <a href=\"https://restic.readthedocs.io/en/stable/\">the restic manual</a>.</p><ul><li><p>Photos</p></li><li><p>Databases</p></li></ul><pre><code>restic backup /srv\nrestic forget --keep-daily 7</code></pre></div></div></shreddit-post>\n<shreddit-comment-tree>\n<shreddit-comment author=\"nas_fan\" thingid=\"t1_a\" depth=\"0\" score=\"45\" permalink=\"/r/selfhosted/comments/1fixture/comment/a/\"><div slot=\"commentMeta\"><a href=\"/user/nas_fan/\">nas_fan</a> 3d ago</div><div slot=\"comment\"><div class=\"md\"><p>Keep one copy at another place.</p><blockquote><p>two disks</p></blockquote><p>They can fail together.</p></div></div><shreddit-comment-action-row slot=\"actionRow\">Reply Share</shreddit-comment-action-row>\n<shreddit-comment author=\"rack_owner\" thingid=\"t1_b\" parentid=\"t1_a\" depth=\"1\" score=\"12\" permalink=\"/r/selfhosted/comments/1fixture/comment/b/\"><div slot=\"commentMeta\">rack_owner OP</div><div slot=\"comment\"><div class=\"md\"><p>Good point, see <a href=\"https://www.backblaze.com/cloud-storage\">this storage</a>.</p></div></div>\n<shreddit-comment author=\"third_user\" thingid=\"t1_c\" parentid=\"t1_b\" depth=\"2\" score=\"3\"><div slot=\"comment\"><div class=\"md\"><p>Use this script:</p><pre><code>for d in /srv/*; do\n  restic backup \"$d\"\ndone</code></pre></div></div></shreddit-comment></shreddit-comment></shreddit-comment>\n<shreddit-comment author=\"[deleted]\" thingid=\"t1_d\" depth=\"0\" score=\"1\"><div slot=\"comment\"><div class=\"md\"><ol><li><p>Test the restore.</p></li><li><p>Write it down.</p></li></ol></div></div></shreddit-comment>\n</shreddit-comment-tree></shreddit-app></body></html>",
+  "expectTitleIncludes": "How do you back up a small home server?",
+  "expectMarkdownIncludes": [
+    "312 upvotes",
+    "[the restic manual](https://restic.readthedocs.io/en/stable/)",
+    "restic forget --keep-daily 7",
+    "(45): Keep one copy at another place.",
+    "[this storage](https://www.backblaze.com/cloud-storage)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "no-post-element",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Reddit</title></head><body><shreddit-app><p>There are no posts here.</p></shreddit-app></body></html>"
+    },
+    {
+      "name": "post-without-title",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Reddit</title></head><body><shreddit-post></shreddit-post></body></html>"
+    }
+  ]
+}

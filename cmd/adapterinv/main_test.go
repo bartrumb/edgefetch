@@ -223,8 +223,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// public catalog pages (90 -> 76).
 	// DSL v2 batch 52 (unnest scalarRows) retires 15 storefront, Schema.org and help center pages (76 -> 61).
 	// DSL v2 batch 53 (quotes and code files in selectAll fields) retires 15 forum, tracking, court and directory pages (61 -> 46).
-	if rep1.Summary.DistinctEntryPoints.Total < 46 {
-		t.Fatalf("expected >= 46 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 54 (objects keyed by id, page state from Next.js and JSON.parse) retires the last 10 HTML modes of this
+	// migration: changelogs, Reddit, scores, Puppet modules, jobs, FAQs, lyrics and others (46 -> 36).
+	if rep1.Summary.DistinctEntryPoints.Total < 36 {
+		t.Fatalf("expected >= 36 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 6 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (6..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

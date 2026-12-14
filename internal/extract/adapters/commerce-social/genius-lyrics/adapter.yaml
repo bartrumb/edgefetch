@@ -33,5 +33,88 @@ htmlRoutes:
         - songmeanings.com
         - www.songmeanings.com
       exactSegments: false
-    uses: legacy/genius_lyrics_html
-    justification: "Four-engine lyrics parser (Genius JSON.parse state, AZLyrics HTML comments, Musixmatch, SongMeanings)."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, lyrics ], rejectNegativeShell: true, genericTitles: [ search, menu, navigation, genius, azlyrics, musixmatch, songmeanings ], extraNotFoundSubstrings: [ forbidden ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { song: { types: [ MusicRecording, MusicComposition ], maxNodes: 4 } }
+          jsObjects:
+            state: { locate: [ { anchor: __PRELOADED_STATE__, assign: true, maxBytes: 1500000 } ], maxDepth: 64 }
+            next: { locate: [ { anchor: __NEXT_DATA__, scriptTag: true, maxBytes: 1500000 } ], maxDepth: 64 }
+          selectAll:
+            parts: { css: '[data-lyrics-container="true"]', maxItems: 16, fields: { md: { cssHtmlToMd: [ ':scope' ], cssHtmlToMdExclude: [ '[data-exclude-from-selection="true"], script, style, svg, button' ], cssHtmlToMdQuotes: true } } }
+            comments: { css: '.comment-body, .meaning-body', maxItems: 8, fields: { own: { cssText: [ '.comment-usertext' ] }, all: { cssText: [ ':scope' ] } } }
+      collections:
+        songs: { objectEntries: { paths: [ state.entities.songs ], keyField: key }, filter: { all: [ { field: key, op: equals, valueVar: songId } ] }, limit: 1 }
+        quotes: { objectEntries: { paths: [ state.entities.referents ], keyField: key } }
+        notes:
+          objectEntries: { paths: [ state.entities.annotations ] }
+          join: { fromCollection: quotes, keyField: referentId, foreignField: id, intoField: quote }
+          limit: 10
+      vars:
+        songId: { paths: [ state.songPage.song ], pathTypes: [ string, number ] }
+        headingText: { cssText: [ '.lyricsh ~ b, .ringtone ~ b', 'h1[class*="SongHeader"], .mxm-track-title__track', h1 ], steps: [ { op: plainField, maxChars: 220 }, { op: regex, mode: replace, pattern: '(?i)^"(.+)"(?: lyrics)?$', to: '$1' } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 260 }, { op: regex, mode: replace, pattern: '(?i)\s+lyrics\b.*$', to: '' }, { op: regex, mode: replace, pattern: '^.+? (?:-|–) ', to: '' } ] }
+        title: { paths: [ 'song[0].name', 'songs[0].title', next.props.pageProps.data.trackInfo.data.track.name ], pathTypes: [ string ], fallbackVar: shownTitle, steps: [ { op: plainField, maxChars: 220 } ] }
+        shownTitle: { coalesceVars: [ headingText, pageTitle ] }
+        azArtist: { cssText: [ '.lyricsh h2', '.lyricsh b' ], steps: [ { op: plainField, maxChars: 140 }, { op: regex, mode: replace, pattern: '(?i) lyrics$', to: '' } ] }
+        shownArtist: { cssText: [ '[class*="SongHeader"] a[href*="/artists/"]', '.mxm-track-title__artist' ], steps: [ { op: plainField, maxChars: 160 } ] }
+        pageArtist: { coalesceVars: [ azArtist, shownArtist ] }
+        artist: { paths: [ 'song[0].byArtist.name', 'song[0].byArtist[0].name', 'song[0].byArtist', 'songs[0].artistNames', next.props.pageProps.data.trackInfo.data.track.artistName ], pathTypes: [ string ], fallbackVar: pageArtist, steps: [ { op: plainField, maxChars: 160 } ] }
+        pageAlbum: { cssText: [ '.songinalbum_title b' ], steps: [ { op: plainField, maxChars: 180 }, { op: regex, mode: replace, pattern: '^"(.+)"$', to: '$1' } ] }
+        album: { paths: [ 'song[0].inAlbum.name', 'song[0].inAlbum[0].name', 'song[0].inAlbum', 'songs[0].album.name', next.props.pageProps.data.trackInfo.data.track.albumName ], pathTypes: [ string ], fallbackVar: pageAlbum, steps: [ { op: plainField, maxChars: 180 } ] }
+        released: { paths: [ 'song[0].datePublished', 'songs[0].releaseDateForDisplay' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+        # Genius keeps the whole text in its page state. The elements also hold notes, a header and advertisement places.
+        stateText: { paths: [ state.songPage.lyricsData.body.html ], pathTypes: [ string ] }
+        markedText: { regexExtract: { source: raw, pattern: '(?is)<!--\s*Usage\s+of\s+azlyrics\.com\s+content[^>]*-->\s*(?:<div\b[^>]*>)?(.*?)</div>', group: 1 } }
+        htmlText: { coalesceVars: [ stateText, markedText ], steps: [ { op: regex, mode: replace, pattern: '</?(?:a|b|i|u|em|strong|span)\b[^>]*>', to: '' }, { op: regex, mode: replace, pattern: '\s*\n\s*', to: ' ' }, { op: plainField, mode: textLines, maxChars: 30000 }, { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }, { op: regex, mode: replace, pattern: '(?m)^(#{1,6}(?:\s|$))', to: '\$1' } ] }
+        partText: { paths: [ parts ], join: "\n\n", limit: 16, each: { paths: [ md ], steps: [ { op: regex, mode: replace, pattern: '\[((?:[^\[\]\\]|\\.)*)\]\([^()\s]*\)', to: '$1' } ] } }
+        boxText: { regexExtract: { source: raw, pattern: '(?is)<textarea\b[^>]*\bname="editLyricsBody"[^>]*>([^<]+)</textarea>', group: 1 } }
+        oldText: { regexExtract: { source: raw, pattern: '(?is)<[a-z]+\b[^>]*class="[^"]*\b(?:mxm-lyrics__content|lyrics__content__ok|lyric-box)\b[^>]*>(.*?)</(?:p|div)>', group: 1 } }
+        bodyText: { paths: [ 'song[0].text', next.props.pageProps.data.trackInfo.data.lyrics.body ], pathTypes: [ string ], fallbackVar: shownText, steps: [ { op: regex, mode: replace, pattern: '\r?\n', to: '<br>' }, { op: plainField, mode: textLines, maxChars: 30000 }, { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }, { op: regex, mode: replace, pattern: '(?m)^(#{1,6}(?:\s|$))', to: '\$1' } ] }
+        shownText: { coalesceVars: [ boxText, oldText ] }
+        lyrics: { coalesceVars: [ htmlText, partText, bodyText ], markdownFormatted: true }
+        plainLyrics: { coalesceVars: [ lyrics ], steps: [ { op: regex, mode: replace, pattern: '\\([\[\]()#*_])', to: '$1' } ] }
+        oneLine: { coalesceVars: [ plainLyrics ], steps: [ { op: plainField, maxChars: 240 } ] }
+        recordText: { coalesceVars: [ plainLyrics ], steps: [ { op: truncate, maxChars: 4000 } ] }
+        named: { whenVars: [ artist ], template: '{artist} - {title}' }
+        documentTitle: { coalesceVars: [ named, title ] }
+        remarks: { paths: [ notes ], pathTypes: [ array ], join: "\n", limit: 10, each: { paths: [ body.html, body.plain ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 320 } ] } }
+        remarksHere: { paths: [ comments ], pathTypes: [ array ], join: "\n", limit: 8, each: { paths: [ own, all ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 360 } ] } }
+        allRemarks: { coalesceVars: [ remarks, remarksHere ] }
+      emit:
+        titleTemplate: '{documentTitle}'
+        descriptionVar: oneLine
+        authorVar: artist
+        publishedTimeVar: released
+        bullets:
+          - { label: Title, template: '{title}' }
+          - { label: Artist, template: '{artist}', whenVar: artist }
+          - { label: Album, template: '{album}', whenVar: album }
+          - { label: Release Date, template: '{released}', whenVar: released }
+        sections:
+          - { heading: Lyrics, textVar: lyrics }
+          - heading: Annotations & Meanings
+            arrayPath: notes
+            requireItemVar: text
+            itemVars:
+              quoted: { paths: [ quote.fragment ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+              lead: { whenVars: [ quoted ], template: '{quoted}: ' }
+              text: { paths: [ body.html, body.plain ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 320 }, { op: regex, mode: replace, pattern: ' ([.,;:!?)])', to: '$1' } ] }
+            listStyle: bullet
+            itemTemplate: '{lead}{text}'
+          - heading: Annotations & Meanings
+            arrayPath: comments
+            requireItemVar: text
+            itemVars: { text: { paths: [ own, all ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 360 } ] } }
+            listStyle: bullet
+            itemTemplate: '{text}'
+        recordTypes:
+          title: { type: string, template: '{title}' }
+          artist: { type: string, template: '{artist}' }
+          album: { type: string, template: '{album}' }
+          releaseDate: { type: string, template: '{released}' }
+          lyrics: { type: string, template: '{recordText}' }
+          annotations: { type: array, template: '{allRemarks}', sep: "\n" }

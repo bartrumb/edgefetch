@@ -671,6 +671,17 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"pacer_case_locator_html", "public-records/pacer-case-locator", []string{"default.json", "find-a-case.json"}},
 		{"state_court_portals_html", "public-records/state-court-portals", []string{"court-page.json", "default.json"}},
 		{"laserfiche_missing_repo_html", "public-records/laserfiche-weblink", []string{"crawler-list.json", "missing-repository.json"}},
+		// DSL v2 batch 54: changelogs, threads, sports, jobs, questions and lyrics.
+		{"changelog_roadmap_html", "developer/changelog-roadmap-pack", []string{"beamer-feed.json", "canny-board.json", "canny-changelog.json", "canny-home.json", "default.json", "headway-widget.json", "launchnotes-page.json", "productboard-portal.json"}},
+		{"reddit_shreddit", "commerce-social/reddit-thread", []string{"default.json"}},
+		{"ncaa_espn_html", "commerce-social/ncaa-espn", []string{"default.json", "ncaa-article.json", "scoreboard-page.json"}},
+		{"puppet_forge_html", "developer/ansible-puppet-forge", []string{"default.json", "forge-readme.json"}},
+		{"prop65_warnings_html", "public-records/prop65-warnings", []string{"chemical-list.json", "default.json", "fact-sheet.json", "page-with-odd-text.json", "page-without-main.json"}},
+		{"job_boards_jsonld_html", "jobs/job-boards-jsonld-pack", []string{"default.json", "salary-and-places.json", "several-postings.json"}},
+		{"schema_faq_howto_html", "public-records/schema-faq-howto", []string{"default.json", "faq-with-html.json", "howto-plain-steps.json", "howto-sections.json"}},
+		{"genius_lyrics_html", "commerce-social/genius-lyrics", []string{"azlyrics.json", "default.json", "genius-without-state.json", "musixmatch.json", "songmeanings.json"}},
+		{"patreon_public_html", "commerce-social/patreon-public", []string{"default.json", "post-for-members.json", "post.json", "profile-without-page-data.json"}},
+		{"musicbrainz_html", "commerce-social/musicbrainz-coverart", []string{"artist-discography-synthetic.json", "release-tracklist-synthetic.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

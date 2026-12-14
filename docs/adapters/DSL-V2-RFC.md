@@ -560,7 +560,7 @@ vars:
 
 - **`autoColumns.records.keys: "headers" | "headersSnake"` + `col0Key` & `autoColumns.defaultFirstHeader`:** keys `from: "headerRow"` (or labeled `autoColumns`) records by resolved plain column headers or snake_case header identifiers (with optional `col0Key` override for column 0), and labels blank column-0 header cells via `defaultFirstHeader` (`<= 32` chars).
 - **`source.html.tables.<name>.minCols` & `rowHrefField`, and `sections[].tableSeparator: "compactTrailingSpace"`:** `minCols` (`0..32`) skips narrow layout tables; `rowHrefField` captures the first non-anchor `<a href>` per row; and `"compactTrailingSpace"` emits `|---|---| ` table dividers.
-- **`source.html.jsObjects.<name>.locate[].maxOccurrences`, `source.html.nuxtData.<name>` & `guard.gateChallengePlatform`:** `maxOccurrences` (`0..8`, default `1`) retries multi-occurrence global assignments past empty `{}`/`[]` initializers; `nuxtData` (`<= 4` entries, `maxBytes <= 1,500,000`, `maxObjects <= 200`, depth `<= 4`) hydrates Nuxt 3 / `devalue` flat-indexed `<script id="__NUXT_DATA__">` arrays on `source.html`; and `gateChallengePlatform` exempts passive Cloudflare script tags on `>= 16 KiB` or rich-body content pages.
+- **`source.html.jsObjects.<name>.locate[].maxOccurrences`, `source.html.nuxtData.<name>` & `guard.gateChallengePlatform`:** `maxOccurrences` (`0..32`, default `1`) retries multi-occurrence global assignments past empty `{}`/`[]` initializers; `nuxtData` (`<= 4` entries, `maxBytes <= 1,500,000`, `maxObjects <= 200`, depth `<= 4`) hydrates Nuxt 3 / `devalue` flat-indexed `<script id="__NUXT_DATA__">` arrays on `source.html`; and `gateChallengePlatform` exempts passive Cloudflare script tags on `>= 16 KiB` or rich-body content pages.
 - **`guard.rejectShellProbe`:** probe needles that reject only when the page has no rich-body marker (JSON-LD, `<h1`, `<article`, `<table`, Next/Nuxt state): the conditional empty app-shell check, unlike the unconditional `rejectAnyProbe`.
 - **`source.html.selectAll.<name>.parentHeading` & `sections[].groupBy.compactHeading`:** `parentHeading: { parentCss, headingCss, intoField }` attaches the nearest matching ancestor's heading text to each `selectAll` item (also in `htmlFragments`); `compactHeading: true` renders single-newline `### <group>\n` list/table group headers.
 
@@ -614,6 +614,13 @@ Three options of a `selectAll` field, and one of `emit`. All are off by default.
 - **`cssHtmlToMdQuotes: true`:** each `<blockquote>` becomes `> ` lines in its place, with its own paragraphs and the quotes inside it. Link syntax that a member typed as text stays text. Needs `cssHtmlToMd`.
 - **`cssAllText.codeFile: <selector>`:** the matches are the lines of a code file. They are written as one code fence that keeps indentation and empty lines, with the language of the file name that the selector finds. `limit` is at most 2,000 lines; `join` and `dedupe` are not allowed with it.
 - **`emit.preserveBodyLinksFromVar`:** also takes the name of a `selectAll`; the links are those of its converted fields.
+
+#### 3.3.21 Next.js page data and objects keyed by id (batch 54)
+
+- **`source.html.jsObjects.<name>.nextFlight: true`:** looks for the anchors in the joined `self.__next_f.push` strings of a Next.js App Router page, and puts text rows back where the object refers to them. Not with `scriptTag` or `attribute`.
+- **`jsObjects` with `assign: true`:** also reads a state that the page writes as `JSON.parse('...')`.
+- **`collections.*.unnest[].keyField`:** also reads an object of objects; each object is a row with its key.
+- **List sections whose `requireItemVar` is `markdownFormatted`:** keep the paragraphs, lists and quotes of an item below the item.
 
 ---
 

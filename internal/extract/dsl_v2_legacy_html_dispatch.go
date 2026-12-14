@@ -101,6 +101,18 @@ func registerBuiltinHTMLModesBatch51() {
 	})
 }
 
+// registerBuiltinHTMLModesBatch54 registers the changelog, Reddit, sports and job board modes that moved to dslV2 routes
+// in DSL v2 batch 54; called once by ensureBuiltinHTMLModesRegistered. The other modes of that batch stay in the tables
+// of their own files.
+func registerBuiltinHTMLModesBatch54() {
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"changelog_roadmap_html": "changelog-roadmap-pack",
+		"reddit_shreddit":        "reddit-thread",
+		"ncaa_espn_html":         "ncaa-espn",
+		"job_boards_jsonld_html": "job-boards-jsonld-pack",
+	})
+}
+
 // registerBuiltinHTMLModesBatch53 registers the forum, gist, news, directory and court modes that moved to dslV2 routes in
 // DSL v2 batch 53; called once by ensureBuiltinHTMLModesRegistered. The store and media modes of that batch stay in the
 // tables of their own files.

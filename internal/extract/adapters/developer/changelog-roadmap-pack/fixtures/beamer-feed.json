@@ -1,0 +1,26 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://app.getbeamer.com/example/en",
+  "mockPayload": "<!doctype html><html><head><title>What's new at Example</title></head><body><div class=\"feature\" data-description-id=\"101\" data-post-title=\"Weekly digest\"><div class=\"featureDate\"><div class=\"category\">New</div><div class=\"category\">Email</div><span>November 20, 2026</span></div><h3 class=\"featureTitle\">Weekly digest</h3><div class=\"featureContent\"><p>We send a <a href=\"https://example.com/digest\">digest</a> each week.</p><ul><li>Top pages</li><li>New comments</li></ul></div></div><div class=\"feature mockup\"></div><footer>Powered by Beamer</footer></body></html>",
+  "expectTitleIncludes": "What's new at Example",
+  "expectMarkdownIncludes": [
+    "## Weekly digest",
+    "**Published**: 2026-11-20",
+    "**Category**: New, Email",
+    "[digest](https://example.com/digest)",
+    "- New comments"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "beamer-empty-feed",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Example</title></head><body><div class=\"feature mockup\"></div><footer>Powered by Beamer</footer></body></html>"
+    }
+  ]
+}

@@ -20,5 +20,81 @@ htmlRoutes:
   - id: prop65-warnings
     match:
       exactSegments: false
-    uses: legacy/prop65_warnings_html
-    justification: Combines dynamic arbitrary-header OEHHA chemical table column mapping, <dl> KV bullets, and CAS regex extraction.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireVars: [ title, _content ]
+        rejectNegativeShell: true
+        rejectWafProbe: true
+        gateChallengePlatform: true
+        genericTitles: [ search, prop65, prop 65 ]
+        extraNotFoundSubstrings: [ forbidden, chemical not found ]
+        rejectAnyProbe: [ _incapsula_resource, incapsula incident id, cf-mitigated, /_fs-ch-, /__meb_verify, enable javascript and cookies to continue, __next_error__, scheduled maintenance, down for maintenance, this site is undergoing maintenance, temporarily unavailable ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            page:
+              css: body
+              maxItems: 1
+              fields:
+                md:
+                  cssHtmlToMd: [ main, article, .field--name-body ]
+                  cssHtmlToMdExclude: [ 'h1, dl, script, style, noscript, template, form, nav, button, img', '.breadcrumb, [aria-label="breadcrumb"]' ]
+                  cssHtmlToMdQuotes: true
+          dlKv: { facts: { css: dl, normalizeKeys: false } }
+          tables:
+            list: { css: table, hasHeader: true, normalizeKeys: true, minRows: 2, maxRows: 500, maxCols: 12 }
+            cells: { css: table, hasHeader: false, minRows: 2, maxRows: 500, maxCols: 12 }
+      collections:
+        factRows: { objectEntries: { paths: [ facts ], keyField: k, valueField: v }, filter: { all: [ { field: k, op: matches, value: '\S' }, { field: v, op: matches, value: '\S' } ] }, limit: 30 }
+        chemicals: { arrayPath: list }
+      vars:
+        heading: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 220 }, { op: rejectNegativeTitle, values: [ search, prop65, prop 65 ] } ] }
+        metaTitle: { metaKeys: [ 'og:title' ], cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 220 } ] }
+        title: { coalesceVars: [ heading, metaTitle ] }
+        factCount: { lenOf: factRows, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        rowCount: { lenOf: chemicals, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        body:
+          paths: [ 'page[0].md' ]
+          pathTypes: [ string ]
+          markdownFormatted: true
+        bodyText: { coalesceVars: [ body ], steps: [ { op: regex, mode: match, pattern: '(?s)\S.{23}' } ] }
+        _content: { coalesceVars: [ rowCount, factCount, bodyText ] }
+        metaText: { metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 800 } ] }
+        bodyLead: { cssText: [ main p, article p, .field--name-body p ], steps: [ { op: plainField, maxChars: 260 } ] }
+        description: { coalesceVars: [ metaText, bodyLead ] }
+        factCas: { paths: [ 'facts.CAS Number', 'facts.CAS No.', facts.CAS, 'facts.CAS number', 'facts.CAS RN' ], steps: [ { op: regex, mode: capture, pattern: '\b(\d{2,7}-\d{2}-\d)\b', group: 1 } ] }
+        textCas: { coalesceVars: [ body ], steps: [ { op: regex, mode: capture, pattern: '\b(\d{2,7}-\d{2}-\d)\b', group: 1 } ] }
+        # The numbers of a list belong to its rows, not to the page.
+        cas: { coalesceVars: [ factCas, textCas ], steps: [ { op: when, when: { var: rowCount, op: truthy, not: true } } ] }
+        casLine: { coalesceVars: [ cas ], steps: [ { op: when, when: { var: factCas, op: truthy, not: true } } ] }
+        onePage: { coalesceVars: [ title ], steps: [ { op: when, when: { var: rowCount, op: truthy, not: true } } ] }
+        toxicity: { paths: [ 'facts.Type of Toxicity', facts.Toxicity, 'facts.Type of toxicity' ], steps: [ { op: plainField, maxChars: 300 }, { op: when, when: { var: rowCount, op: truthy, not: true } } ] }
+        listed: { paths: [ 'facts.Date Listed', 'facts.Date listed', 'facts.Listing Date' ], steps: [ { op: plainField, maxChars: 80 }, { op: when, when: { var: rowCount, op: truthy, not: true } } ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        bullets: [ { label: CAS Number, template: '`{cas}`', whenVar: casLine } ]
+        preserveBodyLinksFromVar: page
+        recordFields: { title: '{onePage}', casNumber: '{cas}', toxicity: '{toxicity}', dateListed: '{listed}' }
+        sections:
+          - arrayPath: factRows
+            listStyle: bullet
+            requireItemVar: v
+            itemVars:
+              k: { paths: [ k ], steps: [ { op: plainField, maxChars: 120 } ] }
+              v: { paths: [ v ], steps: [ { op: plainField, maxChars: 600 } ] }
+            itemTemplate: '**{k}**: {v}'
+          - { textVar: body }
+          # A page without a main part.
+          - arrayPath: cells
+            unlessVar: body
+            autoColumns: { from: headerRow, headerFallback: 'Col {n}', maxCols: 12, cellMaxChars: 600 }
+          - arrayPath: chemicals
+            recordTypes:
+              chemical: { type: string, paths: [ chemical, chemical_name, name_of_chemical ] }
+              casNumber: { type: string, paths: [ cas_no, cas_number, cas, cas_rn ] }
+              toxicity: { type: string, paths: [ type_of_toxicity, toxicity, endpoint ] }
+              dateListed: { type: string, paths: [ date_listed, listing_date, date ] }
+              listingMechanism: { type: string, paths: [ listing_mechanism, mechanism ] }

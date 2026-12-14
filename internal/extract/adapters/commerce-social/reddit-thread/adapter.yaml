@@ -15,5 +15,78 @@ htmlRoutes:
   - id: reddit-thread
     match:
       pathContainsSegment: comments
-    uses: legacy/reddit_shreddit
-    justification: "Universal Reddit shreddit-post/shreddit-comment custom-element thread tree HTML parser."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            post:
+              css: shreddit-post
+              maxItems: 1
+              fields:
+                title: { cssAttr: { selector: ':scope', attr: post-title } }
+                author: { cssAttr: { selector: ':scope', attr: author } }
+                score: { cssAttr: { selector: ':scope', attr: score } }
+                sub: { cssAttr: { selector: ':scope', attr: subreddit-prefixed-name } }
+                created: { cssAttr: { selector: ':scope', attr: created-timestamp } }
+                target: { cssAttr: { selector: ':scope', attr: content-href } }
+                md: { cssHtmlToMd: [ ':scope' ], cssHtmlToMdExclude: [ 'script, style, noscript, template, svg, button', '[slot="title"], [slot="credit-bar"], [slot="post-flair"]' ], cssHtmlToMdQuotes: true }
+            comments:
+              css: shreddit-comment
+              maxItems: 200
+              fields:
+                author: { cssAttr: { selector: ':scope', attr: author } }
+                score: { cssAttr: { selector: ':scope', attr: score } }
+                depth: { cssAttr: { selector: ':scope', attr: depth } }
+                permalink: { cssAttr: { selector: ':scope', attr: permalink } }
+                # A reply is inside the element of its parent.
+                md: { cssHtmlToMd: [ ':scope' ], cssHtmlToMdExclude: [ shreddit-comment, 'script, style, noscript, template, svg, button', '[slot="commentMeta"], [slot="commentAvatar"], [slot="actionRow"], shreddit-comment-action-row, shreddit-comment-badges' ], cssHtmlToMdQuotes: true }
+      collections:
+        thread: { arrayPath: comments, filter: { all: [ { field: md, op: matches, value: '\S' } ] } }
+      vars:
+        title: { paths: [ 'post[0].title' ], steps: [ { op: plainField, maxChars: 320 } ] }
+        author: { paths: [ 'post[0].author' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        byline: { whenVars: [ author ], template: 'u/{author}' }
+        sub: { paths: [ 'post[0].sub' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        score: { paths: [ 'post[0].score' ], steps: [ { op: plainField, maxChars: 80 } ] }
+        votes: { whenVars: [ score ], template: '{score} upvotes' }
+        meta: { template: '{sub} · {byline} · {votes}', steps: [ { op: regex, mode: replace, pattern: '(?:^|· )(?: ?· )+|(?: · ?)+$', to: '' } ] }
+        published: { paths: [ 'post[0].created' ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        # The address that a link post is about.
+        target: { paths: [ 'post[0].target' ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' }, { op: when, when: { op: matches, value: '(?i)^https://(?:[a-z0-9-]+\.)*(?:reddit\.com|redd\.it)/', not: true } } ] }
+        body: { paths: [ 'post[0].md' ], markdownFormatted: true }
+        total: { lenOf: thread }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: byline
+        publishedTimeVar: published
+        metaItalicTemplate: '{meta}'
+        metaItalicWhenVar: meta
+        bullets: [ { label: Link, template: '{target}', whenVar: target } ]
+        bodyVar: body
+        preserveBodyLinksFromVar: comments
+        linksVars: [ target ]
+        sections:
+          - heading: Comments
+            arrayPath: thread
+            requireItemVar: text
+            indentField: depth
+            maxIndent: 5
+            listStyle: bullet
+            itemVars:
+              name: { paths: [ author ], steps: [ { op: plainField, maxChars: 120 } ], default: user }
+              points: { paths: [ score ], steps: [ { op: plainField, maxChars: 80 } ] }
+              scorePart: { whenVars: [ points ], template: ' ({points})' }
+              text: { paths: [ md ], markdownFormatted: true }
+              excerpt: { paths: [ md ], steps: [ { op: plainField, maxChars: 300 } ] }
+              url: { paths: [ permalink ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            itemTemplate: '**u/{name}**{scorePart}: {text}'
+            recordTypes:
+              author: { type: string, template: '{name}' }
+              score: { type: int, path: score }
+              depth: { type: int, path: depth }
+              url: { type: string, template: '{url}' }
+              excerpt: { type: string, template: '{excerpt}' }
+        pagination: { totalVar: total, omitTruncated: true }

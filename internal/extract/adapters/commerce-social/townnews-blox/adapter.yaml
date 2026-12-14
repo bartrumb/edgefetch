@@ -130,7 +130,7 @@ htmlRoutes:
       source:
         kind: html
         html:
-          jsonLd: { articles: { types: [ NewsArticle, ReportageNewsArticle, Article ], exactTypes: true, maxNodes: 1 } }
+          jsonLd: { articles: { types: [ NewsArticle, ReportageNewsArticle, Article ], exactTypes: true, maxNodes: 30 } }
       vars:
         _marker: { regexExtract: { source: raw, pattern: '(?i)(bloxcms\.com|tncms-|TN\.Asset)', group: 1 } }
         # A section page of the same sites lists articles; it is not one.

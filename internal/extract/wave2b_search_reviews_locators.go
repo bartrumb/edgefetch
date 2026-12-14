@@ -78,8 +78,6 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 	switch mode {
 	case "notion_public_site_html":
 		return runWave2bHelpCenterHTMLMode(mode, ctx, extractorID)
-	case "changelog_roadmap_html":
-		return runWave2bStatusChangelogCMSHTMLMode(mode, ctx, extractorID)
 	default:
 		return nil
 	}

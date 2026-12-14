@@ -11,90 +11,12 @@ import (
 )
 
 const (
-	wave3DevMaxHTMLBytes    = 2 * 1024 * 1024
-	wave3DevStdHTMLMaxBytes = 1 * 1024 * 1024
-	wave3DevMaxJSONBytes    = maxSiteJSONBytes
-	wave3DevMaxTextBytes    = 4 * 1024 * 1024
-	wave3DevMaxRecords      = 25
+	wave3DevMaxJSONBytes = maxSiteJSONBytes
+	wave3DevMaxTextBytes = 4 * 1024 * 1024
+	wave3DevMaxRecords   = 25
 )
 
 var (
-	wave3DevRxVersion  = newLazyRegexp(`^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$`)
-	wave3DevRxPkgIdent = newLazyRegexp(`^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$`)
-
-	wave3DevTitleOpts = waveNegativeTitleOpts{
-		ExtraNotFoundWordTokens: []string{
-			"406", "429", "forbidden", "item not available",
-			"extension not found", "module not found", "plugin not found",
-		},
-		ExtraGenericTitles: []string{
-			"search", "bitbucket", "artifact hub", "chrome web store",
-			"visual studio marketplace", "wordpress plugins", "puppet forge",
-		},
-		ExtraGenericTitlePrefixes: []string{
-			"can i use... support tables", "can i use...support tables",
-		},
-	}
-	wave3DevNegShellOpts = waveNegativeShellOpts{
-		CheckOGURL404:    true,
-		SPAShellMaxBytes: -1,
-		URL: waveNegativeURLOpts{
-			RejectPageNotFound: true,
-			RejectError1:       true,
-			RejectErrorAspx:    true,
-			RejectLoginPaths:   true,
-		},
-		Title: wave3DevTitleOpts,
-		HardBodyMarkers: []string{
-			"just a moment...", "error from cloudfront",
-			"the request could not be satisfied", "the requested url was rejected",
-			"your support id is", "geo.captcha-delivery.com", "captcha-delivery.com",
-			"vercel security checkpoint", "failed to verify your browser",
-			"scheduled maintenance", "down for maintenance", "temporarily unavailable",
-			"packagenotfounderror", "whoops, we couldn't find that page",
-			"no project found", "you are not authorized to access bug",
-			"invalid bug id", "issue does not exist", "you can't view this issue",
-			`id="login-form"`, "log in to jira",
-			"the extension could not be found", "this item is no longer available",
-			"item not available", "plugin not found", "module not found",
-		},
-		CustomCheck: func(mode, rawHTML, probeLower, _ string, title string, _ bool) bool {
-			rawLower := probeLower
-			if len(rawHTML) > len(probeLower) {
-				rawLower = asciiLowerExtractString(rawHTML)
-			}
-			hasRealBodyMarkers := hasJSONLDScriptToken(rawLower) ||
-				strings.Contains(rawLower, "<h1") ||
-				strings.Contains(rawLower, "<article") ||
-				strings.Contains(rawLower, "<table") ||
-				strings.Contains(rawLower, "__next_data__")
-			if mode != "artifact_hub_html" {
-				if (strings.Contains(rawLower, "<app-root></app-root>") || strings.Contains(rawLower, "<gr-app")) && !hasRealBodyMarkers {
-					return true
-				}
-				if wave3HasEmptyRootDivShell(rawHTML, probeLower, true) && !hasRealBodyMarkers {
-					return true
-				}
-			} else if wave3HasEmptyRootDivShell(rawHTML, probeLower, true) && (strings.TrimSpace(title) == "" || waveCommonIsGenericTitle(title, &wave3DevTitleOpts)) {
-				return true
-			}
-			return false
-		},
-	}
-	wave3DevJSONErrorOpts = waveJSONErrorOpts{
-		CheckDevCode100:      true,
-		CheckTypeError:       true,
-		CheckStatusFailWords: true,
-		CheckMessageMaxKeys:  4,
-		CustomCheck: func(obj map[string]any) bool {
-			if obj["error"] != nil {
-				if f, ok := jsonValueToFloat(obj["code"]); ok && f >= 100 {
-					return true
-				}
-			}
-			return false
-		},
-	}
 	wave3DevFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3DevMaxRecords}
 )
 
@@ -223,54 +145,14 @@ func wave3DevDefaultExtractorID(mode string) string {
 func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
 	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html",
-		"bugzilla_html", "vscode_marketplace_html", "chrome_web_store_html":
+		"bugzilla_html", "vscode_marketplace_html", "chrome_web_store_html", "puppet_forge_html":
 		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
 		if extractorID == "" {
 			extractorID = wave3DevDefaultExtractorID(mode)
 		}
 		return dispatchLegacyHTMLModeToDSLV2(wave3DevDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
 	}
-	if !IsWave3DevInfraHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	maxHTML := wave3DevStdHTMLMaxBytes
-	if mode == "puppet_forge_html" {
-		maxHTML = wave3DevMaxHTMLBytes
-	}
-	if len(rawHTML) > maxHTML {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, maxHTML)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	urlLower := asciiLowerExtractString(baseURL)
-
-	// Cheap byte prefilter BEFORE common negative-shell checks or DOM parsing.
-	if !wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower) {
-		return nil
-	}
-	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3DevNegShellOpts) {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = wave3DevDefaultExtractorID(mode)
-	}
-
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "puppet_forge_html":
-		res = wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID)
-	}
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return nil
-	}
-	return wave3DevFinalizePostFetch(res)
+	return nil
 }
 
 // RunWave3DevInfraHTMLMode executes a Category N HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
@@ -397,43 +279,8 @@ func FormatWave3DevInfraTextMode(mode, rawBody string, params map[string]string,
 
 // ── Prefilters & Shared Hygiene Helpers ──────────────────────────────────────────────────────────
 
-func wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bool {
-	switch mode {
-	case "puppet_forge_html":
-		return strings.Contains(urlLower, "forge.puppet.com") ||
-			(strings.Contains(probeLower, "__next_data__") &&
-				(strings.Contains(probeLower, "puppet") || strings.Contains(probeLower, "pageprops")))
-	case "bundle_packagephobia_html":
-		return strings.Contains(urlLower, "bundlephobia.com") ||
-			strings.Contains(urlLower, "packagephobia.com") ||
-			strings.Contains(probeLower, "bundlephobia") ||
-			strings.Contains(probeLower, "packagephobia") ||
-			strings.Contains(probeLower, "vercel security checkpoint")
-	default:
-		return false
-	}
-}
-
 func wave3DevIntPtr(n int) *int    { return &n }
 func wave3DevBoolPtr(b bool) *bool { return &b }
-
-func wave3DevFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return nil
-	}
-	if len(res.Records) > wave3DevMaxRecords {
-		if res.Total == nil {
-			res.Total = wave3DevIntPtr(len(res.Records))
-		}
-		res.Records = res.Records[:wave3DevMaxRecords]
-		res.Returned = wave3DevIntPtr(len(res.Records))
-		res.Truncated = wave3DevBoolPtr(true)
-		if res.NextCursor == "" {
-			res.NextCursor = strconv.Itoa(len(res.Records))
-		}
-	}
-	return res
-}
 
 func wave3DevStringVal(v any) string {
 	switch tv := v.(type) {
@@ -476,39 +323,6 @@ func wave3DevFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func wave3DevNormalizeISODate(raw string) string {
-	s := SanitizeSchemaPlainField(raw, 48)
-	if s == "" {
-		return ""
-	}
-	if ymd, ok := waveCommonMatchISODatePrefix(s, false); ok {
-		return ymd
-	}
-	return ""
-}
-
-func wave3DevValidVersion(raw string) string {
-	s := SanitizeSchemaPlainField(raw, 64)
-	if s == "" {
-		return ""
-	}
-	if wave3DevRxVersion.MatchString(s) {
-		return s
-	}
-	return ""
-}
-
-func wave3DevValidPkgIdent(raw string) string {
-	s := SanitizeSchemaPlainField(raw, 200)
-	if s == "" {
-		return ""
-	}
-	if wave3DevRxPkgIdent.MatchString(s) {
-		return s
-	}
-	return ""
-}
-
 func wave3DevAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	u := SanitizeSchemaHTTPSURL(raw, base)
 	if u != "" && !seen[u] {
@@ -542,94 +356,6 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 
 // ── #336 Ansible Galaxy & Puppet Forge ───────────────────────────────────────────────────────────
 
-func wave3DevFormatPuppetForgeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave3DevValidPkgIdent(wave3DevStringVal(obj["name"]))
-	slug := wave3DevValidPkgIdent(wave3DevStringVal(obj["slug"]))
-	if name == "" && slug == "" {
-		return nil, false
-	}
-	var owner string
-	if om := wave3DevNestedMap(obj, "owner"); om != nil {
-		owner = wave3DevPlain(om["username"], 120)
-	}
-	title := wave3DevFirstNonEmpty(slug, name)
-	if owner != "" && name != "" && !strings.Contains(title, "-") && !strings.Contains(title, "/") {
-		title = owner + "-" + name
-	}
-	downloads := wave3DevPlain(obj["downloads"], 32)
-	score := wave3DevPlain(obj["feedback_score"], 24)
-	endorsement := wave3DevPlain(obj["endorsement"], 64)
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(obj["updated_at"]))
-
-	var ver, summary, lic, srcURL string
-	if cr := wave3DevNestedMap(obj, "current_release"); cr != nil {
-		ver = wave3DevValidVersion(wave3DevStringVal(cr["version"]))
-		if updated == "" {
-			updated = wave3DevNormalizeISODate(wave3DevStringVal(cr["created_at"]))
-		}
-		if mm := wave3DevNestedMap(cr, "metadata"); mm != nil {
-			summary = wave3DevPlain(mm["summary"], 1200)
-			lic = wave3DevPlain(mm["license"], 64)
-			srcURL = SanitizeSchemaHTTPSURL(wave3DevStringVal(mm["source"]), origURL)
-		}
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, wave3DevStringVal(obj["homepage_url"]), origURL)
-	wave3DevAddLink(&links, seen, srcURL, origURL)
-
-	var bullets []string
-	bullets = append(bullets, "- **Module**: `"+title+"`")
-	if owner != "" {
-		bullets = append(bullets, "- **Owner**: "+owner)
-	}
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if endorsement != "" {
-		bullets = append(bullets, "- **Endorsement**: "+endorsement)
-	}
-	if sup, okS := obj["supported"].(bool); okS {
-		bullets = append(bullets, fmt.Sprintf("- **Supported**: %t", sup))
-	}
-	if downloads != "" {
-		bullets = append(bullets, "- **Downloads**: "+downloads)
-	}
-	if score != "" {
-		bullets = append(bullets, "- **Feedback Score**: "+score)
-	}
-	if lic != "" {
-		bullets = append(bullets, "- **License**: "+lic)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Updated**: "+updated)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if summary != "" {
-		blocks = append(blocks, "## Summary\n\n"+summary)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(summary, 260),
-		Author:        owner,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records: []map[string]any{{
-			"slug":      title,
-			"version":   ver,
-			"downloads": downloads,
-			"license":   lic,
-		}},
-	}, true
-}
-
 func wave3DevSkipJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
 	if err != nil {
@@ -654,179 +380,6 @@ func wave3DevSkipJSONValue(dec *json.Decoder) error {
 		}
 	}
 	return nil
-}
-
-func wave3DevStreamPuppetForgeModuleFromNextData(nextDataJSON string) map[string]any {
-	trimmed := strings.TrimSpace(nextDataJSON)
-	if len(trimmed) < 2 || trimmed[0] != '{' {
-		return nil
-	}
-	dec := json.NewDecoder(strings.NewReader(trimmed))
-	dec.UseNumber()
-
-	readObjUntilKey := func(targetKey string) bool {
-		tok, err := dec.Token()
-		if err != nil {
-			return false
-		}
-		if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-			return false
-		}
-		for dec.More() {
-			kt, kErr := dec.Token()
-			if kErr != nil {
-				return false
-			}
-			k, okK := kt.(string)
-			if !okK {
-				return false
-			}
-			if k == targetKey {
-				return true
-			}
-			if wave3DevSkipJSONValue(dec) != nil {
-				return false
-			}
-		}
-		return false
-	}
-
-	if !readObjUntilKey("props") || !readObjUntilKey("pageProps") || !readObjUntilKey("module") {
-		return nil
-	}
-	tok, err := dec.Token()
-	if err != nil {
-		return nil
-	}
-	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-		return nil
-	}
-
-	mod := make(map[string]any, 12)
-	for dec.More() {
-		kt, kErr := dec.Token()
-		if kErr != nil {
-			break
-		}
-		k, okK := kt.(string)
-		if !okK {
-			break
-		}
-		switch k {
-		case "name", "slug", "downloads", "feedback_score", "endorsement", "supported", "updated_at", "homepage_url":
-			var v any
-			if dec.Decode(&v) != nil {
-				return mod
-			}
-			mod[k] = v
-		case "owner":
-			var om map[string]any
-			if dec.Decode(&om) != nil {
-				return mod
-			}
-			if om != nil {
-				mod["owner"] = om
-			}
-		case "current_release":
-			crTok, crErr := dec.Token()
-			if crErr != nil {
-				return mod
-			}
-			if d, okD := crTok.(json.Delim); !okD || d != '{' {
-				break
-			}
-			cr := make(map[string]any, 4)
-			for dec.More() {
-				ckt, ckErr := dec.Token()
-				if ckErr != nil {
-					break
-				}
-				ck, okCK := ckt.(string)
-				if !okCK {
-					break
-				}
-				switch ck {
-				case "version", "created_at":
-					var v any
-					if dec.Decode(&v) != nil {
-						mod["current_release"] = cr
-						return mod
-					}
-					cr[ck] = v
-				case "metadata":
-					var mm map[string]any
-					if dec.Decode(&mm) != nil {
-						mod["current_release"] = cr
-						return mod
-					}
-					if mm != nil {
-						cr["metadata"] = mm
-					}
-				default:
-					if wave3DevSkipJSONValue(dec) != nil {
-						mod["current_release"] = cr
-						return mod
-					}
-				}
-			}
-			_, _ = dec.Token()
-			mod["current_release"] = cr
-		default:
-			if wave3DevSkipJSONValue(dec) != nil {
-				return mod
-			}
-		}
-	}
-	if len(mod) == 0 {
-		return nil
-	}
-	return mod
-}
-
-func wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if ndRaw := waveCommonExtractNextDataJSON(rawHTML); ndRaw != "" {
-		if mod := wave3DevStreamPuppetForgeModuleFromNextData(ndRaw); mod != nil {
-			if doc, ok := wave3DevFormatPuppetForgeJSON(mod, baseURL); ok && doc != nil {
-				md := doc.Markdown
-				if len(md) > 24_576 {
-					md = truncateUTF8SafeFullDocGo(md, 24_576) + "\n"
-				}
-				return &DeclarativePostFetchResult{
-					ExtractorID:   extractorID,
-					Title:         doc.Title,
-					Description:   doc.Description,
-					Author:        doc.Author,
-					PublishedTime: doc.PublishedTime,
-					Markdown:      md,
-					Links:         doc.Links,
-					Records:       doc.Records,
-				}
-			}
-		}
-	}
-	headProbe := rawHTML
-	if len(headProbe) > 131_072 {
-		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
-	}
-	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
-	if len(slimHTML) > 262_144 {
-		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, 262_144)
-	}
-	doc := ParseHTMLDoc(slimHTML, 262_144)
-	if doc == nil {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, headProbe, &wave3DevTitleOpts, true, false)
-	desc := waveCommonExtractMetaDesc(headProbe)
-	if title == "" || desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + desc,
-	}
 }
 
 // ── #337 APIs.guru (metrics.json, <provider>.json & bounded Range list.json) ─────────────────────

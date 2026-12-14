@@ -1,0 +1,120 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trooper - Probationary — State of Vermont",
+      "description": ". Special Requirements This position is Group \"C\" retirement with mandatory retirement at age 57.",
+      "author": "State of Vermont",
+      "publishedTime": "2026-11-28",
+      "markdown": "# Trooper - Probationary — State of Vermont\n\n- **Company**: State of Vermont\n- **Location**: Montpelier, VT, 05602, US\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-11-28\n- **Job ID**: 1349727600A12\n- **Industry**: Government, Nonprofit, Education\n- **Source**: `www.careerarc.com`\n\n## Description\n\n.\n\n**Special Requirements** This position is Group \"C\" retirement with mandatory retirement at age 57.",
+      "links": [
+        "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582"
+      ],
+      "records": [
+        {
+          "company": "State of Vermont",
+          "datePosted": "2026-11-28",
+          "description": ". Special Requirements This position is Group \"C\" retirement with mandatory retirement at age 57.",
+          "employmentType": "FULL_TIME",
+          "industry": "Government, Nonprofit, Education",
+          "jobId": "1349727600A12",
+          "location": "Montpelier, VT, 05602, US",
+          "source": "www.careerarc.com",
+          "title": "Trooper - Probationary",
+          "url": "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "salary-and-places.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Night Nurse — Example Care",
+      "description": "About the role You look after two wards . Write the rota Train new staff Read our benefits .",
+      "author": "Example Care",
+      "publishedTime": "2026-11-10T11:12:04.000Z",
+      "markdown": "# Night Nurse — Example Care\n\n- **Company**: Example Care\n- **Location**: Leeds, Yorkshire, GB; York, GB; Remote\n- **Employment Type**: FULL_TIME, PART_TIME\n- **Salary**: GBP 38000–56000 per year\n- **Posted**: 2026-11-10T11:12:04.000Z\n- **Apply By**: 2026-12-22T23:55:00.000Z\n- **Job ID**: 57550000\n- **Source**: `www.reed.co.uk`\n\n## Description\n\n**About the role**\n\nYou look after **two wards**.\n\n- Write the rota\n- Train new staff\n\nRead [our benefits](https://www.example.org/benefits).",
+      "links": [
+        "https://www.reed.co.uk/jobs/night-nurse/57550000"
+      ],
+      "records": [
+        {
+          "company": "Example Care",
+          "datePosted": "2026-11-10T11:12:04.000Z",
+          "description": "About the role You look after two wards . Write the rota Train new staff Read our benefits .",
+          "employmentType": "FULL_TIME, PART_TIME",
+          "jobId": "57550000",
+          "location": "Leeds, Yorkshire, GB; York, GB; Remote",
+          "salary": "GBP 38000–56000 per year",
+          "source": "www.reed.co.uk",
+          "title": "Night Nurse",
+          "url": "https://www.reed.co.uk/jobs/night-nurse/57550000",
+          "validThrough": "2026-12-22T23:55:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "salary-and-places.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "several-postings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Nursing jobs in Ohio",
+      "markdown": "# Nursing jobs in Ohio\n\n- **Jobs**: 2\n- **Source**: `www.nexxt.com`\n\n| Title | Company | Location | Salary | Posted |\n| --- | --- | --- | --- | --- |\n| [Registered Nurse](https://www.nexxt.com/jobs/rn-1-job.html) | Example Health | Lebanon, OH, US | USD 41.5 per hour | 2026-12-01 |\n| [School Nurse](https://www.nexxt.com/jobs/sn-2-job.html) | Sample Schools | Dayton, OH, US | - | 2026-11-28 |",
+      "links": [
+        "https://www.nexxt.com/jobs/rn-1-job.html",
+        "https://www.nexxt.com/jobs/sn-2-job.html"
+      ],
+      "records": [
+        {
+          "company": "Example Health",
+          "datePosted": "2026-12-01",
+          "description": "Work at Example Health",
+          "location": "Lebanon, OH, US",
+          "salary": "USD 41.5 per hour",
+          "source": "www.nexxt.com",
+          "title": "Registered Nurse",
+          "url": "https://www.nexxt.com/jobs/rn-1-job.html"
+        },
+        {
+          "company": "Sample Schools",
+          "datePosted": "2026-11-28",
+          "description": "Work at Sample Schools",
+          "location": "Dayton, OH, US",
+          "source": "www.nexxt.com",
+          "title": "School Nurse",
+          "url": "https://www.nexxt.com/jobs/sn-2-job.html"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "several-postings.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "several-postings.json",
+    "case": "negative:job-page-without-posting",
+    "ok": false
+  }
+]

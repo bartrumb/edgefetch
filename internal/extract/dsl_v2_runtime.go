@@ -164,7 +164,7 @@ func isKnownGoHTMLModeGo(mode string) bool {
 	}
 	switch mode {
 	case "shopify_html", "woocommerce_html", "icims_portal",
-		"reddit_shreddit", "squarespace_html", "bigcommerce_html",
+		"squarespace_html", "bigcommerce_html",
 		"shopware_magento_html", "bosch_help_html",
 		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
 		"vtex_html", "sap_occ_html", "oracle_commerce_html",
@@ -178,15 +178,14 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"bloomreach_discovery_html", "klevu_html", "coveo_html", "small_search_html",
 		"okendo_html", "judgeme_html", "stamped_loox_junip_html",
 		"dealer_locator_pack_html",
-		"notion_public_site_html",
-		"changelog_roadmap_html":
+		"notion_public_site_html":
 		return true
 	}
 	return IsWave2cLawHTMLMode(mode) || IsWave2cMoneyHTMLMode(mode) || IsWave2cEconHTMLMode(mode) ||
 		IsWave2cHealthTransportHTMLMode(mode) || IsWave2cScienceHTMLMode(mode) || IsWave2cIpArchivesHTMLMode(mode) ||
 		IsWave2dRetailHTMLMode(mode) || IsWave2dMediaVideoHTMLMode(mode) || IsWave2dJobsHTMLMode(mode) ||
 		IsWave2dDevHTMLMode(mode) || IsWave2dLocalHTMLMode(mode) || IsWave2dSportsMiscHTMLMode(mode) ||
-		IsRound2HTMLMode(mode) || getExternalHTMLModeLazy(mode) != nil
+		getExternalHTMLModeLazy(mode) != nil
 }
 
 // resolveTwinUsesToExtractGo maps a route-level `uses:` reference (`legacy/<mode>` or `legacy/<kind>:<mode>`)

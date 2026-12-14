@@ -1,8 +1,6 @@
 package extract
 
 import (
-	"fmt"
-	"net/url"
 	"strings"
 )
 
@@ -12,9 +10,7 @@ import (
 // receives secrets or a network handle; twins are resolved and fetched by the shared declarative engine.
 
 const (
-	round2MaxRecords   = 50
 	round2MaxJSONBytes = maxSiteJSONBytes
-	round2MaxHTMLBytes = 2 * 1024 * 1024
 	round2MaxColumns   = 8
 )
 
@@ -85,194 +81,7 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 	return nil, false
 }
 
-// IsRound2HTMLMode reports whether mode is handled by the round-2 HTML extractors.
-func IsRound2HTMLMode(mode string) bool {
-	switch mode {
-	case "job_boards_jsonld_html":
-		return true
-	default:
-		return false
-	}
-}
-
-// Round2RunHTML executes a round-2 post-fetch HTML extractor. Universal modes return nil unless the
-// platform fingerprint (or the Schema.org type) is present, so they never hijack unrelated pages.
-func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !IsRound2HTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 {
-		return nil
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n"+round2BOM)
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-	if len(rawHTML) > round2MaxHTMLBytes {
-		rawHTML = rawHTML[:round2MaxHTMLBytes]
-	}
-	// Universal modes run on every page, so the cheap allocation-free fingerprint goes first: unrelated pages
-	// leave after one case-folded scan instead of paying for URL parsing and the negative-shell probe.
-	if !round2Fingerprint(mode, rawHTML) {
-		return nil
-	}
-	u, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return nil
-	}
-	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = round2DefaultExtractorID(mode)
-	}
-	var out *DeclarativePostFetchResult
-	switch mode {
-	case "job_boards_jsonld_html":
-		out = round2RunJobBoards(rawHTML, u, extractorID)
-	}
-	if out == nil || strings.TrimSpace(out.Markdown) == "" {
-		return nil
-	}
-	return sanitizePostFetchResultDeclHTML(out)
-}
-
-// round2Fingerprint is the cheap per-mode pre-check: the platform marker or a JSON-LD script token.
-func round2Fingerprint(mode, rawHTML string) bool {
-	switch mode {
-	default:
-		return hasJSONLDScriptToken(rawHTML)
-	}
-}
-
-func round2DefaultExtractorID(mode string) string {
-	switch mode {
-	case "civicplus_agenda_html":
-		return "civicplus"
-	case "courseleaf_courses_html":
-		return "courseleaf"
-	case "job_boards_jsonld_html":
-		return "job-boards-jsonld-pack"
-	default:
-		return ""
-	}
-}
-
 // ── Shared helpers ──────────────────────────────────────────────────────────────────────────────
-
-func round2Plain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)
-}
-
-// round2Text sanitizes a free-text value (string, number, or {name|@value|data}) for Markdown output.
-func round2Text(v any, maxLen int) string {
-	switch t := v.(type) {
-	case map[string]any:
-		for _, k := range []string{"name", "@value", "value", "data", "text"} {
-			if s := round2Text(t[k], maxLen); s != "" {
-				return s
-			}
-		}
-		return ""
-	case []any:
-		if len(t) > 0 {
-			return round2Text(t[0], maxLen)
-		}
-		return ""
-	default:
-		return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)
-	}
-}
-
-// round2Cell makes a value safe inside a Markdown table cell.
-func round2Cell(s string) string {
-	s = escapeUnescapedMarkdownBracketsGo(strings.TrimSpace(s))
-	s = strings.ReplaceAll(s, "|", `\|`)
-	if s == "" {
-		return "-"
-	}
-	return s
-}
-
-func round2Inline(s string) string {
-	return escapeUnescapedMarkdownBracketsGo(strings.TrimSpace(s))
-}
-
-func round2Link(label, href string) string {
-	safe := wave2dDevValidHTTPS(href)
-	label = strings.TrimSpace(label)
-	if safe == "" {
-		return round2Cell(label)
-	}
-	if label == "" {
-		label = "link"
-	}
-	return "[" + strings.ReplaceAll(round2Inline(label), "|", `\|`) + "](" + PercentEncodeUnsafeRecordURLChars(safe) + ")"
-}
-
-// round2Abs resolves href against base and returns it only when it is a safe public https URL.
-func round2Abs(base *url.URL, href string) string {
-	href = strings.TrimSpace(decodeBasicEntitiesSchemaGo(href))
-	if href == "" || strings.HasPrefix(strings.ToLower(href), "javascript:") || strings.HasPrefix(href, "#") {
-		return ""
-	}
-	ref, err := url.Parse(href)
-	if err != nil {
-		return ""
-	}
-	abs := base.ResolveReference(ref)
-	if abs.Scheme == "http" && strings.EqualFold(abs.Hostname(), base.Hostname()) {
-		abs.Scheme = "https"
-	}
-	return wave2dDevValidHTTPS(abs.String())
-}
-
-func round2Bullet(sb *strings.Builder, label, value string) {
-	if strings.TrimSpace(value) == "" {
-		return
-	}
-	sb.WriteString("- **" + label + "**: " + value + "\n")
-}
-
-func round2StringList(v any, limit int) []string {
-	var out []string
-	add := func(s string) {
-		if s != "" && len(out) < limit {
-			out = append(out, s)
-		}
-	}
-	switch t := v.(type) {
-	case []any:
-		for _, el := range t {
-			add(round2Text(el, 200))
-		}
-	case string:
-		for _, part := range strings.Split(t, ",") {
-			add(SanitizeSchemaPlainField(part, 200))
-		}
-	default:
-		add(round2Text(v, 200))
-	}
-	return out
-}
-
-func round2Total(n int) *int { return wave2dDevIntPtr(n) }
-
-func round2TableHeader(sb *strings.Builder, cols []string) {
-	sb.WriteString("| " + strings.Join(cols, " | ") + " |\n|")
-	for range cols {
-		sb.WriteString(" --- |")
-	}
-	sb.WriteString("\n")
-}
-
-func round2TableRow(sb *strings.Builder, cells []string) {
-	for i := range cells {
-		if cells[i] == "" {
-			cells[i] = "-"
-		}
-	}
-	sb.WriteString("| " + strings.Join(cells, " | ") + " |\n")
-}
-
-func round2Countf(format string, args ...any) string { return fmt.Sprintf(format, args...) }
 
 func round2IsGenericError(obj map[string]any) bool {
 	if obj == nil {

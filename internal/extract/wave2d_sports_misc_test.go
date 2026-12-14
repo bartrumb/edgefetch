@@ -147,9 +147,9 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("nhl-api html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes + ncaa_espn_html; never rewrites www.espn.com to site.api.espn.com)
+	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes and an HTML route; never rewrites www.espn.com to site.api.espn.com)
 	espn := parsed["ncaa-espn"]
-	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].EffectiveMode() != "ncaa_espn_html" {
+	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("ncaa-espn upgraded contract mismatch: %+v", espn)
 	}
 	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || m != nil {
@@ -508,13 +508,7 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				}
 				res = gotRes
 			} else {
-				var outRaw string
-				var okHTML bool
-				if IsWave2UpgradedHTMLMode(htmlMode) {
-					outRaw, okHTML = RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-				} else {
-					outRaw, okHTML = RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-				}
+				outRaw, okHTML := RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
 				if !okHTML {
 					t.Fatalf("%s HTML extractor failed", slug)
 				}
@@ -554,8 +548,6 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				if htmlMode == "dsl_v2" {
 					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
 					okNeg = okD && negRes != nil
-				} else if IsWave2UpgradedHTMLMode(htmlMode) {
-					_, okNeg = RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL)
 				} else {
 					_, okNeg = RunWave2dSportsMiscHTMLMode(htmlMode, nc.Payload, targetURL)
 				}

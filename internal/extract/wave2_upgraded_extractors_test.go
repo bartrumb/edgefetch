@@ -11,15 +11,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func wave2UpgradedDecodeHTML(t *testing.T, raw string) *DeclarativePostFetchResult {
-	t.Helper()
-	var res DeclarativePostFetchResult
-	if err := json.Unmarshal([]byte(raw), &res); err != nil {
-		t.Fatalf("unmarshal DeclarativePostFetchResult: %v\nraw=%s", err, raw)
-	}
-	return &res
-}
-
 func wave2UpgradedDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	t.Helper()
 	var doc DeclarativeFormattedDoc
@@ -124,9 +115,6 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 		"ncaa_espn_html",
 	}
 	for _, m := range modes {
-		if !IsWave2UpgradedHTMLMode(m) {
-			t.Fatalf("IsWave2UpgradedHTMLMode(%q) = false", m)
-		}
 		if getExternalHTMLModeLazy(m) == nil {
 			t.Fatalf("RegisterExternalHTMLModeLazy missing mode %q", m)
 		}
@@ -175,24 +163,23 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 		t.Fatalf("target failed on live SSR without JSON-LD: %+v", resTSSR)
 	}
 
-	// 3. NCAA/ESPN __espnfitt__ scoreboard hydration (capped at 25) + NCAA turner_metadata
+	// 3. NCAA/ESPN __espnfitt__ scoreboard hydration (every game) + NCAA turner_metadata
 	var evts []string
 	for i := 1; i <= 28; i++ {
 		evts = append(evts, fmt.Sprintf(`{"id":"%d","shortName":"TEAM%d @ HOME%d","date":"2026-11-28T18:00Z","status":{"detail":"Final"},"competitors":[{"abbrev":"T%d","score":"21"},{"abbrev":"H%d","score":"17"}]}`, 4000+i, i, i, i, i))
 	}
 	espnBoard := `<!doctype html><html><head><title>NFL Scoreboard - ESPN</title></head><body><h1>NFL Scoreboard</h1><script>window['__espnfitt__']={"page":{"content":{"scoreboard":{"evts":[` + strings.Join(evts, ",") + `]}}}};` + `</script></body></html>`
-	rawBoard, okBoard := RunWave2UpgradedHTMLMode("ncaa_espn_html", espnBoard, "https://www.espn.com/nfl/scoreboard")
-	if !okBoard {
+	resBoard := ApplyAdapterDSLV2HTML("ncaa-espn", espnBoard, "https://www.espn.com/nfl/scoreboard")
+	if resBoard == nil {
 		t.Fatalf("ncaa_espn_html failed on __espnfitt__ scoreboard")
 	}
-	resBoard := wave2UpgradedDecodeHTML(t, rawBoard)
-	if len(resBoard.Records) != 25 || *resBoard.Total != 28 || !*resBoard.Truncated {
-		t.Fatalf("espn scoreboard cap mismatch: len=%d total=%v trunc=%v", len(resBoard.Records), resBoard.Total, resBoard.Truncated)
+	if len(resBoard.Records) != 28 || *resBoard.Total != 28 {
+		t.Fatalf("espn scoreboard: %d of %v games", len(resBoard.Records), resBoard.Total)
 	}
 
 	ncaaHTML := `<!doctype html><html><head><title>College Football Playoff Bracket</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Rivalry Week Playoff Impact","description":"Key games shaping the bracket."}</script></head><body><h1>Rivalry Week Playoff Impact</h1><script>var turner_metadata={"title":"Rivalry Week Playoff Impact","publishDate":"2026-11-25"};</script><main><p>Four major rivalry matchups will decide conference championship berths.</p></main></body></html>`
-	if rawNCAA, okNCAA := RunWave2UpgradedHTMLMode("ncaa_espn_html", ncaaHTML, "https://www.ncaa.com/news/football/article/2026-11-25/rivalry"); !okNCAA || !strings.Contains(rawNCAA, "Rivalry Week Playoff Impact") {
-		t.Fatalf("ncaa_espn_html failed on NCAA article: ok=%v raw=%s", okNCAA, rawNCAA)
+	if resNCAA := ApplyAdapterDSLV2HTML("ncaa-espn", ncaaHTML, "https://www.ncaa.com/news/football/article/2026-11-25/rivalry"); resNCAA == nil || !strings.Contains(resNCAA.Markdown, "Rivalry Week Playoff Impact") {
+		t.Fatalf("ncaa-espn failed on NCAA article: %+v", resNCAA)
 	}
 
 	// 4. PACER public page strips header "Log In" chrome -> ClassifyContentState == active; login-gated page -> nil -> login_wall
@@ -368,19 +355,12 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			t.Fatalf("%s manifest missing htmlRoutes", slug)
 		}
 		htmlMode := manifest.HTMLRoutes[0].EffectiveMode()
-		var res *DeclarativePostFetchResult
-		if htmlMode == "dsl_v2" {
-			gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
-			if !okD || gotRes == nil {
-				t.Fatalf("%s ExtractHTMLOnManifest(dsl_v2) failed", slug)
-			}
-			res = gotRes
-		} else {
-			outRaw, okHTML := RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-			if !okHTML {
-				t.Fatalf("%s RunWave2UpgradedHTMLMode(%s) failed", slug, htmlMode)
-			}
-			res = wave2UpgradedDecodeHTML(t, outRaw)
+		if htmlMode != "dsl_v2" {
+			t.Fatalf("%s: HTML mode %q, want dsl_v2", slug, htmlMode)
+		}
+		res, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+		if !okD || res == nil {
+			t.Fatalf("%s ExtractHTMLOnManifest(dsl_v2) failed", slug)
 		}
 		if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 			t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
@@ -395,11 +375,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			if nc.FinalURL != "" {
 				targetURL = nc.FinalURL
 			}
-			if htmlMode == "dsl_v2" {
-				if negRes, okNeg := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil); okNeg || negRes != nil {
-					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
-				}
-			} else if _, okNeg := RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
+			if negRes, okNeg := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil); okNeg || negRes != nil {
 				t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 			}
 		}

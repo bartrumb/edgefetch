@@ -1,15 +1,13 @@
 {
   "adapterId": "genius-lyrics",
   "mode": "html",
-  "inputUrl": "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics",
-  "mockPayload": "<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = {\"songPage\":{\"song\":12345},\"entities\":{\"songs\":{\"12345\":{\"title\":\"Never Gonna Give You Up\",\"artistNames\":\"Rick Astley\",\"releaseDateForDisplay\":\"July 27, 1987\",\"album\":{\"name\":\"Whenever You Need Somebody\"}}},\"referents\":{\"1\":{\"fragment\":\"We're no strangers to love\",\"annotationText\":\"Opening line introducing the narrator's commitment.\"}}}};</script></head><body><main><h1>Never Gonna Give You Up</h1><div data-lyrics-container=\"true\">[Verse 1]<br>We're no strangers to love<br>You know the rules and so do I</div><div data-lyrics-container=\"true\">[Chorus]<br>Never gonna give you up<br>Never gonna let you down</div></main></body></html>",
-  "expectTitleIncludes": "Rick Astley - Never Gonna Give You Up",
+  "inputUrl": "https://genius.com/Example-artist-paper-boat-lyrics",
+  "mockPayload": "<!doctype html><html><head><title>Example Artist – Paper Boat Lyrics | Genius Lyrics</title><script type=\"application/ld+json\">{\"@context\": \"http://schema.org\", \"@type\": \"MusicRecording\", \"name\": \"Paper Boat\", \"datePublished\": \"2021-03-03\", \"byArtist\": [{\"@type\": \"MusicGroup\", \"name\": \"Example Artist\"}], \"inAlbum\": [{\"@type\": \"MusicAlbum\", \"name\": \"Small Harbours\"}, {\"@type\": \"MusicAlbum\", \"name\": \"Best of Example Artist\"}]}</script></head><body><h1 class=\"SongHeader-desktop__Title-sc-1\">Paper Boat</h1><div id=\"lyrics-root\"><div data-lyrics-container=\"true\" class=\"Lyrics__Container-sc-1\"><div data-exclude-from-selection=\"true\" class=\"LyricsHeader__Container-sc-1\"><button>12 Contributors</button><h2>Paper Boat Lyrics</h2></div>[Verse 1]<br/>A paper boat goes down the lane<br/>It counts the windows in the rain<br/><br/>[Chorus]<br/>Row little boat, row (row)</div></div><script>window.__PRELOADED_STATE__ = JSON.parse('{\\\"songPage\\\": {\\\"song\\\": 101, \\\"lyricsData\\\": {\\\"body\\\": {\\\"html\\\": \\\"<p>[Verse 1]<br>\\\\n<a href=\\\\\\\"/900/Example-artist-paper-boat/A-paper-boat\\\\\\\">A paper boat goes down the lane</a><br>\\\\nIt counts the windows in the rain<br>\\\\n<br>\\\\n[Chorus]<br>\\\\nRow little boat, row (row)</p>\\\"}}}, \\\"entities\\\": {\\\"songs\\\": {\\\"7\\\": {\\\"id\\\": 7, \\\"title\\\": \\\"Another Song\\\", \\\"artistNames\\\": \\\"Somebody Else\\\"}, \\\"101\\\": {\\\"id\\\": 101, \\\"title\\\": \\\"Paper Boat\\\", \\\"artistNames\\\": \\\"Example Artist\\\", \\\"releaseDateForDisplay\\\": \\\"March 3, 2021\\\"}}, \\\"annotations\\\": {\\\"900\\\": {\\\"id\\\": 900, \\\"referentId\\\": 900, \\\"body\\\": {\\\"html\\\": \\\"<p>The writer said this line is about <a href=\\\\\\\"/Example\\\\\\\">a toy</a>.</p>\\\"}}}, \\\"referents\\\": {\\\"900\\\": {\\\"id\\\": 900, \\\"fragment\\\": \\\"A paper boat goes down the lane\\\"}}}}');</script></body></html>",
+  "expectTitleIncludes": "Example Artist - Paper Boat",
   "expectMarkdownIncludes": [
-    "Rick Astley",
-    "Whenever You Need Somebody",
-    "We're no strangers to love",
-    "Never gonna give you up",
-    "Opening line introducing"
+    "- **Album**: Small Harbours\n",
+    "[Verse 1]\nA paper boat goes down the lane\nIt counts the windows in the rain\n\n[Chorus]\nRow little boat, row (row)",
+    "- A paper boat goes down the lane: The writer said this line is about a toy"
   ],
   "negativeCases": [
     {

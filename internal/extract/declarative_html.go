@@ -1487,87 +1487,6 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 
 // ── Mode 5, 6, 7: Gist, StackExchange HTML, Reddit Shreddit ─────────────────────────────────────
 
-func runRedditShredditExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(ctx.rawHTML, 0)
-	shPost := doc.First("shreddit-post")
-	if shPost == nil {
-		return nil
-	}
-	pTitle := SanitizeScrapedMeta(stdhtml.UnescapeString(shPost.AttrOrEmpty("post-title")))
-	if pTitle == "" {
-		return nil
-	}
-	author := SanitizeScrapedMeta(stdhtml.UnescapeString(shPost.AttrOrEmpty("author")))
-	score := SanitizeScrapedMeta(stdhtml.UnescapeString(shPost.AttrOrEmpty("score")))
-	sub := SanitizeScrapedMeta(stdhtml.UnescapeString(shPost.AttrOrEmpty("subreddit-prefixed-name")))
-	bodyHTML := shPost.HTML()
-	bodyMD := ""
-	if bodyHTML != "" {
-		md, _ := ctx.htmlToMD(bodyHTML, ctx.baseURL)
-		bodyMD = strings.TrimSpace(md)
-	}
-
-	sections := []string{"# " + escapeDeclMarkdownBrackets(pTitle)}
-	var meta []string
-	if sub != "" {
-		meta = append(meta, escapeDeclMarkdownBrackets(sub))
-	}
-	if author != "" {
-		meta = append(meta, "u/"+escapeDeclMarkdownBrackets(author))
-	}
-	if score != "" {
-		meta = append(meta, escapeDeclMarkdownBrackets(score)+" upvotes")
-	}
-	if len(meta) > 0 {
-		sections = append(sections, "*"+strings.ReplaceAll(strings.Join(meta, " · "), "*", `\*`)+"*")
-	}
-	if bodyMD != "" {
-		sections = append(sections, bodyMD)
-	}
-
-	var comments []string
-	for _, cm := range doc.Select("shreddit-comment", 25) {
-		cAuthor := SanitizeScrapedMeta(stdhtml.UnescapeString(cm.AttrOrEmpty("author")))
-		if cAuthor == "" {
-			cAuthor = "user"
-		}
-		cScore := escapeDeclMarkdownBrackets(SanitizeScrapedMeta(stdhtml.UnescapeString(cm.AttrOrEmpty("score"))))
-		cDepth, _ := strconv.Atoi(strings.TrimSpace(cm.AttrOrEmpty("depth")))
-		if cDepth < 0 {
-			cDepth = 0
-		}
-		if cDepth > 5 {
-			cDepth = 5
-		}
-		cHTML := cm.HTML()
-		if cHTML != "" {
-			rawCMd, _ := ctx.htmlToMD(cHTML, ctx.baseURL)
-			cMd := strings.Join(strings.Fields(strings.TrimSpace(rawCMd)), " ")
-			if cMd != "" {
-				scorePart := ""
-				if cScore != "" {
-					scorePart = " (" + cScore + ")"
-				}
-				comments = append(comments, fmt.Sprintf("%s- **u/%s**%s: %s", strings.Repeat("  ", cDepth), escapeDeclMarkdownBrackets(cAuthor), scorePart, cMd))
-			}
-		}
-	}
-	if len(comments) > 0 {
-		sections = append(sections, "## Comments\n\n"+strings.Join(comments, "\n"))
-	}
-
-	outAuthor := ""
-	if author != "" {
-		outAuthor = "u/" + author
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pTitle,
-		Author:      outAuthor,
-		Markdown:    strings.Join(sections, "\n\n"),
-	}
-}
-
 // ── Mode 9 & 10: Shopify & WooCommerce Product HTML (`commerce-engine.ts` 1:1) ──────────────────
 
 func sanitizeCommerceFieldDeclHTML(raw any, maxLen int) string {
@@ -2539,7 +2458,7 @@ func ensureBuiltinHTMLModesRegistered() {
 		registerBuiltinHTMLModesBatch51()
 		registerBuiltinHTMLModesBatch52()
 		registerBuiltinHTMLModesBatch53()
-		registerBuiltinHTMLModesWave2UpgradedExtractors()
+		registerBuiltinHTMLModesBatch54()
 		registerBuiltinHTMLModesWave3Community()
 		registerBuiltinHTMLModesWave3CyclingComponents()
 		registerBuiltinHTMLModesWave3CyclingOems()
@@ -2641,8 +2560,6 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 			return nil
 		}
 		out = runMarkdownCleanPresetDeclHTML(hr.CleanPreset, ctx, extractorID)
-	case "reddit_shreddit":
-		out = runRedditShredditExtractorDeclHTML(ctx, extractorID)
 	case "bosch_help_html":
 		out = runBoschHelpExtractorDeclHTML(ctx, extractorID)
 	case "ukg_pro_html":
@@ -2659,8 +2576,7 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		"small_search_html", "stamped_loox_junip_html", "stockist_html", "storemapper_html",
 		"storerocket_html", "yext_locator_html", "yotpo_html":
 		return runCompanionNoOpHTML()
-	case "notion_public_site_html",
-		"changelog_roadmap_html":
+	case "notion_public_site_html":
 		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)
@@ -2691,8 +2607,6 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 			out = Wave2dLocalRunHTML(hr.Mode, ctx, extractorID)
 		} else if IsWave2dSportsMiscHTMLMode(hr.Mode) {
 			out = Wave2dSportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
-		} else if IsRound2HTMLMode(hr.Mode) {
-			out = Round2RunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if extFn := getExternalHTMLModeLazy(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.getMD, extractorID)
 		} else {

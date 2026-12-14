@@ -68,6 +68,27 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Changelog, Reddit, sports, Puppet Forge, Prop 65, job board, FAQ, lyrics, Patreon and MusicBrainz pages are read by
+  pure-data specs (DSL batch 54).** 1,106 of 1,124 routes (98.4%) are pure data. This was the last batch. The output
+  changes where the old one was wrong or incomplete:
+  - `changelog-roadmap-pack`: boards and roadmaps of Canny are read, and all cards of a Productboard portal, with the
+    name of their tab; only 25 were. Entries keep their whole text with links, lists and code, and a day no longer gets a
+    time.
+  - `reddit-thread`: a comment holds only its own text, not the replies below it, and keeps paragraphs, quotes, lists and
+    code. Up to 200 comments are read instead of 25.
+  - `ncaa-espn`: a scoreboard lists every game as a table; the limit was 25. A game that has not started has no score.
+    Articles no longer end with share buttons and related stories.
+  - `ansible-puppet-forge` shows the readme of a module, its home page, its source and whether it is deprecated.
+  - `prop65-warnings` keeps the headings, lists and links of a page, and lists every row of a table of chemicals.
+  - `job-boards-jsonld-pack`: a job keeps its whole description with headings and lists, and all its places. A list of
+    jobs no longer takes the date and company of its first job, and a salary has no empty parts.
+  - `schema-faq-howto`: answers and steps keep links, lists and line breaks, and up to 200 are read.
+  - `genius-lyrics` no longer starts the text with the header of the page. The length limits are unchanged.
+  - `patreon-public` lists the latest posts of a creator. The old list showed the benefits of the tiers as posts. Tiers
+    have their price with the currency that the page gives, and the page of one post is read.
+  - `musicbrainz-coverart` keeps the links, the headings and all columns of a page.
+- JSON-LD with an unescaped quote or line break inside a text is read by all extractors.
+- `townnews-blox` finds an article that is not the first item of the page's JSON-LD.
 - **Forum, gist, parcel tracking, court and directory extractors are pure-data specs (DSL batch 53).** 1,096 of 1,124
   routes (97.5%) are pure data. The output changes where the old one was wrong or incomplete:
   - `xenforo-thread`, `vanilla-forums`, `classic-forum-pack` and `modern-community-pack`: quotes stand where the page has

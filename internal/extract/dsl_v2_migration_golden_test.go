@@ -515,6 +515,13 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/chambermaster-growthzone",
 	"public-records/pacer-case-locator",
 	"public-records/state-court-portals",
+	// DSL v2 batch 54: changelogs, threads, sports, jobs, questions and lyrics.
+	"commerce-social/reddit-thread",
+	"public-records/prop65-warnings",
+	"jobs/job-boards-jsonld-pack",
+	"public-records/schema-faq-howto",
+	"commerce-social/genius-lyrics",
+	"commerce-social/patreon-public",
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -1,0 +1,18 @@
+{
+  "adapterId": "schema-faq-howto",
+  "mode": "html",
+  "inputUrl": "https://www.example.com/boil-an-egg",
+  "mockPayload": "<!doctype html><html><head><title>Boil an egg</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@graph\": [{\"@type\": \"HowTo\", \"name\": \"Boil an egg\", \"step\": [{\"@id\": \"https://www.example.com/boil-an-egg#1\"}, \"Put the egg in for seven minutes.\"]}, {\"@type\": \"HowToStep\", \"@id\": \"https://www.example.com/boil-an-egg#1\", \"text\": \"Boil the water.\"}]}</script></head><body><h1>Boil an egg</h1></body></html>",
+  "expectTitleIncludes": "Boil an egg",
+  "expectMarkdownIncludes": [
+    "1. Boil the water.",
+    "2. Put the egg in for seven minutes."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

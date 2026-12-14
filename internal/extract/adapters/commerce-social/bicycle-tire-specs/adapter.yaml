@@ -138,6 +138,7 @@ htmlRoutes:
           - kenda tire | corporate | error
           - kenda tire|corporate|error
         requireVars:
+          - productPage
           - docTitle
           - hasAnyContent
       collections:
@@ -157,6 +158,14 @@ htmlRoutes:
             - field: k
           limit: 25
       vars:
+        # A home page or a product list names the sizes of many products; they are not the specs of one.
+        productPage:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: replace
+              pattern: '(?i)^https?://[^/?#]+/?(?:[a-z]{2}(?:[-_][a-z]{2})?/?)?(?:(?:home|index)(?:\.[a-z]{3,4})?/?|(?:collections|products\.php)(?:/(?:category|tag|brand)?/?[^/?#]*)?/?)?(?:[?#].*)?$'
+              to: ""
         h1Clean:
           cssText:
             - h1

@@ -185,10 +185,7 @@ dslV2:
               fallbackTemplate: "{requestUrl}"
             pCell:
               template: "[{pTitle}]({pUrl})"
-              steps:
-                - op: plainField
-                  mode: escapeMarkdown
-                  maxChars: 240
+              safeMarkdownTpl: true
             pCats:
               paths:
                 - categories

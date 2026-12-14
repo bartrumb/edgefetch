@@ -8078,10 +8078,7 @@ func escapeDeclarativeGFMCell(val string, maxLen int) string {
 	if clean == "" {
 		return "-"
 	}
-	if utf8.RuneCountInString(clean) > maxLen {
-		return sliceRunesMax(clean, maxLen-1) + "…"
-	}
-	return clean
+	return dsl.CutTableCell(clean, maxLen)
 }
 
 func formatDeclarativeGFMTable(headers []string, rows [][]string) string {

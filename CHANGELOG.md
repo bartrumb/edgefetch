@@ -2,6 +2,28 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Product lists from `big-cartel`, `ecwid`, `lightspeed-ecom`, `medusa`, `oracle-commerce`, `saleor`,
+  `sap-commerce-occ`, `spree-solidus` and `vtex` show their links and product codes as links and code. They were printed
+  as `\[Name\] \(https://...)`. Text written by the page is still escaped, and a code such as `AB_12` has no backslash.
+- A long link in a table cell keeps its whole address; only its label is shortened. The address was cut, so the link did
+  not work (`cpsc-ebike-incidents`, `fpds-sam-contract-awards`, job feeds and others).
+- Job pages that store a list as text show `FULL_TIME` instead of `["FULL_TIME"]`.
+- `medusa` no longer shows one product's code and price for a category page.
+- A Square Online product page is read by `square-online`, not as a restaurant menu. Stock is left out when the page does
+  not state it.
+- `neogov`, `edu-job-boards`, `enterprise-ats-full` and `healthcare-careers` no longer read a site's home page as a job.
+- `ecfr` no longer repeats a title's name ("Title 16—Commercial Practices — Commercial Practices").
+- `oracle-commerce` names a search after the search term and reads prices written as text.
+- RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
+- Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
+  `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+
 ## [2.8.58] - 2026-12-13
 
 ### Fixed

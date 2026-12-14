@@ -190,6 +190,7 @@ dslV2:
                       mode: escapeMarkdown
                       maxChars: 120
                 pSku:
+                  markdownFormatted: true
                   paths:
                     - sku
                   pathTypes:
@@ -440,10 +441,7 @@ dslV2:
                   fallbackTemplate: "{requestUrl}"
                 pCell:
                   template: "[{pTitle}]({pUrl})"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 pDescHtml:
                   paths:
                     - description
@@ -495,10 +493,7 @@ dslV2:
                   whenVars:
                     - rowSku
                   template: "`{rowSku}`"
-                  steps:
-                    - op: plainField
-                      mode: escapeMarkdown
-                      maxChars: 240
+                  safeMarkdownTpl: true
                 c0P2f:
                   paths:
                     - combinations.0.price
@@ -928,6 +923,7 @@ dslV2:
             mode: escapeMarkdown
             maxChars: 120
       pSku:
+        markdownFormatted: true
         paths:
           - sku
         pathTypes:
@@ -1383,16 +1379,10 @@ dslV2:
               coalesceVars:
                 - cRawSku
                 - pSku
-            cSkuOrDash:
-              coalesceVars:
-                - cSku
-              default: "-"
             cSkuCell:
-              template: "`{cSkuOrDash}`"
-              steps:
-                - op: plainField
-                  mode: escapeMarkdown
-                  maxChars: 240
+              whenVars: [cSku]
+              template: "`{cSku}`"
+              safeMarkdownTpl: true
             optSlash:
               paths:
                 - options

@@ -131,7 +131,7 @@
     "ok": true,
     "doc": {
       "title": "Spree / Solidus Storefront Catalog",
-      "markdown": "# Spree / Solidus Storefront Catalog\n\n- **Platform**: Spree / Solidus\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Espresso Barista Kit\\] \\(https://demo.spreecommerce.org/products/espresso-barista-kit) | \\`ESP-10\\` | USD 89.99 | In Stock |",
+      "markdown": "# Spree / Solidus Storefront Catalog\n\n- **Platform**: Spree / Solidus\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| [Espresso Barista Kit](https://demo.spreecommerce.org/products/espresso-barista-kit) | `ESP-10` | USD 89.99 | In Stock |",
       "links": [
         "https://demo.spreecommerce.org/img/kit.jpg"
       ],
@@ -185,7 +185,7 @@
     "doc": {
       "title": "Espresso Barista Kit",
       "description": "Complete espresso kit",
-      "markdown": "# Espresso Barista Kit\n\n- **SKU**: `ESP-10`\n- **Price**: USD 89.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Color: Black | \\`ESP-10\\` | USD 89.99 | In Stock |\n\n## Description\n\nComplete espresso kit",
+      "markdown": "# Espresso Barista Kit\n\n- **SKU**: `ESP-10`\n- **Price**: USD 89.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Color: Black | `ESP-10` | USD 89.99 | In Stock |\n\n## Description\n\nComplete espresso kit",
       "links": [
         "https://demo.spreecommerce.org/img/kit.jpg"
       ],

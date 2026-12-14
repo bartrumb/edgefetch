@@ -577,7 +577,7 @@ dslV2:
                     - op: when
                       when:
                         var: lbl
-                        op: equals
+                        op: contains
                         valueVar: desc
                         ignoreCase: true
                         not: true

@@ -6,7 +6,7 @@
     "doc": {
       "title": "Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2",
       "author": "Motorola",
-      "markdown": "# Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2\n\n- **Brand**: Motorola\n- **Product ID**: `488`\n- **SKU**: `1985`\n- **GTIN**: `7892597452545`\n- **Price**: 3599.00\n\n## Variants \u0026 SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2 - Azul Escuro | \\`1985\\` | 3599.00 | In Stock |",
+      "markdown": "# Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2\n\n- **Brand**: Motorola\n- **Product ID**: `488`\n- **SKU**: `1985`\n- **GTIN**: `7892597452545`\n- **Price**: 3599.00\n\n## Variants \u0026 SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Kit Smartphone Motorola Edge 70 Pro 5G 256GB + Moto buds 2 - Azul Escuro | `1985` | 3599.00 | In Stock |",
       "records": [
         {
           "handle": "kit-smartphone-motorola-edge-70-pro-5g-256gb-moto-buds-2",
@@ -133,7 +133,7 @@
       "title": "Motorola Razr 60 Ultra",
       "description": "Foldable OLED display with Snapdragon flagship performance.",
       "author": "Motorola",
-      "markdown": "# Motorola Razr 60 Ultra\n\n- **Brand**: Motorola\n- **Product ID**: `489`\n- **SKU**: `1990`\n- **GTIN**: `7892597452552`\n- **Price**: BRL 6999.00\n\n## Variants \u0026 SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Motorola Razr 60 Ultra 512GB | \\`1990\\` | BRL 6999.00 | In Stock |\n\n## Description\n\nFoldable OLED display with Snapdragon flagship performance.",
+      "markdown": "# Motorola Razr 60 Ultra\n\n- **Brand**: Motorola\n- **Product ID**: `489`\n- **SKU**: `1990`\n- **GTIN**: `7892597452552`\n- **Price**: BRL 6999.00\n\n## Variants \u0026 SKUs\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Motorola Razr 60 Ultra 512GB | `1990` | BRL 6999.00 | In Stock |\n\n## Description\n\nFoldable OLED display with Snapdragon flagship performance.",
       "links": [
         "https://motorolabr.vtexassets.com/arquivos/ids/1990/razr.png"
       ],
@@ -186,7 +186,7 @@
     "ok": true,
     "doc": {
       "title": "488",
-      "markdown": "# 488\n\n| SKU Name | SKU | Price |\n| --- | --- | --- |\n| 256GB Azul Escuro | \\`1985\\` | BRL 3599.00 |\n| 512GB Preto | \\`1986\\` | BRL 3999.00 |",
+      "markdown": "# 488\n\n| SKU Name | SKU | Price |\n| --- | --- | --- |\n| 256GB Azul Escuro | `1985` | BRL 3599.00 |\n| 512GB Preto | `1986` | BRL 3999.00 |",
       "records": [
         {
           "handle": "",

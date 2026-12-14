@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
@@ -958,6 +959,7 @@ func extractJSONLDObjectsDeclHTML(rawHTML string, maxEntities int) []map[string]
 				pushItem(el, depth+1)
 			}
 		case map[string]any:
+			dsl.DecodeJSONLDListStrings(tv)
 			results = append(results, tv)
 			if graph, isArr := tv["@graph"].([]any); isArr {
 				for _, g := range graph {

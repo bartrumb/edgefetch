@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "app.ecwid.com — Ecwid Catalog",
-      "markdown": "# app.ecwid.com — Ecwid Catalog\n\n- **Platform**: Ecwid\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Ceramic Pour Over Set\\] \\(https://store1003.company.site/Ceramic-Pour-Over-Set-p100301) | \\`ECW-DEMO-01\\` | 44.95 | In Stock |",
+      "markdown": "# app.ecwid.com — Ecwid Catalog\n\n- **Platform**: Ecwid\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| [Ceramic Pour Over Set](https://store1003.company.site/Ceramic-Pour-Over-Set-p100301) | `ECW-DEMO-01` | 44.95 | In Stock |",
       "links": [
         "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg"
       ],
@@ -141,7 +141,7 @@
     "doc": {
       "title": "Ceramic Pour Over Set",
       "description": "Stoneware pour-over coffee dripper and matching carafe.",
-      "markdown": "# Ceramic Pour Over Set\n\n- **SKU**: `ECW-DEMO-01-WHT`\n- **GTIN**: `012345678905`\n- **Price**: USD 44.95\n- **Compare At**: USD 54.00\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Matte White | \\`ECW-DEMO-01-WHT\\` | USD 44.95 | In Stock |\n| Charcoal | \\`ECW-DEMO-01-CHR\\` | USD 46.95 | Out of Stock |\n\n## Description\n\nStoneware pour-over coffee dripper and matching carafe.",
+      "markdown": "# Ceramic Pour Over Set\n\n- **SKU**: `ECW-DEMO-01-WHT`\n- **GTIN**: `012345678905`\n- **Price**: USD 44.95\n- **Compare At**: USD 54.00\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Matte White | `ECW-DEMO-01-WHT` | USD 44.95 | In Stock |\n| Charcoal | `ECW-DEMO-01-CHR` | USD 46.95 | Out of Stock |\n\n## Description\n\nStoneware pour-over coffee dripper and matching carafe.",
       "links": [
         "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg"
       ],

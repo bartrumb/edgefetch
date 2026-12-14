@@ -78,6 +78,11 @@ dslV2:
       steps:
         - op: stripTags
         - op: trim
+        # The feed leaves this title unfinished when the query is only a date range.
+        - op: regex
+          mode: replace
+          pattern: (?i)\s+search results for:?$
+          to: " search results"
       sliceMax: 600
     qParam:
       template: "{q}"

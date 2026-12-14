@@ -453,7 +453,7 @@
     "ok": true,
     "doc": {
       "title": "ArcGIS Hub Datasets (opendata.dc.gov)",
-      "markdown": "# ArcGIS Hub Datasets (opendata.dc.gov)\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Street Trees | UrbanForestry | 1767225600000 |\n| Bike Lanes | Transportation Office | - |\n| Snow Routes | - | 2026-02-02 |\n| Bus Stops | Transit | - |",
+      "markdown": "# ArcGIS Hub Datasets (opendata.dc.gov)\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Street Trees | UrbanForestry | 2026-01-01 |\n| Bike Lanes | Transportation Office | - |\n| Snow Routes | - | 2026-02-02 |\n| Bus Stops | Transit | - |",
       "links": [
         "https://opendata.dc.gov/datasets/ds-001",
         "https://opendata.dc.gov/datasets/ds-002"
@@ -462,7 +462,7 @@
         {
           "description": "Inventory of street trees.",
           "id": "ds-001",
-          "modified": "1767225600000",
+          "modified": "2026-01-01",
           "owner": "UrbanForestry",
           "source": "arcgis-hub",
           "title": "Street Trees",

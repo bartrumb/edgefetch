@@ -1248,7 +1248,7 @@ type TableColumnSpec struct {
 	SliceMax        int      `json:"sliceMax,omitempty"`
 	StrictHTTPSLink bool     `json:"strictHttpsLink,omitempty"` // v1 XML items_table `[{label}]({url})` parity
 	EmptyValue      *string  `json:"emptyValue,omitempty"`
-	// KeepLink (batch 46) measures a cell that is one link by its label, so a long target is not cut into a broken link.
+	// KeepLink (batch 46) is accepted for older specs. Every cell now keeps its links whole (CutTableCell).
 	KeepLink bool `json:"keepLink,omitempty"`
 }
 

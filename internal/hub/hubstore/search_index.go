@@ -402,7 +402,7 @@ func buildHitSnippet(text string, queryTerms []string) string {
 	if len(collapsed) <= 240 {
 		return extract.SanitizeScrapedMeta(collapsed)
 	}
-	lower := strings.ToLower(collapsed)
+	lower := strings.ToLower(collapsed) // may be longer than collapsed, so a position in it is only close
 	bestIdx := -1
 	for _, qt := range queryTerms {
 		if pos := strings.Index(lower, qt); pos >= 0 && (bestIdx < 0 || pos < bestIdx) {
@@ -411,7 +411,7 @@ func buildHitSnippet(text string, queryTerms []string) string {
 	}
 	start := 0
 	if bestIdx > 60 {
-		start = bestIdx - 60
+		start = min(bestIdx-60, len(collapsed)-1)
 		for start > 0 && !utf8.RuneStart(collapsed[start]) {
 			start--
 		}

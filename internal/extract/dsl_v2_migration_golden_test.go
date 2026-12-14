@@ -503,6 +503,25 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/kb-platform-pack",
 	"developer/servicenow-kb",
 	"developer/salesforce-knowledge",
+	// DSL v2 batch 53: forums, gists, parcel tracking, courts and directories.
+	"commerce-social/xenforo-thread",
+	"developer/github-gist",
+	"commerce-social/classic-forum-pack",
+	"commerce-social/modern-community-pack",
+	"commerce-social/aftership-tracking-page",
+	"commerce-social/branded-tracking-pack",
+	"commerce-social/gorgias-reamaze",
+	"commerce-social/bandcamp",
+	"commerce-social/chambermaster-growthzone",
+	"public-records/pacer-case-locator",
+	"public-records/state-court-portals",
+	// DSL v2 batch 54: changelogs, threads, sports, jobs, questions and lyrics.
+	"commerce-social/reddit-thread",
+	"public-records/prop65-warnings",
+	"jobs/job-boards-jsonld-pack",
+	"public-records/schema-faq-howto",
+	"commerce-social/genius-lyrics",
+	"commerce-social/patreon-public",
 }
 
 type dslV2MigrationGoldenCase struct {

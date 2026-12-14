@@ -628,7 +628,8 @@ try {
   function assertSafeFormattedOutput(adapterId, caseName, res) {
     if (!res || typeof res.markdown !== 'string') return;
     const md = res.markdown;
-    if (/\]\(\s*(?:javascript|vbscript|data):/i.test(md)) {
+    // An escaped bracket (`\](javascript:`) is text that a person typed, not a link.
+    if (/(?<!\\)(?:\\\\)*\]\(\s*(?:javascript|vbscript|data):/i.test(md)) {
       throw new Error(`[${adapterId}] Dangerous URI scheme survived in Markdown on ${caseName}!`);
     }
     // Outside fenced code blocks, raw `<script` must always be escaped

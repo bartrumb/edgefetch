@@ -1169,5 +1169,27 @@ htmlRoutes:
       hosts:
         - musicbrainz.org
       exactSegments: false
-    uses: legacy/musicbrainz_html
-    justification: Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge.
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, _content ], rejectNegativeShell: true, rejectAnyProbe: [ /__meb_verify ], genericTitles: [ search, menu, navigation, musicbrainz ], extraNotFoundSubstrings: [ forbidden, release not found ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            # Members write these names and notes, so link syntax in them stays text.
+            page: { css: body, maxItems: 1, fields: { md: { cssHtmlToMd: [ '#content', main ], cssHtmlToMdExclude: [ '.artistheader, .releaseheader, .rgheader, .recordingheader, .labelheader, .workheader, .tabs', 'script, style, noscript, input, button, select, label, .rating-stars' ], cssHtmlToMdQuotes: true } } }
+      vars:
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i) - musicbrainz$', to: '' } ] }
+        title: { cssText: [ '.artistheader h1, .releaseheader h1, .rgheader h1, .recordingheader h1, .labelheader h1, .workheader h1', h1 ], fallbackVar: pageTitle, steps: [ { op: plainField, maxChars: 240 } ] }
+        # The "~" before the kind of entry is decoration of the site.
+        details: { cssText: [ '.subheader' ], steps: [ { op: plainField, maxChars: 200 }, { op: regex, mode: replace, pattern: '^~\s*', to: '' } ] }
+        description: { cssAttr: { selector: 'meta[name="description"]', attr: content }, steps: [ { op: plainField, maxChars: 1600 } ] }
+        body: { paths: [ 'page[0].md' ], pathTypes: [ string ], markdownFormatted: true }
+        _content: { coalesceVars: [ details, description, body ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        bullets: [ { label: Details, template: '{details}', whenVar: details } ]
+        sections: [ { textVar: description, whenVar: description }, { textVar: body, whenVar: body } ]
+        recordTypes:
+          title: { type: string, template: '{title}' }

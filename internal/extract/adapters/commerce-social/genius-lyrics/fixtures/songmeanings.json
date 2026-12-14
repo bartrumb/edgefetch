@@ -1,0 +1,18 @@
+{
+  "adapterId": "genius-lyrics",
+  "mode": "html",
+  "inputUrl": "https://songmeanings.com/songs/view/1000001/",
+  "mockPayload": "<!doctype html><html><head><title>Example Artist - Paper Boat Lyrics &amp; Meanings | SongMeanings</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"MusicRecording\", \"name\": \"Paper Boat\", \"byArtist\": {\"@type\": \"MusicGroup\", \"name\": \"Example Artist\"}, \"inAlbum\": {\"@type\": \"MusicAlbum\", \"name\": \"Small Harbours\"}}</script></head><body><h1><a href=\"/songs/view/1000001/\">Paper Boat</a></h1><form><textarea class=\"growing-textarea\" name=\"editLyricsBody\">A paper boat goes down the lane\nIt&apos;s counting windows in the rain</textarea></form><div class=\"comment-body\"><div class=\"comment-usertext\" data-thread=\"1\"><p>A song about being small.</p></div><div class=\"comment-edit\"><form><textarea name=\"editBody\">A song about being small.</textarea><label><em>Reason:</em></label><button>Edit</button><button>Cancel</button></form></div></div></body></html>",
+  "expectTitleIncludes": "Example Artist - Paper Boat",
+  "expectMarkdownIncludes": [
+    "A paper boat goes down the lane\nIt's counting windows in the rain",
+    "- A song about being small."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

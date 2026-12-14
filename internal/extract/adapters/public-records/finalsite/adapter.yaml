@@ -185,8 +185,8 @@ htmlRoutes:
       vars:
         _prefilter:
           regexExtract:
-            source: raw
-            pattern: (?i)(finalsite|/fs/pages/|/fs/resource-manager/|/fs/elements/|fselement|fscalendar|fsresource|fsnews|fspage)
+            source: markup
+            pattern: (?i)(\.finalsite\.|/fs/pages/|/fs/resource-manager/|/fs/elements/|"fselement| fselement|"fscalendar| fscalendar|"fsresource| fsresource|"fsnews| fsnews|"fspage| fspage)
             group: 1
         ldOrgName:
           paths:

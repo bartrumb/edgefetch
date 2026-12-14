@@ -469,8 +469,8 @@ htmlRoutes:
               else: ""
         vipProbe:
           regexExtract:
-            source: raw
-            pattern: (newspack-|newspack_|wpcomvip|automattic\.com/vip|wp-vip)
+            source: markup
+            pattern: (["' /]newspack-|newspack_|wpcomvip|wp-vip\.)
         vipOk:
           coalesceVars:
             - vipHost

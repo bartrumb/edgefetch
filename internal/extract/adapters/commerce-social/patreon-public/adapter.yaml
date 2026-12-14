@@ -41,5 +41,119 @@ htmlRoutes:
               charset: url_seg
               minLen: 1
               maxLen: 120
-    uses: legacy/patreon_public_html
-    justification: "Reassembles chunked Next.js __next_f.push RSC flight streams and structured-data creator posts."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, _content ], rejectNegativeShell: true, genericTitles: [ patreon, home, search, menu ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { people: { types: [ ProfilePage, Person ], exactTypes: true, maxNodes: 30 } }
+          jsObjects:
+            creator: { nextFlight: true, requirePaths: [ data.attributes.name ], locate: [ { anchor: '"campaign":', maxBytes: 1500000, maxOccurrences: 8 } ], maxDepth: 64 }
+            post: { nextFlight: true, requirePaths: [ data.attributes.title ], locate: [ { anchor: '"post":', maxBytes: 1500000, maxOccurrences: 8 } ], maxDepth: 64 }
+            feed: { nextFlight: true, requirePaths: [ 'items[0].cardPost.post.title' ], locate: [ { anchor: '"value"', assign: true, maxBytes: 1500000, maxOccurrences: 32 } ], maxDepth: 64 }
+      collections:
+        # A post page names its creator among the entries that belong to the post.
+        owners: { arrayPath: post.included, filter: { all: [ { field: type, op: equals, value: campaign } ] }, limit: 1 }
+        tags: { arrayPath: post.included, filter: { all: [ { field: type, op: equals, value: post_tag } ] }, limit: 20 }
+        tiers: { arrayPaths: [ creator.included, post.included ], filter: { all: [ { field: type, op: equals, value: reward }, { field: attributes.title, op: matches, value: '\S' } ] }, limit: 30 }
+        profiles: { arrayPath: creator.included, filter: { all: [ { field: type, op: equals, value: social-connection }, { field: attributes.is_public, op: truthy }, { field: attributes.external_profile_url, op: matches, value: '^https://' } ] }, limit: 20 }
+        posts: { arrayPath: feed.items, limit: 50 }
+      vars:
+        postTitle: { paths: [ post.data.attributes.title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 240 } ] }
+        notPost: { literal: '1', steps: [ { op: when, when: { var: postTitle, op: truthy, not: true } } ] }
+        ogTitle: { cssAttr: { selector: 'meta[property="og:title"]', attr: content }, steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i)\s*(?:\||—|–)\s*patreon$|\s+on patreon$', to: '' } ] }
+        pageName: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 240 }, { op: regex, mode: replace, pattern: '(?i)\s*(?:\||—|–|-)\s*patreon$', to: '' } ] }
+        shownName: { coalesceVars: [ ogTitle, pageName ] }
+        creatorName: { paths: [ creator.data.attributes.name, 'owners[0].attributes.name', 'people[0].mainEntity.name', 'people[0].name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
+        title: { coalesceVars: [ postTitle, creatorName, shownName ] }
+        creating: { paths: [ creator.data.attributes.creation_name, 'owners[0].attributes.creation_name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 240 } ] }
+        members: { paths: [ creator.data.attributes.patron_count, creator.data.attributes.paid_member_count, 'people[0].mainEntity.interactionStatistic[0].userInteractionCount', 'people[0].mainEntity.interactionStatistic.userInteractionCount' ], pathTypes: [ number, string ], steps: [ { op: plainField, maxChars: 32 } ] }
+        currency: { paths: [ creator.data.attributes.currency, 'owners[0].attributes.currency' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8 } ] }
+        published: { paths: [ post.data.attributes.published_at ], pathTypes: [ string ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        creatorUrl: { whenVars: [ creatorName ], paths: [ creator.data.attributes.url, 'owners[0].attributes.url', 'people[0].mainEntity.url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        locked: { whenVars: [ postTitle ], paths: [ post.data.attributes.current_user_can_view ], pathTypes: [ bool ], format: bool_map, trueValue: '', falseValue: 'Members only' }
+        tagList: { paths: [ tags ], pathTypes: [ array ], join: ', ', limit: 20, each: { paths: [ attributes.value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] } }
+        postHtml: { paths: [ post.data.attributes.content, post.data.attributes.teaser_text, post.data.attributes.content_teaser_text ], pathTypes: [ string ], steps: [ { op: regex, mode: replace, pattern: '\r?\n', to: '<br>' }, { op: htmlToMd } ], markdownFormatted: true }
+        summaryHtml: { whenVars: [ notPost ], paths: [ creator.data.attributes.summary ], pathTypes: [ string ], steps: [ { op: regex, mode: replace, pattern: '(?i)</?mark\b[^>]*>', to: '' }, { op: htmlToMd, noImages: true } ], markdownFormatted: true }
+        ldAbout: { paths: [ 'people[0].mainEntity.description', 'people[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 4000 } ] }
+        ogAbout: { cssAttr: { selector: 'meta[property="og:description"]', attr: content }, steps: [ { op: plainField, maxChars: 1600 } ] }
+        about: { whenVars: [ notPost ], coalesceVars: [ summaryHtml, ldAbout, ogAbout ], markdownFormatted: true }
+        aboutText: { whenVars: [ notPost ], paths: [ creator.data.attributes.summary ], pathTypes: [ string ], fallbackVar: shownAbout, steps: [ { op: plainField, maxChars: 4000 } ] }
+        shownAbout: { whenVars: [ notPost ], coalesceVars: [ ldAbout, ogAbout ] }
+        postText: { paths: [ post.data.attributes.content, post.data.attributes.teaser_text, post.data.attributes.content_teaser_text ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 4000 } ] }
+        short: { coalesceVars: [ postText, aboutText ], steps: [ { op: truncate, maxChars: 260 } ] }
+        _content: { coalesceVars: [ postTitle, about, creating ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: short
+        authorVar: creatorName
+        publishedTimeVar: published
+        bullets:
+          - { label: Creator, template: '{creatorName}', whenVar: postTitle }
+          - { label: Creating, template: '{creating}', whenVar: creating }
+          - { label: Members, template: '{members}', whenVar: members }
+          - { label: Published, template: '{published}', whenVar: published }
+          - { label: Access, template: '{locked}', whenVar: locked }
+          - { label: Tags, template: '{tagList}', whenVar: tagList }
+          - { label: URL, template: '{creatorUrl}', whenVar: creatorUrl }
+        linksVars: [ creatorUrl ]
+        sections:
+          - { textVar: postHtml, whenVar: postHtml }
+          - { heading: About, textVar: about, whenVar: about }
+          - heading: Membership
+            arrayPath: tiers
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ attributes.title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+              cents: { paths: [ attributes.amount_cents ], pathTypes: [ number ] }
+              unit: { paths: [ attributes.currency ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8 } ] }
+              amount: { coalesceVars: [ cents ], steps: [ { op: formatNumber, number: { scale: 0.01, decimals: 2 } } ] }
+              paid: { whenVars: [ amount, unit ], template: '{amount} {unit}' }
+              free: { paths: [ attributes.is_free_tier ], pathTypes: [ bool ], format: bool_map, trueValue: Free, falseValue: '' }
+              price: { coalesceVars: [ free, paid, amount ] }
+              shownPrice: { coalesceVars: [ price ], steps: [ { op: when, when: { op: notEquals, valueVar: name } } ] }
+              benefits: { paths: [ attributes.description ], pathTypes: [ string ], steps: [ { op: htmlToMd } ], markdownFormatted: true }
+              plain: { paths: [ attributes.description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              url: { paths: [ attributes.url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            itemBlockTemplate: "### {name}\n\n{shownPrice}\n\n{benefits}"
+            recordTypes:
+              kind: { type: string, template: tier }
+              title: { type: string, template: '{name}' }
+              price: { type: string, template: '{price}' }
+              description: { type: string, template: '{plain}' }
+              url: { type: string, template: '{url}' }
+          - heading: Public Posts
+            arrayPath: posts
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ cardPost.post.title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 240 } ] }
+              date: { paths: [ cardPost.post.publishedAt ], pathTypes: [ string ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              url: { paths: [ cardPost.post.url, cardPost.post.patreonUrl ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              link: { whenVars: [ url ], template: '[{name}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              cell: { coalesceVars: [ link, name ] }
+            columns:
+              - { header: Post, template: '{cell}' }
+              - { header: Published, template: '{date}', emptyValue: '-' }
+            recordTypes:
+              kind: { type: string, template: post }
+              title: { type: string, template: '{name}' }
+              publishedAt: { type: string, template: '{date}' }
+              url: { type: string, template: '{url}' }
+          - heading: Profiles
+            arrayPath: profiles
+            requireItemVar: url
+            listStyle: bullet
+            itemVars:
+              name: { paths: [ attributes.app_name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+              account: { paths: [ attributes.display_name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+              url: { paths: [ attributes.external_profile_url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            itemTemplate: '{name}: [{account}]({url})'
+        recordTypes:
+          title: { type: string, template: '{postTitle}' }
+          creator: { type: string, template: '{creatorName}' }
+          creating: { type: string, template: '{creating}' }
+          members: { type: string, template: '{members}' }
+          publishedAt: { type: string, template: '{published}' }
+          description: { type: string, template: '{short}' }
+          url: { type: string, template: '{creatorUrl}' }

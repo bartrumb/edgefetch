@@ -88,5 +88,39 @@
       "returned": 2,
       "truncated": false
     }
+  },
+  {
+    "fixture": "thread-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Mirror a slot pattern",
+      "author": "LenaVoss",
+      "publishedTime": "2026-11-21T17:12:28+00:00",
+      "markdown": "# Mirror a slot pattern\n\n### Original Post — **LenaVoss** · 2026-11-21T17:12:28+00:00\n\nThe slots move when I mirror them. See [my part](https://cad.onshape.com/documents/0a1).\n\n- Draw one slot\n- Mirror it\n\n### Reply — **hen_top** · 2026-11-24T07:20:10+00:00\n\n\u003e The slots move when I mirror them.\n\nMirror the **feature**, not the sketch.",
+      "links": [
+        "https://cad.onshape.com/documents/0a1",
+        "https://forum.onshape.com/discussion/41877/mirror-a-slot-pattern"
+      ],
+      "records": [
+        {
+          "author": "LenaVoss",
+          "excerpt": "The slots move when I mirror them. See my part. Draw one slot Mirror it",
+          "id": "41877",
+          "position": 1,
+          "publishedAt": "2026-11-21T17:12:28+00:00"
+        },
+        {
+          "author": "hen_top",
+          "excerpt": "The slots move when I mirror them. Mirror the feature, not the sketch.",
+          "id": "135002",
+          "position": 2,
+          "publishedAt": "2026-11-24T07:20:10+00:00"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
   }
 ]

@@ -1855,7 +1855,7 @@ func TestR9AdversarialHardening(t *testing.T) {
 	xfQuoteDoc, okXfQuote := ApplyDeclarativeHTMLExtractor(xfQuoteHTML, "https://www.mtbr.com/threads/test-topic.123/", "", nil)
 	if !okXfQuote || xfQuoteDoc == nil ||
 		hasUnescapedClickableEvilLinkR10(xfQuoteDoc.Markdown) ||
-		!strings.Contains(xfQuoteDoc.Markdown, `> **\[QuotePhish\]`) ||
+		!strings.Contains(xfQuoteDoc.Markdown, `> \[QuotePhish\](https://evil.com/q) said:`) ||
 		strings.Contains(xfQuoteDoc.Markdown, `\\[`) {
 		t.Fatalf("R9-GO-2: xenforo quoteTitle leaked unescaped link or double-escaped:\n%+v", xfQuoteDoc)
 	}

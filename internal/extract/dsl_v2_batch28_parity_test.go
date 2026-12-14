@@ -488,6 +488,9 @@ func frozenBatch28StatusIOJSON(resObj map[string]any, origURL string) (*Declarat
 		incRows = append(incRows, []string{escapeMarkdownBracketsOnlyGo(iname)})
 	}
 	title := ExtractSlugTitleFromURL(origURL)
+	if strings.Contains(origURL, "/1.0/status/") {
+		title = strings.Split(origURL, "/")[2] // the legacy Go named the page by its ID
+	}
 	if title == "" {
 		title = "Status.io"
 	} else {

@@ -371,9 +371,9 @@
     "case": "positive",
     "ok": true,
     "doc": {
-      "title": "5b36dc6502d06804c08349f7 Status",
+      "title": "status.gitlab.com Status",
       "publishedTime": "2026-12-01T09:15:00.000Z",
-      "markdown": "# 5b36dc6502d06804c08349f7 Status\n\n- **Overall Status**: Degraded Performance\n- **Updated**: 2026-12-01T09:15:00.000Z\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Website \u0026 API | Operational |\n| CI/CD Runners | Degraded Performance |\n\n## Incidents\n\n| Incident |\n| --- |\n| Shared Runner Queue Backlog |",
+      "markdown": "# status.gitlab.com Status\n\n- **Overall Status**: Degraded Performance\n- **Updated**: 2026-12-01T09:15:00.000Z\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Website \u0026 API | Operational |\n| CI/CD Runners | Degraded Performance |\n\n## Incidents\n\n| Incident |\n| --- |\n| Shared Runner Queue Backlog |",
       "records": [
         {
           "id": "st-web",

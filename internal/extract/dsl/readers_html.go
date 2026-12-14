@@ -44,9 +44,16 @@ type htmlReadContext struct {
 	getCurrentMD     func() string
 	currentMDReady   bool
 	bodyLinksByVar   map[string][]string
+	fieldLinks       []string // links of the `selectAll` being read; see preserveBodyLinksFromVar
 	orderedObjKeys   map[string][]string
 	lateMetaReady    bool
 	lateMetaPos      int // first <meta> after maxMetaHeadScanBytes, or -1
+}
+
+func (c *htmlReadContext) addFieldLinks(links []string) {
+	if room := MaxEmittedLinks - len(c.fieldLinks); room > 0 {
+		c.fieldLinks = append(c.fieldLinks, links[:min(room, len(links))]...)
+	}
 }
 
 func (c *htmlReadContext) getDoc() *htmlDoc {
@@ -54,6 +61,25 @@ func (c *htmlReadContext) getDoc() *htmlDoc {
 		c.doc = parseHTMLDoc(c.rawHTML, MaxHTMLBytes)
 	}
 	return c.doc
+}
+
+// regexCorpus is the text a regexExtract reads for a source other than raw and markup (evalRegexExtractOnPage).
+func (c *htmlReadContext) regexCorpus(source string) string {
+	switch source {
+	case "doc_text_and_img_alts":
+		doc := c.getDoc()
+		imgs := doc.selectNodes("img[alt]", 80)
+		alts := make([]string, 0, len(imgs))
+		for _, im := range imgs {
+			alts = append(alts, im.attrOrEmpty("alt"))
+		}
+		return doc.text() + " " + strings.Join(alts, " ")
+	case "probe":
+		// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
+		return c.rawHTML[:min(len(c.rawHTML), 65536)]
+	}
+	ch := c.getCleanHTML()
+	return ch[:min(len(ch), 200_000)]
 }
 
 func (c *htmlReadContext) getCleanHTML() string {
@@ -492,8 +518,16 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 			rootObj[name] = readMicrodataNamed(hctx, hs.JSONLd[name])
 		}
 	}
+	flight, flightRead := "", false
 	for _, name := range sortedMapKeys(hs.JSObjects) {
-		if val := readJSValueWith(input.Body, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
+		src := input.Body
+		if hs.JSObjects[name].NextFlight {
+			if !flightRead {
+				flight, flightRead = nextFlightText(src), true
+			}
+			src = flight
+		}
+		if val := readJSValueIn(src, hs.JSObjects[name], hctx.jsLiteralToJSON); val != nil {
 			rootObj[name] = val
 		}
 	}
@@ -504,7 +538,11 @@ func readHTMLSourceWithEmit(input Input, spec *HTMLSourceSpec, emit EmitSpec, op
 	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
 		doc := hctx.getDoc()
 		for _, name := range sortedMapKeys(hs.SelectAll) {
+			hctx.fieldLinks = nil
 			rootObj[name] = evalHTMLSelectAll(doc, hs.SelectAll[name], hctx)
+			if len(hctx.fieldLinks) > 0 {
+				hctx.bodyLinksByVar[name] = hctx.fieldLinks
+			}
 		}
 		for _, name := range sortedMapKeys(hs.Tables) {
 			val, ordKeys := evalHTMLTable(doc, hs.Tables[name])
@@ -692,6 +730,9 @@ func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) st
 			val = strings.TrimSpace(nd.attrOf(sel, fs.CSSAttr.Attr))
 		}
 	}
+	if val == "" && fs.CSSAllText != nil && fs.CSSAllText.CodeFile != "" {
+		return nd.codeFileFence(*fs.CSSAllText)
+	}
 	if val == "" && fs.CSSAllText != nil {
 		ca := fs.CSSAllText
 		lim := ca.Limit
@@ -725,19 +766,28 @@ func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) st
 	}
 	if val == "" && len(fs.CSSHTMLToMd) > 0 {
 		for _, sel := range fs.CSSHTMLToMd {
+			if fs.CSSHTMLToMdQuotes && hctx != nil && hctx.htmlToMD != nil {
+				if val = nd.markdownWithQuotes(sel, fs.CSSHTMLToMdExclude, hctx); val != "" {
+					break
+				}
+			}
 			var inner string
-			if sel == "" || sel == ":scope" {
+			switch {
+			case len(fs.CSSHTMLToMdExclude) > 0:
+				inner = nd.innerHTMLExcluding(sel, fs.CSSHTMLToMdExclude)
+			case sel == "" || sel == ":scope":
 				inner = nd.innerHTML()
-			} else {
+			default:
 				inner = nd.innerHTML(sel)
 			}
 			if strings.TrimSpace(inner) == "" {
 				continue
 			}
 			if hctx != nil && hctx.htmlToMD != nil {
-				md, _ := hctx.htmlToMD(inner, hctx.baseURL)
+				md, links := hctx.htmlToMD(inner, hctx.baseURL)
 				if trimmed := strings.TrimSpace(md); trimmed != "" {
 					val = trimmed
+					hctx.addFieldLinks(links)
 					break
 				}
 			}
@@ -1965,11 +2015,55 @@ func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists b
 		if !okP && strings.IndexByte(raw, '&') >= 0 {
 			parsed, okP = decodeBoundedJSON([]byte(stdhtml.UnescapeString(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
 		}
+		if !okP {
+			parsed, okP = decodeBoundedJSON([]byte(repairJSONQuotes(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
+		}
 		if okP {
 			pushItem(parsed, 0)
 		}
 	}
 	return results
+}
+
+// repairJSONQuotes escapes, in one linear pass, the quotes and control characters that a page wrote unescaped inside its
+// JSON strings. A quote ends a string only when the next character that is not a space is `,`, `}`, `]` or `:`, or when
+// nothing follows. The JSON-LD reader uses it only after strict decoding failed.
+func repairJSONQuotes(raw string) string {
+	var sb strings.Builder
+	sb.Grow(len(raw) + 16)
+	inStr := false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		switch {
+		case !inStr:
+			inStr = c == '"'
+			sb.WriteByte(c)
+		case c == '\\' && i+1 < len(raw):
+			sb.WriteByte(c)
+			i++
+			sb.WriteByte(raw[i])
+		case c == '"':
+			j := i + 1
+			for j < len(raw) && strings.IndexByte(" \t\r\n", raw[j]) >= 0 {
+				j++
+			}
+			if j == len(raw) || strings.IndexByte(",}]:", raw[j]) >= 0 {
+				inStr = false
+				sb.WriteByte('"')
+			} else {
+				sb.WriteString(`\"`)
+			}
+		case c == '\n':
+			sb.WriteString(`\n`)
+		case c == '\r':
+			sb.WriteString(`\r`)
+		case c == '\t':
+			sb.WriteString(`\t`)
+		case c >= 0x20:
+			sb.WriteByte(c)
+		}
+	}
+	return sb.String()
 }
 
 func jsonLDTypeString(obj map[string]any) string {
@@ -3609,13 +3703,19 @@ const (
 // writeTextDOM writes escaped page text. A page that writes "&#93;(" wants to show a bracket, but the parsed text reads
 // "](", which Markdown takes for a link. So the place of each "]" before a "(" goes into brackets when the page wrote an
 // entity there. The gap carries over to the next text node ("<a>&#91;x&#93;</a>(https://...)"). After a space only
-// "(http" counts: "f[i] (see below)" is prose.
-func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, brackets *[]int) linkGapDOM {
+// "(http" counts: "f[i] (see below)" is prose. With plain set, every "]" counts, not only an entity.
+func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, brackets *[]int, plain bool) linkGapDOM {
 	text := node.data
 	last := -1
 	if gap != noLinkGapDOM {
 		last = (*brackets)[len(*brackets)-1]
 		*brackets = (*brackets)[:len(*brackets)-1]
+	}
+	if plain && typedHeadingDOM(node) {
+		i := strings.IndexByte(text, '#')
+		sb.WriteString(text[:i])
+		sb.WriteByte('\\')
+		text = text[i:]
 	}
 	for i := 0; i < len(text); i++ {
 		c := text[i]
@@ -3623,7 +3723,7 @@ func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, bracket
 			*brackets = append(*brackets, last)
 		}
 		switch {
-		case c == ']' && node.entityBracket:
+		case c == ']' && (plain || node.entityBracket):
 			gap, last = afterBracketDOM, sb.Len()
 		case gap != noLinkGapDOM && (c == ' ' || c == '\t' || c == '\r' || c == '\n'):
 			gap = spaceAfterBracketDOM
@@ -3647,8 +3747,24 @@ func writeTextDOM(sb *strings.Builder, node *domNodeDOM, gap linkGapDOM, bracket
 	return gap
 }
 
-// encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes.
-func encodeBracketsDOM(out string, at []int) string {
+// typedHeadingDOM reports whether a text outside code starts with the mark of a Markdown heading ("# Title").
+func typedHeadingDOM(node *domNodeDOM) bool {
+	text := strings.TrimLeft(node.data, " \t\r\n")
+	rest := strings.TrimLeft(text, "#")
+	if n := len(text) - len(rest); n == 0 || n > 6 || strings.TrimSpace(rest) == "" || strings.IndexByte(" \t\r\n", rest[0]) < 0 {
+		return false
+	}
+	for p := node.parent; p != nil; p = p.parent {
+		if p.name == "pre" || p.name == "code" {
+			return false
+		}
+	}
+	return true
+}
+
+// encodeBracketsDOM writes the "]" at each position as an entity, which the Markdown conversion escapes. With plain set
+// the "[" before it is written the same way.
+func encodeBracketsDOM(out string, at []int, plain bool) string {
 	if len(at) == 0 {
 		return out
 	}
@@ -3656,6 +3772,11 @@ func encodeBracketsDOM(out string, at []int) string {
 	sb.Grow(len(out) + 4*len(at))
 	pos := 0
 	for _, p := range at {
+		if open := strings.LastIndexByte(out[pos:p], '['); plain && open >= 0 {
+			sb.WriteString(out[pos : pos+open])
+			sb.WriteString("&#91;")
+			pos += open + 1
+		}
 		sb.WriteString(out[pos:p])
 		sb.WriteString("&#93;")
 		pos = p + 1
@@ -3670,6 +3791,12 @@ func serializeNodesDOM(nodes []*domNodeDOM) string {
 
 // serializeNodesSkipDOM serializes nodes like serializeNodesDOM but leaves out every node in skip (with its subtree).
 func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) string {
+	return serializeNodesReplaceDOM(nodes, skip, nil, false)
+}
+
+// serializeNodesReplaceDOM also writes the given HTML in place of each element in replace. plain is for text that
+// people typed into a page: Markdown link and heading syntax in it stays text.
+func serializeNodesReplaceDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool, replace map[*domNodeDOM]string, plain bool) string {
 	var sb strings.Builder
 	var brackets []int
 	linkGap := noLinkGapDOM
@@ -3690,6 +3817,10 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 		if skip[nd] {
 			continue
 		}
+		if r, ok := replace[nd]; ok {
+			sb.WriteString(r)
+			continue
+		}
 		switch nd.kind {
 		case nodeDocumentDOM:
 			for i := len(nd.children) - 1; i >= 0; i-- {
@@ -3699,7 +3830,7 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 			if nd.parent != nil && nd.parent.kind == nodeElementDOM && rawTextSerializerParentsDOM[nd.parent.name] {
 				sb.WriteString(nd.data)
 			} else {
-				linkGap = writeTextDOM(&sb, nd, linkGap, &brackets)
+				linkGap = writeTextDOM(&sb, nd, linkGap, &brackets, plain)
 			}
 		case nodeElementDOM:
 			sb.WriteByte('<')
@@ -3734,7 +3865,7 @@ func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) strin
 	if linkGap != noLinkGapDOM {
 		brackets = brackets[:len(brackets)-1]
 	}
-	return encodeBracketsDOM(sb.String(), brackets)
+	return encodeBracketsDOM(sb.String(), brackets, plain)
 }
 
 func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
@@ -3851,8 +3982,11 @@ func (n *htmlNode) innerHTMLExcluding(selector string, exclude []string) string 
 	if len(exclude) == 0 {
 		return n.innerHTML(selector)
 	}
-	target := n.first(selector)
-	if target == nil || len(target.node.children) == 0 {
+	target := n
+	if selector != "" && selector != ":scope" {
+		target = n.first(selector)
+	}
+	if target == nil || target.node == nil || len(target.node.children) == 0 {
 		return ""
 	}
 	skip := make(map[*domNodeDOM]bool)

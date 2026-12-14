@@ -1368,8 +1368,8 @@ htmlRoutes:
               pattern: crelate\.com|jobdiva\.com|ceipal\.com
         vTok:
           regexExtract:
-            source: raw
-            pattern: (crelate|jobdiva|ceipal)
+            source: markup
+            pattern: (crelate\.com|jobdiva\.com|ceipal\.com)
         vendor:
           coalesceVars:
             - vHost

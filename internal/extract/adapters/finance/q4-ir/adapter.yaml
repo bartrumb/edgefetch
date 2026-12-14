@@ -533,7 +533,7 @@ htmlRoutes:
               pattern: (?:/page-not-found|error=1|404\.|/error\.aspx)
         _okQ4:
           regexExtract:
-            source: raw
+            source: markup
             pattern: (?i)(q4cdn\.com|q4web\.com|pressrelease\.svc|event\.svc|q4-ir|module-news|module-event|irw-)
             group: 1
         _ogTitle:

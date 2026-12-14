@@ -327,8 +327,8 @@ htmlRoutes:
               pattern: (?:cision\.com|prowly\.com|prezly\.com)
         _bNr:
           regexExtract:
-            source: raw
-            pattern: '(?i)(prowly|pr-story|prezly|/cision\.com|\.cision\.com|"cision-|"cision_| cision-| cision_|cisionweb|prnewswire|powered by cision)'
+            source: markup
+            pattern: '(?i)(\.prowly\.com|prowly-prod|"pr-story|\.prezly\.com|/cision\.com|\.cision\.com|"cision-|"cision_| cision-| cision_|cisionweb|\.prnewswire\.com|powered by cision)'
             group: 1
         _okNr:
           coalesceVars:

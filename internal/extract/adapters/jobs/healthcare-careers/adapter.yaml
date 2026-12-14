@@ -848,23 +848,23 @@ htmlRoutes:
               pattern: (?:healthcaresource\.com|^(?:www\.)?symplr\.com$)
         word:
           regexExtract:
-            source: raw
-            pattern: (healthcaresource|symplr)
+            source: markup
+            pattern: (healthcaresource\.|symplr\.|symplr-careers)
         vendor:
           coalesceVars:
             - known
             - word
         pdxA:
           regexExtract:
-            source: raw
+            source: markup
             pattern: (paradox\.ai|olivia\.js|mchire)
         pdxO:
           regexExtract:
-            source: raw
-            pattern: (olivia)
+            source: markup
+            pattern: ("olivia-| olivia-|oliviachat|olivia\.js)
         pdxP:
           regexExtract:
-            source: raw
+            source: markup
             pattern: (paradox|__next_data__)
         pdxOP:
           literal: '1'
@@ -884,8 +884,8 @@ htmlRoutes:
             - pdxH
         dom:
           regexExtract:
-            source: raw
-            pattern: (healthcaresource\.com|symplr\.com/|id=[\x22']job(?:title|description)[\x22']|jobrow|hc-careers|symplr-careers|symplr talent)
+            source: markup
+            pattern: (healthcaresource\.com|symplr\.com/|id=[\x22']job(?:title|description)[\x22']|jobrow|hc-careers|symplr-careers)
         own:
           literal: ok
           whenVars:

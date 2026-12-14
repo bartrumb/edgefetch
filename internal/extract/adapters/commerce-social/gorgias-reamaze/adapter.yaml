@@ -18,5 +18,127 @@ htmlRoutes:
   - id: gorgias-reamaze
     match:
       exactSegments: false
-    uses: legacy/gorgias_reamaze_html
-    justification: "Multi-widget helpdesk/chat detector across Gorgias, Re:amaze, Tidio, and Crisp storefront scripts."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, title, _content ], rejectNegativeShell: true, allowMountShell: true, genericTitles: [ search, menu, navigation ], extraNotFoundSubstrings: [ forbidden, article not found ] }
+      source:
+        kind: html
+        html:
+          jsObjects: { next: { locate: [ { anchor: __NEXT_DATA__, maxBytes: 1500000 } ], maxDepth: 64 } }
+          selectAll:
+            pageTopics:
+              css: '.topic-index a, .content-list a, .kb-topic-list a'
+              maxItems: 30
+              fields: { title: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } }
+      collections:
+        # The data of a Gorgias page also names other components, so it counts only on a page that Gorgias serves.
+        page: { arrayPath: next.props.pageProps, asArray: true, limit: 1 }
+        articles: { arrayPaths: [ 'page[0].childrenArticles', 'page[0].selectedCategory.childrenArticles', 'page[0].selectedCategory.articles' ], limit: 100 }
+        topics: { arrayPaths: [ 'page[0].categories', 'page[0].sidebarCategories' ], limit: 100 }
+      vars:
+        _marker: { regexExtract: { source: markup, pattern: '(?i)(gorgias\.help|gorgias-help|reamaze\.com)', group: 1 } }
+        _gorgias: { coalesceVars: [ _marker ], steps: [ { op: regex, mode: match, pattern: '(?i)^gorgias' } ] }
+        platform: { whenVars: [ _gorgias ], literal: Gorgias, default: 'Re:amaze' }
+        platformId: { coalesceVars: [ platform ], steps: [ { op: case, case: lower } ] }
+        # Shops load the chat of Re:amaze, or link to their help center, on every page.
+        _host: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/?#]+\.(?:gorgias\.help|reamaze\.com)(?:[/?#]|$)' } ] }
+        _assets: { regexExtract: { source: markup, pattern: '(?i)(assets\.gorgias\.help)', group: 1 } }
+        _faqBody: { cssAttr: { selector: body, attr: class }, steps: [ { op: regex, mode: match, pattern: '(?:^|\s)faq(?:\s|$)' } ] }
+        _faqParts: { cssAttr: { selector: '.kb-article-body, .topic-index, .kb-topic-list', attr: class } }
+        _helpCenter: { coalesceVars: [ _host, _assets, _faqBody, _faqParts ] }
+        articleTitle: { paths: [ 'page[0].article.title' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 250 } ] }
+        categoryTitle: { paths: [ 'page[0].selectedCategory.name', 'page[0].selectedCategory.title' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 220 } ] }
+        heading: { cssText: [ 'h1[itemprop="name"]', h1 ], steps: [ { op: plainField, maxChars: 250 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 250 } ] }
+        title: { coalesceVars: [ articleTitle, categoryTitle, heading, pageTitle ] }
+        articleText: { paths: [ 'page[0].article.excerpt' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
+        categoryText: { paths: [ 'page[0].selectedCategory.description', 'page[0].selectedCategory.subtitle' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
+        description: { coalesceVars: [ articleText, categoryText ] }
+        updated: { paths: [ 'page[0].article.updatedAt', 'page[0].article.lastUpdated' ], pathTypes: [ string ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+        dataBody: { paths: [ 'page[0].article.body', 'page[0].article.bodyHtml', 'page[0].article.htmlContent' ], pathTypes: [ string ], format: html_to_md, markdownFormatted: true, collectLinks: true }
+        articleCount: { lenOf: articles, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        topicCount: { lenOf: topics, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _data: { coalesceVars: [ dataBody, articleCount, topicCount ] }
+        pageBody: { whenVars: [ _helpCenter ], cssHtmlToMd: [ '[itemprop="text"]', .kb-article-body, .article-content, article ], steps: [ { op: when, when: { var: _data, op: truthy, not: true } } ], markdownFormatted: true }
+        body: { coalesceVars: [ dataBody, pageBody ], markdownFormatted: true }
+        linkCount: { lenOf: pageTopics, steps: [ { op: when, when: { op: notEquals, value: '0' } }, { op: when, when: { var: _helpCenter, op: truthy } }, { op: when, when: { var: _data, op: truthy, not: true } } ] }
+        _content: { coalesceVars: [ body, articleCount, topicCount, linkCount ] }
+        # Links of the page data are relative to the language of the page, as in "/en-US/articles/contact-us-24868".
+        base: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '^(https://[^/?#]+(?:/[a-z]{2}(?:-[A-Z]{2})?(?:[/?#]|$))?)', group: 1 }, { op: regex, mode: replace, pattern: '[/?#]$', to: '' } ] }
+        intro: { whenAnyVars: [ articleCount, topicCount ], coalesceVars: [ categoryText ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        bullets:
+          - { label: Help Center, template: '{platform}' }
+          - { label: Updated, template: '{updated}', whenVar: updated }
+        bodyVar: body
+        preserveBodyLinksFromVar: pageBody
+        sections:
+          - textVar: intro
+            whenVar: intro
+          - heading: Articles
+            unlessVar: dataBody
+            arrayPath: articles
+            requireItemVar: title
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ title, name ], steps: [ { op: plainField, maxChars: 200 } ] }
+              direct: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              path: { paths: [ link.href, path ], pathTypes: [ string ], steps: [ { op: regex, pattern: '^/[^/]' } ] }
+              relative: { whenVars: [ path ], template: '{base}{path}', steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              url: { coalesceVars: [ direct, relative ] }
+              excerpt: { paths: [ excerpt, description, summary ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 240 } ] }
+              updated: { paths: [ lastUpdated, updatedAt ], pathTypes: [ string ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              linked: { whenVars: [ url ], template: '[{title}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              name: { coalesceVars: [ linked, title ] }
+              tail: { whenVars: [ excerpt ], template: ' — {excerpt}' }
+            listStyle: bullet
+            itemTemplate: '{name}{tail}'
+            recordTypes:
+              type: { type: string, template: article }
+              platform: { type: string, template: '{platformId}' }
+              title: { type: string, template: '{title}' }
+              category: { type: string, template: '{categoryTitle}' }
+              url: { type: string, template: '{url}' }
+              excerpt: { type: string, template: '{excerpt}' }
+              updated: { type: string, template: '{updated}' }
+          - heading: Topics
+            unlessVar: dataBody
+            arrayPath: topics
+            requireItemVar: title
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ name, title ], steps: [ { op: plainField, maxChars: 140 } ] }
+              direct: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              path: { paths: [ link.href, path ], pathTypes: [ string ], steps: [ { op: regex, pattern: '^/[^/]' } ] }
+              relative: { whenVars: [ path ], template: '{base}{path}', steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              url: { coalesceVars: [ direct, relative ] }
+              linked: { whenVars: [ url ], template: '[{title}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              name: { coalesceVars: [ linked, title ] }
+            listStyle: bullet
+            itemTemplate: '{name}'
+            recordTypes:
+              type: { type: string, template: category }
+              platform: { type: string, template: '{platformId}' }
+              name: { type: string, template: '{title}' }
+              url: { type: string, template: '{url}' }
+          - heading: 'Articles & Topics'
+            whenVar: linkCount
+            arrayPath: pageTopics
+            requireItemVar: url
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ title ], steps: [ { op: plainField, maxChars: 200 } ] }
+              url: { whenVars: [ title ], paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            listStyle: bullet
+            itemTemplate: '[{title}]({url})'
+            recordTypes:
+              type: { type: string, template: article_link }
+              platform: { type: string, template: '{platformId}' }
+              title: { type: string, template: '{title}' }
+              url: { type: string, template: '{url}' }
+        recordTypes:
+          type: { type: string, template: article }
+          platform: { type: string, template: '{platformId}' }
+          title: { type: string, template: '{title}' }

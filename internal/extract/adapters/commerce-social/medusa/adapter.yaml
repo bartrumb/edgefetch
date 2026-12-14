@@ -1992,13 +1992,13 @@ htmlRoutes:
         crumbRows: { arrayPath: 'crumbs[0].itemListElement' }
         specs: { arrayPath: 'products[0].additionalProperty', asArray: true, limit: 25 }
       vars:
-        _anyMarker: { regexExtract: { source: raw, pattern: '(_medusa_|medusajs|prod_01|data-testid=["\x27]product-title)', group: 1 } }
-        _named: { regexExtract: { source: raw, pattern: '(_medusa_|medusajs)', group: 1 } }
-        _prodId: { regexExtract: { source: raw, pattern: '(prod_01)', group: 1 } }
-        _variantId: { regexExtract: { source: raw, pattern: '(variant_01)', group: 1 } }
+        _anyMarker: { regexExtract: { source: markup, pattern: '(_medusa_|medusajs|prod_01|data-testid=["\x27]product-title)', group: 1 } }
+        _named: { regexExtract: { source: markup, pattern: '(_medusa_|medusajs)', group: 1 } }
+        _prodId: { regexExtract: { source: markup, pattern: '(prod_01)', group: 1 } }
+        _variantId: { regexExtract: { source: markup, pattern: '(variant_01)', group: 1 } }
         _ids: { whenVars: [ _prodId, _variantId ], literal: '1' }
-        _titleTag: { regexExtract: { source: raw, pattern: '(data-testid=["\x27]product-title["\x27])', group: 1 } }
-        _stateKey: { regexExtract: { source: raw, pattern: '(\\"(?:variants|handle)\\":)', group: 1 } }
+        _titleTag: { regexExtract: { source: markup, pattern: '(data-testid=["\x27]product-title["\x27])', group: 1 } }
+        _stateKey: { regexExtract: { source: markup, pattern: '(\\"(?:variants|handle)\\":)', group: 1 } }
         _storefront: { whenVars: [ _titleTag, _stateKey ], literal: '1' }
         _marker: { coalesceVars: [ _named, _ids, _storefront ] }
         # Without Schema.org data, the escaped Next.js state in the page has the product.

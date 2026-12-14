@@ -19,5 +19,102 @@ htmlRoutes:
   - id: classic-forum-pack
     match:
       exactSegments: false
-    uses: legacy/classic_forum_pack_html
-    justification: "Multi-engine classic forum HTML parser (phpBB, vBulletin, SMF, MyBB, Invision, Flarum)."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, title, _first ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            # Invision Community, vBulletin 3/4 (tables or list items), vBulletin 5, phpBB 3.
+            posts:
+              css: 'article.cPost, .cPost.ipsComment, table[id^="post"], li[id^="post_"], .b-post, div.post[id^="p"]'
+              maxItems: 100
+              fields:
+                domId: { cssAttr: { selector: ':scope', attr: id } }
+                classes: { cssAttr: { selector: ':scope', attr: class } }
+                author: { cssText: [ '.cAuthorPane_author a', .cAuthorPane_author, '[itemprop="author"]', a.bigusername, '.b-userinfo__details a', .b-post__author, 'dl.postprofile a.username-coloured', 'dl.postprofile a.username', 'dl.postprofile dt > a', .username, .bigusername, 'p.author strong a', 'p.author strong' ] }
+                time: { cssAttr: { selector: 'time[datetime]', attr: datetime } }
+                timeText: { cssText: [ .b-post__timestamp, a.postedTime, 'p.author time', td.thead, .postdate, .date, time ] }
+                number: { cssAttr: { selector: 'a[id^="postcount"]', attr: name } }
+                text: { cssText: [ '[data-role="commentContent"]', .js-post__content-text, .b-post__content, '[id^="post_message_"]', .postcontent, '.postbody .content', .content, .ipsType_richText ] }
+                md:
+                  cssHtmlToMd: [ '[data-role="commentContent"]', .js-post__content-text, .b-post__content, '[id^="post_message_"]', .postcontent, '.postbody .content', .content, .ipsType_richText ]
+                  cssHtmlToMdExclude: [ 'script, style, noscript, template, svg', '.ipsComment_controls, .ipsReact, .cPost_signature, .ipsBadge, .ipsComment_tools, .ipsShareLinks', '.vbmenu_popup, .postbit_signature, .b-post__footer, .b-post__actions', '.signature, .notice, .post-buttons, .back2top' ]
+                  cssHtmlToMdQuotes: true
+      collections:
+        shown:
+          arrayPath: posts
+          filter:
+            all:
+              - { field: md, op: matches, value: '\S' }
+              - { any: [ { field: classes, op: matches, value: '(?:^|\s)(?:cPost|b-post)(?:\s|$)' }, { field: domId, op: matches, value: '(?i)^(?:post_?|p)[0-9]{1,20}$' } ] }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(cAuthorPane_author|ipsType_richText|ipsQuote|post_message_|js-post__content-text|postprofile|postbody)', group: 1 } }
+        _first: { paths: [ 'shown[0].md' ], steps: [ { op: regex, mode: match, pattern: '\S' } ] }
+        topicHeading: { cssHtmlToMd: [ h1.ipsType_pageTitle ], cssHtmlToMdExclude: [ 'script, style, noscript, template, svg', .ipsBadge ], steps: [ { op: plainField, maxChars: 280 } ] }
+        heading: { cssText: [ h1.main-title, .threadtitle, 'h2.topic-title a', h2.topic-title, h1 ], steps: [ { op: plainField, maxChars: 280 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 280 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 280 } ] }
+        title: { coalesceVars: [ topicHeading, heading, ogTitle, pageTitle ], steps: [ { op: when, when: { op: matches, value: '(?i)^(?:vbulletin message|error|information|sorry, we could not find that!?|(?:404\s*)?(?:page\s+)?not found)$', not: true } } ] }
+        # A later page of the topic, or a link to one post, does not say which post comes first.
+        _laterPage: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)/page/?-?(?:[2-9]|1[0-9])|[?&]page=(?:[2-9]|1[0-9])|[?&]start=[1-9]|[?&](?:p|pid|do)=' } ] }
+        firstNumber: { paths: [ 'shown[0].number' ] }
+        _opFirst: { literal: '1', steps: [ { op: when, when: { var: _laterPage, op: truthy, not: true } } ] }
+        _numberedFirst: { coalesceVars: [ firstNumber ], steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+        hasOp: { coalesceVars: [ _numberedFirst, _opFirst ] }
+        opAuthor: { whenVars: [ hasOp ], paths: [ 'shown[0].author' ], steps: [ { op: plainField, maxChars: 120 } ] }
+        opTime: { whenVars: [ hasOp ], paths: [ 'shown[0].time' ], steps: [ { op: regex, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9:]+)?$' } ] }
+        total: { lenOf: shown }
+        returned: { lenOf: shown, steps: [ { op: math, fn: min, args: [ '.', '60' ] } ] }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: opAuthor
+        publishedTimeVar: opTime
+        preserveBodyLinksFromVar: posts
+        linkTemplates: [ '{requestUrl}' ]
+        sections:
+          - arrayPath: shown
+            limit: 60
+            requireItemVar: md
+            itemVars:
+              md: { paths: [ md ], markdownFormatted: true }
+              author: { paths: [ author ], steps: [ { op: plainField, maxChars: 120 } ] }
+              isoTime: { paths: [ time ], steps: [ { op: regex, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9:]+)?$' } ] }
+              timeText: { paths: [ timeText ], steps: [ { op: plainField, maxChars: 64 } ] }
+              # The page names no time zone, so the time stays without one.
+              localTime:
+                coalesceVars: [ timeText ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '(?i)\b([0-9]{1,2})(?:st|nd|rd|th)\b', to: '${1}' }
+                  - { op: formatDate, date: { inputLayouts: [ '2 January 2006, 15:04', '2 January 2006, 3:04 PM', '2 Jan 2006, 15:04', 'Mon Jan 2, 2006 3:04 pm', 'Mon Jan 02, 2006 3:04 pm', 'Jan 2, 2006 3:04 pm', '2006-01-02 15:04:05', '2006-01-02 15:04' ], output: '2006-01-02T15:04:05', onInvalid: empty } }
+              time: { coalesceVars: [ isoTime, localTime ] }
+              when: { coalesceVars: [ time, timeText ] }
+              number: { paths: [ number ], steps: [ { op: regex, pattern: '^[1-9][0-9]{0,6}$' } ] }
+              place: { template: '{index1}', steps: [ { op: when, when: { var: hasOp, op: truthy } } ] }
+              ordinal: { coalesceVars: [ number, place ] }
+              replyNumber: { coalesceVars: [ ordinal ], steps: [ { op: when, when: { op: notEquals, value: '1' } }, { op: math, fn: sub, args: [ '.', '1' ] } ] }
+              isFirst: { coalesceVars: [ ordinal ], steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+              firstLabel: { whenVars: [ isFirst ], literal: Original Post }
+              replyLabel: { whenVars: [ replyNumber ], template: 'Reply {replyNumber}' }
+              label: { coalesceVars: [ firstLabel, replyLabel ], default: Reply }
+              nameAndTime: { whenVars: [ author, when ], template: ' — **{author}** · {when}' }
+              nameOnly: { whenVars: [ author ], template: ' — **{author}**' }
+              timeOnly: { whenVars: [ when ], template: ' — {when}' }
+              byline: { coalesceVars: [ nameAndTime, nameOnly, timeOnly ] }
+              id: { paths: [ domId ], steps: [ { op: regex, mode: capture, pattern: '(?i)^(?:elComment_|post_?|p)([0-9]{1,20})$', group: 1 } ] }
+              isInvision: { paths: [ classes ], steps: [ { op: regex, mode: match, pattern: '(?:^|\s)cPost(?:\s|$)' } ] }
+              isPhpbb: { paths: [ domId ], steps: [ { op: regex, mode: match, pattern: '^p[0-9]+$' } ] }
+              invision: { whenVars: [ isInvision ], literal: invision }
+              phpbb: { whenVars: [ isPhpbb ], literal: phpbb }
+              platform: { coalesceVars: [ invision, phpbb ], default: vbulletin }
+              excerpt: { paths: [ text ], steps: [ { op: plainField, maxChars: 300 } ] }
+            itemBlockTemplate: "### {label}{byline}\n\n{md}"
+            recordTypes:
+              platform: { type: string, template: '{platform}' }
+              position: { type: int, template: '{index1}' }
+              id: { type: string, template: '{id}' }
+              author: { type: string, template: '{author}' }
+              publishedAt: { type: string, template: '{time}' }
+              excerpt: { type: string, template: '{excerpt}' }
+        pagination: { totalVar: total, returnedVar: returned }

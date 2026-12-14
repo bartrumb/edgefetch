@@ -154,16 +154,17 @@ htmlRoutes:
           sort:
             - field: k
           limit: 25
+        # Only a link that names a document. The words "brake", "hub" or "service" alone are in every shop menu.
         manualLinks:
           arrayPath: anchors
           filter:
             any:
               - field: href
                 op: matches
-                value: (?i)\.pdf|manual|service|datasheet|tech|bleed|drive|battery|motor|system
+                value: (?i)\.pdf|manual|instruction|datasheet|bleed|exploded|service[ _-](?:guide|doc)|tech(?:nical)?[ _-](?:doc|data|sheet)|install(?:ation)?[ _-]guide
               - field: txt
                 op: matches
-                value: (?i)\.pdf|manual|service|datasheet|tech|bleed|drive|battery|motor|system
+                value: (?i)\.pdf|manual|instruction|datasheet|bleed|exploded|service[ _-](?:guide|doc)|tech(?:nical)?[ _-](?:doc|data|sheet)|install(?:ation)?[ _-]guide
           dedupeBy:
             keyPaths:
               - href

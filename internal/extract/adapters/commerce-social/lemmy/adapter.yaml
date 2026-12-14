@@ -819,12 +819,12 @@ htmlRoutes:
           template: "{requestUrl}"
         _iso:
           regexExtract:
-            source: probe
+            source: markup
             pattern: (?i)(isodata)
         _lemTok:
           regexExtract:
-            source: probe
-            pattern: (?i)(/pictrs/|lemmy-ui|/api/v3/|join-lemmy|community_view|post_view)
+            source: markup
+            pattern: (?i)(/pictrs/|lemmy-ui|"community_view"|"post_view")
         lemmyAppOk:
           coalesceVars:
             - _iso

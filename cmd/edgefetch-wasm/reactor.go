@@ -2042,6 +2042,16 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"result": extract.ExtractUniversalSchemaOrg(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
 
+	case "missing_schema_header_md":
+		var p struct {
+			Header   string `json:"header"`
+			Markdown string `json:"markdown"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{"markdown": extract.MissingSchemaHeaderMarkdown(p.Header, p.Markdown)}, nil
+
 	case "inspect_raw_schema_org":
 		var p struct {
 			RawHTML string `json:"rawHtml"`

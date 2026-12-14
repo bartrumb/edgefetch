@@ -327,5 +327,76 @@ htmlRoutes:
   - id: laserfiche-weblink
     match:
       exactSegments: false
-    uses: legacy/laserfiche_missing_repo_html
-    justification: Twin-primary adapter (default.json tests Laserfiche WebLink API twin); missing-repo CookieCheck HTML helper lacks HTML fixture.
+    mode: dsl_v2
+    dslV2:
+      # Two pages of a WebLink portal that its services do not answer: the cookie error of a link without `repo`, and the
+      # list of links that the portal prepares for crawlers.
+      guard: { requireVars: [ _marker, _content, _open ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors: { css: 'a[href]', maxItems: 80, fields: { title: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } } }
+      collections:
+        entries:
+          arrayPath: anchors
+          filter:
+            all:
+              - { field: href, op: matches, value: '(?i)(?:docview|browse|electronicfile)\.aspx' }
+              - { field: title, op: matches, value: '\S' }
+              - { field: title, op: matches, value: '^\s*STR_(?:HOME|SEARCH|MY_WEBLINK|ABOUT)\s*$', not: true }
+          dedupeBy: { keyPaths: [ href ] }
+          limit: 50
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(cookies are not enabled|index_cookie_warning|crawlerprerender)', group: 1 } }
+        _weblink: { whenVars: [ _marker ], regexExtract: { source: raw, pattern: '(?i)(weblink|laserfiche|str_error_page_title)', group: 1 } }
+        _cookieError: { whenVars: [ _weblink ], regexExtract: { source: raw, pattern: '(?i)(cookies are not enabled|index_cookie_warning)', group: 1 } }
+        _crawlerPage: { whenVars: [ _marker ], regexExtract: { source: raw, pattern: '(?i)(crawlerprerender)', group: 1 }, steps: [ { op: when, when: { var: _cookieError, op: truthy, not: true } } ] }
+        repo: { queryParams: [ repo ] }
+        entryId: { queryParams: [ id, startid ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: match, pattern: '^[^`]+$' }, { op: when, when: { var: repo, op: truthy, not: true } } ] }
+        path: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '^https?://[^/?#]+(/[^?#`]*)', group: 1 } ] }
+        missing: { whenVars: [ _cookieError, entryId ], literal: missing_repo_parameter }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 160 } ] }
+        _badTitle: { whenVars: [ _crawlerPage ], coalesceVars: [ pageTitle ], steps: [ { op: regex, mode: match, pattern: '(?i)(?:not found|\b(?:404|403|500)\b|access denied|forbidden|^error\b|service unavailable|log\s?in|sign\s?in)' } ] }
+        _open: { literal: '1', steps: [ { op: when, when: { var: _badTitle, op: truthy, not: true } } ] }
+        repoName: { whenVars: [ _crawlerPage ], regexExtract: { source: raw, pattern: '"repoName"\s*:\s*"([^"\\]{1,120})"', group: 1 }, steps: [ { op: plainField, maxChars: 120 } ] }
+        listTitle: { whenVars: [ _crawlerPage ], coalesceVars: [ pageTitle, repoName ], default: Laserfiche WebLink Repository }
+        errorTitle: { whenVars: [ missing ], literal: 'Laserfiche WebLink: missing repo parameter' }
+        title: { coalesceVars: [ errorTitle, listTitle ] }
+        errorHeading: { whenVars: [ missing ], literal: 'Laserfiche WebLink: missing `repo` parameter', markdownFormatted: true }
+        entryCount: { whenVars: [ _crawlerPage ], lenOf: entries, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _content: { coalesceVars: [ missing, entryCount ] }
+        why: { whenVars: [ missing ], literal: 'This WebLink portal only serves its records to visitors with a session cookie, which EdgeFetch does not keep. Its document and folder services work without one, but they need the repository name, and this link does not include it.', markdownFormatted: true }
+        advice: { whenVars: [ missing ], template: 'Add `&repo=REPOSITORY_NAME` to the URL and fetch it again, for example `{path}?id={entryId}&repo=REPOSITORY_NAME`. WebLink share links and the portal''s own Browse and Search links include `repo=`.', markdownFormatted: true }
+        zero: { whenVars: [ missing ], literal: '0' }
+        total: { coalesceVars: [ zero, entryCount ] }
+      emit:
+        titleTemplate: '{title}'
+        headingTemplate: '{errorHeading}'
+        introVar: why
+        bullets:
+          - { label: Portal, template: '`{host}`', whenVar: missing }
+          - { label: Entry ID, template: '`{entryId}`', whenVar: missing }
+          - { label: Platform, template: 'Laserfiche WebLink (`{host}`)', whenVar: entryCount }
+        replaceLinks: true
+        sections:
+          - { textVar: advice, whenVar: advice }
+          - heading: Repository Contents
+            whenVar: entryCount
+            arrayPath: entries
+            requireItemVar: url
+            collectLinkVars: [ url ]
+            itemVars:
+              name: { paths: [ title ], steps: [ { op: plainField, maxChars: 240 } ] }
+              url: { paths: [ href ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            listStyle: bullet
+            itemTemplate: '[{name}]({url})'
+            recordTypes:
+              source: { type: string, template: laserfiche-weblink }
+              title: { type: string, template: '{name}' }
+              url: { type: string, template: '{url}' }
+        recordTypes:
+          error: { type: string, template: '{missing}' }
+          host: { type: string, template: '{host}' }
+          entryId: { type: string, template: '{entryId}' }
+        pagination: { totalVar: total, returnedVar: total, omitTruncated: true }

@@ -914,7 +914,15 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 								collectedRecords = append(collectedRecords, rec)
 							}
 						}
+						blockText := isMarkdownFormattedVar(nil, sec.ItemVars, sec.RequireItemVar)
+						if blockText {
+							indent := strings.Repeat(" ", len(formatItemTemplateLine(sec.ListStyle, "", len(gLines)+1, "")))
+							itemMap[sec.RequireItemVar] = indentMarkdownInListItem(rowLookup(sec.RequireItemVar), indent)
+						}
 						rendered := expandSafeMarkdownTemplate(sec.ItemTemplate, rowLookup, func(k string) bool {
+							if blockText && k == sec.RequireItemVar {
+								return true
+							}
 							if _, has := itemMap[k]; has {
 								return itemComposed[k]
 							}
@@ -1168,10 +1176,16 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 				}
 				indent := strings.Repeat("  ", indDepth)
-				if sec.RequireItemVar != "" {
+				blockText := sec.IndentField != "" && isMarkdownFormattedVar(nil, sec.ItemVars, sec.RequireItemVar)
+				if blockText {
+					itemMap[sec.RequireItemVar] = indentMarkdownInListItem(baseRowLookup(sec.RequireItemVar), indent+"  ")
+				} else if sec.RequireItemVar != "" {
 					itemMap[sec.RequireItemVar] = collapseNewlinesWithIndent(baseRowLookup(sec.RequireItemVar), indent+"  ")
 				}
 				rendered := expandSafeMarkdownTemplate(sec.ItemTemplate, baseRowLookup, func(k string) bool {
+					if blockText && k == sec.RequireItemVar {
+						return true
+					}
 					if _, has := itemMap[k]; has {
 						return itemComposed[k]
 					}
@@ -2339,6 +2353,48 @@ func escapePlainTextPreservingNewlines(val string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
+// indentMarkdownInListItem places Markdown of several blocks inside a list item: blank lines stay, every other line gets
+// indent. A block that cannot start in the middle of a line (a list, a quote, a table) starts after a blank one. Fenced code
+// becomes code spans, because the page sanitizer trusts a fence only outside lists.
+func indentMarkdownInListItem(md, indent string) string {
+	md = strings.TrimSpace(fencesToCodeSpans(strings.ReplaceAll(md, "\r", "")))
+	if md == "" {
+		return ""
+	}
+	var out strings.Builder
+	out.Grow(len(md) + 64)
+	if startsMarkdownBlock(md) {
+		out.WriteString("\n\n" + indent)
+	}
+	for rest, first := md, true; ; first = false {
+		line, after, more := strings.Cut(rest, "\n")
+		if !first && strings.TrimSpace(line) != "" {
+			out.WriteString(indent)
+		}
+		out.WriteString(line)
+		if !more {
+			return out.String()
+		}
+		out.WriteByte('\n')
+		rest = after
+	}
+}
+
+// startsMarkdownBlock reports whether md opens with a list, a quote, a heading or a table.
+func startsMarkdownBlock(md string) bool {
+	switch md[0] {
+	case '>', '#', '|':
+		return true
+	case '-', '*', '+':
+		return len(md) > 1 && md[1] == ' '
+	}
+	digits := 0
+	for digits < len(md) && digits < 10 && md[digits] >= '0' && md[digits] <= '9' {
+		digits++
+	}
+	return digits > 0 && strings.HasPrefix(md[digits:], ". ")
+}
+
 func collapseNewlinesWithIndent(s, indent string) string {
 	var out strings.Builder
 	out.Grow(len(s) + 8)
@@ -2921,7 +2977,7 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	clean := stripInvisibleSmugglingChars(s)
+	clean := DecodeRecordAmpersand(stripInvisibleSmugglingChars(s))
 	if hasExecutableURISchemePrefix(clean) {
 		return ""
 	}
@@ -2943,7 +2999,7 @@ func enforceMultilineRecordStringInvariants(s string) string {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	clean := stripInvisibleSmugglingChars(s)
+	clean := DecodeRecordAmpersand(stripInvisibleSmugglingChars(s))
 	if hasExecutableURISchemePrefix(clean) {
 		return ""
 	}

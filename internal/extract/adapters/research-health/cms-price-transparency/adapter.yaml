@@ -251,6 +251,11 @@ htmlRoutes:
               - main
               - article
               - body
+          # A page that publishes prices links to its file. News and guides only write the words below.
+          _file:
+            regexExtract:
+              source: raw
+              pattern: (?i)<a\s(?:[^<>]{0,400}\s)?(href\s*=\s*["']?(?:(?:https?:)?//transparency-in-coverage\.[a-z0-9-]+\.|(?:(?:(?:https?:)?//[^/"'<>\s]+)?/)?(?:[^/:"'<>\s][^:"'<>\s]*)?(?:cms-hpt\.txt|mrfdownload/|(?:standard[-_]?charges?|machine[-_]?readable|shoppable[-_]?services?|mrf)[^"'<>\s]*\.(?:csv|json|xlsx?|xml|zip))))
           mrfLinks:
             paths:
               - anchors[*]
@@ -288,6 +293,7 @@ htmlRoutes:
           genericTitles:
             - search
           requireVars:
+            - _file
             - title
             - body
           rejectWafProbe: true

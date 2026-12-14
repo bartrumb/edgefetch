@@ -58,10 +58,10 @@
     "doc": {
       "title": "Acme Payments REST API Reference",
       "description": "Complete OpenAPI v3 reference documentation for Acme Payments webhooks and charges.",
-      "markdown": "# Acme Payments REST API Reference\n\n- **Portal URL**: https://redocly.com/docs/acme-payments\n- **OpenAPI Spec URL**: https://api.example.com/openapi/v3.json\n\nComplete OpenAPI v3 reference documentation for Acme Payments webhooks and charges.\n\nAcme Payments REST API Reference Authenticate with OAuth 2.0 client credentials and manage charges, refunds, and webhook subscriptions. Webhooks Guide",
+      "markdown": "# Acme Payments REST API Reference\n\n- **Portal URL**: https://redocly.com/docs/acme-payments\n- **OpenAPI Spec URL**: https://api.example.com/openapi/v3.json\n\nAuthenticate with OAuth 2.0 client credentials and manage charges, refunds, and webhook subscriptions.\n\n[Webhooks Guide](https://redocly.com/docs/acme-payments/webhooks)",
       "links": [
-        "https://api.example.com/openapi/v3.json",
-        "https://redocly.com/docs/acme-payments/webhooks"
+        "https://redocly.com/docs/acme-payments/webhooks",
+        "https://api.example.com/openapi/v3.json"
       ],
       "records": [
         {
@@ -95,5 +95,52 @@
     "fixture": "html-fallback.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "redoc-relative-spec.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Engine API reference",
+      "description": "Reference for the Engine API.",
+      "markdown": "# Engine API reference\n\n- **Portal URL**: https://docs.example.com/reference/api/engine/\n- **OpenAPI Spec URL**: https://docs.example.com/reference/api/engine/v1.43.yaml\n\nReference for the Engine API.",
+      "links": [
+        "https://docs.example.com/reference/api/engine/v1.43.yaml"
+      ],
+      "records": [
+        {
+          "source": "api-docs-portals",
+          "specUrl": "https://docs.example.com/reference/api/engine/v1.43.yaml",
+          "title": "Engine API reference",
+          "url": "https://docs.example.com/reference/api/engine/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "swagger-ui.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pet Store",
+      "markdown": "# Pet Store\n\n- **Portal URL**: https://api.example.com/\n- **OpenAPI Spec URL**: https://api.example.com/v2/swagger.json\n\nA sample **pet** server.\n\n## Operations\n\n- `GET /pet/{petId} Find a pet`\n- `POST /pet Add 'x' [y](https://evil.example/)`",
+      "links": [
+        "https://api.example.com/v2/swagger.json"
+      ],
+      "records": [
+        {
+          "source": "api-docs-portals",
+          "specUrl": "https://api.example.com/v2/swagger.json",
+          "title": "Pet Store",
+          "url": "https://api.example.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
   }
 ]

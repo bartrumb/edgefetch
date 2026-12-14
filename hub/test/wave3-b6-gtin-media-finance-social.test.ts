@@ -676,20 +676,20 @@ test('Wave 3 B6 Cat R: #376 IMDb bounded gzip + nonCommercialLicense, #378 Music
   assert.notEqual(mebScrape.body.contentState, 'active', 'MusicBrainz /__meb_verify PoW prose shell must never be active');
 
   // 3. #386 Real multi-site lyrics extraction across Genius, AZLyrics, Musixmatch, and SongMeanings (zero copyright refusal)
-  const azHtml = `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="ringtone"></div><b>"Never Gonna Give You Up"</b><br><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>We're no strangers to love<br>You know the rules and so do I</div></body></html>`;
+  const azHtml = `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="ringtone"></div><b>"Never Gonna Give You Up"</b><br><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>A paper boat goes down the lane<br>It counts the windows in the rain</div></body></html>`;
   const azOut = postExtractHtml(azHtml, 'https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html', '');
   assert.equal(azOut?.extractorId, 'genius-lyrics');
-  assert.ok(azOut?.markdown.includes("We're no strangers to love\nYou know the rules and so do I"));
+  assert.ok(azOut?.markdown.includes("A paper boat goes down the lane\nIt counts the windows in the rain"));
 
-  const mxmHtml = `<!doctype html><html><head><title>Never Gonna Give You Up Lyrics - Musixmatch</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"data":{"trackInfo":{"data":{"track":{"name":"Never Gonna Give You Up","artistName":"Rick Astley","albumName":"Whenever You Need Somebody"},"lyrics":{"body":"We're no strangers to love\\nYou know the rules and so do I"}}}}}}}</script></head><body><div id="__next"><div class="mxm-lyrics__content">We're no strangers to love</div></div></body></html>`;
+  const mxmHtml = `<!doctype html><html><head><title>Never Gonna Give You Up Lyrics - Musixmatch</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"data":{"trackInfo":{"data":{"track":{"name":"Never Gonna Give You Up","artistName":"Rick Astley","albumName":"Whenever You Need Somebody"},"lyrics":{"body":"A paper boat goes down the lane\\nIt counts the windows in the rain"}}}}}}}</script></head><body><div id="__next"><div class="mxm-lyrics__content">A paper boat goes down the lane</div></div></body></html>`;
   const mxmOut = postExtractHtml(mxmHtml, 'https://www.musixmatch.com/lyrics/Rick-Astley/Never-Gonna-Give-You-Up', '');
   assert.equal(mxmOut?.extractorId, 'genius-lyrics');
-  assert.ok(mxmOut?.markdown.includes("We're no strangers to love"));
+  assert.ok(mxmOut?.markdown.includes("A paper boat goes down the lane"));
 
-  const smHtml = `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | SongMeanings</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicRecording","name":"Never Gonna Give You Up","byArtist":{"@type":"MusicGroup","name":"Rick Astley"}}</script></head><body><main><h1>Never Gonna Give You Up</h1><textarea name="editLyricsBody">We're no strangers to love\nYou know the rules and so do I</textarea><div class="meaning-body">Classic 1987 pop commitment anthem.</div></main></body></html>`;
+  const smHtml = `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | SongMeanings</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicRecording","name":"Never Gonna Give You Up","byArtist":{"@type":"MusicGroup","name":"Rick Astley"}}</script></head><body><main><h1>Never Gonna Give You Up</h1><textarea name="editLyricsBody">A paper boat goes down the lane\nIt counts the windows in the rain</textarea><div class="meaning-body">Classic 1987 pop commitment anthem.</div></main></body></html>`;
   const smOut = postExtractHtml(smHtml, 'https://songmeanings.com/songs/view/3530822107858506064/', '');
   assert.equal(smOut?.extractorId, 'genius-lyrics');
-  assert.ok(smOut?.markdown.includes("We're no strangers to love"));
+  assert.ok(smOut?.markdown.includes("A paper boat goes down the lane"));
   assert.ok(smOut?.markdown.includes('Classic 1987 pop commitment anthem.'));
 });
 

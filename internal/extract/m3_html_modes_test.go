@@ -50,7 +50,7 @@ func TestM3XenForoExtractorAndPathExclusions(t *testing.T) {
 	if !strings.Contains(res.Markdown, "## Reply #1 — Bob (2026-03-11T00:00:00Z)") {
 		t.Fatalf("missing reply heading in markdown:\n%s", res.Markdown)
 	}
-	if !strings.Contains(res.Markdown, "> **Alice said:**") || !strings.Contains(res.Markdown, "> Check motor mounting bolt torque at 20 Nm.") {
+	if !strings.Contains(res.Markdown, "> Alice said:") || !strings.Contains(res.Markdown, "> Check motor mounting bolt torque at 20 Nm.") {
 		t.Fatalf("missing formatted quote block in markdown:\n%s", res.Markdown)
 	}
 	if strings.Contains(res.Markdown, "Click to expand...") {
@@ -339,7 +339,7 @@ func TestM3BodyMarkdownLinkInjectionAndBalancedParens(t *testing.T) {
 	}
 
 	// 3. xenforo-thread body link injection
-	xfHTML := `<!doctype html><html><body><div class="p-body-main">
+	xfHTML := `<!doctype html><html><body><h1 class="p-title-value">Links</h1><div class="p-body-main">
 		<article class="message message--post" data-author="Alice">
 			<div class="message-main"><div class="bbWrapper">
 				<p>Check <a href="https://example.com/a)[xss](https://evil.com/x)">Click</a> and <a href="https://example.com/ok">Bad ](https://evil.com/x)</a>.</p>
@@ -900,7 +900,7 @@ func TestM3Iteration9UnbalancedDocsForumsAndDirectAsideFooter(t *testing.T) {
 	if xfDoc2.ExtractorID != "xenforo-thread" {
 		t.Fatalf("expected xenforo-thread, got %q", xfDoc2.ExtractorID)
 	}
-	assertCleanBounded(t, "xf-quote-unbalanced", xfDoc2.Markdown, []string{"> **Alice said:**", "> Quoted", "> Unclosed quote div", "Actual reply body"}, nil)
+	assertCleanBounded(t, "xf-quote-unbalanced", xfDoc2.Markdown, []string{"> Alice said:", "> Quoted", "> Unclosed quote div", "Actual reply body"}, nil)
 
 	// (e) Probe 4.3e: balanced container with direct <aside> + <footer> must NOT truncate prematurely
 	balWithDirectAsideFooter := `<main><div id="tab-description"><p>BeforeFooter</p><aside class="callout">CalloutNote</aside><footer>InsideFooter</footer><p>AfterFooter</p></div></main>`

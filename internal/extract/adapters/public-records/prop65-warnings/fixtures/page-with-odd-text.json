@@ -1,0 +1,17 @@
+{
+  "adapterId": "prop65-warnings",
+  "mode": "html",
+  "inputUrl": "https://oehha.ca.gov/proposition-65/chemicals/lead",
+  "mockPayload": "<!doctype html><html><head><title>Prop 65 item</title></head><body><main><h1>Prop 65 [Phish](https://evil.example/p65)</h1><dl><dt>Endpoint [Phish](https://evil.example/p65dt)</dt><dd>Toxicity [Phish](https://evil.example/p65dd)</dd></dl><table><tr><th>Chemical [Phish](https://evil.example/p65th)</th><th>CAS No.</th></tr><tr><td>Lead [Phish](https://evil.example/p65td)</td><td>7439-92-1</td></tr></table><p>Proposition 65 warning details for test item.</p><p># InjectedHeading [Phish](https://evil.example/p65p)</p></main></body></html>",
+  "expectTitleIncludes": "Prop 65",
+  "expectMarkdownIncludes": [
+    "7439-92-1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

@@ -18,5 +18,151 @@ htmlRoutes:
   - id: schema-faq-howto
     match:
       exactSegments: false
-    uses: legacy/schema_faq_howto_html
-    justification: Resolves Schema.org FAQPage/HowTo @graph @id cross-references and vertical yield scoring in wave3_schema.go.
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - cf-browser-verification
+          - _cf_chl_opt
+          - cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - <title>access denied</title>
+          - <title>403 forbidden</title>
+          - you don't have permission to access
+          - challenge-platform
+          - cf-turnstile
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - making sure you're not a bot!
+        rejectSmallPage:
+          - maxBytes: 49152
+            anyOf: [ scheduled maintenance, down for maintenance, under maintenance, temporarily unavailable, 503 service unavailable ]
+          - maxBytes: 16384
+            anyOf:
+              - <div id="root"></div>
+              - <div id="app"></div>
+              - <div id="__next"></div>
+              - <div id="__nuxt"></div>
+              - <app-root></app-root>
+              - <ui-view></ui-view>
+            unlessAny: [ <h1, <article, <table ]
+        requireVars: [ title, _content, _pageOk, _alone ]
+      source:
+        kind: html
+        html:
+          jsonLd:
+            faq: { types: [ FAQPage ], exactTypes: true, resolveRefs: [ mainEntity, hasPart, mainEntity.acceptedAnswer ] }
+            questions: { types: [ Question ], exactTypes: true, resolveRefs: [ acceptedAnswer, suggestedAnswer ] }
+            howto: { types: [ HowTo ], exactTypes: true, resolveRefs: [ step, steps, step.itemListElement, supply, tool ] }
+      collections:
+        asked: { arrayPaths: [ 'faq[0].mainEntity', 'faq[0].hasPart', questions ], asArray: true, filter: { all: [ { any: [ { field: name, op: matches, value: '\S' }, { field: headline, op: matches, value: '\S' }, { field: text, op: matches, value: '\S' } ] }, { any: [ { field: acceptedAnswer, op: truthy }, { field: suggestedAnswer, op: truthy }, { field: answer, op: truthy } ] } ] }, limit: 200 }
+        allSteps: { arrayPaths: [ 'howto[0].step', 'howto[0].steps' ], asArray: true, scalarRows: true }
+        withParts: { arrayPath: allSteps, filter: { all: [ { any: [ { field: 'itemListElement[0]', op: truthy }, { field: itemListElement.@type, op: truthy } ] }, { field: text, op: truthy, not: true } ] } }
+        sections: { arrayPath: withParts, unnest: [ { childPath: itemListElement, parentFields: { section: name }, scalarRows: true } ] }
+        steps: { arrayPath: allSteps, filter: { any: [ { all: [ { field: 'itemListElement[0]', op: truthy, not: true }, { field: itemListElement.@type, op: truthy, not: true } ] }, { field: text, op: truthy } ] }, concat: [ sections ], limit: 200 }
+        supplies: { arrayPath: 'howto[0].supply', asArray: true, scalarRows: true, limit: 100 }
+        tools: { arrayPath: 'howto[0].tool', asArray: true, scalarRows: true, limit: 100 }
+      vars:
+        _pageTitle: { cssText: [ title ] }
+        _badTitle1: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required)(?:\b|$)' } ] }
+        _badTitle2: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:^|\b)(?:just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)' } ] }
+        _badTitle3: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:scheduled\s+maintenance|temporarily\s+(?:unavailable|down)|service\s+unavailable|(?:site|system|under)\s+maintenance|site\s+is\s+under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)' } ] }
+        _badTitle4: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|(?:runtime|application|system|unexpected)\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle5: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)^(?:log\s*in|sign\s+in|login|member\s+login|account\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' } ] }
+        _badTitle6: { coalesceVars: [ _pageTitle ], steps: [ { op: regex, pattern: '(?i)(?:[|:\-\x{2013}\x{2014}]\s*error$|\b(?:406|forbidden)\b)' } ] }
+        _badUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              pattern: '(?i)(?:/404|/not-found|/maintenance|error=true|error=1|404\.|^[^?#]*/error(?:$|[/?#]|\.html?(?:$|[?#])|\.aspx(?:$|[?#])))'
+        _badPage:
+          coalesceVars: [ _badUrl, _badTitle1, _badTitle2, _badTitle3, _badTitle4, _badTitle5, _badTitle6 ]
+        _pageOk:
+          literal: "1"
+          steps: [ { op: when, when: { var: _badPage, op: truthy, not: true } } ]
+        # A page about one of these has an adapter of its own, which also reads the questions.
+        _others: { regexExtract: { source: raw, pattern: '"@type"\s*:\s*(?:\[[^\]]{0,200})?"(?:https?://schema\.org/)?((?i:Recipe|Product|ProductGroup|JobPosting|Course|CourseInstance|EducationalOccupationalProgram|SoftwareApplication|WebApplication|MobileApplication|MedicalWebPage|MedicalCondition|Drug|Physician|MedicalClinic|Dataset|DataCatalog|Vehicle|Car|Motorcycle|MotorizedBicycle|Event|SportsEvent|MusicEvent|EducationEvent|BusinessEvent|SocialEvent|TheaterEvent|Festival))"', group: 1 } }
+        _alone: { literal: '1', steps: [ { op: when, when: { var: _others, op: truthy, not: true } } ] }
+        questionCount: { whenVars: [ _faq ], lenOf: asked, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        _faq: { paths: [ 'faq[0].@type' ] }
+        notFaq: { literal: '1', steps: [ { op: when, when: { var: questionCount, op: truthy, not: true } } ] }
+        stepCount: { whenVars: [ notFaq ], lenOf: steps, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        faqName: { whenVars: [ questionCount ], paths: [ 'faq[0].name', 'faq[0].headline' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 220 } ] }
+        faqPage: { whenVars: [ questionCount ], cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 220 } ] }
+        howToName: { whenVars: [ notFaq ], paths: [ 'howto[0].name', 'howto[0].headline' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 240 } ] }
+        faqPlain: { whenVars: [ questionCount ], template: FAQ }
+        title: { coalesceVars: [ faqName, faqPage, howToName, faqPlain ] }
+        faqText: { whenVars: [ questionCount ], paths: [ 'faq[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        howToText: { whenVars: [ howToName ], paths: [ 'howto[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1000 } ] }
+        description: { coalesceVars: [ faqText, howToText ] }
+        _content: { coalesceVars: [ questionCount, stepCount, howToText ] }
+        schemaType: { literal: FAQPage, steps: [ { op: when, when: { var: questionCount, op: truthy }, else: HowTo } ] }
+        time: { whenVars: [ notFaq ], paths: [ 'howto[0].totalTime', 'howto[0].performTime' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 60 } ] }
+        supplyList: { whenVars: [ notFaq ], paths: [ supplies ], join: ', ', limit: 100, each: { paths: [ name, text, _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] } }
+        toolList: { whenVars: [ notFaq ], paths: [ tools ], join: ', ', limit: 100, each: { paths: [ name, text, _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] } }
+        faqUrl: { whenVars: [ questionCount ], paths: [ 'faq[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        howToUrl: { whenVars: [ howToName ], paths: [ 'howto[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        url: { coalesceVars: [ faqUrl, howToUrl ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        bullets:
+          - { label: Schema Type, template: '{schemaType}' }
+          - { label: Questions, template: '{questionCount}', whenVar: questionCount }
+          - { label: Total Time, template: '{time}', whenVar: time }
+          - { label: Supplies, template: '{supplyList}', whenVar: supplyList }
+          - { label: Tools, template: '{toolList}', whenVar: toolList }
+          - { label: Steps, template: '{stepCount}', whenVar: stepCount }
+        linksVars: [ url ]
+        sections:
+          - { textVar: description }
+          - heading: Questions & Answers
+            arrayPath: asked
+            whenVar: questionCount
+            requireItemVar: answer
+            rowNumberVar: n
+            itemVars:
+              question: { paths: [ name, headline, text ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 400 } ] }
+              written: { paths: [ acceptedAnswer.text, 'acceptedAnswer[0].text', acceptedAnswer.articleBody, acceptedAnswer.name, acceptedAnswer, suggestedAnswer.text, 'suggestedAnswer[0].text', suggestedAnswer, answer.text, answer ], pathTypes: [ string ] }
+              html: { coalesceVars: [ written ], steps: [ { op: when, when: { op: matches, value: '<[A-Za-z]' } }, { op: htmlToMd } ] }
+              lines: { coalesceVars: [ written ], steps: [ { op: regex, mode: replace, pattern: '\r?\n', to: '<br>' }, { op: plainField, mode: textLines, maxChars: 32000 } ] }
+              answer: { coalesceVars: [ html, lines ], markdownFormatted: true }
+              plain: { coalesceVars: [ written ], steps: [ { op: plainField, maxChars: 2000 } ] }
+              url: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            itemBlockTemplate: "### {question}\n\n{answer}"
+            recordTypes:
+              kind: { type: string, template: Question }
+              position: { type: int, template: '{n}' }
+              question: { type: string, template: '{question}' }
+              answer: { type: string, template: '{plain}' }
+              url: { type: string, template: '{url}' }
+          - heading: Steps
+            arrayPath: steps
+            whenVar: stepCount
+            requireItemVar: text
+            rowNumberVar: n
+            listStyle: ordered
+            groupBy: { field: section, defaultGroup: ' ', headingTemplate: '{group}' }
+            itemVars:
+              name: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 240 } ] }
+              written: { paths: [ text, description, _value, name ], pathTypes: [ string ] }
+              html: { coalesceVars: [ written ], steps: [ { op: when, when: { op: matches, value: '<[A-Za-z]' } }, { op: htmlToMd } ] }
+              lines: { coalesceVars: [ written ], steps: [ { op: regex, mode: replace, pattern: '\r?\n', to: '<br>' }, { op: plainField, mode: textLines, maxChars: 16000 } ] }
+              text: { coalesceVars: [ html, lines ], markdownFormatted: true }
+              plain: { coalesceVars: [ written ], steps: [ { op: plainField, maxChars: 1500 } ] }
+              # Many pages repeat the start of the text as the name of the step.
+              ownName: { coalesceVars: [ name ], steps: [ { op: when, when: { var: plain, op: prefix, valueVar: name, not: true } }, { op: plainField, mode: escapeMarkdown, maxChars: 900 } ] }
+              lead: { whenVars: [ ownName ], template: '**{ownName}** — ', markdownFormatted: true }
+              section: { paths: [ section ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }
+              url: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+            itemTemplate: '{lead}{text}'
+            recordTypes:
+              kind: { type: string, template: HowToStep }
+              position: { type: int, template: '{n}' }
+              section: { type: string, template: '{section}' }
+              title: { type: string, template: '{name}' }
+              text: { type: string, template: '{plain}' }
+              url: { type: string, template: '{url}' }

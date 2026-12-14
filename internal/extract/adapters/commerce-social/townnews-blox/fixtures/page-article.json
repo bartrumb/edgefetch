@@ -1,0 +1,12 @@
+{
+  "adapterId": "townnews-blox",
+  "mode": "html",
+  "inputUrl": "https://lancasteronline.com/news/local/river-path-opens-again/article_5b1c20de.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>River path opens again | Local News | lancasteronline.com</title><meta property=\"og:type\" content=\"article\"><meta name=\"description\" content=\"Walkers can use the path from Monday.\"><meta itemprop=\"datePublished\" content=\"2026-11-25T05:00:00-05:00\"><script src=\"https://bloximages.newyork1.vip.townnews.com/lancasteronline.com/shared-content/art/tncms/tncms-app.js\"></script></head><body><div class=\"tnt-byline\">INES MOOR | Staff Writer</div><article id=\"asset-5b1c\" class=\"asset tnt-asset-type-article\"><div class=\"asset-header\"><h1 itemprop=\"headline\" class=\"headline\">River path opens again</h1></div><div id=\"article-body\" itemprop=\"articleBody\" class=\"asset-content\"><p>The river path is open after a year of repairs.</p><h3>Next steps</h3><p>The <a href=\"https://city.example.org/bridge\">old bridge</a> closes in May.</p><aside><p>Related: ten walks</p></aside></div></article></body></html>",
+  "expectTitleIncludes": "River path opens again",
+  "expectMarkdownIncludes": [
+    "INES MOOR | Staff Writer",
+    "open after a year of repairs",
+    "[old bridge](https://city.example.org/bridge)"
+  ]
+}

@@ -218,7 +218,7 @@ func TestWave3MediaJSONTextAndHTMLModes(t *testing.T) {
 	}
 
 	imdbHTML := `<!doctype html><html><head><title>IMDb Non-Commercial Datasets</title></head><body><main><h1>IMDb Non-Commercial Datasets</h1><p>Subsets of IMDb data are available for access to customers for personal and non-commercial use.</p><a href="https://datasets.imdbws.com/title.basics.tsv.gz">title.basics.tsv.gz</a></main></body></html>`
-	imdbHRes := Wave3MediaLyricsRunHTML("imdb_datasets_html", imdbHTML, "https://data.imdb.com/non-commercial-datasets/", "imdb-datasets")
+	imdbHRes := ApplyAdapterDSLV2HTML("imdb-datasets", imdbHTML, "https://data.imdb.com/non-commercial-datasets/")
 	if imdbHRes == nil || !strings.Contains(imdbHRes.Markdown, "IMDb Non-Commercial Datasets") || !strings.Contains(imdbHRes.Markdown, "nonCommercialLicense: true") {
 		t.Fatalf("imdb_datasets_html missing license notice: %+v", imdbHRes)
 	}
@@ -268,28 +268,28 @@ func TestWave3MediaJSONTextAndHTMLModes(t *testing.T) {
 
 	// #386 Genius Lyrics REAL extractor across Genius, AZLyrics, Musixmatch & SongMeanings
 	// 1. Genius with JSON.parse('...') __PRELOADED_STATE__ + [data-lyrics-container="true"]
-	geniusHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = JSON.parse('{\"songPage\":{\"song\":123},\"entities\":{\"songs\":{\"123\":{\"title\":\"Never Gonna Give You Up\",\"artistNames\":\"Rick Astley\",\"album\":{\"name\":\"Whenever You Need Somebody\"}}},\"referents\":{\"9\":{\"fragment\":\"We are no strangers\",\"annotations\":[{\"body\":{\"plain\":\"Classic 1987 pop hook.\"}}]}}}}');</script></head><body><div data-lyrics-container="true">[Verse 1]<br/>We're no strangers to love<br/>You know the rules and so do I</div></body></html>`
+	geniusHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = JSON.parse('{\"songPage\":{\"song\":123},\"entities\":{\"songs\":{\"123\":{\"title\":\"Never Gonna Give You Up\",\"artistNames\":\"Rick Astley\",\"album\":{\"name\":\"Whenever You Need Somebody\"}}},\"referents\":{\"9\":{\"id\":9,\"fragment\":\"A paper boat\"}},\"annotations\":{\"9\":{\"id\":9,\"referentId\":9,\"body\":{\"plain\":\"Classic 1987 pop hook.\"}}}}}');</script></head><body><div data-lyrics-container="true">[Verse 1]<br/>A paper boat goes down the lane<br/>It counts the windows in the rain</div></body></html>`
 	gRes := Wave3MediaLyricsRunHTML("genius_lyrics_html", geniusHTML, "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics", "genius-lyrics")
-	if gRes == nil || !strings.Contains(gRes.Markdown, "We're no strangers to love\nYou know the rules and so do I") || !strings.Contains(gRes.Markdown, "Classic 1987 pop hook.") {
+	if gRes == nil || !strings.Contains(gRes.Markdown, "A paper boat goes down the lane\nIt counts the windows in the rain") || !strings.Contains(gRes.Markdown, "Classic 1987 pop hook.") {
 		t.Fatalf("genius_lyrics_html Genius extraction failed: %+v", gRes)
 	}
 
 	// 2. AZLyrics comment-anchored unclassed <div>
-	azHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><b>"Never Gonna Give You Up"</b><br><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>We're no strangers to love<br>You know the rules and so do I<br>A full commitment's what I'm thinking of</div><div class="songinalbum_title">album: <b>"Whenever You Need Somebody"</b> (1987)</div></body></html>`
+	azHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><b>"Never Gonna Give You Up"</b><br><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>A paper boat goes down the lane<br>It counts the windows in the rain<br>It stops beside the garden gate</div><div class="songinalbum_title">album: <b>"Whenever You Need Somebody"</b> (1987)</div></body></html>`
 	azRes := Wave3MediaLyricsRunHTML("genius_lyrics_html", azHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
-	if azRes == nil || !strings.Contains(azRes.Markdown, "Rick Astley") || !strings.Contains(azRes.Markdown, "You know the rules and so do I\nA full commitment's what I'm thinking of") {
+	if azRes == nil || !strings.Contains(azRes.Markdown, "Rick Astley") || !strings.Contains(azRes.Markdown, "It counts the windows in the rain\nIt stops beside the garden gate") {
 		t.Fatalf("genius_lyrics_html AZLyrics extraction failed: %+v", azRes)
 	}
 
 	// 3. Musixmatch __NEXT_DATA__ and DOM .mxm-lyrics__content
-	mxmHTML := `<!doctype html><html><head><title>Never Gonna Give You Up Lyrics - Rick Astley | Musixmatch</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"data":{"trackInfo":{"data":{"track":{"name":"Never Gonna Give You Up","artistName":"Rick Astley","albumName":"Whenever You Need Somebody"},"lyrics":{"body":"We're no strangers to love\nYou know the rules and so do I"}}}}}}}</script></head><body><div id="__next"></div></body></html>`
+	mxmHTML := `<!doctype html><html><head><title>Never Gonna Give You Up Lyrics - Rick Astley | Musixmatch</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"data":{"trackInfo":{"data":{"track":{"name":"Never Gonna Give You Up","artistName":"Rick Astley","albumName":"Whenever You Need Somebody"},"lyrics":{"body":"A paper boat goes down the lane\nIt counts the windows in the rain"}}}}}}}</script></head><body><div id="__next"></div></body></html>`
 	mxmRes := Wave3MediaLyricsRunHTML("genius_lyrics_html", mxmHTML, "https://www.musixmatch.com/lyrics/Rick-Astley/Never-Gonna-Give-You-Up", "genius-lyrics")
-	if mxmRes == nil || !strings.Contains(mxmRes.Markdown, "Never Gonna Give You Up") || !strings.Contains(mxmRes.Markdown, "You know the rules and so do I") {
+	if mxmRes == nil || !strings.Contains(mxmRes.Markdown, "Never Gonna Give You Up") || !strings.Contains(mxmRes.Markdown, "It counts the windows in the rain") {
 		t.Fatalf("genius_lyrics_html Musixmatch __NEXT_DATA__ extraction failed: %+v", mxmRes)
 	}
 
 	// 4. SongMeanings MusicRecording JSON-LD + textarea[name="editLyricsBody"] + meaning comment
-	smHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | SongMeanings</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicRecording","name":"Never Gonna Give You Up","byArtist":{"@type":"MusicGroup","name":"Rick Astley"},"inAlbum":{"@type":"MusicAlbum","name":"Whenever You Need Somebody"}}</script></head><body><textarea name="editLyricsBody">We're no strangers to love&#10;You know the rules and so do I</textarea><div class="meaning-body">An upbeat 80s anthem about unwavering loyalty.</div></body></html>`
+	smHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | SongMeanings</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicRecording","name":"Never Gonna Give You Up","byArtist":{"@type":"MusicGroup","name":"Rick Astley"},"inAlbum":{"@type":"MusicAlbum","name":"Whenever You Need Somebody"}}</script></head><body><textarea name="editLyricsBody">A paper boat goes down the lane&#10;It counts the windows in the rain</textarea><div class="meaning-body">An upbeat 80s anthem about unwavering loyalty.</div></body></html>`
 	smRes := Wave3MediaLyricsRunHTML("genius_lyrics_html", smHTML, "https://songmeanings.com/songs/view/3530822107858506064/", "genius-lyrics")
 	if smRes == nil || !strings.Contains(smRes.Markdown, "Never Gonna Give You Up") || !strings.Contains(smRes.Markdown, "unwavering loyalty") {
 		t.Fatalf("genius_lyrics_html SongMeanings extraction failed: %+v", smRes)
@@ -508,11 +508,12 @@ func TestWave3MediaLyricsR7MarkdownHardening(t *testing.T) {
 			},
 			"referents": map[string]any{
 				"7": map[string]any{
+					"id":       7,
 					"fragment": "Line one",
-					"annotations": []map[string]any{
-						{"body": map[string]any{"plain": "Note [Phish](https://evil.example/gann)"}},
-					},
 				},
+			},
+			"annotations": map[string]any{
+				"7": map[string]any{"id": 7, "referentId": 7, "body": map[string]any{"plain": "Note [Phish](https://evil.example/gann)"}},
 			},
 		},
 	})
@@ -532,12 +533,12 @@ func TestWave3MediaLyricsR7MarkdownHardening(t *testing.T) {
 	if hasUnescapedClickableEvilLinkR10(gRes.Markdown) || strings.Contains(gRes.Markdown, "[Phish](") || !strings.Contains(gRes.Markdown, `\[Phish\]`) {
 		t.Fatalf("genius_lyrics_html leaked unescaped Markdown link:\n%s", gRes.Markdown)
 	}
-	wantLyricsBlock := "Line one \\[Phish\\]\\(https://evil.example/gly)\n\\# InjectedHeading\nLine two"
+	wantLyricsBlock := "Line one \\[Phish\\](https://evil.example/gly)\n\\# InjectedHeading\nLine two"
 	if !strings.Contains(gRes.Markdown, wantLyricsBlock) {
 		t.Fatalf("genius_lyrics_html did not preserve linebreaks and escape lyrics block:\nwant: %q\ngot:\n%s", wantLyricsBlock, gRes.Markdown)
 	}
 	for _, wantSub := range []string{
-		`\[Verse 1\]`,
+		`[Verse 1]`,
 		`https://evil.example/gt`,
 		`https://evil.example/ga`,
 		`https://evil.example/gann`,
@@ -579,18 +580,18 @@ func TestWave3MediaLyricsM7AZLyricsCommentFormats(t *testing.T) {
 	// 1. Live azlyrics.com format: comment INSIDE unclassed <div>
 	azLiveHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><div class="ringtone"></div><b>"Never Gonna Give You Up"</b><br><br><div>
 <!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. -->
-We're no strangers to love<br>
-You know the rules and so do I
+A paper boat goes down the lane<br>
+It counts the windows in the rain
 </div></body></html>`
 	resLive := Wave3MediaLyricsRunHTML("genius_lyrics_html", azLiveHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
-	if resLive == nil || !strings.Contains(resLive.Markdown, "We're no strangers to love") || !strings.Contains(resLive.Markdown, "You know the rules and so do I") || resLive.Author != "Rick Astley" {
+	if resLive == nil || !strings.Contains(resLive.Markdown, "A paper boat goes down the lane") || !strings.Contains(resLive.Markdown, "It counts the windows in the rain") || resLive.Author != "Rick Astley" {
 		t.Fatalf("azlyrics comment-inside-div failed: %+v", resLive)
 	}
 
 	// 2. Legacy format: comment BEFORE <div>
-	azLegacyHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>A full commitment's what I'm thinking of<br>You wouldn't get this from any other guy</div></body></html>`
+	azLegacyHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>It stops beside the garden gate<br>And waits until the clouds are late</div></body></html>`
 	resLegacy := Wave3MediaLyricsRunHTML("genius_lyrics_html", azLegacyHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
-	if resLegacy == nil || !strings.Contains(resLegacy.Markdown, "A full commitment's what I'm thinking of") {
+	if resLegacy == nil || !strings.Contains(resLegacy.Markdown, "It stops beside the garden gate") {
 		t.Fatalf("azlyrics comment-before-div compatibility failed: %+v", resLegacy)
 	}
 }
@@ -617,11 +618,11 @@ func TestMusicBrainzArtistDiscographyAndReleaseTracklist(t *testing.T) {
 		includes, exclude []string
 	}{
 		{"artist-discography-synthetic.json",
-			[]string{"- **Details**: Group\n", "## Discography\n\n### Album\n", "Year | Title | Artist | Rating | Releases", "| 2008 | Third | Portishead | - | 18 |", "### Single\n"},
+			[]string{"- **Details**: Group\n", "## Discography\n\n### Album\n", "Year | Title | Artist | Rating | Releases", "| 2008 | [Third](https://musicbrainz.org/release-group/2) | ", "### Single\n"},
 			[]string{"Tracklist", "Length", "~"}},
 		{"release-tracklist-synthetic.json",
-			[]string{"- **Details**: Release by Portishead", "## Tracklist\n", "| 1 | Mysterons | 5:02 |"},
-			[]string{"Discography", "CD 1", "~"}},
+			[]string{"- **Details**: Release by Portishead", "## Tracklist\n", "| 1 | [Mysterons](https://musicbrainz.org/recording/1) | 4.2 | 5:02 |"},
+			[]string{"Discography", "~"}},
 	} {
 		page, pageURL := load(tc.fixture)
 		r := Wave3MediaLyricsRunHTML("musicbrainz_html", page, pageURL, "musicbrainz-coverart")

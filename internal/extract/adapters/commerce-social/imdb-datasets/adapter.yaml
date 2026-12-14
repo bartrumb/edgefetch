@@ -91,5 +91,63 @@ htmlRoutes:
         - developer.imdb.com
         - data.imdb.com
       exactSegments: false
-    uses: legacy/imdb_datasets_html
-    justification: "Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ _marker, title, _content ], rejectNegativeShell: true, genericTitles: [ search, menu, navigation ], extraNotFoundSubstrings: [ forbidden ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors: { css: 'a[href]', maxItems: 500, fields: { href: { cssAttr: { selector: ':scope', attr: href } } } }
+            names: { css: 'h3', maxItems: 60, fields: { name: { cssText: [ ':scope' ] } } }
+      collections:
+        files: { arrayPath: anchors, filter: { all: [ { field: href, op: matches, value: '(?i)^https://datasets\.imdbws\.com/[\w.-]+\.tsv\.gz$' } ] }, dedupeBy: { keyPaths: [ href ] }, limit: 50 }
+        listed: { arrayPath: names, filter: { all: [ { field: name, op: matches, value: '^\s*[\w.-]+\.tsv\.gz\s*$' } ] }, dedupeBy: { keyPaths: [ name ] }, limit: 50 }
+      vars:
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(imdb)', group: 1 } }
+        title: { cssText: [ h1, 'head title', title ], steps: [ { op: plainField, maxChars: 200 } ] }
+        fileCount: { lenOf: files, steps: [ { op: when, when: { op: notEquals, value: '0' } } ] }
+        description: { metaKeys: [ description, 'og:description' ], steps: [ { op: plainField, maxChars: 600 } ] }
+        firstText: { cssText: [ main p, article p ], steps: [ { op: plainField, maxChars: 600 } ] }
+        summary: { coalesceVars: [ description, firstText ] }
+        _content: { coalesceVars: [ fileCount, summary ] }
+        # The license applies to the data set page only, not to the other pages of these hosts.
+        _license: { template: '{requestUrl} {title}', steps: [ { op: regex, mode: match, pattern: '(?i)non-commercial' } ] }
+        licenseName: { whenVars: [ _license ], literal: IMDb Non-Commercial Datasets }
+        licensed: { whenVars: [ _license ], literal: 'true' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: summary
+        bullets:
+          - { label: License, template: '{licenseName} (`nonCommercialLicense: true`) — Personal and non-commercial use only per IMDb Non-Commercial Datasets terms.', whenVar: licenseName }
+        sections:
+          - { textVar: summary, whenVar: summary }
+          - heading: Available Dataset Files
+            arrayPath: files
+            collectLinkVars: [ url ]
+            itemVars:
+              url: { paths: [ href ] }
+              name: { paths: [ href ], steps: [ { op: regex, mode: capture, pattern: '/([^/]+)$', group: 1 } ] }
+            columns:
+              - { header: File, template: '{name}' }
+              - { header: URL, template: '{url}' }
+            recordTypes:
+              dataset: { type: string, template: '{name}' }
+              url: { type: string, template: '{url}' }
+              nonCommercialLicense: { type: bool, template: '{licensed}' }
+              license: { type: string, template: '{licenseName}' }
+          - heading: Dataset Files Described
+            unlessVar: fileCount
+            arrayPath: listed
+            itemVars:
+              name: { paths: [ name ], steps: [ { op: plainField, maxChars: 120 } ] }
+            listStyle: bullet
+            itemTemplate: '`{name}`'
+            recordTypes:
+              dataset: { type: string, template: '{name}' }
+              nonCommercialLicense: { type: bool, template: '{licensed}' }
+              license: { type: string, template: '{licenseName}' }
+        recordTypes:
+          title: { type: string, template: '{title}' }
+          nonCommercialLicense: { type: bool, template: '{licensed}' }
+          license: { type: string, template: '{licenseName}' }

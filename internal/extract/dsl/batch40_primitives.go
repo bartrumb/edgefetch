@@ -331,9 +331,17 @@ func isValidSelectAllIdent(s string) bool {
 	return true
 }
 
-// ValidateSelectAllExcludeCSS checks `excludeCss`, `withinCss`, and `parentHeading` on a `selectAll` spec (`""` when valid or absent).
+// ValidateSelectAllExcludeCSS checks `excludeCss`, `withinCss`, `parentHeading` and each field's `cssHtmlToMdExclude` on a `selectAll` spec (`""` when valid or absent).
 // Mirrored by validateSelectAllExcludeCssV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidateSelectAllExcludeCSS(sa HTMLSelectAllSpec) string {
+	for _, name := range sortedMapKeys(sa.Fields) {
+		if msg := validateHTMLToMdExclude(sa.Fields[name].CSSHTMLToMd, sa.Fields[name].CSSHTMLToMdExclude); msg != "" {
+			return "fields." + name + "." + msg
+		}
+		if sa.Fields[name].CSSHTMLToMdQuotes && len(sa.Fields[name].CSSHTMLToMd) == 0 {
+			return "fields." + name + ".cssHtmlToMdQuotes " + CSSHTMLToMdExcludeErrNoSource
+		}
+	}
 	if sa.WithinCSS != nil {
 		w := *sa.WithinCSS
 		if strings.TrimSpace(w) == "" || len(w) > MaxCSSHTMLToMdExcludeSelectorBytes {

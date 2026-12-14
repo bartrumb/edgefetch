@@ -1,0 +1,11 @@
+{
+  "adapterId": "api-docs-portals",
+  "mode": "html",
+  "inputUrl": "https://docs.example.com/reference/api/engine/",
+  "mockPayload": "<!doctype html><html><head><title>Engine API reference</title><meta name=\"description\" content=\"Reference for the Engine API.\"></head><body><article class=redoc-container><redoc spec-url=/reference/api/engine/v1.43.yaml lazy-rendering></redoc></article></body></html>",
+  "expectTitleIncludes": "Engine API reference",
+  "expectMarkdownIncludes": [
+    "https://docs.example.com/reference/api/engine/v1.43.yaml",
+    "Reference for the Engine API."
+  ]
+}

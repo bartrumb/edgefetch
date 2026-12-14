@@ -14,6 +14,20 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
 
 ### Fixed
+- `api-docs-portals` reads a page only when it holds an API reference (Redoc, Stoplight Elements or Swagger UI). It took
+  pages that only have a word such as "stoplight" in their text, and guides on documentation sites, and joined their
+  headings and lists into one paragraph. It now also gives the address of the spec when the page has a relative link, and
+  lists the operations of a Swagger UI page one per line.
+- Extractors that recognise a website platform on any host no longer take an article that only names the platform or links
+  to it. An article with a word such as "bullhorn", "blackboard" or "finalsite" lost its normal text to
+  `bullhorn-career-portal`, `blackboard-wcm` or `finalsite`; 31 extractors, among them `hubspot-cms`, `municipal-cms-pack`
+  and `newsletter-archives`, now look for the platform in the page's markup. `cms-price-transparency` asks for a link to a
+  price file. A Javadoc page with a name such as `VfsResource` is no longer read as a Finalsite school page.
+  `gorgias-reamaze` no longer takes an article that writes an address such as `assets.gorgias.help`.
+- A page, job feed, calendar or model reply with letters such as "İ", or with bytes that are not valid UTF-8, could stop
+  the program. The reader lowered the text, which changes its length, and then used positions from the copy.
+- An unexpected crash while a node reads one response now fails only that request with `internal_error` and writes
+  `crawl_request_panic` to the log. It used to end the node and all its other jobs.
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
 - `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of
@@ -31,11 +45,64 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - `ecfr` no longer repeats a title's name ("Title 16—Commercial Practices — Commercial Practices").
 - `oracle-commerce` names a search after the search term and reads prices written as text.
 - RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
+- Product lists that a page fades in while scrolling are read. A bike list returned only its introduction.
+- A menu that slides in on phones is no longer part of the page text.
+- `bosch-ebike-help` pages show the heading once, without the "Back" and share buttons. Menu entries are no longer
+  records.
+- Records show `&` as `&`, not `&amp;`, in all extractors and in `catalog`. Vendor and type filters with `&` match.
+- `courseleaf` reads the University of Texas catalog: full course numbers ("ACC 372T.13"), hours, descriptions and
+  requirements for every course, and the department as the title.
+- Status pages: Instatus pages list their components, a status.io feed is named after its host instead of an ID, and
+  GitHub's "Visit www.githubstatus.com" line is not a component.
+- `civicplus` reads the new CivicAlerts layout as a list with date, category, summary and link.
+- `readthedocs-sphinx` keeps headings, lists, links and code blocks. The text was one long line.
+- `klaviyo-attentive-forms` reads only home pages. It had claimed shop categories and help pages.
+- The bicycle part extractors list only links to documents as manuals, not menu entries such as "Brakes".
+- A `/sitemap.xml` address is requested once. `sap-rmk-jibe` asked for it a second time on every host.
+- An author, date or phone number already shown by the extractor is not repeated above it.
+- Smaller corrections: `freshdesk-portal` folders show when each article was updated, `agenda-portal-pack` names agenda
+  links and their date, `enterprise-ats-full` no longer uses "Single Position" as a job title, `peer-resale-fashion` shows
+  "Used" instead of "UsedCondition", and Google Sheets tables leave out the blank columns after the data.
 - Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
   `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Changelog, Reddit, sports, Puppet Forge, Prop 65, job board, FAQ, lyrics, Patreon and MusicBrainz pages are read by
+  pure-data specs (DSL batch 54).** 1,106 of 1,124 routes (98.4%) are pure data. This was the last batch. The output
+  changes where the old one was wrong or incomplete:
+  - `changelog-roadmap-pack`: boards and roadmaps of Canny are read, and all cards of a Productboard portal, with the
+    name of their tab; only 25 were. Entries keep their whole text with links, lists and code, and a day no longer gets a
+    time.
+  - `reddit-thread`: a comment holds only its own text, not the replies below it, and keeps paragraphs, quotes, lists and
+    code. Up to 200 comments are read instead of 25.
+  - `ncaa-espn`: a scoreboard lists every game as a table; the limit was 25. A game that has not started has no score.
+    Articles no longer end with share buttons and related stories.
+  - `ansible-puppet-forge` shows the readme of a module, its home page, its source and whether it is deprecated.
+  - `prop65-warnings` keeps the headings, lists and links of a page, and lists every row of a table of chemicals.
+  - `job-boards-jsonld-pack`: a job keeps its whole description with headings and lists, and all its places. A list of
+    jobs no longer takes the date and company of its first job, and a salary has no empty parts.
+  - `schema-faq-howto`: answers and steps keep links, lists and line breaks, and up to 200 are read.
+  - `genius-lyrics` no longer starts the text with the header of the page. The length limits are unchanged.
+  - `patreon-public` lists the latest posts of a creator. The old list showed the benefits of the tiers as posts. Tiers
+    have their price with the currency that the page gives, and the page of one post is read.
+  - `musicbrainz-coverart` keeps the links, the headings and all columns of a page.
+- JSON-LD with an unescaped quote or line break inside a text is read by all extractors.
+- `townnews-blox` finds an article that is not the first item of the page's JSON-LD.
+- **Forum, gist, parcel tracking, court and directory extractors are pure-data specs (DSL batch 53).** 1,096 of 1,124
+  routes (97.5%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `xenforo-thread`, `vanilla-forums`, `classic-forum-pack` and `modern-community-pack`: quotes stand where the page has
+    them, with the page's own "X said:" line, quoted code keeps its lines, and links in posts are kept. All posts of a page are read, up to 50 or
+    more; the limit was 25. Replies on later pages have their number in the thread, and the first post there is no longer
+    called the original post. Times without a time zone no longer get one.
+  - `github-gist` keeps the indentation and empty lines of the code, and names the language.
+  - `aftership-tracking-page` and `branded-tracking-pack` read ParcelPanel pages and no longer read pages of other
+    services as tracking pages.
+  - `gorgias-reamaze` uses the article links of the page. Links built from a name alone did not work.
+  - `pacer-case-locator` and `state-court-portals` keep the links and the answers of a page, and show the heading once.
+  - `imdb-datasets` lists the dataset files that a page describes. `bandcamp` shows all tags of an album.
+  - `townnews-blox` shows author and date and leaves out teasers and donation requests.
+  - `chambermaster-growthzone` shows the whole address, opening hours and all of the "About" text of a member.
 - **Storefront, recipe, software and help center extractors are pure-data specs (DSL batch 52).** 1,081 of 1,124 routes
   (96.2%) are pure data. The output changes where the old one was wrong or incomplete:
   - `headless-commerce`, `legacy-cart` and `sfcc-demandware`: show availability, category, MPN, color, rating and

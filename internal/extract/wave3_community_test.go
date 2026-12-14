@@ -11,7 +11,7 @@ import (
 func TestWave3CommunityHTMLModesPositiveAndNegative(t *testing.T) {
 	// 1. #242 chambermaster-growthzone (via Round2RunHTML chambermaster_html)
 	cmHTML := `<!doctype html><html><head><title>Business Directory Search | Brownstown Chamber</title><meta property="og:site_name" content="Brownstown Chamber of Commerce"></head><body><h1>Business Directory Search</h1><div class="mn-content"><div class="mn-module-content"><div class="mn-listing"><a href="/list/member/main-street-bakery-101">Main Street Bakery</a><p>Artisan sourdough and pastries in downtown Brownstown.</p></div><div class="mn-event"><a href="/events/details/chamber-mixer-42">Monthly Chamber Networking Mixer</a></div></div></div></body></html>`
-	cmRes := Round2RunHTML("chambermaster_html", cmHTML, "https://www.brownstownchamber.org/list/", "")
+	cmRes := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmHTML, "https://www.brownstownchamber.org/list/")
 	if cmRes == nil || cmRes.ExtractorID != "chambermaster-growthzone" {
 		t.Fatalf("chambermaster positive failed: %+v", cmRes)
 	}
@@ -19,10 +19,10 @@ func TestWave3CommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("chambermaster missing expected items:\n%s", cmRes.Markdown)
 	}
 	cmEmpty := `<!doctype html><html><head><title>Directory</title></head><body><div class="mn-content"></div></body></html>`
-	if got := Round2RunHTML("chambermaster_html", cmEmpty, "https://www.brownstownchamber.org/list/", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmEmpty, "https://www.brownstownchamber.org/list/"); got != nil {
 		t.Fatalf("chambermaster empty mn-content must return nil, got %+v", got)
 	}
-	if got := Round2RunHTML("chambermaster_html", cmHTML, "https://example.chambermaster.com/login", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmHTML, "https://example.chambermaster.com/login"); got != nil {
 		t.Fatalf("chambermaster /login must return nil")
 	}
 
@@ -260,12 +260,12 @@ func TestWave3CommunityNonHijackAndASPNetDateBounds(t *testing.T) {
 
 	// Finding 5: chambermaster-growthzone MUST NOT hijack "tar-gz-" / "gz-" in generic class/url
 	gzHTML := `<!doctype html><html><head><title>Archive Tools</title></head><body><div class="tar-gz-box"><p>Download compressed archive packages safely.</p><ul><li>tar.gz format</li></ul></div></body></html>`
-	if got := Round2RunHTML("chambermaster_html", gzHTML, "https://tools.example.org/tar-gz-info", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", gzHTML, "https://tools.example.org/tar-gz-info"); got != nil {
 		t.Fatalf("chambermaster-growthzone hijacked unrelated page containing 'gz-': %+v", got)
 	}
 	// Positive GrowthZone gz-card MUST still match
 	gzCardHTML := `<!doctype html><html><head><title>Members</title></head><body><div class="gz-card"><a href="/list/member/acme">Acme Co</a><p>Local manufacturing partner.</p></div></body></html>`
-	if got := Round2RunHTML("chambermaster_html", gzCardHTML, "https://chamber.example.org/list", ""); got == nil || got.ExtractorID != "chambermaster-growthzone" {
+	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", gzCardHTML, "https://chamber.example.org/list"); got == nil || got.ExtractorID != "chambermaster-growthzone" {
 		t.Fatalf("chambermaster-growthzone gz-card positive failed: %+v", got)
 	}
 

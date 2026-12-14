@@ -88,7 +88,11 @@ func catalogRecordsToMaps(recs []CatalogRecord) []map[string]any {
 	if len(recs) == 0 {
 		return nil
 	}
-	b, err := json.Marshal(recs)
+	decoded := make([]CatalogRecord, len(recs))
+	for i, r := range recs {
+		decoded[i] = decodeRecordAmpersands(r)
+	}
+	b, err := json.Marshal(decoded)
 	if err != nil {
 		return nil
 	}

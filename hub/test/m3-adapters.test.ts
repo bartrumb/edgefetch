@@ -263,7 +263,7 @@ test('M3-4 (Item #3): xenforo-thread extracts posts/authors/timestamps/quotes wi
   assert.equal(res.body.detected?.adapter, 'xenforo-thread');
   const md = String(res.body.markdown ?? '');
   assert.ok(md.includes('Original Post — TorqueRider'));
-  assert.ok(md.includes('> **TorqueRider said:**'));
+  assert.ok(md.includes('> TorqueRider said:'));
   assert.equal(md.includes('Click to expand...'), false);
   assert.equal(md.includes('Hidden signature footer'), false);
   assert.equal(md.includes('Sidebar Ads'), false);

@@ -824,5 +824,62 @@ htmlRoutes:
   - id: vanilla-forums
     match:
       exactSegments: false
-    uses: legacy/vanilla_forums_html
-    justification: Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing.
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, _first ] }
+      source:
+        kind: html
+        html:
+          selectAll:
+            posts:
+              css: '.ItemDiscussion, .ItemComment'
+              maxItems: 100
+              fields:
+                domId: { cssAttr: { selector: ':scope', attr: id } }
+                author: { cssText: [ '.Author a.Username', .Username, .Author ] }
+                time: { cssAttr: { selector: 'time[datetime]', attr: datetime } }
+                timeText: { cssText: [ time, .DateCreated ] }
+                text: { cssText: [ .Message.userContent, .Message ] }
+                md: { cssHtmlToMd: [ .Message.userContent, .Message ], cssHtmlToMdExclude: [ 'script, style, noscript, template, svg', '.UserSignature, .Reactions, .FlagButton, .QuoteLink, .ShareLinks, .Options' ], cssHtmlToMdQuotes: true }
+      collections:
+        shown: { arrayPath: posts, filter: { all: [ { field: md, op: matches, value: '\S' } ] } }
+      vars:
+        _first: { paths: [ 'shown[0].md' ], steps: [ { op: regex, mode: match, pattern: '\S' } ] }
+        heading: { cssText: [ '.PageTitle h1', h1 ], steps: [ { op: plainField, maxChars: 400 } ] }
+        ogTitle: { metaKeys: [ 'og:title' ], steps: [ { op: plainField, maxChars: 400 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 400 } ] }
+        title: { coalesceVars: [ heading, ogTitle, pageTitle ] }
+        hasOp: { paths: [ 'shown[0].domId' ], steps: [ { op: regex, mode: match, pattern: '^Discussion_' } ] }
+        opAuthor: { whenVars: [ hasOp ], paths: [ 'shown[0].author' ], steps: [ { op: plainField, maxChars: 160 } ] }
+        opTime: { whenVars: [ hasOp ], paths: [ 'shown[0].time' ], steps: [ { op: plainField, maxChars: 64 } ] }
+        total: { lenOf: shown }
+        returned: { lenOf: shown }
+      emit:
+        titleTemplate: '{title}'
+        authorVar: opAuthor
+        publishedTimeVar: opTime
+        preserveBodyLinksFromVar: posts
+        linkTemplates: [ '{requestUrl}' ]
+        sections:
+          - arrayPath: shown
+            requireItemVar: md
+            itemVars:
+              md: { paths: [ md ], markdownFormatted: true }
+              author: { paths: [ author ], steps: [ { op: plainField, maxChars: 160 } ] }
+              time: { paths: [ time ], steps: [ { op: plainField, maxChars: 64 } ] }
+              timeText: { paths: [ timeText ], steps: [ { op: plainField, maxChars: 64 } ] }
+              when: { coalesceVars: [ time, timeText ] }
+              isFirst: { paths: [ domId ], steps: [ { op: regex, mode: match, pattern: '^Discussion_' } ] }
+              label: { whenVars: [ isFirst ], literal: Original Post, default: Reply }
+              byline: { whenVars: [ author ], template: ' — **{author}**' }
+              stamp: { whenVars: [ when ], template: ' · {when}' }
+              id: { paths: [ domId ], steps: [ { op: regex, mode: capture, pattern: '_([0-9]{1,12})$', group: 1 } ] }
+              excerpt: { paths: [ text ], steps: [ { op: plainField, maxChars: 300 } ] }
+            itemBlockTemplate: "### {label}{byline}{stamp}\n\n{md}"
+            recordTypes:
+              position: { type: int, template: '{index1}' }
+              id: { type: string, template: '{id}' }
+              author: { type: string, template: '{author}' }
+              publishedAt: { type: string, template: '{time}' }
+              excerpt: { type: string, template: '{excerpt}' }
+        pagination: { totalVar: total, returnedVar: returned }

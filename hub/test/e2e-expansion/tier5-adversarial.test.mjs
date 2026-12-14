@@ -2730,7 +2730,7 @@ describe('Tier 5 — Iteration 4 Adversarial Hardening (R4-TS-1..R4-TS-4 & R4-GO
     assert.equal(xfQuoteRes.status, 200);
     const xfQuoteMd = xfQuoteRes.body.markdown ?? '';
     assert.ok(!hasUnescapedEvilLink(xfQuoteMd), `xenforo quoteTitle leaked clickable link: ${xfQuoteMd}`);
-    assert.ok(xfQuoteMd.includes('> **\\[QuotePhish\\]') && !xfQuoteMd.includes('\\\\['));
+    assert.ok(xfQuoteMd.includes('> \\[QuotePhish\\]') && !xfQuoteMd.includes('\\\\['));
 
     // R9-GO-3: giant-liv-bikes <main> p fallback and nfpa plain-text toBodyMD leading # heading escaping
     const giantR9Url = 'https://www.giant-bicycles.com/us/defy-r9-test';

@@ -1,0 +1,12 @@
+{
+  "adapterId": "modern-community-pack",
+  "mode": "html",
+  "inputUrl": "https://community.circle.so/c/product-tips/welcome-new-members",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Welcome new members | Tips</title><script src=\"https://assets-v2.circle.so/app.js\"></script></head><body><main><h1 class=\"post-show__title\">Welcome new members</h1><span class=\"post-author__name\">Noor Haddad</span><time datetime=\"2026-11-18T14:00:00Z\">Nov 18</time><div class=\"post__body\"><div class=\"trix-content\"><p>Send a short message on the first day.</p><blockquote>Say what to do next.</blockquote></div></div></main></body></html>",
+  "expectTitleIncludes": "Welcome new members",
+  "expectMarkdownIncludes": [
+    "Noor Haddad",
+    "Send a short message on the first day.",
+    "> Say what to do next."
+  ]
+}

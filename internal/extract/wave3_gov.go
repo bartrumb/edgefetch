@@ -3,26 +3,9 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"math"
 	"net/url"
-	"strconv"
 	"strings"
 )
-
-var wave3GovTitleOpts = waveNegativeTitleOpts{
-	ExtraNotFoundWordTokens: []string{"406", "not acceptable", "forbidden"},
-	ExtraErrorPrefixes: []string{
-		"str_error_page_title",
-		"opengov - page not found", "opengov-page not found", "opengov \u2013 page not found", "opengov \u2014 page not found",
-	},
-	ExtraGenericTitles: []string{
-		"welcome to portal home", "search", "message bar",
-		"accela citizen access", "selfservice public site", "arcgis hub",
-		"public portal", "public portal | civicclerk", "public portal|civicclerk",
-		"public portal - civicclerk", "public portal-civicclerk",
-		"public portal \u2022 civicclerk", "public portal\u2022civicclerk",
-	},
-}
 
 const (
 	wave3GovMaxHTMLBytes = 2 * 1024 * 1024
@@ -229,100 +212,4 @@ func wave3GovRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *Declar
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
-}
-
-func wave3GovPlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3GovStringVal(v), maxLen)
-}
-
-func wave3GovStringVal(v any) string {
-	switch tv := v.(type) {
-	case string:
-		return strings.TrimSpace(tv)
-	case json.Number:
-		return tv.String()
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return ""
-		}
-		if tv == math.Trunc(tv) {
-			return strconv.FormatInt(int64(tv), 10)
-		}
-		return strconv.FormatFloat(tv, 'f', -1, 64)
-	case int:
-		return strconv.Itoa(tv)
-	case int64:
-		return strconv.FormatInt(tv, 10)
-	case bool:
-		if tv {
-			return "true"
-		}
-		return "false"
-	default:
-		return ""
-	}
-}
-
-func wave3GovExtractBalancedJSONAfterNeedle(src, needle string, maxScan int) map[string]any {
-	var emptyFallback map[string]any
-	offset := 0
-	for attempt := 0; attempt < 6 && offset < len(src); attempt++ {
-		rel := strings.Index(src[offset:], needle)
-		if rel < 0 {
-			break
-		}
-		after := offset + rel + len(needle)
-		openRel := strings.IndexByte(src[after:], '{')
-		if openRel < 0 {
-			break
-		}
-		openIdx := after + openRel
-		depth := 0
-		inStr := false
-		esc := false
-		endCap := openIdx + maxScan
-		if endCap > len(src) {
-			endCap = len(src)
-		}
-		matchedEnd := -1
-		for i := openIdx; i < endCap; i++ {
-			ch := src[i]
-			if inStr {
-				if esc {
-					esc = false
-				} else if ch == '\\' {
-					esc = true
-				} else if ch == '"' {
-					inStr = false
-				}
-				continue
-			}
-			switch ch {
-			case '"':
-				inStr = true
-			case '{':
-				depth++
-			case '}':
-				depth--
-				if depth == 0 {
-					matchedEnd = i
-					if parsed, ok := decodeJSONWithNumbers([]byte(src[openIdx : i+1])); ok {
-						if obj, _ := parsed.(map[string]any); obj != nil {
-							if len(obj) > 0 {
-								return obj
-							}
-							if emptyFallback == nil {
-								emptyFallback = obj
-							}
-						}
-					}
-				}
-			}
-			if matchedEnd >= 0 {
-				break
-			}
-		}
-		offset = after
-	}
-	return emptyFallback
 }

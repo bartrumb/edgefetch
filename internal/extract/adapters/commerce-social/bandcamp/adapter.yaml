@@ -23,5 +23,63 @@ htmlRoutes:
         - bandcamp.com
         - www.bandcamp.com
       exactSegments: false
-    uses: legacy/bandcamp_html
-    justification: "Decodes HTML-escaped data-tralbum JSON attributes with tracklist duration formatting and lyrics."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title, _music ], rejectNegativeShell: true, genericTitles: [ search, menu, navigation, bandcamp ], extraNotFoundSubstrings: [ forbidden ] }
+      source:
+        kind: html
+        html:
+          jsObjects: { album: { locate: [ { anchor: data-tralbum, attribute: true, maxBytes: 1500000 } ], maxDepth: 32 } }
+          jsonLd: { music: { types: [ MusicAlbum, MusicRecording ], maxNodes: 4 } }
+      collections:
+        tracks: { arrayPaths: [ album.trackinfo, 'music[0].track.itemListElement' ], limit: 50 }
+      vars:
+        _albumType: { paths: [ album.item_type, album.current.type, album.current.title, album.artist ], pathTypes: [ string ] }
+        _ldName: { paths: [ 'music[0].name' ], pathTypes: [ string ] }
+        _music: { coalesceVars: [ _albumType, _ldName ] }
+        heading: { cssText: [ 'h2.trackTitle', h1 ] }
+        title: { paths: [ album.current.title, 'music[0].name' ], pathTypes: [ string ], fallbackVar: heading, steps: [ { op: plainField, maxChars: 240 } ] }
+        artist: { paths: [ album.artist, 'music[0].byArtist.name', 'music[0].byArtist[0].name' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+        released: { paths: [ album.album_release_date, album.current.release_date, 'music[0].datePublished' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 48 } ] }
+        amount: { paths: [ album.current.minimum_price ], pathTypes: [ number ] }
+        isFree: { coalesceVars: [ amount ], steps: [ { op: regex, mode: match, pattern: '^0(?:\.0+)?$' } ] }
+        freeText: { whenVars: [ isFree ], literal: 'Name Your Price / Free' }
+        currency: { paths: [ album.current.currency ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8 } ] }
+        plain: { coalesceVars: [ amount ], steps: [ { op: formatNumber, number: { decimals: 2 } } ] }
+        paid: { whenVars: [ plain, currency ], template: '{plain} {currency}' }
+        price: { coalesceVars: [ freeText, paid, plain ] }
+        keywords: { paths: [ 'music[0].keywords' ], join: ', ', limit: 30, each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 }, { op: trim } ] } }
+        pageTags: { cssAllText: { selector: '.tralbum-tags .tag, a.tag', limit: 12, join: ', ' }, steps: [ { op: plainField, maxChars: 400 } ] }
+        tags: { coalesceVars: [ keywords, pageTags ] }
+        about: { paths: [ album.current.about, 'music[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1600 } ] }
+        description: { coalesceVars: [ about ], steps: [ { op: truncate, maxChars: 260 } ] }
+        trackNames: { paths: [ tracks ], pathTypes: [ array ], join: "\n", each: { paths: [ title, item.name, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] } }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        authorVar: artist
+        publishedTimeVar: released
+        bullets:
+          - { label: Artist, template: '{artist}', whenVar: artist }
+          - { label: Release Date, template: '{released}', whenVar: released }
+          - { label: Price, template: '{price}', whenVar: price }
+          - { label: Tags, template: '{tags}', whenVar: tags }
+        sections:
+          - { heading: About, textVar: about, whenVar: about }
+          - heading: Tracklist
+            arrayPath: tracks
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ title, item.name, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }
+              number: { paths: [ track_num, position ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 12 } ] }
+              length: { paths: [ duration ], pathTypes: [ number ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: regex, mode: capture, pattern: '^(\d+)', group: 1 }, { op: formatDuration, duration: { style: clock } }, { op: regex, mode: replace, pattern: '^0', to: '' } ] }
+            columns:
+              - { header: '#', template: '{number}', emptyValue: '-' }
+              - { header: Track, template: '{name}' }
+              - { header: Duration, template: '{length}', emptyValue: '-' }
+        recordTypes:
+          title: { type: string, template: '{title}' }
+          artist: { type: string, template: '{artist}' }
+          releaseDate: { type: string, template: '{released}' }
+          price: { type: string, template: '{price}' }
+          tracks: { type: array, template: '{trackNames}', sep: "\n" }

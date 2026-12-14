@@ -26,7 +26,7 @@ const (
 	// MaxJSObjectAnchorChars caps a locator anchor (a literal, never a regex).
 	MaxJSObjectAnchorChars = 128
 	// MaxJSObjectOccurrences caps how many occurrences of an anchor one locator may inspect when maxOccurrences > 1.
-	MaxJSObjectOccurrences = 8
+	MaxJSObjectOccurrences = 32
 	// DefaultJSObjectBytes / MaxJSObjectBytes bound the bytes one locator scans for the closing brace.
 	DefaultJSObjectBytes = 250_000
 	MaxJSObjectBytes     = 1_500_000
@@ -88,6 +88,17 @@ func readJSObject(body string, spec HTMLJSObjectSpec) map[string]any {
 func readJSValue(body string, spec HTMLJSObjectSpec) any { return readJSValueWith(body, spec, nil) }
 
 func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) (string, bool)) any {
+	if spec.NextFlight {
+		body = nextFlightText(body)
+	}
+	return readJSValueIn(body, spec, jsLiteral)
+}
+
+// readJSValueIn is readJSValueWith for a caller that already joined the page's `nextFlight` stream.
+func readJSValueIn(body string, spec HTMLJSObjectSpec, jsLiteral func(string) (string, bool)) any {
+	if body == "" {
+		return nil
+	}
 	depth := spec.MaxDepth
 	if depth <= 0 {
 		depth = DefaultJSObjectDepth
@@ -112,6 +123,9 @@ func readJSValueWith(body string, spec HTMLJSObjectSpec, jsLiteral func(string) 
 			val = locateJSValue(src, loc, depth, spec.AllowArray, spec.RequirePaths, jsLiteral)
 		}
 		if val != nil {
+			if spec.NextFlight {
+				return (&nextFlightRefs{stream: src}).resolve(val)
+			}
 			return val
 		}
 	}
@@ -256,6 +270,7 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 		afterAnchor := idx + len(loc.Anchor)
 		searchFrom = afterAnchor
 		pos := afterAnchor
+		value := src // the text that holds the value: the page, or the string inside JSON.parse('...')
 		var openCh, closeCh byte = '{', '}'
 		if loc.Assign {
 			pos = skipJSObjectSpace(src, pos)
@@ -270,6 +285,11 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 				openCh, closeCh = '{', '}'
 			} else if allowArray && src[pos] == '[' {
 				openCh, closeCh = '[', ']'
+			} else if inner, ok := jsonParseArgument(src, pos, maxBytes); ok && (inner[0] == '{' || (allowArray && inner[0] == '[')) {
+				value, pos = inner, 0
+				if inner[0] == '[' {
+					openCh, closeCh = '[', ']'
+				}
 			} else {
 				continue
 			}
@@ -292,12 +312,12 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 		var parsed any
 		ok := false
 		if loc.JSLiteral && jsLiteral != nil {
-			if strict, valid := jsLiteral(src[pos:min(pos+maxBytes, len(src))]); valid {
+			if strict, valid := jsLiteral(value[pos:min(pos+maxBytes, len(value))]); valid {
 				// Quoting keys can lengthen the text, so the rewritten JSON may be up to twice as long.
 				parsed, ok = decodeBoundedJSON([]byte(strict), 2*maxBytes, maxDepth, 0)
 			}
-		} else if end := balancedDelimEnd(src, pos, openCh, closeCh, maxBytes); end >= 0 {
-			parsed, ok = decodeBoundedJSON([]byte(src[pos:end]), maxBytes, maxDepth, 0)
+		} else if end := balancedDelimEnd(value, pos, openCh, closeCh, maxBytes); end >= 0 {
+			parsed, ok = decodeBoundedJSON([]byte(value[pos:end]), maxBytes, maxDepth, 0)
 		}
 		if !ok {
 			continue
@@ -323,6 +343,21 @@ func locateJSValue(src string, loc JSObjectLocator, maxDepth int, allowArray boo
 		}
 	}
 	return emptyFallback
+}
+
+// jsonParseArgument returns the decoded string of a `JSON.parse('...')` or `JSON.parse("...")` call that starts at pos.
+func jsonParseArgument(src string, pos, maxBytes int) (string, bool) {
+	const call = "JSON.parse("
+	if !strings.HasPrefix(src[pos:], call) {
+		return "", false
+	}
+	pos = skipJSObjectSpace(src, pos+len(call))
+	if pos >= len(src) || (src[pos] != '"' && src[pos] != '\'') {
+		return "", false
+	}
+	text, ok := unquoteJSStringLiteralBounded(src, pos, maxBytes)
+	text = strings.TrimSpace(text)
+	return text, ok && text != ""
 }
 
 func skipJSObjectSpace(src string, pos int) int {
@@ -439,6 +474,9 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 			}
 			if loc.Attribute && (loc.Assign || loc.ScriptTag || jo.AllowArray) {
 				return fmt.Sprintf("%s.attribute reads one JSON object, so not with assign, scriptTag or allowArray", la)
+			}
+			if jo.NextFlight && (loc.ScriptTag || loc.Attribute) {
+				return fmt.Sprintf("%s: nextFlight reads the page's data stream, so not with scriptTag or attribute", la)
 			}
 			if loc.MaxOccurrences < 0 || loc.MaxOccurrences > MaxJSObjectOccurrences {
 				return fmt.Sprintf("%s.maxOccurrences must be 0..%d", la, MaxJSObjectOccurrences)

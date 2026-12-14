@@ -3,6 +3,7 @@ package dsl
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -386,9 +387,15 @@ func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any 
 				if len(keys) > MaxCollectionItems {
 					keys = keys[:MaxCollectionItems]
 				}
+				arrays := slices.ContainsFunc(keys, func(k string) bool { _, ok := child[k].([]any); return ok })
 				for _, k := range keys {
-					if arr, ok := child[k].([]any); ok {
-						if !emitArray(parent, arr, k) {
+					switch val := child[k].(type) {
+					case []any:
+						if !emitArray(parent, val, k) {
+							return out
+						}
+					case map[string]any: // beside arrays an object is something else, such as an error or a summary
+						if !arrays && len(val) > 0 && !emit(parent, val, st.KeyField, k) {
 							return out
 						}
 					}

@@ -1,0 +1,19 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "html",
+  "inputUrl": "https://www.espn.com/nfl/scoreboard",
+  "mockPayload": "<!doctype html><html><head><title>NFL Scores, 2026 Season - ESPN</title><meta name=\"description\" content=\"Live scores for every game of the season.\"></head><body><h1>NFL Scoreboard</h1><main><p>Games of week 15</p></main><script>window['__espnfitt__']={\"app\": {\"ads\": {\"scoreboard\": \"banner-scoreboard\"}}, \"page\": {\"content\": {\"headerscoreboard\": {\"evts\": []}, \"scoreboard\": {\"league\": {\"name\": \"NFL\"}, \"evts\": [{\"id\": \"9001\", \"shortName\": \"RIV @ HAR\", \"link\": \"/nfl/game/_/gameId/9001/rivers-harbor\", \"date\": \"2026-12-11T01:15Z\", \"competitors\": [{\"id\": \"1\", \"abbrev\": \"HAR\", \"displayName\": \"Harbor City Anchors\", \"shortDisplayName\": \"Anchors\", \"isHome\": true, \"links\": \"/nfl/team/_/name/har/x\", \"records\": [{\"name\": \"overall\", \"summary\": \"7-6\"}, {\"name\": \"Home\", \"summary\": \"4-2\"}], \"score\": 9}, {\"id\": \"2\", \"abbrev\": \"RIV\", \"displayName\": \"River Town Otters\", \"shortDisplayName\": \"Otters\", \"isHome\": false, \"links\": \"/nfl/team/_/name/riv/x\", \"records\": [{\"name\": \"overall\", \"summary\": \"10-3\"}, {\"name\": \"Home\", \"summary\": \"4-2\"}], \"score\": 10}], \"status\": {\"detail\": \"Final\", \"description\": \"Final\", \"state\": \"post\"}, \"vnue\": {\"fullName\": \"Pier Stadium\"}, \"broadcasts\": [{\"name\": \"Channel 5\"}], \"lnescrs\": {\"awy\": [0, 0, 7, 3], \"hme\": [0, 3, 0, 6]}, \"rcpDta\": {\"text\": \"Otters hold on to win by one point\", \"hrf\": \"https://www.espn.com/nfl/recap?gameId=9001\"}, \"ldrs\": [{\"name\": \"T. Example\", \"teamAbbrev\": \"RIV\", \"category\": \"PASS\", \"href\": \"/nfl/player/_/id/1/t-example\", \"stats\": [{\"label\": \"\", \"value\": \"24/38\"}, {\"label\": \"YDS\", \"value\": \"266\"}]}]}, {\"id\": \"9002\", \"shortName\": \"MTN @ LAK\", \"link\": \"/nfl/game/_/gameId/9002/mountain-lake\", \"date\": \"2026-12-15T01:15Z\", \"competitors\": [{\"id\": \"3\", \"abbrev\": \"LAK\", \"displayName\": \"Lake Side Herons\", \"shortDisplayName\": \"Herons\", \"isHome\": true, \"links\": \"/nfl/team/_/name/lak/x\", \"records\": [{\"name\": \"overall\", \"summary\": \"8-4\"}, {\"name\": \"Home\", \"summary\": \"4-2\"}]}, {\"id\": \"4\", \"abbrev\": \"MTN\", \"displayName\": \"Mountain Goats\", \"shortDisplayName\": \"Goats\", \"isHome\": false, \"links\": \"/nfl/team/_/name/mtn/x\", \"records\": [{\"name\": \"overall\", \"summary\": \"8-4\"}, {\"name\": \"Home\", \"summary\": \"4-2\"}]}], \"status\": {\"detail\": \"12/14 - 8:15 PM EST\", \"description\": \"Scheduled\", \"state\": \"pre\"}, \"vnue\": {\"fullName\": \"Heron Field\"}}], \"pgeHding\": \"NFL Scoreboard\"}}}};</script></body></html>",
+  "expectTitleIncludes": "NFL Scoreboard",
+  "expectMarkdownIncludes": [
+    "[RIV @ HAR](https://www.espn.com/nfl/game/_/gameId/9001/rivers-harbor) | HAR 9 - RIV 10 | Final",
+    "By period: away 0-0-7-3, home 0-3-0-6",
+    "24/38, 266 YDS"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

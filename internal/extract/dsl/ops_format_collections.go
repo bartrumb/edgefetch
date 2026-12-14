@@ -2890,35 +2890,15 @@ func evalStage2Var(
 			if val == "" && spec.RegexExtract != nil {
 				rx := spec.RegexExtract
 				if getCachedLinearRegex(rx.Pattern) != nil {
-					var corpus string
-					if rx.Source == "doc_text_and_img_alts" {
-						doc := hctx.getDoc()
-						imgs := doc.selectNodes("img[alt]", 80)
-						alts := make([]string, 0, len(imgs))
-						for _, im := range imgs {
-							alts = append(alts, im.attrOrEmpty("alt"))
-						}
-						corpus = doc.text() + " " + strings.Join(alts, " ")
-					} else if rx.Source == "probe" {
-						// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
-						corpus = hctx.rawHTML
-						if len(corpus) > 65536 {
-							corpus = corpus[:65536]
-						}
-					} else if rx.Source == "raw" {
-						// P29: the whole raw body (bounded by MaxHTMLBytes); RE2 keeps the scan linear.
-						corpus = hctx.rawHTML
-						if len(corpus) > MaxHTMLBytes {
-							corpus = corpus[:MaxHTMLBytes]
-						}
+					var grp string
+					var okGrp bool
+					if rx.Source == "raw" || rx.Source == "markup" {
+						// The whole body (bounded by MaxHTMLBytes), or only its markup; RE2 keeps the scan linear.
+						grp, okGrp = evalRegexExtractOnPage(rx, hctx.rawHTML, hctx.baseURL)
 					} else {
-						ch := hctx.getCleanHTML()
-						if len(ch) > 200_000 {
-							ch = ch[:200_000]
-						}
-						corpus = ch
+						grp, okGrp = evalCachedLinearRegexSubmatch(rx.Pattern, hctx.regexCorpus(rx.Source), rx.Group)
 					}
-					if grp, okGrp := evalCachedLinearRegexSubmatch(rx.Pattern, corpus, rx.Group); okGrp {
+					if okGrp {
 						switch rx.Transform {
 						case "upper":
 							val = strings.ToUpper(grp)

@@ -232,10 +232,6 @@ var manualAuditAnnotations = map[string]struct {
 		verdict: "needs-primitive:html-table-kv",
 		notes:   "Verified wave3GTINExtractFCCTestReportHTML (L2327-2408): extracts 2-col table KV rows via doc.TableRows, scans exhibit <a> links with wave3GTINIsFCCExhibitLink filter, and extracts fcc_id via query/regex.",
 	},
-	"htmlMode:prop65_warnings_html": {
-		verdict: "needs-primitive:html-table-kv",
-		notes:   "Verified wave3GTINExtractProp65WarningsHTML (L2518-2681): combines doc.DLMap('dl'), multi-column doc.TableRows('table') with header-based Record mapping, paragraph selection, and CAS regex capture.",
-	},
 	"htmlMode:jira_public_html": {
 		verdict: "needs-primitive:negative-shell-guard",
 		notes:   "Verified wave3DevExtractJiraHTML (L1853-1908): reads fixed DOM IDs (#summary-val, #key-val, #type-val, #status-val, #priority-val, #resolution-val, #description-val) into KV bullets + prose; only blocked by negative-shell-guard.",

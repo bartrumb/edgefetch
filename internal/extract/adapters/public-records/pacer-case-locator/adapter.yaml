@@ -24,5 +24,28 @@ htmlRoutes:
         - pacer.uscourts.gov
         - ecf.dcd.uscourts.gov
         - pacer.login.uscourts.gov
-    uses: legacy/pacer_case_locator_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    dslV2:
+      # The login pages must not be answered, so that the content check reports a login wall.
+      guard: { requireVars: [ title, _content, _open ], rejectNegativeShell: true, genericTitles: [ search, menu, navigation, pacer ], extraNotFoundSubstrings: [ forbidden ] }
+      source: { kind: html }
+      vars:
+        _loginUrl: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)(?:pacer\.login\.uscourts\.gov|csologin/login|/cgi-bin/login)' } ] }
+        _password: { cssAttr: { selector: 'input[type="password"]', attr: type } }
+        title: { cssText: [ h1 ], steps: [ { op: plainField, maxChars: 240 } ] }
+        pageTitle: { cssText: [ 'head title', title ], steps: [ { op: plainField, maxChars: 240 } ] }
+        _titles: { template: '{title}|{pageTitle}' }
+        _loginTitle: { coalesceVars: [ _titles ], steps: [ { op: regex, mode: match, pattern: '(?i)(?:^|\|\s*|pacer:\s*)(?:log\s?in|sign\s?in|manage pacer account)' } ] }
+        _open: { literal: '1', steps: [ { op: when, when: { var: _loginUrl, op: truthy, not: true } }, { op: when, when: { var: _password, op: truthy, not: true } }, { op: when, when: { var: _loginTitle, op: truthy, not: true } } ] }
+        description: { metaKeys: [ description ], steps: [ { op: plainField, maxChars: 600 } ] }
+        body: { cssHtmlToMd: [ main, article ], cssHtmlToMdExclude: [ h1, header, nav, footer, form ], markdownFormatted: true }
+        _content: { coalesceVars: [ body, description ] }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        introVar: description
+        bodyVar: body
+        preserveBodyLinksFromVar: body
+        recordTypes:
+          title: { type: string, template: '{title}' }
+          url: { type: string, template: '{requestUrl}' }

@@ -1238,11 +1238,11 @@ func b50Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *Dec
 	case "recharge_bold_subscriptions_html":
 		res = b50Wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID)
 	case "aftership_tracking_html":
-		res = wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID)
+		res = b53Wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID)
 	case "branded_tracking_pack_html":
-		res = wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID)
+		res = b53Wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID)
 	case "gorgias_reamaze_html":
-		res = wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID)
+		res = b53Wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID)
 	case "klaviyo_attentive_forms_html":
 		res = b50Wave3StoreExtractKlaviyoAttentiveHTML(rawHTML, baseURL, extractorID)
 	}

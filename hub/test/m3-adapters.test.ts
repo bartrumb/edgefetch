@@ -12,6 +12,7 @@ import {
   extractHtmlDocument,
   isTrustedTwinRedirectUrl,
 } from '../src/scrape';
+import { executeExtractCall } from '../src/search-index';
 import { MAX_WASM_INPUT_BYTES, resetIsolateBudgetForTests } from '../src/wasm-bridge';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
@@ -401,6 +402,34 @@ test('M3-6 (Item #5): bigcommerce-store Stencil BCData + /xmlsitemap.php twin + 
   // 3. Declared BigCommerce domains request HTML instead of origin text/markdown
   assert.equal(hasHtmlSiteAdapterForHost('https://ascolour.com/classic-organic-tee-5026g/'), true);
   assert.equal(hasHtmlSiteAdapterForHost('https://demo.mybigcommerce.com/helmet-1/'), true);
+
+  // 4. `extract` does the same: the store answers Markdown unless the request asks for HTML.
+  const extractSeat = async (url: string, headers?: Record<string, string>) => {
+    const accepts: string[] = [];
+    const out = await executeExtractCall({
+      payload: { urls: [url], noCache: true, ephemeral: true, ...(headers ? { headers } : {}) },
+      env: {},
+      selfHost: 'hub.test.local',
+      executeHubFetch: async (_target, rawBody) => {
+        const req = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string; accept?: string }> }).requests[0]!;
+        accepts.push(req.accept ?? '');
+        const html = (req.accept ?? '').startsWith('text/html');
+        const reply = okFetchReply(req.url, html ? 'text/html' : 'text/markdown', html ? bcHtml : '# Sign in\n\nEmail Address');
+        const parsed = JSON.parse(reply.bodyText) as { results: Array<Record<string, unknown>> };
+        parsed.results[0]!.id = req.id;
+        return { ...reply, bodyText: JSON.stringify(parsed) };
+      },
+    });
+    assert.equal(out.status, 200);
+    return { accepts, result: (out.body.results as Array<Record<string, unknown>>)[0]! };
+  };
+  const ext = await extractSeat('https://demo.mybigcommerce.com/carbon-seatpost/');
+  assert.match(ext.accepts[0]!, /^text\/html/);
+  assert.match(JSON.stringify(ext.result), /BC-900/);
+  assert.doesNotMatch(JSON.stringify(ext.result), /Sign in/);
+  // A host without an HTML adapter, and a caller's own Accept header, are left alone.
+  assert.equal((await extractSeat('https://plain.example.com/a/')).accepts[0], '');
+  assert.equal((await extractSeat('https://demo.mybigcommerce.com/b/', { Accept: 'text/plain' })).accepts[0], '');
 });
 
 test('M3-7 (Item #6): sfcc-demandware structural detection, Product-Variation twin, and 403 fail-open to geometry HTML', async () => {

@@ -9,6 +9,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   the content, and everything after it was dropped.
 - A result list no longer comes back as only its pager when the site wraps just the pager in `<article>`.
 - `ftc-cases` shows the date of the case again. Since v2.8.50 it took the date of the newest press release in the site menu.
+- `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
+  otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
+- `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.
 - `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
   company filter dropped every job and the answer was an empty list with full coverage.
 - `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the

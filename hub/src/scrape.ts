@@ -142,6 +142,7 @@ import {
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
+  HTML_PAGE_ACCEPT,
   MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
   scrubResolverIpFromError,
@@ -4401,7 +4402,7 @@ export async function executeScrapeCall(params: {
                 stringFormats.has('html') ||
                 stringFormats.has('rawHtml') ||
                 hasHtmlSiteAdapterForHost(normalizedUrl)
-                  ? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8'
+                  ? HTML_PAGE_ACCEPT
                   : MARKDOWN_FOR_AGENTS_ACCEPT),
             }
           : callerExplicitAccept

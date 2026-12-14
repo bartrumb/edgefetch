@@ -46,6 +46,7 @@ var legacyDefectFixtures = map[string]bool{
 	"e-bike-state-laws/national-report-washington-dc.json":       true, // legacy took "Washington, D.C." for Washington State
 	"usajobs/html-page-location-and-pay-range.json":              true, // legacy missed the location and printed only the lowest pay
 	"apple-app-store/version-after-release-notes.json":           true, // legacy read the version from the release notes
+	"company-newsrooms/cision-share-boxes.json":                  true, // legacy listed the Share and Subscribe boxes as press releases
 }
 
 func isLegacyDefectFixture(path string) bool {

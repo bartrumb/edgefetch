@@ -22,7 +22,7 @@ Extracts changelog releases and roadmap items from Canny, Productboard Portal, H
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `changelog-roadmap-pack` | equals: `/changelog.json, /releases.json, /updates.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `changelog-roadmap-pack` | `*` | `legacy/changelog_roadmap_html` ([runChangelogRoadmapHTML](../../../wave2b_status_changelog_cms.go#L341-L411)) | Migrate me: `needs-primitive:hydration-balanced-json` — Parses Canny window.__data with JS :undefined literals, Productboard tab-ID joins, and Beamer skeleton companion upgrades. |
+| `html` | `changelog-roadmap-pack` | `*` | `legacy/changelog_roadmap_html` ([runChangelogRoadmapHTML](../../../wave2b_status_changelog_cms.go#L209-L279)) | Migrate me: `needs-primitive:hydration-balanced-json` — Parses Canny window.__data with JS :undefined literals, Productboard tab-ID joins, and Beamer skeleton companion upgrades. |
 
 ## Fixtures & Testing
 

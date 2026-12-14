@@ -5,8 +5,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
-- Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;
-  they were read as `§ion=` and `®ion=`.
 - Product lists from `big-cartel`, `ecwid`, `lightspeed-ecom`, `medusa`, `oracle-commerce`, `saleor`,
   `sap-commerce-occ`, `spree-solidus` and `vtex` show their links and product codes as links and code. They were printed
   as `\[Name\] \(https://...)`. Text written by the page is still escaped, and a code such as `AB_12` has no backslash.
@@ -22,6 +20,15 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
 - Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
   `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
+
+### Changed
+- Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+
+## [2.8.58] - 2026-12-13
+
+### Fixed
+- Links with names like `&section=` or `&region=` in their query stay whole on pages read by the built-in extractors;
+  they were read as `§ion=` and `®ion=`.
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 48), so cached pages get these changes.

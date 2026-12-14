@@ -5,7 +5,7 @@ Universal extractor for CourseLeaf catalog pages (catalog.<university>.edu/cours
 
 - **ID:** `courseleaf`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `catalog.unc.edu`, `catalog.colorado.edu`, `catalog.utexas.edu`
@@ -20,11 +20,14 @@ Universal extractor for CourseLeaf catalog pages (catalog.<university>.edu/cours
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `courseleaf` | `*` | `legacy/courseleaf_courses_html` ([round2RunCourseLeaf](../../../round2_platforms_html.go#L229-L334)) | Migrate me: `needs-primitive:html-select-all` — Parses classic .courseblocktitle period-delimited code/title/hours fallback and span.text .label prefix stripping into details[]. |
+| `html` | `courseleaf` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/classic-titles.json`](./fixtures/classic-titles.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/detail-spans.json`](./fixtures/detail-spans.json)
+- [`fixtures/titles-without-periods.json`](./fixtures/titles-without-periods.json)
 
 ```bash
 npm --prefix hub run adapter:test -- courseleaf

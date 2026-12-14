@@ -5,7 +5,7 @@ Extracts Atlassian Statuspage /api/v2/summary.json and incidents.json endpoints 
 
 - **ID:** `atlassian-statuspage`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `statuspage.io`, `www.statuspage.io`, `www.githubstatus.com`
@@ -20,10 +20,11 @@ Extracts Atlassian Statuspage /api/v2/summary.json and incidents.json endpoints 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `atlassian-statuspage` | equals: `/api/v2/summary.json, /api/v2/incidents.json, /api/v2/status.json, /api/v2/components.json` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `atlassian-statuspage` | `*` | `legacy/statuspage_html` ([runWave2aHTMLMode[case:statuspage_html]](../../../wave2a_extractors.go#L591-L676)) | Migrate me: `needs-primitive:html-select-all` — Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards. |
+| `html` | `atlassian-statuspage` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/components-page.json`](./fixtures/components-page.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/summary-active-resolved.json`](./fixtures/summary-active-resolved.json)
 - [`fixtures/summary-budget-cap.json`](./fixtures/summary-budget-cap.json)

@@ -5,7 +5,7 @@ Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks
 
 - **ID:** `trailforks-mtb-project`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `trailforks.com`, `www.trailforks.com`, `mtbproject.com`, `www.mtbproject.com`
 
@@ -21,13 +21,14 @@ Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks
 |---|---|---|---|---|
 | `twin` | `trailforks-mtb-project#twin-0` | hosts: `trailforks.com, www.trailforks.com`, equals: `/api/1/trail, /api/1/trail/, /api/1/trails, /api/1/trails/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `trailforks-mtb-project#twin-1` | hosts: `trailforks.com, www.trailforks.com`, `/trails/{slug}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `html` | `trailforks-mtb-project` | `*` | `legacy/trailforks_mtb_html` ([runTrailforksMTBHTML](../../../wave2b_cycling.go#L802-L909)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Trailforks/MTB Project adapter with custom metric conversions and no HTML fixture. |
+| `html` | `trailforks-mtb-project` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-trail-return-envelope.json`](./fixtures/api-trail-return-envelope.json)
 - [`fixtures/api-trails-list.json`](./fixtures/api-trails-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/trail-page.json`](./fixtures/trail-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- trailforks-mtb-project

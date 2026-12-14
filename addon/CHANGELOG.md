@@ -16,6 +16,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
+- `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of
+  many products as the specs of one product.
 - Product lists from `big-cartel`, `ecwid`, `lightspeed-ecom`, `medusa`, `oracle-commerce`, `saleor`,
   `sap-commerce-occ`, `spree-solidus` and `vtex` show their links and product codes as links and code. They were printed
   as `\[Name\] \(https://...)`. Text written by the page is still escaped, and a code such as `AB_12` has no backslash.

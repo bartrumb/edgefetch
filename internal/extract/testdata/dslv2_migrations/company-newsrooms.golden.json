@@ -1,5 +1,40 @@
 [
   {
+    "fixture": "cision-share-boxes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme",
+      "markdown": "# Acme\n\n## Stories \u0026 Press Releases\n\n### [Acme opens a new plant](https://news.cision.com/acme/r/new-plant,c4100001)\n- Published: 2026-11-10",
+      "links": [
+        "https://news.cision.com/acme/r/new-plant,c4100001"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-10",
+          "source": "company-newsrooms",
+          "title": "Acme opens a new plant",
+          "url": "https://news.cision.com/acme/r/new-plant,c4100001"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "cision-share-boxes.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "cision-share-boxes.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "cision-share-boxes.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

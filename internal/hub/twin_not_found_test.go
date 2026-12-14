@@ -1,0 +1,47 @@
+package hub
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+)
+
+// An unknown Bosch error code: the endpoint's 404 is the answer, so the page (a menu without the code) is never fetched.
+// A 404 without the manifest's notFoundText can mean that the endpoint moved, so the page is still read.
+func TestTwinNotFoundAnswerIsFinal(t *testing.T) {
+	const page = "https://help.bosch-ebike.com/en/help-center/error/FFFFFE"
+	for _, tc := range []struct {
+		name, body string
+		final      bool
+	}{
+		{"unknown code", `{"internalcode":4040,"message":"Error Code not found","statusCode":404}`, true},
+		{"endpoint gone", `{"message":"no route matched"}`, false},
+	} {
+		var asked []string
+		fetch := func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			u := call.Requests[0].URL
+			asked = append(asked, u)
+			if u == page {
+				return crawl.FetchReply{Results: []crawl.Result{{URL: u, FinalURL: u, Status: http.StatusOK, Outcome: classify.OutcomeOK,
+					ContentType: "text/html", Body: "<html><head><title>Help</title></head><body><main><h1>Help</h1><p>Some help text for riders.</p></main></body></html>"}}}, "agent:n", http.StatusOK, nil
+			}
+			return crawl.FetchReply{Results: []crawl.Result{{URL: u, FinalURL: u, Status: http.StatusNotFound, Outcome: classify.OutcomeNotFound,
+				ContentType: "application/json", Body: tc.body}}}, "agent:n", http.StatusOK, nil
+		}
+		h := NewRouteHandler(RouteDeps{DispatchFetch: fetch})
+		out, _, status := h.ExecuteScrape(context.Background(), ScrapeRequest{URL: page}, http.Header{}, "")
+		pageAsked := false
+		for _, u := range asked {
+			pageAsked = pageAsked || u == page
+		}
+		if pageAsked == tc.final {
+			t.Fatalf("%s: asked=%v", tc.name, asked)
+		}
+		if tc.final && (status != http.StatusUnprocessableEntity || out["ok"] != false || out["outcome"] != "not_found") {
+			t.Fatalf("%s: status=%d out=%v", tc.name, status, out)
+		}
+	}
+}

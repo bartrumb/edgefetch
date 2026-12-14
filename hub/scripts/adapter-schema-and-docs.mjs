@@ -5132,6 +5132,7 @@ export function generateAdapterSchemaObject({
           id: { type: 'string', pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' },
           fetchUrl: { type: 'string', minLength: 1 },
           fallbackFetchUrl: { type: 'string' },
+          notFoundText: { type: 'string', minLength: 1, maxLength: 128 },
           rawPathParams: { type: 'array', items: { type: 'string' } },
           overridePathIf: {
             type: 'object',

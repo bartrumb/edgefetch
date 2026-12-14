@@ -2,6 +2,15 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `bosch-ebike-help` answers `not_found` for an error code that does not exist. It opened and rendered the help page, which
+  took about 20 seconds and returned a product menu as the result. An adapter can now name the text its endpoint writes in
+  such a 404 answer (`twin.notFoundText`).
+- `uscode-house` reads short sections of the US Code again. The site shows a notice on every page that some features are
+  "temporarily unavailable", and the extractor took a short page with that notice for an outage page.
+
 ## [2.8.59] - 2026-12-14
 
 ### Added

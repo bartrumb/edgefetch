@@ -1282,6 +1282,7 @@ interface ResolvedTwinWasmPayload {
   adapterId?: string;
   fetchUrl?: string;
   fallbackFetchUrl?: string;
+  notFoundText?: string;
   companion?: TwinCompanion;
   kind?: 'json' | 'text';
   accept?: string;
@@ -1315,6 +1316,7 @@ function buildTwinFromResolvedWasm(
     id: resolved.id || fallbackId,
     fetchUrl: resolved.fetchUrl,
     ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
+    ...(resolved.notFoundText ? { notFoundText: resolved.notFoundText } : {}),
     ...(resolved.companion?.fetchUrl && resolved.companion.intoField
       ? { companion: resolved.companion }
       : {}),

@@ -216,11 +216,14 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 
 	if respectRobots && kind == classify.KindScrape && revalETag == "" {
 		twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID)
-		if !twinOK && twinOut != nil { // the adapter's endpoint on the page's own host answered with a bot challenge
+		if !twinOK && twinOut != nil { // a bot challenge on the page's own host, or an entry that does not exist
 			statusOut = http.StatusForbidden
-			errMsg = "challenge"
+			errMsg = fmt.Sprint(twinOut["outcome"])
+			if errMsg == string(classify.OutcomeNotFound) {
+				statusOut = http.StatusUnprocessableEntity
+			}
 			if span != nil {
-				span.SetAttribute("crawler.outcome", "challenge")
+				span.SetAttribute("crawler.outcome", errMsg)
 			}
 			return twinOut, twinVia, statusOut
 		}
@@ -407,7 +410,7 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 }
 
 // tryPreFetchTwin serves u from its adapter's twin. A non-nil body with ok=false is the final answer for a twin that met
-// a bot challenge on the page's own host.
+// a bot challenge on the page's own host, or that said the entry does not exist.
 func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, bool) {
 	if h.deps.DispatchFetch == nil {
 		return nil, "", false
@@ -418,7 +421,7 @@ func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req Scrape
 	}
 	doc, ok := ResolvePreFetchTwin(ctx, u, h.allowURL, dispatch, h.deps.OtelExporter)
 	if !ok {
-		if doc != nil && doc.Result.Outcome == classify.OutcomeChallenge {
+		if doc != nil && (doc.Result.Outcome == classify.OutcomeChallenge || doc.Result.Outcome == classify.OutcomeNotFound) {
 			body, _ := originErrorResponse(u, doc.Result, decodeReplyBodyString(doc.Result), time.Now())
 			body["via"] = doc.Via
 			body["extractorId"] = doc.AdapterID

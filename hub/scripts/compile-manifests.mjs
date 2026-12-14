@@ -810,7 +810,7 @@ const SCHEMA_KEYS = {
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
     'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
-    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'companion',
+    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'notFoundText', 'companion',
     'requires_page_key_opt_in', 'auth_mode',
   ]),
   detectOnly: new Set([
@@ -1184,6 +1184,12 @@ function validateTwin(manifest, twin, ctxPath) {
       new URL(sampleOf(fb)).hostname.toLowerCase() !== new URL(sampleOf(fu)).hostname.toLowerCase()
     ) {
       throw new Error(`${ctxPath}.fallbackFetchUrl: must stay on the same host as fetchUrl ("${fb}")`);
+    }
+  }
+  if (twin.notFoundText !== undefined) {
+    const t = twin.notFoundText;
+    if (typeof t !== 'string' || !t.trim() || Buffer.byteLength(t) > 128) {
+      throw new Error(`${ctxPath}.notFoundText: must be a text of 1..128 bytes`);
     }
   }
   if (twin.companion !== undefined) {

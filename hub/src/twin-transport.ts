@@ -457,6 +457,20 @@ export function isChallengeWireItem(item: Record<string, unknown> | undefined, r
   return Boolean(classifyWireErrorItemWaf(rawBody === undefined ? item : { ...item, body: rawBody, bodyEncoding: 'utf-8' }).errWaf);
 }
 
+/** Whether an adapter endpoint said that the entry does not exist (decided in Go). The page itself is then not fetched. */
+export function isTwinNotFoundAnswer(
+  item: Record<string, unknown> | undefined,
+  twin: Pick<SiteExtractorTwin, 'notFoundText'>,
+  rawBody: string,
+): boolean {
+  if (!twin.notFoundText || item?.status !== 404) return false;
+  return callCoreWasm<{ final?: boolean }>('twin_not_found_answer', {
+    status: item.status,
+    body: rawBody,
+    notFoundText: twin.notFoundText,
+  }).final === true;
+}
+
 /**
  * A bot challenge is final. When a page's adapter endpoint is on the page's own host (ignoring `www.`), its challenge
  * also covers the page, so the page itself is not fetched or rendered afterwards.

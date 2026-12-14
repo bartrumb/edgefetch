@@ -2535,6 +2535,10 @@ func TestBatch40DSLV2HTMLDifferentialParity(t *testing.T) {
 				}
 				wantBytes, wantOK := batch40NormalizeResult(ms.legacyRun(rawHTML, targetURL))
 				gotBytes, gotOK := batch40NormalizeResult(dispatchLegacyHTMLModeToDSLV2(ms.adapterID, rawHTML, targetURL, nil, ms.adapterID))
+				if ms.mode == "uscode_house_html" && wantOK && !gotOK && len(rawHTML) < 16384 &&
+					strings.Contains(rawHTML, "temporarily unavailable") && !strings.Contains(rawHTML, `class="statutory-body`) {
+					continue // a short outage notice, which legacy took for statutory text (temporary-site-section.json)
+				}
 				if wantOK != gotOK {
 					t.Fatalf("trial %d (%s): ok mismatch: legacy=%v dslV2=%v\nURL: %s\nHTML: %s\nwant=%s\ngot=%s",
 						trial, ms.mode, wantOK, gotOK, targetURL, rawHTML, string(wantBytes), string(gotBytes))

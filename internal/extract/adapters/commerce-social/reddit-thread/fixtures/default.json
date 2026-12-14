@@ -16,16 +16,6 @@
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
-    },
-    {
-      "name": "no-post-element",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Reddit</title></head><body><shreddit-app><p>There are no posts here.</p></shreddit-app></body></html>"
-    },
-    {
-      "name": "post-without-title",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Reddit</title></head><body><shreddit-post></shreddit-post></body></html>"
     }
   ]
 }

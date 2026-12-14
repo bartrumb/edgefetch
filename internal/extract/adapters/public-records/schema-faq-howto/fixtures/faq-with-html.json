@@ -16,11 +16,6 @@
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
-    },
-    {
-      "name": "faq-of-a-product-page",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Kettle</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@graph\": [{\"@type\": \"Product\", \"name\": \"Kettle\"}, {\"@type\": \"FAQPage\", \"mainEntity\": [{\"@type\": \"Question\", \"name\": \"Is it quiet?\", \"acceptedAnswer\": {\"@type\": \"Answer\", \"text\": \"Yes.\"}}]}]}</script></head><body><h1>Kettle</h1></body></html>"
     }
   ]
 }

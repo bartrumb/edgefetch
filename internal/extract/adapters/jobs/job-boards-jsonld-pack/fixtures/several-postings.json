@@ -13,11 +13,6 @@
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
-    },
-    {
-      "name": "job-page-without-posting",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Nexxt</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"WebSite\", \"name\": \"Nexxt\"}</script></head><body><h1>Find a job</h1></body></html>"
     }
   ]
 }

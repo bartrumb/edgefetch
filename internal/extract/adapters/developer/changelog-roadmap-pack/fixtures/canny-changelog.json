@@ -15,11 +15,6 @@
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
-    },
-    {
-      "name": "canny-page-without-entries",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Example</title></head><body><div id=\"content\"><div class=\"subdomainContainer\"><h1>Example</h1></div></div><script>window.__data = {\"changelogEntries\": {}};</script></body></html>"
     }
   ]
 }

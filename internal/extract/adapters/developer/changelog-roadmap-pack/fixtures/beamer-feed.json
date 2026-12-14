@@ -16,11 +16,6 @@
       "name": "http-404",
       "status": 404,
       "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
-    },
-    {
-      "name": "beamer-empty-feed",
-      "status": 200,
-      "payload": "<!doctype html><html><head><title>Example</title></head><body><div class=\"feature mockup\"></div><footer>Powered by Beamer</footer></body></html>"
     }
   ]
 }

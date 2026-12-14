@@ -10,6 +10,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   such a 404 answer (`twin.notFoundText`).
 - `uscode-house` reads short sections of the US Code again. The site shows a notice on every page that some features are
   "temporarily unavailable", and the extractor took a short page with that notice for an outage page.
+- Reading a page is as fast as in v2.8.58 again. Three patterns added in v2.8.59 ran in full on every page, which added
+  about 40% to the time for a large page. The check that rules a pattern out now looks for its most telling text, and it
+  ignores upper and lower case as the pattern itself does.
 
 ## [2.8.59] - 2026-12-14
 

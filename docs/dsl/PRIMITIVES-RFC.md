@@ -1071,7 +1071,7 @@ locs:
 - **Validation:** needs `each`. At most 16 entries. Names cannot be `_value` or contain `{}.[]*` or whitespace. An entry cannot use `each`, `eachVars`, `dedupe`, `collectLinks` or page-scoped selectors (`cssText`, `regexExtract`, …).
 - **Fuzz:** `FuzzDSLElementVars`.
 
-#### P29. `plainField`, `htmlToMd.noImages`, `cssHtmlToMdNoImages`, `regexExtract.source: probe | raw`
+#### P29. `plainField`, `htmlToMd.noImages`, `cssHtmlToMdNoImages`, `regexExtract.source: probe | raw | markup`
 
 - **`plainField` step** (`maxChars` 1–32000): the schema plain-field sanitizer (tag strip, entity decode, invisible-character strip, whitespace collapse, rune cap). In Go it is `SanitizeSchemaPlainField`; without the hook it falls back to the DSL's own tag strip.
 - **`htmlToMd` with `noImages: true`** and **`cssHtmlToMdNoImages: true`:** convert without images and pass the result through the scraped-Markdown sanitizer, as the legacy rich-text helper does. `noImages` is valid only on `htmlToMd`. `cssHtmlToMdNoImages` needs `cssHtmlToMd`.
@@ -1079,6 +1079,7 @@ locs:
   - `probe` reads the raw body's first 64 KiB, which is what the guards see.
   - `raw` reads the whole raw body, bounded by `MaxHTMLBytes`.
   - Both include scripts and attributes. The scan uses RE2, so it is linear.
+  - `markup` reads the part of the raw body that shows what the page is built with: start tags and their attributes, comments, scripts and styles. It leaves out visible text, JSON-LD, text attributes (`alt`, `title`, meta descriptions) and links, pictures and players that point to another site. Use it for the marker of a route without hosts: an article that names the platform, or links to it, does not match. The pattern is tried on the raw body first, so a page without the marker costs no more than with `raw`.
 
 #### P30. `pathTypes`
 

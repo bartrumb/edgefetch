@@ -845,16 +845,16 @@ htmlRoutes:
               pattern: paradox\.ai|mchire\.com
         vTok:
           regexExtract:
-            source: raw
+            source: markup
             pattern: (paradox\.ai|mchire)
         o:
           regexExtract:
-            source: raw
-            pattern: (olivia)
+            source: markup
+            pattern: (olivia-|/olivia|olivia\.js)
         p:
           regexExtract:
-            source: raw
-            pattern: (paradox)
+            source: markup
+            pattern: (paradox-|paradox_)
         oWith:
           regexExtract:
             source: raw

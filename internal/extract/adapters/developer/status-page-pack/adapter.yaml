@@ -1348,7 +1348,7 @@ htmlRoutes:
         requireAnyProbe: [ skin-instatus, 'instatus.com/?utm_source=status-page', incidents.betterstack.com/assets/status_pages, status-page__, static.status.io/, statusio_, 'powered by <a href="https://cachethq.io' ]
         rejectAnyProbe: [ cdn.statuspage.io, sp-container, powered by statuspage, 'id="__next_error__"', 'application error: a client-side exception' ]
         rejectNegativeShell: true
-        requireVars: [ title, _facts ]
+        requireVars: [ _platform, title, _facts ]
       source:
         kind: html
         html:
@@ -1450,6 +1450,10 @@ htmlRoutes:
         one: { literal: '1' }
         total: { coalesceVars: [ rowCount, one ] }
         shown: { coalesceVars: [ total ], steps: [ { op: math, fn: min, args: [ '.', '25' ] } ] }
+        # The probe words also occur in an article about these tools; the two footer links count only as links.
+        _mark: { regexExtract: { source: markup, pattern: '(skin-instatus|incidents\.betterstack\.com/assets/status_pages|status-page__|static\.status\.io/|statusio_)' } }
+        _footer: { regexExtract: { source: raw, pattern: '(<a\s[^<>]*href="https://instatus\.com/\?utm_source=status-page|powered by <a href="https://cachethq\.io)' } }
+        _platform: { coalesceVars: [ _mark, _footer ] }
         _facts: { coalesceVars: [ status, rowCount ] }
       emit:
         titleTemplate: '{title}'

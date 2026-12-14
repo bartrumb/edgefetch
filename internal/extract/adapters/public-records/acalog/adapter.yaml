@@ -138,8 +138,8 @@ htmlRoutes:
               pattern: (?:/ajax/|/portfolio\.php|/search_advanced\.php)
         _prefilter:
           regexExtract:
-            source: raw
-            pattern: (?i)(acalog|preview_course|preview_program|catoid=)
+            source: markup
+            pattern: (?i)(acalog-clients|acalog-navigation|\.acalog\.com|preview_course|preview_program|catoid=)
             group: 1
         siteNameMeta:
           metaKeys:

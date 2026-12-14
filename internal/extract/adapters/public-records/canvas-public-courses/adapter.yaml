@@ -243,8 +243,8 @@ htmlRoutes:
               pattern: (?:/login/saml|/login/canvas|/login/ldap|/idp/|/shibboleth|/adfs/|/saml2/)
         _prefilter:
           regexExtract:
-            source: raw
-            pattern: (?i)(instructure|ic-app-main|class=["']ic-app|course_syllabus|env\.course|canvas commons|lor\.instructure\.com)
+            source: markup
+            pattern: (?i)(instructure-uploads|\.instructure\.com|ic-app-main|class=["']ic-app|course_syllabus|env\.course)
             group: 1
         siteNameMeta:
           metaKeys:

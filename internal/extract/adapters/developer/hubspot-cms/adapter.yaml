@@ -302,7 +302,7 @@ htmlRoutes:
       source: { kind: html, html: { jsonLd: { articles: { types: [ Article, BlogPosting, NewsArticle, WebPage ], exactTypes: true } } } }
       vars:
         # An image from hubspotusercontent alone does not count: pages of every CMS load such files.
-        _marker: { regexExtract: { source: raw, pattern: '(?i)(content="HubSpot"|content=''HubSpot''|hsVars|hs_cos_wrapper)', group: 1 } }
+        _marker: { regexExtract: { source: markup, pattern: '(?i)(content="HubSpot"|content=''HubSpot''|hsVars|hs_cos_wrapper)', group: 1 } }
         # HubSpot serves its error pages with page_id 0.
         _zeroPage: { regexExtract: { source: raw, pattern: 'page_id["'']?\s*[:=]\s*["'']?(0)["'']?\s*[,;}]', group: 1 } }
         _hasTitle: { cssText: [ 'head title', title ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:^|[|\x{2013}\x{2014}\x{b7}\x{2022}]|:|\s-\s)\s*(?:(?:http |error ?)?\(?40[34]\)?(?: error| forbidden)?|(?:40[34] )?(?:(?:page|article) )?not found|access denied|forbidden|not permitted)[\s.!?]*(?:$|[|\x{2013}\x{2014}\x{b7}\x{2022}]|\s-\s)|exist \(404\)|^(?:sorry\W+)?we (?:can|could)n?.{0,5}t? (?:find|locate) (?:the|that|this) (?:page|article)', not: true } }, { op: when, when: { op: matches, value: '(?i)(?:scheduled|site|system|under|down for) maintenance|temporarily (?:unavailable|down)|service unavailable|502 bad gateway|attention required|just a moment|^oops! page not found|^4o.{0,2}4!|^uh oh\..{0,80}exist|helpjuice login|log in to atlassian|^welcome back!|^(?:sign|log) ?in\s*(?:$|[-|:])|[-|:]\s*error$|^(?:[45]\d\d )?(?:(?:internal )?server |application |system |unexpected )?error(?: (?:[45]\d\d|page))?\s*(?:$|[-|\x{2013}\x{2014}])|^(?:loading|please wait|redirecting|home|welcome|index|untitled)\W*$', not: true } } ] }

@@ -57,6 +57,7 @@ htmlRoutes:
             - visioninternet
             - revizebaseurl
           requireVars:
+            - _cms
             - _uOk
             - _h1NotNeg
             - title
@@ -131,10 +132,14 @@ htmlRoutes:
                   op: equals
                   value: ""
                 else: ""
+          _cms:
+            regexExtract:
+              source: markup
+              pattern: (?i)(\.revize\.com|/revize/|revizebaseurl|opencities[./]|by opencities|"opencities|visioninternet)
           _isOpenCities:
             regexExtract:
-              source: probe
-              pattern: (?i)(opencities|visioninternet)
+              source: markup
+              pattern: (?i)(opencities[./]|by opencities|"opencities|visioninternet)
           _platOC:
             literal: opencities
             whenVars:
@@ -324,6 +329,7 @@ htmlRoutes:
               
       guard:
         requireVars:
+          - _cms
           - _uOk
           - _h1NotNeg
           - title
@@ -371,6 +377,7 @@ htmlRoutes:
       fallback:
         guard:
           requireVars:
+            - _cms
             - _uOk
             - _h1NotNeg
             - title

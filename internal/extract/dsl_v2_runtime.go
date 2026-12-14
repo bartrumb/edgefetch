@@ -393,9 +393,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			return fmt.Errorf("%s.regexExtract.pattern invalid RE2: %w", scope, err)
 		}
 		switch v.RegexExtract.Source {
-		case "", "doc_text_and_img_alts", "probe", "raw":
+		case "", "doc_text_and_img_alts", "probe", "raw", "markup":
 		default:
-			return fmt.Errorf("%s.regexExtract.source %q must be doc_text_and_img_alts, probe or raw", scope, v.RegexExtract.Source)
+			return fmt.Errorf("%s.regexExtract.source %q must be doc_text_and_img_alts, probe, raw or markup", scope, v.RegexExtract.Source)
 		}
 	}
 	if v.LenOf != "" {

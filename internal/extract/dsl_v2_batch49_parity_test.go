@@ -128,11 +128,11 @@ var b49Modes = []b49Mode{
 		b49Seed{"", b49Head, `neogov<h1>§Deputy Clerk§</h1><div id="job-description">` + b49Desc + `</div><div data-job-id="1"><a href="/a">§Other role§</a></div>`, "/careers/x/jobs/1", "", "", false},
 		b49Seed{"", b49Head, `neogov<h1>§Deputy Clerk§</h1><div id="job-description">` + b49Desc + `</div><div data-job-id="1"><a href="/a">§Other role§</a></div>`, "/jobs/1", "", "", false})},
 	{"paradox_olivia_html", "jobs/paradox-olivia", "https://jobs.mchire.com", b49Seeds("paradox.ai", `<div class="job-card"><h3>§Crew {n}§</h3><a href="/jobs/{n}">§Crew {n}§</a><span class="location">§Austin§</span></div>`,
-		b49Seed{"", b49Head, "paradox.ai", "/jobs", b49Next, "", false})},
-	{"staffing_ats_pack_html", "jobs/staffing-ats-pack", "https://jobs.crelate.com", b49Seeds("crelate", `<div class="portal-job"><h3>§Welder {n}§</h3><a href="/portal/x/job/{n}">§Welder {n}§</a><span class="location">§Austin§</span></div>`,
-		b49Seed{"", b49Head, "crelate", "/portal/x", b49Next, "", false},
-		b49Seed{"", b49Head, `jobdiva<table id="openjobs"><tr><td><a href="/j/1">§Nurse§</a></td><td class="job-location">§Reno§</td></tr></table>`, "/portal/x", "", "", false})},
-	{"bullhorn_portal_html", "jobs/bullhorn-career-portal", "https://portal.bullhornstaffing.com", b49Seeds("bullhorn", `<div class="job-card"><h3>§Recruiter {n}§</h3><a href="/jobs/{n}">§Recruiter {n}§</a><span class="location">§Austin§</span></div>`)},
+		b49Seed{"", b49Head, "<!-- paradox.ai -->", "/jobs", b49Next, "", false})},
+	{"staffing_ats_pack_html", "jobs/staffing-ats-pack", "https://jobs.crelate.com", b49Seeds("crelate.com", `<div class="portal-job"><h3>§Welder {n}§</h3><a href="/portal/x/job/{n}">§Welder {n}§</a><span class="location">§Austin§</span></div>`,
+		b49Seed{"", b49Head, "<!-- crelate.com -->", "/portal/x", b49Next, "", false},
+		b49Seed{"", b49Head, `<!-- jobdiva.com --><table id="openjobs"><tr><td><a href="/j/1">§Nurse§</a></td><td class="job-location">§Reno§</td></tr></table>`, "/portal/x", "", "", false})},
+	{"bullhorn_portal_html", "jobs/bullhorn-career-portal", "https://portal.bullhornstaffing.com", b49Seeds("bullhorn-career", `<div class="job-card"><h3>§Recruiter {n}§</h3><a href="/jobs/{n}">§Recruiter {n}§</a><span class="location">§Austin§</span></div>`)},
 }
 
 func (m b49Mode) compare(t *testing.T, label, page, path string) bool {
@@ -412,23 +412,61 @@ func TestDSLV2Batch49Shells(t *testing.T) {
 }
 
 // b49ShellTakes: a challenge marker beside real postings or a long listing is the page's own widget (as in batch 47).
+// The name olivia alone no longer makes a Paradox page, so it does not keep healthcare-careers away either.
 const b49ShellTakes = `
 cards, long page: <div class="cf-turnstile"></div> | smb_ats_full edu_job_boards healthcare_careers neogov paradox_olivia staffing_ats_pack bullhorn_portal
 cards, long page: challenge-platform | smb_ats_full edu_job_boards healthcare_careers neogov paradox_olivia staffing_ats_pack bullhorn_portal
+cards, marker on https://jobs.example.org: olivia paradox healthcaresource.com | healthcare_careers
 detail, long page: <div class="cf-turnstile"></div> | smb_ats_full edu_job_boards healthcare_careers neogov staffing_ats_pack bullhorn_portal
 detail, long page: challenge-platform | smb_ats_full edu_job_boards healthcare_careers neogov staffing_ats_pack bullhorn_portal
+detail, marker on https://jobs.example.org: olivia paradox healthcaresource.com | healthcare_careers
 posting, long page: <div class="cf-turnstile"></div> | smb_ats_full edu_job_boards healthcare_careers neogov paradox_olivia staffing_ats_pack bullhorn_portal
 posting, long page: challenge-platform | smb_ats_full edu_job_boards healthcare_careers neogov paradox_olivia staffing_ats_pack bullhorn_portal
+posting, marker on https://jobs.example.org: olivia paradox healthcaresource.com | healthcare_careers
 posting, short page: <div class="cf-turnstile"></div> | smb_ats_full edu_job_boards healthcare_careers neogov paradox_olivia staffing_ats_pack bullhorn_portal
 posting, short page: challenge-platform | smb_ats_full edu_job_boards healthcare_careers neogov paradox_olivia staffing_ats_pack bullhorn_portal
 `
 
-// b49ShellRefuses: a page without an address has no base for its links.
+// b49ShellRefuses: a page without an address has no base for its links. A vendor's bare name is also an ordinary word
+// (bullhorn, paradox, olivia) or a name in an article, so on a customer's own host the specs ask for the vendor's address
+// or class prefix in the page's markup.
 const b49ShellRefuses = `
+cards, marker on https://jobs.example.org: bullhorn | bullhorn_portal
+cards, marker on https://jobs.example.org: ceipal | staffing_ats_pack
+cards, marker on https://jobs.example.org: crelate | staffing_ats_pack
+cards, marker on https://jobs.example.org: jobdiva | staffing_ats_pack
+cards, marker on https://jobs.example.org: olivia __next_data__ | paradox_olivia
+cards, marker on https://jobs.example.org: olivia paradox healthcaresource.com | paradox_olivia
+cards, marker on https://jobs.example.org: oscp | bullhorn_portal
+cards, marker on https://jobs.example.org: paradox | paradox_olivia
+cards, marker on https://jobs.example.org: paradox careers | paradox_olivia
+cards, marker on https://jobs.example.org: paradox healthcaresource.com | paradox_olivia
+cards, marker on https://jobs.example.org: symplr talent | healthcare_careers
+cards, marker on https://jobs.example.org: symplr.com/ | healthcare_careers
 cards, url:  | smb_ats_full edu_job_boards neogov paradox_olivia staffing_ats_pack bullhorn_portal
 cards, url: not a url | smb_ats_full edu_job_boards neogov paradox_olivia staffing_ats_pack bullhorn_portal
+detail, marker on https://jobs.example.org: bullhorn | bullhorn_portal
+detail, marker on https://jobs.example.org: ceipal | staffing_ats_pack
+detail, marker on https://jobs.example.org: crelate | staffing_ats_pack
+detail, marker on https://jobs.example.org: jobdiva | staffing_ats_pack
+detail, marker on https://jobs.example.org: oscp | bullhorn_portal
+detail, marker on https://jobs.example.org: symplr talent | healthcare_careers
+detail, marker on https://jobs.example.org: symplr.com/ | healthcare_careers
 detail, url:  | smb_ats_full edu_job_boards neogov staffing_ats_pack bullhorn_portal
 detail, url: not a url | smb_ats_full edu_job_boards neogov staffing_ats_pack bullhorn_portal
+posting, marker on https://jobs.example.org: bullhorn | bullhorn_portal
+posting, marker on https://jobs.example.org: ceipal | staffing_ats_pack
+posting, marker on https://jobs.example.org: crelate | staffing_ats_pack
+posting, marker on https://jobs.example.org: jobdiva | staffing_ats_pack
+posting, marker on https://jobs.example.org: olivia | paradox_olivia
+posting, marker on https://jobs.example.org: olivia __next_data__ | paradox_olivia
+posting, marker on https://jobs.example.org: olivia paradox healthcaresource.com | paradox_olivia
+posting, marker on https://jobs.example.org: oscp | bullhorn_portal
+posting, marker on https://jobs.example.org: paradox | paradox_olivia
+posting, marker on https://jobs.example.org: paradox careers | paradox_olivia
+posting, marker on https://jobs.example.org: paradox healthcaresource.com | paradox_olivia
+posting, marker on https://jobs.example.org: symplr talent | healthcare_careers
+posting, marker on https://jobs.example.org: symplr.com/ | healthcare_careers
 posting, url:  | smb_ats_full edu_job_boards neogov paradox_olivia staffing_ats_pack bullhorn_portal
 posting, url: not a url | smb_ats_full edu_job_boards neogov paradox_olivia staffing_ats_pack bullhorn_portal
 `

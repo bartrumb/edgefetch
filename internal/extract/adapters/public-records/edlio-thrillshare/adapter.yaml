@@ -217,13 +217,13 @@ htmlRoutes:
       vars:
         isEdlio:
           regexExtract:
-            source: raw
-            pattern: (?i)(edlio|edliocdn|/apps/news/|/apps/events/|school_news_app)
+            source: markup
+            pattern: (?i)(powered by edlio|edliocdn|\.edlio\.com|class="edlio|school_news_app)
             group: 1
         isApptegy:
           regexExtract:
-            source: raw
-            pattern: (?i)(apptegy|thrillshare|cmsv2-static-cdn-prod\.apptegy\.net)
+            source: markup
+            pattern: (?i)(\.apptegy\.|\.thrillshare\.com)
             group: 1
         _prefilter:
           coalesceVars:

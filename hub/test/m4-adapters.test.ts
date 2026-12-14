@@ -3542,8 +3542,22 @@ test('M4-12: Iteration 8 verifier fixes (OCR headers, early-return visibility, r
   assertNoXss('ytScrape.text', String(ytScrapeRes.body.text ?? ''));
   assert.ok(String(ytScrapeRes.body.text).includes('Cool Video'));
 
-  const shimanoRscHtml = `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"1:[\\"$\\",\\"$L1\\",null,{\\"meta\\":{\\"foo\\":1},\\"TableSpecContents\\":[{\\"categoryName\\":\\"<script>alert(1)</script>Drive\\",\\"specs\\":[{\\"specName\\":\\"<img src=x onerror=alert(1)>Torque\\",\\"specValue\\":\\"<svg onload=alert(1)>85 Nm\\"}]}]},BROKEN_TAIL\\n"])</script></body></html>`;
+  // A literal `</script>` ends the script in every browser, so Next.js writes `<` as \u003c in this payload. The raw page
+  // is not a working page, but nothing unsafe may come out of it either.
+  const shimanoRawHtml = `<!doctype html><html><body><div id="__next"><div>Loading...</div></div><script>self.__next_f.push([1,"1:[\\"$\\",\\"$L1\\",null,{\\"meta\\":{\\"foo\\":1},\\"TableSpecContents\\":[{\\"categoryName\\":\\"<script>alert(1)</script>Drive\\",\\"specs\\":[{\\"specName\\":\\"<img src=x onerror=alert(1)>Torque\\",\\"specValue\\":\\"<svg onload=alert(1)>85 Nm\\"}]}]},BROKEN_TAIL\\n"])</script></body></html>`;
+  const shimanoRscHtml = shimanoRawHtml
+    .replace('<script>alert(1)</script>Drive', '\\u003cscript>alert(1)\\u003c/script>Drive')
+    .replace('<img', '\\u003cimg')
+    .replace('<svg', '\\u003csvg');
   const shimanoUrl = 'https://productinfo.shimano.com/en/product/DU-EP801';
+  const shimanoRawRes = await executeScrapeCall({
+    payload: { url: shimanoUrl, formats: ['markdown', 'text'], discoverLlmsTxt: false },
+    env,
+    executeHubFetch: async () => okReply(shimanoUrl, 'text/html; charset=utf-8', shimanoRawHtml),
+  });
+  assert.equal(shimanoRawRes.status, 200);
+  assertNoXss('shimano raw page', String(shimanoRawRes.body.markdown ?? '') + String(shimanoRawRes.body.text ?? ''));
+  assertNoXss('shimano raw page records', JSON.stringify(shimanoRawRes.body.records ?? []));
   const shimanoRes = await executeScrapeCall({
     payload: { url: shimanoUrl, discoverLlmsTxt: false },
     env,

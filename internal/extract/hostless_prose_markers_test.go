@@ -179,7 +179,7 @@ func proseMarkerExamples(re *syntax.Regexp) []string {
 		return []string{s}
 	case syntax.OpCharClass:
 		for i := 0; i+1 < len(re.Rune); i += 2 {
-			for r := max(re.Rune[i], '!'); r <= min(re.Rune[i+1], '~'); r++ {
+			if r := max(re.Rune[i], '!'); r <= min(re.Rune[i+1], '~') {
 				return []string{string(r)}
 			}
 		}

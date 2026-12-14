@@ -850,7 +850,7 @@ htmlRoutes:
         o:
           regexExtract:
             source: markup
-            pattern: ("olivia-| olivia-|olivia\.js)
+            pattern: ("olivia-| olivia-|oliviachat|olivia\.js)
         p:
           regexExtract:
             source: markup

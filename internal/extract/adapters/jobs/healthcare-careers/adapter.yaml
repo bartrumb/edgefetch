@@ -861,7 +861,7 @@ htmlRoutes:
         pdxO:
           regexExtract:
             source: markup
-            pattern: ("olivia-| olivia-|olivia\.js)
+            pattern: ("olivia-| olivia-|oliviachat|olivia\.js)
         pdxP:
           regexExtract:
             source: markup

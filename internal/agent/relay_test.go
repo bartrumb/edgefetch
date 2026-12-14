@@ -82,7 +82,7 @@ func TestExecuteRelayRefusesWithoutHandlerAndBadPaths(t *testing.T) {
 func TestRunSessionAnswersRelayMessages(t *testing.T) {
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	cr := crawl.NewCrawler(http.DefaultTransport, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
-	queue := newDispatchQueue()
+	queue := newDispatchQueue(1, nil)
 	busySem := make(chan struct{}, maxQueuedDispatches)
 	var dispatchWG sync.WaitGroup
 	ctx, cancel := context.WithCancel(context.Background())

@@ -6669,7 +6669,7 @@ test('Q2: at most 5 calls per origin run at once, spread over idle nodes, with d
   assert.equal(peak, 1);
 });
 
-const makeFakeHub = (siteCount: number) => {
+const makeFakeHub = (siteCount: number, meta: { maxJobs?: string | number; capabilities?: string } = {}) => {
   let clock = 1_700_000_000_000;
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   const sends: Array<{ site: string; host: string; at: number; release: () => void }> = [];
@@ -6710,19 +6710,29 @@ const makeFakeHub = (siteCount: number) => {
   });
   for (let i = 1; i <= siteCount; i++) {
     const id = `site-${i}`;
-    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}`, ...meta });
     clock += 1;
   }
   const settle = async () => {
     for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
   };
-  const call = (url: string, preferredSite?: string) =>
+  const call = (url: string, preferredSite?: string, fields: Record<string, unknown> = {}) =>
     engine.dispatchFetch(
-      JSON.stringify({ requests: [{ id: url, url, kind: 'page' }] }),
+      JSON.stringify({ requests: [{ id: url, url, kind: 'page', ...fields }] }),
       {},
       preferredSite ? { preferredSite } : {},
     );
-  return { engine, sends, settle, call, now: () => clock };
+  return {
+    engine,
+    sends,
+    sockets,
+    settle,
+    call,
+    now: () => clock,
+    advance: (ms: number) => {
+      clock += ms;
+    },
+  };
 };
 
 test('N3: a call queued behind a busy node does not hold the per-host pacing lock', async () => {
@@ -6794,6 +6804,143 @@ test('N4: when every node is busy, a call queues on the least-loaded node instea
   }
   const outs = await Promise.all([next, ...loadCalls]);
   assert.ok(outs.every((o) => o.ok));
+});
+
+const hostsOf = (hub: ReturnType<typeof makeFakeHub>) => hub.sends.map((s) => s.host);
+
+test('S1: a node with several job slots starts a quick job while a slow one runs; a node that announces none does not', async () => {
+  const parallel = makeFakeHub(1, { maxJobs: '3' });
+  const slow = parallel.call('https://slow.example.com/');
+  await parallel.settle();
+  const quick = parallel.call('https://quick.example.com/');
+  await parallel.settle();
+  assert.deepEqual(hostsOf(parallel), ['slow.example.com', 'quick.example.com']);
+  parallel.sends[1]!.release();
+  const quickOut = await quick;
+  assert.ok(quickOut.ok, 'the quick job finishes while the slow one still runs');
+  assert.deepEqual(quickOut.queueWaitMs, { hostMs: 0, nodeMs: 0 });
+  parallel.sends[0]!.release();
+  assert.ok((await slow).ok);
+
+  const serial = makeFakeHub(1);
+  const calls = [serial.call('https://slow.example.com/'), serial.call('https://quick.example.com/')];
+  await serial.settle();
+  assert.deepEqual(hostsOf(serial), ['slow.example.com'], 'an old node gets one job at a time');
+  serial.sends[0]!.release();
+  await serial.settle();
+  serial.sends[1]!.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S2: jobs for one site never overlap on a node and keep their order, while other sites pass', async () => {
+  const hub = makeFakeHub(1, { maxJobs: 3 });
+  const calls = [hub.call('https://docs.example.com/1')];
+  await hub.settle();
+  calls.push(hub.call('https://www.docs.example.com/2'));
+  await hub.settle();
+  calls.push(hub.call('https://docs.example.com/3'));
+  await hub.settle();
+  calls.push(hub.call('https://other.example.com/'));
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub), ['docs.example.com', 'other.example.com']);
+  const firstAt = hub.sends[0]!.at;
+  hub.sends[0]!.release();
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(2), ['www.docs.example.com'], 'the earlier waiter goes first, alone');
+  hub.sends[2]!.release();
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(3), ['docs.example.com']);
+  assert.ok(hub.sends[3]!.at - firstAt >= 1_000, 'the pause between dispatches to one host is kept');
+  for (const s of hub.sends) s.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S3: renders leave one slot free for plain fetches', async () => {
+  const hub = makeFakeHub(1, { maxJobs: 3, capabilities: 'http2-v1,browser-v1' });
+  const render = { renderMode: 'always' };
+  const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`, undefined, render));
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub), ['a.example.com', 'b.example.com'], 'two renders at most');
+  calls.push(hub.call('https://plain.example.com/', undefined, { renderMode: 'off' }));
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(2), ['plain.example.com'], 'the plain fetch passes the waiting render');
+  hub.sends[0]!.release();
+  await hub.settle();
+  assert.deepEqual(hostsOf(hub).slice(3), ['c.example.com']);
+  for (const s of hub.sends) s.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S4: the announced job capacity is untrusted, clamped, and kept in the socket attachment', () => {
+  const hub = makeFakeHub(1);
+  const ws = hub.sockets[0]!;
+  const capacity = () => (ws.deserializeAttachment() as { maxJobs?: number }).maxJobs;
+  for (const [raw, want] of [
+    [null, undefined],
+    ['', undefined],
+    ['0', undefined],
+    ['-2', undefined],
+    ['1.5', undefined],
+    ['abc', undefined],
+    ['1', 1],
+    [' 3 ', 3],
+    ['4', 4],
+    ['5', 4],
+    ['9'.repeat(400), 4],
+  ] as const) {
+    hub.engine.registerAgent(ws, 'site-1', 'amd64', { maxJobs: raw });
+    assert.equal(capacity(), want, `header ${JSON.stringify(raw)?.slice(0, 12)}`);
+  }
+  hub.engine.registerAgent(ws, 'site-1', 'amd64', { maxJobs: '2' });
+  hub.engine.updateAgentHello(ws, { version: '2.9.0' });
+  assert.equal(capacity(), 2, 'a hello without the field keeps the header value');
+  hub.engine.updateAgentHello(ws, { maxJobs: 1e9 });
+  assert.equal(capacity(), 4);
+  hub.engine.updateAgentHello(ws, { maxJobs: {} as unknown as number });
+  assert.equal(capacity(), 4);
+  assert.equal(hub.engine.listAgents().agents[0]!.maxJobs, 4);
+});
+
+test('S5: new hosts go to the node with the most free capacity, and a pinned host overflows only when it must wait', async () => {
+  const hub = makeFakeHub(2, { maxJobs: 2 });
+  hub.engine.updateAgentHello(hub.sockets[1]!, { maxJobs: 4 });
+  const calls = ['a', 'b', 'c'].map((h) => hub.call(`https://${h}.example.com/`));
+  await hub.settle();
+  const perSite = (site: string) => hub.sends.filter((s) => s.site === site).length;
+  assert.deepEqual([perSite('site-1'), perSite('site-2')], [1, 2]);
+
+  // a.example.com is pinned to the node that still runs its job, so a second call goes to the other node.
+  const pinned = hub.sends.find((s) => s.host === 'a.example.com')!;
+  calls.push(hub.call('https://a.example.com/2'));
+  await hub.settle();
+  assert.notEqual(hub.sends[3]!.site, pinned.site);
+  for (const s of hub.sends) s.release();
+  await Promise.all(calls);
+  // With that job done the pinned node can start the next one, so the host goes back to it.
+  calls.push(hub.call('https://a.example.com/3'));
+  await hub.settle();
+  assert.equal(hub.sends[4]!.site, pinned.site);
+  hub.sends[4]!.release();
+  assert.ok((await Promise.all(calls)).every((o) => o.ok));
+});
+
+test('S6: a job whose deadline passed while it waited for a node slot gets 504 and frees its place in the queue', async () => {
+  const hub = makeFakeHub(1, { maxJobs: 2 });
+  const running = hub.call('https://docs.example.com/1');
+  await hub.settle();
+  const expired = hub.call('https://docs.example.com/2');
+  await hub.settle();
+  hub.advance(61_000);
+  hub.sends[0]!.release();
+  await running;
+  const out = await expired;
+  assert.equal(out.ok, false);
+  if (!out.ok) assert.equal(out.status, 504);
+  const next = hub.call('https://docs.example.com/3');
+  await hub.settle();
+  assert.equal(hub.sends.length, 2);
+  hub.sends[1]!.release();
+  assert.ok((await next).ok);
 });
 
 test('P1: map remembers probe 404s per origin and skips them on the next run, reporting them as cached', async () => {

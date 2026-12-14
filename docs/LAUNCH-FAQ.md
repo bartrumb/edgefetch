@@ -25,7 +25,7 @@ Unthrottled stealth scraping through shared residential proxy pools is abusive â
 2. **`robots.txt` and `Content-Signal` enforced on every hop:** Checked on the initial URL, every `30x` redirect hop, every declarative YAML adapter `twin` URL, and every headless Chromium navigation. Callers over `/mcp` cannot disable `robots.txt`.
 3. **Public APIs and pages, never undocumented bypasses:** All `57` built-in declarative YAML adapters (`internal/extract/manifests/*.yaml`) target public feeds, registries, ATS boards, or `robots.txt`-permitted HTML pages. When `/api` is disallowed by `robots.txt` (e.g., `arxiv`, `clinicaltrials`, `openfoodfacts`), EdgeFetch uses `robots.txt`-permitted public HTML routes instead.
 4. **Immediate stop on CAPTCHAs and challenges:** When an origin serves a Cloudflare, Akamai, DataDome, PerimeterX, AWS WAF, or Imperva challenge, EdgeFetch classifies it (`outcome: "challenge"`), stops on the first attempt without retrying, and returns a `blocked.suggestion` pointing to official public APIs or feeds.
-5. **Per-host serialization & honest identity:** Workers serialize requests per host (`Concurrency = 1` per node with configurable `pause_ms` + jitter), honor `Crawl-delay` and `Retry-After`, and support IETF RFC 9421 Web Bot Auth (`Ed25519` HTTP Message Signatures via `edgefetch keygen-bot-auth`) so site operators can verify or block your instance cleanly.
+5. **Per-host serialization & honest identity:** Workers serialize requests per host (one at a time per host on each node, with configurable `pause_ms` + jitter), honor `Crawl-delay` and `Retry-After`, and support IETF RFC 9421 Web Bot Auth (`Ed25519` HTTP Message Signatures via `edgefetch keygen-bot-auth`) so site operators can verify or block your instance cleanly.
 
 ---
 

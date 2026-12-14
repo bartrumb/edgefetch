@@ -39,6 +39,7 @@ type AddonOptions struct {
 	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
 	AdapterDiagnostics    bool     `json:"adapter_diagnostics,omitempty"`
+	MaxJobs               int      `json:"max_jobs,omitempty"`
 }
 
 // NormalizeAddonUserAgent trims a configured User-Agent and upgrades empty or legacy `EdgeFetch/2.7` defaults
@@ -108,6 +109,9 @@ type Config struct {
 	AllowedHosts          []string `json:"allowed_hosts"`
 	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
+	// MaxJobs is how many dispatched jobs run at once per hub connection, at most MaxJobsCeiling. 0 picks a default
+	// from the Go heap limit (slots.go); 1 runs them one after another.
+	MaxJobs int `json:"max_jobs,omitempty"`
 }
 
 // LoadConfig loads `/data/options.json` (when present) and overlays `EDGEFETCH_*` (or `CRAWLER_*`) environment variables.
@@ -225,6 +229,13 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 		}
 		cfg.PauseJitterMs = n
 	}
+	if v := firstEnv(getenv, "EDGEFETCH_MAX_JOBS", "CRAWLER_MAX_JOBS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid max_jobs %q: %w", v, err)
+		}
+		cfg.MaxJobs = n
+	}
 	if v := firstEnv(getenv, "EDGEFETCH_ALLOWED_HOSTS", "CRAWLER_ALLOWED_HOSTS"); v != "" {
 		parts := strings.Split(v, ",")
 		hosts := make([]string, 0, len(parts))
@@ -300,6 +311,7 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 	if cfg.PauseMs > 60_000 {
 		cfg.PauseMs = 60_000
 	}
+	cfg.MaxJobs = cfg.maxJobs()
 	if cfg.PauseJitterMs < 0 {
 		cfg.PauseJitterMs = 0
 	}

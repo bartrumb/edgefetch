@@ -35,3 +35,6 @@ configuration:
   adapter_diagnostics:
     name: Log Adapter Diagnostics
     description: Logs when a site adapter refuses a page, falls back to generic extraction, or returns no records. Entries contain the adapter and the site's host name, not the full address. Restart the add-on to apply. Leave off for normal use.
+  max_jobs:
+    name: Jobs at Once (Worker Mode)
+    description: How many jobs this node runs at the same time (1 to 4), so a slow page render does not hold up quick fetches. Jobs for the same website always run one after another, and one slot stays free of page renders. Set 1 to run every job one after another. Restart the add-on to apply.

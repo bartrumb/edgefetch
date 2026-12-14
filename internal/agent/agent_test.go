@@ -1140,6 +1140,7 @@ func TestR6QueueFullNonBlockingReconnectAndSupersededNonceDrop(t *testing.T) {
 				SiteID:     "site-r6",
 				UserAgent:  crawl.DefaultUserAgent,
 				PauseMs:    0,
+				MaxJobs:    1, // every nonce-s1 job must still be queued or running when the socket drops
 			}, crawler, crawl.PublicHTTPS, http.DefaultTransport, log, RuntimeOpts{ShutdownDrain: 50 * time.Millisecond})
 		}()
 		select {

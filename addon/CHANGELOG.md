@@ -2,6 +2,21 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **A node runs several jobs at once**, so a slow page render no longer holds up quick fetches for other sites. The
+  default is 3 jobs, or one per 128 MiB of `GOMEMLIMIT` when that is less. Set it with the add-on option `max_jobs`,
+  `EDGEFETCH_MAX_JOBS` or `--max-jobs=<n>` (1 to 4; 1 runs jobs one after another, as before).
+  - Jobs for the same site still run one after another on a node, with the same pause, `Crawl-delay` and `Retry-After`.
+  - One job slot always stays free for fetches that do not render.
+  - Both hubs send new work to the node with the most free capacity. `GET /agents` shows each node's `maxJobs`.
+  - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
+
+### Fixed
+- When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
+  function of the new one.
+
 ## [2.8.58] - 2026-12-13
 
 ### Fixed

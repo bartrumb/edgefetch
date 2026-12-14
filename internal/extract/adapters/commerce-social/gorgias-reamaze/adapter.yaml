@@ -36,13 +36,13 @@ htmlRoutes:
         articles: { arrayPaths: [ 'page[0].childrenArticles', 'page[0].selectedCategory.childrenArticles', 'page[0].selectedCategory.articles' ], limit: 100 }
         topics: { arrayPaths: [ 'page[0].categories', 'page[0].sidebarCategories' ], limit: 100 }
       vars:
-        _marker: { regexExtract: { source: raw, pattern: '(?i)(gorgias\.help|gorgias-help|reamaze\.com)', group: 1 } }
+        _marker: { regexExtract: { source: markup, pattern: '(?i)(gorgias\.help|gorgias-help|reamaze\.com)', group: 1 } }
         _gorgias: { coalesceVars: [ _marker ], steps: [ { op: regex, mode: match, pattern: '(?i)^gorgias' } ] }
         platform: { whenVars: [ _gorgias ], literal: Gorgias, default: 'Re:amaze' }
         platformId: { coalesceVars: [ platform ], steps: [ { op: case, case: lower } ] }
         # Shops load the chat of Re:amaze, or link to their help center, on every page.
         _host: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/?#]+\.(?:gorgias\.help|reamaze\.com)(?:[/?#]|$)' } ] }
-        _assets: { regexExtract: { source: raw, pattern: '(?i)(assets\.gorgias\.help)', group: 1 } }
+        _assets: { regexExtract: { source: markup, pattern: '(?i)(assets\.gorgias\.help)', group: 1 } }
         _faqBody: { cssAttr: { selector: body, attr: class }, steps: [ { op: regex, mode: match, pattern: '(?:^|\s)faq(?:\s|$)' } ] }
         _faqParts: { cssAttr: { selector: '.kb-article-body, .topic-index, .kb-topic-list', attr: class } }
         _helpCenter: { coalesceVars: [ _host, _assets, _faqBody, _faqParts ] }

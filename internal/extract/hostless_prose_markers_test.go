@@ -12,9 +12,7 @@ import (
 
 // proseMarkersAllowed lists extractors that may read an ordinary article because of one of their marker words, with the
 // reason. Keep it short: a marker belongs in the page's markup (`regexExtract.source: markup`), not in its text.
-var proseMarkersAllowed = map[string]string{
-	"gorgias-reamaze": "its gate is still in Go and is being replaced by a spec",
-}
+var proseMarkersAllowed = map[string]string{}
 
 const proseArticleURL = "https://blog.example.com/notes/workshop"
 

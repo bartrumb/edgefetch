@@ -23,6 +23,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   `bullhorn-career-portal`, `blackboard-wcm` or `finalsite`; 31 extractors, among them `hubspot-cms`, `municipal-cms-pack`
   and `newsletter-archives`, now look for the platform in the page's markup. `cms-price-transparency` asks for a link to a
   price file. A Javadoc page with a name such as `VfsResource` is no longer read as a Finalsite school page.
+  `gorgias-reamaze` no longer takes an article that writes an address such as `assets.gorgias.help`.
 - A page, job feed, calendar or model reply with letters such as "İ", or with bytes that are not valid UTF-8, could stop
   the program. The reader lowered the text, which changes its length, and then used positions from the copy.
 - An unexpected crash while a node reads one response now fails only that request with `internal_error` and writes

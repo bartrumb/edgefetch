@@ -83,8 +83,8 @@
       "needsNewPrimitiveEntryPoints": 2,
       "needsNewPrimitiveRoutes": 2
     },
-    "fixturesTotalFiles": 1637,
-    "fixturesVerifiedCases": 1643
+    "fixturesTotalFiles": 1638,
+    "fixturesVerifiedCases": 1644
   },
   "topMissingPrimitives": [
     {

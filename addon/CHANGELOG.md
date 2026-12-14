@@ -2,6 +2,13 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
+  otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
+- `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.
+
 ## [2.8.61] - 2026-12-14
 
 ### Security

@@ -46,7 +46,7 @@ import {
   extractDetectOnlyJsonLdDoc,
   type DetectOnlyClassification,
 } from './detect-only';
-import { resolveSiteExtractorTwin } from './extractors/registry';
+import { hasHtmlSiteAdapterForHost, resolveSiteExtractorTwin } from './extractors/registry';
 import {
   checkUnboundedTwinEndpointGuard,
   resolveAndFetchPlatformCompanionTwin,
@@ -76,6 +76,7 @@ import {
 } from './jobs';
 import {
   DNS_NOT_FOUND_MESSAGE,
+  HTML_PAGE_ACCEPT,
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
@@ -1519,6 +1520,11 @@ export async function executeExtractCall(params: {
   const normalizedCallerHeaders = normalizeCallerHeadersRecord(payload.headers);
   const hasNormalizedCallerHeaders = Object.keys(normalizedCallerHeaders).length > 0;
   const hasCallerHeaders = hasNormalizedCallerHeaders || hasAnyCallerHeader(payload.headers);
+  const callerSetsAccept = Object.keys(normalizedCallerHeaders).some((h) => h.toLowerCase() === 'accept');
+  // Like `scrape`: a page whose site adapter parses HTML is requested as HTML. A site that negotiates Markdown would
+  // otherwise answer with Markdown the adapter cannot read.
+  const htmlAdapterAccept = (pageUrl: string): { accept?: string } =>
+    !callerSetsAccept && hasHtmlSiteAdapterForHost(pageUrl) ? { accept: HTML_PAGE_ACCEPT } : {};
   const callerCookiesRaw = (payload as { cookies?: unknown }).cookies;
   const hasCallerCookies = hasAnyCallerCookies(callerCookiesRaw);
   const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
@@ -1927,6 +1933,7 @@ export async function executeExtractCall(params: {
         id: `ext-${item.idx + 1}`,
         url: item.url,
         kind: itemRenderAlways ? 'render' : 'scrape',
+        ...(itemRenderAlways ? {} : htmlAdapterAccept(item.url)),
         renderMode: itemRenderAlways ? 'always' : 'off',
         ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
         ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
@@ -1964,6 +1971,7 @@ export async function executeExtractCall(params: {
             id: `ext-pagecheck-${item.idx + 1}`,
             url: item.url,
             kind: 'scrape',
+            ...htmlAdapterAccept(item.url),
             renderMode: 'off',
             ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
             ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
@@ -2264,6 +2272,7 @@ export async function executeExtractCall(params: {
             id: `ext-${item.idx + 1}`,
             url: item.url,
             kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
+            ...(explicitRenderMode === 'always' ? {} : htmlAdapterAccept(item.url)),
             ...(explicitRenderMode ? { renderMode: explicitRenderMode } : {}),
             ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
             ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),

@@ -21,6 +21,7 @@ const ROBOTS_CACHE_MIN_MS = 60_000;
 const ROBOTS_CACHE_MAX_MS = 86_400_000;
 const ROBOTS_CACHE_DEFAULT_MS = 3_600_000;
 export const ROBOTS_UNREACHABLE_CACHE_MAX_MS = 10_000; // <= 10s negative cache ceiling on transient `robots_unreachable`
+export const HTML_PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8';
 export const MARKDOWN_FOR_AGENTS_ACCEPT =
   'text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7';
 

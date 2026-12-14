@@ -560,6 +560,22 @@ func flagValue(args []string, prefix string) string {
 	return ""
 }
 
+const maxJobsFlagPrefix = "--max-jobs="
+
+// withMaxJobsFlag lets --max-jobs=N win over EDGEFETCH_MAX_JOBS, with the same checks.
+func withMaxJobsFlag(args []string, getenv func(string) string) func(string) string {
+	v := flagValue(args, maxJobsFlagPrefix)
+	if v == "" {
+		return getenv
+	}
+	return func(key string) string {
+		if key == "EDGEFETCH_MAX_JOBS" {
+			return v
+		}
+		return getenv(key)
+	}
+}
+
 func isTruthyEnv(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "1", "true", "yes", "on":
@@ -952,9 +968,10 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	hubTr := newHubTransport()
+	agentGetenv := withMaxJobsFlag(cliArgs, deps.getenv)
 
 	if modes.agent && !modes.hub && !modes.server {
-		cfg, err := agent.LoadConfigFrom(deps.haPath, deps.getenv)
+		cfg, err := agent.LoadConfigFrom(deps.haPath, agentGetenv)
 		if err != nil {
 			log.Error("agent_config", slog.String("error", err.Error()))
 			return 2
@@ -983,6 +1000,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		siteLog := log.With(slog.String("site", cfg.SiteID))
 		siteLog.Info("agent_startup",
 			slog.Int("controllers", len(cfg.HubURLs)),
+			slog.Int("max_jobs", cfg.MaxJobs),
 			slog.Bool("allow_private", allowPrivate),
 			slog.String("egress_proxy", egressProxyLabel(egressProxy)),
 			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
@@ -1079,7 +1097,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	)
 	if modes.agent {
 		var err error
-		agentCfg, err = agent.LoadConfigFrom(deps.haPath, deps.getenv)
+		agentCfg, err = agent.LoadConfigFrom(deps.haPath, agentGetenv)
 		if err != nil {
 			log.Error("hybrid_agent_config", slog.String("error", err.Error()))
 			return 2

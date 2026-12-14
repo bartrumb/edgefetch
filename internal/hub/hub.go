@@ -111,8 +111,10 @@ type agentSession struct {
 	connectedAt  time.Time
 	conn         *websocket.Conn
 
-	mu        sync.Mutex
-	busy      bool
+	mu sync.Mutex
+	// maxJobs is the announced job capacity, clamped; nodes that announce none (and browser nodes) get 1.
+	maxJobs   int
+	running   []*agent.JobShape
 	lastJobAt time.Time
 	jobsOK    int64
 	jobsErr   int64
@@ -128,11 +130,39 @@ func (s *agentSession) hasCapability(want string) bool {
 	return false
 }
 
+// jobShape is job as this node would run it: without a browser no job can turn into a render. Call with s.mu held.
+func (s *agentSession) jobShape(job agent.JobShape) agent.JobShape {
+	job.MayRender = job.MayRender && s.hasCapability("browser-v1")
+	return job
+}
+
+// canStart reports whether job may run on this node right now. Call with s.mu held.
+func (s *agentSession) canStart(job agent.JobShape) bool {
+	running := make([]agent.JobShape, 0, len(s.running))
+	for _, r := range s.running {
+		running = append(running, *r)
+	}
+	return s.jobShape(job).CanJoin(running, agent.ClampMaxJobs(s.maxJobs))
+}
+
+// load is the used share of the node's job slots. Call with s.mu held.
+func (s *agentSession) load() float64 {
+	return float64(len(s.running)) / float64(agent.ClampMaxJobs(s.maxJobs))
+}
+
+// release frees a slot that pickAgent claimed. Releasing it twice is harmless.
+func (s *agentSession) release(slot *agent.JobShape) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.running = slices.DeleteFunc(s.running, func(r *agent.JobShape) bool { return r == slot })
+}
+
 type pendingJob struct {
 	jobID         string
 	jobNonce      string
 	siteID        string
 	session       *agentSession
+	slot          *agent.JobShape // the node slot this job holds
 	requests      []crawl.Request
 	replyClaimed  bool
 	uploading     bool
@@ -189,6 +219,8 @@ type AgentInfo struct {
 	Version      string   `json:"version,omitempty"`
 	Capabilities []string `json:"capabilities"`
 	Busy         bool     `json:"busy"`
+	MaxJobs      int      `json:"maxJobs"`
+	ActiveJobs   int      `json:"activeJobs"`
 	ConnectedAt  int64    `json:"connectedAt"`
 	LastJobAt    int64    `json:"lastJobAt,omitempty"`
 	JobsOK       int64    `json:"jobsOk"`
@@ -843,6 +875,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		version:      strings.TrimSpace(r.Header.Get("X-Agent-Version")),
 		publicIP:     pubIP,
 		capabilities: caps,
+		maxJobs:      parseMaxJobs(r.Header.Get("X-Agent-Max-Jobs")),
 		connectedAt:  time.Now(),
 		conn:         conn,
 	}
@@ -908,6 +941,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			Version      string   `json:"version"`
 			Arch         string   `json:"arch"`
 			Capabilities []string `json:"capabilities"`
+			MaxJobs      int      `json:"maxJobs"`
 		}
 		if json.Unmarshal(data, &hello) == nil && hello.Type == "agent_hello" {
 			sess.mu.Lock()
@@ -919,6 +953,9 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			}
 			if len(hello.Capabilities) > 0 {
 				sess.capabilities = hello.Capabilities
+			}
+			if hello.MaxJobs > 0 {
+				sess.maxJobs = agent.ClampMaxJobs(hello.MaxJobs)
 			}
 			sess.mu.Unlock()
 		}
@@ -1168,8 +1205,8 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 		s.mu.Lock()
 		stamp := fleet.NextJobStamp(time.Now().UnixMilli(), s.lastJobStamp, 0)
 		s.lastJobStamp = stamp
+		pj.session.release(pj.slot)
 		pj.session.mu.Lock()
-		pj.session.busy = false
 		pj.session.lastJobAt = time.UnixMilli(stamp)
 		if out.err != nil {
 			pj.session.jobsErr++
@@ -1224,7 +1261,9 @@ func (s *Server) ListAgents() map[string]any {
 			Arch:         sess.arch,
 			Version:      sess.version,
 			Capabilities: append([]string(nil), sess.capabilities...),
-			Busy:         sess.busy,
+			Busy:         len(sess.running) > 0,
+			MaxJobs:      agent.ClampMaxJobs(sess.maxJobs),
+			ActiveJobs:   len(sess.running),
 			ConnectedAt:  sess.connectedAt.UnixMilli(),
 			JobsOK:       sess.jobsOK,
 			JobsErr:      sess.jobsErr,
@@ -1359,6 +1398,7 @@ func (s *Server) DispatchOrFallback(
 		}
 	}
 
+	job := agent.ShapeOf(call, true)
 	alreadyHopped := traceHdr != nil && strings.TrimSpace(traceHdr.Get("X-EdgeFetch-Peer-Hop")) != ""
 	var lastAgentReply *crawl.FetchReply
 	var lastAgentVia string
@@ -1366,15 +1406,15 @@ func (s *Server) DispatchOrFallback(
 	triedSites := make(map[string]bool)
 	if target == "auto" || target == "agent" {
 		for attempt := 0; attempt < 3; attempt++ {
-			sess := s.pickAgent(primaryHost, preferredSite, needsBrowser, triedSites)
+			sess, slot := s.pickAgent(job, primaryHost, preferredSite, needsBrowser, triedSites)
 			if sess == nil && s.cfg.FallbackCrawler == nil && len(triedSites) == 0 && s.hasConnectedCandidate(preferredSite, needsBrowser) {
-				sess = s.waitForIdleAgent(dispCtx, primaryHost, preferredSite, needsBrowser, triedSites)
+				sess, slot = s.waitForIdleAgent(dispCtx, job, primaryHost, preferredSite, needsBrowser, triedSites)
 			}
 			if sess == nil {
 				break
 			}
 			triedSites[sess.siteID] = true
-			rep, dispErr := s.dispatchToSession(dispCtx, sess, call, traceMap)
+			rep, dispErr := s.dispatchToSession(dispCtx, sess, slot, call, traceMap)
 			if dispErr != nil {
 				if preferredSite != "" {
 					break
@@ -1386,10 +1426,8 @@ func (s *Server) DispatchOrFallback(
 			}
 			markChallengeResults(&rep)
 			if replyMayMoveOn(rep) && preferredSite == "" {
-				if next := s.pickAgent(primaryHost, "", needsBrowser, triedSites); next != nil {
-					next.mu.Lock()
-					next.busy = false
-					next.mu.Unlock()
+				if next, nextSlot := s.pickAgent(job, primaryHost, "", needsBrowser, triedSites); next != nil {
+					next.release(nextSlot)
 					continue
 				}
 				if !alreadyHopped && len(s.cfg.PeerURLs) > 0 {
@@ -1449,7 +1487,8 @@ func (s *Server) hasConnectedCandidate(preferredSite string, needsBrowser bool) 
 	return false
 }
 
-func (s *Server) waitForIdleAgent(ctx context.Context, host, preferredSite string, needsBrowser bool, exclude map[string]bool) *agentSession {
+// waitForIdleAgent waits up to 10 s for a connected node with a free slot for job.
+func (s *Server) waitForIdleAgent(ctx context.Context, job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
 	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(25 * time.Millisecond)
@@ -1457,13 +1496,13 @@ func (s *Server) waitForIdleAgent(ctx context.Context, host, preferredSite strin
 	for {
 		select {
 		case <-waitCtx.Done():
-			return nil
+			return nil, nil
 		case <-ticker.C:
-			if sess := s.pickAgent(host, preferredSite, needsBrowser, exclude); sess != nil {
-				return sess
+			if sess, slot := s.pickAgent(job, host, preferredSite, needsBrowser, exclude); sess != nil {
+				return sess, slot
 			}
 			if !s.hasConnectedCandidate(preferredSite, needsBrowser) {
-				return nil
+				return nil, nil
 			}
 		}
 	}
@@ -1571,7 +1610,10 @@ func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, prima
 	return crawl.FetchReply{}, "", false
 }
 
-func (s *Server) pickAgent(host, preferredSite string, needsBrowser bool, exclude map[string]bool) *agentSession {
+// pickAgent claims a slot for job on an eligible node: the host's pinned node when it can start the job, else the
+// least loaded node (relative to its capacity), least recently used first. The caller releases the returned slot, or
+// hands it to dispatchToSession. It returns nil when no node can start the job now.
+func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needsBrowser bool, exclude map[string]bool) (*agentSession, *agent.JobShape) {
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1592,17 +1634,17 @@ func (s *Server) pickAgent(host, preferredSite string, needsBrowser bool, exclud
 			}
 		}
 		sess.mu.Lock()
-		busy := sess.busy
-		hasBr := !needsBrowser || sess.hasCapability("browser-v1")
+		ok := sess.canStart(job) && (!needsBrowser || sess.hasCapability("browser-v1"))
 		sess.mu.Unlock()
-		return !busy && hasBr
+		return ok
 	}
 
-	claim := func(sess *agentSession) *agentSession {
+	claim := func(sess *agentSession) (*agentSession, *agent.JobShape) {
 		sess.mu.Lock()
-		sess.busy = true
-		sess.mu.Unlock()
-		return sess
+		defer sess.mu.Unlock()
+		slot := sess.jobShape(job)
+		sess.running = append(sess.running, &slot)
+		return sess, &slot
 	}
 
 	if preferredSite == "" && host != "" {
@@ -1619,13 +1661,21 @@ func (s *Server) pickAgent(host, preferredSite string, needsBrowser bool, exclud
 	}
 
 	cands := make([]fleet.Candidate, 0, len(s.agents))
+	minLoad := 1.0
 	for _, sess := range s.agents {
 		if !isEligible(sess) {
 			continue
 		}
 		sess.mu.Lock()
+		load := sess.load()
 		merged := fleet.MergeStats(s.siteStats[sess.siteID], sessionFleetStats(sess))
 		sess.mu.Unlock()
+		if load > minLoad {
+			continue
+		}
+		if load < minLoad {
+			minLoad, cands = load, cands[:0]
+		}
 		cands = append(cands, fleet.Candidate{
 			SiteID:      sess.siteID,
 			PublicIP:    sess.publicIP,
@@ -1635,16 +1685,17 @@ func (s *Server) pickAgent(host, preferredSite string, needsBrowser bool, exclud
 	}
 	order := fleet.OrderCandidates(cands, nil)
 	if len(order) == 0 {
-		return nil
+		return nil, nil
 	}
 	win := s.agents[order[0]]
 	if win == nil {
-		return nil
+		return nil, nil
 	}
 	return claim(win)
 }
 
-func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {
+// dispatchToSession runs call on sess in the slot pickAgent claimed for it, and frees the slot when the job ends.
+func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, slot *agent.JobShape, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {
 	jobID := "job_" + randomHex(10)
 	jobNonce := randomHex(16)
 	pj := &pendingJob{
@@ -1652,6 +1703,7 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call
 		jobNonce:      jobNonce,
 		siteID:        sess.siteID,
 		session:       sess,
+		slot:          slot,
 		requests:      append([]crawl.Request(nil), call.Requests...),
 		uploadedBlobs: make(map[string]bool),
 		doneCh:        make(chan jobOutcome, 1),
@@ -1673,13 +1725,9 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call
 
 	defer func() {
 		s.mu.Lock()
-		if _, still := s.pending[jobID]; still {
-			delete(s.pending, jobID)
-			sess.mu.Lock()
-			sess.busy = false
-			sess.mu.Unlock()
-		}
+		delete(s.pending, jobID)
 		s.mu.Unlock()
+		sess.release(slot)
 	}()
 
 	env := map[string]any{
@@ -1729,6 +1777,12 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call
 	case <-dctx.Done():
 		return crawl.FetchReply{}, dctx.Err()
 	}
+}
+
+// parseMaxJobs reads the job capacity a node announces. Anything but a positive number is one job at a time.
+func parseMaxJobs(raw string) int {
+	n, _ := strconv.Atoi(strings.TrimSpace(raw))
+	return agent.ClampMaxJobs(n)
 }
 
 func allowAgentDispatchURL(u *url.URL) error {

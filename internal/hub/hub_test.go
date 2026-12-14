@@ -835,7 +835,7 @@ func TestGoHubPickAgentMatchesFleetPlanDispatchOrder(t *testing.T) {
 	exclude := map[string]bool{}
 	var picked []string
 	for i := 0; i < 3; i++ {
-		got := srv.pickAgent("unpinned.example.com", "", false, exclude)
+		got, _ := srv.pickAgent(agent.JobShape{}, "unpinned.example.com", "", false, exclude)
 		if got == nil {
 			t.Fatalf("round %d: expected agent, got nil", i)
 		}

@@ -12,8 +12,11 @@
  *    At most `maxHostConcurrency` (default 5) calls touching one origin host hold a FIFO slot at once (`withHostSlots`).
  *    Each slot holder then passes a short in-DO FIFO pacing mutex (`withHostLocks`) that awaits and re-stamps
  *    `hostNextAllowed` (`pauseMs`, 1s default, or `Retry-After`) atomically, so dispatch starts to one host stay spaced
- *    and overlapping calls never sleep together and burst it. A pinned node that is busy overflows the call to an idle
- *    node without moving the pin.
+ *    and overlapping calls never sleep together and burst it. A pinned node that cannot start the job yet overflows the
+ *    call to a node that can, without moving the pin.
+ *  - Parallel Jobs Per Node:
+ *    A node announces how many jobs it runs at once (`maxJobs`, 1 when it announces none, at most `MAX_NODE_JOBS`). Jobs
+ *    for the same site never overlap on one node, and one slot stays free of renders (`canJoinNode`).
  *  - Polite HTTP `429` Cooldown + Wait Before Failover To Another Node:
  *    When an origin returns HTTP `429` (`outcome !== 'challenge'`), `AgentHubEngine` cools down both `siteId` and
  *    `ip:<publicIp>` in SQLite (`site_cooldowns`). Before any failover node
@@ -57,12 +60,14 @@ const MAX_TRACKED_HOSTS = 512;
 export const MAX_HOST_QUEUE_DEPTH = 16;
 /**
  * Default ceiling on calls in flight to one origin host at once, across all worker nodes. Dispatch starts to that host
- * stay spaced by `pauseMs` (1s default) or Retry-After, and each Go node still runs one job at a time (H1), so real
- * parallelism per origin is min(this, connected nodes).
+ * stay spaced by `pauseMs` (1s default) or Retry-After, and each Go node runs jobs for one site one after another
+ * (`canJoinNode`), so real parallelism per origin is min(this, connected nodes).
  */
 export const DEFAULT_MAX_HOST_CONCURRENCY = 5;
 /** Times a bucket gives its pacing turn back because its node got busy during the pause, before it queues anyway. */
 const MAX_PACE_NODE_RETRIES = 3;
+/** Hard cap on jobs one node runs at once, whatever it announces. Same as `agent.MaxJobsCeiling` in Go. */
+export const MAX_NODE_JOBS = 4;
 const utf8Encoder = new TextEncoder();
 
 export class PermanentJobError extends Error {
@@ -87,6 +92,8 @@ export interface AgentAttachment {
   trackerListVersion?: string;
   publicIp?: string;
   capabilities?: string[];
+  /** Jobs this node runs at once, as announced and clamped to `MAX_NODE_JOBS`. Absent means 1. */
+  maxJobs?: number;
   connectedAt: number;
   lastJobAt: number;
   jobsOk: number;
@@ -505,7 +512,7 @@ export type AgentDispatchResult =
       /**
        * Time this call spent queued before a node worked on it: `hostMs` behind other calls to the same origin
        * (FIFO per-host lock + `pauseMs` / Retry-After pacing, H5) and `nodeMs` behind other jobs on the chosen
-       * serial worker node (H1). Lets callers tell politeness queueing apart from a slow fetch.
+       * worker node (H1). Lets callers tell politeness queueing apart from a slow fetch.
        */
       queueWaitMs?: { hostMs: number; nodeMs: number };
     }
@@ -619,6 +626,71 @@ function sanitizeCapabilities(raw?: string | string[] | null): string[] | undefi
   return clean.length > 0 ? clean : undefined;
 }
 
+/** A node's announced job capacity is untrusted: anything but a positive whole number counts as not announced. */
+function sanitizeMaxJobs(raw: unknown): number | undefined {
+  const text = typeof raw === 'number' || typeof raw === 'string' ? String(raw).trim() : '';
+  const n = /^\d+$/.test(text) ? Number(text) : 0;
+  return n >= 1 ? Math.min(n, MAX_NODE_JOBS) : undefined;
+}
+
+function jobCapacity(att: AgentAttachment): number {
+  return sanitizeMaxJobs(att.maxJobs) ?? 1;
+}
+
+/**
+ * What decides whether a job may run next to others on one node. Mirrors `agent.JobShape` (internal/agent/slots.go),
+ * which the node enforces itself: the hub keeps a job that cannot start yet in its own queue, where it may still go to
+ * another node and where its timer has not started.
+ */
+interface NodeJob {
+  keys: string[];
+  mayRender: boolean;
+}
+
+interface NodeTurn {
+  job: NodeJob;
+  start: () => void;
+}
+
+type FetchRequestShape = { url?: unknown; [k: string]: unknown };
+
+/** Mirrors `agent.ShapeOf`. */
+function nodeJobOf(requests: ReadonlyArray<FetchRequestShape | undefined>, att: AgentAttachment): NodeJob {
+  const keys = new Set<string>();
+  let mayRender = false;
+  for (const r of requests) {
+    const host = extractPrimaryHost(r?.url);
+    if (host) keys.add(`site:${host.replace(/^www\./, '')}`);
+    const interact = r?.interact as { sessionId?: unknown } | null | undefined;
+    if (typeof interact?.sessionId === 'string' && interact.sessionId) keys.add(`session:${interact.sessionId}`);
+    const mode = typeof r?.renderMode === 'string' ? r.renderMode.toLowerCase() : '';
+    if (r?.kind === 'render' || interact || mode === 'always' || mode === 'auto') mayRender = true;
+  }
+  return { keys: [...keys], mayRender: mayRender && Boolean(att.capabilities?.includes('browser-v1')) };
+}
+
+function sharesKey(a: NodeJob, b: NodeJob): boolean {
+  return a.keys.some((k) => b.keys.includes(k));
+}
+
+/** Mirrors `agent.JobShape.CanJoin`: a free slot, no shared site, and one slot left for jobs that do not render. */
+function canJoinNode(job: NodeJob, running: NodeJob[], capacity: number): boolean {
+  if (running.length >= capacity || running.some((r) => sharesKey(r, job))) return false;
+  return !job.mayRender || capacity === 1 || running.filter((r) => r.mayRender).length < capacity - 1;
+}
+
+/** Moves every waiting entry that may start to `running`, in order. An entry never overtakes one for the same site. */
+function startJobs<T>(running: T[], waiting: T[], jobOf: (entry: T) => NodeJob, capacity: number): { running: T[]; waiting: T[] } {
+  const started = [...running];
+  const left: T[] = [];
+  for (const entry of waiting) {
+    const job = jobOf(entry);
+    if (canJoinNode(job, started.map(jobOf), capacity) && !left.some((w) => sharesKey(jobOf(w), job))) started.push(entry);
+    else left.push(entry);
+  }
+  return { running: started, waiting: left };
+}
+
 export function sanitizePublicIp(raw: string | null | undefined): string | undefined {
   const first = (raw ?? '').split(',')[0]?.trim() ?? '';
   if (!first || first.length > 45) return undefined;
@@ -716,11 +788,11 @@ export class AgentHubEngine {
   private readonly pending = new Map<string, PendingJob>();
   private readonly hostLocks = new Map<string, Promise<void>>();
   private readonly hostLockDepth = new Map<string, number>();
-  private readonly siteLocks = new Map<string, Promise<void>>();
+  private readonly nodeSlots = new Map<string, { capacity: number; running: NodeTurn[]; waiting: NodeTurn[] }>();
   private readonly hostSlots = new Map<string, { active: number; waiters: Array<() => void> }>();
   private readonly maxHostConcurrency: number;
   /** Nodes chosen by a dispatch round that has not yet finished its job (claimed synchronously at selection). */
-  private readonly siteClaims = new Map<string, number>();
+  private readonly nodeClaims = new Map<string, NodeJob[]>();
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<string, { nonce: string; siteId: string; resolve: (r: RelayReplyBody) => void }>();
@@ -939,56 +1011,82 @@ export class AgentHubEngine {
     return runAt(0);
   }
 
-  /** True while a job is claimed, queued or in flight on this node's serial slot (H1). */
+  /** True while any job is claimed, queued or in flight on this node. */
   private isSiteBusy(siteId: string): boolean {
-    const key = siteId.toLowerCase();
-    return this.siteLocks.has(key) || (this.siteClaims.get(key) ?? 0) > 0;
+    return this.nodeClaims.has(siteId) || this.nodeSlots.has(siteId);
   }
 
-  /** Jobs claimed (in flight or queued) on this node's serial slot; a busy slot with no claim still counts as 1. */
-  private siteLoad(siteId: string): number {
-    const key = siteId.toLowerCase();
-    const claims = this.siteClaims.get(key) ?? 0;
-    return claims > 0 ? claims : this.siteLocks.has(key) ? 1 : 0;
+  /** Jobs claimed (in flight or queued) on this node, relative to its job capacity. */
+  private nodeLoad(att: AgentAttachment): number {
+    return (this.nodeClaims.get(att.siteId)?.length ?? 0) / jobCapacity(att);
   }
 
-  private claimSite(siteId: string): void {
-    const key = siteId.toLowerCase();
-    this.siteClaims.set(key, (this.siteClaims.get(key) ?? 0) + 1);
+  /** Whether `job` would start right away on this node, next to the jobs already claimed there. */
+  private wouldStart(att: AgentAttachment, job: NodeJob): boolean {
+    const { running, waiting } = startJobs([], this.nodeClaims.get(att.siteId) ?? [], (j) => j, jobCapacity(att));
+    return canJoinNode(job, running, jobCapacity(att)) && !waiting.some((w) => sharesKey(w, job));
   }
 
-  private releaseSiteClaim(siteId: string): void {
-    const key = siteId.toLowerCase();
-    const n = (this.siteClaims.get(key) ?? 1) - 1;
-    if (n <= 0) this.siteClaims.delete(key);
-    else this.siteClaims.set(key, n);
+  private claimNode(siteId: string, job: NodeJob): void {
+    this.nodeClaims.set(siteId, [...(this.nodeClaims.get(siteId) ?? []), job]);
   }
 
-  /** Serializes dispatches per remote agent socket (`H1`: one in-flight job per serial Go agent, timer starts at send). */
-  private async withSiteSlot<T>(siteId: string, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
-    const key = siteId.toLowerCase();
-    const prev = this.siteLocks.get(key) ?? Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
+  private releaseNodeClaim(siteId: string, job: NodeJob): void {
+    const left = (this.nodeClaims.get(siteId) ?? []).filter((j) => j !== job);
+    if (left.length > 0) this.nodeClaims.set(siteId, left);
+    else this.nodeClaims.delete(siteId);
+  }
+
+  /** True when `job` has to wait before this node can take it. */
+  private mustWaitForNode(att: AgentAttachment, job: NodeJob): boolean {
+    const slots = this.nodeSlots.get(att.siteId);
+    if (!slots) return false;
+    return (
+      slots.waiting.some((w) => sharesKey(w.job, job)) ||
+      !canJoinNode(job, slots.running.map((r) => r.job), jobCapacity(att))
+    );
+  }
+
+  /** Starts every waiting job that may start, in arrival order. Drops the node's record once nothing is left. */
+  private startWaitingJobs(siteId: string): void {
+    const slots = this.nodeSlots.get(siteId);
+    if (!slots) return;
+    const next = startJobs(slots.running, slots.waiting, (t) => t.job, slots.capacity);
+    const started = next.running.slice(slots.running.length);
+    slots.running = next.running;
+    slots.waiting = next.waiting;
+    if (slots.running.length === 0 && slots.waiting.length === 0) this.nodeSlots.delete(siteId);
+    for (const turn of started) turn.start();
+  }
+
+  /**
+   * Runs `fn` in one of the node's job slots (H1), waiting in arrival order until the job may start there. The job's
+   * own timer starts at send, so this wait never eats into it.
+   */
+  private async withNodeSlot<T>(att: AgentAttachment, job: NodeJob, fn: () => Promise<T>, deadlineAt?: number): Promise<T> {
+    const siteId = att.siteId;
+    let slots = this.nodeSlots.get(siteId);
+    if (!slots) {
+      slots = { capacity: 1, running: [], waiting: [] };
+      this.nodeSlots.set(siteId, slots);
+    }
+    slots.capacity = jobCapacity(att);
+    let start!: () => void;
+    const started = new Promise<void>((resolve) => {
+      start = resolve;
     });
-    const tail = prev.then(() => gate);
-    this.siteLocks.set(key, tail);
-    const finish = () => {
-      release();
-      if (this.siteLocks.get(key) === tail) {
-        this.siteLocks.delete(key);
-      }
-    };
+    const turn: NodeTurn = { job, start };
+    slots.waiting.push(turn);
+    this.startWaitingJobs(siteId);
     try {
       if (deadlineAt !== undefined && !this.now.toString().includes('clock')) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           await Promise.race([
-            prev,
+            started,
             new Promise<never>((_, reject) => {
               timer = setTimeout(
-                () => reject(new PermanentJobError(504, 'timeout', `timed out waiting for worker node ${key}`)),
+                () => reject(new PermanentJobError(504, 'timeout', `timed out waiting for worker node ${siteId}`)),
                 Math.max(0, deadlineAt - this.now()),
               );
             }),
@@ -997,20 +1095,16 @@ export class AgentHubEngine {
           if (timer !== undefined) clearTimeout(timer);
         }
       } else {
-        await prev;
+        await started;
       }
       if (deadlineAt !== undefined && this.now() >= deadlineAt) {
-        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for worker node ${key}`);
+        throw new PermanentJobError(504, 'timeout', `request deadline expired while queued for worker node ${siteId}`);
       }
-    } catch (e) {
-      // Gave up waiting: keep the chain intact so later jobs on this node still run once the earlier one finishes.
-      void prev.then(finish, finish);
-      throw e;
-    }
-    try {
       return await fn();
     } finally {
-      finish();
+      slots.running = slots.running.filter((t) => t !== turn);
+      slots.waiting = slots.waiting.filter((t) => t !== turn);
+      this.startWaitingJobs(siteId);
     }
   }
 
@@ -1067,9 +1161,11 @@ export class AgentHubEngine {
    *  1. Honors existing 30m sticky `host -> siteId` affinity so one origin never rotates IPs across sequential calls.
    *  2. For unpinned hosts, groups eligible nodes by `publicIp` (falling back to `siteId` when IP is unknown), picks
    *     the Least-Recently-Used `publicIp` egress group first, and picks the LRU node within that group.
+   *  Nodes that can start `job` right away go first, and among those the least loaded relative to its capacity.
    */
   private chooseCandidateForHost(
     host: string | null,
+    job: FetchRequestShape | undefined,
     eligibleIn: Array<{ ws: HubSocketLike; att: AgentAttachment }>,
     virtualLastJobAt: Map<string, number>,
     now: number,
@@ -1077,30 +1173,30 @@ export class AgentHubEngine {
   ): { ws: HubSocketLike; att: AgentAttachment } {
     let eligible = eligibleIn;
     let pinnedBusy = false;
+    const startsNow = (c: { att: AgentAttachment }) => this.wouldStart(c.att, nodeJobOf([job], c.att));
     if (!wantSite && host) {
       const stickySite = this.getStickySite(host, now);
       if (stickySite) {
         const match = eligible.find((c) => c.att.siteId === stickySite);
         if (match) {
           this.setStickyHost(host, match.att.siteId, now);
-          // The pinned node keeps the host unless it is busy and another eligible node is less loaded (idle, or
-          // with a shorter job queue when every node is busy): then this call overflows to that node (bounded by
+          // The pinned node keeps the host unless the job has to wait there and another eligible node can start it
+          // now, or has a shorter job queue when none can: then this call overflows to that node (bounded by
           // maxHostConcurrency) while the pin stays on the original node. Ties keep the pinned node.
-          const minLoad = Math.min(...eligible.map((c) => this.siteLoad(c.att.siteId)));
-          if (!this.isSiteBusy(match.att.siteId) || this.siteLoad(match.att.siteId) <= minLoad) {
+          if (startsNow(match)) return match;
+          if (!eligible.some(startsNow) && this.nodeLoad(match.att) <= Math.min(...eligible.map((c) => this.nodeLoad(c.att)))) {
             return match;
           }
           pinnedBusy = true;
         }
       }
     }
-    const idle = eligible.filter((c) => !this.isSiteBusy(c.att.siteId));
-    if (idle.length > 0) {
-      eligible = idle;
-    } else if (eligible.length > 1) {
-      // Every node is busy: queue behind the shortest job queue rather than stacking on one node.
-      const minLoad = Math.min(...eligible.map((c) => this.siteLoad(c.att.siteId)));
-      eligible = eligible.filter((c) => this.siteLoad(c.att.siteId) === minLoad);
+    const free = eligible.filter(startsNow);
+    if (free.length > 0) eligible = free;
+    if (eligible.length > 1) {
+      // Spread jobs by free capacity; when every node is full, queue behind the shortest job queue.
+      const minLoad = Math.min(...eligible.map((c) => this.nodeLoad(c.att)));
+      eligible = eligible.filter((c) => this.nodeLoad(c.att) === minLoad);
     }
 
     let chosen = eligible[0]!;
@@ -1136,6 +1232,7 @@ export class AgentHubEngine {
       browserSandbox?: string | boolean | null;
       publicIp?: string | null;
       capabilities?: string | string[] | null;
+      maxJobs?: string | number | null;
     },
   ): AgentAttachment {
     const normalized = siteId.trim().toLowerCase();
@@ -1160,6 +1257,7 @@ export class AgentHubEngine {
     const browserSandbox = sanitizeBrowserSandbox(meta?.browserSandbox);
     const publicIp = sanitizePublicIp(meta?.publicIp);
     const capabilities = sanitizeCapabilities(meta?.capabilities);
+    const maxJobs = sanitizeMaxJobs(meta?.maxJobs);
     const att: AgentAttachment = {
       siteId: normalized,
       arch: sanitizeArch(arch),
@@ -1169,6 +1267,7 @@ export class AgentHubEngine {
       ...(browserSandbox ? { browserSandbox } : {}),
       ...(publicIp ? { publicIp } : {}),
       ...(capabilities ? { capabilities } : {}),
+      ...(maxJobs ? { maxJobs } : {}),
       connectedAt: this.now(),
       lastJobAt: prev?.lastJobAt ?? 0,
       jobsOk: prev?.jobsOk ?? 0,
@@ -1189,6 +1288,7 @@ export class AgentHubEngine {
       trackerListVersion?: string | null;
       arch?: string | null;
       capabilities?: string[] | null;
+      maxJobs?: number | null;
     },
   ): AgentAttachment | null {
     const raw = ws.deserializeAttachment();
@@ -1200,6 +1300,7 @@ export class AgentHubEngine {
     const trackerListVersion = sanitizeVersion(hello.trackerListVersion) ?? raw.trackerListVersion;
     const arch = hello.arch ? sanitizeArch(hello.arch) : raw.arch;
     const capabilities = sanitizeCapabilities(hello.capabilities) ?? raw.capabilities;
+    const maxJobs = sanitizeMaxJobs(hello.maxJobs) ?? raw.maxJobs;
     const updated: AgentAttachment = {
       ...raw,
       arch,
@@ -1209,6 +1310,7 @@ export class AgentHubEngine {
       ...(browserSandbox ? { browserSandbox } : {}),
       ...(trackerListVersion ? { trackerListVersion } : {}),
       ...(capabilities ? { capabilities } : {}),
+      ...(maxJobs ? { maxJobs } : {}),
     };
     ws.serializeAttachment(updated);
     return updated;
@@ -1570,7 +1672,10 @@ export class AgentHubEngine {
           : activeCandidatesAll;
         if (activeCandidates.length === 0) break;
 
-        const bySiteBatch = new Map<string, { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[] }>();
+        const bySiteBatch = new Map<
+          string,
+          { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[]; job: NodeJob }
+        >();
         const chosenByHost = new Map<string, { ws: HubSocketLike; att: AgentAttachment }>();
         const virtualLastJobAt = new Map<string, number>();
         const virtualBase =
@@ -1604,7 +1709,7 @@ export class AgentHubEngine {
 
           let chosen = host ? chosenByHost.get(host) : undefined;
           if (!chosen || !eligible.some((c) => c.att.siteId === chosen!.att.siteId)) {
-            chosen = this.chooseCandidateForHost(host, eligible, virtualLastJobAt, roundLookupNow, wantSite);
+            chosen = this.chooseCandidateForHost(host, call.requests![reqIdx], eligible, virtualLastJobAt, roundLookupNow, wantSite);
             virtualTick++;
             virtualLastJobAt.set(chosen.att.siteId, virtualBase + virtualTick);
             if (host) chosenByHost.set(host, chosen);
@@ -1612,7 +1717,7 @@ export class AgentHubEngine {
 
           let bucket = bySiteBatch.get(chosen.att.siteId);
           if (!bucket) {
-            bucket = { candidate: chosen, reqIndices: [] };
+            bucket = { candidate: chosen, reqIndices: [], job: { keys: [], mayRender: false } };
             bySiteBatch.set(chosen.att.siteId, bucket);
           }
           bucket.reqIndices.push(reqIdx);
@@ -1636,9 +1741,11 @@ export class AgentHubEngine {
           break;
         }
 
-        // Claim the chosen nodes synchronously so overlapping calls see them busy and overflow to idle nodes.
-        const claimedSites = [...bySiteBatch.keys()];
-        for (const siteId of claimedSites) this.claimSite(siteId);
+        // Claim the chosen nodes synchronously so overlapping calls see them busy and overflow to free nodes.
+        for (const [siteId, bucket] of bySiteBatch) {
+          bucket.job = nodeJobOf(bucket.reqIndices.map((idx) => call.requests![idx]), bucket.candidate.att);
+          this.claimNode(siteId, bucket.job);
+        }
 
         // Pacing runs per bucket AFTER its node slot is acquired (below): a call queued behind a busy node never holds
         // the per-host pacing mutex, so other calls to the same host on free nodes are not blocked behind it. Inside
@@ -1659,7 +1766,7 @@ export class AgentHubEngine {
         const nextPending: number[] = [];
 
         await Promise.all(
-          [...bySiteBatch.values()].map(async ({ candidate, reqIndices }) => {
+          [...bySiteBatch.values()].map(async ({ candidate, reqIndices, job: nodeJob }) => {
             const { ws, att } = candidate;
             for (const idx of reqIndices) {
               triedSites[idx]!.add(att.siteId);
@@ -1716,17 +1823,18 @@ export class AgentHubEngine {
               return jobPromise;
             };
 
-            const siteKey = att.siteId.toLowerCase();
             let bucketPaceWaitMs = 0;
             let bucketNodeWaitMs = 0;
 
             try {
               let jobResult: Awaited<ReturnType<typeof startJob>> | null = null;
               for (let attempt = 0; ; attempt++) {
-                // 1. Wait for the chosen node to finish anyone else's job WITHOUT holding the per-host pacing mutex, so a
+                // 1. Wait until the chosen node can take this job WITHOUT holding the per-host pacing mutex, so a
                 //    call stuck behind a busy node never blocks other calls to the same host on free nodes.
                 const idleRequestedAt = this.now();
-                if (this.siteLocks.has(siteKey)) await this.withSiteSlot(att.siteId, async () => undefined, hostQueueDeadlineAt);
+                if (this.mustWaitForNode(att, nodeJob)) {
+                  await this.withNodeSlot(att, nodeJob, async () => undefined, hostQueueDeadlineAt);
+                }
                 bucketNodeWaitMs += Math.max(0, this.now() - idleRequestedAt);
 
                 // 2. Inside the short FIFO pacing mutex: wait out pauseMs / Retry-After, then (node still free) enter its
@@ -1748,16 +1856,17 @@ export class AgentHubEngine {
                       }
                       await this.sleep(maxWaitMs);
                     }
-                    // Another job took the node during the pause: give the turn back (unstamped) and wait again.
-                    if (this.siteLocks.has(siteKey) && !lastAttempt) return { kind: 'retry' as const, at: this.now() };
+                    // Another job took the slot during the pause: give the turn back (unstamped) and wait again.
+                    if (this.mustWaitForNode(att, nodeJob) && !lastAttempt) return { kind: 'retry' as const, at: this.now() };
                     let sentAt = this.now();
                     let markSent!: () => void;
                     const sent = new Promise<void>((resolve) => {
                       markSent = resolve;
                     });
                     const slotRequestedAt = this.now();
-                    const job = this.withSiteSlot(
-                      att.siteId,
+                    const job = this.withNodeSlot(
+                      att,
+                      nodeJob,
                       async () => {
                         bucketNodeWaitMs += Math.max(0, this.now() - slotRequestedAt);
                         const pending = startJob();
@@ -1966,11 +2075,10 @@ export class AgentHubEngine {
                 nextPending.push(idx);
               }
             } finally {
-              this.releaseSiteClaim(att.siteId);
+              this.releaseNodeClaim(att.siteId, nodeJob);
             }
           }),
         );
-        claimedSites.length = 0;
         hostWaitMs += roundPaceWaitMs;
         if (hubLockError !== undefined) throw hubLockError;
         if (pacingBudgetExceeded) {

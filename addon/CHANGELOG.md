@@ -8,6 +8,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
   otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
 - `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.
+- `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
+  company filter dropped every job and the answer was an empty list with full coverage.
+- `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the
+  location of Greenhouse postings.
 
 ## [2.8.61] - 2026-12-14
 

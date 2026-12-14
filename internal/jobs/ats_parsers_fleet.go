@@ -307,6 +307,11 @@ func (s *ATSPreFetchSpec) formatWorkableBoard(rawBody string) *ATSFormattedResul
 		if uStr, okU := j["url"].(string); okU {
 			jURL = sanitizeATSHttpsURL(uStr, fallbackURL)
 		}
+		// The live API links a posting as /j/<code>, without the organisation. The company check reads the organisation
+		// from the URL, so such a link would drop every job of the board.
+		if isWorkableShortJobURL(jURL) {
+			jURL = fallbackURL
+		}
 		if existing, exists := merged[code]; exists {
 			if loc != "" && !containsString(existing.Locations, loc) {
 				existing.Locations = append(existing.Locations, loc)

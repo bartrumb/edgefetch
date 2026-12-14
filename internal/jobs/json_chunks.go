@@ -327,13 +327,15 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 	scalarFields := []string{
 		"id", "location", "locationsText", "workplaceType", "department", "team",
 		"employmentType", "publishedAt", "postedOn", "jobUrl", "applyUrl", "hostedUrl", "absolute_url",
+		// Workable
+		"city", "state", "country", "employment_type", "published_on", "url", "application_url",
 	}
 	htmlFields := []string{"descriptionHtml", "content", "description", "body_html", "jobDescription"}
 
 	chunks := make([]JSONRecordChunk, 0, len(filtered))
 	mdParts := make([]string, 0, len(filtered))
 	for i, rec := range filtered {
-		recID := firstNonEmpty(anyString(rec["id"]), anyString(rec["reqId"]), anyString(rec["jobId"]), anyString(rec["slug"]))
+		recID := firstNonEmpty(anyString(rec["id"]), anyString(rec["reqId"]), anyString(rec["jobId"]), anyString(rec["shortcode"]), anyString(rec["slug"]))
 		if recID == "" {
 			recID = strconv.Itoa(i + 1)
 		}
@@ -364,6 +366,11 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 		for _, fk := range scalarFields {
 			if fv, ok := rec[fk].(string); ok && strings.TrimSpace(fv) != "" {
 				lines = append(lines, fmt.Sprintf("- **%s**: %s", fk, strings.TrimSpace(fv)))
+			} else if loc, ok := rec[fk].(map[string]any); ok && fk == "location" {
+				// Greenhouse: {"location": {"name": "Berlin"}}
+				if name := strings.TrimSpace(anyString(loc["name"])); name != "" {
+					lines = append(lines, "- **location**: "+name)
+				}
 			}
 		}
 		if cats, ok := rec["categories"].(map[string]any); ok {

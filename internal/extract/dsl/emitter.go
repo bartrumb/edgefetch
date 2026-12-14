@@ -3642,11 +3642,7 @@ func scanLinkDestinationBounds(prose string, start int, inlineParen bool) (dest 
 	for p < n && prose[p] > ' ' {
 		p++
 	}
-	lineEnd := p
-	for lineEnd < n && prose[lineEnd] != '\n' {
-		lineEnd++
-	}
-	return prose[start:p], lineEnd, -1
+	return prose[start:p], p, -1
 }
 
 func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
@@ -3756,7 +3752,11 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 					}
 					out.WriteString(prose[last : i+1])
 					out.WriteString(": #")
-					i = tokEnd
+					// Find the line end only here: doing it for every `]:` made one long line of them quadratic.
+					i = n
+					if nlPos := strings.IndexByte(prose[min(tokEnd, n):], '\n'); nlPos >= 0 {
+						i = tokEnd + nlPos
+					}
 					last = i
 					continue
 				}

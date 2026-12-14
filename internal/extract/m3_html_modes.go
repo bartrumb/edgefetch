@@ -1814,6 +1814,11 @@ func runBoschHelpExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID 
 			"app-other-contents":                true,
 			"ebds-stage-generic__container":     true,
 			"ebweb-feedback-cta":                true,
+			// Article chrome: the "Back" link, the "Tell a friend" share card, "Was this helpful?" and icon names.
+			"back-button":                 true,
+			"product-asset__card-content": true,
+			"asset-feedback":              true,
+			"ebds-sr-only":                true,
 		}, HardMaxHTMLDocChars)
 	}
 

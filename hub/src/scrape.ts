@@ -93,6 +93,7 @@ import {
 } from './extractors/framework-hydration';
 import {
   extractUniversalSchemaOrg,
+  missingSchemaHeaderMarkdown,
   inspectRawSchemaOrgJsonLdLinear,
   percentEncodeUnsafeRecordUrlChars,
   sanitizeSchemaHttpsUrl,
@@ -8560,9 +8561,10 @@ export async function executeScrapeCall(params: {
     countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
+    const schemaHeader = missingSchemaHeaderMarkdown(universalSchemaDoc.headerMarkdown, markdown);
     markdown = topHeadingMatch
-      ? `${topHeadingMatch[1]}\n\n${universalSchemaDoc.headerMarkdown}\n\n${topHeadingMatch[2]}`
-      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', universalSchemaDoc.headerMarkdown, markdown.trim()]
+      ? [topHeadingMatch[1], schemaHeader, topHeadingMatch[2]].filter(Boolean).join('\n\n')
+      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', schemaHeader, markdown.trim()]
           .filter(Boolean)
           .join('\n\n');
   }

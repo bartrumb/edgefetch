@@ -186,6 +186,10 @@ htmlRoutes:
                       steps:
                         - op: trimPrefix
                           prefix: https://schema.org/
+                        - op: regex
+                          mode: replace
+                          pattern: ^(New|Used|Refurbished|Damaged)Condition$
+                          to: $1
                   requireItemVar: iTitle
                   collectLinkVars:
                     - iUrl
@@ -316,6 +320,10 @@ htmlRoutes:
                 prefix: https://schema.org/
               - op: trimPrefix
                 prefix: http://schema.org/
+              - op: regex
+                mode: replace
+                pattern: ^(New|Used|Refurbished|Damaged)Condition$
+                to: $1
           ldSeller:
             jsonLdPaths:
               - offers.seller.name

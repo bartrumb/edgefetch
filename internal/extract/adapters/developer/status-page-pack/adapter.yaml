@@ -548,10 +548,23 @@ dslV2:
               - overallStatus
               - hasComps
               - hasIncs
-          titleSlug:
-            template: "{slugTitle} Status"
-            whenVars:
+          # The address of a Status.io answer ends in the ID of the page, which names nothing.
+          slugName:
+            coalesceVars:
               - slugTitle
+            steps:
+              - op: regex
+                mode: replace
+                pattern: (?i)^[0-9a-f]{16,48}$
+                to: ""
+          pageAddress:
+            coalesceVars:
+              - slugName
+              - host
+          titleSlug:
+            template: "{pageAddress} Status"
+            whenVars:
+              - pageAddress
           titleDef:
             literal: Status.io
           docTitle:
@@ -825,9 +838,24 @@ dslV2:
                 when:
                   op: gte
                   num: 1
-          hasPageOrRecs:
+          # /summary.json lists nothing while all is well. Asked for in place of a status page, such an answer says
+          # less than the page, which names each component.
+          askedForJson:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                pattern: (?i)\.json(?:[?#]|$)
+          namedPage:
             coalesceVars:
               - pageName
+            steps:
+              - op: when
+                when:
+                  var: askedForJson
+                  op: exists
+          hasPageOrRecs:
+            coalesceVars:
+              - namedPage
               - hasValidRows
           shownComps:
             coalesceVars:
@@ -1374,6 +1402,14 @@ htmlRoutes:
                 status: { cssText: [ '.status', '.component-status', '[class^="status--"]', '.section-status-badge', small ] }
                 iconStatus: { cssAttr: { selector: 'i[title]', attr: title } }
                 text: { cssText: [ ':scope' ] }
+            # Instatus: "App - Operational" for screen readers beside the visible name.
+            instatusRows:
+              css: '.component-item'
+              maxItems: 200
+              excludeCss: [ template ]
+              fields:
+                name: { cssText: [ '.component-item__name' ] }
+                spoken: { cssText: [ 'p.sr-only' ] }
             rowRows:
               css: '.component-row'
               maxItems: 200
@@ -1425,7 +1461,8 @@ htmlRoutes:
         componentRowsNamed: { arrayPath: componentRows, filter: { all: [ { field: name, op: exists } ] } }
         rowRowsNamed: { arrayPath: rowRows, filter: { all: [ { field: name, op: exists } ] } }
         resourceRowsNamed: { arrayPath: resourceRows, filter: { all: [ { field: name, op: exists } ] } }
-        comps: { arrayPaths: [ cachetRows, componentRowsNamed, rowRowsNamed, listRows, resourceRowsNamed, sectionRows ] }
+        instatusNamed: { arrayPath: instatusRows, filter: { all: [ { field: name, op: exists } ] } }
+        comps: { arrayPaths: [ cachetRows, componentRowsNamed, instatusNamed, rowRowsNamed, listRows, resourceRowsNamed, sectionRows ] }
       vars:
         # Better Stack puts the overall state in the h1 and the name of the page only in the head.
         betterIcon: { cssAttr: { selector: 'link[href*="betterstack.com/assets/status_pages"]', attr: href } }
@@ -1468,7 +1505,9 @@ htmlRoutes:
                   - { op: regex, mode: replace, pattern: '\s+(?:Operational|Performance Issues|Partial Outage|Major Outage|Unknown)$', to: '' }
                   - { op: plainField, maxChars: 140 }
               cName: { coalesceVars: [ named, bare ] }
-              cStat: { paths: [ status, iconStatus ], steps: [ { op: plainField, maxChars: 64 } ] }
+              plainStat: { paths: [ status, iconStatus ], steps: [ { op: plainField, maxChars: 64 } ] }
+              spokenStat: { paths: [ spoken ], steps: [ { op: regex, mode: capture, pattern: ' - ([^-]{2,60})$', group: 1 }, { op: plainField, maxChars: 64 } ] }
+              cStat: { coalesceVars: [ plainStat, spokenStat ] }
               cell: { coalesceVars: [ cStat ], default: '-' }
             columns: [ { header: Component, template: '{cName}' }, { header: Status, template: '{cell}' } ]
             recordTypes:

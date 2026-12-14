@@ -141,7 +141,12 @@ routes:
               template: "{loc}"
 
   # SAP SuccessFactors RMK /sitemap.xml RSS feed (<g:location> / <g:employer>)
+  # Only on career hosts: a feed on any other host is recognized by the HTML route below, from the page itself, so a
+  # site's plain sitemap is not requested a second time.
   - match:
+      hosts:
+        - "careers.*.com"
+        - "jobs.*.com"
       pathSuffix: sitemap.xml
       excludeHosts:
         - "jobs.dover.com"

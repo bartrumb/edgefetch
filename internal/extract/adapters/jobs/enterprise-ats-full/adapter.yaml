@@ -2884,6 +2884,14 @@ htmlRoutes:
                     t:
                       cssText:
                         - :scope
+                # Eightfold: the h1 says "Single Position" on every posting and the job is in this h2.
+                gE:
+                  css: main h2[class*="position-title"]
+                  maxItems: 1
+                  fields:
+                    t:
+                      cssText:
+                        - :scope
                 mains:
                   css: main
                   maxItems: 1
@@ -2919,9 +2927,12 @@ htmlRoutes:
               arrayPath: hA
             gcD:
               arrayPath: gD
-            gHeads:
+            gcA:
               arrayPath: gA
+            gHeads:
+              arrayPath: gE
               concat:
+                - gcA
                 - gcB
                 - gcC
                 - gcD
@@ -3323,6 +3334,10 @@ htmlRoutes:
                 - gSel
               markdownFormatted: true
               steps:
+                - op: regex
+                  mode: replace
+                  pattern: '^\s*# Single Position\s*\n+'
+                  to: ""
                 - op: when
                   else: ""
                   when:

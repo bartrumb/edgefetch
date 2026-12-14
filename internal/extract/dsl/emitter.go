@@ -2921,7 +2921,7 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	clean := stripInvisibleSmugglingChars(s)
+	clean := DecodeRecordAmpersand(stripInvisibleSmugglingChars(s))
 	if hasExecutableURISchemePrefix(clean) {
 		return ""
 	}
@@ -2943,7 +2943,7 @@ func enforceMultilineRecordStringInvariants(s string) string {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "\uFFFD")
 	}
-	clean := stripInvisibleSmugglingChars(s)
+	clean := DecodeRecordAmpersand(stripInvisibleSmugglingChars(s))
 	if hasExecutableURISchemePrefix(clean) {
 		return ""
 	}

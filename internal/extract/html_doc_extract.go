@@ -3229,6 +3229,8 @@ func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 	skipTag := ""
 	skipDepth := 0
 	skipStartIdx := 0
+	menuChecks := 0
+	revealEnd := 0 // end of the kept scroll-reveal listing the scan is in
 
 	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
 		tLower := tag.tagNameLower
@@ -3246,7 +3248,15 @@ func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 			}
 			return true
 		}
-		if !tag.isClosing && shouldStripSubtreeOpenTagFullDocGo(tLower, tag.attrs) {
+		if !tag.isClosing && (shouldStripSubtreeOpenTagFullDocGo(tLower, tag.attrs) || isMobileMenuElementGo(src, tag, &menuChecks)) {
+			if !isSelf && isRevealStartElementGo(tLower, tag.attrs) {
+				if tag.index < revealEnd {
+					return true
+				}
+				if revealEnd = revealListingEndGo(src, tag); revealEnd > 0 {
+					return true
+				}
+			}
 			chunks = append(chunks, src[lastKeepIdx:tag.index])
 			if isSelf {
 				lastKeepIdx = tag.end
@@ -7194,12 +7204,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 					if len(rows) == 0 {
 						return ""
 					}
-					cols := 0
-					for _, r := range rows {
-						if len(r) > cols {
-							cols = len(r)
-						}
-					}
+					cols := usedSpreadsheetColumnsGo(rows)
 					if cols == 0 {
 						return ""
 					}

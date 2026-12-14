@@ -46,18 +46,20 @@ htmlRoutes:
               - og:description
             sliceMax: 500
           body:
-            cssText:
+            cssHtmlToMdExclude:
+              - h1
+              - a.headerlink
+              - nav
+              - script
+              - style
+            cssHtmlToMd:
               - div[role="main"]
               - .document
               - .wy-nav-content
               - article.bd-article
               - main
               - article
-            sliceMax: 10000
             steps:
-              - op: replaceLiteral
-                from: ¶
-                to: ""
               - op: trim
           pageUrl:
             whenVars:

@@ -23,11 +23,13 @@ htmlRoutes:
         kind: html
         html:
           selectAll:
+            # A folder row holds the link and, below it, the day the article was last changed.
+            folderRows: { css: '.folder-items li, .folder-content li', maxItems: 200, fields: { text: { cssText: [ a ] }, href: { cssAttr: { selector: a, attr: href } }, date: { cssText: [ '.author-info' ] } } }
             folderLinks: { css: '.folder-items a, .folder-content a', maxItems: 200, fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } } }
             articleLinks: { css: 'a[href*="/solutions/articles/"]', maxItems: 200, fields: { text: { cssText: [ ':scope' ] }, href: { cssAttr: { selector: ':scope', attr: href } } } }
       collections:
         listed:
-          arrayPaths: [ folderLinks, articleLinks ]
+          arrayPaths: [ folderRows, folderLinks, articleLinks ]
           filter: { all: [ { field: href, op: matches, value: '/solutions/(?:articles|folders)/' }, { field: text, op: matches, value: '\S' } ] }
           dedupeBy: { keyPaths: [ href ] }
       vars:
@@ -93,11 +95,20 @@ htmlRoutes:
             itemVars:
               name: { paths: [ text ], steps: [ { op: plainField, maxChars: 180 } ] }
               link: { paths: [ href ], steps: [ { op: replaceLiteral, from: "'", to: '%27' }, { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+              day:
+                paths: [ date ]
+                steps:
+                  - { op: plainField, maxChars: 160 }
+                  - { op: regex, mode: capture, pattern: '([0-9]{1,2}) ([A-Z][a-z]{2}),? ([0-9]{4})' }
+                  - { op: replaceLiteral, from: ',', to: '' }
+                  - { op: formatDate, date: { inputLayouts: [ '2 Jan 2006' ], output: isoDate, onInvalid: empty } }
+              dayNote: { whenVars: [ day ], template: ' (updated {day})' }
               both: { whenVars: [ name, link ], literal: '1' }
-            columns: [ { header: Article, template: '{name}' }, { header: URL, template: '{link}' } ]
+            columns: [ { header: Article, template: '{name}{dayNote}' }, { header: URL, template: '{link}' } ]
             collectLinkVars: [ link ]
             recordTypes:
               type: { type: string, template: article }
               title: { type: string, template: '{name}' }
+              updated: { type: string, template: '{day}' }
               url: { type: string, template: '{link}' }
         pagination: { totalVar: _rowCount, returnedVar: shown }

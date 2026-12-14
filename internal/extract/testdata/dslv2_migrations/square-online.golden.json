@@ -20,7 +20,7 @@
           "productType": null,
           "publishedAt": null,
           "tags": null,
-          "title": "Ice Cream \u0026amp; Gelato",
+          "title": "Ice Cream \u0026 Gelato",
           "updatedAt": null,
           "url": "https://www.pessosices.com/product/ice-cream-gelato/92",
           "variants": [
@@ -33,7 +33,7 @@
               "options": [],
               "price": null,
               "sku": null,
-              "title": "Ice Cream \u0026amp; Gelato",
+              "title": "Ice Cream \u0026 Gelato",
               "variantId": "ML123456"
             }
           ],
@@ -204,7 +204,7 @@
           "productType": null,
           "publishedAt": null,
           "tags": null,
-          "title": "Ice Cream \u0026amp; Gelato",
+          "title": "Ice Cream \u0026 Gelato",
           "updatedAt": null,
           "url": "https://shop.example.com/shop/ice-cream/92",
           "variants": [
@@ -217,7 +217,7 @@
               "options": [],
               "price": null,
               "sku": null,
-              "title": "Ice Cream \u0026amp; Gelato",
+              "title": "Ice Cream \u0026 Gelato",
               "variantId": "ML1"
             }
           ],

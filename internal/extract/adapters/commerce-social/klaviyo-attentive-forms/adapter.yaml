@@ -50,7 +50,12 @@ htmlRoutes:
         _pageType:
           regexExtract: { source: raw, pattern: '(?i)"@type"\s*:\s*(?:\[[^\]]{0,240})?"(?:https?://schema\.org/|schema:)?(Product|ProductGroup|Article|NewsArticle|BlogPosting|Recipe|Event|Course|JobPosting)"', group: 1 }
         _productPath: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^[^?#]*/(?:products?|collections)/' } ] }
-        _other: { coalesceVars: [ _shopPage, _productMeta, _pageType, _productPath ] }
+        # Every page of a shop loads the same form script. Only the home page is read for it; a category, help or text page
+        # says more to the shop and page readers.
+        _innerPage:
+          template: '{requestUrl}'
+          steps: [ { op: regex, mode: replace, pattern: '(?i)^https?://[^/?#]+/?(?:[a-z]{2}(?:[-_][a-z]{2})?/?|(?:home|index)(?:\.[a-z]{3,4})?/?)?(?:[?#].*)?$', to: '' } ]
+        _other: { coalesceVars: [ _shopPage, _productMeta, _pageType, _productPath, _innerPage ] }
         _ours: { literal: '1', steps: [ { op: when, when: { var: _other, op: truthy, not: true } } ] }
         inlineFile: { regexExtract: { source: raw, pattern: '(?i)klaviyo\.com/onsite/js/([A-Za-z0-9]{4,16})/klaviyo\.js', group: 1 } }
         inlineQuery: { regexExtract: { source: raw, pattern: '(?i)[?&]company_id=([A-Za-z0-9]{4,16})', group: 1 } }

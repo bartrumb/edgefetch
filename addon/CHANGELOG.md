@@ -20,6 +20,24 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - `ecfr` no longer repeats a title's name ("Title 16—Commercial Practices — Commercial Practices").
 - `oracle-commerce` names a search after the search term and reads prices written as text.
 - RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
+- Product lists that a page fades in while scrolling are read. A bike list returned only its introduction.
+- A menu that slides in on phones is no longer part of the page text.
+- `bosch-ebike-help` pages show the heading once, without the "Back" and share buttons. Menu entries are no longer
+  records.
+- Records show `&` as `&`, not `&amp;`, in all extractors and in `catalog`. Vendor and type filters with `&` match.
+- `courseleaf` reads the University of Texas catalog: full course numbers ("ACC 372T.13"), hours, descriptions and
+  requirements for every course, and the department as the title.
+- Status pages: Instatus pages list their components, a status.io feed is named after its host instead of an ID, and
+  GitHub's "Visit www.githubstatus.com" line is not a component.
+- `civicplus` reads the new CivicAlerts layout as a list with date, category, summary and link.
+- `readthedocs-sphinx` keeps headings, lists, links and code blocks. The text was one long line.
+- `klaviyo-attentive-forms` reads only home pages. It had claimed shop categories and help pages.
+- The bicycle part extractors list only links to documents as manuals, not menu entries such as "Brakes".
+- A `/sitemap.xml` address is requested once. `sap-rmk-jibe` asked for it a second time on every host.
+- An author, date or phone number already shown by the extractor is not repeated above it.
+- Smaller corrections: `freshdesk-portal` folders show when each article was updated, `agenda-portal-pack` names agenda
+  links and their date, `enterprise-ats-full` no longer uses "Single Position" as a job title, `peer-resale-fashion` shows
+  "Used" instead of "UsedCondition", and Google Sheets tables leave out the blank columns after the data.
 - Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
   `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
 

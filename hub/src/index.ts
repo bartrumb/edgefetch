@@ -107,7 +107,7 @@ import {
   MAX_CONCURRENT_AGENTS_PER_USER,
   startOrExecuteAgentCall,
 } from './agent-runner';
-import { isCallerAuthorized } from './auth';
+import { agentTokenHint, extractAgentCredentials, isCallerAuthorized, type AgentAuthResult } from './auth';
 import {
   authorizeAgentRequest,
   createSqliteNodeTokenStore,
@@ -290,6 +290,8 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   HUB_SHARDS?: string;
   /** `on`: hand processing to connected nodes (docs/HUB-NODE-PROCESSING-PLAN.md). Off by default. */
   NODE_PROCESSING?: string;
+  /** Startup switch: `1` logs why the hub refused a node (`edgefetch.agent_auth_rejected`). Off by default. */
+  EDGEFETCH_AGENT_AUTH_LOG?: string;
   SAFE_FETCH?: typeof fetch;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   CALLER_TOKEN?: string;
@@ -1614,6 +1616,23 @@ export default {
     const hubShard = (name = shardNames[0]!) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
     const hub = () => hubShard(shardNames[0]!);
     const nodeTokenStore = (): NodeTokenStore | undefined => (env.AGENT_HUB ? (hub() as unknown as NodeTokenStore) : undefined);
+    const agentAuthLogOn = /^(1|true|yes|on)$/i.test((env.EDGEFETCH_AGENT_AUTH_LOG ?? '').trim());
+    const authorizeNode = async (route: string): Promise<AgentAuthResult> => {
+      const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+      if (!auth.ok && agentAuthLogOn) {
+        const { token, siteHint } = extractAgentCredentials(request);
+        console.warn(
+          JSON.stringify({
+            msg: 'edgefetch.agent_auth_rejected',
+            route,
+            reason: auth.reason ?? 'unknown_token',
+            site: siteHint || null,
+            token: agentTokenHint(token),
+          }),
+        );
+      }
+      return auth;
+    };
 
     const getCachedDevTelemetrySetting = async (): Promise<string | null> => {
       if (isTruthyTelemetryFlag(env.DO_NOT_TRACK)) return null;
@@ -2341,7 +2360,7 @@ export default {
       const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION);
       if (botRes) return botRes;
       if (url.pathname === '/agent/ws') {
-        const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+        const auth = await authorizeNode('/agent/ws');
         if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
         const headers = new Headers(request.headers);
         headers.set('x-verified-site', auth.siteId);
@@ -2360,7 +2379,7 @@ export default {
         return await hubShard(targetShard).fetch(new Request(request.url, { method: 'GET', headers }));
       }
       if (request.method === 'PUT' && url.pathname.startsWith('/agent/artifacts/')) {
-        const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+        const auth = await authorizeNode('/agent/artifacts');
         if (!auth.ok) {
           await request.body?.cancel().catch(() => undefined);
           return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -2386,7 +2405,7 @@ export default {
       if (request.method === 'POST' && url.pathname === '/agent/relay-reply') {
         // A node's answer to a node-processing request (NODE_PROCESSING=on). Only the node the job was sent to, with
         // the job's nonce, can complete it; the body is read only once a shard confirms it is waiting for it.
-        const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+        const auth = await authorizeNode('/agent/relay-reply');
         if (!auth.ok) {
           await request.body?.cancel().catch(() => undefined);
           return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -2423,7 +2442,7 @@ export default {
         return Response.json({ ok: delivered }, { status: delivered ? 200 : 404 });
       }
       if (request.method === 'POST' && url.pathname === '/agent/reply') {
-        const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+        const auth = await authorizeNode('/agent/reply');
         if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
         const jobId = (request.headers.get('x-job-id') ?? '').trim();
         const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();

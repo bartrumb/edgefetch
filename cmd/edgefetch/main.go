@@ -1021,6 +1021,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			slog.Int("max_jobs", cfg.MaxJobs),
 			slog.Bool("allow_private", allowPrivate),
 			slog.String("egress_proxy", egressProxyLabel(egressProxy)),
+			slog.String("token", agent.TokenHint(cfg.AgentToken)),
 			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
 			slog.String("go", runtime.Version()))
 		crawler := crawl.NewCrawler(crawlTr, allow, cfg.UserAgent, siteLog)

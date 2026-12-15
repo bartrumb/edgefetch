@@ -4,7 +4,32 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.66] - 2026-12-15
+
+### Added
+- **Node sign-in diagnostics.** With the Worker variable `EDGEFETCH_AGENT_AUTH_LOG=1` (off by default), the Cloudflare
+  hub logs why it refused a node: unknown token, token for another site, shared token for a reserved site, no token,
+  or a malformed `AGENT_TOKENS` secret. The node's `agent_startup` log line now shows its token's dashboard prefix
+  (`efn_` and 6 characters, or only the length for other tokens), so you can compare it with Fleet → Node Tokens. The
+  dashboard's new-token box now says the node must use the same site ID.
+
 ### Fixed
+- **`jobs` no longer claims full coverage it does not have.** A query search whose web search found no company job
+  board now reports `coverage: "partial"` (or `"none"`) with the reason, including how many web results came back,
+  instead of `"full"` from public feeds alone. A multi-word title with no job-board hits is searched once more without
+  quotes. A source that could not be read (Built In, a public feed) is listed in `warnings` and keeps coverage from
+  being `full`.
+- **Built In is off by default in `jobs`.** Its robots.txt now forbids its job search pages for every crawler, so the
+  default-on step failed silently on every call. `includeBuiltIn: true` still tries it and reports
+  `builtin_unavailable: robots` when refused.
+- **`remote: true` no longer returns postings marked hybrid or onsite** just because one of their locations says
+  "Remote". Postings the job board marks remote still pass even when their only location is an office city.
+  `includeHybrid: true` opts hybrid postings back in, and each posting says why it passed in `remoteBasis`.
+- **Pay listed in another currency is no longer called unknown.** With `minBase`, such postings now carry
+  `payCurrencyMismatch: true` instead of `payUnknown: true`. Greenhouse postings whose board listing shows no pay are
+  now checked on their own page when `minBase` is set, as `extract` does.
+- An Eightfold job page whose posting was taken down now returns "not found". Before, it returned "adapter unavailable,
+  retry shortly", so callers retried a page that will not come back.
 - A node now reports any request cut short by its own request timer as a timeout. Before, a source that had sent part
   of its answer could come back as "not JSON" or another read error, so the hub could still try a second node.
 

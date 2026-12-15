@@ -197,7 +197,7 @@ export async function authorizeAgentRequest(
 ): Promise<AgentAuthResult> {
   if (!store) return authorizeAgent(request, env);
   const { token, siteHint } = extractAgentCredentials(request);
-  if (!token) return { ok: false };
+  if (!token) return { ok: false, reason: 'no_token' };
   if (!env.AGENT_TOKEN) {
     const fromSecrets = authorizeAgent(request, env);
     if (fromSecrets.ok) return fromSecrets;

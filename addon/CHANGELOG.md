@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.63] - 2026-12-15
+
 ### Fixed
 - When a site's own extractor cannot read its source and the page itself is empty, `scrape` now answers `adapter_unavailable`
   (HTTP 503, `retryable: true`) instead of `ok: true` with no content. PubMed did this while Europe PMC was slow: the page

@@ -24,6 +24,7 @@ Extracts FTC Legal Library cases, proceedings, matter numbers, and Hart-Scott-Ro
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/menu-press-release-date.json`](./fixtures/menu-press-release-date.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ftc-cases

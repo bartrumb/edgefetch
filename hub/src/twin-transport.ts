@@ -457,18 +457,25 @@ export function isChallengeWireItem(item: Record<string, unknown> | undefined, r
   return Boolean(classifyWireErrorItemWaf(rawBody === undefined ? item : { ...item, body: rawBody, bodyEncoding: 'utf-8' }).errWaf);
 }
 
-/** Whether an adapter endpoint said that the entry does not exist (decided in Go). The page itself is then not fetched. */
+/**
+ * Whether an adapter endpoint said that the entry does not exist (decided in Go). The page itself is then not fetched.
+ * A 200 error document that Go counts as such an answer is rewritten on `item` to the status and outcome Go reports.
+ */
 export function isTwinNotFoundAnswer(
   item: Record<string, unknown> | undefined,
   twin: Pick<SiteExtractorTwin, 'notFoundText'>,
   rawBody: string,
 ): boolean {
-  if (!twin.notFoundText || item?.status !== 404) return false;
-  return callCoreWasm<{ final?: boolean }>('twin_not_found_answer', {
+  if (!twin.notFoundText || !item || typeof item.status !== 'number') return false;
+  const verdict = callCoreWasm<{ final?: boolean; status?: number; outcome?: string }>('twin_not_found_answer', {
     status: item.status,
     body: rawBody,
     notFoundText: twin.notFoundText,
-  }).final === true;
+  });
+  if (verdict.final !== true) return false;
+  if (typeof verdict.status === 'number') item.status = verdict.status;
+  if (typeof verdict.outcome === 'string') item.outcome = verdict.outcome;
+  return true;
 }
 
 /**

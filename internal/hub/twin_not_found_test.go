@@ -45,3 +45,31 @@ func TestTwinNotFoundAnswerIsFinal(t *testing.T) {
 		}
 	}
 }
+
+// NEOGOV answers an unknown agency with a short 200 error document instead of a 404. It is the same final answer: the
+// careers page (which redirects to the site's home page) is never read and returned as if it were the agency's jobs.
+func TestTwinNotFoundAnswerIn200ErrorDocument(t *testing.T) {
+	const page = "https://www.schooljobs.com/careers/lausd"
+	const errDoc = "\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<Error>Invalid agency or RSS feed not enabled, please specify a valid agency key.</Error>"
+	var asked []string
+	fetch := func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+		u := call.Requests[0].URL
+		asked = append(asked, u)
+		if u == page {
+			return crawl.FetchReply{Results: []crawl.Result{{URL: u, FinalURL: "https://www.governmentjobs.com/", Status: http.StatusOK, Outcome: classify.OutcomeOK,
+				ContentType: "text/html", Body: "<html><head><title>GovernmentJobs</title></head><body><main><h1>Find Your Career</h1></main></body></html>"}}}, "agent:n", http.StatusOK, nil
+		}
+		return crawl.FetchReply{Results: []crawl.Result{{URL: u, FinalURL: u, Status: http.StatusOK, Outcome: classify.OutcomeOK,
+			ContentType: "text/xml", Body: errDoc}}}, "agent:n", http.StatusOK, nil
+	}
+	h := NewRouteHandler(RouteDeps{DispatchFetch: fetch})
+	out, _, status := h.ExecuteScrape(context.Background(), ScrapeRequest{URL: page}, http.Header{}, "")
+	for _, u := range asked {
+		if u == page {
+			t.Fatalf("the careers page must not be read: asked=%v", asked)
+		}
+	}
+	if status != http.StatusUnprocessableEntity || out["ok"] != false || out["outcome"] != "not_found" {
+		t.Fatalf("status=%d out=%v", status, out)
+	}
+}

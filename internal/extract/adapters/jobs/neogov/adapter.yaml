@@ -88,6 +88,9 @@ routes:
       accept: application/rss+xml
       # Feeds carry full descriptions (about 20-30 KB a job, 13 MB for large agencies). 50 rows fit in a 2 MiB prefix.
       maxBytes: 2097152
+      # An unknown agency (or one with its feed turned off) answers 200 with a 132-byte document:
+      # <Error>Invalid agency or RSS feed not enabled, please specify a valid agency key.</Error>
+      notFoundText: Invalid agency or RSS feed not enabled
     extract:
       xml:
         mode: items_table

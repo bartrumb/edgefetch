@@ -171,6 +171,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(true, "")
 		tRes.Outcome = classify.OutcomeNotFound
+		tRes.Status = http.StatusNotFound // a 200 error document stands for a 404
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
 	}
 	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge

@@ -5414,14 +5414,15 @@ export async function executeScrapeCall(params: {
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
           }
-          if (
-            !twinNodeDoc &&
-            (isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody) ||
-              isTwinNotFoundAnswer(twinItem, registryTwin, twinBody))
-          ) {
+          if (!twinNodeDoc && isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody)) {
             formatted = null;
             finalTwinAnswer = true;
             reusedTwinFetchRes = twinRes;
+          } else if (!twinNodeDoc && isTwinNotFoundAnswer(twinItem, registryTwin, twinBody)) {
+            // The item may have been rewritten (a 200 error document reported as the 404 it stands for).
+            formatted = null;
+            finalTwinAnswer = true;
+            reusedTwinFetchRes = { ...twinRes, bodyText: JSON.stringify(twinParsed) };
           }
         }
       }

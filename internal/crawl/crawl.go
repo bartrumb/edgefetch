@@ -1962,8 +1962,11 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 	var headFired atomic.Bool
 	var headAfter time.Duration
 	status, header, body, truncated, maxUsed, pdf, tm, botSigned, err := c.onceWithPDFStreamTimed(ctx, r, accept, opts, &headFired, &headAfter)
-	if err != nil && headFired.Load() && ctx.Err() == nil && errors.Is(err, context.Canceled) {
-		err = errRequestTimeout{after: headAfter}
+	// When this request's own timer fired (and the caller did not cancel), whatever came back is cut short: the read may
+	// surface "context canceled", another transport error, or even a clean EOF with a partial body. Report all of them
+	// as a timeout so the hub can tell a slow source from a broken one.
+	if headFired.Load() && ctx.Err() == nil {
+		return 0, nil, nil, false, maxUsed, nil, tm, botSigned, errRequestTimeout{after: headAfter}
 	}
 	return status, header, body, truncated, maxUsed, pdf, tm, botSigned, err
 }

@@ -5,6 +5,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- A page with a `<` inside a script no longer comes back empty. Server-rendered Angular pages have such a script above
+  the content, and everything after it was dropped.
+- A result list no longer comes back as only its pager when the site wraps just the pager in `<article>`.
+- `ftc-cases` shows the date of the case again. Since v2.8.50 it took the date of the newest press release in the site menu.
 - `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
   otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
 - `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.

@@ -140,6 +140,8 @@ export interface StructuredJobRecord {
   locations: string[];
   pay: NormalizedPay | null;
   payUnknown?: boolean;
+  payCurrencyMismatch?: boolean;
+  remoteBasis?: string;
   /** No longer set: `strictPay` now excludes postings whose pay was never checked (see `payUnverifiedCount`). */
   payVerified?: false;
   matchedOn?: 'phrase' | 'all_tokens' | 'company_filter';
@@ -180,6 +182,7 @@ export interface JobsToolPayload {
   offset?: unknown;
   cursor?: unknown;
   includeBuiltIn?: unknown;
+  includeHybrid?: unknown;
   includePublicFeeds?: unknown;
   exclude?: unknown;
   target?: unknown;
@@ -1922,7 +1925,9 @@ export async function executeJobsCall(params: {
     // the SERP / Built In / public-feed steps that already ran. Bound to the same query + remote flag.
     const continuationKey = JSON.stringify([query.toLowerCase(), wantRemote ?? null]);
     const resumeState = !hasCompanyOrDomainScope ? decodeJobsContinuation(rawCursorStr, continuationKey) : null;
-    const includeBuiltIn = hasCompanyOrDomainScope ? payload.includeBuiltIn === true : payload.includeBuiltIn !== false;
+    // Built In is opt-in: its robots.txt forbids `/jobs*?search=` for every crawler (seen 2026-12-15), so a default-on
+    // Built In step only ever failed. A caller that opts in gets a `builtin_unavailable` warning when it is refused.
+    const includeBuiltIn = payload.includeBuiltIn === true;
     const excludeList = Array.isArray(payload.exclude)
       ? (payload.exclude as Array<Record<string, unknown>>)
           .slice(0, 200)
@@ -2437,6 +2442,10 @@ export async function executeJobsCall(params: {
     let directFirstHit = false;
     let searchAttempts = 0;
     let searchBackendFailures = 0;
+    let searchRan = false;
+    let searchWebHits = 0;
+    const sourceFailures: string[] = [];
+    const sourceWarnings: string[] = [];
     if (!resumeState && !companyCareersHit && companyFilter && domainsInput.length === 0 && primaryCompanySlug && boardStartOffset === 0) {
       const knownBoardUrls = await readKnownJobsBoards(env?.META, jobsKnownBoardCompanyKey(companyFilter), Date.now());
       const probeUrls = [...new Set([...knownBoardUrls, ...buildDirectCompanyProbeUrls()])];
@@ -2471,7 +2480,37 @@ export async function executeJobsCall(params: {
 
       // A search with no provider, a failed provider call, or only provider errors means the backend was down,
       // not that it matched nothing.
+      searchRan = true;
+      // No job-board hit for an exact multi-word title: retry once without the quotes, so "Staff Software Engineer AI"
+      // also finds "Staff AI Software Engineer". Only when the backend answered (a failure is reported, not retried).
+      const answered = searchResponses.filter((sr) => sr.status === 200 && sr.body?.ok !== false);
+      const anyAtsHit = answered.some((sr) =>
+        (Array.isArray(sr.body?.results) ? (sr.body.results as Array<Record<string, unknown>>) : []).some((hit) => {
+          const u = typeof hit.url === 'string' ? hit.url.trim() : '';
+          try {
+            return u.startsWith('https://') && isKnownMultiTenantAtsHost(new URL(u).hostname.toLowerCase().replace(/\.+$/, ''));
+          } catch {
+            return false;
+          }
+        }),
+      );
+      if (answered.length === searchResponses.length && !anyAtsHit && /\s/.test(cleanSearchQuery) && !cleanSearchCompany) {
+        const looseTerms = [cleanSearchQuery, wantRemote ? 'remote' : ''].filter(Boolean).join(' ');
+        const looseResponses = await Promise.all(
+          atsGroups.map((grp) =>
+            executeSearch({
+              query: `${grp} ${looseTerms}`.trim(),
+              maxResults: searchMaxResults,
+              ...(env?.SERPER_API_KEY ? { mode: 'serper' } : {}),
+            }).catch(() => ({ status: 500, body: {} as Record<string, unknown> })),
+          ),
+        );
+        searchResponses.push(...looseResponses);
+      }
       searchAttempts += searchResponses.length;
+      for (const sr of searchResponses) {
+        searchWebHits += Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]).length : 0;
+      }
       for (const sr of searchResponses) {
         const srResults = Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]) : [];
         const srProviderErrors = Array.isArray(sr.body?.providerErrors) ? (sr.body.providerErrors as unknown[]) : [];
@@ -2542,6 +2581,11 @@ export async function executeJobsCall(params: {
             wantRemoteFalse: wantRemote === false,
           }).records ?? [];
         for (const c of biCards) collected.push(c);
+      } else {
+        const blockedReason = (biRes?.body?.blocked as { reason?: unknown } | undefined)?.reason;
+        const why = typeof blockedReason === 'string' && blockedReason ? blockedReason : biRes ? `status_${biRes.status}` : 'error';
+        sourceFailures.push(`builtin:${why}`);
+        sourceWarnings.push(`builtin_unavailable: ${why}`);
       }
     }
 
@@ -2563,6 +2607,11 @@ export async function executeJobsCall(params: {
         if (fo?.status === 200 && fo.body?.ok === true && Array.isArray(fo.body.jobs)) {
           sourcesUsed.add(`public_feed:${feed.id}`);
           for (const fj of fo.body.jobs as StructuredJobRecord[]) collected.push(fj);
+        } else {
+          const blockedReason = (fo?.body?.blocked as { reason?: unknown } | undefined)?.reason;
+          const why = typeof blockedReason === 'string' && blockedReason ? blockedReason : fo ? `status_${fo.status}` : 'error';
+          sourceFailures.push(`public_feed:${feed.id}:${why}`);
+          sourceWarnings.push(`public_feed_unavailable: ${feed.id} (${why})`);
         }
       }
     }
@@ -2690,7 +2739,13 @@ export async function executeJobsCall(params: {
       });
       if (isExcl) return false;
       if (query && matchesJobQueryRelevance(r.title, r.snippet, query) === null) return false;
-      if (wantRemote === true && r.workplaceType !== 'remote' && !r.locations.some((l) => /remote/i.test(l))) return false;
+      // Same rule as Go `jobs.RemoteBasisFor`, which makes the final call: marked onsite never passes, marked hybrid only
+      // with includeHybrid and a remote location.
+      if (wantRemote === true && r.workplaceType !== 'remote') {
+        const remoteLoc = r.locations.some((l) => /remote/i.test(l));
+        if (r.workplaceType === 'onsite' || !remoteLoc) return false;
+        if (r.workplaceType === 'hybrid' && payload.includeHybrid !== true) return false;
+      }
       if (geoLocationsFilter.length > 0 && !matchesGeoLocationsFilter(r.locations, geoLocationsFilter)) return false;
       if (preWaveCutoffMs !== null && postedWithinDays !== undefined) {
         if (r.postedAt) {
@@ -2924,7 +2979,11 @@ export async function executeJobsCall(params: {
             for (const r of boardJobs) {
               const isWorkdayNeedsPay = r.source === 'workday' && r.pay === null && /\/job\//i.test(r.url);
               const isLiteGhNeedsDetail = r.source === 'greenhouse' && !r.snippet && /\/jobs\/\d+/i.test(r.url);
-              if (!isWorkdayNeedsPay && !isLiteGhNeedsDetail) continue;
+              // A full Greenhouse row whose listing gave no pay: the posting page often has it (the `extract` tool reads
+              // it from there), so check it when the caller filters on pay.
+              const isGhNeedsPay =
+                minBase !== undefined && r.source === 'greenhouse' && r.pay === null && /\/jobs\/\d+/i.test(r.url);
+              if (!isWorkdayNeedsPay && !isLiteGhNeedsDetail && !isGhNeedsPay) continue;
               if (!matchesPreEnrichJobFilters(r)) continue;
               detailEnrichCandidates.push({ rec: r, group: origU });
             }
@@ -3263,6 +3322,8 @@ export async function executeJobsCall(params: {
         index: number;
         matchedOn: 'phrase' | 'all_tokens' | 'company_filter';
         payUnknown?: boolean;
+        payCurrencyMismatch?: boolean;
+        remoteBasis?: string;
         payVerified?: boolean;
       }>;
       matchedTotal: number;
@@ -3282,6 +3343,7 @@ export async function executeJobsCall(params: {
       ...(minBase !== undefined ? { minBase } : {}),
       minBaseMode,
       strictPay,
+      ...(payload.includeHybrid === true ? { includeHybrid: true } : {}),
       payUnverifiedUrls: [...unverifiedPayUrls],
       ...(postedWithinDays !== undefined ? { postedWithinDays } : {}),
       limit,
@@ -3292,6 +3354,8 @@ export async function executeJobsCall(params: {
       ...collected[ri.index]!,
       matchedOn: ri.matchedOn,
       ...(ri.payUnknown ? { payUnknown: true } : {}),
+      ...(ri.payCurrencyMismatch ? { payCurrencyMismatch: true } : {}),
+      ...(ri.remoteBasis ? { remoteBasis: ri.remoteBasis } : {}),
     }));
     const payUnknownCount = minBase !== undefined ? (rankOut.payUnknownCount ?? 0) : undefined;
     const payUnverifiedCount = minBase !== undefined && strictPay ? (rankOut.payUnverifiedCount ?? 0) : 0;
@@ -3330,11 +3394,13 @@ export async function executeJobsCall(params: {
       const hasSearchProvider = Boolean(
         env?.SERPER_API_KEY || env?.BRAVE_API_KEY || env?.TAVILY_API_KEY || env?.SEARXNG_URL || env?.SEARCH,
       );
+      // When the search answered but found no board, the coverage reason (Go `atsDiscoveryReason`) says how many web
+      // results came back; this note only adds what to do next.
       notes.push(
         hasSearchProvider
           ? timeBudgetExhausted
             ? 'No ATS job boards were found within the time budget. Add `company` or `domains` to narrow the search.'
-            : 'The job-board search ran but matched no ATS boards for this query. Try a broader query, or add `company` or `domains`.'
+            : 'Try a broader or differently worded query, or add `company` or `domains` to check known boards directly.'
           : 'No ATS search results returned: the job-board search backend is unavailable on this Hub.',
       );
     }
@@ -3364,6 +3430,9 @@ export async function executeJobsCall(params: {
         boardTruncated: anyBoardTruncated,
         searchBackendUnavailable: searchAttempts > 0 && searchBackendFailures === searchAttempts,
         boardSource,
+        atsSearchExpected: searchRan && !directFirstHit && !companyCareersHit,
+        searchWebHits,
+        sourceFailures,
       },
     );
     if (coverageOut.failure) {
@@ -3375,7 +3444,7 @@ export async function executeJobsCall(params: {
 
     // J4 (opt-in): Go plans the fallback search and shapes its hits into `unverifiedLeads`; this is only the search call.
     let unverifiedLeads: unknown[] | undefined;
-    const jobsWarnings: string[] = [];
+    const jobsWarnings: string[] = [...sourceWarnings];
     const fallbackPlan = callCoreWasm<{ run: boolean; query?: string; limit?: number }>('jobs_fallback_search_plan', {
       enabled: payload.fallbackSearch === true,
       coverage: coverageOut.coverage,

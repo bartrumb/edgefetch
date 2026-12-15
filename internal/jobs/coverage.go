@@ -34,6 +34,23 @@ type JobsCoverageInput struct {
 	BoardSource string `json:"boardSource,omitempty"`
 	// BoardVerified is set when a guessed board's slug was confirmed against the company's own domain.
 	BoardVerified bool `json:"boardVerified,omitempty"`
+	// AtsSearchExpected is set when the call was meant to find company job boards through web search (a query search,
+	// not a continuation). Postings from public feeds or Built In alone then cannot make the result `full`.
+	AtsSearchExpected bool `json:"atsSearchExpected,omitempty"`
+	// SearchWebHits is how many web results the job-board search returned before they were filtered to job-board hosts.
+	SearchWebHits int `json:"searchWebHits,omitempty"`
+	// SourceFailures names sources the call tried and could not read (for example "builtin:robots",
+	// "public_feed:himalayas:error"). Each one is reported and keeps the result from being `full`.
+	SourceFailures []string `json:"sourceFailures,omitempty"`
+}
+
+// atsDiscoveryReason explains a query search that found no company job boards, so `count: 0` is not read as "no
+// such jobs". It says whether the web search returned nothing at all or only results outside supported job boards.
+func atsDiscoveryReason(webHits int) string {
+	if webHits <= 0 {
+		return "Job-board discovery found 0 company boards: the web search returned no results for this query, so no company job board was searched."
+	}
+	return fmt.Sprintf("Job-board discovery found 0 company boards: the web search returned %d result(s), none on a supported job board, so no company job board was searched.", webHits)
 }
 
 // GuessedBoardMinPostings is how many postings an unverified guessed board must yield before its result can count
@@ -112,6 +129,14 @@ func AssessJobsCoverage(in JobsCoverageInput) JobsCoverageResult {
 	}
 	if in.BoardTruncated {
 		reasons = append(reasons, "A job board listing was cut short; pass `nextCursor` to read the rest.")
+	}
+	if len(in.SourceFailures) > 0 {
+		failures := append([]string(nil), in.SourceFailures...)
+		sort.Strings(failures)
+		reasons = append(reasons, fmt.Sprintf("Some sources could not be read (%s).", strings.Join(failures, ", ")))
+	}
+	if in.AtsSearchExpected && !in.SearchBackendUnavailable && in.CandidatesChecked <= 0 && len(in.BoardStatuses) == 0 {
+		reasons = append(reasons, atsDiscoveryReason(in.SearchWebHits))
 	}
 
 	if in.SearchBackendUnavailable && in.PostingsEvaluated <= 0 && in.CandidatesChecked <= 0 {

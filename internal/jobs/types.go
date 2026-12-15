@@ -119,21 +119,25 @@ type StructuredJobPosting struct {
 
 // StructuredJobRecord represents a normalized job listing row across ATS boards and feeds.
 type StructuredJobRecord struct {
-	Title          string         `json:"title"`
-	Company        string         `json:"company"`
-	URL            string         `json:"url"`
-	ApplyURL       string         `json:"applyUrl"`
-	WorkplaceType  WorkplaceType  `json:"workplaceType"`
-	Locations      []string       `json:"locations"`
-	Pay            *NormalizedPay `json:"pay"`
-	PayUnknown     bool           `json:"payUnknown,omitempty"`
-	PayVerified    *bool          `json:"payVerified,omitempty"`
-	MatchedOn      string         `json:"matchedOn,omitempty"`
-	PostedAt       *string        `json:"postedAt"`
-	PostedLabel    string         `json:"postedLabel,omitempty"`
-	Source         string         `json:"source"`
-	EmploymentType string         `json:"employmentType,omitempty"`
-	Snippet        string         `json:"snippet,omitempty"`
+	Title         string         `json:"title"`
+	Company       string         `json:"company"`
+	URL           string         `json:"url"`
+	ApplyURL      string         `json:"applyUrl"`
+	WorkplaceType WorkplaceType  `json:"workplaceType"`
+	Locations     []string       `json:"locations"`
+	Pay           *NormalizedPay `json:"pay"`
+	PayUnknown    bool           `json:"payUnknown,omitempty"`
+	// PayCurrencyMismatch: pay is listed, but not in USD, so a USD minBase could not be compared.
+	PayCurrencyMismatch bool `json:"payCurrencyMismatch,omitempty"`
+	// RemoteBasis says why the posting passed `remote: true`: "workplace_type", "location_text" or "hybrid".
+	RemoteBasis    string  `json:"remoteBasis,omitempty"`
+	PayVerified    *bool   `json:"payVerified,omitempty"`
+	MatchedOn      string  `json:"matchedOn,omitempty"`
+	PostedAt       *string `json:"postedAt"`
+	PostedLabel    string  `json:"postedLabel,omitempty"`
+	Source         string  `json:"source"`
+	EmploymentType string  `json:"employmentType,omitempty"`
+	Snippet        string  `json:"snippet,omitempty"`
 }
 
 // X402ExtraMetadata holds allowlisted depth-1 x402 token metadata.

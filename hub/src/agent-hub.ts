@@ -550,7 +550,8 @@ export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 export function isAdapterSourceTimeout(req: unknown, problem: unknown): boolean {
   const id = (req as { id?: unknown } | undefined)?.id;
   if (typeof id !== 'string' || !id.startsWith('twin-')) return false;
-  return /context deadline exceeded|Client\.Timeout|timeout awaiting response headers/i.test(String(problem ?? ''));
+  // Nodes up to 2.8.63 report their per-request timer on a site feed as "context canceled", not as a deadline.
+  return /context deadline exceeded|context canceled|Client\.Timeout|timeout awaiting response headers/i.test(String(problem ?? ''));
 }
 
 export interface NodeRelayResult {

@@ -49,3 +49,31 @@ test('any other 404 of an adapter endpoint still reads the page', async () => {
   await executeScrapeCall({ payload: { url: PAGE }, env: {}, executeHubFetch: s.executeHubFetch });
   assert.ok(s.asked.includes(PAGE), JSON.stringify(s.asked));
 });
+
+// NEOGOV answers an unknown agency with a short 200 error document instead of a 404. Before, the spec produced nothing
+// (twin_unformatted) and the careers page, which redirects to the site's home page, came back as a successful scrape.
+test('a short 200 error document with the notFoundText is the same final answer', async () => {
+  const page = 'https://www.schooljobs.com/careers/lausd';
+  const errDoc =
+    '\ufeff<?xml version="1.0" encoding="utf-8"?>\r\n<Error>Invalid agency or RSS feed not enabled, please specify a valid agency key.</Error>';
+  const asked: string[] = [];
+  const executeHubFetch = async (_target: string, rawBody: string) => {
+    const requests = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+    asked.push(...requests.map((r) => r.url));
+    return {
+      status: 200,
+      via: 'agent:n',
+      bodyText: JSON.stringify({
+        results: requests.map((r) =>
+          r.url === page
+            ? { id: r.id, url: r.url, finalUrl: 'https://www.governmentjobs.com/', status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><head><title>GovernmentJobs</title></head><body><main><h1>Find Your Career</h1></main></body></html>' }
+            : { id: r.id, url: r.url, status: 200, outcome: 'ok', contentType: 'text/xml', body: errDoc },
+        ),
+      }),
+    };
+  };
+  const out = await executeScrapeCall({ payload: { url: page }, env: {}, executeHubFetch });
+  assert.equal(out.status, 422, JSON.stringify(out.body));
+  assert.equal(out.body.outcome, 'not_found');
+  assert.ok(!asked.includes(page), JSON.stringify(asked));
+});

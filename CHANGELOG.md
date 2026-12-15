@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **An unknown NEOGOV agency is reported as not found, not as the site's home page.** NEOGOV answers an invalid
+  agency key (or a disabled feed) with a short HTTP 200 `<Error>` document. The feed spec read nothing, and the
+  careers page, which redirects to the GovernmentJobs home page, came back as a successful scrape. `twin.notFoundText`
+  now also matches a 200 error document of at most 1 KiB, which is reported like the 404 it stands for (`not_found`).
+
 ## [2.8.67] - 2026-12-15
 
 ### Fixed

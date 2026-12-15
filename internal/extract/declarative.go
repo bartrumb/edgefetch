@@ -236,8 +236,9 @@ type DeclarativeTwinSpec struct {
 	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
 	// for example when its response exceeds MaxBytes.
 	FallbackFetchURL string `json:"fallbackFetchUrl,omitempty"`
-	// NotFoundText is what the endpoint writes in its 404 answer when the requested entry does not exist. Such an answer is
-	// final (IsNotFoundAnswer); any other 404 can mean that the endpoint moved, so the page itself is still read.
+	// NotFoundText is what the endpoint writes when the requested entry does not exist, in a 404 answer or a short 200 error
+	// document. Such an answer is final (IsTwinNotFoundAnswer); any other 404 can mean that the endpoint moved, so the page
+	// itself is still read.
 	NotFoundText string `json:"notFoundText,omitempty"`
 	// Companion names one extra text document fetched when the served twin document (primary or fallback) lacks a
 	// non-empty IntoField (npm: the README, empty in many packuments and absent from per-version documents).
@@ -924,10 +925,18 @@ func (m *DeclarativeTwinMatch) NotFoundText() string {
 	return m.route.Twin.NotFoundText
 }
 
-// IsTwinNotFoundAnswer reports whether an adapter endpoint said that the requested entry does not exist: HTTP 404 with the
-// manifest's `twin.notFoundText` in the body.
+// maxTwinNotFoundOKBodyBytes caps a 200 answer that can still be a not-found answer. Some endpoints answer an unknown key
+// with a short 200 error document instead of a 404 (NEOGOV's feed: `<Error>Invalid agency or RSS feed not enabled, ...`);
+// a real document that merely quotes the text is far longer.
+const maxTwinNotFoundOKBodyBytes = 1024
+
+// IsTwinNotFoundAnswer reports whether an adapter endpoint said that the requested entry does not exist: the manifest's
+// `twin.notFoundText` in an HTTP 404 body, or in a 200 body of at most maxTwinNotFoundOKBodyBytes.
 func IsTwinNotFoundAnswer(status int, body, notFoundText string) bool {
-	return status == 404 && notFoundText != "" && strings.Contains(body, notFoundText)
+	if notFoundText == "" || !strings.Contains(body, notFoundText) {
+		return false
+	}
+	return status == 404 || (status == 200 && len(body) <= maxTwinNotFoundOKBodyBytes)
 }
 
 // AllowTruncatedStream reports whether a bounded streaming prefix (`maxBytes < 4 MiB` for text twins, or `cms-price-transparency` / `web-compat-data`) may be formatted when truncated.

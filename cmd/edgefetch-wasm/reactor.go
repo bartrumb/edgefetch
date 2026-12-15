@@ -1536,7 +1536,11 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
-		return map[string]any{"final": extract.IsTwinNotFoundAnswer(p.Status, p.Body, p.NotFoundText)}, nil
+		if !extract.IsTwinNotFoundAnswer(p.Status, p.Body, p.NotFoundText) {
+			return map[string]any{"final": false}, nil
+		}
+		// A 200 error document is reported like the 404 it stands for.
+		return map[string]any{"final": true, "status": 404, "outcome": "not_found"}, nil
 
 	case "merge_twin_companion":
 		var p struct {

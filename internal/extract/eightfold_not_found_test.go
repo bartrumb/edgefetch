@@ -1,6 +1,9 @@
 package extract
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Captured from nvidia.eightfold.ai on 2026-12-15 for a posting that had been taken down.
 const eightfoldPositionNotFoundBody = `{"status": 404, "error": {"message": "Position not found"}, "data": {}, "metadata": null}` + "\n"
@@ -23,7 +26,12 @@ func TestEightfoldRemovedPostingIsAFinalNotFound(t *testing.T) {
 			t.Fatalf("%q must not count as a removed posting", body)
 		}
 	}
-	if IsTwinNotFoundAnswer(200, eightfoldPositionNotFoundBody, nt) {
-		t.Fatal("only a 404 is a not-found answer")
+	// A 200 counts only as a short error document; a real document that quotes the text is not one.
+	long := `{"title": "Analyst", "description": "` + strings.Repeat("x", 2000) + ` Position not found "}`
+	if IsTwinNotFoundAnswer(200, long, nt) {
+		t.Fatal("a long 200 document is not a not-found answer")
+	}
+	if IsTwinNotFoundAnswer(500, eightfoldPositionNotFoundBody, nt) {
+		t.Fatal("only a 404 or a short 200 is a not-found answer")
 	}
 }

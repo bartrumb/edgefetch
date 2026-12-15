@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.64] - 2026-12-15
+
 ### Fixed
 - The v2.8.63 fix that stops re-sending a timed-out extractor source to a second node now works. A node reported its
   own request timer on an extractor source as "context canceled", so the hub did not see a timeout and still waited on

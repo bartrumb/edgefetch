@@ -4,7 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.66] - 2026-12-15
+
 ### Fixed
+- An Eightfold job page whose posting was taken down now returns "not found". Before, it returned "adapter unavailable,
+  retry shortly", so callers retried a page that will not come back.
 - A node now reports any request cut short by its own request timer as a timeout. Before, a source that had sent part
   of its answer could come back as "not JSON" or another read error, so the hub could still try a second node.
 

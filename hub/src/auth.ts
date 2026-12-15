@@ -1,7 +1,8 @@
 /**
  * Authentication gates for EdgeFetch Hub:
  *  1. `isCallerAuthorized`: caller gate (`CALLER_TOKEN` / `MCP_TOKEN`) for `/fetch`, `/agents`, and `/v1/*`.
- *  2. `authorizeAgent`: least-privilege gate (`AGENT_TOKENS` per-site JSON map or `AGENT_TOKEN` + `x-agent-site`)
+ *  2. `authorizeAgent`: least-privilege gate (`AGENT_TOKENS` per-site JSON map, a per-site token issued from the
+ *     dashboard (`node-tokens.ts`), or `AGENT_TOKEN` + `x-agent-site`)
  *     for outbound worker nodes on `/agent/ws`, `/agent/reply`, and `/agent/artifacts/*`.
  *
  * Both gates fail closed: an unset or short secret (< 24 chars) lets nobody in, comparisons run in length-independent
@@ -67,7 +68,7 @@ function decodeBase64UrlUtf8(raw: string): string | null {
   }
 }
 
-function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {
+export function extractAgentCredentials(request: Request): { token: string | null; siteHint: string } {
   let pathname = '';
   let urlObj: URL | null = null;
   try {
@@ -120,9 +121,14 @@ function extractAgentCredentials(request: Request): { token: string | null; site
   return { token, siteHint };
 }
 
+/**
+ * `dashboard` is the result of looking the presented token up among the tokens issued from the dashboard (see
+ * `authorizeAgentRequest` in `node-tokens.ts`, which does that lookup and then calls this).
+ */
 export function authorizeAgent(
   request: Request,
   env: { AGENT_TOKEN?: string; AGENT_TOKENS?: string },
+  dashboard?: { matchedSite: string | null; hintHasToken: boolean },
 ): AgentAuthResult {
   const { token: presented, siteHint: hdrSite } = extractAgentCredentials(request);
   if (!presented) return { ok: false };
@@ -147,10 +153,14 @@ export function authorizeAgent(
       return { ok: false };
     }
   }
+  const dashSite = dashboard?.matchedSite;
+  if (dashSite && SITE_ID_PATTERN.test(dashSite) && (!hdrSite || hdrSite === dashSite)) {
+    return { ok: true, siteId: dashSite };
+  }
   if (env.AGENT_TOKEN && env.AGENT_TOKEN.length >= MIN_TOKEN_LENGTH) {
     const valid = sameBytes(presented, env.AGENT_TOKEN);
-    // Shared AGENT_TOKEN may never claim a siteId that has a dedicated token in AGENT_TOKENS (H-S5).
-    if (valid && SITE_ID_PATTERN.test(hdrSite) && !mappedSites.has(hdrSite)) {
+    // Shared AGENT_TOKEN may never claim a siteId that has a dedicated token in AGENT_TOKENS or the dashboard (H-S5).
+    if (valid && SITE_ID_PATTERN.test(hdrSite) && !mappedSites.has(hdrSite) && !dashboard?.hintHasToken) {
       return { ok: true, siteId: hdrSite };
     }
   }

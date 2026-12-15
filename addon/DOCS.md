@@ -12,7 +12,7 @@ Connects outbound over `wss://` to an external EdgeFetch Hub (such as a Cloudfla
 
 - **`mode`:** `worker`
 - **`hub_url`:** Required (`https://hub.example.com`).
-- **`agent_token`:** Required (`>= 24` characters, matching `AGENT_TOKENS` on your Hub).
+- **`agent_token`:** Required (`>= 24` characters). On a Cloudflare Hub, generate one for this node's `site_id` in the dashboard (**Fleet → Node Tokens**), or add it to the `AGENT_TOKENS` secret.
 - **`site_id`:** Lowercase node identifier (default `site-ha-1`).
 - **`max_jobs`:** Jobs the node runs at once, `1`-`4` (default `3`). Jobs for the same site always run one after another, and one slot stays free of page renders. Set `1` on a machine with little memory.
 

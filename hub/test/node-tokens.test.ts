@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AgentHubEngine, createMemoryCooldownStore, type HubSocketLike } from '../src/agent-hub.ts';
-import { authorizeAgent } from '../src/auth.ts';
+import { agentTokenHint, authorizeAgent } from '../src/auth.ts';
 import {
   authorizeAgentRequest,
   clearNodeTokenCache,
@@ -45,13 +45,13 @@ test('node tokens: a dashboard token lets its own site in, and only that site', 
 
   assert.deepEqual(await authorizeAgentRequest(agentReq(t.token), env, store), { ok: true, siteId: 'home' });
   assert.deepEqual(await authorizeAgentRequest(agentReq(t.token, 'home'), env, store), { ok: true, siteId: 'home' });
-  assert.deepEqual(await authorizeAgentRequest(agentReq(t.token, 'site-x86'), env, store), { ok: false }, 'cannot claim another site');
-  assert.deepEqual(await authorizeAgentRequest(agentReq('efn_' + 'x'.repeat(43)), env, store), { ok: false }, 'unknown token');
+  assert.deepEqual(await authorizeAgentRequest(agentReq(t.token, 'site-x86'), env, store), { ok: false, reason: 'site_mismatch' }, 'cannot claim another site');
+  assert.deepEqual(await authorizeAgentRequest(agentReq('efn_' + 'x'.repeat(43)), env, store), { ok: false, reason: 'unknown_token' }, 'unknown token');
   // The AGENT_TOKENS secret keeps working, with or without the store.
   assert.deepEqual(await authorizeAgentRequest(agentReq(MAP_TOKEN), env, store), { ok: true, siteId: 'site-x86' });
   assert.deepEqual(await authorizeAgentRequest(agentReq(MAP_TOKEN), env), { ok: true, siteId: 'site-x86' });
   // Without a store, a dashboard token is just unknown.
-  assert.deepEqual(await authorizeAgentRequest(agentReq(t.token), env), { ok: false });
+  assert.deepEqual(await authorizeAgentRequest(agentReq(t.token), env), { ok: false, reason: 'unknown_token' });
 });
 
 test('node tokens: the shared AGENT_TOKEN cannot claim a site that has a dashboard token', async () => {
@@ -61,7 +61,7 @@ test('node tokens: the shared AGENT_TOKEN cannot claim a site that has a dashboa
   store.putNodeTokenRow({ siteId: 'home', tokenHash: t.tokenHash, prefix: t.prefix, createdAt: 1, createdBy: 'owner' });
   const shared = 'shared-agent-token-0123456789abcdef';
   const env = { AGENT_TOKEN: shared };
-  assert.deepEqual(await authorizeAgentRequest(agentReq(shared, 'home'), env, store), { ok: false });
+  assert.deepEqual(await authorizeAgentRequest(agentReq(shared, 'home'), env, store), { ok: false, reason: 'shared_token_site_reserved' });
   assert.deepEqual(await authorizeAgentRequest(agentReq(shared, 'garage'), env, store), { ok: true, siteId: 'garage' });
   assert.deepEqual(await authorizeAgentRequest(agentReq(t.token, 'home'), env, store), { ok: true, siteId: 'home' });
   // The sync gate keeps its old behaviour when no dashboard lookup is given.
@@ -186,5 +186,29 @@ test('node tokens: a hub that answers nothing for the lookup lets only the secre
   const silent = { ...createMemoryNodeTokenStore(), lookupNodeToken: () => undefined as never };
   const shared = 'shared-agent-token-0123456789abcdef';
   assert.deepEqual(await authorizeAgentRequest(agentReq(shared, 'garage'), { AGENT_TOKEN: shared }, silent), { ok: true, siteId: 'garage' });
-  assert.deepEqual(await authorizeAgentRequest(agentReq('efn_' + 'y'.repeat(43)), { AGENT_TOKEN: shared }, silent), { ok: false });
+  assert.deepEqual(await authorizeAgentRequest(agentReq('efn_' + 'y'.repeat(43)), { AGENT_TOKEN: shared }, silent), { ok: false, reason: 'unknown_token' });
+});
+
+test('node tokens: a refusal says why, and the log hint never carries the token', async () => {
+  clearNodeTokenCache();
+  const store = createMemoryNodeTokenStore();
+  const issued = await generateNodeToken();
+  store.putNodeTokenRow({ siteId: 'home', tokenHash: issued.tokenHash, prefix: issued.prefix, createdAt: 1, createdBy: 'owner' });
+  const env = { AGENT_TOKEN: 'shared-agent-token-0123456789abcdef' };
+  const reason = async (req: Request) => {
+    const r = await authorizeAgentRequest(req, env, store);
+    return r.ok ? 'ok' : r.reason;
+  };
+  assert.equal(await reason(agentReq(issued.token, 'home')), 'ok');
+  assert.equal(await reason(agentReq(issued.token, 'garage')), 'site_mismatch');
+  assert.equal(await reason(agentReq('efn_not-the-issued-token-0123456789abcdef', 'home')), 'unknown_token');
+  assert.equal(await reason(agentReq(env.AGENT_TOKEN, 'home')), 'shared_token_site_reserved');
+  assert.equal(await reason(new Request(`${ORIGIN}/agent/reply`, { method: 'POST' })), 'no_token');
+  const bad = authorizeAgent(agentReq('x'.repeat(30)), { AGENT_TOKENS: '[1]' });
+  assert.equal(bad.ok ? 'ok' : bad.reason, 'secrets_malformed');
+
+  assert.equal(agentTokenHint(issued.token), issued.token.slice(0, 10));
+  assert.equal(agentTokenHint(issued.token), issued.prefix);
+  assert.equal(agentTokenHint(env.AGENT_TOKEN), `len:${env.AGENT_TOKEN.length}`);
+  assert.equal(agentTokenHint(null), 'none');
 });

@@ -322,6 +322,25 @@ The binary writes `adapter_diagnostic` JSON lines to stderr. The Worker writes t
 
 A page fetched through a node is extracted by that node or by the hub, depending on the call, so turn the switch on in both places to see everything.
 
+### D. Node Sign-In Diagnostics
+
+When a node keeps getting `401` from a Cloudflare hub, set the Worker variable `EDGEFETCH_AGENT_AUTH_LOG=1` (off by
+default). Each refused node request then writes one `edgefetch.agent_auth_rejected` line to the Worker's logs with the
+route, the site ID the node sent, a token hint and the reason:
+
+| Reason | Meaning |
+|---|---|
+| `unknown_token` | No token in `AGENT_TOKENS` or the dashboard's Node Tokens matches the one the node sent. |
+| `site_mismatch` | The token is valid, but for a different site ID than the node sends. |
+| `shared_token_site_reserved` | The node sent the shared `AGENT_TOKEN` for a site that has its own token. |
+| `no_token` | The node sent no token. |
+| `secrets_malformed` | The `AGENT_TOKENS` secret is not a JSON object. |
+
+The token hint is the dashboard prefix (`efn_` and 6 characters) for a dashboard node token, otherwise only the token's
+length. The node itself logs the same hint as `token` in its `agent_startup` line, so you can compare the two with the
+prefix in **Fleet → Node Tokens**. The node never gets the reason back, so a caller cannot use it to find out which site
+IDs have tokens.
+
 ---
 
 ## 8. High Availability (HA), Multi-Controller Fan-Out & Self-Hosted Go Mesh

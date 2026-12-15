@@ -574,7 +574,7 @@ function renderDashboardHtml(params: {
         <span class="muted" id="node-tokens-status" aria-live="polite"></span>
       </div>
       <div id="node-token-new" style="display:none;margin-bottom:12px;padding:10px 12px;background:#052e16;border:1px solid #16a34a;border-radius:8px;color:#dcfce7;font-size:0.85rem">
-        <div>Token for <code id="node-token-new-site"></code>. Copy it now; it is not shown again.</div>
+        <div>Token for <code id="node-token-new-site"></code>. Copy it now; it is not shown again. The node must use both: set its <code>site_id</code> to <code id="node-token-new-site-hint"></code> and its <code>agent_token</code> to this token, then restart it. A token sent with any other site ID is refused.</div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><code id="node-token-new-value" style="word-break:break-all"></code><button type="button" id="node-token-copy-btn" style="padding:2px 8px;font-size:0.75rem">Copy</button><button type="button" id="node-token-hide-btn" style="padding:2px 8px;font-size:0.75rem">Done</button></div>
       </div>
       <table>
@@ -1771,6 +1771,7 @@ function renderDashboardHtml(params: {
       const { out } = await adminApi('POST', '/admin/api/node-tokens', { siteId });
       if (!out.ok) { el('node-tokens-status').textContent = 'Error: ' + (out.message || out.error); return; }
       el('node-token-new-site').textContent = out.siteId;
+      el('node-token-new-site-hint').textContent = out.siteId;
       el('node-token-new-value').textContent = out.token;
       el('node-token-new').style.display = 'block';
       el('node-tokens-status').textContent = (out.rotated ? 'Rotated' : 'Created') + ' the token for "' + out.siteId + '".';

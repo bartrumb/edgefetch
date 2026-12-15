@@ -256,3 +256,44 @@ test('SWEEP-4: scrape spans record the target host and why a registry twin fell 
   const privateRun = await run('ok', 'alice');
   assert.equal(privateRun['edgefetch.target_host'], undefined, 'private scrapes never record the target host');
 });
+
+test('SWEEP-5: when an adapter source fails and the page fallback is empty, scrape reports adapter_unavailable instead of an empty success', async () => {
+  // Live v2.8.62 check: Europe PMC was slow (twin error) and PubMed answered HTTP 203 with an empty body.
+  const url = 'https://pubmed.ncbi.nlm.nih.gov/31452104/';
+  const fetchWith = (pageStatus: number, pageBody: string) => async (_t: unknown, rawCall: string) => {
+    const req = (JSON.parse(rawCall) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+    const isApi = req.url.includes('europepmc');
+    return {
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [
+          isApi
+            ? { id: req.id, url: req.url, outcome: 'error', problem: 'context deadline exceeded' }
+            : { id: req.id, url: req.url, finalUrl: req.url, status: pageStatus, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: pageBody },
+        ],
+      }),
+    };
+  };
+
+  const empty = await executeScrapeCall({ payload: { url, maxAgeMs: 0, discoverLlmsTxt: false }, env: {}, executeHubFetch: fetchWith(203, '') });
+  assert.equal(empty.status, 503);
+  assert.equal(empty.body.ok, false);
+  assert.equal(empty.body.error, 'adapter_unavailable');
+  assert.equal(empty.body.adapter, 'pubmed-europepmc');
+  assert.equal(empty.body.retryable, true);
+  assert.match(String(empty.body.message), /twin_error/);
+
+  const page = await executeScrapeCall({
+    payload: { url, maxAgeMs: 0, discoverLlmsTxt: false },
+    env: {},
+    executeHubFetch: fetchWith(200, '<html><head><title>Molegro Virtual Docker for Docking</title></head><body><main><h1>Molegro Virtual Docker for Docking</h1><p>Molegro Virtual Docker is a protein-ligand docking simulation program.</p></main></body></html>'),
+  });
+  assert.equal(page.status, 200);
+  assert.equal(page.body.ok, true);
+  assert.ok(String(page.body.markdown).includes('protein-ligand docking'));
+  assert.ok(
+    (page.body.warnings as string[] | undefined)?.some((w) => w.includes('pubmed-europepmc') && w.includes('twin_error')),
+    'a page fallback with content says the adapter source failed',
+  );
+});

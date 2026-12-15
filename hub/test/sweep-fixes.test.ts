@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { executeIngestPipeline, sha256HexString, writeJobManifestToR2 } from '../src/ingest.ts';
+import type { HubSocketLike } from '../src/agent-hub.ts';
 import { executeScrapeCall, lookupRevalidationCandidate } from '../src/scrape.ts';
 import { r2ArtifactKey, r2DerivedKey, SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
@@ -296,4 +297,64 @@ test('SWEEP-5: when an adapter source fails and the page fallback is empty, scra
     (page.body.warnings as string[] | undefined)?.some((w) => w.includes('pubmed-europepmc') && w.includes('twin_error')),
     'a page fallback with content says the adapter source failed',
   );
+});
+
+test('SWEEP-6: an adapter source that timed out at the site is not re-sent to another node; other failures still are', async () => {
+  const { AgentHubEngine, createMemoryCooldownStore, isAdapterSourceTimeout } = await import('../src/agent-hub.ts');
+  assert.equal(isAdapterSourceTimeout({ id: 'twin-pmc-europepmc' }, 'context deadline exceeded'), true);
+  assert.equal(isAdapterSourceTimeout({ id: 'twin-x' }, 'Get "https://a.example/": net/http: request canceled (Client.Timeout exceeded)'), true);
+  assert.equal(isAdapterSourceTimeout({ id: 'twin-x' }, 'connection reset'), false);
+  assert.equal(isAdapterSourceTimeout({ id: 'scrape-1' }, 'context deadline exceeded'), false);
+
+  let now = 1_700_000_000_000;
+  let n = 0;
+  const sockets: HubSocketLike[] = [];
+  const engine = new AgentHubEngine({ getSockets: () => sockets, cooldowns: createMemoryCooldownStore(), now: () => now, uuid: () => `s6-${++n}` });
+  const jobsBySite: Record<string, number> = { first: 0, second: 0 };
+  let firstProblem = 'context deadline exceeded';
+  const makeWs = (site: string) => {
+    let att: unknown;
+    return {
+      send(msg: string) {
+        const frame = JSON.parse(msg) as Record<string, unknown>;
+        if (!frame.jobId) return;
+        jobsBySite[site]++;
+        queueMicrotask(() => {
+          const result = site === 'first' ? { status: 0, outcome: 'error', problem: firstProblem } : { status: 200, outcome: 'ok' };
+          engine.completeJob(String(frame.jobId), String(frame.jobNonce), site, JSON.stringify({ results: [result] }));
+        });
+      },
+      close() {},
+      serializeAttachment(v: unknown) {
+        att = v;
+      },
+      deserializeAttachment() {
+        return att;
+      },
+    };
+  };
+  const wsFirst = makeWs('first') as unknown as HubSocketLike;
+  const wsSecond = makeWs('second') as unknown as HubSocketLike;
+  engine.registerAgent(wsFirst, 'first', 'amd64', { publicIp: '198.51.100.61' });
+  now += 10;
+  engine.registerAgent(wsSecond, 'second', 'amd64', { publicIp: '198.51.100.62' });
+  sockets.push(wsFirst, wsSecond);
+  const makeFirstLru = () => {
+    wsFirst.serializeAttachment({ ...(wsFirst.deserializeAttachment() as object), lastJobAt: 0 });
+    wsSecond.serializeAttachment({ ...(wsSecond.deserializeAttachment() as object), lastJobAt: now + 50 });
+  };
+
+  makeFirstLru();
+  const twinOut = await engine.dispatchFetch(JSON.stringify({ maxSeconds: 45, requests: [{ id: 'twin-pmc-europepmc', url: 'https://www.ebi.ac.uk/europepmc/webservices/rest/PMC1/fullTextXML', kind: 'text' }] }));
+  assert.deepEqual(jobsBySite, { first: 1, second: 0 });
+  assert.match(twinOut.bodyText, /context deadline exceeded/);
+
+  // A page request that timed out, and a twin that failed for another reason, still move to the other node.
+  makeFirstLru();
+  await engine.dispatchFetch(JSON.stringify({ maxSeconds: 45, requests: [{ id: 'scrape-1', url: 'https://slow-page.example/' }] }));
+  assert.deepEqual(jobsBySite, { first: 2, second: 1 });
+  makeFirstLru();
+  firstProblem = 'connection reset';
+  await engine.dispatchFetch(JSON.stringify({ maxSeconds: 45, requests: [{ id: 'twin-x', url: 'https://api.example/x.json', kind: 'json' }] }));
+  assert.deepEqual(jobsBySite, { first: 3, second: 2 });
 });

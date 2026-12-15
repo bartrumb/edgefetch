@@ -8,6 +8,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - When a site's own extractor cannot read its source and the page itself is empty, `scrape` now answers `adapter_unavailable`
   (HTTP 503, `retryable: true`) instead of `ok: true` with no content. PubMed did this while Europe PMC was slow: the page
   answered HTTP 203 with an empty body. When the page does have content, a warning says the extractor's source failed.
+- When an extractor's source API times out at the site, the hub no longer sends the same request to a second node. The
+  other node waits on the same slow site, and `scrape` already falls back to the page itself. A slow Europe PMC answer
+  used to make one PubMed scrape take 49 s; the second wait (about 14 s) is now gone.
 
 ## [2.8.62] - 2026-12-14
 

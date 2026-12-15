@@ -4,6 +4,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- A node now reports any request cut short by its own request timer as a timeout. Before, a source that had sent part
+  of its answer could come back as "not JSON" or another read error, so the hub could still try a second node.
+
 ## [2.8.65] - 2026-12-15
 
 ### Added

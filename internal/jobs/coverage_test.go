@@ -164,3 +164,52 @@ func TestAssessJobsCoverageNamesBotChallenge(t *testing.T) {
 		t.Fatalf("reasons do not name the challenge: %q", joined)
 	}
 }
+
+// Field report 2026-12-15: a query search that only read public feeds returned `coverage: "full"`.
+func TestAssessJobsCoverage_FeedsOnlyWithoutBoardDiscoveryIsPartial(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{PostingsEvaluated: 120, AtsSearchExpected: true, SearchWebHits: 7})
+	if got.Coverage != CoveragePartial || got.Complete {
+		t.Fatalf("got %+v, want partial and not complete", got)
+	}
+	joined := strings.Join(got.Reasons, " ")
+	if !strings.Contains(joined, "found 0 company boards") || !strings.Contains(joined, "7 result(s)") {
+		t.Fatalf("reasons %v must say discovery found no boards out of 7 web results", got.Reasons)
+	}
+}
+
+func TestAssessJobsCoverage_NoneSaysWhySearchFoundNothing(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{AtsSearchExpected: true})
+	if got.Coverage != CoverageNone {
+		t.Fatalf("coverage = %q, want none", got.Coverage)
+	}
+	if !strings.Contains(strings.Join(got.Reasons, " "), "returned no results") {
+		t.Fatalf("reasons %v must say the web search returned nothing", got.Reasons)
+	}
+}
+
+func TestAssessJobsCoverage_SourceFailureIsReportedAndNotFull(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{
+		PostingsEvaluated: 40,
+		CandidatesChecked: 2,
+		BoardStatuses:     []ATSBoardStatus{BoardStatusOK, BoardStatusOK},
+		SourceFailures:    []string{"builtin:robots"},
+	})
+	if got.Coverage != CoveragePartial || got.Complete {
+		t.Fatalf("got %+v, want partial", got)
+	}
+	if !strings.Contains(strings.Join(got.Reasons, " "), "builtin:robots") {
+		t.Fatalf("reasons %v must name the failed source", got.Reasons)
+	}
+}
+
+func TestAssessJobsCoverage_CompanyScopeWithBoardsIsUnaffected(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{
+		PostingsEvaluated: 30,
+		CandidatesChecked: 1,
+		BoardStatuses:     []ATSBoardStatus{BoardStatusOK},
+		AtsSearchExpected: true,
+	})
+	if got.Coverage != CoverageFull || !got.Complete {
+		t.Fatalf("got %+v, want full", got)
+	}
+}

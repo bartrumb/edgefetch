@@ -5403,7 +5403,14 @@ export async function executeScrapeCall(params: {
           if (twinNodeDoc && redirectCheck.trusted) {
             formatted = twinNodeDoc;
           } else if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
-            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+            // A document just under the twin's maxBytes can still overflow the WASM input ceiling once wrapped in the
+            // request (npm: zod's 4.18 MB packument). Treat that as no result, so fallbackFetchUrl below gets its turn
+            // instead of the whole adapter failing as twin_exception.
+            try {
+              formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+            } catch {
+              formatted = null;
+            }
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
           }
@@ -5448,12 +5455,19 @@ export async function executeScrapeCall(params: {
       // absent from per-version documents). Go decides whether it is missing and splices the manifest's companion
       // text in; any companion failure keeps the document as served.
       const companion = registryTwin.companion;
+      const companionNeeded = (body: string, field: string): boolean => {
+        try {
+          return callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body, field }).needed === true;
+        } catch {
+          return false; // Too large for WASM: keep the document as served.
+        }
+      };
       if (
         companion &&
         formatted &&
         formatted.markdown.trim() &&
         twinBody.trim() &&
-        callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body: twinBody, field: companion.intoField }).needed
+        companionNeeded(twinBody, companion.intoField)
       ) {
         const companionText = await fetchBoundedTwin({
           url: companion.fetchUrl,
@@ -5466,16 +5480,21 @@ export async function executeScrapeCall(params: {
           .then((r) => r?.body ?? '')
           .catch(() => '');
         if (companionText.trim()) {
-          const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
-            body: twinBody,
-            field: companion.intoField,
-            companion: companionText,
-          });
-          const withCompanion =
-            merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
-          if (withCompanion && withCompanion.markdown.trim()) {
-            formatted = withCompanion;
-            twinBody = merged.body!;
+          // Any failure here, including the merged body overflowing the WASM input ceiling, keeps the document as served.
+          try {
+            const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
+              body: twinBody,
+              field: companion.intoField,
+              companion: companionText,
+            });
+            const withCompanion =
+              merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
+            if (withCompanion && withCompanion.markdown.trim()) {
+              formatted = withCompanion;
+              twinBody = merged.body!;
+            }
+          } catch {
+            /* keep the document as served */
           }
         }
       }

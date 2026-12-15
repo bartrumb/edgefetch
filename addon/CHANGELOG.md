@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.62] - 2026-12-14
+
 ### Security
 
 - **A self-hosted hub no longer runs without sign-in when its setup fails.** With a bad vault key or a damaged state file and only `MCP_TOKEN` set, the hub used to accept requests without a token. `edgefetch --mode=hub` now stops with an error.

@@ -18,7 +18,7 @@
 | Unique Go Extractor/Formatter Functions | 36 | Deduplicated across multi-mode entry points |
 | `wave*` Guard/Regex Copies Audited | 12 | across 15 guard & regex roles |
 | Duplicate Clusters Detected | 1 | 0 removable functions (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1638 | 1644 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 1640 | 1646 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 

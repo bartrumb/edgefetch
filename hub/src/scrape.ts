@@ -5137,6 +5137,8 @@ export async function executeScrapeCall(params: {
     registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
       ? registryTwinCandidate
       : null;
+  // Why the adapter's own source failed (empty when it worked, or when the route simply did not apply to this page).
+  let registryTwinFailure = '';
   if (registryTwin) {
     const isPageKeyTwin = Boolean(registryTwin.requiresPageKeyOptIn || registryTwin.authMode === 'page-key');
     const isKeyAuthTwin = registryTwin.authMode === 'key';
@@ -5931,6 +5933,9 @@ export async function executeScrapeCall(params: {
     }
     if (twinFallbackReason) {
       setActiveSpanAttribute('edgefetch.adapter_fallback', `${registryTwin.id}:${twinFallbackReason}`, activeTracer ?? undefined);
+      if (twinFallbackReason !== 'twin_unformatted' && twinFallbackReason !== 'twin_not_found') {
+        registryTwinFailure = twinFallbackReason;
+      }
     }
     }
   }
@@ -9730,6 +9735,33 @@ export async function executeScrapeCall(params: {
         );
       }
     }
+  }
+
+  // The adapter's source failed and the page fallback ran instead. An empty page must not look like a success (PubMed
+  // answers HTTP 203 with an empty body while Europe PMC is slow); a page with content says where it came from.
+  if (registryTwin && registryTwinFailure) {
+    if (!markdown.trim() && adapterRecordsBudgeted.records === undefined) {
+      setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+      return {
+        status: 503,
+        via: viaOut,
+        body: {
+          ok: false,
+          success: false,
+          outcome: 'adapter_unavailable',
+          error: 'adapter_unavailable',
+          adapter: registryTwin.id,
+          extractorId: registryTwin.id,
+          retryable: true,
+          upstreamStatus: item.status ?? 200,
+          message: `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}) and the page itself had no content (HTTP ${item.status ?? 200}); retry shortly.`,
+          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        },
+      };
+    }
+    scrapeWarnings.push(
+      `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}); this result is the page itself.`,
+    );
   }
 
   const finalItemTrace = getItemTrace(item);

@@ -391,6 +391,17 @@ type FullBoardKeyInfo struct {
 	BoardURL string `json:"boardUrl"`
 }
 
+// isWorkableShortJobURL reports a Workable link of the form https://apply.workable.com/j/<code>, which names no
+// organisation.
+func isWorkableShortJobURL(urlStr string) bool {
+	u, ok := parseStrictURL(urlStr)
+	if !ok || !strings.EqualFold(u.Hostname(), "apply.workable.com") {
+		return false
+	}
+	parts := splitCleanPathSegments(u.EscapedPath())
+	return len(parts) >= 2 && parts[0] == "j"
+}
+
 // ClassifyFullBoardKey classifies an ATS board or posting URL into its parent board key and canonical board URL.
 func ClassifyFullBoardKey(urlStr string) *FullBoardKeyInfo {
 	u, ok := parseStrictURL(urlStr)
@@ -480,7 +491,7 @@ func ClassifyFullBoardKey(urlStr string) *FullBoardKeyInfo {
 		}
 	}
 
-	if host == "apply.workable.com" && len(parts) >= 1 && IsValidATSSlug(parts[0]) {
+	if host == "apply.workable.com" && len(parts) >= 1 && IsValidATSSlug(parts[0]) && !isWorkableShortJobURL(urlStr) {
 		return &FullBoardKeyInfo{
 			Key:      "workable:" + strings.ToLower(parts[0]),
 			Platform: "workable",

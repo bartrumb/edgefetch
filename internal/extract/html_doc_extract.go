@@ -796,6 +796,7 @@ func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTa
 		return
 	}
 	var dead scannerDeadStateFullDocGo
+	rawTextUnclosed := false
 	rel := strings.IndexByte(src, '<')
 	if rel < 0 || rel >= lastGt {
 		return
@@ -859,13 +860,22 @@ func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTa
 			break
 		}
 		searchStart := parsed.end
-		if skipRawText && !parsed.isClosing && !parsed.isSelfClosing &&
+		if !parsed.isClosing && !parsed.isSelfClosing && !rawTextUnclosed &&
 			(parsed.tagNameLower == "script" || parsed.tagNameLower == "style") && searchStart < len(src) {
 			closeTag := "</script"
 			if parsed.tagNameLower == "style" {
 				closeTag = "</style"
 			}
-			if closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart); closePos >= searchStart {
+			closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart)
+			if !skipRawText {
+				// Script and style text holds no tags: in `for(;o<n.length;)` the "<n" would otherwise run on to the
+				// `>` of `</script>` and hide it. One failed search is enough, or many unclosed tags cost O(n^2).
+				if closePos >= searchStart {
+					searchStart = closePos
+				} else {
+					rawTextUnclosed = true
+				}
+			} else if closePos >= searchStart {
 				if gtRel := strings.IndexByte(src[closePos+len(closeTag):], '>'); gtRel >= 0 {
 					searchStart = closePos + len(closeTag) + gtRel + 1
 				} else {

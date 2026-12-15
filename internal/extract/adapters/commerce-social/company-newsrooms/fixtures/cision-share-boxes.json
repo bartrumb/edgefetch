@@ -1,0 +1,29 @@
+{
+  "adapterId": "company-newsrooms",
+  "mode": "html",
+  "inputUrl": "https://news.cision.com/acme",
+  "mockPayload": "<!doctype html><html><head><title>Acme - Cision</title><meta property=\"og:title\" content=\"Acme\"></head><body><h1>Acme</h1><div class=\"container-card\"><div class=\"card-information\"><h2><a href=\"/acme/r/new-plant,c4100001\">Acme opens a new plant</a></h2><time>2026-11-10</time></div></div><div class=\"container-card row visible-desktop\"><div class=\"card-information card-social\"><h3>Share</h3><a class=\"twitter\" href=\"https://twitter.com/intent/tweet?url=https://news.cision.com/acme\"><i></i></a></div></div><div class=\"container-card visible-desktop\"><div class=\"card-information card-subscription\"><h3>Subscribe</h3><a href=\"/acme/SubscriptionRegistrationDialog\"><i></i></a></div></div></body></html>",
+  "expectTitleIncludes": "Acme",
+  "expectMarkdownIncludes": [
+    "Acme opens a new plant",
+    "/acme/r/new-plant,c4100001",
+    "2026-11-10"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

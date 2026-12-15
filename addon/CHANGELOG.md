@@ -16,6 +16,19 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **`--allow-private` no longer reaches cloud metadata addresses** such as `169.254.169.254`. Home and office networks stay reachable.
 - **Signed adapter packs have tighter limits.** A pack can no longer add an adapter that claims every host or uses an API key, or point such an adapter at a new domain or endpoint. Patterns that would be slow to run are refused, and a pack is valid for at most 180 days. Remote packs are off by default.
 
+### Fixed
+- A page with a `<` inside a script no longer comes back empty. Server-rendered Angular pages have such a script above
+  the content, and everything after it was dropped.
+- A result list no longer comes back as only its pager when the site wraps just the pager in `<article>`.
+- `ftc-cases` shows the date of the case again. Since v2.8.50 it took the date of the newest press release in the site menu.
+- `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
+  otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
+- `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.
+- `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
+  company filter dropped every job and the answer was an empty list with full coverage.
+- `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the
+  location of Greenhouse postings.
+
 ## [2.8.61] - 2026-12-14
 
 ### Security

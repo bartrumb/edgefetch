@@ -1,0 +1,33 @@
+{
+  "adapterId": "ftc-cases",
+  "mode": "html",
+  "inputUrl": "https://www.ftc.gov/legal-library/browse/cases-proceedings/example-debt-collector-llc",
+  "mockPayload": "<!doctype html><html><head><title>Example Debt Collector, LLC | Federal Trade Commission</title><meta name=\"description\" content=\"A court banned Example Debt Collector from the industry.\"></head><body><header><nav><ul><li><h3 class=\"node-title\">Newest Press Release</h3><div class=\"field field--name-field-date field--type-datetime field--label-hidden\"><div class=\"field__items\"><div class=\"field__item\"><time datetime=\"2026-12-10T12:00:00Z\">December 10, 2026</time></div></div></div></li></ul></nav></header><main role=\"main\" id=\"main-content\"><h1>Example Debt Collector, LLC</h1><div class=\"field field--name-field-matter-number field--type-string field--label-inline\"><div class=\"field__label\">FTC Matter/File Number</div><div class=\"field__items\"><div class=\"field__item\">162 3088</div></div></div><div class=\"field field--name-field-date field--type-datetime field--label-inline\"><div class=\"field__label\">Last Updated</div><div class=\"field__items\"><div class=\"field__item\"><time datetime=\"2024-12-10T12:00:00Z\">December 10, 2024</time></div></div></div><p>The Federal Trade Commission sent refunds to consumers who paid a group of debt collectors that threatened them with lawsuits or arrest over debts they did not owe.</p></main></body></html>",
+  "expectTitleIncludes": "Example Debt Collector",
+  "expectMarkdownIncludes": [
+    "**Date**: December 10, 2024"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Federal Trade Commission</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ftc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This website is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

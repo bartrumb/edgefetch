@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"os"
@@ -186,7 +187,11 @@ func (s *Server) initSubsystems() {
 			},
 		},
 	})
-	if aErr == nil {
+	if aErr != nil {
+		// Without the manager nobody can be authenticated, so ServeHTTP refuses every request that needs it.
+		s.authInitErr = aErr
+		s.log.Error("hub_auth_setup_failed", slog.String("error", aErr.Error()))
+	} else {
 		s.authMgr = authMgr
 	}
 
@@ -373,6 +378,7 @@ func (s *Server) initSubsystems() {
 	}
 
 	if s.authMgr != nil {
+		deps.SaveConnectedMcpTools = s.authMgr.SaveMcpServerTools
 		deps.ListConnectedMcp = func(_ context.Context, ownerID string) ([]ConnectedMcpConfig, error) {
 			srvList, err := s.authMgr.ListDecryptedMcpServers(ownerID)
 			if err != nil {

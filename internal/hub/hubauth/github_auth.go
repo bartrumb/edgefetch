@@ -1,6 +1,7 @@
 package hubauth
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
@@ -45,6 +46,7 @@ type GitHubUser struct {
 	AdmittedVia      string `json:"admittedVia,omitempty"`
 	AdmittedOrg      string `json:"admittedOrg,omitempty"`
 	EncryptedGHToken string `json:"encryptedGhToken,omitempty"`
+	OrgVerifiedAt    int64  `json:"orgVerifiedAt,omitempty"`
 	CreatedAt        int64  `json:"createdAt"`
 	LastLoginAt      int64  `json:"lastLoginAt"`
 }
@@ -402,24 +404,15 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 		return
 	}
 
-	mode := NormalizeSignupMode(m.cfg.GitHub.SignupMode, m.cfg.GitHub.AllowedUsers)
-	allow := ParseGitHubAllowlist(m.cfg.GitHub.AllowedUsers)
-	allowed, role, admittedVia, admittedOrg, sealedTok := isFounder, "member", "", "", ""
+	admittedVia := m.admitByConfig(ghIDStr, loginLower)
+	allowed, role, admittedOrg, sealedTok, orgVerifiedAt := admittedVia != "", "member", "", "", int64(0)
 	if isFounder {
-		role, admittedVia = "owner", "owner"
-	} else if mode != "closed" {
-		if allow.UserIDs[ghIDStr] {
-			allowed, admittedVia = true, "allowlist_id"
-		} else if allow.Users[loginLower] {
-			allowed, admittedVia = true, "allowlist_login"
-		} else if len(allow.Orgs) > 0 {
-			if matchedOrg := m.checkGitHubOrgs(r, ghAccessToken, allow.Orgs); matchedOrg != "" {
-				allowed, admittedVia, admittedOrg = true, "org", matchedOrg
-				sealedTok, _ = SealGitHubToken(m.signingSecret, userID, ghAccessToken)
-			}
-		}
-		if !allowed && mode == "open" {
-			allowed, admittedVia = true, "open"
+		role = "owner"
+	}
+	if orgs := m.admittingOrgs(); (!allowed || admittedVia == "open") && len(orgs) > 0 {
+		if matchedOrg := m.checkGitHubOrgs(r.Context(), ghAccessToken, orgs); matchedOrg != "" {
+			allowed, admittedVia, admittedOrg, orgVerifiedAt = true, "org", matchedOrg, now.UnixMilli()
+			sealedTok, _ = SealGitHubToken(m.signingSecret, userID, ghAccessToken)
 		}
 	}
 	if !allowed {
@@ -449,14 +442,11 @@ func (m *Manager) HandleGitHubCallback(w http.ResponseWriter, r *http.Request, o
 	epoch, createdAt := 1, now.UnixMilli()
 	if hasExisting {
 		epoch, createdAt = max(existing.SessionEpoch, 1), existing.CreatedAt
-		if !isFounder && existing.Role == "owner" {
-			role = "owner"
-		}
 	}
 	userRec := GitHubUser{
 		UserID: userID, GitHubID: ghIDStr, GitHubLogin: ghLogin, AvatarURL: ghAvatar, Role: role,
 		SessionEpoch: epoch, AdmittedVia: admittedVia, AdmittedOrg: admittedOrg,
-		EncryptedGHToken: sealedTok, CreatedAt: createdAt, LastLoginAt: now.UnixMilli(),
+		EncryptedGHToken: sealedTok, OrgVerifiedAt: orgVerifiedAt, CreatedAt: createdAt, LastLoginAt: now.UnixMilli(),
 	}
 	m.st.Users[userID] = userRec
 	_ = m.saveLocked()
@@ -544,12 +534,105 @@ func (m *Manager) fetchGitHubUser(r *http.Request, accessToken string) (idStr, l
 	return strconv.FormatInt(prof.ID, 10), strings.TrimSpace(prof.Login), av, nil
 }
 
-func (m *Manager) checkGitHubOrgs(r *http.Request, accessToken string, allowedOrgs map[string]bool) string {
+// orgReverifyTTL is how long a GitHub organisation check counts. The Cloudflare hub uses the same five minutes.
+const orgReverifyTTL = 5 * time.Minute
+
+// admitByConfig reports how the current settings admit a GitHub account without asking GitHub: "owner",
+// "allowlist_id", "allowlist_login", "open", or "" when they do not.
+func (m *Manager) admitByConfig(githubID, loginLower string) string {
+	if ownerID := strings.TrimSpace(m.cfg.GitHub.OwnerID); ownerID != "" && githubID == ownerID {
+		return "owner"
+	}
+	mode := NormalizeSignupMode(m.cfg.GitHub.SignupMode, m.cfg.GitHub.AllowedUsers)
+	if mode == "closed" {
+		return ""
+	}
+	allow := ParseGitHubAllowlist(m.cfg.GitHub.AllowedUsers)
+	switch {
+	case githubID != "" && allow.UserIDs[githubID]:
+		return "allowlist_id"
+	case allow.Users[loginLower]:
+		return "allowlist_login"
+	case mode == "open":
+		return "open"
+	}
+	return ""
+}
+
+// admittingOrgs returns the organisations whose members may sign in under the current settings.
+func (m *Manager) admittingOrgs() map[string]bool {
+	if NormalizeSignupMode(m.cfg.GitHub.SignupMode, m.cfg.GitHub.AllowedUsers) == "closed" {
+		return nil
+	}
+	return ParseGitHubAllowlist(m.cfg.GitHub.AllowedUsers).Orgs
+}
+
+// liveUser returns the stored GitHub user when the CURRENT settings still admit them, with the role those settings
+// give. Every session, access token and refresh goes through it, so removing someone from GITHUB_ALLOWED_USERS,
+// closing sign-up or changing GITHUB_OWNER_ID also ends access that was granted earlier. Organisation members are
+// checked with GitHub again once the last check is older than orgReverifyTTL; a failed check refuses the request.
+// It must be called without m.mu held.
+func (m *Manager) liveUser(userID string) (GitHubUser, bool) {
+	m.mu.Lock()
+	u, ok := m.st.Users[userID]
+	m.mu.Unlock()
+	if !ok || u.Disabled || !m.isGitHubConfigured() {
+		return GitHubUser{}, false
+	}
+	via := m.admitByConfig(u.GitHubID, strings.ToLower(u.GitHubLogin))
+	u.Role = "member"
+	if via == "owner" {
+		u.Role = "owner"
+	}
+	if via != "" {
+		return u, true
+	}
+	orgs := m.admittingOrgs()
+	if u.AdmittedVia != "org" || len(orgs) == 0 {
+		return GitHubUser{}, false
+	}
+	now := m.cfg.Now()
+	if orgs[u.AdmittedOrg] && now.Sub(time.UnixMilli(u.OrgVerifiedAt)) <= orgReverifyTTL {
+		return u, true
+	}
+	tok, err := OpenGitHubToken(m.signingSecret, userID, u.EncryptedGHToken)
+	if err != nil {
+		return GitHubUser{}, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	org := m.checkGitHubOrgs(ctx, tok, orgs)
+	if org == "" {
+		return GitHubUser{}, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.st.Users[userID]
+	if !ok || cur.Disabled || cur.SessionEpoch != u.SessionEpoch {
+		return GitHubUser{}, false
+	}
+	cur.AdmittedOrg, cur.OrgVerifiedAt, cur.Role = org, now.UnixMilli(), "member"
+	m.st.Users[userID] = cur
+	_ = m.saveLocked()
+	return cur, true
+}
+
+// liveRole returns the current role of a token's user, and false when that user may no longer use this hub. "owner"
+// (and the empty id of old grants) is the operator's own token login, which has no GitHub account.
+func (m *Manager) liveRole(userID, storedRole string) (string, bool) {
+	if userID == "" || userID == "owner" {
+		return storedRole, true
+	}
+	u, ok := m.liveUser(userID)
+	return u.Role, ok
+}
+
+func (m *Manager) checkGitHubOrgs(ctx context.Context, accessToken string, allowedOrgs map[string]bool) string {
 	apiBase := strings.TrimRight(strings.TrimSpace(m.cfg.GitHub.APIBaseURL), "/")
 	if apiBase == "" {
 		apiBase = "https://api.github.com"
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiBase+"/user/orgs?per_page=100", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/user/orgs?per_page=100", nil)
 	if err != nil {
 		return ""
 	}

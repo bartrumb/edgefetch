@@ -608,6 +608,18 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
     assert.equal(((await deniedMcp.json()) as { error: string }).error, 'insufficient_scope');
     assert.equal((await agentsWith(fetchKey.key)).status, 403, 'a fetch-only key cannot list agents');
 
+    // MCP is served at `/mcp` and `/`; both need the mcp scope.
+    for (const [label, key, want] of [['fetch', fetchKey.key, 403], ['mcp', mcpKey.key, 200]] as const) {
+      for (const path of ['/mcp', '/']) {
+        const r = await h.call(path, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_agents', arguments: {} } }),
+        });
+        assert.equal(r.status, want, `${label} key on POST ${path}`);
+        await r.text();
+      }
+    }
     // The mcp key works on /mcp only; the admin-read key works on /agents only.
     assert.equal((await mcpWith(mcpKey.key)).status, 200);
     assert.equal((await fetchWith(mcpKey.key)).status, 403, 'an mcp-only key cannot use raw /fetch');
@@ -625,7 +637,7 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
     assert.equal(typeof used.lastUsedAt, 'number');
     assert.equal(used.useCount, 3, 'fetch + fetch/batch + capabilities');
     assert.equal(used.lastUsedRoute, 'GET /v1/capabilities');
-    assert.equal((await list()).keys.find((k) => k.id === mcpKey.id)!.useCount, 1, 'scope denials are not counted as uses');
+    assert.equal((await list()).keys.find((k) => k.id === mcpKey.id)!.useCount, 3, '/mcp twice and / once; scope denials are not counted as uses');
 
     // Rename keeps the key working; the events log records created, first_use, renamed and revoked.
     const renamed = await h.admin(`/admin/api/caller-keys/${fetchKey.id}`, h.owner, 'PATCH', { name: 'crawler app (prod)' }, true);

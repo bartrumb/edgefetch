@@ -22,3 +22,8 @@ e64608d9b0579b3cbe01714d5b6c9839871296d3:internal/extract/wave3_media_lyrics_tes
 4f5d02809d4ae80ac1d506761dc4fa38f3a6846d:internal/extract/adapters/developer/headless-cms-delivery/adapter.yaml:generic-api-key:24
 # The placeholder agent token 0123456789abcdef... in a config test matched generic-api-key in commit f0c20604 (#501); the test now builds the value in code.
 f0c20604f5f1b6080faca514e8f94037598d1e42:internal/agent/parallel_jobs_test.go:generic-api-key:254
+# Made-up OAuth client values in the self-hosted hub access tests (commit fd01940c); those lines now carry gitleaks:allow markers.
+fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:generic-api-key:28
+fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hubauth/live_user_test.go:generic-api-key:144
+fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:41
+fd01940cfbe550888a1f9842c7dc64aa51a6906d:internal/hub/hub_access_test.go:generic-api-key:171

@@ -1190,6 +1190,9 @@ func (c *Crawler) runRequestWithRedirects(
 	prevHost := ""
 	totalAttempts := 0
 	anyBotSigned := false
+	// leftOrigin stays true once a redirect leaves the requested origin: the caller's headers may hold credentials, and a
+	// chain that comes back was steered by the other origin.
+	leftOrigin := false
 	var traceSteps []TraceStep
 	withTrace := func(r Result) Result {
 		if len(traceSteps) > 0 {
@@ -1361,7 +1364,8 @@ func (c *Crawler) runRequestWithRedirects(
 			hopReq.ContentType = ""
 			hopReq.IfNoneMatch = ""
 			hopReq.IfModifiedSince = ""
-			if origParsed, oErr := url.Parse(origReq.URL); oErr != nil || !strings.EqualFold(origParsed.Hostname(), parsedCur.Hostname()) {
+			leftOrigin = leftOrigin || !sameOriginURL(origReq.URL, curURLStr)
+			if leftOrigin {
 				hopReq.Headers = nil
 			}
 		}
@@ -1447,10 +1451,8 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 			upReq := origReq
 			upReq.URL = targetForRender
-			if origParsed, oErr := url.Parse(origReq.URL); oErr == nil {
-				if tgtParsed, tErr := url.Parse(targetForRender); tErr != nil || !strings.EqualFold(origParsed.Hostname(), tgtParsed.Hostname()) {
-					upReq.Headers = nil
-				}
+			if leftOrigin || !sameOriginURL(origReq.URL, targetForRender) {
+				upReq.Headers = nil
 			}
 			renderedRes := c.runBrowserStep(ctx, upReq, opts, started)
 			if renderedRes.Outcome == classify.OutcomeOK || renderedRes.Outcome == classify.OutcomeChallenge {
@@ -2539,4 +2541,23 @@ func Summarize(results []Result) Summary {
 		s.ByStatus[fmt.Sprintf("%d", r.Status)]++
 	}
 	return s
+}
+
+// sameOriginURL reports whether two URLs share scheme, host and effective port.
+func sameOriginURL(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil || !strings.EqualFold(ua.Scheme, ub.Scheme) || !strings.EqualFold(ua.Hostname(), ub.Hostname()) {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		if strings.EqualFold(u.Scheme, "http") {
+			return "80"
+		}
+		return "443"
+	}
+	return port(ua) == port(ub)
 }

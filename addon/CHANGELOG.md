@@ -4,6 +4,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Security
+
+- **A self-hosted hub no longer runs without sign-in when its setup fails.** With a bad vault key or a damaged state file and only `MCP_TOKEN` set, the hub used to accept requests without a token. `edgefetch --mode=hub` now stops with an error.
+- **Removing a GitHub user ends their access.** Sessions, access tokens and refresh tokens on a self-hosted hub now follow the current `GITHUB_ALLOWED_USERS`, `SIGNUP_MODE` and `GITHUB_OWNER_ID`. Organisation membership is checked with GitHub again after five minutes, as on the Cloudflare hub.
+- **Connector tools must be listed before they are called.** A self-hosted hub now saves the list from `list_tools` and refuses a custom connector's tool that is not in it, so the tool allowlist and write consent always apply. Run `list_tools` once for connectors you added earlier.
+- **Signed-in members no longer see the operator's nodes or host statistics** on a self-hosted hub.
+- **Caller keys need the `mcp` scope for MCP at `/` too**, not only at `/mcp`.
+- **Custom request headers stay off once a redirect leaves the requested origin.** They were sent again when the redirect chain came back, or went to another port or scheme of the same host.
+- **Results no longer show the egress proxy's address** in `timing.remoteAddr` or in error messages.
+- **`--allow-private` no longer reaches cloud metadata addresses** such as `169.254.169.254`. Home and office networks stay reachable.
+- **Signed adapter packs have tighter limits.** A pack can no longer add an adapter that claims every host or uses an API key, or point such an adapter at a new domain or endpoint. Patterns that would be slow to run are refused, and a pack is valid for at most 180 days. Remote packs are off by default.
+
 ### Fixed
 - A page with a `<` inside a script no longer comes back empty. Server-rendered Angular pages have such a script above
   the content, and everything after it was dropped.

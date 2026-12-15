@@ -53,6 +53,7 @@ import {
   type HubSecretRow,
   type HubSecretsStore,
 } from '../../src/hub-secrets';
+import { createSqliteNodeTokenStore, type NodeTokenRow, type NodeTokenStore } from '../../src/node-tokens';
 import {
   createSqliteMcpVaultStore,
   MCP_VAULT_SQLITE_SCHEMA,
@@ -381,6 +382,7 @@ export class LocalAgentHubCoordinator {
   public readonly activity: ActivityStore;
   public readonly settings: HubSettingsStore;
   public readonly hubSecrets: HubSecretsStore;
+  public readonly nodeTokens: NodeTokenStore;
   public readonly accessPolicy: AccessPolicyStore;
 
   constructor(sqlitePath: string) {
@@ -518,6 +520,7 @@ export class LocalAgentHubCoordinator {
     this.activity = createSqliteActivityStore(sqlLike);
     this.settings = createSqliteHubSettingsStore(sqlLike);
     this.hubSecrets = createSqliteHubSecretsStore(sqlLike);
+    this.nodeTokens = createSqliteNodeTokenStore(sqlLike);
     this.accessPolicy = createSqliteAccessPolicyStore(sqlLike);
   }
 
@@ -704,6 +707,11 @@ export class LocalAgentHubCoordinator {
       listHubSecretRows: async () => this.hubSecrets.listHubSecretRows(),
       putHubSecretRow: async (row: HubSecretRow) => this.hubSecrets.putHubSecretRow(row),
       deleteHubSecretRow: async (name: string) => this.hubSecrets.deleteHubSecretRow(name),
+      listNodeTokenRows: async () => this.nodeTokens.listNodeTokenRows(),
+      putNodeTokenRow: async (row: NodeTokenRow) => this.nodeTokens.putNodeTokenRow(row),
+      deleteNodeTokenRow: async (siteId: string) => this.nodeTokens.deleteNodeTokenRow(siteId),
+      lookupNodeToken: async (tokenHash: string, siteHint: string) => this.nodeTokens.lookupNodeToken(tokenHash, siteHint),
+      retireNodeSite: async (siteId: string, reason: string) => this.engine.retireSite(siteId, reason),
       listAccessPolicyRules: async () => this.accessPolicy.listAccessPolicyRules(),
       putAccessPolicyRule: async (row: AccessPolicyRuleRow) => this.accessPolicy.putAccessPolicyRule(row),
       deleteAccessPolicyRule: async (subject: string, resource: string) => this.accessPolicy.deleteAccessPolicyRule(subject, resource),

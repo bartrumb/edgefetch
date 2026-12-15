@@ -98,6 +98,7 @@ const suiteSpecs = [
   ['test/m7-core-regressions.test.ts', 'm7-core-regressions.test.mjs'],
   ['test/schema-software-app-header.test.ts', 'schema-software-app-header.test.mjs'],
   ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
+  ['test/node-tokens.test.ts', 'node-tokens.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
   ['test/node-site-doc.test.ts', 'node-site-doc.test.mjs'],

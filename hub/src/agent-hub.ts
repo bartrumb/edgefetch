@@ -1404,6 +1404,18 @@ export class AgentHubEngine {
     }
   }
 
+  /** Closes every live socket of one site (its token was revoked or rotated) and fails its in-flight jobs. */
+  retireSite(siteId: string, reason: string): number {
+    const normalized = siteId.trim().toLowerCase();
+    let closed = 0;
+    for (const ws of this.getSockets(`site:${normalized}`)) {
+      this.abortJobsForSocket(ws, reason);
+      retireSocket(ws, reason);
+      closed++;
+    }
+    return closed;
+  }
+
   private abortJobsForSocket(ws: HubSocketLike, reason: string): void {
     for (const [id, job] of this.pending.entries()) {
       if (job.ws === ws) {

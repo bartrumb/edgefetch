@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Added
+- **Node tokens from the dashboard.** The Cloudflare hub's Fleet tab has a Node Tokens section: generate a token for a
+  site ID, rotate it, or revoke it, without `wrangler secret put AGENT_TOKENS`. The token is shown once and stored only
+  as a hash. Rotating or revoking disconnects that node at once. Tokens in the `AGENT_TOKENS` secret keep working, and
+  the shared `AGENT_TOKEN` cannot claim a site that has a dashboard token.
+
 ## [2.8.64] - 2026-12-15
 
 ### Fixed

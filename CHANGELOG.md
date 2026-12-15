@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **Adapters no longer fail on documents just under their size limit.** A twin document that fits its adapter's
+  `maxBytes` can still exceed the 4 MiB WASM input limit once escaped into a request (npm's `zod`: 4.18 MB became
+  4.62 MB). The optional README step then threw, the adapter was reported as `twin_exception`, and the scrape fell back
+  to the plain page. That step now keeps the document as served, so the adapter's result stands.
+
 ## [2.8.66] - 2026-12-15
 
 ### Added

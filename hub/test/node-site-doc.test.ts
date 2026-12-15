@@ -132,3 +132,49 @@ test('adapter feeds go to a node that can finish large ones, and to an older nod
   assert.deepEqual(await dispatch([newer, older], true), ['site-new']);
   assert.deepEqual(await dispatch([older], true), ['site-old']);
 });
+
+// A twin document inside its adapter's maxBytes can still overflow the 4 MiB WASM input ceiling once it is escaped into
+// a request. Production v2.8.66: npm's zod packument (4,183,150 bytes, 1,013 versions) became 4,620,326 bytes in the
+// README check, the adapter failed as twin_exception and the scrape fell back to the plain page. The adapter's own
+// result must stand; only the optional README step is skipped.
+test('twin: a document that overflows WASM once escaped still returns the adapter result, not twin_exception', async () => {
+  const versions: Record<string, { name: string; version: string }> = {};
+  for (let i = 0; i < 80_000; i++) versions[`0.0.${i}`] = { name: 'bigpkg', version: `0.0.${i}` };
+  const fullPackument = JSON.stringify({
+    name: 'bigpkg',
+    'dist-tags': { latest: '9.9.9' },
+    description: 'Quote-heavy packument, like a package with a thousand versions.',
+    license: 'MIT',
+    readme: '',
+    versions,
+  });
+  assert.ok(fullPackument.length < 4 * 1024 * 1024, 'fits the twin maxBytes, as zod did');
+  const requested: string[] = [];
+  const reply = await executeScrapeCall({
+    payload: { url: 'https://www.npmjs.com/package/bigpkg', formats: ['markdown'], noCache: true },
+    env: {},
+    executeHubFetch: async (_target: unknown, body: string) => {
+      const req = (JSON.parse(body) as { requests: Array<{ url: string }> }).requests[0]!;
+      requested.push(req.url);
+      let item: Record<string, unknown>;
+      if (/registry\.npmjs\.org\/bigpkg(\/latest)?$/.test(req.url)) {
+        const doc = req.url.endsWith('/latest') ? JSON.stringify({ name: 'bigpkg', version: '9.9.9', license: 'MIT' }) : fullPackument;
+        item = { outcome: 'ok', status: 200, contentType: 'application/json', body: doc };
+      } else if (req.url.includes('cdn.jsdelivr.net')) {
+        item = { outcome: 'ok', status: 200, contentType: 'text/markdown', body: '# bigpkg\n\nREADME from the tarball.' };
+      } else {
+        item = { outcome: 'ok', status: 200, contentType: 'text/html', body: '<html><body><h1>Generic page</h1></body></html>' };
+      }
+      return {
+        status: 200,
+        via: 'agent:test',
+        bodyText: JSON.stringify({ results: [{ id: 'r', url: req.url, finalUrl: req.url, ...item }] }),
+      };
+    },
+  });
+  const body = reply.body as { extractorId?: string; markdown?: string; warnings?: string[] };
+  assert.equal(reply.status, 200);
+  assert.equal(body.extractorId, 'npm-registry', `warnings: ${JSON.stringify(body.warnings)}; requested: ${JSON.stringify(requested)}`);
+  assert.match(String(body.markdown), /bigpkg@9\.9\.9/);
+  assert.ok(!(body.warnings ?? []).some((w) => /twin_exception/.test(w)), JSON.stringify(body.warnings));
+});

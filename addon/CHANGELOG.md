@@ -4,10 +4,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
-### Fixed
-- An Eightfold job page whose posting was taken down now returns "not found". Before, it returned "adapter unavailable,
-  retry shortly", so callers retried a page that will not come back.
-
 ## [2.8.65] - 2026-12-15
 
 ### Added

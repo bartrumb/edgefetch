@@ -38,7 +38,7 @@ func TestMembersCannotSeeFleetOrHosts(t *testing.T) {
 	b, _ := json.Marshal(map[string]any{"users": map[string]any{"gh_888": alice}})
 	os.WriteFile(filepath.Join(dir, "state", "oauth_state.json"), b, 0o600)
 	s := NewServer(Config{CallerToken: "ef_caller_secret_token_for_tests_12345", SessionSecret: sec, DataDir: dir, PublicOrigin: "http://hub.example.com",
-		GitHub: hubauth.GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "777", AllowedUsers: "alice"},
+		GitHub: hubauth.GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "777", AllowedUsers: "alice"}, // gitleaks:allow (made-up test value)
 		Allow:  func(*url.URL) error { return nil }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)), Getenv: func(string) string { return "" }})
 	defer s.Close()
 
@@ -168,7 +168,7 @@ func TestFormerOwnerLosesAccessWhenOwnerIDChanges(t *testing.T) {
 	b, _ := json.Marshal(map[string]any{"users": map[string]any{"gh_777": old}})
 	os.WriteFile(filepath.Join(dir, "state", "oauth_state.json"), b, 0o600)
 	s := NewServer(Config{CallerToken: "ef_caller_secret_token_for_tests_12345", SessionSecret: sec, DataDir: dir, PublicOrigin: "http://hub.example.com",
-		GitHub: hubauth.GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "999"},
+		GitHub: hubauth.GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "999"}, // gitleaks:allow (made-up test value)
 		Allow:  func(*url.URL) error { return nil }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)), Getenv: func(string) string { return "" }})
 	defer s.Close()
 	jwt, _, _, _ := hubauth.MintGitHubSessionJWT(sec, old, time.Now(), time.Hour)

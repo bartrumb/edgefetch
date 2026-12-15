@@ -25,7 +25,7 @@ func TestRemovedGitHubUserLosesAccess(t *testing.T) {
 	now := time.Now()
 	cfg := Config{DataDir: t.TempDir(), CallerToken: "ef_caller_secret_token_for_tests_12345", SessionSecret: "session_secret_at_least_24_chars!", PublicOrigin: "http://127.0.0.1:7777",
 		Now: func() time.Time { return now },
-		GitHub: GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "777", OwnerLogin: "founder", SignupMode: "allowlist", AllowedUsers: "alice",
+		GitHub: GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "777", OwnerLogin: "founder", SignupMode: "allowlist", AllowedUsers: "alice", // gitleaks:allow (made-up test value)
 			TokenURL: gh.URL + "/access_token", APIBaseURL: gh.URL}}
 	_, srv := newTestServer(t, cfg)
 	nr := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -141,7 +141,7 @@ func TestLiveUserFollowsCurrentSettings(t *testing.T) {
 	now := time.Now()
 	cfg := Config{DataDir: t.TempDir(), CallerToken: "ef_caller_secret_token_for_tests_12345", SessionSecret: "session_secret_at_least_24_chars!", PublicOrigin: "http://127.0.0.1:7777",
 		Now:    func() time.Time { return now },
-		GitHub: GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "777", SignupMode: "allowlist", AllowedUsers: "@acme alice", APIBaseURL: gh.URL}}
+		GitHub: GitHubConfig{ClientID: "c", ClientSecret: "gh_csecret_1234567890", OwnerID: "777", SignupMode: "allowlist", AllowedUsers: "@acme alice", APIBaseURL: gh.URL}} // gitleaks:allow (made-up test value)
 	mgr, _ := newTestServer(t, cfg)
 	sealed, err := SealGitHubToken(mgr.signingSecret, "gh_5", "gho_member")
 	if err != nil {

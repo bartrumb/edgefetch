@@ -1947,7 +1947,28 @@ func ms(from, to time.Time) int64 {
 	return to.Sub(from).Milliseconds()
 }
 
+// errRequestTimeout reports a request that ran past its per-request timeout. That timer cancels a context whose own
+// deadline is longer (site feeds may need more time once they are known to be large), so Go would otherwise report
+// the timeout as "context canceled", and the hub could not tell it from a cancelled job.
+type errRequestTimeout struct{ after time.Duration }
+
+func (e errRequestTimeout) Error() string {
+	return fmt.Sprintf("context deadline exceeded (no answer within the %s request timeout)", e.after)
+}
+func (e errRequestTimeout) Is(target error) bool { return target == context.DeadlineExceeded }
+func (e errRequestTimeout) Timeout() bool        { return true }
+
 func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept string, opts Options) (int, http.Header, []byte, bool, int, *streamedPDFResult, Timing, bool, error) {
+	var headFired atomic.Bool
+	var headAfter time.Duration
+	status, header, body, truncated, maxUsed, pdf, tm, botSigned, err := c.onceWithPDFStreamTimed(ctx, r, accept, opts, &headFired, &headAfter)
+	if err != nil && headFired.Load() && ctx.Err() == nil && errors.Is(err, context.Canceled) {
+		err = errRequestTimeout{after: headAfter}
+	}
+	return status, header, body, truncated, maxUsed, pdf, tm, botSigned, err
+}
+
+func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept string, opts Options, headFired *atomic.Bool, headAfter *time.Duration) (int, http.Header, []byte, bool, int, *streamedPDFResult, Timing, bool, error) {
 	var tm Timing
 	var dnsStart, dnsDone, connStart, connDone, tlsStart, tlsDone, wrote, firstByte time.Time
 	var mu sync.Mutex
@@ -1992,7 +2013,11 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 	defer cancel()
 	// A site feed gets the longer deadline only once it is known to be over the byte cap. Until then the normal
 	// timeout applies, so a slow origin still fails over as quickly as before.
-	headTimer := time.AfterFunc(timeoutDur, cancel)
+	*headAfter = timeoutDur
+	headTimer := time.AfterFunc(timeoutDur, func() {
+		headFired.Store(true)
+		cancel()
+	})
 	defer headTimer.Stop()
 
 	method := http.MethodGet

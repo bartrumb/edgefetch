@@ -979,7 +979,7 @@ test('H-S1, H-S2, H-S3, H-S5: OAuth registration/redirect/scope/replay/lockout s
   });
   assert.deepEqual(
     authorizeAgent(spoofReq, { AGENT_TOKENS: JSON.stringify({ 'site-1': site1Tok }), AGENT_TOKEN: sharedTok }),
-    { ok: false },
+    { ok: false, reason: 'shared_token_site_reserved' },
     'H-S5: shared AGENT_TOKEN must not claim a siteId configured in AGENT_TOKENS',
   );
 

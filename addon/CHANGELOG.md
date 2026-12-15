@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Added
+- **Node sign-in diagnostics.** With the Worker variable `EDGEFETCH_AGENT_AUTH_LOG=1` (off by default), the Cloudflare
+  hub logs why it refused a node: unknown token, token for another site, shared token for a reserved site, no token,
+  or a malformed `AGENT_TOKENS` secret. The node's `agent_startup` log line now shows its token's dashboard prefix
+  (`efn_` and 6 characters, or only the length for other tokens), so you can compare it with Fleet → Node Tokens.
+
 ### Fixed
 - A node now reports any request cut short by its own request timer as a timeout. Before, a source that had sent part
   of its answer could come back as "not JSON" or another read error, so the hub could still try a second node.

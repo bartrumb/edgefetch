@@ -108,7 +108,9 @@ test('Wave 2D Category S: All 6 US Jobs adapter IDs registered in manifests and 
 
 test('Wave 2D Category S: Zero collision with Wave 1 ukg-paylocity-dover, enterprise-ats & sap-rmk-jibe', () => {
   // Wave 1 twins still win on their hosts.
-  assert.equal(resolveSiteExtractorTwin('https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc')?.id, 'ukg-paylocity-dover');
+  // A Paylocity board page has no twin (the feed is not keyed by the board's guid); its direct feed URL does.
+  assert.equal(resolveSiteExtractorTwin('https://recruiting.paylocity.com/recruiting/api/feed/jobs/aaaa-bbbb-cccc')?.id, 'ukg-paylocity-dover');
+  assert.equal(resolveSiteExtractorTwin('https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc'), null);
   assert.equal(resolveSiteExtractorTwin('https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions')?.id, 'oracle-hcm-board');
   assert.equal(resolveSiteExtractorTwin('https://careers.rivian.com/api/jobs?page=1&limit=25')?.id, 'jibe-careers');
 

@@ -3,7 +3,7 @@
 id: ukg-paylocity-dover
 name: UKG Pro, Paylocity & Dover Job Boards
 category: jobs
-description: "Extracts structured open roles from Paylocity (/recruiting/api/feed/jobs & window.pageData), UKG Pro (*/JobBoard/* only, never / or */JobBoardView), and Dover HTML/SSR __NEXT_DATA__ (never /api/)."
+description: "Extracts structured open roles from Paylocity (window.pageData & direct /recruiting/api/feed/jobs URLs), UKG Pro (*/JobBoard/* only, never / or */JobBoardView), and Dover HTML/SSR __NEXT_DATA__ (never /api/)."
 domains:
   - recruiting.ultipro.com
   - recruiting.paylocity.com
@@ -11,6 +11,7 @@ domains:
   - jobs.dover.com
 exampleUrls:
   - "https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f"
+  - "https://recruiting.paylocity.com/recruiting/api/feed/jobs/a1b2c3d4-0000-4000-8000-00000000feed"
 
 dsl: 2
 dslV2:
@@ -79,23 +80,8 @@ dslV2:
     pagination: { totalVar: total }
 
 routes:
-  # Paylocity public JSON feed upgrade from HTML board /Recruiting/Jobs/All/<guid>
-  - match:
-      hosts:
-        - recruiting.paylocity.com
-      pathPrefix: /recruiting/jobs/all/
-      scanSegment:
-        afterLiteral: all
-        param: guid
-        charset: slug
-        minLen: 4
-        maxLen: 80
-    twin:
-      fetchUrl: "https://recruiting.paylocity.com/recruiting/api/feed/jobs/{guid}"
-      kind: json
-      accept: application/json
-      maxBytes: 4194304
-
+  # A board page (/Recruiting/Jobs/All/<guid>) is not upgraded to the feed: the feed is keyed by an id the page does
+  # not show (the board's guid gives HTTP 500 there), and the page itself embeds every job in window.pageData.
   # Direct Paylocity JSON feed URL
   - match:
       hosts:
@@ -345,7 +331,7 @@ htmlRoutes:
               locations:
                 type: array
 
-  # Paylocity HTML fallback (e.g., when feed returns 404; window.pageData or HTML)
+  # Paylocity board and job pages (window.pageData or HTML)
   - id: ukg-paylocity-dover
     match:
       hosts:

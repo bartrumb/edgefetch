@@ -5,6 +5,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- **Paylocity board pages no longer request the job feed first.** A board page `/Recruiting/Jobs/All/<guid>` was
+  rewritten to the JSON feed under the same id, but the feed is keyed differently (HTTP 500 for the board's id), so
+  every board scrape made a failed request and warned "could not read its source (twin_error)". The page already
+  embeds every job, and is now read directly. Direct feed URLs still use the feed.
+
+### Fixed
 - **The self-hosted Go hub sends a twin's full request.** It passed only the twin URL, kind and Accept to the node, so
   twins that need a method, POST body, content type, headers, UA profile or minimum interval did not work there. IMDb
   dataset files got no `Range` header, and a `206` reply was rejected. The Go hub now sends the same request fields as

@@ -4,12 +4,21 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Added
+- **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
+  Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`
+  or `vivaldi`. A chosen browser that is not installed falls back to `auto` with a `render_browser_missing` warning,
+  and `edgefetch doctor` reports it. `EDGEFETCH_CHROME_BIN=<path>` still overrides both. Firefox is not supported: the
+  renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
+
 ### Fixed
 - **Avature job pages list each field once.** The labelled fields (Location, Business Area, and so on) and the job
   title were printed again as plain paragraphs under the field list. The body now leaves out labelled field pairs
   and a first line that repeats the title; the description, including its links, stays.
-
-### Fixed
+- **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
+  API's root URL, the first link the service lists. It now carries the collection's own `self` link.
+- **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the
+  `robots_unreachable` suggestion now says the fault is on the site and that retrying will not help.
 - **The self-hosted Go hub sends a twin's full request.** It passed only the twin URL, kind and Accept to the node, so
   twins that need a method, POST body, content type, headers, UA profile or minimum interval did not work there. IMDb
   dataset files got no `Range` header, and a `206` reply was rejected. The Go hub now sends the same request fields as

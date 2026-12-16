@@ -359,12 +359,29 @@
     "ok": false
   },
   {
+    "fixture": "html-avature-detail-fields-once.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Payments Engineer",
+      "markdown": "# Senior Payments Engineer\n\n- **Location**: Lisbon\n- **Business Area**: Engineering\n- **Ref #**: 10005120\n\n### Description \u0026 Requirements\n\nBuild the settlement ledger that reconciles card payments across twelve currencies.\n\nRead about our [benefits](https://acme.avature.net/careers/benefits).",
+      "links": [
+        "https://acme.avature.net/careers/JobDetail/Senior-Payments-Engineer/5120"
+      ]
+    }
+  },
+  {
+    "fixture": "html-avature-detail-fields-once.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "html-avature-jobdetail.json",
     "case": "positive",
     "ok": true,
     "doc": {
       "title": "Logistics Coordinator",
-      "markdown": "# Logistics Coordinator\n\n- **Location**: Reno, NV\n- **Schedule**: Full time\n\nLocation: Reno, NV\n\nSchedule Full time\n\nEmpty\n\nCoordinate inbound freight, carrier scheduling and dock assignments for the Reno distribution center.",
+      "markdown": "# Logistics Coordinator\n\n- **Location**: Reno, NV\n- **Schedule**: Full time\n\nCoordinate inbound freight, carrier scheduling and dock assignments for the Reno distribution center.",
       "links": [
         "https://acme.avature.net/careers/JobDetail/Logistics-Coordinator/4411"
       ]
@@ -381,7 +398,7 @@
     "ok": true,
     "doc": {
       "title": "Senior Software Engineer - Electronic Trading",
-      "markdown": "# Senior Software Engineer - Electronic Trading\n\n- **Location**: Dublin\n\nLocation Dublin\n\n## Description \u0026 Requirements\n\nThe Electronic Trading Platform connects buy-side and sell-side institutions across global markets.",
+      "markdown": "# Senior Software Engineer - Electronic Trading\n\n- **Location**: Dublin\n\n## Description \u0026 Requirements\n\nThe Electronic Trading Platform connects buy-side and sell-side institutions across global markets.",
       "links": [
         "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
       ]

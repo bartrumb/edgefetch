@@ -2847,13 +2847,20 @@ htmlRoutes:
                     v:
                       cssText:
                         - .article__content__view__field__value
+                # Avature repeats the labeled job fields (fieldsMd) inside the article; drop each label and the
+                # value right after it, so only the description stays. A value without a label is the description.
                 arts:
                   css: article.article--details, main, article
                   maxItems: 4
                   fields:
                     b:
-                      cssRichText:
-                        maxChars: 16000
+                      cssHtmlToMd:
+                        - :scope
+                      cssHtmlToMdExclude:
+                        - .article__content__view__field__label
+                        - .article__content__view__field__label + .article__content__view__field__value
+                        - img
+                        - picture
                 anchors:
                   css: a[href]
                   maxItems: 120
@@ -3142,6 +3149,48 @@ htmlRoutes:
                       mode: replace
                       pattern: "[\\x{10000}-\\x{10FFFF}]"
                       to: xxxx
+            # The article header repeats the job title as the body's first line; the page heading already has it.
+            avBodyHead:
+              coalesceVars:
+                - avBody
+              steps:
+                - op: regex
+                  mode: replace
+                  pattern: (?s)\n.*$
+                  to: ""
+                - op: trim
+            avBodyRest:
+              coalesceVars:
+                - avBody
+              markdownFormatted: true
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    var: avBodyHead
+                    op: equals
+                    valueVar: avTitle
+                - op: regex
+                  mode: replace
+                  pattern: ^[^\n]*\n+
+                  to: ""
+            avBodyKeep:
+              coalesceVars:
+                - avBody
+              markdownFormatted: true
+              steps:
+                - op: when
+                  else: ""
+                  when:
+                    var: avBodyHead
+                    op: equals
+                    not: true
+                    valueVar: avTitle
+            avText:
+              coalesceVars:
+                - avBodyRest
+                - avBodyKeep
+              markdownFormatted: true
             avDet:
               template: "{avTitle}"
               whenVars:
@@ -3159,7 +3208,7 @@ htmlRoutes:
                   values:
                     - "# {avTitle}"
                     - "{fieldsMd}"
-                    - "{avBody}"
+                    - "{avText}"
                   sep: |+
                     
 

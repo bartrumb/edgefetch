@@ -25,6 +25,7 @@ Extracts NCUA credit union details and call report pages with strict robots.txt 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-analysis-linked-sections.json`](./fixtures/html-analysis-linked-sections.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ncua-credit-unions

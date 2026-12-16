@@ -4,8 +4,8 @@
     "totalAdapters": 491,
     "universalEngineAdapters": 160,
     "twinRoutes": {
-      "total": 699,
-      "pureData": 687,
+      "total": 698,
+      "pureData": 686,
       "pureDataPct": 98.28,
       "goBacked": 12,
       "goBackedPct": 1.72
@@ -18,8 +18,8 @@
       "goBackedPct": 1.41
     },
     "combinedRoutes": {
-      "total": 1126,
-      "pureData": 1108,
+      "total": 1125,
+      "pureData": 1107,
       "pureDataPct": 98.4,
       "goBacked": 18,
       "goBackedPct": 1.6
@@ -83,8 +83,8 @@
       "needsNewPrimitiveEntryPoints": 2,
       "needsNewPrimitiveRoutes": 2
     },
-    "fixturesTotalFiles": 1642,
-    "fixturesVerifiedCases": 1648
+    "fixturesTotalFiles": 1647,
+    "fixturesVerifiedCases": 1653
   },
   "topMissingPrimitives": [
     {
@@ -98,7 +98,7 @@
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -118,7 +118,7 @@
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -138,7 +138,7 @@
       "cumulativeStep": 3,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -158,7 +158,7 @@
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -178,7 +178,7 @@
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -197,7 +197,7 @@
       "cumulativeStep": 6,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -216,7 +216,7 @@
       "cumulativeStep": 7,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "jsonMode:notion_public_site",
@@ -235,7 +235,7 @@
       "cumulativeStep": 8,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:shopware_magento_html",
@@ -254,7 +254,7 @@
       "cumulativeStep": 9,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html",
@@ -272,7 +272,7 @@
       "cumulativeStep": 10,
       "cumulativeUnlockedFormatters": 0,
       "cumulativeUnlockedFormatterPct": 0,
-      "cumulativeUnlockedRoutes": 1108,
+      "cumulativeUnlockedRoutes": 1107,
       "cumulativeUnlockedRoutePct": 98.4,
       "exampleEntryPoints": [
         "htmlMode:taleo_full_html",
@@ -290,7 +290,7 @@
       "cumulativeStep": 11,
       "cumulativeUnlockedFormatters": 1,
       "cumulativeUnlockedFormatterPct": 2.78,
-      "cumulativeUnlockedRoutes": 1110,
+      "cumulativeUnlockedRoutes": 1109,
       "cumulativeUnlockedRoutePct": 98.58,
       "exampleEntryPoints": [
         "jsonMode:notion_public_site"
@@ -307,7 +307,7 @@
       "cumulativeStep": 12,
       "cumulativeUnlockedFormatters": 2,
       "cumulativeUnlockedFormatterPct": 5.56,
-      "cumulativeUnlockedRoutes": 1111,
+      "cumulativeUnlockedRoutes": 1110,
       "cumulativeUnlockedRoutePct": 98.67,
       "exampleEntryPoints": [
         "htmlMode:bigcommerce_html"
@@ -324,7 +324,7 @@
       "cumulativeStep": 13,
       "cumulativeUnlockedFormatters": 3,
       "cumulativeUnlockedFormatterPct": 8.33,
-      "cumulativeUnlockedRoutes": 1112,
+      "cumulativeUnlockedRoutes": 1111,
       "cumulativeUnlockedRoutePct": 98.76,
       "exampleEntryPoints": [
         "htmlMode:shopware_magento_html"
@@ -341,8 +341,8 @@
       "cumulativeStep": 14,
       "cumulativeUnlockedFormatters": 4,
       "cumulativeUnlockedFormatterPct": 11.11,
-      "cumulativeUnlockedRoutes": 1113,
-      "cumulativeUnlockedRoutePct": 98.85,
+      "cumulativeUnlockedRoutes": 1112,
+      "cumulativeUnlockedRoutePct": 98.84,
       "exampleEntryPoints": [
         "textMode:cms_mrf_csv"
       ]
@@ -358,7 +358,7 @@
       "cumulativeStep": 15,
       "cumulativeUnlockedFormatters": 5,
       "cumulativeUnlockedFormatterPct": 13.89,
-      "cumulativeUnlockedRoutes": 1114,
+      "cumulativeUnlockedRoutes": 1113,
       "cumulativeUnlockedRoutePct": 98.93,
       "exampleEntryPoints": [
         "htmlMode:taleo_full_html"
@@ -375,7 +375,7 @@
       "cumulativeStep": 16,
       "cumulativeUnlockedFormatters": 6,
       "cumulativeUnlockedFormatterPct": 16.67,
-      "cumulativeUnlockedRoutes": 1115,
+      "cumulativeUnlockedRoutes": 1114,
       "cumulativeUnlockedRoutePct": 99.02,
       "exampleEntryPoints": [
         "textMode:ofac_sdn_xml"
@@ -392,7 +392,7 @@
       "cumulativeStep": 17,
       "cumulativeUnlockedFormatters": 10,
       "cumulativeUnlockedFormatterPct": 27.78,
-      "cumulativeUnlockedRoutes": 1115,
+      "cumulativeUnlockedRoutes": 1114,
       "cumulativeUnlockedRoutePct": 99.02,
       "exampleEntryPoints": [
         "universalEngine:universal_gatsby_pagedata_twin",
@@ -412,7 +412,7 @@
       "cumulativeStep": 18,
       "cumulativeUnlockedFormatters": 11,
       "cumulativeUnlockedFormatterPct": 30.56,
-      "cumulativeUnlockedRoutes": 1115,
+      "cumulativeUnlockedRoutes": 1114,
       "cumulativeUnlockedRoutePct": 99.02,
       "exampleEntryPoints": [
         "universalEngine:universal_substack_preload_html"
@@ -10642,7 +10642,7 @@
     {
       "adapterId": "ukg-paylocity-dover",
       "category": "jobs",
-      "twinRoutes": 2,
+      "twinRoutes": 1,
       "htmlRoutes": 3,
       "modes": [
         "dsl_v2"

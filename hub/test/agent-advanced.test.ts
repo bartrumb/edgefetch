@@ -5810,7 +5810,7 @@ test('R17: jobs returns partial results inside its wall-clock budget instead of 
     executeScrape: slowScrape,
   });
   const notesB = (empty.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesB.some((n) => /matched no ATS boards/.test(n)), `notes: ${JSON.stringify(notesB)}`);
+  assert.ok(notesB.some((n) => /found 0 company boards: the web search returned/.test(n)), `notes: ${JSON.stringify(notesB)}`);
   assert.ok(!notesB.some((n) => /SERPER_API_KEY/.test(n)));
   assert.equal(empty.body.timeBudgetExhausted, undefined);
 

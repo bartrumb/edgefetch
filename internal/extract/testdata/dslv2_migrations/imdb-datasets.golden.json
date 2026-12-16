@@ -56,5 +56,27 @@
     "fixture": "default.json",
     "case": "negative:empty-tsv",
     "ok": false
+  },
+  {
+    "fixture": "described-files.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IMDb Non-Commercial Datasets",
+      "description": "Subsets of IMDb data for personal and non-commercial use.",
+      "markdown": "# IMDb Non-Commercial Datasets\n\n- **License**: IMDb Non-Commercial Datasets (`nonCommercialLicense: true`) — Personal and non-commercial use only per IMDb Non-Commercial Datasets terms.\n\nSubsets of IMDb data for personal and non-commercial use.\n\n## Dataset Files Described\n\n- `title.akas.tsv.gz`\n- `name.basics.tsv.gz`",
+      "records": [
+        {
+          "dataset": "title.akas.tsv.gz",
+          "license": "IMDb Non-Commercial Datasets",
+          "nonCommercialLicense": true
+        },
+        {
+          "dataset": "name.basics.tsv.gz",
+          "license": "IMDb Non-Commercial Datasets",
+          "nonCommercialLicense": true
+        }
+      ]
+    }
   }
 ]

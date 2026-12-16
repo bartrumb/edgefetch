@@ -263,6 +263,21 @@ func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
 	return cleanIPs, lb
 }
 
+// isCloudMetadataAddr reports addresses that hand a machine's own cloud credentials to whoever asks: the link-local range
+// (AWS, Google, Azure and others at 169.254.169.254, ECS and EKS next to it), AWS over IPv6, Alibaba, and Azure's host
+// agent. --allow-private opens a home or office network, never these.
+func isCloudMetadataAddr(addr netip.Addr) bool {
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() && addr.IsLinkLocalUnicast() {
+		return true
+	}
+	switch addr.String() {
+	case "100.100.100.200", "168.63.129.16", "fd00:ec2::254", "fd00:ec2::23", "fd20:ce::254":
+		return true
+	}
+	return false
+}
+
 func newAgentPrivateControl(hubURLs []string) func(network, address string, c syscall.RawConn) error {
 	return newAgentPrivateControlWithLookup(hubURLs, nil)
 }
@@ -305,6 +320,9 @@ func newAgentPrivateControlWithLookup(hubURLs []string, lookupFn func(context.Co
 		}
 		if addr.IsUnspecified() {
 			return fmt.Errorf("refusing dial to unspecified IP %q", host)
+		}
+		if isCloudMetadataAddr(addr) {
+			return fmt.Errorf("refusing dial to cloud metadata address %q", host)
 		}
 		for _, r := range rules {
 			if r.port != "" && port != r.port {
@@ -920,6 +938,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if diagnosticsFlag || isTruthyEnv(deps.getenv("EDGEFETCH_ADAPTER_DIAGNOSTICS")) || addonWantsAdapterDiagnostics(deps.haPath) {
 		enableAdapterDiagnostics(stderr)
 	}
+	args, browserFlag, hasBrowserFlag := takeValueFlag(args, browserFlagPrefix)
+	if err := applyBrowserChoice(browserFlag, hasBrowserFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch: %v\n", err)
+		return 2
+	}
 
 	var cliArgs []string
 	if len(args) > 1 {
@@ -968,6 +991,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	hubTr := newHubTransport()
+	logBrowserSelection(log)
 	agentGetenv := withMaxJobsFlag(cliArgs, deps.getenv)
 
 	if modes.agent && !modes.hub && !modes.server {
@@ -1003,6 +1027,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			slog.Int("max_jobs", cfg.MaxJobs),
 			slog.Bool("allow_private", allowPrivate),
 			slog.String("egress_proxy", egressProxyLabel(egressProxy)),
+			slog.String("token", agent.TokenHint(cfg.AgentToken)),
 			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
 			slog.String("go", runtime.Version()))
 		crawler := crawl.NewCrawler(crawlTr, allow, cfg.UserAgent, siteLog)
@@ -1257,6 +1282,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			Getenv:             deps.getenv,
 		})
 		defer func() { _ = goHub.Close() }()
+		if err := goHub.AuthSetupError(); err != nil {
+			log.Error("hub_not_started", slog.String("error", "sign-in setup failed: "+err.Error()))
+			_ = ln.Close()
+			return 2
+		}
 		handler = goHub
 	} else {
 		handler = crawl.NewAuthenticatedHandler(crawler, allow, serverToken)

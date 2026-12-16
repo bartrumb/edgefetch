@@ -1312,6 +1312,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
 		}
+		if t := m.NotFoundText(); t != "" {
+			out["notFoundText"] = t
+		}
 		if m.CompanionURL != "" {
 			out["companion"] = map[string]any{
 				"fetchUrl":  m.CompanionURL,
@@ -1524,6 +1527,40 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"needed": extract.TwinNeedsCompanion(p.Body, p.Field)}, nil
 
+	case "twin_not_found_answer":
+		var p struct {
+			Status       int    `json:"status"`
+			Body         string `json:"body"`
+			NotFoundText string `json:"notFoundText"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if !extract.IsTwinNotFoundAnswer(p.Status, p.Body, p.NotFoundText) {
+			return map[string]any{"final": false}, nil
+		}
+		// A 200 error document is reported like the 404 it stands for.
+		return map[string]any{"final": true, "status": 404, "outcome": "not_found"}, nil
+
+	case "twin_gunzip_text":
+		// body is the node's base64 wire body: a gzip stream, often a Range prefix with no end.
+		var p struct {
+			Body     string `json:"body"`
+			MaxBytes int    `json:"maxBytes"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(p.Body), ""))
+		if err != nil {
+			return map[string]any{"ok": false}, nil
+		}
+		text, ok := extract.DecodeBoundedGzipText(raw, p.MaxBytes)
+		if !ok {
+			return map[string]any{"ok": false}, nil
+		}
+		return map[string]any{"ok": true, "text": text}, nil
+
 	case "merge_twin_companion":
 		var p struct {
 			Body      string `json:"body"`
@@ -1711,6 +1748,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		if t := m.NotFoundText(); t != "" {
+			out["notFoundText"] = t
 		}
 		if m.CompanionURL != "" {
 			out["companion"] = map[string]any{
@@ -2041,6 +2081,16 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"result": extract.ExtractUniversalSchemaOrg(p.RawHTML, p.BaseURL, defaultHTMLToMD)}, nil
+
+	case "missing_schema_header_md":
+		var p struct {
+			Header   string `json:"header"`
+			Markdown string `json:"markdown"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{"markdown": extract.MissingSchemaHeaderMarkdown(p.Header, p.Markdown)}, nil
 
 	case "inspect_raw_schema_org":
 		var p struct {

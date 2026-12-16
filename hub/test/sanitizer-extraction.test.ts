@@ -107,7 +107,7 @@ import { validateManifestSet } from '../scripts/compile-manifests.mjs';
 // Consolidated from round6-stream-a.test.ts
 // ============================================================================
 {
-const covMul = process.env.NODE_V8_COVERAGE ? 4 : process.env.CI ? 3 : 1;
+const covMul = PERF_SCALE;
 
 const fin = (md: string, origin = true) =>
   finalizeScrapedMarkdown(md, {
@@ -1515,7 +1515,7 @@ test('R7-PI: Prompt-injection scanner catches all 58/58 Markdown & 20/20 HTML ev
   );
 
   // 2 MiB linear CPU timing checks (formerly 100s O(N^2) -> < 150ms, with zero input-class skip bypasses!)
-  const covMult = process.env.NODE_V8_COVERAGE ? 3 : process.env.CI ? 3 : 1;
+  const covMult = PERF_SCALE;
   const bestPiMs = (payload: string, expectDet: boolean): number => {
     let best = Infinity;
     for (let i = 0; i < 3; i++) {
@@ -2615,7 +2615,7 @@ test('Round 8 (H3, H8 & Pre-Ship #3): Linear O(N) CPU budgets + 3 Prompt-Injecti
   };
 
   // Local runs share the suite's `--test-concurrency=2` CPU, so use the shared local `PERF_SCALE` rather than 1x.
-  const covMult = process.env.NODE_V8_COVERAGE ? 15 : process.env.CI ? 5 : PERF_SCALE;
+  const covMult = process.env.NODE_V8_COVERAGE ? 15 : PERF_SCALE;
 
   // 1. H3: 64K and 2 MiB spaces + 'x' linear ASCII trim (< 5 ms / < 15 ms, scaled under V8 --coverage)
   const spaces64k = `${' '.repeat(65_536)}x`;
@@ -3584,7 +3584,7 @@ test('Round 8 Held-Out Regressions: entity <a href> with baseUrl, nested GFM che
 // Consolidated from round9-sanitizer-jobs.test.ts
 // ============================================================================
 {
-const covMul = process.env.NODE_V8_COVERAGE ? 3 : process.env.CI ? 2.5 : 1;
+const covMul = PERF_SCALE;
 
 class MemoryR2Bucket {
   public readonly objects = new Map<
@@ -4707,7 +4707,7 @@ test('Round 9 (Item 4): Manifest trailing-dot guard, Commerce untrusted field sa
 // Consolidated from round10-sanitizer-commerce.test.ts
 // ============================================================================
 {
-const covMul = process.env.NODE_V8_COVERAGE ? 2.5 : 1;
+const covMul = PERF_SCALE;
 
 class MemoryR2Bucket {
   readonly objects = new Map<

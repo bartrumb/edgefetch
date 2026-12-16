@@ -6,8 +6,8 @@
   "expectTitleIncludes": "Dummy",
   "expectMarkdownIncludes": [
     "- **Details**: Release by Portishead",
-    "## Tracklist\n\n| # | Title | Length |",
-    "| 1 | Mysterons | 5:02 |",
-    "| 2 | Sour Times | 4:11 |"
+    "## Tracklist\n\n| CD 1 | | | |\n| --- | --- | --- | --- |\n| # | Title | Rating | Length |",
+    "| 1 | [Mysterons](https://musicbrainz.org/recording/1) | 4.2 | 5:02 |",
+    "| 2 | [Sour Times](https://musicbrainz.org/recording/2) | | 4:11 |"
   ]
 }

@@ -1,0 +1,72 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bosch Gen4 Noise Fix",
+      "author": "Alice",
+      "publishedTime": "2026-03-10T14:22:00Z",
+      "markdown": "# Bosch Gen4 Noise Fix\n\n## Original Post — Alice (2026-03-10T14:22:00Z)\n\nCheck mounting bolts.",
+      "links": [
+        "https://forums.electricbikereview.com/threads/where-we-are-in-2026.59397/"
+      ],
+      "records": [
+        {
+          "author": "Alice",
+          "body": "Check mounting bolts.",
+          "publishedAt": "2026-03-10T14:22:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "second-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Motor torque at low speed",
+      "markdown": "# Motor torque at low speed\n\n## Reply #20 — Greta (2026-11-20T10:15:00-0500)\n\nIt pulls hard from a stop.\n\n- 48 V battery\n- Steep hill\n\n## Reply #21 — PaulM (2026-11-20T18:40:00-0500)\n\n\u003e [Greta said:](https://forums.electricbikereview.com/goto/post?id=88121)\n\u003e\n\u003e It pulls hard from a stop.\n\nMine needs the [new firmware](https://docs.example.org/update) for that.",
+      "links": [
+        "https://docs.example.org/update",
+        "https://forums.electricbikereview.com/goto/post?id=88121",
+        "https://forums.electricbikereview.com/threads/torque.991/page-2",
+        "https://forums.electricbikereview.com/threads/torque.991/page-3"
+      ],
+      "records": [
+        {
+          "author": "Greta",
+          "body": "It pulls hard from a stop.\n\n- 48 V battery\n- Steep hill",
+          "postId": "post-88121",
+          "publishedAt": "2026-11-20T10:15:00-0500"
+        },
+        {
+          "author": "PaulM",
+          "body": "\u003e [Greta said:](https://forums.electricbikereview.com/goto/post?id=88121)\n\u003e\n\u003e It pulls hard from a stop.\n\nMine needs the [new firmware](https://docs.example.org/update) for that.",
+          "postId": "post-88140",
+          "publishedAt": "2026-11-20T18:40:00-0500"
+        }
+      ]
+    }
+  }
+]

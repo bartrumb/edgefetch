@@ -237,7 +237,7 @@ htmlRoutes:
               else: ""
         bspProbe:
           regexExtract:
-            source: raw
+            source: markup
             pattern: (brightspotcdn\.|brightspot\.cached|bspcontentuuid|bsp-|richtextarticlebody|richtextstorybody|page-headline)
         bspOk:
           coalesceVars:

@@ -31,7 +31,7 @@
       "description": "Standard library of resources for Puppet modules.",
       "author": "puppetlabs",
       "publishedTime": "2026-10-18",
-      "markdown": "# puppetlabs-stdlib\n\n- **Module**: `puppetlabs-stdlib`\n- **Owner**: puppetlabs\n- **Version**: `9.6.0`\n- **Endorsement**: supported\n- **Supported**: true\n- **Downloads**: 185000000\n- **Feedback Score**: 92\n- **License**: Apache-2.0\n- **Updated**: 2026-10-18\n\n## Summary\n\nStandard library of resources for Puppet modules.",
+      "markdown": "# puppetlabs-stdlib\n\n- **Module**: `puppetlabs-stdlib`\n- **Owner**: puppetlabs\n- **Version**: `9.6.0`\n- **Endorsement**: supported\n- **Supported**: true\n- **Downloads**: 185000000\n- **Feedback Score**: 92\n- **License**: Apache-2.0\n- **Updated**: 2026-10-18\n- **Homepage**: https://github.com/puppetlabs/puppetlabs-stdlib\n- **Source**: https://github.com/puppetlabs/puppetlabs-stdlib\n\n## Summary\n\nStandard library of resources for Puppet modules.",
       "links": [
         "https://github.com/puppetlabs/puppetlabs-stdlib"
       ],
@@ -63,6 +63,39 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-next-shell",
+    "ok": false
+  },
+  {
+    "fixture": "forge-readme.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "exampleco-webapp",
+      "description": "Installs and configures the example web app.",
+      "author": "exampleco",
+      "publishedTime": "2026-10-02",
+      "markdown": "# exampleco-webapp\n\n- **Module**: `exampleco-webapp`\n- **Owner**: exampleco\n- **Version**: `2.1.0`\n- **Endorsement**: partner\n- **Supported**: false\n- **Deprecated**: 2026-11-01\n- **Superseded by**: `exampleco-webapp2`\n- **Downloads**: 51234\n- **Feedback Score**: 91\n- **License**: Apache-2.0\n- **Updated**: 2026-10-02\n- **Homepage**: https://github.com/exampleco/puppet-webapp\n- **Source**: https://github.com/exampleco/puppet-webapp\n\n## Summary\n\nInstalls and configures the example web app.\n\n## Readme\n\n## Usage\n\nDeclare the class and set `port`.  See [the guide](https://docs.example.com/webapp) or [this](#).\n\n```yaml\nwebapp::sites:\n  main:\n    port: 8080\n```\n\n* Debian\n  * 12\n  * 13",
+      "links": [
+        "https://github.com/exampleco/puppet-webapp"
+      ],
+      "records": [
+        {
+          "downloads": "51234",
+          "license": "Apache-2.0",
+          "slug": "exampleco-webapp",
+          "version": "2.1.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "forge-readme.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "forge-readme.json",
+    "case": "negative:module-page-without-data",
     "ok": false
   },
   {

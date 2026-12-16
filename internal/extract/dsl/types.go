@@ -350,13 +350,18 @@ type HTMLJSObjectSpec struct {
 	// RequirePaths (batch 50) skips an object where none of these dot-paths holds a non-blank scalar, a non-empty array or
 	// a non-empty object, and goes on to the next occurrence or locator. Not with AllowArray.
 	RequirePaths []string `json:"requirePaths,omitempty"`
+	// NextFlight (batch 54) looks for the anchors in the joined `self.__next_f.push([1,"..."])` strings of a Next.js App
+	// Router page instead of the page itself, and puts the stream's text rows back where the object refers to them
+	// (next_flight.go). Not with a scriptTag or attribute locator.
+	NextFlight bool `json:"nextFlight,omitempty"`
 }
 
 // JSObjectLocator finds the first occurrence of the literal Anchor (case-sensitive, 1..MaxJSObjectAnchorChars bytes).
 // With Assign, the anchor must be followed by optional ASCII whitespace, `=` or `:`, optional whitespace and `{`;
 // otherwise the first `{` after the anchor opens the object. The object ends at the matching `}` found by a linear
 // double-quote- and backslash-aware brace count within MaxBytes (default 250000, max MaxJSObjectBytes) and must
-// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas).
+// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas). After `=` or `:` the object may
+// also be the string argument of `JSON.parse('...')` (batch 54).
 type JSObjectLocator struct {
 	Anchor         string `json:"anchor"`
 	Assign         bool   `json:"assign,omitempty"`
@@ -413,7 +418,13 @@ type HTMLFieldReadSpec struct {
 	CSSAllText  *CSSAllTextSpec `json:"cssAllText,omitempty"`
 	CSSAllAttr  *CSSAllAttrSpec `json:"cssAllAttr,omitempty"`
 	CSSHTMLToMd []string        `json:"cssHtmlToMd,omitempty"`
-	StripTags   bool            `json:"stripTags,omitempty"`
+	// CSSHTMLToMdExclude (batch 53) drops matching descendants from the CSSHTMLToMd container before the conversion, as
+	// the var option of the same name does. It needs CSSHTMLToMd.
+	CSSHTMLToMdExclude []string `json:"cssHtmlToMdExclude,omitempty"`
+	// CSSHTMLToMdQuotes (batch 53) converts each `<blockquote>` in that container on its own, so its paragraphs, lists
+	// and code stay separate `> ` lines in the place where the quote stands (html_quotes.go). It needs CSSHTMLToMd.
+	CSSHTMLToMdQuotes bool `json:"cssHtmlToMdQuotes,omitempty"`
+	StripTags         bool `json:"stripTags,omitempty"`
 	// CSSRichText (PRIMITIVES-RFC P31) reads one element's inner HTML as rich text: Markdown without images
 	// (ExecuteOptions.HTMLToMarkdownNoImages) when it holds a tag, else (or when that Markdown is empty) the
 	// plain-field text. See rich_text.go.
@@ -442,6 +453,9 @@ type CSSAllTextSpec struct {
 	Limit    int    `json:"limit,omitempty"`
 	Dedupe   *bool  `json:"dedupe,omitempty"`
 	Join     string `json:"join,omitempty"`
+	// CodeFile (batch 53, `selectAll` fields only) reads the matches as the lines of one code file: indentation and
+	// empty lines stay, and the result is a fenced block whose language comes from the file name found by this selector.
+	CodeFile string `json:"codeFile,omitempty"`
 }
 
 // HTMLTableSpec parses an HTML `<table>` linearly (`maxRows <= 500`, `maxCols <= 32`) with zero regexes.
@@ -680,7 +694,7 @@ type PreferWhereSpec struct {
 
 // RegexExtractSpec runs a bounded RE2 linear regex capture on HTML or clean text.
 type RegexExtractSpec struct {
-	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | P29 "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes)
+	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | P29 "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes) | "markup" (the raw body without text, JSON-LD and links to other sites, see pageMarkup)
 	Pattern   string `json:"pattern"`
 	Group     int    `json:"group,omitempty"`
 	Transform string `json:"transform,omitempty"` // "" | "upper" | "lower"
@@ -1073,8 +1087,9 @@ type TupleRowsSpec struct {
 // UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.
 //
 //   - An array yields one row per object element.
-//   - An object yields one row, unless `KeyField` is set: then it is read as a map of arrays
-//     (`{"2024-01": [...], ...}`), walked in sorted key order, and each child row gets the map key in `KeyField`.
+//   - An object yields one row, unless `KeyField` is set: then it is read as a map of arrays or of objects
+//     (`{"2024-01": [...], ...}`, `{"dark-mode": {...}, ...}`), walked in sorted key order, and each child row gets
+//     the map key in `KeyField`.
 //
 // Each child row is a shallow copy of the child object plus `ParentFields` (output key -> parent dot-path),
 // which are written last and therefore win over same-named child keys. With `KeepParent`, a parent row that
@@ -1205,7 +1220,8 @@ type EmitSpec struct {
 	// ReplaceLinks (batch 48, HTML routes) returns only the links this spec collects, instead of adding the page's
 	// other links after them.
 	ReplaceLinks bool `json:"replaceLinks,omitempty"`
-	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52).
+	// PreserveBodyLinksFromVar names a cssHtmlToMd or mainContentMd var, or a coalesceVars var that picks one (batch 52),
+	// or a `selectAll` whose fields use cssHtmlToMd (batch 53).
 	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`

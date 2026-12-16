@@ -393,8 +393,8 @@ htmlRoutes:
               pattern: junar\.com|data\.paloalto\.gov|data\.tylertech\.com
         _pfProbe:
           regexExtract:
-            source: probe
-            pattern: (?i)(junar|datastreambox|datastream/datatable|dataviews/)
+            source: markup
+            pattern: (?i)(junar\.|datastreambox|datastream/datatable|dataviews/)
         _pfOk:
           coalesceVars:
             - _pfUrl

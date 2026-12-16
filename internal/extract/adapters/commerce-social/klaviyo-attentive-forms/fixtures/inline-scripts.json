@@ -1,7 +1,7 @@
 {
   "adapterId": "klaviyo-attentive-forms",
   "mode": "html",
-  "inputUrl": "https://www.example.com/news",
+  "inputUrl": "https://www.example.com/",
   "mockPayload": "<!doctype html><html><head><title>Lumo Letters</title><script>(function(){var s=document.createElement(\"script\");s.src=\"https://static.klaviyo.com/onsite/js/CCCC33/klaviyo.js?company_id=DDDD44\";var a=\"https://cdn.attn.tv/lumo-a/dtag.js\";})();var _learnq=_learnq||[];_learnq.push([\"account\",\"EEEE55\"]);</script><script async src=\"https://static.klaviyo.com/onsite/js/AAAA11/klaviyo.js\"></script><script src=\"https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=BBBB22&amp;x=1\"></script><script src=\"https://cdn.attn.tv/lumo_b/dtag.js\"></script></head><body><h1>Lumo News</h1><p>Our letters come once a month and are free of charge.</p><div class=\"box klaviyo-form-FFFF66 klaviyo-form\">Win | a lamp</div><div class=\"klaviyo-form-FFFF66\">No</div><div id=\"attentive_overlay\">Win | a lamp</div><div data-testid=\"klaviyo-x\">Get letters now</div></body></html>",
   "expectTitleIncludes": "Lumo News",
   "expectMarkdownIncludes": [

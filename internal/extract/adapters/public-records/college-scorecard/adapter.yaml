@@ -124,6 +124,41 @@ routes:
         pagination: { totalFromCollection: true, totalPath: metadata.total, cursorMode: offset }
 
 htmlRoutes:
+  # A school profile (/school/?{unitId}-{Name}) is a Nuxt shell: its figures load by script from the keyed College
+  # Scorecard API, so the page HTML holds only the government banner. Name the school from the URL and point to the
+  # API document that has the data, instead of returning the banner as the page's content.
+  - id: college-scorecard-school
+    match:
+      hosts:
+        - collegescorecard.ed.gov
+      exactSegments: true
+      pathSegments:
+        - school
+    mode: dsl_v2
+    dslV2:
+      # A script-mounted shell is this page's normal state; error, maintenance and not-found pages are still rejected.
+      guard: { requireVars: [ unitId, schoolName ], rejectNegativeShell: true, allowMountShell: true, rejectWafProbe: true }
+      source: { kind: html }
+      vars:
+        # The IPEDS unit ID is the six digits that open the query string.
+        unitId: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, pattern: '^[^?#]*\?(\d{6})(?:[-&#]|$)', group: 1 } ] }
+        slugName:
+          template: "{requestUrl}"
+          steps:
+            - { op: regex, mode: capture, pattern: '^[^?#]*\?\d{6}-([^&#]{1,200})', group: 1 }
+            - { op: urlDecode, mode: path }
+            - { op: regex, mode: replace, pattern: '[-_+]+', to: " " }
+            - { op: plainField, maxChars: 160 }
+        idName: { template: "Institution {unitId}", whenVars: [ unitId ] }
+        schoolName: { coalesceVars: [ slugName, idName ] }
+        apiUrl: { template: "https://api.data.gov/ed/collegescorecard/v1/schools?id={unitId}", whenVars: [ unitId ] }
+      emit:
+        titleTemplate: "{schoolName} — College Scorecard"
+        bullets:
+          - { label: IPEDS Unit ID, template: "`{unitId}`" }
+          - { label: School data, template: "This profile page loads its figures by script. Scrape {apiUrl} with an api.data.gov key (Vault provider `api-data-gov`) for cost, admission, graduation and earnings data." }
+        recordFields: { source: college-scorecard, title: "{schoolName}", url: "{requestUrl}", unitId: "{unitId}", apiUrl: "{apiUrl}" }
+        linkTemplates: [ "{apiUrl}" ]
   - id: college-scorecard
     match:
       hosts:

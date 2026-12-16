@@ -506,6 +506,14 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
 			return
 		}
+		// Ask for the user before taking the lock: an organisation check calls GitHub.
+		m.mu.Lock()
+		grantUser, grantRole := "", ""
+		if g := m.st.Grants[grantID]; g != nil {
+			grantUser, grantRole = g.UserID, g.Role
+		}
+		m.mu.Unlock()
+		role, userAdmitted := m.liveRole(grantUser, grantRole)
 		m.mu.Lock()
 		grant, exists := m.st.Grants[grantID]
 		if !exists || grant.Revoked || grant.ExpiresAt <= nowMs {
@@ -534,6 +542,15 @@ func (m *Manager) HandleToken(w http.ResponseWriter, r *http.Request, origin str
 			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "invalid_grant", "invalid_grant")
 			return
 		}
+		if !userAdmitted {
+			m.revokeGrantLocked(grantID)
+			_ = m.saveLocked()
+			m.mu.Unlock()
+			span.SetAttribute("oauth.grant_id", grantID)
+			oauthJSONErr(w, isHTTPS, finish, http.StatusBadRequest, "user_not_admitted", "invalid_grant")
+			return
+		}
+		grant.Role = role
 		newGen, newSecret := grant.CurrentGen+1, randomB64URL(24)
 		newRefresh := fmt.Sprintf("efr_%s.%d.%s", grantID, newGen, newSecret)
 		grant.CurrentGen, grant.RefreshSecretHash, grant.ExpiresAt = newGen, sha256B64URL(newSecret), nowMs+refreshTokenTTL.Milliseconds()

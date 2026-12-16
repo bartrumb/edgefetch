@@ -43,6 +43,7 @@ htmlRoutes:
           - idevent=
           - var idevent
         requireVars:
+          - _mark
           - urlChk
           - waGateOk
           - title
@@ -442,6 +443,10 @@ htmlRoutes:
           regexExtract:
             source: probe
             pattern: (?i)(wagadgetloginbutton)
+        _mark:
+          regexExtract:
+            source: markup
+            pattern: (?i)(wagadget|wildapricot\.|id="idevent|id='idevent|idevent=|var idevent)
         _hasPubGadget:
           regexExtract:
             source: probe

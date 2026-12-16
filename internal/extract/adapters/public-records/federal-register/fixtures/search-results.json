@@ -1,0 +1,37 @@
+{
+  "adapterId": "federal-register",
+  "mode": "twin",
+  "inputUrl": "https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3",
+  "expectedFetchUrl": "https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3",
+  "mockPayload": "{\"description\":\"Documents matching 'electric bicycle'\",\"count\":588,\"total_pages\":196,\"next_page_url\":\"https://www.federalregister.gov/api/v1/documents?conditions%5Bterm%5D=electric+bicycle&format=json&page=2&per_page=3\",\"results\":[{\"title\":\"Bicycle Use in Park Areas\",\"type\":\"Proposed Rule\",\"abstract\":\"The National Park Service (NPS) proposes to modify the procedural requirements in existing NPS regulations for the designation of roads and trails for bicycle use within park areas. The changes would align NPS regulations with applicable Federal law and policy, remove unnecessary requirements, and ensure public involvement when needed. The changes in this rule would allow the NPS to manage its resources and allocate taxpayer funds more efficiently and streamline the approval of new and expanded opportunities for use and enjoyment of park areas by the American public.\",\"document_number\":\"2026-17902\",\"html_url\":\"https://www.federalregister.gov/documents/2026/09/01/2026-17902/bicycle-use-in-park-areas\",\"pdf_url\":\"https://www.govinfo.gov/content/pkg/FR-2026-09-01/pdf/2026-17902.pdf\",\"public_inspection_pdf_url\":\"https://public-inspection.federalregister.gov/2026-17902.pdf?1788180322\",\"publication_date\":\"2026-09-01\",\"agencies\":[{\"raw_name\":\"DEPARTMENT OF THE INTERIOR\",\"name\":\"Interior Department\",\"id\":253,\"url\":\"https://www.federalregister.gov/agencies/interior-department\",\"json_url\":\"https://www.federalregister.gov/api/v1/agencies/253\",\"parent_id\":null,\"slug\":\"interior-department\"},{\"raw_name\":\"National Park Service\",\"name\":\"National Park Service\",\"id\":362,\"url\":\"https://www.federalregister.gov/agencies/national-park-service\",\"json_url\":\"https://www.federalregister.gov/api/v1/agencies/362\",\"parent_id\":253,\"slug\":\"national-park-service\"}]},{\"title\":\"Powered Micromobility Devices\",\"type\":\"Rule\",\"abstract\":\"The National Park Service finalizes a management framework for the use of powered micromobility devices within the National Park System. The final rule defines powered micromobility devices separately from motor vehicles, traditional bicycles, electric bicycles, and human powered coasting devices, and creates rules for where and how they may be used in units of the National Park System. Examples of powered micromobility devices include electric scooters (e- scooters), hoverboards, and Segways.\",\"document_number\":\"2026-16388\",\"html_url\":\"https://www.federalregister.gov/documents/2026/08/12/2026-16388/powered-micromobility-devices\",\"pdf_url\":\"https://www.govinfo.gov/content/pkg/FR-2026-08-12/pdf/2026-16388.pdf\",\"public_inspection_pdf_url\":\"https://public-inspection.federalregister.gov/2026-16388.pdf?1786452310\",\"publication_date\":\"2026-08-12\",\"agencies\":[{\"raw_name\":\"DEPARTMENT OF THE INTERIOR\",\"name\":\"Interior Department\",\"id\":253,\"url\":\"https://www.federalregister.gov/agencies/interior-department\",\"json_url\":\"https://www.federalregister.gov/api/v1/agencies/253\",\"parent_id\":null,\"slug\":\"interior-department\"},{\"raw_name\":\"National Park Service\",\"name\":\"National Park Service\",\"id\":362,\"url\":\"https://www.federalregister.gov/agencies/national-park-service\",\"json_url\":\"https://www.federalregister.gov/api/v1/agencies/362\",\"parent_id\":253,\"slug\":\"national-park-service\"}]},{\"title\":\"Written Determination: Bicycle Use at Kennesaw Mountain National Battlefield Park\",\"type\":\"Notice\",\"abstract\":\"The National Park Service determines that allowing bicycles on approximately 0.85 miles of new and existing multi-use trails within Kennesaw Mountain National Battlefield Park is consistent with the protection of the park's natural, scenic, and aesthetic values; safety considerations; and management objectives; and will not disturb wildlife or park resources.\",\"document_number\":\"2026-23998\",\"html_url\":\"https://www.federalregister.gov/documents/2026/11/25/2026-23998/written-determination-bicycle-use-at-kennesaw-mountain-national-battlefield-park\",\"pdf_url\":\"https://www.govinfo.gov/content/pkg/FR-2026-11-25/pdf/2026-23998.pdf\",\"public_inspection_pdf_url\":\"https://public-inspection.federalregister.gov/2026-23998.pdf?1795527914\",\"publication_date\":\"2026-11-25\",\"agencies\":[{\"raw_name\":\"DEPARTMENT OF THE INTERIOR\",\"name\":\"Interior Department\",\"id\":253,\"url\":\"https://www.federalregister.gov/agencies/interior-department\",\"json_url\":\"https://www.federalregister.gov/api/v1/agencies/253\",\"parent_id\":null,\"slug\":\"interior-department\"},{\"raw_name\":\"National Park Service\",\"name\":\"National Park Service\",\"id\":362,\"url\":\"https://www.federalregister.gov/agencies/national-park-service\",\"json_url\":\"https://www.federalregister.gov/api/v1/agencies/362\",\"parent_id\":253,\"slug\":\"national-park-service\"}]}]}",
+  "expectTitleIncludes": "Documents matching 'electric bicycle'",
+  "expectMarkdownIncludes": [
+    "Bicycle Use in Park Areas",
+    "2026-17902",
+    "2026-09-01",
+    "National Park Service"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":404,\"message\":\"Record not found\"}"
+    },
+    {
+      "name": "bad-request",
+      "status": 400,
+      "payload": "{\"status\":400,\"errors\":{\"conditions\":\"invalid\"}}"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-results",
+      "payload": "{\"description\":\"Documents matching 'zzqx'\",\"count\":0,\"results\":[]}"
+    }
+  ]
+}

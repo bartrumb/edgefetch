@@ -5,7 +5,7 @@ Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-
 
 - **ID:** `sfcc-demandware`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.demandware.com`
@@ -18,11 +18,12 @@ Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `sfcc-demandware` | `*` | `legacy/sfcc_html` ([ExtractSFCCProductHTML](../../../../catalog/sfcc.go#L491-L627)) | Migrate me: `needs-primitive:html-table-kv` — Universal Salesforce Commerce Cloud Demandware HTML engine with CQuotient/variation parsing. |
+| `html` | `sfcc-demandware` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/schema-swatches.json`](./fixtures/schema-swatches.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sfcc-demandware

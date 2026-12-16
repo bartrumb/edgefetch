@@ -12,9 +12,7 @@ Extracts hydraulic brake fluid type, piston count, rotor diameter/thickness, pad
 ## Example URLs
 
 - `https://magura.com/product/mt7-pro/`
-- `https://hayesbicycle.com/collections/disc-brakes`
 - `https://tektro.com/en/product/315`
-- `https://trpcycling.com/collections/brakes`
 
 ## Routes
 

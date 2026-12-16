@@ -1,0 +1,12 @@
+{
+  "adapterId": "modern-community-pack",
+  "mode": "html",
+  "inputUrl": "https://community.xano.com/ask-the-community/post/rename-an-endpoint-7Lq2pXw",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Rename an endpoint | Xano Community</title><meta property=\"og:title\" content=\"Rename an endpoint\"><script>window.BM={};</script></head><body><main><div class=\"post-member-bar\"><a href=\"/member/4kP\" title=\"Petra Lind\" translate=\"no\">Petra Lind</a><time datetime=\"2026-11-20T09:30:00.000Z\">Nov 20</time></div><h1 class=\"text-lg text-content\">Rename an endpoint</h1><article class=\"prose\"><div class=\"isolate prose\"><p>The name has two slashes now.</p><ul><li>I tried to edit it</li><li>I tried to remove it</li></ul><p>Where is the <a href=\"https://docs.example.org/rename\">rename option</a>?</p></div></article><div data-testid=\"comment-item\"><div class=\"prose\"><p>Open the settings of the endpoint.</p></div></div></main></body></html>",
+  "expectTitleIncludes": "Rename an endpoint",
+  "expectMarkdownIncludes": [
+    "Petra Lind",
+    "I tried to edit it",
+    "Open the settings of the endpoint."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "github-gist",
+  "mode": "html",
+  "inputUrl": "https://gist.github.com/mira-holt/5a81c03b7",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>List the parts of an order · GitHub</title></head><body><div itemprop=\"about\">List the parts of an order</div><div id=\"file-parts-py\" class=\"file my-2\"><div class=\"file-header\"><div class=\"file-info\"><a href=\"#file-parts-py\"><strong class=\"user-select-contain gist-blob-name css-truncate-target\">\n    parts.py\n  </strong></a></div></div><div class=\"Box-body p-0 blob-wrapper\"><table data-hpc class=\"highlight tab-size\"><tr>\n<td id=\"file-parts-py-L1\" class=\"blob-num js-line-number\" data-line-number=\"1\"></td>\n<td id=\"file-parts-py-LC1\" class=\"blob-code blob-code-inner js-file-line\"><span class=\"pl-k\">def</span> <span class=\"pl-en\">parts</span>(order):</td>\n</tr>\n<tr>\n<td id=\"file-parts-py-L2\" class=\"blob-num js-line-number\" data-line-number=\"2\"></td>\n<td id=\"file-parts-py-LC2\" class=\"blob-code blob-code-inner js-file-line\">    <span class=\"pl-c\"># one line for each part</span></td>\n</tr>\n<tr>\n<td id=\"file-parts-py-L3\" class=\"blob-num js-line-number\" data-line-number=\"3\"></td>\n<td id=\"file-parts-py-LC3\" class=\"blob-code blob-code-inner js-file-line\">    <span class=\"pl-k\">for</span> p <span class=\"pl-k\">in</span> order:</td>\n</tr>\n<tr>\n<td id=\"file-parts-py-L4\" class=\"blob-num js-line-number\" data-line-number=\"4\"></td>\n<td id=\"file-parts-py-LC4\" class=\"blob-code blob-code-inner js-file-line\">        <span class=\"pl-en\">print</span>(p[<span class=\"pl-s\">&quot;name&quot;</span>])</td>\n</tr>\n</table></div></div><div id=\"file-notes-md\" class=\"file my-2\"><div class=\"file-info\"><strong class=\"user-select-contain gist-blob-name\">Notes.md</strong></div><div id=\"file-notes-md-readme\" class=\"Box-body\"><article class=\"markdown-body entry-content\" itemprop=\"text\"><h2 dir=\"auto\">Use</h2><p dir=\"auto\">Run <code>python parts.py</code> in an <a href=\"https://docs.example.org/empty\">empty folder</a>.</p><ul dir=\"auto\"><li>Needs Python 3</li></ul></article></div></div></body></html>",
+  "expectTitleIncludes": "List the parts of an order",
+  "expectMarkdownIncludes": [
+    "## parts.py",
+    "        print(p[\"name\"])",
+    "Needs Python 3"
+  ]
+}

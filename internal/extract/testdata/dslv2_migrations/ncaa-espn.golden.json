@@ -77,16 +77,16 @@
       "title": "Free agency tracker: 2026-27 offseason trades and moves",
       "description": "Tracking every major MLB free-agent signing and offseason trade.",
       "publishedTime": "2026-11-25T14:00:00Z",
-      "markdown": "# Free agency tracker: 2026-27 offseason trades and moves\n\n- **Publisher**: ESPN\n- **Published**: 2026-11-25T14:00:00Z\n\nTracking every major MLB free-agent signing and offseason trade.\n\nTracking every major MLB free-agent signing and offseason trade across the league.",
+      "markdown": "# Free agency tracker: 2026-27 offseason trades and moves\n\nTracking every major MLB free-agent signing and offseason trade.\n\n- **Publisher**: ESPN\n- **Published**: 2026-11-25T14:00:00Z\n\nTracking every major MLB free-agent signing and offseason trade across the league.",
       "records": [
         {
-          "author": "",
           "publishedTime": "2026-11-25T14:00:00Z",
           "publisher": "ESPN",
           "title": "Free agency tracker: 2026-27 offseason trades and moves",
           "url": "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027"
         }
-      ]
+      ],
+      "returned": 1
     }
   },
   {
@@ -107,6 +107,36 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-spa-shell-no-jsonld",
+    "ok": false
+  },
+  {
+    "fixture": "ncaa-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "How the bracket will be set",
+      "description": "The committee announces the teams in a live show.",
+      "author": "Pat Sample",
+      "publishedTime": "2026-11-25T10:30:00-05:00",
+      "markdown": "# How the bracket will be set\n\nThe committee announces the teams in a live show.\n\n- **Publisher**: NCAA.com\n- **Author**: Pat Sample\n- **Published**: 2026-11-25T10:30:00-05:00\n\nThe committee meets on **Sunday**. See [all dates](https://www.ncaa.com/news/football/article/2026-11-24/dates).\n\n## Key dates\n\n- Selection: December 6\n- First round: December 18\n\n| Round | City |\n| --- | --- |\n| Final | Las Vegas |",
+      "links": [
+        "https://www.ncaa.com/news/football/article/2026-11-24/dates"
+      ],
+      "records": [
+        {
+          "author": "Pat Sample",
+          "publishedTime": "2026-11-25T10:30:00-05:00",
+          "publisher": "NCAA.com",
+          "title": "How the bracket will be set",
+          "url": "https://www.ncaa.com/news/football/article/2026-11-25/how-bracket-will-be-set"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "ncaa-article.json",
+    "case": "negative:http-404",
     "ok": false
   },
   {
@@ -288,6 +318,53 @@
       "returned": 25,
       "truncated": true
     }
+  },
+  {
+    "fixture": "scoreboard-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NFL Scoreboard",
+      "description": "Live scores for every game of the season.",
+      "markdown": "# NFL Scoreboard\n\nLive scores for every game of the season.\n\n| Matchup | Score | Status | Date | Venue |\n| --- | --- | --- | --- | --- |\n| [RIV @ HAR](https://www.espn.com/nfl/game/_/gameId/9001/rivers-harbor) | HAR 9 - RIV 10 | Final | 2026-12-11T01:15Z | Pier Stadium |\n| [MTN @ LAK](https://www.espn.com/nfl/game/_/gameId/9002/mountain-lake) | - | 12/14 - 8:15 PM EST | 2026-12-15T01:15Z | Heron Field |\n\n## Teams\n\n| Game | Team | Side | Record |\n| --- | --- | --- | --- |\n| RIV @ HAR | [Harbor City Anchors](https://www.espn.com/nfl/team/_/name/har/x) | Home | 7-6 |\n| RIV @ HAR | [River Town Otters](https://www.espn.com/nfl/team/_/name/riv/x) | Away | 10-3 |\n| MTN @ LAK | [Lake Side Herons](https://www.espn.com/nfl/team/_/name/lak/x) | Home | 8-4 |\n| MTN @ LAK | [Mountain Goats](https://www.espn.com/nfl/team/_/name/mtn/x) | Away | 8-4 |\n\n## Leaders\n\n| Game | Team | Category | Player | Stats |\n| --- | --- | --- | --- | --- |\n| RIV @ HAR | RIV | PASS | [T. Example](https://www.espn.com/nfl/player/_/id/1/t-example) | 24/38, 266 YDS |\n\n## Game Details\n\n- **RIV @ HAR**: By period: away 0-0-7-3, home 0-3-0-6. TV: Channel 5. Recap: [Otters hold on to win by one point](https://www.espn.com/nfl/recap?gameId=9001)",
+      "links": [
+        "https://www.espn.com/nfl/game/_/gameId/9001/rivers-harbor",
+        "https://www.espn.com/nfl/game/_/gameId/9002/mountain-lake",
+        "https://www.espn.com/nfl/team/_/name/har/x",
+        "https://www.espn.com/nfl/team/_/name/riv/x",
+        "https://www.espn.com/nfl/team/_/name/lak/x",
+        "https://www.espn.com/nfl/team/_/name/mtn/x",
+        "https://www.espn.com/nfl/player/_/id/1/t-example",
+        "https://www.espn.com/nfl/recap?gameId=9001"
+      ],
+      "records": [
+        {
+          "date": "2026-12-11T01:15Z",
+          "id": "9001",
+          "matchup": "RIV @ HAR",
+          "score": "HAR 9 - RIV 10",
+          "status": "Final",
+          "url": "https://www.espn.com/nfl/game/_/gameId/9001/rivers-harbor",
+          "venue": "Pier Stadium"
+        },
+        {
+          "date": "2026-12-15T01:15Z",
+          "id": "9002",
+          "matchup": "MTN @ LAK",
+          "status": "12/14 - 8:15 PM EST",
+          "url": "https://www.espn.com/nfl/game/_/gameId/9002/mountain-lake",
+          "venue": "Heron Field"
+        }
+      ],
+      "total": 2,
+      "returned": 8,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "scoreboard-page.json",
+    "case": "negative:http-404",
+    "ok": false
   },
   {
     "fixture": "scoreboard.json",

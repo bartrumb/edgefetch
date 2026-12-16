@@ -5,7 +5,7 @@ Extracts structured forum posts, authors, timestamps, and clean quote blocks fro
 
 - **ID:** `xenforo-thread`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `forums.electricbikereview.com`, `mtbr.com`, `www.mtbr.com`, `endless-sphere.com`
@@ -20,11 +20,12 @@ Extracts structured forum posts, authors, timestamps, and clean quote blocks fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `xenforo-thread` | `*` | `legacy/xenforo_html` ([runXenForoExtractorDeclHTML](../../../m3_html_modes.go#L1328-L1557)) | Migrate me: `needs-primitive:html-select-all` — Universal XenForo thread HTML engine with quote-block stripping and post pagination. |
+| `html` | `xenforo-thread` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/second-page.json`](./fixtures/second-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- xenforo-thread

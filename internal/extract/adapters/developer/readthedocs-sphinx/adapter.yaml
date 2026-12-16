@@ -46,18 +46,20 @@ htmlRoutes:
               - og:description
             sliceMax: 500
           body:
-            cssText:
+            cssHtmlToMdExclude:
+              - h1
+              - a.headerlink
+              - nav
+              - script
+              - style
+            cssHtmlToMd:
               - div[role="main"]
               - .document
               - .wy-nav-content
               - article.bd-article
               - main
               - article
-            sliceMax: 10000
             steps:
-              - op: replaceLiteral
-                from: ¶
-                to: ""
               - op: trim
           pageUrl:
             whenVars:
@@ -97,8 +99,15 @@ htmlRoutes:
               kind: html
             guard:
               requireVars:
+                - _mark
                 - title
                 - body
+            vars:
+              # The words above also occur in an article about Sphinx, so the page's markup has to hold one.
+              _mark:
+                regexExtract:
+                  source: markup
+                  pattern: (?i)(data-content_root|documentation_options\.js|doctools\.js|sphinxsidebar|wy-nav-content|pydata-sphinx-theme|readthedocs-flyout|name="generator" content="sphinx)
             emit: {}
       fallback:
         source:

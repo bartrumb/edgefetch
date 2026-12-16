@@ -219,11 +219,12 @@ htmlRoutes:
             # The search form explains the field in words; a matter number always has a digit.
             - op: regex
               pattern: "[0-9]"
+        # The site menu above <main> shows the newest press release in the same kind of date field.
         _dateDiv:
           cssText:
-            - div.field--name-field-date
-            - div[class*='field--name-field-date']
-            - div[class*='field--name-field-last-updated']
+            - main div.field--name-field-date
+            - main div[class*='field--name-field-date']
+            - main div[class*='field--name-field-last-updated']
         _divDate:
           coalesceVars:
             - _dateDiv

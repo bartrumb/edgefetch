@@ -32,6 +32,13 @@ import {
   type HubSecretsStore,
 } from './hub-secrets';
 import {
+  clearNodeTokenCache,
+  generateNodeToken,
+  MAX_NODE_TOKENS,
+  normalizeNodeSiteId,
+  type NodeTokenStore,
+} from './node-tokens';
+import {
   buildRobotsBypassAuditEvent,
   getRobotsBypassSettings,
   setRobotsBypassSettings,
@@ -178,6 +185,10 @@ const ADMIN_POLICY_ROUTE_HINTS = [
 ] as const;
 
 export interface AdminPortalDeps {
+  /** Dashboard-issued node tokens (AgentHubDO stub). Absent = node-token API returns 501. */
+  nodeTokenStore?: NodeTokenStore;
+  /** Closes a site's live node sockets on every shard (after its token is revoked or rotated). */
+  retireNodeSite?: (siteId: string, reason: string) => Promise<void>;
   /** `hub_secrets` store (AgentHubDO stub). Absent = secrets API returns 501. */
   hubSecretsStore?: HubSecretsStore;
   /** Startup `ROBOTS_BYPASS_HOSTS` binding value (immutable env/add-on entries). */
@@ -548,6 +559,28 @@ function renderDashboardHtml(params: {
         <pre class="out" id="wiz-code" style="margin:0;color:#7dd3fc"></pre>
       </div>
       <div id="fleet-grid" class="grid-3"><div class="muted">Loading connected agents...</div></div>
+    </section>
+
+    <section class="card" id="node-tokens-card" style="display:none">
+      <h2>
+        <span>Node Tokens (<span id="node-tokens-count">0</span>)</span>
+        <button type="button" id="node-tokens-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
+      </h2>
+      <p class="muted" style="margin-top:0">A node token lets one worker node connect as one site ID. Put it in the node's <code>EDGEFETCH_AGENT_TOKEN</code> (or the Home Assistant add-on's <code>agent_token</code>) with the same site ID. Tokens in the <code>AGENT_TOKENS</code> secret keep working.</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+        <label for="node-token-site" style="margin:0">Site ID:</label>
+        <input type="text" id="node-token-site" maxlength="32" placeholder="e.g. home" style="width:160px">
+        <button type="button" class="primary" id="node-token-create-btn">Generate token</button>
+        <span class="muted" id="node-tokens-status" aria-live="polite"></span>
+      </div>
+      <div id="node-token-new" style="display:none;margin-bottom:12px;padding:10px 12px;background:#052e16;border:1px solid #16a34a;border-radius:8px;color:#dcfce7;font-size:0.85rem">
+        <div>Token for <code id="node-token-new-site"></code>. Copy it now; it is not shown again. The node must use both: set its <code>site_id</code> to <code id="node-token-new-site-hint"></code> and its <code>agent_token</code> to this token, then restart it. A token sent with any other site ID is refused.</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><code id="node-token-new-value" style="word-break:break-all"></code><button type="button" id="node-token-copy-btn" style="padding:2px 8px;font-size:0.75rem">Copy</button><button type="button" id="node-token-hide-btn" style="padding:2px 8px;font-size:0.75rem">Done</button></div>
+      </div>
+      <table>
+        <thead><tr><th>Site ID</th><th>Token</th><th>Created</th><th></th></tr></thead>
+        <tbody id="node-tokens-tbody"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+      </table>
     </section>
 
     <section class="card">
@@ -1703,6 +1736,71 @@ function renderDashboardHtml(params: {
     });
     el('caller-keys-refresh-btn').addEventListener('click', () => loadCallerKeysCard());
 
+    const NODE_SITE_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+    function hideNewNodeToken() {
+      el('node-token-new-value').textContent = '';
+      el('node-token-new').style.display = 'none';
+    }
+    async function loadNodeTokensCard() {
+      const tbody = el('node-tokens-tbody');
+      const { status, out } = await adminApi('GET', '/admin/api/node-tokens');
+      if (status === 403) { el('node-tokens-card').style.display = 'none'; return; }
+      if (status !== 200 || !out.ok) {
+        tbody.innerHTML = '<tr><td colspan="4" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+        return;
+      }
+      const tokens = Array.isArray(out.tokens) ? out.tokens : [];
+      el('node-tokens-count').textContent = String(tokens.length);
+      tbody.innerHTML = tokens.map((t) =>
+        '<tr>' +
+          '<td><code>' + esc(t.siteId) + '</code></td>' +
+          '<td><code>' + esc(t.prefix) + '…</code></td>' +
+          '<td>' + esc(relTime(t.createdAt)) + ' <span class="muted">by ' + esc(t.createdBy) + '</span></td>' +
+          '<td style="white-space:nowrap">' +
+            '<button type="button" data-node-token-rotate="' + esc(t.siteId) + '" style="padding:2px 8px;font-size:0.75rem">Rotate</button> ' +
+            '<button type="button" class="danger" data-node-token-revoke="' + esc(t.siteId) + '" style="padding:2px 8px;font-size:0.75rem">Revoke</button>' +
+          '</td>' +
+        '</tr>').join('') || '<tr><td colspan="4" class="muted">No dashboard tokens yet. Nodes use the AGENT_TOKENS secret until you generate some.</td></tr>';
+    }
+    async function issueNodeToken(siteId, rotating) {
+      if (!NODE_SITE_RE.test(siteId)) {
+        el('node-tokens-status').textContent = 'Site ID: lowercase letters, digits, "-" or "_", up to 32 characters.';
+        return;
+      }
+      if (rotating && !confirm('Rotate the token for "' + siteId + '"? The node is disconnected and must be given the new token.')) return;
+      const { out } = await adminApi('POST', '/admin/api/node-tokens', { siteId });
+      if (!out.ok) { el('node-tokens-status').textContent = 'Error: ' + (out.message || out.error); return; }
+      el('node-token-new-site').textContent = out.siteId;
+      el('node-token-new-site-hint').textContent = out.siteId;
+      el('node-token-new-value').textContent = out.token;
+      el('node-token-new').style.display = 'block';
+      el('node-tokens-status').textContent = (out.rotated ? 'Rotated' : 'Created') + ' the token for "' + out.siteId + '".';
+      el('node-token-site').value = '';
+      loadNodeTokensCard();
+    }
+    el('node-token-create-btn').addEventListener('click', () => {
+      const siteId = el('node-token-site').value.trim().toLowerCase();
+      issueNodeToken(siteId, false);
+    });
+    el('node-token-copy-btn').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(el('node-token-new-value').textContent || ''); el('node-tokens-status').textContent = 'Token copied.'; } catch { el('node-tokens-status').textContent = 'Copy failed; select the token and copy it.'; }
+    });
+    // Drop the only copy of the token from the page once the owner has saved it.
+    el('node-token-hide-btn').addEventListener('click', () => hideNewNodeToken());
+    el('node-tokens-tbody').addEventListener('click', async (ev) => {
+      const rot = ev.target.closest('[data-node-token-rotate]');
+      if (rot) { hideNewNodeToken(); issueNodeToken(rot.getAttribute('data-node-token-rotate'), true); return; }
+      const btn = ev.target.closest('[data-node-token-revoke]');
+      if (!btn) return;
+      const siteId = btn.getAttribute('data-node-token-revoke');
+      if (!confirm('Revoke the token for "' + siteId + '"? The node is disconnected right away and cannot reconnect with it.')) return;
+      const { out } = await adminApi('DELETE', '/admin/api/node-tokens/' + encodeURIComponent(siteId));
+      el('node-tokens-status').textContent = out.ok ? ('Revoked the token for "' + siteId + '".') : ('Error: ' + (out.message || out.error));
+      hideNewNodeToken();
+      loadNodeTokensCard();
+    });
+    el('node-tokens-refresh-btn').addEventListener('click', () => loadNodeTokensCard());
+
     async function loadSecretsCard() {
       const { status, out } = await adminApi('GET', '/admin/api/secrets');
       const tbody = el('secrets-tbody');
@@ -1928,8 +2026,10 @@ function renderDashboardHtml(params: {
       if (el('robots-bypass-card')) el('robots-bypass-card').style.display = isOwner ? 'block' : 'none';
       el('policy-card').style.display = isOwner ? 'block' : 'none';
       el('caller-keys-card').style.display = isOwner ? 'block' : 'none';
+      el('node-tokens-card').style.display = isOwner ? 'block' : 'none';
       if (isOwner) {
         loadCallerKeysCard();
+        loadNodeTokensCard();
         loadSecretsCard();
         loadRobotsBypassCard();
         loadPolicyCard();
@@ -2174,6 +2274,8 @@ async function withAdminAuditSpan<T>(
     | 'caller_key_create'
     | 'caller_key_revoke'
     | 'caller_key_rename'
+    | 'node_token_create'
+    | 'node_token_revoke'
     | 'secret_set'
     | 'secret_delete'
     | 'policy_set'
@@ -2693,6 +2795,12 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     if (typeof deps.oauthStore.listCallerKeys !== 'function') return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
     const legacy = typeof deps.oauthStore.listLegacyCallerTokenUsage === 'function' ? await deps.oauthStore.listLegacyCallerTokenUsage() : [];
     return adminJson({ ok: true, keys: await deps.oauthStore.listCallerKeys(), legacy }, 200);
+  }
+
+  if (path === '/admin/api/node-tokens' && request.method === 'GET') {
+    if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
+    if (!deps.nodeTokenStore) return adminJson({ ok: false, error: 'node_tokens_unavailable' }, 501);
+    return adminJson({ ok: true, tokens: await deps.nodeTokenStore.listNodeTokenRows() }, 200);
   }
 
   if (path === '/admin/api/caller-keys/events' && request.method === 'GET') {
@@ -3778,6 +3886,98 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         });
       }
       return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
+    }
+
+    const nodeTokenPathMatch = /^\/admin\/api\/node-tokens(?:\/([^/]{1,64}))?$/.exec(path);
+    const nodeTokenOp =
+      nodeTokenPathMatch && request.method === 'POST' && !nodeTokenPathMatch[1]
+        ? ('node_token_create' as const)
+        : nodeTokenPathMatch && request.method === 'DELETE' && nodeTokenPathMatch[1]
+          ? ('node_token_revoke' as const)
+          : null;
+    if (nodeTokenPathMatch && nodeTokenOp) {
+      return withAdminAuditSpan(nodeTokenOp, async (span) => {
+        span.setAttribute('admin.user_id', session.userId);
+        const store = deps.nodeTokenStore;
+        if (!store) {
+          span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
+          span.setStatus(false, 'unsupported');
+          return adminJson({ ok: false, error: 'node_tokens_unavailable' }, 501);
+        }
+        let rawSite: unknown = '';
+        if (nodeTokenOp === 'node_token_revoke') {
+          try {
+            rawSite = decodeURIComponent(nodeTokenPathMatch[1] ?? '');
+          } catch {
+            rawSite = '';
+          }
+        } else {
+          const body = await readAdminJsonObject(request, 1_024);
+          if (!body.ok) {
+            span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
+            span.setStatus(false, body.error);
+            return adminJson({ ok: false, error: body.error }, body.status);
+          }
+          rawSite = body.value.siteId;
+        }
+        const siteId = normalizeNodeSiteId(rawSite);
+        if (!siteId) {
+          span.setAttributes({ 'admin.outcome': 'invalid_site_id', 'http.response.status_code': 400 });
+          span.setStatus(false, 'invalid_site_id');
+          return adminJson(
+            {
+              ok: false,
+              error: 'invalid_site_id',
+              message: 'Site ID: 1-32 lowercase letters, digits, "-" or "_", starting with a letter or digit.',
+            },
+            400,
+          );
+        }
+        span.setAttribute('admin.site_id', siteId);
+        const existing = (await store.listNodeTokenRows()).find((t) => t.siteId === siteId);
+        if (nodeTokenOp === 'node_token_revoke') {
+          const removed = await store.deleteNodeTokenRow(siteId);
+          clearNodeTokenCache();
+          if (!removed) {
+            span.setAttributes({ 'admin.outcome': 'not_found', 'http.response.status_code': 404 });
+            return adminJson({ ok: false, error: 'node_token_not_found' }, 404);
+          }
+          await deps.retireNodeSite?.(siteId, 'node token revoked');
+          span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
+          await deps.recordAdminEvent?.({
+            level: 'info',
+            category: 'admin',
+            event: 'node_token_revoke',
+            summary: `Node token for "${siteId}" revoked`,
+            details: { siteId, prefix: existing?.prefix ?? '', actor: session.userId },
+          });
+          return adminJson({ ok: true, siteId }, 200);
+        }
+        if (!existing && (await store.listNodeTokenRows()).length >= MAX_NODE_TOKENS) {
+          span.setAttributes({ 'admin.outcome': 'limit', 'http.response.status_code': 409 });
+          return adminJson({ ok: false, error: 'node_token_limit', message: `At most ${MAX_NODE_TOKENS} node tokens.` }, 409);
+        }
+        const issued = await generateNodeToken();
+        await store.putNodeTokenRow({
+          siteId,
+          tokenHash: issued.tokenHash,
+          prefix: issued.prefix,
+          createdAt: Date.now(),
+          createdBy: session.userId,
+        });
+        clearNodeTokenCache();
+        // A rotated token ends the node's current session; it reconnects once it has the new token.
+        if (existing) await deps.retireNodeSite?.(siteId, 'node token rotated');
+        span.setAttributes({ 'admin.outcome': 'ok', 'admin.rotated': Boolean(existing), 'http.response.status_code': 200 });
+        await deps.recordAdminEvent?.({
+          level: 'info',
+          category: 'admin',
+          event: 'node_token_create',
+          summary: existing ? `Node token for "${siteId}" rotated` : `Node token for "${siteId}" created`,
+          details: { siteId, prefix: issued.prefix, rotated: Boolean(existing), actor: session.userId },
+        });
+        return adminJson({ ok: true, siteId, token: issued.token, prefix: issued.prefix, rotated: Boolean(existing) }, 200);
+      });
     }
 
     const callerKeyPathMatch = /^\/admin\/api\/caller-keys(?:\/([A-Za-z0-9]{1,32}))?$/.exec(path);

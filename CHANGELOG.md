@@ -6,6 +6,157 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
+- **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
+  Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`
+  or `vivaldi`. A chosen browser that is not installed falls back to `auto` with a `render_browser_missing` warning,
+  and `edgefetch doctor` reports it. `EDGEFETCH_CHROME_BIN=<path>` still overrides both. Firefox is not supported: the
+  renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
+
+### Fixed
+- **Treasury Fiscal Data tables show the figures.** Tables take six columns from the dataset's labels in key order,
+  so the record date's parts (calendar day, month, quarter, fiscal year) and the source line number filled them, and
+  Debt to the Penny lost its Total Public Debt Outstanding column. Those metadata columns are now left out.
+- **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
+  API's root URL, the first link the service lists. It now carries the collection's own `self` link.
+- **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the
+  `robots_unreachable` suggestion now says the fault is on the site and that retrying will not help.
+- **The self-hosted Go hub sends a twin's full request.** It passed only the twin URL, kind and Accept to the node, so
+  twins that need a method, POST body, content type, headers, UA profile or minimum interval did not work there. IMDb
+  dataset files got no `Range` header, and a `206` reply was rejected. The Go hub now sends the same request fields as
+  the Worker hub, accepts `206` when the twin asked for a byte range, and gunzips a gzip twin body to whole rows.
+
+## [2.8.69] - 2026-12-15
+
+### Fixed
+- **Federal Register searches list their documents.** A `federalregister.gov/api/v1/documents.json` search came back
+  as raw JSON. A new route lists each result's date, type, title, agencies and document number, with the match count
+  and the next-page link.
+- **College Scorecard school profiles name the school and point to its data.** A `collegescorecard.ed.gov/school/`
+  page is a script shell: its figures load from the keyed College Scorecard API, so the page HTML holds only the
+  government banner. The new `/school/` route reads the IPEDS unit ID and school name from the URL and links the API
+  document (`api.data.gov`, key from the `api-data-gov` Vault provider) that has cost, admission and earnings data.
+- **IMDb datasets read on the Cloudflare hub again.** The `imdb-datasets` twin asks for the first 256 KB of a
+  `.tsv.gz` file. The Worker's `DecompressionStream` returns nothing for a gzip stream that is cut short, so every
+  dataset came back empty and the scrape fell back to the whole multi-MB file. Go now gunzips the prefix
+  (`extract.DecodeBoundedGzipText`, WASM op `twin_gunzip_text`) and keeps every whole row decoded before the cut.
+
+## [2.8.68] - 2026-12-15
+
+### Fixed
+- **An unknown NEOGOV agency is reported as not found, not as the site's home page.** NEOGOV answers an invalid
+  agency key (or a disabled feed) with a short HTTP 200 `<Error>` document. The feed spec read nothing, and the
+  careers page, which redirects to the GovernmentJobs home page, came back as a successful scrape. `twin.notFoundText`
+  now also matches a 200 error document of at most 1 KiB, which is reported like the 404 it stands for (`not_found`).
+
+## [2.8.67] - 2026-12-15
+
+### Fixed
+- **Adapters no longer fail on documents just under their size limit.** A twin document that fits its adapter's
+  `maxBytes` can still exceed the 4 MiB WASM input limit once escaped into a request (npm's `zod`: 4.18 MB became
+  4.62 MB). The optional README step then threw, the adapter was reported as `twin_exception`, and the scrape fell back
+  to the plain page. That step now keeps the document as served, so the adapter's result stands.
+
+## [2.8.66] - 2026-12-15
+
+### Added
+- **Node sign-in diagnostics.** With the Worker variable `EDGEFETCH_AGENT_AUTH_LOG=1` (off by default), the Cloudflare
+  hub logs why it refused a node: unknown token, token for another site, shared token for a reserved site, no token,
+  or a malformed `AGENT_TOKENS` secret. The node's `agent_startup` log line now shows its token's dashboard prefix
+  (`efn_` and 6 characters, or only the length for other tokens), so you can compare it with Fleet → Node Tokens. The
+  dashboard's new-token box now says the node must use the same site ID.
+
+### Fixed
+- **`jobs` no longer claims full coverage it does not have.** A query search whose web search found no company job
+  board now reports `coverage: "partial"` (or `"none"`) with the reason, including how many web results came back,
+  instead of `"full"` from public feeds alone. A multi-word title with no job-board hits is searched once more without
+  quotes. A source that could not be read (Built In, a public feed) is listed in `warnings` and keeps coverage from
+  being `full`.
+- **Built In is off by default in `jobs`.** Its robots.txt now forbids its job search pages for every crawler, so the
+  default-on step failed silently on every call. `includeBuiltIn: true` still tries it and reports
+  `builtin_unavailable: robots` when refused.
+- **`remote: true` no longer returns postings marked hybrid or onsite** just because one of their locations says
+  "Remote". Postings the job board marks remote still pass even when their only location is an office city.
+  `includeHybrid: true` opts hybrid postings back in, and each posting says why it passed in `remoteBasis`.
+- **Pay listed in another currency is no longer called unknown.** With `minBase`, such postings now carry
+  `payCurrencyMismatch: true` instead of `payUnknown: true`. Greenhouse postings whose board listing shows no pay are
+  now checked on their own page when `minBase` is set, as `extract` does.
+- An Eightfold job page whose posting was taken down now returns "not found". Before, it returned "adapter unavailable,
+  retry shortly", so callers retried a page that will not come back.
+- A node now reports any request cut short by its own request timer as a timeout. Before, a source that had sent part
+  of its answer could come back as "not JSON" or another read error, so the hub could still try a second node.
+
+## [2.8.65] - 2026-12-15
+
+### Added
+- **Node tokens from the dashboard.** The Cloudflare hub's Fleet tab has a Node Tokens section: generate a token for a
+  site ID, rotate it, or revoke it, without `wrangler secret put AGENT_TOKENS`. The token is shown once and stored only
+  as a hash. Rotating or revoking disconnects that node at once. Tokens in the `AGENT_TOKENS` secret keep working, and
+  the shared `AGENT_TOKEN` cannot claim a site that has a dashboard token.
+
+## [2.8.64] - 2026-12-15
+
+### Fixed
+- The v2.8.63 fix that stops re-sending a timed-out extractor source to a second node now works. A node reported its
+  own request timer on an extractor source as "context canceled", so the hub did not see a timeout and still waited on
+  the second node (PubMed scrapes still took about 45 s while Europe PMC was slow). Nodes now report it as a timeout,
+  and the hub also accepts the old wording from nodes that are not yet updated.
+
+## [2.8.63] - 2026-12-15
+
+### Fixed
+- When a site's own extractor cannot read its source and the page itself is empty, `scrape` now answers `adapter_unavailable`
+  (HTTP 503, `retryable: true`) instead of `ok: true` with no content. PubMed did this while Europe PMC was slow: the page
+  answered HTTP 203 with an empty body. When the page does have content, a warning says the extractor's source failed.
+- When an extractor's source API times out at the site, the hub no longer sends the same request to a second node. The
+  other node waits on the same slow site, and `scrape` already falls back to the page itself. A slow Europe PMC answer
+  used to make one PubMed scrape take 49 s; the second wait (about 14 s) is now gone.
+
+## [2.8.62] - 2026-12-14
+
+### Security
+
+- **A self-hosted hub no longer runs without sign-in when its setup fails.** With a bad vault key or a damaged state file and only `MCP_TOKEN` set, the hub used to accept requests without a token. `edgefetch --mode=hub` now stops with an error.
+- **Removing a GitHub user ends their access.** Sessions, access tokens and refresh tokens on a self-hosted hub now follow the current `GITHUB_ALLOWED_USERS`, `SIGNUP_MODE` and `GITHUB_OWNER_ID`. Organisation membership is checked with GitHub again after five minutes, as on the Cloudflare hub.
+- **Connector tools must be listed before they are called.** A self-hosted hub now saves the list from `list_tools` and refuses a custom connector's tool that is not in it, so the tool allowlist and write consent always apply. Run `list_tools` once for connectors you added earlier.
+- **Signed-in members no longer see the operator's nodes or host statistics** on a self-hosted hub.
+- **Caller keys need the `mcp` scope for MCP at `/` too**, not only at `/mcp`.
+- **Custom request headers stay off once a redirect leaves the requested origin.** They were sent again when the redirect chain came back, or went to another port or scheme of the same host.
+- **Results no longer show the egress proxy's address** in `timing.remoteAddr` or in error messages.
+- **`--allow-private` no longer reaches cloud metadata addresses** such as `169.254.169.254`. Home and office networks stay reachable.
+- **Signed adapter packs have tighter limits.** A pack can no longer add an adapter that claims every host or uses an API key, or point such an adapter at a new domain or endpoint. Patterns that would be slow to run are refused, and a pack is valid for at most 180 days. Remote packs are off by default.
+
+### Fixed
+- A page with a `<` inside a script no longer comes back empty. Server-rendered Angular pages have such a script above
+  the content, and everything after it was dropped.
+- A result list no longer comes back as only its pager when the site wraps just the pager in `<article>`.
+- `ftc-cases` shows the date of the case again. Since v2.8.50 it took the date of the newest press release in the site menu.
+- `extract` asks for the HTML page when a site has its own extractor, as `scrape` does. Some stores answer with Markdown
+  otherwise, which the extractor cannot read: a BigCommerce product came back as the store's sign-in form.
+- `company-newsrooms` no longer lists the Share and Subscribe boxes of a Cision newsroom as press releases.
+- `jobs` finds postings on Workable boards again. The live Workable API links a posting without the company name, so the
+  company filter dropped every job and the answer was an empty list with full coverage.
+- `extract` on a job board keeps the job code, link, place, employment type and date of Workable postings, and the
+  location of Greenhouse postings.
+
+## [2.8.61] - 2026-12-14
+
+### Security
+- A page with one very long line of link reference markers (`]:`) no longer keeps the extractor busy. The time grew with
+  the square of the length: a 1 MB README took almost two minutes.
+
+## [2.8.60] - 2026-12-14
+
+### Fixed
+- `bosch-ebike-help` answers `not_found` for an error code that does not exist. It opened and rendered the help page, which
+  took about 20 seconds and returned a product menu as the result. An adapter can now name the text its endpoint writes in
+  such a 404 answer (`twin.notFoundText`).
+- `uscode-house` reads short sections of the US Code again. The site shows a notice on every page that some features are
+  "temporarily unavailable", and the extractor took a short page with that notice for an outage page.
+- Two site patterns added in v2.8.59 no longer run in full on every page.
+
+## [2.8.59] - 2026-12-14
+
+### Added
 - **A node runs several jobs at once**, so a slow page render no longer holds up quick fetches for other sites. The
   default is 3 jobs, or one per 128 MiB of `GOMEMLIMIT` when that is less. Set it with the add-on option `max_jobs`,
   `EDGEFETCH_MAX_JOBS` or `--max-jobs=<n>` (1 to 4; 1 runs jobs one after another, as before).
@@ -15,6 +166,20 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - Update the hub and the nodes in any order: an older node or an older hub keeps one job at a time.
 
 ### Fixed
+- `api-docs-portals` reads a page only when it holds an API reference (Redoc, Stoplight Elements or Swagger UI). It took
+  pages that only have a word such as "stoplight" in their text, and guides on documentation sites, and joined their
+  headings and lists into one paragraph. It now also gives the address of the spec when the page has a relative link, and
+  lists the operations of a Swagger UI page one per line.
+- Extractors that recognise a website platform on any host no longer take an article that only names the platform or links
+  to it. An article with a word such as "bullhorn", "blackboard" or "finalsite" lost its normal text to
+  `bullhorn-career-portal`, `blackboard-wcm` or `finalsite`; 31 extractors, among them `hubspot-cms`, `municipal-cms-pack`
+  and `newsletter-archives`, now look for the platform in the page's markup. `cms-price-transparency` asks for a link to a
+  price file. A Javadoc page with a name such as `VfsResource` is no longer read as a Finalsite school page.
+  `gorgias-reamaze` no longer takes an article that writes an address such as `assets.gorgias.help`.
+- A page, job feed, calendar or model reply with letters such as "İ", or with bytes that are not valid UTF-8, could stop
+  the program. The reader lowered the text, which changes its length, and then used positions from the copy.
+- An unexpected crash while a node reads one response now fails only that request with `internal_error` and writes
+  `crawl_request_panic` to the log. It used to end the node and all its other jobs.
 - When a newer copy of a job replaced one that was still running, the end of the old one could remove the cancel
   function of the new one.
 - `bicycle-brake-docs` and `bicycle-tire-specs` no longer claim home pages and product lists. They reported the sizes of
@@ -32,11 +197,64 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - `ecfr` no longer repeats a title's name ("Title 16—Commercial Practices — Commercial Practices").
 - `oracle-commerce` names a search after the search term and reads prices written as text.
 - RFC pages no longer show two colons after a label, and a page title is no longer taken from an icon.
+- Product lists that a page fades in while scrolling are read. A bike list returned only its introduction.
+- A menu that slides in on phones is no longer part of the page text.
+- `bosch-ebike-help` pages show the heading once, without the "Back" and share buttons. Menu entries are no longer
+  records.
+- Records show `&` as `&`, not `&amp;`, in all extractors and in `catalog`. Vendor and type filters with `&` match.
+- `courseleaf` reads the University of Texas catalog: full course numbers ("ACC 372T.13"), hours, descriptions and
+  requirements for every course, and the department as the title.
+- Status pages: Instatus pages list their components, a status.io feed is named after its host instead of an ID, and
+  GitHub's "Visit www.githubstatus.com" line is not a component.
+- `civicplus` reads the new CivicAlerts layout as a list with date, category, summary and link.
+- `readthedocs-sphinx` keeps headings, lists, links and code blocks. The text was one long line.
+- `klaviyo-attentive-forms` reads only home pages. It had claimed shop categories and help pages.
+- The bicycle part extractors list only links to documents as manuals, not menu entries such as "Brakes".
+- A `/sitemap.xml` address is requested once. `sap-rmk-jibe` asked for it a second time on every host.
+- An author, date or phone number already shown by the extractor is not repeated above it.
+- Smaller corrections: `freshdesk-portal` folders show when each article was updated, `agenda-portal-pack` names agenda
+  links and their date, `enterprise-ats-full` no longer uses "Single Position" as a job title, `peer-resale-fashion` shows
+  "Used" instead of "UsedCondition", and Google Sheets tables leave out the blank columns after the data.
 - Smaller corrections: `arcgis-hub` dates, `ftc-cases` matter numbers, `fpds-sam-contract-awards` and
   `readthedocs-sphinx` titles, `runsignup` yes/no fields, and `musicbrainz-coverart` image links.
 
 ### Changed
 - Stored Markdown is rebuilt on the next read (pipeline version 49), so cached pages get these fixes.
+- **Changelog, Reddit, sports, Puppet Forge, Prop 65, job board, FAQ, lyrics, Patreon and MusicBrainz pages are read by
+  pure-data specs (DSL batch 54).** 1,106 of 1,124 routes (98.4%) are pure data. This was the last batch. The output
+  changes where the old one was wrong or incomplete:
+  - `changelog-roadmap-pack`: boards and roadmaps of Canny are read, and all cards of a Productboard portal, with the
+    name of their tab; only 25 were. Entries keep their whole text with links, lists and code, and a day no longer gets a
+    time.
+  - `reddit-thread`: a comment holds only its own text, not the replies below it, and keeps paragraphs, quotes, lists and
+    code. Up to 200 comments are read instead of 25.
+  - `ncaa-espn`: a scoreboard lists every game as a table; the limit was 25. A game that has not started has no score.
+    Articles no longer end with share buttons and related stories.
+  - `ansible-puppet-forge` shows the readme of a module, its home page, its source and whether it is deprecated.
+  - `prop65-warnings` keeps the headings, lists and links of a page, and lists every row of a table of chemicals.
+  - `job-boards-jsonld-pack`: a job keeps its whole description with headings and lists, and all its places. A list of
+    jobs no longer takes the date and company of its first job, and a salary has no empty parts.
+  - `schema-faq-howto`: answers and steps keep links, lists and line breaks, and up to 200 are read.
+  - `genius-lyrics` no longer starts the text with the header of the page. The length limits are unchanged.
+  - `patreon-public` lists the latest posts of a creator. The old list showed the benefits of the tiers as posts. Tiers
+    have their price with the currency that the page gives, and the page of one post is read.
+  - `musicbrainz-coverart` keeps the links, the headings and all columns of a page.
+- JSON-LD with an unescaped quote or line break inside a text is read by all extractors.
+- `townnews-blox` finds an article that is not the first item of the page's JSON-LD.
+- **Forum, gist, parcel tracking, court and directory extractors are pure-data specs (DSL batch 53).** 1,096 of 1,124
+  routes (97.5%) are pure data. The output changes where the old one was wrong or incomplete:
+  - `xenforo-thread`, `vanilla-forums`, `classic-forum-pack` and `modern-community-pack`: quotes stand where the page has
+    them, with the page's own "X said:" line, quoted code keeps its lines, and links in posts are kept. All posts of a page are read, up to 50 or
+    more; the limit was 25. Replies on later pages have their number in the thread, and the first post there is no longer
+    called the original post. Times without a time zone no longer get one.
+  - `github-gist` keeps the indentation and empty lines of the code, and names the language.
+  - `aftership-tracking-page` and `branded-tracking-pack` read ParcelPanel pages and no longer read pages of other
+    services as tracking pages.
+  - `gorgias-reamaze` uses the article links of the page. Links built from a name alone did not work.
+  - `pacer-case-locator` and `state-court-portals` keep the links and the answers of a page, and show the heading once.
+  - `imdb-datasets` lists the dataset files that a page describes. `bandcamp` shows all tags of an album.
+  - `townnews-blox` shows author and date and leaves out teasers and donation requests.
+  - `chambermaster-growthzone` shows the whole address, opening hours and all of the "About" text of a member.
 - **Storefront, recipe, software and help center extractors are pure-data specs (DSL batch 52).** 1,081 of 1,124 routes
   (96.2%) are pure data. The output changes where the old one was wrong or incomplete:
   - `headless-commerce`, `legacy-cart` and `sfcc-demandware`: show availability, category, MPN, color, rating and

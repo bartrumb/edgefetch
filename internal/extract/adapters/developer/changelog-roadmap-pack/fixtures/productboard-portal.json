@@ -1,0 +1,19 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://portal.productboard.com/example/1-example-portal/tabs/2-released",
+  "mockPayload": "<!doctype html><html><head><title>Product Portal</title></head><body><div id=\"root\"></div><script>window.pbData = {\"portals\": [{\"name\": \"Example Product Portal\"}], \"portalTabs\": [{\"id\": \"t1\", \"name\": \"Under consideration\", \"slug\": \"1-under-consideration\", \"position\": 1}, {\"id\": \"t2\", \"name\": \"Released\", \"slug\": \"2-released\", \"position\": 2}], \"portalCardAssignments\": [{\"portalCardId\": \"c1\", \"portalTabId\": \"t1\", \"position\": 1}, {\"portalCardId\": \"c2\", \"portalTabId\": \"t2\", \"position\": 1}], \"portalCards\": [{\"id\": \"c1\", \"name\": \"Offline mode\", \"description\": \"Work without a network\\\\.\\n\\n- Read pages\\n- Edit drafts\\n\", \"updatedAt\": \"2026-10-31T11:39:23+00:00\"}, {\"id\": \"c2\", \"name\": \"Documents API\", \"description\": \"Read your documents from a program\\\\.\", \"updatedAt\": \"2026-09-01T11:39:23+00:00\"}]};</script></body></html>",
+  "expectTitleIncludes": "Example Product Portal",
+  "expectMarkdownIncludes": [
+    "## Documents API",
+    "**Tab**: Released",
+    "- Read pages"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ Extracts corporate newsrooms and RSS/Atom press release feeds from Prowly, Prezl
 
 ## Fixtures & Testing
 
+- [`fixtures/cision-share-boxes.json`](./fixtures/cision-share-boxes.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 

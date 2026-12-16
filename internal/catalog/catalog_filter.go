@@ -71,6 +71,7 @@ func FilterCatalogRecords(records []CatalogRecord, f CatalogRecordFilter) Catalo
 
 	matched := make([]CatalogRecord, 0, len(records))
 	for _, r := range records {
+		r = decodeRecordAmpersands(r)
 		if len(vendorFilters) > 0 {
 			rv := ""
 			if r.Vendor != nil {

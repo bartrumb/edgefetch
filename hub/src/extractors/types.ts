@@ -124,6 +124,8 @@ export interface SiteExtractorTwin {
   id: string;
   fetchUrl: string;
   fallbackFetchUrl?: string;
+  /** What the endpoint writes in a 404 answer when the entry does not exist (`twin_not_found_answer`). */
+  notFoundText?: string;
   /** Text document Go splices into a twin body lacking `intoField` (`twin_needs_companion` / `merge_twin_companion`). */
   companion?: TwinCompanion;
   kind: 'json' | 'text';

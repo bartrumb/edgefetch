@@ -35,5 +35,134 @@ htmlRoutes:
         - www.alljobs.co.il
         - alljobs.co.il
       exactSegments: false
-    uses: legacy/job_boards_jsonld_html
-    justification: "Repairs unescaped double quotes inside malformed CareerArc JobPosting JSON-LD string literals via a linear state-machine scanner before normalizing multi-location postings."
+    mode: dsl_v2
+    dslV2:
+      guard: { requireVars: [ title ] }
+      source:
+        kind: html
+        html:
+          jsonLd: { postings: { types: [ JobPosting ], exactTypes: true, nested: true, resolveRefs: [ hiringOrganization, jobLocation, baseSalary ], maxNodes: 100 } }
+      collections:
+        jobs: { arrayPath: postings, filter: { all: [ { field: title, op: matches, value: '\S' } ] }, limit: 100 }
+        # One place can have a list of addresses.
+        spots: { arrayPath: jobs, unnest: [ { childPath: jobLocation, scalarRows: true }, { childPath: address, scalarRows: true } ], limit: 20 }
+      vars:
+        count: { lenOf: jobs }
+        # A page with several postings is a list; the facts of one posting are shown only when there is one.
+        single: { coalesceVars: [ count ], steps: [ { op: when, when: { op: equals, value: '1' } } ] }
+        many: { coalesceVars: [ count ], steps: [ { op: when, when: { op: gt, num: 1 } } ] }
+        site: { template: '{requestUrl}', steps: [ { op: regex, mode: capture, pattern: '^https?://([^/:?#]+)', group: 1 } ] }
+        job: { paths: [ 'jobs[0].title' ], steps: [ { op: plainField, maxChars: 300 } ] }
+        company: { whenVars: [ single ], paths: [ 'jobs[0].hiringOrganization.name', 'jobs[0].hiringOrganization[0].name', 'jobs[0].hiringOrganization' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
+        jobAt: { whenVars: [ single, job, company ], template: '{job} — {company}' }
+        listTitle: { whenVars: [ many ], cssText: [ h1, 'head title', title ], steps: [ { op: plainField, maxChars: 300 } ] }
+        title: { coalesceVars: [ jobAt, listTitle, job ] }
+        places:
+          whenVars: [ single ]
+          paths: [ spots ]
+          join: '; '
+          limit: 10
+          dedupe: {}
+          eachVars:
+            street: { paths: [ streetAddress ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+            city: { paths: [ addressLocality ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+            region: { paths: [ addressRegion ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+            code: { paths: [ postalCode ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 40 } ] }
+            country: { paths: [ addressCountry.name, addressCountry ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }
+            whole: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
+            parts: { template: '{city}', steps: [ { op: joinNonEmpty, sep: ', ', values: [ '{street}', '{city}', '{region}', '{code}', '{country}' ] } ] }
+            place: { coalesceVars: [ parts, whole ] }
+          each: { whenVars: [ place ], template: '{place}' }
+        remote: { whenVars: [ single ], paths: [ 'jobs[0].jobLocationType' ], steps: [ { op: regex, mode: match, pattern: '(?i)^\s*TELECOMMUTE\s*$' }, { op: when, when: { op: truthy }, then: Remote } ] }
+        location: { template: '{places}', steps: [ { op: joinNonEmpty, sep: '; ', values: [ '{places}', '{remote}' ] } ] }
+        kind: { whenVars: [ single ], paths: [ 'jobs[0].employmentType' ], join: ', ', limit: 6, steps: [ { op: plainField, maxChars: 120 } ] }
+        payCurrency: { whenVars: [ single ], paths: [ 'jobs[0].baseSalary.currency' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8 } ] }
+        payLow: { whenVars: [ single ], paths: [ 'jobs[0].baseSalary.value.minValue', 'jobs[0].baseSalary.value.value', 'jobs[0].baseSalary.value', 'jobs[0].baseSalary' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+        payHigh: { whenVars: [ single ], paths: [ 'jobs[0].baseSalary.value.maxValue' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 }, { op: when, when: { op: equals, valueVar: payLow, not: true } } ] }
+        payUnit: { whenVars: [ single ], paths: [ 'jobs[0].baseSalary.value.unitText' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower } ] }
+        payRange: { whenVars: [ payLow, payHigh ], template: '{payLow}–{payHigh}' }
+        payAmount: { coalesceVars: [ payRange, payLow, payHigh ] }
+        payPer: { whenVars: [ payUnit ], template: 'per {payUnit}' }
+        salary: { whenVars: [ payAmount ], template: '{payAmount}', steps: [ { op: joinNonEmpty, sep: ' ', values: [ '{payCurrency}', '{payAmount}', '{payPer}' ] } ] }
+        posted: { whenVars: [ single ], paths: [ 'jobs[0].datePosted' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+        closes: { whenVars: [ single ], paths: [ 'jobs[0].validThrough' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+        jobId: { whenVars: [ single ], paths: [ 'jobs[0].identifier.value', 'jobs[0].identifier' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 60 } ] }
+        industry: { whenVars: [ single ], paths: [ 'jobs[0].industry' ], join: ', ', limit: 6, steps: [ { op: plainField, maxChars: 120 } ] }
+        text: { whenVars: [ single ], paths: [ 'jobs[0].description' ], pathTypes: [ string ] }
+        description: { whenVars: [ single ], coalesceVars: [ text ], steps: [ { op: plainField, maxChars: 300 } ] }
+        longText: { coalesceVars: [ text ], steps: [ { op: plainField, maxChars: 3000 } ] }
+        details: { whenVars: [ single ], paths: [ 'jobs[0].description' ], pathTypes: [ string ], steps: [ { op: htmlToMd } ], markdownFormatted: true }
+        ownUrl: { whenVars: [ single ], paths: [ 'jobs[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+        pageUrl: { template: '{requestUrl}', steps: [ { op: regex, pattern: '^https://\S+$' } ] }
+        url: { whenVars: [ single ], coalesceVars: [ ownUrl, pageUrl ] }
+        recordSite: { whenVars: [ single ], template: '{site}' }
+        recordTitle: { whenVars: [ single ], template: '{job}' }
+      emit:
+        titleTemplate: '{title}'
+        descriptionVar: description
+        authorVar: company
+        publishedTimeVar: posted
+        bullets:
+          - { label: Jobs, template: '{count}', whenVar: many }
+          - { label: Company, template: '{company}', whenVar: company }
+          - { label: Location, template: '{location}', whenVar: location }
+          - { label: Employment Type, template: '{kind}', whenVar: kind }
+          - { label: Salary, template: '{salary}', whenVar: salary }
+          - { label: Posted, template: '{posted}', whenVar: posted }
+          - { label: Apply By, template: '{closes}', whenVar: closes }
+          - { label: Job ID, template: '{jobId}', whenVar: jobId }
+          - { label: Industry, template: '{industry}', whenVar: industry }
+          - { label: Source, template: '`{site}`', whenVar: site }
+        sections:
+          - { heading: Description, textVar: details, whenVar: details }
+          - arrayPath: jobs
+            whenVar: many
+            itemVars:
+              job: { paths: [ title ], steps: [ { op: plainField, maxChars: 300 } ] }
+              company: { paths: [ hiringOrganization.name, 'hiringOrganization[0].name', hiringOrganization ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
+              places:
+                paths: [ 'jobLocation' ]
+                join: '; '
+                limit: 10
+                dedupe: {}
+                eachVars:
+                  street: { paths: [ address.streetAddress, 'address[0].streetAddress' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  city: { paths: [ address.addressLocality, 'address[0].addressLocality' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  region: { paths: [ address.addressRegion, 'address[0].addressRegion' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  code: { paths: [ address.postalCode, 'address[0].postalCode' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 40 } ] }
+                  country: { paths: [ address.addressCountry.name, address.addressCountry, 'address[0].addressCountry' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 100 } ] }
+                  whole: { paths: [ address, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
+                  parts: { template: '{city}', steps: [ { op: joinNonEmpty, sep: ', ', values: [ '{street}', '{city}', '{region}', '{code}', '{country}' ] } ] }
+                  place: { coalesceVars: [ parts, whole ] }
+                each: { whenVars: [ place ], template: '{place}' }
+              currency: { paths: [ baseSalary.currency ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 8 } ] }
+              low: { paths: [ baseSalary.value.minValue, baseSalary.value.value, baseSalary.value, baseSalary ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 80 } ] }
+              high: { paths: [ baseSalary.value.maxValue ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 20 }, { op: when, when: { op: equals, valueVar: low, not: true } } ] }
+              unit: { paths: [ baseSalary.value.unitText ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 20 }, { op: case, case: lower } ] }
+              range: { whenVars: [ low, high ], template: '{low}–{high}' }
+              amount: { coalesceVars: [ range, low, high ] }
+              per: { whenVars: [ unit ], template: 'per {unit}' }
+              salary: { whenVars: [ amount ], template: '{amount}', steps: [ { op: joinNonEmpty, sep: ' ', values: [ '{currency}', '{amount}', '{per}' ] } ] }
+              posted: { paths: [ datePosted ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+              url: { paths: [ url ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https://' } ] }
+              excerpt: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 600 } ] }
+              link: { whenVars: [ url ], template: '[{job}]({url})', safeMarkdownTpl: true, markdownFormatted: true }
+              label: { coalesceVars: [ link, job ] }
+            columns:
+              - { header: Title, template: '{label}' }
+              - { header: Company, template: '{company}' }
+              - { header: Location, template: '{places}' }
+              - { header: Salary, template: '{salary}' }
+              - { header: Posted, template: '{posted}' }
+            collectLinkVars: [ url ]
+            recordTypes:
+              title: { type: string, template: '{job}' }
+              company: { type: string, template: '{company}' }
+              location: { type: string, template: '{places}' }
+              salary: { type: string, template: '{salary}' }
+              datePosted: { type: string, template: '{posted}' }
+              description: { type: string, template: '{excerpt}' }
+              url: { type: string, template: '{url}' }
+              source: { type: string, template: '{site}' }
+        linksVars: [ url ]
+        recordFields: { title: '{recordTitle}', company: '{company}', location: '{location}', employmentType: '{kind}', salary: '{salary}', datePosted: '{posted}', validThrough: '{closes}', jobId: '{jobId}', industry: '{industry}', description: '{longText}', url: '{url}', source: '{recordSite}' }

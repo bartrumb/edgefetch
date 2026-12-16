@@ -243,7 +243,7 @@ func TestBatch38PlainFieldEscapeMarkdown(t *testing.T) {
 	if doc.Markdown != wantMD {
 		t.Fatalf("Markdown mismatch:\ngot:  %q\nwant: %q", doc.Markdown, wantMD)
 	}
-	wantRecTitle := `R&amp;D \[Pro\] \*Carbon\* \_3044\_ \#1 &lt;Tag&gt; \[x\] \(\#)`
+	wantRecTitle := `R&D \[Pro\] \*Carbon\* \_3044\_ \#1 &lt;Tag&gt; \[x\] \(\#)`
 	if len(doc.Records) != 1 || doc.Records[0]["sku"] != `prod\_01K4\_A` || doc.Records[0]["title"] != wantRecTitle {
 		t.Fatalf("unexpected record: %#v", doc.Records)
 	}

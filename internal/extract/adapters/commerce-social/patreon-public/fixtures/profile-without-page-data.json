@@ -1,0 +1,17 @@
+{
+  "adapterId": "patreon-public",
+  "mode": "html",
+  "inputUrl": "https://www.patreon.com/ExampleBirds",
+  "mockPayload": "<!doctype html><html><head><title>Example Birds | Patreon</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"ProfilePage\", \"mainEntity\": {\"@type\": \"Person\", \"name\": \"Example Birds\", \"url\": \"https://www.patreon.com/ExampleBirds\", \"description\": \"Hello, we draw birds.New films come out every month.\"}}</script></head><body><main>Join now</main></body></html>",
+  "expectTitleIncludes": "Example Birds",
+  "expectMarkdownIncludes": [
+    "## About\n\nHello, we draw birds."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

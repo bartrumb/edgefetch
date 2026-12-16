@@ -47,6 +47,10 @@ htmlRoutes:
                   text:
                     cssText:
                       - :scope
+                  label:
+                    cssAttr:
+                      selector: :scope
+                      attr: aria-label
             tables:
               rows:
                 css: body
@@ -168,15 +172,40 @@ htmlRoutes:
             - header: URL
               template: "{rowUrl}"
           itemVars:
-            rowTitle:
+            # eScribe writes only the file format on the document links and names the meeting in their label.
+            namedLabel:
+              paths:
+                - label
+              steps:
+                - op: when
+                  when:
+                    field: text
+                    op: matches
+                    value: (?i)^\s*(?:html|pdf|docx?|view|download)\s*$
+            linkText:
               paths:
                 - text
+            rowTitle:
+              coalesceVars:
+                - namedLabel
+                - linkText
             rowUrl:
               paths:
                 - href
               steps:
                 - op: resolveUrl
+            labelDate:
+              paths:
+                - label
+              steps:
+                - op: regex
+                  mode: capture
+                  pattern: \b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}\b
             rowDate:
+              coalesceVars:
+                - textDate
+                - labelDate
+            textDate:
               paths:
                 - text
               steps:

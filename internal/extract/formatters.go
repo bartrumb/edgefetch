@@ -1535,7 +1535,7 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 	}
 	bounded := truncateUTF8SafeFullDocGo(raw, maxHTMLScanCharsFullDocGo)
 	unfolded := reUnfoldLinesFmtGo.ReplaceAllString(bounded, "")
-	upperUnfolded := strings.ToUpper(unfolded)
+	lowerUnfolded := LowerASCII(unfolded)
 
 	formatIcsDate := func(v string) string {
 		clean := strings.TrimSpace(v)
@@ -1561,7 +1561,7 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 
 	calName := ""
 	calDesc := ""
-	firstVeventIdx := strings.Index(upperUnfolded, "BEGIN:VEVENT")
+	firstVeventIdx := strings.Index(lowerUnfolded, "begin:vevent")
 	headerEnd := len(unfolded)
 	if firstVeventIdx >= 0 {
 		headerEnd = firstVeventIdx
@@ -1585,27 +1585,27 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 
 	var eventSections []string
 	var structuredEvents []map[string]any
-	const beginMarker = "BEGIN:VEVENT"
-	const endMarker = "END:VEVENT"
+	const beginMarker = "begin:vevent"
+	const endMarker = "end:vevent"
 	scanPos := len(unfolded)
 	if firstVeventIdx >= 0 {
 		scanPos = firstVeventIdx
 	}
-	for scanPos < len(upperUnfolded) && len(eventSections) < 50 {
-		relB := strings.Index(upperUnfolded[scanPos:], beginMarker)
+	for scanPos < len(lowerUnfolded) && len(eventSections) < 50 {
+		relB := strings.Index(lowerUnfolded[scanPos:], beginMarker)
 		if relB < 0 {
 			break
 		}
 		bIdx := scanPos + relB
 		afterBegin := bIdx + len(beginMarker)
-		if afterBegin < len(upperUnfolded) {
-			nc := upperUnfolded[afterBegin]
+		if afterBegin < len(lowerUnfolded) {
+			nc := lowerUnfolded[afterBegin]
 			if nc != '\n' && nc != '\r' && nc != ' ' && nc != '\t' {
 				scanPos = afterBegin
 				continue
 			}
 		}
-		relE := strings.Index(upperUnfolded[afterBegin:], endMarker)
+		relE := strings.Index(lowerUnfolded[afterBegin:], endMarker)
 		if relE < 0 {
 			break
 		}

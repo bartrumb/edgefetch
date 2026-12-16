@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func (s *ATSPreFetchSpec) formatWWRFeed(rawBody string) *ATSFormattedResult {
@@ -119,7 +121,7 @@ func extractLinearXMLSimpleTag(xml, tag string) string {
 	tagLow := strings.ToLower(tag)
 	openToken := "<" + tagLow
 	closeToken := "</" + tagLow + ">"
-	lower := strings.ToLower(xml)
+	lower := extract.LowerASCII(xml)
 	openIdx := strings.Index(lower, openToken)
 	if openIdx < 0 {
 		return ""
@@ -170,7 +172,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 	out := make([]StructuredJobRecord, 0, 16)
 	switch feedID {
 	case "weworkremotely":
-		lower := strings.ToLower(rawBody)
+		lower := extract.LowerASCII(rawBody)
 		pos := 0
 		for pos < len(rawBody) && len(out) < 100 {
 			openIdx := strings.Index(lower[pos:], "<item")

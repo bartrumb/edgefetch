@@ -1,0 +1,13 @@
+{
+  "adapterId": "chambermaster-growthzone",
+  "mode": "html",
+  "inputUrl": "https://business.lumotownchamber.example/list/member/north-street-bread-501",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>North Street Bread | Bakers - Lumotown Chamber</title></head><body><h1 class=\"gz-pagetitle\">North Street Bread</h1><div class=\"gz-details-categories\"><span class=\"gz-cat\">Bakers</span><span class=\"gz-cat\">Cafes</span></div><span class=\"gz-street-address\">14 North Street</span><span class=\"gz-address-city\">Lumotown</span> <span itemprop=\"addressRegion\">TX</span> <span itemprop=\"postalCode\">76001</span><span itemprop=\"telephone\">(555) 010-4410</span><a itemprop=\"url\" href=\"https://northstreetbread.example/\">Visit</a><div class=\"gz-card-social\"><a href=\"https://social.example/northstreetbread\">F</a></div><div class=\"gz-details-hours\"><h3>Hours:</h3><p>Monday to Friday 7 to 15</p></div><div class=\"gz-details-about\"><h2>About</h2><p>Sourdough since 1998.</p><p>We bake on site.</p></div></body></html>",
+  "expectTitleIncludes": "North Street Bread",
+  "expectMarkdownIncludes": [
+    "Bakers, Cafes",
+    "14 North Street, Lumotown TX 76001",
+    "Monday to Friday 7 to 15",
+    "We bake on site."
+  ]
+}

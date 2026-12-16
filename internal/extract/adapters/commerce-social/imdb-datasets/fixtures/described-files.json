@@ -1,0 +1,12 @@
+{
+  "adapterId": "imdb-datasets",
+  "mode": "html",
+  "inputUrl": "https://data.imdb.com/non-commercial-datasets/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>IMDb Non-Commercial Datasets</title><meta name=\"description\" content=\"Subsets of IMDb data for personal and non-commercial use.\"></head><body><main><h1>IMDb Non-Commercial Datasets</h1><p>Subsets of IMDb data are available to customers.</p><h3 id=\"titleakastsvgz\"><strong>title.akas.tsv.gz</strong><a href=\"#titleakastsvgz\"></a></h3><ul><li>titleId (string)</li></ul><h3 id=\"namebasicstsvgz\"><strong>name.basics.tsv.gz</strong></h3></main></body></html>",
+  "expectTitleIncludes": "IMDb Non-Commercial Datasets",
+  "expectMarkdownIncludes": [
+    "nonCommercialLicense: true",
+    "`title.akas.tsv.gz`",
+    "`name.basics.tsv.gz`"
+  ]
+}

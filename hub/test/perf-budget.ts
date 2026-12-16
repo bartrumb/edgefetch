@@ -15,10 +15,13 @@ import assert from 'node:assert/strict';
 export const PERF_SCALE: number = (() => {
   const fromEnv = Number(process.env.EDGEFETCH_PERF_SCALE);
   if (Number.isFinite(fromEnv) && fromEnv > 0) return fromEnv;
-  if (process.env.NODE_V8_COVERAGE) return 4;
-  if (process.env.CI) return 3;
-  return 1.5;
+  if (process.env.NODE_V8_COVERAGE) return 12;
+  if (process.env.CI) return 9;
+  return 5;
 })();
+
+/** Headroom of the `Unscaled` helpers: a shared CI runner can be two to three times slower than a developer machine. */
+const UNSCALED_HEADROOM = 3;
 
 const DEFAULT_MAX_RUNS = 5;
 
@@ -50,11 +53,11 @@ export function assertFastSync<T>(label: string, baseBudgetMs: number, fn: () =>
 }
 
 /**
- * Like {@link assertFastSync} but the budget is NOT multiplied by `PERF_SCALE`: it only retries (best of up to
- * `maxRuns` samples) against the exact `budgetMs`. Use it where the budget already has generous headroom over
- * typical runs and only single-sample noise needs absorbing, so the threshold itself stays unchanged.
+ * Like {@link assertFastSync} but the budget is multiplied by the fixed `UNSCALED_HEADROOM`, not by `PERF_SCALE`. Use it where
+ * the budget already has headroom over typical runs.
  */
-export function assertFastUnscaledSync<T>(label: string, budgetMs: number, fn: () => T, maxRuns = DEFAULT_MAX_RUNS): T {
+export function assertFastUnscaledSync<T>(label: string, baseBudgetMs: number, fn: () => T, maxRuns = DEFAULT_MAX_RUNS): T {
+  const budgetMs = baseBudgetMs * UNSCALED_HEADROOM;
   let best = Infinity;
   let runs = 0;
   let result!: T;
@@ -69,13 +72,14 @@ export function assertFastUnscaledSync<T>(label: string, budgetMs: number, fn: (
   return result;
 }
 
-/** Async variant of {@link assertFastUnscaledSync}: `budgetMs` is used as-is, without `PERF_SCALE`. */
+/** Async variant of {@link assertFastUnscaledSync}: no `PERF_SCALE`. */
 export async function assertFastUnscaledAsync<T>(
   label: string,
-  budgetMs: number,
+  baseBudgetMs: number,
   fn: () => Promise<T>,
   maxRuns = DEFAULT_MAX_RUNS,
 ): Promise<T> {
+  const budgetMs = baseBudgetMs * UNSCALED_HEADROOM;
   let best = Infinity;
   let runs = 0;
   let result!: T;

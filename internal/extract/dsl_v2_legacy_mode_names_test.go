@@ -655,6 +655,33 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"hubspot_cms_html", "developer/hubspot-cms", []string{"blog-post.json", "default.json"}},
 		{"servicenow_kb_html", "developer/servicenow-kb", []string{"default.json", "shown-article.json"}},
 		{"salesforce_knowledge_html", "developer/salesforce-knowledge", []string{"article-parts.json", "default.json"}},
+		// DSL v2 batch 53: forums, gists, parcel tracking, courts and directories.
+		{"xenforo_html", "commerce-social/xenforo-thread", []string{"default.json", "second-page.json"}},
+		{"gist_files", "developer/github-gist", []string{"code-and-notes.json"}},
+		{"vanilla_forums_html", "commerce-social/vanilla-forums", []string{"thread-page.json"}},
+		{"classic_forum_pack_html", "commerce-social/classic-forum-pack", []string{"default.json", "phpbb-topic.json", "vbulletin-thread.json"}},
+		{"modern_community_pack_html", "commerce-social/modern-community-pack", []string{"bettermode-post.json", "circle-post.json", "default.json"}},
+		{"aftership_tracking_html", "commerce-social/aftership-tracking-page", []string{"default.json", "shown-shipment.json"}},
+		{"branded_tracking_pack_html", "commerce-social/branded-tracking-pack", []string{"default.json", "parcelpanel-page.json"}},
+		{"gorgias_reamaze_html", "commerce-social/gorgias-reamaze", []string{"default.json", "gorgias-category.json", "reamaze-article.json", "reamaze-topics.json"}},
+		{"imdb_datasets_html", "commerce-social/imdb-datasets", []string{"described-files.json"}},
+		{"bandcamp_html", "commerce-social/bandcamp", []string{"album-page.json", "default.json"}},
+		{"townnews_blox_html", "commerce-social/townnews-blox", []string{"default.json", "page-article.json"}},
+		{"chambermaster_html", "commerce-social/chambermaster-growthzone", []string{"category-list.json", "default.json", "member-page.json"}},
+		{"pacer_case_locator_html", "public-records/pacer-case-locator", []string{"default.json", "find-a-case.json"}},
+		{"state_court_portals_html", "public-records/state-court-portals", []string{"court-page.json", "default.json"}},
+		{"laserfiche_missing_repo_html", "public-records/laserfiche-weblink", []string{"crawler-list.json", "missing-repository.json"}},
+		// DSL v2 batch 54: changelogs, threads, sports, jobs, questions and lyrics.
+		{"changelog_roadmap_html", "developer/changelog-roadmap-pack", []string{"beamer-feed.json", "canny-board.json", "canny-changelog.json", "canny-home.json", "default.json", "headway-widget.json", "launchnotes-page.json", "productboard-portal.json"}},
+		{"reddit_shreddit", "commerce-social/reddit-thread", []string{"default.json"}},
+		{"ncaa_espn_html", "commerce-social/ncaa-espn", []string{"default.json", "ncaa-article.json", "scoreboard-page.json"}},
+		{"puppet_forge_html", "developer/ansible-puppet-forge", []string{"default.json", "forge-readme.json"}},
+		{"prop65_warnings_html", "public-records/prop65-warnings", []string{"chemical-list.json", "default.json", "fact-sheet.json", "page-with-odd-text.json", "page-without-main.json"}},
+		{"job_boards_jsonld_html", "jobs/job-boards-jsonld-pack", []string{"default.json", "salary-and-places.json", "several-postings.json"}},
+		{"schema_faq_howto_html", "public-records/schema-faq-howto", []string{"default.json", "faq-with-html.json", "howto-plain-steps.json", "howto-sections.json"}},
+		{"genius_lyrics_html", "commerce-social/genius-lyrics", []string{"azlyrics.json", "default.json", "genius-without-state.json", "musixmatch.json", "songmeanings.json"}},
+		{"patreon_public_html", "commerce-social/patreon-public", []string{"default.json", "post-for-members.json", "post.json", "profile-without-page-data.json"}},
+		{"musicbrainz_html", "commerce-social/musicbrainz-coverart", []string{"artist-discography-synthetic.json", "release-tracklist-synthetic.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

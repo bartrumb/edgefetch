@@ -1,0 +1,20 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://headwayapp.co/example-changelog",
+  "mockPayload": "<!doctype html><html><head><title>Example changelog</title></head><body><h1>Example changelog</h1><div class=\"changelogItem\"><h2 class=\"title\"><a href=\"/example-changelog/new-editor-1\">New editor</a></h2><h3 class=\"category\">improvement</h3><time datetime=\"2026-11-02T08:00:00Z\">Nov 2, 2026</time><div class=\"content\"><p>The editor has <em>new</em> shortcuts.</p><pre><code>ctrl + k\nctrl + j</code></pre></div></div></body></html>",
+  "expectTitleIncludes": "Example changelog",
+  "expectMarkdownIncludes": [
+    "## New editor",
+    "**Published**: 2026-11-02T08:00:00Z",
+    "**Category**: improvement",
+    "ctrl + j"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

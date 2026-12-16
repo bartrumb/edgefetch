@@ -1,0 +1,14 @@
+{
+  "adapterId": "vanilla-forums",
+  "mode": "html",
+  "inputUrl": "https://forum.onshape.com/discussion/41877/mirror-a-slot-pattern",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Mirror a slot pattern — Onshape</title><meta property=\"og:title\" content=\"Mirror a slot pattern\"></head><body><div class=\"PageTitle\"><h1>Mirror a slot pattern</h1></div><div class=\"MessageList Discussion\"><div id=\"Discussion_41877\" class=\"Item ItemDiscussion pageBox\"><div class=\"Item-Header\"><div class=\"AuthorWrap\"><span class=\"Author\"><a href=\"https://forum.onshape.com/profile/LenaVoss\" class=\"Username js-userCard\">LenaVoss</a></span><span class=\"AuthorInfo\"><span class=\"MItem RoleTitle\">Member</span></span></div><div class=\"Meta\"><span class=\"MItem DateCreated\"><a href=\"https://forum.onshape.com/discussion/41877/mirror-a-slot-pattern\" class=\"Permalink\"><time title=\"November 21\" datetime=\"2026-11-21T17:12:28+00:00\">November 21</time></a></span></div></div><div class=\"Item-Body\"><div class=\"Message userContent\"><p>The slots move when I mirror them. See <a href=\"https://cad.onshape.com/documents/0a1\">my part</a>.</p><ol><li>Draw one slot</li><li>Mirror it</li></ol></div><div class=\"Reactions\">Like 2</div></div></div></div><ul class=\"MessageList DataList Comments\"><li id=\"Comment_135002\" class=\"Item ItemComment pageBox\"><div class=\"Item-Header\"><div class=\"AuthorWrap\"><span class=\"Author\"><a href=\"https://forum.onshape.com/profile/hen_top\" class=\"Username js-userCard\">hen_top</a></span><span class=\"AuthorInfo\"><span class=\"MItem RoleTitle\">Member</span></span></div><div class=\"Meta\"><span class=\"MItem DateCreated\"><a href=\"/discussion/comment/135002/#Comment_135002\" class=\"Permalink\"><time title=\"November 24\" datetime=\"2026-11-24T07:20:10+00:00\">November 24</time></a></span></div></div><div class=\"Item-Body\"><div class=\"Message userContent\"><blockquote class=\"Quote\"><p>The slots move when I mirror them.</p></blockquote><p>Mirror the <strong>feature</strong>, not the sketch.</p></div><div class=\"Reactions\">Like 2</div></div></li></ul></body></html>",
+  "expectTitleIncludes": "Mirror a slot pattern",
+  "expectMarkdownIncludes": [
+    "LenaVoss",
+    "2026-11-21T17:12:28+00:00",
+    "- Draw one slot",
+    "> The slots move when I mirror them.",
+    "hen_top"
+  ]
+}

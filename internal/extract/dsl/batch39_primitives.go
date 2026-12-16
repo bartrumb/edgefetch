@@ -1035,6 +1035,11 @@ func ValidateSelectAllStructuredFields(sa HTMLSelectAllSpec) string {
 	for _, name := range sortedMapKeys(sa.Fields) {
 		fs := sa.Fields[name]
 		otherReaders := len(fs.CSSText) > 0 || fs.CSSAttr != nil || fs.CSSAllText != nil || len(fs.CSSHTMLToMd) > 0 || fs.CSSRichText != nil || fs.StripTags
+		if fs.CSSAllText != nil {
+			if msg := validateCodeFile(*fs.CSSAllText); msg != "" {
+				return "fields." + name + ".cssAllText." + msg
+			}
+		}
 		if fs.DLKv != nil {
 			at := "fields." + name + ".dlKv"
 			if len(fs.DLKv.CSS) > 256 || (fs.DLKv.CSS != "" && strings.TrimSpace(fs.DLKv.CSS) == "") {

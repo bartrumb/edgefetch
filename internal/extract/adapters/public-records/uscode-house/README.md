@@ -26,6 +26,7 @@ HTML extractor for U.S. House Office of the Law Revision Counsel United States C
 - [`fixtures/browse.json`](./fixtures/browse.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/service-notice-banner.json`](./fixtures/service-notice-banner.json)
+- [`fixtures/temporary-site-section.json`](./fixtures/temporary-site-section.json)
 
 ```bash
 npm --prefix hub run adapter:test -- uscode-house

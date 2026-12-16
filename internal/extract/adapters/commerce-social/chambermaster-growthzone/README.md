@@ -5,7 +5,7 @@ Universal extractor for chamber-of-commerce member directories and event calenda
 
 - **ID:** `chambermaster-growthzone`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `business.fortworthchamber.com`, `www.brownstownchamber.org`, `*.chambermaster.com`, `*.growthzoneapp.com`
@@ -20,11 +20,13 @@ Universal extractor for chamber-of-commerce member directories and event calenda
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `chambermaster-growthzone` | `*` | `legacy/chambermaster_html` ([round2RunChamberMaster](../../../round2_platforms_html.go#L36-L193)) | Migrate me: `needs-primitive:html-table-kv` — Parses ChamberMaster and GrowthZone member directory cards, contact fields, and chamber events. |
+| `html` | `chambermaster-growthzone` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/category-list.json`](./fixtures/category-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/member-page.json`](./fixtures/member-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- chambermaster-growthzone

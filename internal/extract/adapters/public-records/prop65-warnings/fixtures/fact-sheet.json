@@ -1,0 +1,20 @@
+{
+  "adapterId": "prop65-warnings",
+  "mode": "html",
+  "inputUrl": "https://www.p65warnings.ca.gov/fact-sheets/lead",
+  "mockPayload": "<!doctype html><html><head><title>Lead - Proposition 65 Warnings</title></head><body><article><h1>Lead</h1><p>Lead (CAS 7439-92-1) is on the Proposition 65 list.</p><h2>How does exposure occur?</h2><ul><li>Old paint</li><li>Some pottery</li></ul><h2>How can I reduce exposure?</h2><ol><li>Wash hands.</li><li>See <a href=\"https://www.epa.gov/lead\">the EPA page</a>.</li></ol></article></body></html>",
+  "expectTitleIncludes": "Lead",
+  "expectMarkdownIncludes": [
+    "**CAS Number**: `7439-92-1`",
+    "## How does exposure occur?",
+    "- Old paint",
+    "[the EPA page](https://www.epa.gov/lead)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

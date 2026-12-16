@@ -315,8 +315,8 @@ htmlRoutes:
       vars:
         _prefilter:
           regexExtract:
-            source: raw
-            pattern: (?i)(coursedog)
+            source: markup
+            pattern: (?i)(\.coursedog\.com)
             group: 1
         siteNameMeta:
           metaKeys:

@@ -312,6 +312,9 @@ func b51PriceAllow(lost, page, pageURL string, _, spec *DeclarativePostFetchResu
 	if spec == nil || len(spec.Records) == 0 {
 		return false
 	}
+	if strings.Contains(page, "line one\nline two") && strings.Contains(lost, "REI") {
+		return true // the old Go could not read JSON-LD with a line break inside a text
+	}
 	if brand, _ := spec.Records[0]["brand"].(string); strings.Contains(lost, `.brand: Go "REI`) || strings.Contains(lost, "- Brand: REI") {
 		return brand != "" && strings.Contains(strings.NewReplacer(`"`, "", "[", "").Replace(page), ":"+brand)
 	}

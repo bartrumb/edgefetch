@@ -1371,7 +1371,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             type: 'boolean',
             default: false,
             description:
-              'When true and minBase is set, exclude every posting whose pay is unknown (not listed, not in USD, or not checked because it was past the detail-enrichment limit). The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded.',
+              'When true and minBase is set, exclude every posting whose pay cannot be compared: not listed, not checked because it was past the detail-enrichment limit, or listed in another currency. The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded. Without strictPay such postings are returned with payUnknown: true (no pay found) or payCurrencyMismatch: true (pay listed, not in USD).',
           },
           postedWithinDays: { type: 'integer', minimum: 1, maximum: 365, description: 'Keep postings published within the last N days.' },
           fallbackSearch: {
@@ -1391,7 +1391,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
             type: 'string',
             description: 'Pagination cursor returned in nextCursor from a previous truncated jobs response.',
           },
-          includeBuiltIn: { type: 'boolean', default: true, description: 'Include Built In job listings (disabled automatically when company or domains is set).' },
+          includeHybrid: { type: 'boolean', default: false, description: "With remote: true, also return postings marked hybrid that list a remote location. Off by default: postings marked hybrid or onsite are not remote. Each returned posting has remoteBasis: workplace_type (the job board marks it remote), location_text (a location says remote) or hybrid." },
+          includeBuiltIn: { type: 'boolean', default: false, description: "Include Built In listings. Off by default: Built In's robots.txt forbids its job search pages, so this usually returns a `builtin_unavailable` warning instead of jobs." },
           includePublicFeeds: {
             type: 'boolean',
             default: false,
@@ -3649,6 +3650,8 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     ownerSecret: resolvedDeps.ownerSecret,
     mcpToken: resolvedDeps.mcpToken,
     store: resolvedDeps.oauthStore,
+    // MCP is also served at `/`, so the scope cannot come from the path.
+    callerKeyScope: 'mcp',
   });
   if (!auth.ok) {
     return Response.json(

@@ -1216,8 +1216,8 @@ htmlRoutes:
               else: ""
         nlProbe:
           regexExtract:
-            source: raw
-            pattern: (media\.beehiiv\.com|beehiivusercontent\.com|name="generator" content="ghost|storage\.ghost\.io|gh-content|name="generator" content="buttondown"|static-assets\.buttondown\.com|convertkit\.com|ck\.page)
+            source: markup
+            pattern: (media\.beehiiv\.com|beehiivusercontent\.com|name="generator" content="ghost|storage\.ghost\.io|gh-content|name="generator" content="buttondown"|static-assets\.buttondown\.com|pages\.convertkit\.com|cdn\.kit\.com/pages)
         nlOk:
           coalesceVars:
             - nlHost

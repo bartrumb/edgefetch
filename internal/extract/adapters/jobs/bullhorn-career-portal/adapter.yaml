@@ -1626,8 +1626,8 @@ htmlRoutes:
               pattern: bullhornstaffing\.com
         vTok:
           regexExtract:
-            source: raw
-            pattern: (bullhorn|bh-career|oscp)
+            source: markup
+            pattern: (bullhornstaffing\.|bullhorn-career|bh-career)
         vendor:
           coalesceVars:
             - vHost

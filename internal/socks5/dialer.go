@@ -104,7 +104,7 @@ func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.
 		return nil, fmt.Errorf("socks5: invalid target port %q", portStr)
 	}
 	if d.isProxyAuthority(host, portStr) {
-		return nil, fmt.Errorf("socks5: refusing to tunnel to the proxy's own address %s", d.proxy.addr)
+		return nil, errors.New("socks5: refusing to tunnel to the proxy's own address")
 	}
 
 	if ip, perr := netip.ParseAddr(host); perr == nil {
@@ -202,7 +202,7 @@ func (d *Dialer) isProxyAuthority(host, port string) bool {
 func (d *Dialer) connect(ctx context.Context, host string, port int) (net.Conn, error) {
 	conn, err := d.opts.ProxyDial(ctx, "tcp", d.proxy.addr)
 	if err != nil {
-		return nil, fmt.Errorf("socks5: dial proxy %s: %w", d.proxy.addr, err)
+		return nil, &proxyDialError{err}
 	}
 	deadline := time.Now().Add(d.opts.HandshakeTimeout)
 	if dl, ok := ctx.Deadline(); ok && dl.Before(deadline) {
@@ -215,14 +215,75 @@ func (d *Dialer) connect(ctx context.Context, host string, port int) (net.Conn, 
 	if !stop() {
 		// ctx was cancelled and the deadline poisoned; report the cancellation, not the resulting I/O timeout.
 		_ = conn.Close()
-		return nil, fmt.Errorf("socks5: handshake with %s: %w", d.proxy.addr, context.Cause(ctx))
+		return nil, fmt.Errorf("socks5: proxy handshake: %w", context.Cause(ctx))
 	}
 	if herr != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("socks5: handshake with %s: %w", d.proxy.addr, herr)
+		return nil, fmt.Errorf("socks5: proxy handshake: %w", withoutAddr(herr))
 	}
 	_ = conn.SetDeadline(time.Time{})
-	return conn, nil
+	return &tunnelConn{Conn: conn, target: targetAddr(net.JoinHostPort(host, strconv.Itoa(port)))}, nil
+}
+
+// The proxy address is operator configuration, often on a private network. Connections and errors reach callers (as
+// `timing.remoteAddr` and `problem`), so neither may name it.
+
+// tunnelConn reports the tunnelled target as its peer instead of the proxy.
+type tunnelConn struct {
+	net.Conn
+	target targetAddr
+}
+
+func (c *tunnelConn) RemoteAddr() net.Addr { return c.target }
+
+func (c *tunnelConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	return n, c.hideProxy(err)
+}
+
+func (c *tunnelConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	return n, c.hideProxy(err)
+}
+
+// hideProxy replaces both socket addresses in a read or write error with the target.
+func (c *tunnelConn) hideProxy(err error) error {
+	if op, ok := err.(*net.OpError); ok {
+		return &net.OpError{Op: op.Op, Net: op.Net, Addr: c.target, Err: op.Err}
+	}
+	return err
+}
+
+// CloseWrite half-closes the connection when the underlying one can.
+func (c *tunnelConn) CloseWrite() error {
+	if hc, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return hc.CloseWrite()
+	}
+	return c.Close()
+}
+
+type targetAddr string
+
+func (targetAddr) Network() string  { return "tcp" }
+func (a targetAddr) String() string { return string(a) }
+
+// proxyDialError hides the proxy address in its text and still unwraps to the original error.
+type proxyDialError struct{ err error }
+
+func (e *proxyDialError) Error() string { return "socks5: dial proxy: " + withoutAddr(e.err).Error() }
+func (e *proxyDialError) Unwrap() error { return e.err }
+
+// withoutAddr returns the cause inside a net.OpError or a DNS error, whose own text names the proxy.
+func withoutAddr(err error) error {
+	var op *net.OpError
+	if errors.As(err, &op) && op.Err != nil {
+		err = op.Err
+	}
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return errors.New("proxy hostname lookup failed")
+	}
+	return err
 }
 
 const (
@@ -277,7 +338,7 @@ func (d *Dialer) handshake(conn net.Conn, host string, port int) error {
 			return fmt.Errorf("read auth status: %w", err)
 		}
 		if reply[1] != 0x00 {
-			// Never echo the credentials; the redacted proxy address is added by the caller.
+			// Never echo the credentials.
 			return errors.New("proxy authentication failed")
 		}
 	}

@@ -157,6 +157,7 @@
       "exclude[].url",
       "fallbackSearch",
       "includeBuiltIn",
+      "includeHybrid",
       "includePublicFeeds",
       "limit",
       "locations",

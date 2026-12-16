@@ -107,7 +107,15 @@ import {
   MAX_CONCURRENT_AGENTS_PER_USER,
   startOrExecuteAgentCall,
 } from './agent-runner';
-import { authorizeAgent, isCallerAuthorized } from './auth';
+import { agentTokenHint, extractAgentCredentials, isCallerAuthorized, type AgentAuthResult } from './auth';
+import {
+  authorizeAgentRequest,
+  createSqliteNodeTokenStore,
+  type NodeTokenLookup,
+  type NodeTokenRow,
+  type NodeTokenStore,
+  type NodeTokenSummary,
+} from './node-tokens';
 import { handleBotTransparencyRoutes, type BotAuthEnv } from './bot-auth';
 import { handleCompatRoutes } from './compat';
 import {
@@ -282,6 +290,8 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   HUB_SHARDS?: string;
   /** `on`: hand processing to connected nodes (docs/HUB-NODE-PROCESSING-PLAN.md). Off by default. */
   NODE_PROCESSING?: string;
+  /** Startup switch: `1` logs why the hub refused a node (`edgefetch.agent_auth_rejected`). Off by default. */
+  EDGEFETCH_AGENT_AUTH_LOG?: string;
   SAFE_FETCH?: typeof fetch;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   CALLER_TOKEN?: string;
@@ -380,6 +390,7 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly activity: ActivityStore;
   private readonly settings: HubSettingsStore;
   private readonly hubSecrets: HubSecretsStore;
+  private readonly nodeTokens: NodeTokenStore;
   private readonly accessPolicy: AccessPolicyStore;
   private readonly helloLogBySocket = new WeakMap<WebSocket, number>();
   private alarmScheduled = false;
@@ -722,6 +733,7 @@ export class AgentHubDO extends DurableObject<Env> {
     this.activity = createSqliteActivityStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.settings = createSqliteHubSettingsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.hubSecrets = createSqliteHubSecretsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
+    this.nodeTokens = createSqliteNodeTokenStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.accessPolicy = createSqliteAccessPolicyStore(this.ctx.storage.sql as unknown as SqlStorageLike);
   }
 
@@ -1185,6 +1197,23 @@ export class AgentHubDO extends DurableObject<Env> {
   async deleteHubSecretRow(name: string): Promise<boolean> {
     return await this.hubSecrets.deleteHubSecretRow(name);
   }
+  // `agent_node_tokens` RPCs (hub/src/node-tokens.ts). Names match NodeTokenStore so the stub satisfies it directly.
+  async listNodeTokenRows(): Promise<NodeTokenSummary[]> {
+    return await this.nodeTokens.listNodeTokenRows();
+  }
+  async putNodeTokenRow(row: NodeTokenRow): Promise<void> {
+    await this.nodeTokens.putNodeTokenRow(row);
+  }
+  async deleteNodeTokenRow(siteId: string): Promise<boolean> {
+    return await this.nodeTokens.deleteNodeTokenRow(siteId);
+  }
+  async lookupNodeToken(tokenHash: string, siteHint: string): Promise<NodeTokenLookup> {
+    return await this.nodeTokens.lookupNodeToken(tokenHash, siteHint);
+  }
+  /** Closes the live sockets of one site on this shard; used when its dashboard token is revoked or rotated. */
+  async retireNodeSite(siteId: string, reason: string): Promise<number> {
+    return this.engine.retireSite(siteId, reason);
+  }
   async listAccessPolicyRules(): Promise<AccessPolicyRuleRow[]> {
     return await this.accessPolicy.listAccessPolicyRules();
   }
@@ -1586,6 +1615,24 @@ export default {
     if (shardNames.length === 0) shardNames.push('global');
     const hubShard = (name = shardNames[0]!) => env.AGENT_HUB.get(env.AGENT_HUB.idFromName(name));
     const hub = () => hubShard(shardNames[0]!);
+    const nodeTokenStore = (): NodeTokenStore | undefined => (env.AGENT_HUB ? (hub() as unknown as NodeTokenStore) : undefined);
+    const agentAuthLogOn = /^(1|true|yes|on)$/i.test((env.EDGEFETCH_AGENT_AUTH_LOG ?? '').trim());
+    const authorizeNode = async (route: string): Promise<AgentAuthResult> => {
+      const auth = await authorizeAgentRequest(request, env, nodeTokenStore());
+      if (!auth.ok && agentAuthLogOn) {
+        const { token, siteHint } = extractAgentCredentials(request);
+        console.warn(
+          JSON.stringify({
+            msg: 'edgefetch.agent_auth_rejected',
+            route,
+            reason: auth.reason ?? 'unknown_token',
+            site: siteHint || null,
+            token: agentTokenHint(token),
+          }),
+        );
+      }
+      return auth;
+    };
 
     const getCachedDevTelemetrySetting = async (): Promise<string | null> => {
       if (isTruthyTelemetryFlag(env.DO_NOT_TRACK)) return null;
@@ -2313,7 +2360,7 @@ export default {
       const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION);
       if (botRes) return botRes;
       if (url.pathname === '/agent/ws') {
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/ws');
         if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
         const headers = new Headers(request.headers);
         headers.set('x-verified-site', auth.siteId);
@@ -2332,7 +2379,7 @@ export default {
         return await hubShard(targetShard).fetch(new Request(request.url, { method: 'GET', headers }));
       }
       if (request.method === 'PUT' && url.pathname.startsWith('/agent/artifacts/')) {
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/artifacts');
         if (!auth.ok) {
           await request.body?.cancel().catch(() => undefined);
           return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -2358,7 +2405,7 @@ export default {
       if (request.method === 'POST' && url.pathname === '/agent/relay-reply') {
         // A node's answer to a node-processing request (NODE_PROCESSING=on). Only the node the job was sent to, with
         // the job's nonce, can complete it; the body is read only once a shard confirms it is waiting for it.
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/relay-reply');
         if (!auth.ok) {
           await request.body?.cancel().catch(() => undefined);
           return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -2395,7 +2442,7 @@ export default {
         return Response.json({ ok: delivered }, { status: delivered ? 200 : 404 });
       }
       if (request.method === 'POST' && url.pathname === '/agent/reply') {
-        const auth = authorizeAgent(request, env);
+        const auth = await authorizeNode('/agent/reply');
         if (!auth.ok) return Response.json({ error: 'unauthorized' }, { status: 401 });
         const jobId = (request.headers.get('x-job-id') ?? '').trim();
         const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
@@ -3292,6 +3339,20 @@ export default {
 
       const adminRes = await handleAdminRoute(request, url, {
         ...(env.AGENT_HUB ? { hubSecretsStore: hub() as unknown as HubSecretsStore } : {}),
+        ...(env.AGENT_HUB
+          ? {
+              nodeTokenStore: hub() as unknown as NodeTokenStore,
+              retireNodeSite: async (siteId: string, reason: string) => {
+                await Promise.all(
+                  shardNames.map((name) =>
+                    (hubShard(name) as unknown as { retireNodeSite(s: string, r: string): Promise<number> })
+                      .retireNodeSite(siteId, reason)
+                      .catch(() => 0),
+                  ),
+                );
+              },
+            }
+          : {}),
         ...(env.AGENT_HUB ? { robotsBypassCacheScope: env.AGENT_HUB as unknown as object } : {}),
         ...(env.ROBOTS_BYPASS_HOSTS !== undefined ? { envRobotsBypassHosts: env.ROBOTS_BYPASS_HOSTS } : {}),
         secretsEnv: deploymentEnv as unknown as Record<string, unknown>,

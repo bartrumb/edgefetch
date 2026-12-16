@@ -542,6 +542,18 @@ export const MIN_RELAY_NODE_VERSION = '2.8.37';
 /** The node allows 120 s per relayed request, plus the reply upload. */
 export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
 
+/**
+ * An adapter source (twin request, id `twin-…`) that timed out at the site is not sent to another node: the other node
+ * waits on the same slow site, and the scrape already falls back to the page itself. Production traces showed a
+ * 30 s Europe PMC timeout followed by a 14 s second attempt on the other node before the 2 s page fallback.
+ */
+export function isAdapterSourceTimeout(req: unknown, problem: unknown): boolean {
+  const id = (req as { id?: unknown } | undefined)?.id;
+  if (typeof id !== 'string' || !id.startsWith('twin-')) return false;
+  // Nodes up to 2.8.63 report their per-request timer on a site feed as "context canceled", not as a deadline.
+  return /context deadline exceeded|context canceled|Client\.Timeout|timeout awaiting response headers/i.test(String(problem ?? ''));
+}
+
 export interface NodeRelayResult {
   siteId: string;
   reply: RelayReplyBody;
@@ -1392,6 +1404,18 @@ export class AgentHubEngine {
     }
   }
 
+  /** Closes every live socket of one site (its token was revoked or rotated) and fails its in-flight jobs. */
+  retireSite(siteId: string, reason: string): number {
+    const normalized = siteId.trim().toLowerCase();
+    let closed = 0;
+    for (const ws of this.getSockets(`site:${normalized}`)) {
+      this.abortJobsForSocket(ws, reason);
+      retireSocket(ws, reason);
+      closed++;
+    }
+    return closed;
+  }
+
   private abortJobsForSocket(ws: HubSocketLike, reason: string): void {
     for (const [id, job] of this.pending.entries()) {
       if (job.ws === ws) {
@@ -2044,7 +2068,8 @@ export class AgentHubEngine {
                   !/robots\.txt|interact action \d+|selector_not_found|\bselector\b[\s\S]{0,120}\bnot found\b|invalid_|validation|unsupported protocol|refusing connection to non-public ip/i.test(
                     String((item as { problem?: unknown }).problem ?? ''),
                   ) &&
-                  !Boolean((call.requests![origIdx] as { interact?: { sessionId?: unknown } } | undefined)?.interact?.sessionId)
+                  !Boolean((call.requests![origIdx] as { interact?: { sessionId?: unknown } } | undefined)?.interact?.sessionId) &&
+                  !isAdapterSourceTimeout(call.requests![origIdx], (item as { problem?: unknown }).problem)
                 ) {
                   if (itemHost && this.affinities.getStickySite(itemHost, replyNow) === att.siteId) {
                     this.affinities.deleteStickyHost(itemHost);

@@ -495,5 +495,75 @@
       },
       "emit": { "titleTemplate": "T" }
     }
+  },
+  {
+    "name": "valid selectAll cssHtmlToMdExclude and cssHtmlToMdQuotes",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "posts": { "css": "article", "fields": { "x": { "cssHtmlToMd": [".b"], "cssHtmlToMdExclude": [".sig"], "cssHtmlToMdQuotes": true } } } } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid selectAll cssHtmlToMdExclude without cssHtmlToMd",
+    "valid": false,
+    "error": "fields.x.cssHtmlToMdExclude requires cssHtmlToMd",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "posts": { "css": "article", "fields": { "x": { "cssText": [".b"], "cssHtmlToMdExclude": [".sig"] } } } } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid selectAll cssHtmlToMdQuotes without cssHtmlToMd",
+    "valid": false,
+    "error": "fields.x.cssHtmlToMdQuotes requires cssHtmlToMd",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "posts": { "css": "article", "fields": { "x": { "cssText": [".b"], "cssHtmlToMdQuotes": true } } } } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "valid selectAll codeFile",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "posts": { "css": "article", "fields": { "x": { "cssAllText": { "selector": "td", "limit": 2000, "codeFile": "strong" } } } } } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid selectAll codeFile over the line cap",
+    "valid": false,
+    "error": "fields.x.cssAllText.limit must be 0..2000 with codeFile",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "posts": { "css": "article", "fields": { "x": { "cssAllText": { "selector": "td", "limit": 2001, "codeFile": "strong" } } } } } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid selectAll codeFile with join",
+    "valid": false,
+    "error": "fields.x.cssAllText.codeFile cannot be combined with join or dedupe",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "selectAll": { "posts": { "css": "article", "fields": { "x": { "cssAllText": { "selector": "td", "codeFile": "strong", "join": ", " } } } } } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
   }
 ]

@@ -1,0 +1,57 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Find a Case",
+      "description": "Locate federal appellate, district, and bankruptcy court cases using the PACER Case Locator.",
+      "markdown": "# Find a Case\n\nLocate federal appellate, district, and bankruptcy court cases using the PACER Case Locator.\n\nSearch federal court case dockets and electronic filing records across U.S. district, bankruptcy, and appellate courts using the PACER Case Locator.",
+      "records": [
+        {
+          "title": "Find a Case",
+          "url": "https://pacer.uscourts.gov/find-case"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:pacer-login-wall",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "find-a-case.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Find a Case",
+      "description": "Search for a case by court or across all courts.",
+      "markdown": "# Find a Case\n\nSearch for a case by court or across all courts.\n\nSearch one court if you know where the case is.\n\n## Search all courts\n\nUse the [case locator](https://pacer.uscourts.gov/pcl).\n\n- Updated each night",
+      "links": [
+        "https://pacer.uscourts.gov/pcl"
+      ],
+      "records": [
+        {
+          "title": "Find a Case",
+          "url": "https://pacer.uscourts.gov/find-case"
+        }
+      ]
+    }
+  }
+]

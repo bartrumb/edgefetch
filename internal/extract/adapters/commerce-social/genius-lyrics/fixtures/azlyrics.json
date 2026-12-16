@@ -1,0 +1,18 @@
+{
+  "adapterId": "genius-lyrics",
+  "mode": "html",
+  "inputUrl": "https://www.azlyrics.com/lyrics/exampleartist/paperboat.html",
+  "mockPayload": "<!doctype html><html><head><title>Example Artist - Paper Boat Lyrics | AZLyrics.com</title></head><body><div class=\"div-share\"><h1>\"Paper Boat\" lyrics</h1></div><div class=\"lyricsh\"><h2><a href=\"//www.azlyrics.com/e/example.html\"><b>Example Artist Lyrics</b></a></h2></div><div class=\"ringtone\"><span id=\"cf_text_top\"></span></div><b>\"Paper Boat\"</b><br><br><div>\r\n<!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. -->\r\nA paper boat goes down the lane<br>\nIt counts the windows in the rain<br>\n<br>\nRow little boat, row\n</div><div class=\"songinalbum_title\">album: <b>\"Small Harbours\"</b> (2021)</div></body></html>",
+  "expectTitleIncludes": "Example Artist - Paper Boat",
+  "expectMarkdownIncludes": [
+    "- **Album**: Small Harbours",
+    "A paper boat goes down the lane\nIt counts the windows in the rain\n\nRow little boat, row"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

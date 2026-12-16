@@ -147,34 +147,34 @@ func TestWave3StoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 
 	// 3. #267 aftership-tracking-page (positive + CF rejection)
 	asHTML := `<!doctype html><html><head><title>Track Your Order | Neal's Yard Remedies</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"organization":{"name":"Neal's Yard Remedies"},"tracking":{"tracking_number":"1Z999AA10123456784","courier_name":"UPS","tag":"Delivered","subtag_message":"Delivered to Front Porch","expected_delivery":"2026-11-28","checkpoints":[{"checkpoint_time":"2026-11-28T14:20:00Z","location":"Boston, MA","tag":"Delivered","message":"Delivered at front door"}]}}}}</script></head><body><h1>Track Your Order</h1><div id="__next"></div></body></html>`
-	asRes := Wave3StoreAddonsRunHTML("aftership_tracking_html", asHTML, "https://track.example.com/1Z999AA10123456784", "")
+	asRes := ApplyAdapterDSLV2HTML("aftership-tracking-page", asHTML, "https://track.example.com/1Z999AA10123456784")
 	if asRes == nil || asRes.ExtractorID != "aftership-tracking-page" || !strings.Contains(asRes.Markdown, "1Z999AA10123456784") || !strings.Contains(asRes.Markdown, "Boston, MA") {
 		t.Fatalf("aftership_tracking_html positive failed: %+v", asRes)
 	}
 	cfHTML := `<!doctype html><html><head><title>Just a moment...</title></head><body><div class="cf-turnstile">Enable JavaScript and cookies to continue</div></body></html>`
-	if got := Wave3StoreAddonsRunHTML("aftership_tracking_html", cfHTML, "https://www.aftership.com/track", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("aftership-tracking-page", cfHTML, "https://www.aftership.com/track"); got != nil {
 		t.Fatalf("aftership_tracking_html must reject CF challenge, got %+v", got)
 	}
 
 	// 4. #268 branded-tracking-pack (positive Narvar + Route 1KB empty shell rejection)
 	narvarHTML := `<!doctype html><html><head><title>ASICS Order Tracking | Narvar</title><script src="https://sutro-cdn.domain-track.prod20.narvar.com/_next/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"retailerName":"ASICS","trackingNumber":"9400111899223344556677","carrier":"USPS","status":"In Transit","tracking":{"checkpoints":[{"time":"2026-11-27","location":"Newark, NJ","message":"Departed USPS Regional Facility"}]}}}}</script></head><body><h1>ASICS Order Tracking</h1></body></html>`
-	nvRes := Wave3StoreAddonsRunHTML("branded_tracking_pack_html", narvarHTML, "https://tracking.narvar.com/asics/tracking", "")
+	nvRes := ApplyAdapterDSLV2HTML("branded-tracking-pack", narvarHTML, "https://tracking.narvar.com/asics/tracking")
 	if nvRes == nil || nvRes.ExtractorID != "branded-tracking-pack" || !strings.Contains(nvRes.Markdown, "Narvar") || !strings.Contains(nvRes.Markdown, "9400111899223344556677") {
 		t.Fatalf("branded_tracking_pack_html Narvar positive failed: %+v", nvRes)
 	}
 	routeEmptyShell := `<!doctype html><html><head><title>Route Tracking</title><script defer src="https://tracking.route.com/static/js/main.js"></script></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div></body></html>`
-	if got := Wave3StoreAddonsRunHTML("branded_tracking_pack_html", routeEmptyShell, "https://tracking.route.com/", ""); got != nil {
+	if got := ApplyAdapterDSLV2HTML("branded-tracking-pack", routeEmptyShell, "https://tracking.route.com/"); got != nil {
 		t.Fatalf("branded_tracking_pack_html must reject 1KB Route empty CSR shell, got %+v", got)
 	}
 
 	// 5. #269 gorgias-reamaze (Gorgias __NEXT_DATA__ + Re:amaze DOM)
 	gorgiasHTML := `<!doctype html><html><head><title>Contact Us | BURGA Help Center</title><script src="https://assets.gorgias.help/_next/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"article":{"title":"How to Contact Support","excerpt":"Reach BURGA customer care 24/7.","updatedAt":"2026-11-15T10:00:00Z","body":"<p>Email us anytime at support@example.com or use live chat.</p>"}}}}</script></head><body><h1>How to Contact Support</h1></body></html>`
-	gRes := Wave3StoreAddonsRunHTML("gorgias_reamaze_html", gorgiasHTML, "https://support.burga.com/en-US/articles/contact-us-24868", "")
+	gRes := ApplyAdapterDSLV2HTML("gorgias-reamaze", gorgiasHTML, "https://support.burga.com/en-US/articles/contact-us-24868")
 	if gRes == nil || gRes.ExtractorID != "gorgias-reamaze" || !strings.Contains(gRes.Markdown, "How to Contact Support") || !strings.Contains(gRes.Markdown, "Gorgias") {
 		t.Fatalf("gorgias_reamaze_html Gorgias failed: %+v", gRes)
 	}
 	reamazeHTML := `<!doctype html><html><head><title>Firmware Update | Storypod</title><link rel="stylesheet" href="https://cdn.reamaze.com/assets/kb.css"></head><body><h1 itemprop="name">Firmware Update Instructions</h1><div itemprop="text"><p>Connect your Storypod to Wi-Fi and press the top button to install updates.</p></div><ul class="topic-index"><li><a href="/kb/all-about-storypod/setup">Initial Setup</a></li></ul></body></html>`
-	rmRes := Wave3StoreAddonsRunHTML("gorgias_reamaze_html", reamazeHTML, "https://storypod.reamaze.com/kb/all-about-storypod/firmware-update", "")
+	rmRes := ApplyAdapterDSLV2HTML("gorgias-reamaze", reamazeHTML, "https://storypod.reamaze.com/kb/all-about-storypod/firmware-update")
 	if rmRes == nil || rmRes.ExtractorID != "gorgias-reamaze" || !strings.Contains(rmRes.Markdown, "Re:amaze") || !strings.Contains(rmRes.Markdown, "Initial Setup") {
 		t.Fatalf("gorgias_reamaze_html Re:amaze failed: %+v", rmRes)
 	}
@@ -268,7 +268,7 @@ func TestWave3StoreAddonsPreemptionAnd2MBPerfBudget(t *testing.T) {
 
 func TestWave3StoreAddonsM7GorgiasSelectedCategory(t *testing.T) {
 	burgaHTML := `<!doctype html><html><head><title>Contact Us | BURGA Help Center</title><script src="https://assets.gorgias.help/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"selectedCategory":{"name":"Contact Us","description":"Ways to reach BURGA customer support."},"childrenArticles":[{"title":"How can I contact customer support?","slug":"how-can-i-contact-customer-support-24869","excerpt":"Reach our team 24/7 via chat or email."},{"title":"Order modification window","url":"https://support.burga.com/en-US/articles/order-modification-24870","excerpt":"Changes allowed within 30 minutes."}],"sidebarCategories":[{"name":"Shipping & Delivery","slug":"shipping-delivery-1001"},{"name":"Returns & Warranty","url":"/en-US/articles/returns-warranty-1002"}]}}}</script></head><body><h1>Contact Us</h1></body></html>`
-	res := Wave3StoreAddonsRunHTML("gorgias_reamaze_html", burgaHTML, "https://support.burga.com/en-US/articles/contact-us-24868", "gorgias-reamaze")
+	res := ApplyAdapterDSLV2HTML("gorgias-reamaze", burgaHTML, "https://support.burga.com/en-US/articles/contact-us-24868")
 	if res == nil || res.ExtractorID != "gorgias-reamaze" {
 		t.Fatalf("gorgias_reamaze_html selectedCategory returned nil: %+v", res)
 	}
@@ -276,7 +276,8 @@ func TestWave3StoreAddonsM7GorgiasSelectedCategory(t *testing.T) {
 		"Contact Us",
 		"Ways to reach BURGA customer support.",
 		"How can I contact customer support?",
-		"https://support.burga.com/en-US/articles/how-can-i-contact-customer-support-24869",
+		"https://support.burga.com/en-US/articles/order-modification-24870",
+		"https://support.burga.com/en-US/articles/returns-warranty-1002",
 		"Order modification window",
 		"Shipping & Delivery",
 		"Returns & Warranty",
@@ -284,6 +285,11 @@ func TestWave3StoreAddonsM7GorgiasSelectedCategory(t *testing.T) {
 		if !strings.Contains(res.Markdown, want) {
 			t.Fatalf("gorgias_reamaze_html selectedCategory missing %q in Markdown:\n%s", want, res.Markdown)
 		}
+	}
+	// Gorgias serves an article at "/en-US/<name>-<id>" and a category at "/en-US/articles/<name>-<id>". A slug without
+	// the link of the page does not say which, so no link is made from it.
+	if strings.Contains(res.Markdown, "how-can-i-contact-customer-support-24869") {
+		t.Fatalf("gorgias_reamaze_html made a link from a slug:\n%s", res.Markdown)
 	}
 	if len(res.Records) != 4 {
 		t.Fatalf("expected 4 records (2 childrenArticles + 2 sidebarCategories), got %d: %+v", len(res.Records), res.Records)

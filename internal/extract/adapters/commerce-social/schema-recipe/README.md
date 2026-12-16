@@ -5,7 +5,7 @@ Universal Schema.org Recipe JSON-LD extractor for any recipe site: ingredients, 
 
 - **ID:** `schema-recipe`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.budgetbytes.com`, `sallysbakingaddiction.com`
@@ -19,11 +19,13 @@ Universal Schema.org Recipe JSON-LD extractor for any recipe site: ingredients, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-recipe` | `*` | `legacy/schema_recipe_html` ([round2RunSchemaRecipe](../../../round2_platforms_schema.go#L256-L347)) | `needs-code:complex-graph-or-state-machine` — Universal Schema.org Recipe walker normalizing ISO-8601 durations, HowToStep arrays, and nutrition. |
+| `html` | `schema-recipe` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/plain-text-steps.json`](./fixtures/plain-text-steps.json)
+- [`fixtures/sections.json`](./fixtures/sections.json)
 
 ```bash
 npm --prefix hub run adapter:test -- schema-recipe

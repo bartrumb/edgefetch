@@ -63,13 +63,13 @@
       "description": "Costs, graduation rates and earnings for Example State University.",
       "markdown": "# Example State University\n\nCosts, graduation rates and earnings for Example State University.\n\nAverage annual cost after aid is $14,200 for students who receive federal financial aid.\n\nThe graduation rate is 72 percent and median earnings ten years after entry are $61,000.",
       "links": [
-        "https://collegescorecard.ed.gov/school/?999999-Example-State-University"
+        "https://collegescorecard.ed.gov/data/"
       ],
       "records": [
         {
           "source": "college-scorecard",
           "title": "Example State University",
-          "url": "https://collegescorecard.ed.gov/school/?999999-Example-State-University"
+          "url": "https://collegescorecard.ed.gov/data/"
         }
       ],
       "total": 1,
@@ -90,6 +90,37 @@
   {
     "fixture": "html-page.json",
     "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "school-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Harvard University — College Scorecard",
+      "markdown": "# Harvard University — College Scorecard\n\n- **IPEDS Unit ID**: `166027`\n- **School data**: This profile page loads its figures by script. Scrape https://api.data.gov/ed/collegescorecard/v1/schools?id=166027 with an api.data.gov key (Vault provider `api-data-gov`) for cost, admission, graduation and earnings data.",
+      "links": [
+        "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027"
+      ],
+      "records": [
+        {
+          "apiUrl": "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027",
+          "source": "college-scorecard",
+          "title": "Harvard University",
+          "unitId": "166027",
+          "url": "https://collegescorecard.ed.gov/school/?166027-Harvard-University"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "school-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "school-page.json",
+    "case": "negative:maintenance",
     "ok": false
   }
 ]

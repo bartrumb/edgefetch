@@ -53,6 +53,7 @@ htmlRoutes:
           - ym-event
           - ym-directory
         requireVars:
+          - platform
           - urlChk
           - title
           - hasContent
@@ -362,16 +363,16 @@ htmlRoutes:
               else: ""
         _pNoviRaw:
           regexExtract:
-            source: probe
-            pattern: (?i)(noviams|novi-file-uploads|novi-core-assets|novi-content-wrapper|novicon-)
+            source: markup
+            pattern: (?i)(noviams\.|novi-file-uploads|novi-core-assets|novi-content-wrapper|novicon-)
         _pMCRaw:
           regexExtract:
-            source: probe
-            pattern: (?i)(personifycorp|personify\.com|personifycloud|personify_orig|memberclicks|/external/wcpages/|wc-eventcalendar)
+            source: markup
+            pattern: (?i)(personifycorp|personify\.com|personifycloud|personify_orig|memberclicks\.|/external/wcpages/|wc-eventcalendar)
         _pYMRaw:
           regexExtract:
-            source: probe
-            pattern: (?i)(site-ym|yourmembership|ym-event|ym-directory)
+            source: markup
+            pattern: (?i)(site-ym|yourmembership\.|ym-event|ym-directory)
         _pNovi:
           literal: Novi AMS
           whenVars:

@@ -2430,6 +2430,8 @@ export const FIXTURES_1_TO_100 = [
     metaTags: { generator: 'instatus' },
     twinPayload: {
       page: { name: 'Telemetry Ingest Service Status', status: 'UP' },
+      // An answer without components is declined for a status page: the page itself lists them.
+      components: [{ id: 'ingest-api', name: 'Ingest API', status: 'OPERATIONAL' }],
       activeIncidents: [],
     },
     guardrailNotes: 'Multi-platform status page pack (Instatus, BetterStack, Status.io, Cachet).',

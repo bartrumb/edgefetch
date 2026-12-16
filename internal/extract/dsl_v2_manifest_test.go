@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -47,13 +48,15 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	}
 
 	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8)
-	// + ecfr's /current/ section and part routes.
-	if twinRoutes != 698 {
-		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
+	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
+	// (v2.8.68 production check: searches came back as raw JSON).
+	if twinRoutes != 699 {
+		t.Fatalf("expected 699 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	// 426 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin).
-	if htmlRoutes != 426 {
-		t.Fatalf("expected 426 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
+	// + college-scorecard's /school/ profile route (the page is a script shell; v2.8.68 production check).
+	if htmlRoutes != 427 {
+		t.Fatalf("expected 427 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
@@ -121,6 +124,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		"https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle": "neogov", // /careers/{agency}/rss was retired upstream
 		"https://www.governmentjobs.com/careers/lacounty":                     "neogov", // the careers page loads its jobs by script
 		"https://www.schooljobs.com/careers/lausd":                            "neogov",
+		// v2.8.68 production check: a Federal Register search came back as raw JSON; the new search route lists it.
+		"https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3": "federal-register",
 	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.
@@ -128,6 +133,16 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		// v2.8.50 live validation: misskey.io disallows /api in robots.txt, so the note twin never runs and the new
 		// fediverse-pack-misskey-note meta route matches ahead of the generic fediverse-pack HTML route.
 		"https://misskey.io/notes/au4n1wud00cl0t3s": {"fediverse-pack", "fediverse-pack"},
+		// v2.8.68 production check: a College Scorecard school profile is a script shell, so the new /school/ route
+		// (school name and keyed API pointer) matches ahead of the generic college-scorecard HTML route.
+		"https://collegescorecard.ed.gov/school/?166027-Harvard-University": {"college-scorecard", "college-scorecard"},
+	}
+
+	// Reviewed changes of an adapter's own example hosts since v2.8.42: example URL -> its host candidates now. The listed
+	// adapters move to or from the front of the HTML chain; nothing else about the match may change.
+	intendedHostCandidates := map[string][]string{
+		"https://learn.openapis.org/":  nil,                  // a guide, not an API reference: api-docs-portals no longer reads it
+		"https://petstore.swagger.io/": {"api-docs-portals"}, // the new Swagger UI example
 	}
 
 	var changed []string
@@ -177,6 +192,14 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 			}
 		}
 
+		if want, ok := intendedHostCandidates[exURL]; ok {
+			if !slices.Equal(hostsCur, want) || twinV42 != twinCur {
+				changed = append(changed, exURL+": intended hostCandidates "+strings.Join(want, "->")+" not resolved: "+strings.Join(hostsCur, "->"))
+			}
+			moved := func(id string) bool { return slices.Contains(hostsV42, id) || slices.Contains(hostsCur, id) }
+			htmlV42, htmlCur = slices.DeleteFunc(htmlV42, moved), slices.DeleteFunc(htmlCur, moved)
+			hostsV42 = hostsCur
+		}
 		if prefix, ok := intendedHTMLChainPrefix[exURL]; ok {
 			// The where-report chain is capped, so compare the shared overlap after the new leading route.
 			okChain := len(htmlV42) > 0 && len(htmlCur) >= len(prefix) && reflect.DeepEqual(htmlCur[:len(prefix)], prefix)

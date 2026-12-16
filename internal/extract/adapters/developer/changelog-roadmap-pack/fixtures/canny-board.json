@@ -1,0 +1,20 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://example.canny.io/features",
+  "mockPayload": "<!doctype html><html><head><title>Feature requests | Example</title></head><body><div id=\"content\"><div class=\"subdomainContainer\"><h1>Example</h1></div></div><script>window.__data = {\"posts\": {\"features\": {\"dark-mode\": {\"_id\": \"p1\", \"title\": \"Dark mode\", \"urlName\": \"dark-mode\", \"status\": \"planned\", \"score\": 42, \"commentCount\": 7, \"board\": {\"name\": \"Feature requests\", \"urlName\": \"features\"}, \"details\": \"Please add a dark theme.\\n\\n- Editor\\n- Reports\"}, \"csv-export\": {\"_id\": \"p2\", \"title\": \"CSV export\", \"urlName\": \"csv-export\", \"status\": \"under review\", \"score\": 118, \"commentCount\": 12, \"board\": {\"name\": \"Feature requests\", \"urlName\": \"features\"}, \"details\": \"Export every table.\"}}}};</script></body></html>",
+  "expectTitleIncludes": "Feature requests | Example",
+  "expectMarkdownIncludes": [
+    "## [CSV export](https://example.canny.io/features/p/csv-export)",
+    "**Votes**: 118",
+    "**Status**: planned",
+    "- Editor"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

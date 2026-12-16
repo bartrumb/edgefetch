@@ -1,0 +1,13 @@
+{
+  "adapterId": "branded-tracking-pack",
+  "mode": "html",
+  "inputUrl": "https://lumo-lamps.example/apps/parcelpanel?nums=LL204419",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Track your order | Lumo Lamps</title><script src=\"https://cdn.parcelpanel.com/widget.js\"></script></head><body><main><h1>Track your order</h1><p class=\"pp_tracking_number\">LL204419</p><p class=\"pp_carrier_name\">PostNL</p><p class=\"pp_tracking_status\">In transit</p><div class=\"pp_checkpoint\">27 Nov 19:45 Left the sorting center</div><div class=\"pp_checkpoint\">26 Nov 12:00 Parcel received</div></main></body></html>",
+  "expectTitleIncludes": "Track your order",
+  "expectMarkdownIncludes": [
+    "ParcelPanel",
+    "LL204419",
+    "PostNL",
+    "Parcel received"
+  ]
+}

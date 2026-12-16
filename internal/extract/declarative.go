@@ -236,6 +236,10 @@ type DeclarativeTwinSpec struct {
 	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
 	// for example when its response exceeds MaxBytes.
 	FallbackFetchURL string `json:"fallbackFetchUrl,omitempty"`
+	// NotFoundText is what the endpoint writes when the requested entry does not exist, in a 404 answer or a short 200 error
+	// document. Such an answer is final (IsTwinNotFoundAnswer); any other 404 can mean that the endpoint moved, so the page
+	// itself is still read.
+	NotFoundText string `json:"notFoundText,omitempty"`
 	// Companion names one extra text document fetched when the served twin document (primary or fallback) lacks a
 	// non-empty IntoField (npm: the README, empty in many packuments and absent from per-version documents).
 	Companion            *DeclarativeTwinCompanionSpec `json:"companion,omitempty"`
@@ -908,6 +912,31 @@ func (m *DeclarativeTwinMatch) AllowCrossOriginRedirects() bool {
 		return true
 	}
 	return false
+}
+
+// maxTwinNotFoundTextChars caps `twin.notFoundText`.
+const maxTwinNotFoundTextChars = 128
+
+// NotFoundText returns the matched route's `twin.notFoundText`.
+func (m *DeclarativeTwinMatch) NotFoundText() string {
+	if m == nil {
+		return ""
+	}
+	return m.route.Twin.NotFoundText
+}
+
+// maxTwinNotFoundOKBodyBytes caps a 200 answer that can still be a not-found answer. Some endpoints answer an unknown key
+// with a short 200 error document instead of a 404 (NEOGOV's feed: `<Error>Invalid agency or RSS feed not enabled, ...`);
+// a real document that merely quotes the text is far longer.
+const maxTwinNotFoundOKBodyBytes = 1024
+
+// IsTwinNotFoundAnswer reports whether an adapter endpoint said that the requested entry does not exist: the manifest's
+// `twin.notFoundText` in an HTTP 404 body, or in a 200 body of at most maxTwinNotFoundOKBodyBytes.
+func IsTwinNotFoundAnswer(status int, body, notFoundText string) bool {
+	if notFoundText == "" || !strings.Contains(body, notFoundText) {
+		return false
+	}
+	return status == 404 || (status == 200 && len(body) <= maxTwinNotFoundOKBodyBytes)
 }
 
 // AllowTruncatedStream reports whether a bounded streaming prefix (`maxBytes < 4 MiB` for text twins, or `cms-price-transparency` / `web-compat-data`) may be formatted when truncated.
@@ -1631,6 +1660,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		}
 		if !validTwinFallbackFetchURLGo(r.Twin.FallbackFetchURL) {
 			return fmt.Errorf("manifest %q route %d twin.fallbackFetchUrl must be an absolute https:// URL template", m.ID, i)
+		}
+		if t := r.Twin.NotFoundText; t != "" && (strings.TrimSpace(t) == "" || len(t) > maxTwinNotFoundTextChars) {
+			return fmt.Errorf("manifest %q route %d twin.notFoundText must be 1..%d chars", m.ID, i, maxTwinNotFoundTextChars)
 		}
 		if c := r.Twin.Companion; c != nil {
 			if r.Twin.Kind != "json" {
@@ -3357,6 +3389,11 @@ func asciiLowerExtractByte(b byte) byte {
 	}
 	return b
 }
+
+// LowerASCII lowers A-Z only, so a position in the result is the same position in s. Use it, not strings.ToLower, when a
+// position found in the lowered copy is applied to the original: strings.ToLower changes the length of some letters, such
+// as "İ" and the Kelvin sign, and of bytes that are not valid UTF-8.
+func LowerASCII(s string) string { return asciiLowerExtractString(s) }
 
 func asciiLowerExtractString(s string) string {
 	hasUpper := false

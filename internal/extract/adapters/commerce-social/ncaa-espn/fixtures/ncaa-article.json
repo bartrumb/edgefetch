@@ -1,0 +1,20 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "html",
+  "inputUrl": "https://www.ncaa.com/news/football/article/2026-11-25/how-bracket-will-be-set",
+  "mockPayload": "<!doctype html><html><head><title>How the bracket will be set | NCAA.com</title><script type=\"application/ld+json\">{\"@context\": \"http://schema.org\", \"@type\": \"WebSite\", \"name\": \"NCAA.com\"}</script><script type=\"application/ld+json\">{\"@context\": \"http://schema.org\", \"@type\": \"NewsArticle\", \"headline\": \"How the bracket will be set\", \"description\": \"The committee announces the teams in a live show.\", \"datePublished\": \"2026-11-25T10:30:00-05:00\", \"author\": {\"@type\": \"Person\", \"name\": \"Pat Sample | NCAA.com\"}, \"publisher\": {\"@type\": \"Organization\", \"name\": \"NCAA.com\"}}</script></head><body><div><article class=\"article-content\"><header><div class=\"meta\"><h4>Pat Sample | NCAA.com | November 25, 2026</h4><h1 class=\"headline\">How the bracket will be set</h1></div></header><div class=\"article-body node__content\"><p>The committee meets on <strong>Sunday</strong>. See <a href=\"/news/football/article/2026-11-24/dates\">all dates</a>.</p><h2>Key dates</h2><ul><li>Selection: December 6</li><li>First round: December 18</li></ul><table><thead><tr><th>Round</th><th>City</th></tr></thead><tbody><tr><td>Final</td><td>Las Vegas</td></tr></tbody></table><div class=\"article-related\"><h3>Another story</h3></div></div></article></div><script>var turner_metadata={\"title\":\"How the bracket will be set\",\"publishDate\":\"2026-11-25\"};</script></body></html>",
+  "expectTitleIncludes": "How the bracket will be set",
+  "expectMarkdownIncludes": [
+    "**Author**: Pat Sample",
+    "[all dates](https://www.ncaa.com/news/football/article/2026-11-24/dates)",
+    "## Key dates",
+    "| Final | Las Vegas |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

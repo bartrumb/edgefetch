@@ -31,6 +31,21 @@
     "ok": false
   },
   {
+    "fixture": "page-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "River path opens again",
+      "description": "Walkers can use the path from Monday.",
+      "author": "INES MOOR | Staff Writer",
+      "publishedTime": "2026-11-25T05:00:00-05:00",
+      "markdown": "# River path opens again\n\n- **By**: INES MOOR | Staff Writer\n- **Published**: 2026-11-25T05:00:00-05:00\n\nThe river path is open after a year of repairs.\n\n### Next steps\n\nThe [old bridge](https://city.example.org/bridge) closes in May.",
+      "links": [
+        "https://city.example.org/bridge"
+      ]
+    }
+  },
+  {
     "fixture": "twin-article.json",
     "case": "positive",
     "ok": true,

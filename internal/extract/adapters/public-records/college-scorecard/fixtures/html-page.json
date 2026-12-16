@@ -1,7 +1,7 @@
 {
   "adapterId": "college-scorecard",
   "mode": "html",
-  "inputUrl": "https://collegescorecard.ed.gov/school/?999999-Example-State-University",
+  "inputUrl": "https://collegescorecard.ed.gov/data/",
   "mockPayload": "<!doctype html><html><head><title>Example State University | College Scorecard</title><meta name=\"description\" content=\"Costs, graduation rates and earnings for Example State University.\"></head><body><div id=\"app\"><main><h1>Example State University</h1><p>Average annual cost after aid is $14,200 for students who receive federal financial aid.</p><p>The graduation rate is 72 percent and median earnings ten years after entry are $61,000.</p></main></div></body></html>",
   "expectTitleIncludes": "Example State University",
   "expectMarkdownIncludes": [

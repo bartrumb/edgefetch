@@ -1,0 +1,18 @@
+{
+  "adapterId": "prop65-warnings",
+  "mode": "html",
+  "inputUrl": "https://oehha.ca.gov/proposition-65/proposition-65-list",
+  "mockPayload": "<!doctype html><html><head><title>The Proposition 65 List - OEHHA</title></head><body><nav><a href=\"/\">Home</a></nav><main><h1>The Proposition 65 List</h1><p>This list is updated at least <strong>once a year</strong>. Read <a href=\"/proposition-65/about\">about the list</a>.</p><table><thead><tr><th>Chemical</th><th>Type of Toxicity</th><th>Listing Mechanism</th><th>CAS No.</th><th>Date Listed</th></tr></thead><tbody><tr><td>Acrylamide</td><td>cancer, developmental, male</td><td>AB</td><td>79-06-1</td><td>February 25, 2011</td></tr><tr><td><a href=\"/chemicals/lead\">Lead</a></td><td>developmental, female, male</td><td>LC</td><td>7439-92-1</td><td>February 27, 1987</td></tr><tr><td>Example mixture</td><td>cancer</td><td>SQE</td><td>---</td><td>May 1, 2020</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "The Proposition 65 List",
+  "expectMarkdownIncludes": [
+    "[about the list](https://oehha.ca.gov/proposition-65/about)",
+    "| [Lead](https://oehha.ca.gov/chemicals/lead) | developmental, female, male | LC | 7439-92-1 | February 27, 1987 |"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

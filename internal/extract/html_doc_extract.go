@@ -796,6 +796,7 @@ func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTa
 		return
 	}
 	var dead scannerDeadStateFullDocGo
+	rawTextUnclosed := false
 	rel := strings.IndexByte(src, '<')
 	if rel < 0 || rel >= lastGt {
 		return
@@ -859,13 +860,22 @@ func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTa
 			break
 		}
 		searchStart := parsed.end
-		if skipRawText && !parsed.isClosing && !parsed.isSelfClosing &&
+		if !parsed.isClosing && !parsed.isSelfClosing && !rawTextUnclosed &&
 			(parsed.tagNameLower == "script" || parsed.tagNameLower == "style") && searchStart < len(src) {
 			closeTag := "</script"
 			if parsed.tagNameLower == "style" {
 				closeTag = "</style"
 			}
-			if closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart); closePos >= searchStart {
+			closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart)
+			if !skipRawText {
+				// Script and style text holds no tags: in `for(;o<n.length;)` the "<n" would otherwise run on to the
+				// `>` of `</script>` and hide it. One failed search is enough, or many unclosed tags cost O(n^2).
+				if closePos >= searchStart {
+					searchStart = closePos
+				} else {
+					rawTextUnclosed = true
+				}
+			} else if closePos >= searchStart {
 				if gtRel := strings.IndexByte(src[closePos+len(closeTag):], '>'); gtRel >= 0 {
 					searchStart = closePos + len(closeTag) + gtRel + 1
 				} else {
@@ -3229,6 +3239,8 @@ func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 	skipTag := ""
 	skipDepth := 0
 	skipStartIdx := 0
+	menuChecks := 0
+	revealEnd := 0 // end of the kept scroll-reveal listing the scan is in
 
 	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
 		tLower := tag.tagNameLower
@@ -3246,7 +3258,15 @@ func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 			}
 			return true
 		}
-		if !tag.isClosing && shouldStripSubtreeOpenTagFullDocGo(tLower, tag.attrs) {
+		if !tag.isClosing && (shouldStripSubtreeOpenTagFullDocGo(tLower, tag.attrs) || isMobileMenuElementGo(src, tag, &menuChecks)) {
+			if !isSelf && isRevealStartElementGo(tLower, tag.attrs) {
+				if tag.index < revealEnd {
+					return true
+				}
+				if revealEnd = revealListingEndGo(src, tag); revealEnd > 0 {
+					return true
+				}
+			}
 			chunks = append(chunks, src[lastKeepIdx:tag.index])
 			if isSelf {
 				lastKeepIdx = tag.end
@@ -7194,12 +7214,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 					if len(rows) == 0 {
 						return ""
 					}
-					cols := 0
-					for _, r := range rows {
-						if len(r) > cols {
-							cols = len(r)
-						}
-					}
+					cols := usedSpreadsheetColumnsGo(rows)
 					if cols == 0 {
 						return ""
 					}

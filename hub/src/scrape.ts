@@ -33,6 +33,7 @@ import {
   classifyWireErrorItemWaf,
   isChallengeWireItem,
   isFinalTwinChallenge,
+  isTwinNotFoundAnswer,
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
   decodeWireItemBodyText,
@@ -93,6 +94,7 @@ import {
 } from './extractors/framework-hydration';
 import {
   extractUniversalSchemaOrg,
+  missingSchemaHeaderMarkdown,
   inspectRawSchemaOrgJsonLdLinear,
   percentEncodeUnsafeRecordUrlChars,
   sanitizeSchemaHttpsUrl,
@@ -140,6 +142,7 @@ import {
   isDnsNotFoundError,
   isSchemeDowngradeError,
   isSsrfBlockedError,
+  HTML_PAGE_ACCEPT,
   MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
   scrubResolverIpFromError,
@@ -4399,7 +4402,7 @@ export async function executeScrapeCall(params: {
                 stringFormats.has('html') ||
                 stringFormats.has('rawHtml') ||
                 hasHtmlSiteAdapterForHost(normalizedUrl)
-                  ? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8'
+                  ? HTML_PAGE_ACCEPT
                   : MARKDOWN_FOR_AGENTS_ACCEPT),
             }
           : callerExplicitAccept
@@ -5134,6 +5137,8 @@ export async function executeScrapeCall(params: {
     registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
       ? registryTwinCandidate
       : null;
+  // Why the adapter's own source failed (empty when it worked, or when the route simply did not apply to this page).
+  let registryTwinFailure = '';
   if (registryTwin) {
     const isPageKeyTwin = Boolean(registryTwin.requiresPageKeyOptIn || registryTwin.authMode === 'page-key');
     const isKeyAuthTwin = registryTwin.authMode === 'key';
@@ -5234,7 +5239,7 @@ export async function executeScrapeCall(params: {
       let activeAccept = registryTwin.accept;
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
-      let finalTwinChallenge = false;
+      let finalTwinAnswer = false;
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
         const keyOut = await executeKeyedTwinOfficialFetch({
@@ -5398,21 +5403,33 @@ export async function executeScrapeCall(params: {
           if (twinNodeDoc && redirectCheck.trusted) {
             formatted = twinNodeDoc;
           } else if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
-            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+            // A document just under the twin's maxBytes can still overflow the WASM input ceiling once wrapped in the
+            // request (npm: zod's 4.18 MB packument). Treat that as no result, so fallbackFetchUrl below gets its turn
+            // instead of the whole adapter failing as twin_exception.
+            try {
+              formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+            } catch {
+              formatted = null;
+            }
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
           }
           if (!twinNodeDoc && isFinalTwinChallenge(twinItem, registryTwin.fetchUrl, normalizedUrl, twinBody)) {
             formatted = null;
-            finalTwinChallenge = true;
+            finalTwinAnswer = true;
             reusedTwinFetchRes = twinRes;
+          } else if (!twinNodeDoc && isTwinNotFoundAnswer(twinItem, registryTwin, twinBody)) {
+            // The item may have been rewritten (a 200 error document reported as the 404 it stands for).
+            formatted = null;
+            finalTwinAnswer = true;
+            reusedTwinFetchRes = { ...twinRes, bodyText: JSON.stringify(twinParsed) };
           }
         }
       }
 
       if (
         registryTwin.fallbackFetchUrl &&
-        !finalTwinChallenge &&
+        !finalTwinAnswer &&
         (!formatted || formatted.markdown.trim().length === 0)
       ) {
         const fbUrl = registryTwin.fallbackFetchUrl;
@@ -5439,12 +5456,19 @@ export async function executeScrapeCall(params: {
       // absent from per-version documents). Go decides whether it is missing and splices the manifest's companion
       // text in; any companion failure keeps the document as served.
       const companion = registryTwin.companion;
+      const companionNeeded = (body: string, field: string): boolean => {
+        try {
+          return callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body, field }).needed === true;
+        } catch {
+          return false; // Too large for WASM: keep the document as served.
+        }
+      };
       if (
         companion &&
         formatted &&
         formatted.markdown.trim() &&
         twinBody.trim() &&
-        callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body: twinBody, field: companion.intoField }).needed
+        companionNeeded(twinBody, companion.intoField)
       ) {
         const companionText = await fetchBoundedTwin({
           url: companion.fetchUrl,
@@ -5457,16 +5481,21 @@ export async function executeScrapeCall(params: {
           .then((r) => r?.body ?? '')
           .catch(() => '');
         if (companionText.trim()) {
-          const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
-            body: twinBody,
-            field: companion.intoField,
-            companion: companionText,
-          });
-          const withCompanion =
-            merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
-          if (withCompanion && withCompanion.markdown.trim()) {
-            formatted = withCompanion;
-            twinBody = merged.body!;
+          // Any failure here, including the merged body overflowing the WASM input ceiling, keeps the document as served.
+          try {
+            const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
+              body: twinBody,
+              field: companion.intoField,
+              companion: companionText,
+            });
+            const withCompanion =
+              merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
+            if (withCompanion && withCompanion.markdown.trim()) {
+              formatted = withCompanion;
+              twinBody = merged.body!;
+            }
+          } catch {
+            /* keep the document as served */
           }
         }
       }
@@ -5474,7 +5503,7 @@ export async function executeScrapeCall(params: {
       const govPrimaryOversized = twinItem?.bodyOmitted === true || twinItem?.truncated === true;
       if (
         registryTwin.id === 'us-cfr-govinfo' &&
-        !finalTwinChallenge &&
+        !finalTwinAnswer &&
         !registryTwin.fetchUrl.includes('/wssearch/getContentDetail') &&
         (!formatted || formatted.markdown.trim().length === 0 || govPrimaryOversized)
       ) {
@@ -5924,6 +5953,9 @@ export async function executeScrapeCall(params: {
     }
     if (twinFallbackReason) {
       setActiveSpanAttribute('edgefetch.adapter_fallback', `${registryTwin.id}:${twinFallbackReason}`, activeTracer ?? undefined);
+      if (twinFallbackReason !== 'twin_unformatted' && twinFallbackReason !== 'twin_not_found') {
+        registryTwinFailure = twinFallbackReason;
+      }
     }
     }
   }
@@ -8560,9 +8592,10 @@ export async function executeScrapeCall(params: {
     countTextWords(markdown.split('\n\n## Page Text\n', 1)[0]!) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());
+    const schemaHeader = missingSchemaHeaderMarkdown(universalSchemaDoc.headerMarkdown, markdown);
     markdown = topHeadingMatch
-      ? `${topHeadingMatch[1]}\n\n${universalSchemaDoc.headerMarkdown}\n\n${topHeadingMatch[2]}`
-      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', universalSchemaDoc.headerMarkdown, markdown.trim()]
+      ? [topHeadingMatch[1], schemaHeader, topHeadingMatch[2]].filter(Boolean).join('\n\n')
+      : [universalSchemaDoc.title ? `# ${universalSchemaDoc.title}` : '', schemaHeader, markdown.trim()]
           .filter(Boolean)
           .join('\n\n');
   }
@@ -9722,6 +9755,33 @@ export async function executeScrapeCall(params: {
         );
       }
     }
+  }
+
+  // The adapter's source failed and the page fallback ran instead. An empty page must not look like a success (PubMed
+  // answers HTTP 203 with an empty body while Europe PMC is slow); a page with content says where it came from.
+  if (registryTwin && registryTwinFailure) {
+    if (!markdown.trim() && adapterRecordsBudgeted.records === undefined) {
+      setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+      return {
+        status: 503,
+        via: viaOut,
+        body: {
+          ok: false,
+          success: false,
+          outcome: 'adapter_unavailable',
+          error: 'adapter_unavailable',
+          adapter: registryTwin.id,
+          extractorId: registryTwin.id,
+          retryable: true,
+          upstreamStatus: item.status ?? 200,
+          message: `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}) and the page itself had no content (HTTP ${item.status ?? 200}); retry shortly.`,
+          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        },
+      };
+    }
+    scrapeWarnings.push(
+      `The ${registryTwin.id} adapter could not read its source (${registryTwinFailure}); this result is the page itself.`,
+    );
   }
 
   const finalItemTrace = getItemTrace(item);

@@ -59,7 +59,7 @@ func classifyEntryExpressibility(
 	hasCustomLineStateMachine := false
 
 	// Check dispatcher chain for negative-shell-guard on HTML/text extractors.
-	if ep.Kind == "htmlMode" && ep.Mode != "laserfiche_missing_repo_html" {
+	if ep.Kind == "htmlMode" {
 		for _, dc := range ep.DispatcherChain {
 			// Look up function in extract or catalog matching dc.
 			for _, fn := range idx.Funcs {

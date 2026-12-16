@@ -5,7 +5,7 @@ Extracts hydrated Narvar, ParcelPanel, Route, Malomo, and Wonderment tracking pa
 
 - **ID:** `branded-tracking-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `*.narvar.com`, `tracking.route.com`
@@ -18,11 +18,12 @@ Extracts hydrated Narvar, ParcelPanel, Route, Malomo, and Wonderment tracking pa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `branded-tracking-pack` | `*` | `legacy/branded_tracking_pack_html` ([wave3StoreExtractBrandedTrackingHTML](../../../wave3_store_addons.go#L527-L669)) | Migrate me: `needs-primitive:hydration-balanced-json` — Caps HTML DOM parsing at 256 KiB to meet <75ms latency budget on >2 MiB storefront pages. |
+| `html` | `branded-tracking-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/parcelpanel-page.json`](./fixtures/parcelpanel-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- branded-tracking-pack

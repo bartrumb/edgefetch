@@ -1720,16 +1720,16 @@ export const DSL_V2_SCHEMA_KEYS = {
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
   htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects', 'nuxtData']),
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes', 'exactTypes', 'nested', 'resolveRefs', 'microdata']),
-  htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray', 'requirePaths']),
+  htmlJsObject: new Set(['locate', 'maxDepth', 'allowArray', 'requirePaths', 'nextFlight']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes', 'maxOccurrences', 'jsLiteral', 'scriptTag', 'attribute']),
   htmlNuxtData: new Set(['scriptId', 'maxBytes', 'maxObjects']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty', 'excludeCss', 'withinCss', 'parentHeading', 'labelField']),
   htmlParentHeading: new Set(['parentCss', 'headingCss', 'intoField']),
-  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
+  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'cssHtmlToMdExclude', 'cssHtmlToMdQuotes', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
   regexSplit: new Set(['template', 'pattern', 'limit']),
   cssAttr: new Set(['selector', 'attr']),
-  cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
+  cssAllText: new Set(['selector', 'limit', 'dedupe', 'join', 'codeFile']),
   cssAllAttr: new Set(['selector', 'attr', 'limit', 'dedupe', 'join']),
   htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'minCols', 'normalizeKeys', 'allTables', 'slidingPairs', 'rowHrefField', 'withinFirst', 'minRows', 'nth']),
   htmlDlKv: new Set(['css', 'normalizeKeys']),
@@ -2985,7 +2985,7 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
   if (flt.tagFilterParam !== undefined) assertKeysFn(flt.tagFilterParam, DSL_V2_SCHEMA_KEYS.tagFilterParam, `${ctxPath}.tagFilterParam`);
 }
 
-export const DSL_V2_REGEX_EXTRACT_SOURCES = new Set(['', 'doc_text_and_img_alts', 'probe', 'raw']);
+export const DSL_V2_REGEX_EXTRACT_SOURCES = new Set(['', 'doc_text_and_img_alts', 'probe', 'raw', 'markup']);
 // PRIMITIVES-RFC P29 cap; equal to dsl.MaxPlainFieldChars.
 export const DSL_V2_MAX_PLAIN_FIELD_CHARS = 32000;
 
@@ -3060,6 +3060,13 @@ export function validateSelectAllStructuredFieldsV2(sa) {
       || hasList(fs.cssHtmlToMd)
       || (fs.cssRichText !== undefined && fs.cssRichText !== null)
       || fs.stripTags === true;
+    const code = fs.cssAllText?.codeFile;
+    if (code !== undefined && code !== '') {
+      const at = `fields.${name}.cssAllText`;
+      if (typeof code !== 'string' || code.trim() === '' || Buffer.byteLength(code, 'utf8') > 256) return `${at}.codeFile must be 1..256 bytes`;
+      if (!dslV2IntIn(fs.cssAllText.limit ?? 0, 0, 2000)) return `${at}.limit must be 0..2000 with codeFile`;
+      if (fs.cssAllText.join || (fs.cssAllText.dedupe !== undefined && fs.cssAllText.dedupe !== null)) return `${at}.codeFile cannot be combined with join or dedupe`;
+    }
     if (fs.dlKv !== undefined && fs.dlKv !== null) {
       const at = `fields.${name}.dlKv`;
       if (typeof fs.dlKv !== 'object' || Array.isArray(fs.dlKv)) return `${at} must be an object`;
@@ -3090,9 +3097,29 @@ export function validateSelectAllStructuredFieldsV2(sa) {
   return '';
 }
 
+// Mirrors dsl.ValidateCSSHTMLToMdExclude, for a var and for a `selectAll` field (selector grammar is checked in Go).
+function htmlToMdExcludeErrorV2(v) {
+  if (v?.cssHtmlToMdExclude === undefined) return '';
+  if (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0) return 'cssHtmlToMdExclude requires cssHtmlToMd';
+  const ex = v.cssHtmlToMdExclude;
+  if (!Array.isArray(ex) || ex.length === 0 || ex.length > 16) return 'cssHtmlToMdExclude must list 1..16 selectors';
+  const bad = ex.findIndex((sel) => typeof sel !== 'string' || sel.length === 0 || sel.length > 256);
+  return bad < 0 ? '' : `cssHtmlToMdExclude[${bad}] must be 1..256 bytes`;
+}
+
 // Mirrors dsl.ValidateSelectAllExcludeCSS (`excludeCss`, `withinCss`, and `parentHeading` on `selectAll`).
 export function validateSelectAllExcludeCssV2(sa) {
   if (!sa || typeof sa !== 'object') return '';
+  for (const name of Object.keys(sa.fields && typeof sa.fields === 'object' ? sa.fields : {}).sort()) {
+    const err = htmlToMdExcludeErrorV2(sa.fields[name]);
+    if (err) return `fields.${name}.${err}`;
+    const quotes = sa.fields[name]?.cssHtmlToMdQuotes;
+    if (quotes === undefined) continue;
+    if (typeof quotes !== 'boolean') return `fields.${name}.cssHtmlToMdQuotes must be a boolean`;
+    if (quotes && !(Array.isArray(sa.fields[name].cssHtmlToMd) && sa.fields[name].cssHtmlToMd.length > 0)) {
+      return `fields.${name}.cssHtmlToMdQuotes requires cssHtmlToMd`;
+    }
+  }
   if (sa.withinCss !== undefined) {
     if (typeof sa.withinCss !== 'string' || sa.withinCss.trim() === '' || Buffer.byteLength(sa.withinCss, 'utf8') > 256) {
       return 'withinCss must be 1..256 bytes';
@@ -3429,7 +3456,7 @@ export function validateFallbackUnlessVarsV2(spec) {
 export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
   jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
   jsonLdRefPaths: 12, jsonLdRefPathSegments: 4, jsonLdRefPathChars: 128,
-  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 8, jsObjectBytes: 1500000, jsObjectDepth: 64, jsObjectRequirePaths: 4,
+  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectOccurrences: 32, jsObjectBytes: 1500000, jsObjectDepth: 64, jsObjectRequirePaths: 4,
   nuxtDataSpecs: 4, nuxtDataObjects: 200,
 });
 
@@ -3575,10 +3602,12 @@ export function validateHtmlScriptStateV2(hs, scope) {
       if (loc.scriptTag && (loc.assign || jo.allowArray)) return `${la}.scriptTag reads one JSON object, so not with assign or allowArray`;
       if (loc.attribute !== undefined && typeof loc.attribute !== 'boolean') return `${la}.attribute must be a boolean`;
       if (loc.attribute && (loc.assign || loc.scriptTag || jo.allowArray)) return `${la}.attribute reads one JSON object, so not with assign, scriptTag or allowArray`;
+      if (jo.nextFlight && (loc.scriptTag || loc.attribute)) return `${la}: nextFlight reads the page's data stream, so not with scriptTag or attribute`;
       if (!isIntIn(loc.maxOccurrences, 0, L.jsObjectOccurrences)) return `${la}.maxOccurrences must be 0..${L.jsObjectOccurrences}`;
     }
     if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;
     if (jo.allowArray !== undefined && typeof jo.allowArray !== 'boolean') return `${at}.allowArray must be a boolean`;
+    if (jo.nextFlight !== undefined && typeof jo.nextFlight !== 'boolean') return `${at}.nextFlight must be a boolean`;
     const rp = jo.requirePaths ?? [];
     if (!Array.isArray(rp) || rp.length > L.jsObjectRequirePaths || (rp.length > 0 && jo.allowArray)) {
       return `${at}.requirePaths allows at most ${L.jsObjectRequirePaths} paths and no allowArray`;
@@ -3664,7 +3693,7 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
     }
   }
   if (v.regexExtract?.source !== undefined && !DSL_V2_REGEX_EXTRACT_SOURCES.has(v.regexExtract.source)) {
-    throw new Error(`${ctxPath}.regexExtract.source ${JSON.stringify(String(v.regexExtract.source))} must be doc_text_and_img_alts, probe or raw`);
+    throw new Error(`${ctxPath}.regexExtract.source ${JSON.stringify(String(v.regexExtract.source))} must be doc_text_and_img_alts, probe, raw or markup`);
   }
   if (v.caseInsensitive !== undefined) {
     if (typeof v.caseInsensitive !== 'boolean') throw new Error(`${ctxPath}.caseInsensitive: must be a boolean`);
@@ -3672,21 +3701,8 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
       throw new Error(`${ctxPath}.caseInsensitive ${DSL_V2_SMALL_PRIMITIVE_ERRORS.caseInsensitiveVar}`);
     }
   }
-  if (v.cssHtmlToMdExclude !== undefined) {
-    // Mirrors internal/extract/dsl/html_exclude.go ValidateCSSHTMLToMdExclude (selector grammar is checked in Go).
-    if (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0) {
-      throw new Error(`${ctxPath}.cssHtmlToMdExclude requires cssHtmlToMd`);
-    }
-    const ex = v.cssHtmlToMdExclude;
-    if (!Array.isArray(ex) || ex.length === 0 || ex.length > 16) {
-      throw new Error(`${ctxPath}.cssHtmlToMdExclude must list 1..16 selectors`);
-    }
-    ex.forEach((sel, i) => {
-      if (typeof sel !== 'string' || sel.length === 0 || sel.length > 256) {
-        throw new Error(`${ctxPath}.cssHtmlToMdExclude[${i}] must be 1..256 bytes`);
-      }
-    });
-  }
+  const excludeErr = htmlToMdExcludeErrorV2(v);
+  if (excludeErr) throw new Error(`${ctxPath}.${excludeErr}`);
   if (v.lenOf !== undefined) {
     if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {
       throw new Error(`${ctxPath}.lenOf: must be a dot-path of 1..256 chars`);
@@ -3723,6 +3739,7 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
   if (v.cssAttr !== undefined) assertKeysFn(v.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.cssAttr`);
   if (v.cssAllText !== undefined) assertKeysFn(v.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.cssAllText`);
+  if (v.cssAllText?.codeFile) throw new Error(`${ctxPath}.cssAllText.codeFile is for selectAll fields only`);
   if (v.regexExtract !== undefined) assertKeysFn(v.regexExtract, DSL_V2_SCHEMA_KEYS.regexExtract, `${ctxPath}.regexExtract`);
   if (v.subFieldsJoin !== undefined) assertKeysFn(v.subFieldsJoin, DSL_V2_SCHEMA_KEYS.subFieldsJoin, `${ctxPath}.subFieldsJoin`);
 
@@ -5115,6 +5132,7 @@ export function generateAdapterSchemaObject({
           id: { type: 'string', pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' },
           fetchUrl: { type: 'string', minLength: 1 },
           fallbackFetchUrl: { type: 'string' },
+          notFoundText: { type: 'string', minLength: 1, maxLength: 128 },
           rawPathParams: { type: 'array', items: { type: 'string' } },
           overridePathIf: {
             type: 'object',

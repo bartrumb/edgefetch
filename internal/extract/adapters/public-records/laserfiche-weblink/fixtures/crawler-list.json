@@ -1,0 +1,11 @@
+{
+  "adapterId": "laserfiche-weblink",
+  "mode": "html",
+  "inputUrl": "https://records.example.gov/WebLink/Browse.aspx?id=1&repo=CityRecords",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>City Records - Laserfiche WebLink</title><script>var crawlerPreRender = true; var cfg = {\"repoName\":\"CityRecords\"};</script></head><body><ul><li><a href=\"Welcome.aspx\">STR_HOME</a></li><li><a href=\"Browse.aspx?id=20&amp;repo=CityRecords\">Council minutes</a></li><li><a href=\"DocView.aspx?id=21&amp;repo=CityRecords\">Budget 2027</a></li></ul></body></html>",
+  "expectTitleIncludes": "City Records",
+  "expectMarkdownIncludes": [
+    "[Council minutes](https://records.example.gov/WebLink/Browse.aspx?id=20&repo=CityRecords)",
+    "Budget 2027"
+  ]
+}

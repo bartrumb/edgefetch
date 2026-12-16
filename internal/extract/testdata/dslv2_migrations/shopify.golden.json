@@ -439,7 +439,7 @@
           "origin": "https://shop.example.com",
           "platform": "shopify",
           "productId": "AG 1",
-          "productType": "Lamps \u0026amp; \u0026lt;i\u0026gt;more\u0026lt;/i\u0026gt;, Desk",
+          "productType": "Lamps \u0026 \u0026lt;i\u0026gt;more\u0026lt;/i\u0026gt;, Desk",
           "publishedAt": null,
           "tags": [],
           "title": "Lumo Aggregate",
@@ -1120,11 +1120,11 @@
               "grams": null,
               "image": null,
               "options": [
-                "\u0026lt;b\u0026gt;Lumo \u0026amp; Co\u0026lt;/b\u0026gt;"
+                "\u0026lt;b\u0026gt;Lumo \u0026 Co\u0026lt;/b\u0026gt;"
               ],
               "price": 12,
               "sku": "S11_x",
-              "title": "\u0026lt;b\u0026gt;Lumo \u0026amp; Co\u0026lt;/b\u0026gt;",
+              "title": "\u0026lt;b\u0026gt;Lumo \u0026 Co\u0026lt;/b\u0026gt;",
               "variantId": "S11_x"
             }
           ],
@@ -1729,7 +1729,7 @@
             "desk\\_lamps",
             "new"
           ],
-          "title": "Lumo Desk Lamp \u0026amp; Dimmer",
+          "title": "Lumo Desk Lamp \u0026 Dimmer",
           "updatedAt": null,
           "url": "https://shop.example.com/products/lumo-desk-lamp",
           "variants": [

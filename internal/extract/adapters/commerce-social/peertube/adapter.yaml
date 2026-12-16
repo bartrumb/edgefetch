@@ -261,6 +261,11 @@ htmlRoutes:
         vars:
           srcUrl:
             template: "{requestUrl}"
+          # An article can name PeerTube or embed one of its players; the app itself writes one of these.
+          _mark:
+            regexExtract:
+              source: markup
+              pattern: (?i)(content="peertube"|peertubeserverconfig|/static/streaming-playlists/|joinpeertube)
         guard:
           requireAnyProbe:
             - peertube
@@ -281,6 +286,7 @@ htmlRoutes:
           extract:
             guard:
               requireVars:
+                - _player
                 - name
             source:
               kind: html
@@ -288,6 +294,17 @@ htmlRoutes:
                 jsonLdTypes:
                   - VideoObject
             vars:
+              _embed:
+                jsonLdPaths:
+                  - embedUrl
+                steps:
+                  - op: regex
+                    mode: match
+                    pattern: ^https?://[^/]+/videos/embed/
+              _player:
+                coalesceVars:
+                  - _mark
+                  - _embed
               name:
                 jsonLdPaths:
                   - name
@@ -356,6 +373,7 @@ htmlRoutes:
           extract:
             guard:
               requireVars:
+                - _mark
                 - title
                 - desc
             source:

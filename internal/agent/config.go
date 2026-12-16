@@ -327,3 +327,12 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 
 	return cfg, nil
 }
+
+// TokenHint is what logs may say about the node's token: the dashboard prefix for a hub-issued node token (`efn_` and
+// 6 more characters, as the Fleet tab shows it), otherwise only its length. Never the token itself.
+func TokenHint(token string) string {
+	if strings.HasPrefix(token, "efn_") && len(token) >= 10 {
+		return token[:10]
+	}
+	return fmt.Sprintf("len:%d", len(token))
+}

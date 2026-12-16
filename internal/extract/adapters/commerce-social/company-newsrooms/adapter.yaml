@@ -285,24 +285,36 @@ htmlRoutes:
         c1Valid:
           arrayPath: cards1
           filter:
-            any:
-              - field: t1
+            all:
+              - any:
+                  - field: t1
+                    op: matches
+                    value: \S
+                  - field: t2
+                    op: matches
+                    value: \S
+              # Cision's Share and Subscribe boxes use the same card classes as press releases.
+              - field: hChild
+                not: true
                 op: matches
-                value: \S
-              - field: t2
-                op: matches
-                value: \S
+                value: '(?i)/SubscriptionRegistrationDialog(?:[/?#]|$)|^https?://(?:www\.)?(?:twitter\.com/intent/|x\.com/intent/|facebook\.com/sharer|linkedin\.com/(?:shareArticle|sharing/))'
           limit: 30
         c2Valid:
           arrayPath: cards2
           filter:
-            any:
-              - field: t1
+            all:
+              - any:
+                  - field: t1
+                    op: matches
+                    value: \S
+                  - field: t2
+                    op: matches
+                    value: \S
+              # Cision's Share and Subscribe boxes use the same card classes as press releases.
+              - field: hChild
+                not: true
                 op: matches
-                value: \S
-              - field: t2
-                op: matches
-                value: \S
+                value: '(?i)/SubscriptionRegistrationDialog(?:[/?#]|$)|^https?://(?:www\.)?(?:twitter\.com/intent/|x\.com/intent/|facebook\.com/sharer|linkedin\.com/(?:shareArticle|sharing/))'
           limit: 30
         nextStories:
           arrayPath: nextData.props.pageProps.stories
@@ -327,8 +339,8 @@ htmlRoutes:
               pattern: (?:cision\.com|prowly\.com|prezly\.com)
         _bNr:
           regexExtract:
-            source: raw
-            pattern: '(?i)(prowly|pr-story|prezly|/cision\.com|\.cision\.com|"cision-|"cision_| cision-| cision_|cisionweb|prnewswire|powered by cision)'
+            source: markup
+            pattern: '(?i)(\.prowly\.com|prowly-prod|"pr-story|\.prezly\.com|/cision\.com|\.cision\.com|"cision-|"cision_| cision-| cision_|cisionweb|\.prnewswire\.com|powered by cision)'
             group: 1
         _okNr:
           coalesceVars:

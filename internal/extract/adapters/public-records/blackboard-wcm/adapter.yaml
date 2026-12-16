@@ -190,13 +190,13 @@ htmlRoutes:
       vars:
         _hasFinalsite:
           regexExtract:
-            source: raw
-            pattern: (?i)(/fs/pages/|/fs/resource-manager/|/fs/elements/|fselement|fscalendar|finalsite)
+            source: markup
+            pattern: (?i)(/fs/pages/|/fs/resource-manager/|/fs/elements/|"fselement| fselement|"fscalendar| fscalendar|\.finalsite\.)
             group: 1
         _prefilter:
           regexExtract:
-            source: raw
-            pattern: (?i)(sw-content-layout|schoolwires|cs-calendar|schoolmessenger|sw-calendar|sw-module|ui-article|/media/filter/news|blackboard)
+            source: markup
+            pattern: (?i)(sw-content-layout|schoolwires\.|"cs-calendar| cs-calendar|schoolmessenger\.|sw-calendar|sw-module|ui-article|/media/filter/news|blackboard\.com)
             group: 1
         ldOrgName:
           paths:
@@ -330,8 +330,8 @@ htmlRoutes:
               maxChars: 600
         isSmPresence:
           regexExtract:
-            source: raw
-            pattern: (?i)(schoolmessenger|cs-calendar|/media/filter/news)
+            source: markup
+            pattern: (?i)(schoolmessenger\.|"cs-calendar| cs-calendar|/media/filter/news)
             group: 1
         platformLabel:
           literal: Blackboard WCM

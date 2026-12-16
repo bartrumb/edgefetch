@@ -1,0 +1,11 @@
+{
+  "adapterId": "gorgias-reamaze",
+  "mode": "html",
+  "inputUrl": "https://lumo-lamps.reamaze.com/kb",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Help - Lumo Lamps</title><script src=\"https://cdn.reamaze.com/assets/reamaze.js\"></script></head><body class=\"faq\"><main><h1>How can we help?</h1><div class=\"kb-topic-list\"><a href=\"/kb/lamps\">Lamps and bulbs</a><a href=\"/kb/orders\">Orders and returns</a></div></main></body></html>",
+  "expectTitleIncludes": "How can we help?",
+  "expectMarkdownIncludes": [
+    "[Lamps and bulbs](https://lumo-lamps.reamaze.com/kb/lamps)",
+    "Orders and returns"
+  ]
+}

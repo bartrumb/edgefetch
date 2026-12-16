@@ -18,6 +18,7 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -911,8 +912,7 @@ func (c *Crawler) RunWithSink(ctx context.Context, reqs []Request, opts Options,
 					})
 				}
 				reqStart := time.Now()
-				res, cancelled := c.runRequestWithRedirects(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
-				keepUnextractedText(reqCtx, r, opts, &res)
+				res, cancelled := c.runRequest(reqCtx, r, opts, n > 0, minPause, maxJitter, gap, log)
 				reqEnd := time.Now()
 				res.traceSpanID = fetchSpanID
 				res.traceStart = reqStart
@@ -986,6 +986,45 @@ func isRedirectStatus(status int) bool {
 	default:
 		return false
 	}
+}
+
+// runRequest runs one request of a batch. A page that makes a parser panic fails only its own request: without the
+// recover it would end the whole process and every other job on the node.
+func (c *Crawler) runRequest(
+	ctx context.Context,
+	r Request,
+	opts Options,
+	paceInitialHop bool,
+	minPause, maxJitter, gap time.Duration,
+	log *slog.Logger,
+) (res Result, cancelled bool) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Error("crawl_request_panic",
+				slog.String("request_id", r.ID),
+				slog.String("url", redactURLForLog(r.URL)),
+				slog.String("panic", RedactEmbeddedURLs(fmt.Sprint(p))),
+				slog.String("stack", string(debug.Stack())))
+			res = Result{ID: r.ID, URL: r.URL, Kind: r.Kind, Outcome: classify.OutcomeError, Problem: "internal_error: the response could not be processed"}
+			cancelled = false
+		}
+	}()
+	res, cancelled = c.runRequestWithRedirects(ctx, r, opts, paceInitialHop, minPause, maxJitter, gap, log)
+	keepUnextractedText(ctx, r, opts, &res)
+	return res, cancelled
+}
+
+// holdingHost runs work on remote content for a caller that holds hs. If it panics, hs is freed first; the host would
+// otherwise stay locked for every later request to that site.
+func holdingHost(hs *politeness.HostState, work func()) {
+	done := false
+	defer func() {
+		if !done {
+			hs.Release()
+		}
+	}()
+	work()
+	done = true
 }
 
 func (c *Crawler) runRequestWithRedirects(
@@ -1091,7 +1130,8 @@ func (c *Crawler) runRequestWithRedirects(
 		var traceSteps []TraceStep
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
-			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA)
+			var robRes robotsCheckResult
+			holdingHost(hs, func() { robRes = c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA) })
 			if !robRes.allowed {
 				hs.Release()
 				outcome := classify.OutcomeError
@@ -1150,6 +1190,9 @@ func (c *Crawler) runRequestWithRedirects(
 	prevHost := ""
 	totalAttempts := 0
 	anyBotSigned := false
+	// leftOrigin stays true once a redirect leaves the requested origin: the caller's headers may hold credentials, and a
+	// chain that comes back was steered by the other origin.
+	leftOrigin := false
 	var traceSteps []TraceStep
 	withTrace := func(r Result) Result {
 		if len(traceSteps) > 0 {
@@ -1262,7 +1305,8 @@ func (c *Crawler) runRequestWithRedirects(
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			robStart := c.Now()
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
-			robRes := c.checkRobotsDetailed(ctx, hs, curURLStr, effUA)
+			var robRes robotsCheckResult
+			holdingHost(hs, func() { robRes = c.checkRobotsDetailed(ctx, hs, curURLStr, effUA) })
 			robotsElapsedMs = c.Now().Sub(robStart).Milliseconds()
 			if !robRes.allowed {
 				hs.Release()
@@ -1320,11 +1364,15 @@ func (c *Crawler) runRequestWithRedirects(
 			hopReq.ContentType = ""
 			hopReq.IfNoneMatch = ""
 			hopReq.IfModifiedSince = ""
-			if origParsed, oErr := url.Parse(origReq.URL); oErr != nil || !strings.EqualFold(origParsed.Hostname(), parsedCur.Hostname()) {
+			leftOrigin = leftOrigin || !sameOriginURL(origReq.URL, curURLStr)
+			if leftOrigin {
 				hopReq.Headers = nil
 			}
 		}
-		res, loc, rawBody := c.fetchSingleHop(ctx, hopReq, opts)
+		var res Result
+		var loc string
+		var rawBody []byte
+		holdingHost(hs, func() { res, loc, rawBody = c.fetchSingleHop(ctx, hopReq, opts) })
 		if res.botAuthSigned {
 			anyBotSigned = true
 		} else if anyBotSigned {
@@ -1403,10 +1451,8 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 			upReq := origReq
 			upReq.URL = targetForRender
-			if origParsed, oErr := url.Parse(origReq.URL); oErr == nil {
-				if tgtParsed, tErr := url.Parse(targetForRender); tErr != nil || !strings.EqualFold(origParsed.Hostname(), tgtParsed.Hostname()) {
-					upReq.Headers = nil
-				}
+			if leftOrigin || !sameOriginURL(origReq.URL, targetForRender) {
+				upReq.Headers = nil
 			}
 			renderedRes := c.runBrowserStep(ctx, upReq, opts, started)
 			if renderedRes.Outcome == classify.OutcomeOK || renderedRes.Outcome == classify.OutcomeChallenge {
@@ -1901,7 +1947,31 @@ func ms(from, to time.Time) int64 {
 	return to.Sub(from).Milliseconds()
 }
 
+// errRequestTimeout reports a request that ran past its per-request timeout. That timer cancels a context whose own
+// deadline is longer (site feeds may need more time once they are known to be large), so Go would otherwise report
+// the timeout as "context canceled", and the hub could not tell it from a cancelled job.
+type errRequestTimeout struct{ after time.Duration }
+
+func (e errRequestTimeout) Error() string {
+	return fmt.Sprintf("context deadline exceeded (no answer within the %s request timeout)", e.after)
+}
+func (e errRequestTimeout) Is(target error) bool { return target == context.DeadlineExceeded }
+func (e errRequestTimeout) Timeout() bool        { return true }
+
 func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept string, opts Options) (int, http.Header, []byte, bool, int, *streamedPDFResult, Timing, bool, error) {
+	var headFired atomic.Bool
+	var headAfter time.Duration
+	status, header, body, truncated, maxUsed, pdf, tm, botSigned, err := c.onceWithPDFStreamTimed(ctx, r, accept, opts, &headFired, &headAfter)
+	// When this request's own timer fired (and the caller did not cancel), whatever came back is cut short: the read may
+	// surface "context canceled", another transport error, or even a clean EOF with a partial body. Report all of them
+	// as a timeout so the hub can tell a slow source from a broken one.
+	if headFired.Load() && ctx.Err() == nil {
+		return 0, nil, nil, false, maxUsed, nil, tm, botSigned, errRequestTimeout{after: headAfter}
+	}
+	return status, header, body, truncated, maxUsed, pdf, tm, botSigned, err
+}
+
+func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept string, opts Options, headFired *atomic.Bool, headAfter *time.Duration) (int, http.Header, []byte, bool, int, *streamedPDFResult, Timing, bool, error) {
 	var tm Timing
 	var dnsStart, dnsDone, connStart, connDone, tlsStart, tlsDone, wrote, firstByte time.Time
 	var mu sync.Mutex
@@ -1946,7 +2016,11 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 	defer cancel()
 	// A site feed gets the longer deadline only once it is known to be over the byte cap. Until then the normal
 	// timeout applies, so a slow origin still fails over as quickly as before.
-	headTimer := time.AfterFunc(timeoutDur, cancel)
+	*headAfter = timeoutDur
+	headTimer := time.AfterFunc(timeoutDur, func() {
+		headFired.Store(true)
+		cancel()
+	})
 	defer headTimer.Stop()
 
 	method := http.MethodGet
@@ -2495,4 +2569,23 @@ func Summarize(results []Result) Summary {
 		s.ByStatus[fmt.Sprintf("%d", r.Status)]++
 	}
 	return s
+}
+
+// sameOriginURL reports whether two URLs share scheme, host and effective port.
+func sameOriginURL(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil || !strings.EqualFold(ua.Scheme, ub.Scheme) || !strings.EqualFold(ua.Hostname(), ub.Hostname()) {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		if strings.EqualFold(u.Scheme, "http") {
+			return "80"
+		}
+		return "443"
+	}
+	return port(ua) == port(ub)
 }

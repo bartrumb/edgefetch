@@ -129,3 +129,31 @@ func TestSiteDocFormatsDeclarativeFeed(t *testing.T) {
 		t.Fatalf("outcome=%s adapter=%q problem=%q doc=%.300s", res.Outcome, res.SiteDocAdapter, res.Problem, res.SiteDoc)
 	}
 }
+
+// A site feed that does not answer within the request timeout is reported as a timeout. The timer cancels a context
+// with a longer deadline, which Go reports as "context canceled"; the hub must see a timeout so it does not send the
+// same slow request to a second node.
+func TestSiteDocRequestTimeoutIsReportedAsTimeout(t *testing.T) {
+	for _, stall := range []string{"headers", "body"} {
+		t.Run(stall, func(t *testing.T) {
+			c := feedCrawlerWith(t, func(w http.ResponseWriter, r *http.Request) {
+				if stall == "body" {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write([]byte(`{"hits":`))
+					w.(http.Flusher).Flush()
+				}
+				select {
+				case <-r.Context().Done():
+				case <-time.After(5 * time.Second):
+				}
+			})
+			res := c.Run(context.Background(), []Request{{ID: "twin-x", URL: ashbyFeedURL, Kind: classify.KindJSON, Accept: "application/json",
+				StoreLarge: true, SiteDoc: &SiteDocSpec{PageURL: "https://jobs.ashbyhq.com/acme", Source: "ats"}}},
+				Options{PauseMs: 1, MaxBytes: 64 << 10, IncludeBody: true, TimeoutMs: 300})[0]
+			if res.Outcome != classify.OutcomeError || !strings.Contains(res.Problem, "context deadline exceeded") || strings.Contains(res.Problem, "canceled") {
+				t.Fatalf("outcome=%s problem=%q, want a timeout", res.Outcome, res.Problem)
+			}
+		})
+	}
+}

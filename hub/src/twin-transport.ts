@@ -309,97 +309,14 @@ export async function decodeBoundedGzipTsvFromBase64(
   rawBody: unknown,
   maxUncompressedBytes = 2 * 1024 * 1024,
 ): Promise<string | null> {
-  if (typeof rawBody !== 'string') return null;
-  const clean = rawBody.trim();
-  if (!clean) return null;
-  let bytes: Uint8Array;
-  try {
-    bytes = decodeBase64Bytes(clean);
-  } catch {
-    return null;
-  }
-  if (bytes.byteLength < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
-    return null;
-  }
-  if (typeof DecompressionStream !== 'function') {
-    return null;
-  }
-
-  const maxBytes = Math.max(1024, Math.min(2 * 1024 * 1024, Math.floor(maxUncompressedBytes)));
-  const chunkSize = 16_384;
-  let offset = 0;
-  let cancelled = false;
-  const source = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (cancelled || offset >= bytes.byteLength) {
-        if (!cancelled) {
-          try {
-            controller.close();
-          } catch {
-            // ignore
-          }
-        }
-        return;
-      }
-      const end = Math.min(bytes.byteLength, offset + chunkSize);
-      controller.enqueue(bytes.subarray(offset, end));
-      offset = end;
-    },
-    cancel() {
-      cancelled = true;
-    },
+  if (typeof rawBody !== 'string' || !rawBody.trim()) return null;
+  // Go gunzips (extract.DecodeBoundedGzipText): the Worker's DecompressionStream returns nothing for the Range
+  // prefix of a .gz file, because the stream has no end.
+  const res = callCoreWasm<{ ok?: boolean; text?: string }>('twin_gunzip_text', {
+    body: rawBody,
+    maxBytes: Math.floor(maxUncompressedBytes),
   });
-  const decompressed = source.pipeThrough(
-    new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>,
-  );
-  const reader = decompressed.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: false });
-  const lines: string[] = [];
-  let totalOutBytes = 0;
-  let pending = '';
-  let hitLimitOrTruncated = false;
-  try {
-    while (totalOutBytes < maxBytes) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (!value || value.byteLength === 0) continue;
-      const remaining = maxBytes - totalOutBytes;
-      const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
-      if (value.byteLength > remaining) {
-        hitLimitOrTruncated = true;
-      }
-      totalOutBytes += slice.byteLength;
-      pending += decoder.decode(slice, { stream: true });
-      let nlIdx = pending.indexOf('\n');
-      while (nlIdx >= 0) {
-        lines.push(pending.slice(0, nlIdx));
-        pending = pending.slice(nlIdx + 1);
-        nlIdx = pending.indexOf('\n');
-      }
-      if (totalOutBytes >= maxBytes) {
-        hitLimitOrTruncated = true;
-        cancelled = true;
-        await reader.cancel().catch(() => undefined);
-        break;
-      }
-    }
-  } catch {
-    hitLimitOrTruncated = true;
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignore
-    }
-  }
-  pending += decoder.decode();
-  if (!hitLimitOrTruncated && pending.length > 0) {
-    lines.push(pending);
-  }
-  if (lines.length === 0) {
-    return pending.trim().length > 0 ? pending : null;
-  }
-  return `${lines.join('\n')}\n`;
+  return res.ok === true && typeof res.text === 'string' ? res.text : null;
 }
 
 export async function decodeWireItemBodyText(

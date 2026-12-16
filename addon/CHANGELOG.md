@@ -12,6 +12,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   page is a script shell: its figures load from the keyed College Scorecard API, so the page HTML holds only the
   government banner. The new `/school/` route reads the IPEDS unit ID and school name from the URL and links the API
   document (`api.data.gov`, key from the `api-data-gov` Vault provider) that has cost, admission and earnings data.
+- **IMDb datasets read on the Cloudflare hub again.** The `imdb-datasets` twin asks for the first 256 KB of a
+  `.tsv.gz` file. The Worker's `DecompressionStream` returns nothing for a gzip stream that is cut short, so every
+  dataset came back empty and the scrape fell back to the whole multi-MB file. Go now gunzips the prefix
+  (`extract.DecodeBoundedGzipText`, WASM op `twin_gunzip_text`) and keeps every whole row decoded before the cut.
 
 ## [2.8.68] - 2026-12-15
 

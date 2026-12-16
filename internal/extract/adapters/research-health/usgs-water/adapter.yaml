@@ -691,10 +691,15 @@ routes:
                       dedupe: {}
                       join: |+
                         
+                    # The collection's own document (rel=self, ".../collections/<id>"); the first link is the API root.
                     firstUrl:
                       coalesceVars:
                         - allHrefs
                       steps:
+                        - op: regex
+                          mode: replace
+                          pattern: (?s)^.*?(https://[^\s]*/collections/[^/?\s]+(?:\?f=json)?)(?:\n.*)?$
+                          to: $1
                         - op: regex
                           mode: replace
                           pattern: \n[\s\S]*$

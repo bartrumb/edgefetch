@@ -52,9 +52,10 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	if twinRoutes != 698 {
 		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	// 426 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin).
-	if htmlRoutes != 426 {
-		t.Fatalf("expected 426 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
+	// + college-scorecard's /school/ profile route (the page is a script shell; v2.8.68 production check).
+	if htmlRoutes != 427 {
+		t.Fatalf("expected 427 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
@@ -129,6 +130,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		// v2.8.50 live validation: misskey.io disallows /api in robots.txt, so the note twin never runs and the new
 		// fediverse-pack-misskey-note meta route matches ahead of the generic fediverse-pack HTML route.
 		"https://misskey.io/notes/au4n1wud00cl0t3s": {"fediverse-pack", "fediverse-pack"},
+		// v2.8.68 production check: a College Scorecard school profile is a script shell, so the new /school/ route
+		// (school name and keyed API pointer) matches ahead of the generic college-scorecard HTML route.
+		"https://collegescorecard.ed.gov/school/?166027-Harvard-University": {"college-scorecard", "college-scorecard"},
 	}
 
 	// Reviewed changes of an adapter's own example hosts since v2.8.42: example URL -> its host candidates now. The listed

@@ -183,10 +183,18 @@ htmlRoutes:
           kind: html
           html:
             dlKv: { dl: { css: dl } }
-            selectAll: { paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } } }
+            selectAll:
+              paras: { css: "main p, article p, section p, p", maxItems: 20, fields: { text: { cssText: [ ":scope" ] } } }
+              # The body's section headings link to each dataset or tool; the Markdown body keeps only their text.
+              secLinks:
+                css: "article .field-type-text_with_summary h2 a[href]"
+                maxItems: 40
+                fields: { t: { cssText: [ ":scope" ] }, h: { cssAttr: { attr: href } } }
         collections:
-          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 } ] }, limit: 8 }
+          # Loose paragraphs only when the page has no article body: a body keeps each heading with its text.
+          paraRows: { arrayPath: paras, filter: { all: [ { field: text, op: lenGte, num: 20 }, { var: bodyMd, op: equals, value: "" } ] }, limit: 8 }
           facts: { objectEntries: { paths: [ dl ], valueField: value }, limit: 20 }
+          secLinkRows: { arrayPath: secLinks, filter: { all: [ { field: t, op: truthy }, { field: h, op: truthy } ] }, limit: 40 }
         vars:
           h1: { cssText: [ "h1" ], sliceMax: 240 }
           ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
@@ -199,9 +207,24 @@ htmlRoutes:
             steps:
               - { op: rejectNegativeTitle }
           desc: { metaKeys: [ "og:description", "description" ], sliceMax: 800 }
+          # The Drupal body field, in order: linked headings stay with the paragraph under each.
+          bodyMd:
+            cssHtmlToMd: [ "article .field-type-text_with_summary" ]
+            cssHtmlToMdNoImages: true
+            minLen: 80
+            sliceMax: 12000
+            markdownFormatted: true
           paraCount: { paths: [ paraRows ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
           factCount: { paths: [ facts ], steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
-          content: { coalesceVars: [ factCount, paraCount, desc ] }
+          content: { coalesceVars: [ factCount, bodyMd, paraCount, desc ] }
+          secUrls:
+            paths: [ secLinkRows ]
+            each: { template: "{_u}" }
+            eachVars:
+              _u: { paths: [ h ], steps: [ { op: resolveUrl }, { op: regex, pattern: "^https://" } ] }
+            dedupe: {}
+            limit: 40
+            join: "\n"
           one: { literal: "1" }
         emit:
           titleTemplate: "{title}"
@@ -209,9 +232,20 @@ htmlRoutes:
           sections:
             - { arrayPath: facts, itemVars: { v: { paths: [ value ], sliceMax: 300 } }, itemTemplate: "**{key}**: {v}" }
             - { textVar: desc }
+            - { textVar: bodyMd, whenVar: bodyMd }
+            - heading: Links
+              arrayPath: secLinkRows
+              limit: 40
+              listStyle: bullet
+              itemVars:
+                _t: { paths: [ t ], sliceMax: 160, steps: [ { op: regex, mode: replace, pattern: "[\\x{200B}\\x{FEFF}]", to: "" }, { op: trim } ] }
+                _u: { paths: [ h ], steps: [ { op: resolveUrl }, { op: regex, pattern: "^https://" } ] }
+              requireItemVar: _u
+              itemTemplate: "[{_t}]({_u})"
             - { arrayPath: paraRows, itemVars: { para: { paths: [ text ], sliceMax: 800 } }, itemBlockTemplate: "{para}" }
           recordFields: { source: ncua-credit-unions, title: "{title}", url: "{requestUrl}" }
           linkTemplates: [ "{requestUrl}" ]
+          linksVars: [ secUrls ]
           pagination: { totalVar: one, returnedVar: one }
       variants:
         - { when: { urlContains: "/error.aspx" }, extract: { guard: { never: true } } }

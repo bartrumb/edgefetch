@@ -938,6 +938,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if diagnosticsFlag || isTruthyEnv(deps.getenv("EDGEFETCH_ADAPTER_DIAGNOSTICS")) || addonWantsAdapterDiagnostics(deps.haPath) {
 		enableAdapterDiagnostics(stderr)
 	}
+	args, browserFlag, hasBrowserFlag := takeValueFlag(args, browserFlagPrefix)
+	if err := applyBrowserChoice(browserFlag, hasBrowserFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch: %v\n", err)
+		return 2
+	}
 
 	var cliArgs []string
 	if len(args) > 1 {
@@ -986,6 +991,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	hubTr := newHubTransport()
+	logBrowserSelection(log)
 	agentGetenv := withMaxJobsFlag(cliArgs, deps.getenv)
 
 	if modes.agent && !modes.hub && !modes.server {

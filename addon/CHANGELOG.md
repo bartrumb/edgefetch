@@ -4,6 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **Treasury Fiscal Data tables show the figures.** Tables take six columns from the dataset's labels in key order,
+  so the record date's parts (calendar day, month, quarter, fiscal year) and the source line number filled them, and
+  Debt to the Penny lost its Total Public Debt Outstanding column. Those metadata columns are now left out.
+
 ## [2.8.69] - 2026-12-15
 
 ### Fixed

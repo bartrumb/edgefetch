@@ -41,31 +41,26 @@
     "doc": {
       "title": "U.S. Treasury Fiscal Data — avg interest rates",
       "publishedTime": "2026-10-31",
-      "markdown": "# U.S. Treasury Fiscal Data — avg interest rates\n\n- **Returned**: 3 of 4512\n\n## Dataset Records\n\n| Record Date | Average Interest Rate Amount | Calendar Year | Fiscal Quarter Number | Fiscal Year | Security Description |\n| --- | --- | --- | --- | --- | --- |\n| 2026-10-31 | 4.512 | 2026 | 4 | 2026 | Treasury Bills |\n| 2026-10-31 | - | 2026 | 4 | 2026 | Treasury Notes |\n| 2026-10-31 | 3.874 | 2026 | - | 2026 | Treasury Bonds |",
+      "markdown": "# U.S. Treasury Fiscal Data — avg interest rates\n\n- **Returned**: 3 of 4512\n\n## Dataset Records\n\n| Record Date | Average Interest Rate Amount | Security Description | Security Type Description |\n| --- | --- | --- | --- |\n| 2026-10-31 | 4.512 | Treasury Bills | Marketable |\n| 2026-10-31 | - | Treasury Notes | Marketable |\n| 2026-10-31 | 3.874 | Treasury Bonds | Marketable |",
       "records": [
         {
           "avg_interest_rate_amt": "4.512",
-          "record_calendar_year": "2026",
           "record_date": "2026-10-31",
-          "record_fiscal_quarter": "4",
-          "record_fiscal_year": "2026",
           "security_desc": "Treasury Bills",
+          "security_type_desc": "Marketable",
           "source": "treasury-fiscal-data"
         },
         {
-          "record_calendar_year": "2026",
           "record_date": "2026-10-31",
-          "record_fiscal_quarter": "4",
-          "record_fiscal_year": "2026",
           "security_desc": "Treasury Notes",
+          "security_type_desc": "Marketable",
           "source": "treasury-fiscal-data"
         },
         {
           "avg_interest_rate_amt": "3.874",
-          "record_calendar_year": "2026",
           "record_date": "2026-10-31",
-          "record_fiscal_year": "2026",
           "security_desc": "Treasury Bonds",
+          "security_type_desc": "Marketable",
           "source": "treasury-fiscal-data"
         }
       ],

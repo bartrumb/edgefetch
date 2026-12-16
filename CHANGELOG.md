@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.69] - 2026-12-15
+
 ### Fixed
 - **Federal Register searches list their documents.** A `federalregister.gov/api/v1/documents.json` search came back
   as raw JSON. A new route lists each result's date, type, title, agencies and document number, with the match count

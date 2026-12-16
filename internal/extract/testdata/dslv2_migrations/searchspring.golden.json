@@ -6,17 +6,13 @@
     "doc": {
       "title": "Rockler Pro Lift Router Lift",
       "markdown": "# Rockler Pro Lift Router Lift\n\n- **Total Results**: 951\n\n## Results\n\n| Product | SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Rockler Pro Lift Router Lift | `GRP41034` | Rockler | 399.99 |",
-      "links": [
-        "https://api.searchspring.net/rockler-pro-lift-router-lift"
-      ],
       "records": [
         {
           "brand": "Rockler",
           "id": "44886",
           "price": 399.99,
           "sku": "GRP41034",
-          "title": "Rockler Pro Lift Router Lift",
-          "url": "https://api.searchspring.net/rockler-pro-lift-router-lift"
+          "title": "Rockler Pro Lift Router Lift"
         }
       ],
       "total": 951,

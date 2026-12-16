@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **Searchspring product links no longer point at the API host.** Searchspring returns store paths such as
+  `/rockler-pro-lift-router-lift`, which were resolved against `api.searchspring.net`, so every product link was
+  broken. Paths now resolve against the store in Searchspring's `domain` request parameter; without it only absolute
+  URLs are kept.
+
 ## [2.8.69] - 2026-12-15
 
 ### Fixed

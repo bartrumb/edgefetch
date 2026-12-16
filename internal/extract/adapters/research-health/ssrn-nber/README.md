@@ -23,6 +23,7 @@ Extracts NBER working paper bibliographic metadata and abstracts (citation_* met
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/nber-site-description-meta.json`](./fixtures/nber-site-description-meta.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ssrn-nber

@@ -4,6 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **NBER working papers show their abstract, not the site's description.** NBER's `description` meta holds the
+  site's boilerplate ("Founded in 1920, the NBER is ..."), and it was read before the page's own abstract block. The
+  scholarly abstract metas and the abstract block now come first; the generic description metas only after them.
+
 ### Added
 - **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
   Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`

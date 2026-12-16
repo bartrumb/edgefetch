@@ -222,6 +222,9 @@ func TestGoHubAgentDispatchMultiControllerHAAndLocalFallback(t *testing.T) {
 	if policies["contentSignals"] != "honored (ai-input)" {
 		t.Fatalf("G2: expected contentSignals honored (ai-input) in edgefetch-bot.json, got: %+v", policies)
 	}
+	if policies["antiBotChallenges"] != "halt-immediately-never-bypass" {
+		t.Fatalf("G2: expected default antiBotChallenges halt-immediately-never-bypass, got: %+v", policies)
+	}
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

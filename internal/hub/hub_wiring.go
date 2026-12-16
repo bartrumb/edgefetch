@@ -184,6 +184,15 @@ func (s *Server) initSubsystems() {
 			SetRobotsBypass: func(_ context.Context, rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
 				return s.updateAdminRobotsBypassHosts(rawHosts, actor)
 			},
+			GetHubSecrets: func(context.Context) ([]mcpfed.HubSecretStatus, error) {
+				return s.listHubSecretStatus(), nil
+			},
+			SetHubSecret: func(_ context.Context, name, value, actor string) error {
+				return s.setManagedSecret(name, value, actor)
+			},
+			DeleteHubSecret: func(_ context.Context, name string) error {
+				return s.deleteManagedSecret(name)
+			},
 		},
 	})
 	if aErr == nil {

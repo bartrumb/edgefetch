@@ -293,6 +293,8 @@ func (m *Manager) HandleAdmin(w http.ResponseWriter, r *http.Request, origin str
 		m.HandleAdminTrackerListRefresh(w, r, sess, isHTTPS)
 	case p == "/admin/settings/robots-bypass" || p == "/admin/api/settings/robots-bypass":
 		m.HandleAdminRobotsBypass(w, r, sess, isHTTPS)
+	case strings.HasPrefix(p, "/admin/api/secrets"):
+		m.HandleAdminSecrets(w, r, sess, isHTTPS)
 	default:
 		writeJSONResp(w, isHTTPS, http.StatusNotFound, map[string]string{"error": "not_found"})
 	}
@@ -790,4 +792,70 @@ func (m *Manager) HandleAdminRobotsBypass(w http.ResponseWriter, r *http.Request
 	span.SetAttribute("admin.host_count", len(view.AdminHosts))
 	finish(http.StatusOK, "ok")
 	writeJSONResp(w, isHTTPS, http.StatusOK, formatRobotsBypassJSON(view))
+}
+
+// HandleAdminSecrets serves owner-only managed-secret endpoints: GET /admin/api/secrets (masked status
+// list), POST /admin/api/secrets ({name, value}, empty value clears), and DELETE /admin/api/secrets/{name}.
+func (m *Manager) HandleAdminSecrets(w http.ResponseWriter, r *http.Request, sess verifiedSession, isHTTPS bool) {
+	if !sess.IsOwner {
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role"})
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		if m.cfg.Callbacks.GetHubSecrets == nil {
+			writeJSONResp(w, isHTTPS, http.StatusNotImplemented, map[string]string{"error": "hub_secrets_unavailable"})
+			return
+		}
+		status, err := m.cfg.Callbacks.GetHubSecrets(r.Context())
+		if err != nil {
+			writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "settings_read_failed"})
+			return
+		}
+		writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "secrets": status})
+	case http.MethodPost:
+		buf, tooBig, err := readCappedBody(w, r, 16384)
+		if tooBig {
+			writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+			return
+		}
+		if err != nil {
+			writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "bad_json"})
+			return
+		}
+		var req struct {
+			Name  string `json:"name"`
+			Value string `json:"value"`
+		}
+		if json.Unmarshal(buf, &req) != nil || strings.TrimSpace(req.Name) == "" {
+			writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "bad_request", "message": "name and value are required"})
+			return
+		}
+		if m.cfg.Callbacks.SetHubSecret == nil {
+			writeJSONResp(w, isHTTPS, http.StatusNotImplemented, map[string]string{"error": "hub_secrets_unavailable"})
+			return
+		}
+		if err := m.cfg.Callbacks.SetHubSecret(r.Context(), strings.TrimSpace(req.Name), req.Value, sess.UserID); err != nil {
+			writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "invalid_secret", "message": err.Error()})
+			return
+		}
+		writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true})
+	case http.MethodDelete:
+		name := strings.TrimPrefix(r.URL.Path, "/admin/api/secrets/")
+		if name == "" || name == r.URL.Path {
+			writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+			return
+		}
+		if m.cfg.Callbacks.DeleteHubSecret == nil {
+			writeJSONResp(w, isHTTPS, http.StatusNotImplemented, map[string]string{"error": "hub_secrets_unavailable"})
+			return
+		}
+		if err := m.cfg.Callbacks.DeleteHubSecret(r.Context(), name); err != nil {
+			writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "invalid_secret", "message": err.Error()})
+			return
+		}
+		writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true})
+	default:
+		writeJSONResp(w, isHTTPS, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+	}
 }

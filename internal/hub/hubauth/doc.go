@@ -144,6 +144,9 @@ type Callbacks struct {
 	OnTelemetryToggle  func(enabled bool)
 	GetRobotsBypass    func(ctx context.Context) (mcpfed.RobotsBypassView, error)
 	SetRobotsBypass    func(ctx context.Context, hosts []string, actorUserID string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error)
+	GetHubSecrets      func(ctx context.Context) ([]mcpfed.HubSecretStatus, error)
+	SetHubSecret       func(ctx context.Context, name, value, actorUserID string) error
+	DeleteHubSecret    func(ctx context.Context, name string) error
 }
 
 // Config configures a hubauth Manager.

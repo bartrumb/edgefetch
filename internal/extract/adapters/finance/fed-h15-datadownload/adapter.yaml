@@ -758,7 +758,7 @@ dslV2:
             requireItemVar: _pu
             itemTemplate: "[{_pl}]({_pu})"
             recordFields:
-              label: "{_pl}"
+              title: "{_pl}"
               url: "{_pu}"
           - heading: Data Download Links
             textVar: dlLinksList

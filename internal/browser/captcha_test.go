@@ -8,12 +8,12 @@ import (
 
 func TestCaptchaTaskType(t *testing.T) {
 	cases := map[string]captcha.TaskType{
-		"turnstile":   captcha.Turnstile,
-		"hcaptcha":    captcha.HCaptcha,
+		"turnstile":    captcha.Turnstile,
+		"hcaptcha":     captcha.HCaptcha,
 		"recaptcha_v2": captcha.RecaptchaV2,
 		"recaptcha_v3": captcha.RecaptchaV3,
-		"unknown":     "",
-		"":            "",
+		"unknown":      "",
+		"":             "",
 	}
 	for in, want := range cases {
 		if got := captchaTaskType(in); got != want {

@@ -5384,13 +5384,16 @@ func isolateConvertibleEmbeddedHTMLTagsDeclGo(s string) (string, bool) {
 			last = tag.end
 			pos = tag.end
 		default:
+			// Escape every `<` up to the tag's end and resume after it. Resuming one byte past the `<` instead would
+			// rescan the same span from each `<` inside it: a run like `<tag "unclosed <tag "unclosed ...`, whose
+			// quotes pair across tags, is one long tag and would cost O(n^2).
 			if sb.Cap() == 0 {
 				sb.Grow(len(s) + 16)
 			}
 			sb.WriteString(s[last:tag.start])
-			sb.WriteString("&lt;")
-			last = tag.start + 1
-			pos = tag.start + 1
+			sb.WriteString(strings.ReplaceAll(s[tag.start:tag.end], "<", "&lt;"))
+			last = tag.end
+			pos = tag.end
 		}
 	}
 	if !found {

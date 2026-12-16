@@ -134,3 +134,16 @@ func TestSchemaPlainFieldStripsEntityEncodedMarkup(t *testing.T) {
 		t.Errorf("unexpected plain field: %q", got)
 	}
 }
+
+// A run of tags whose quotes pair across tags reads as one long unconverted tag: every `<` in it is escaped in one
+// pass (resuming one byte past each `<` rescanned the span from every `<`, which was quadratic).
+func TestConvertEmbeddedHTMLUnclosedQuotedTagsEscapedOnce(t *testing.T) {
+	in := "<p>" + strings.Repeat(`<tag "unclosed `, 3000) + "</p>"
+	got := ConvertEmbeddedHTMLInMarkdownDoc(in)
+	if strings.Contains(got, `<tag`) {
+		t.Fatalf("an unconverted <tag was left raw: %.120q", got)
+	}
+	if n := strings.Count(got, `&lt;tag "unclosed`); n != 3000 {
+		t.Fatalf("expected 3000 escaped tags, got %d", n)
+	}
+}

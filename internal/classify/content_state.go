@@ -114,6 +114,7 @@ var (
 	reSSRFBlockedCSGo            = newLazyRegexp(`(?is)\b(?:blocked_ssrf|ssrf)\b|forbidden\s+redirect\s+target.{0,80}?internal|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
 	reRobotsUnreachableCSGo      = newLazyRegexp(`(?is)robots\.txt.{0,180}?(?:unreachable|timed out|returned http (?:5\d\d|429)|budget exhausted|redirect failed|unexpected http)`)
 	reRobots429CSGo              = newLazyRegexp(`(?is)robots\.txt.{0,180}?returned (?:unexpected )?http 429\b`)
+	reRobotsTLSCSGo              = newLazyRegexp(`(?i)\bx509: |\btls: failed to verify certificate`)
 	reContentSignalCSGo          = newLazyRegexp(`(?i)content-signal|ai-input\s*=\s*no`)
 	reDisallowsPathInRobotsCSGo  = newLazyRegexp(`(?i)disallows\s+this\s+path\s+in\s+robots\.txt`)
 	reAggregatorSugCSGo          = newLazyRegexp(`(?i)aggregator|go\s+directly\s+to\s+the\s+employer|board\s+instead\s+of\s+job\s+boards`)
@@ -4054,6 +4055,9 @@ func buildDefaultBlockedSuggestionCSGo(host, pathname, reason string) string {
 func robotsUnreachableSuggestion(labelHost, diag string) string {
 	if reRobots429CSGo.MatchString(diag) {
 		return labelHost + "'s /robots.txt is rate-limited (429) (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry after a pause."
+	}
+	if reRobotsTLSCSGo.MatchString(diag) {
+		return labelHost + " presents a TLS certificate that does not verify for this host, so /robots.txt could not be read. This is a fault on the site; retrying will not help until the site fixes its certificate."
 	}
 	return labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly."
 }

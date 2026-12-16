@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
+  API's root URL, the first link the service lists. It now carries the collection's own `self` link.
+- **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the
+  `robots_unreachable` suggestion now says the fault is on the site and that retrying will not help.
+
 ## [2.8.69] - 2026-12-15
 
 ### Fixed

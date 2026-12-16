@@ -19,12 +19,14 @@ U.S. Department of Education College Scorecard API adapter scoped to api.data.go
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `college-scorecard` | hosts: `api.data.gov`, prefix: `/ed/collegescorecard` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `college-scorecard-school` | hosts: `collegescorecard.ed.gov`, `/school` | Pure Data (DSL v2) | - |
 | `html` | `college-scorecard` | hosts: `collegescorecard.ed.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/school-page.json`](./fixtures/school-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- college-scorecard

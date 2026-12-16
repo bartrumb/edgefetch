@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **IMDb datasets read on the Cloudflare hub again.** The `imdb-datasets` twin asks for the first 256 KB of a
+  `.tsv.gz` file. The Worker's `DecompressionStream` returns nothing for a gzip stream that is cut short, so every
+  dataset came back empty and the scrape fell back to the whole multi-MB file. Go now gunzips the prefix
+  (`extract.DecodeBoundedGzipText`, WASM op `twin_gunzip_text`) and keeps every whole row decoded before the cut.
+
 ## [2.8.68] - 2026-12-15
 
 ### Fixed

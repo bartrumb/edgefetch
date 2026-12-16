@@ -1542,6 +1542,25 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		// A 200 error document is reported like the 404 it stands for.
 		return map[string]any{"final": true, "status": 404, "outcome": "not_found"}, nil
 
+	case "twin_gunzip_text":
+		// body is the node's base64 wire body: a gzip stream, often a Range prefix with no end.
+		var p struct {
+			Body     string `json:"body"`
+			MaxBytes int    `json:"maxBytes"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(p.Body), ""))
+		if err != nil {
+			return map[string]any{"ok": false}, nil
+		}
+		text, ok := extract.DecodeBoundedGzipText(raw, p.MaxBytes)
+		if !ok {
+			return map[string]any{"ok": false}, nil
+		}
+		return map[string]any{"ok": true, "text": text}, nil
+
 	case "merge_twin_companion":
 		var p struct {
 			Body      string `json:"body"`

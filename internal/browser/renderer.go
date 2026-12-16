@@ -1761,15 +1761,14 @@ func (s *retainedSession) snapshotResponseMeta() (int, http.Header) {
 
 // FindChromeBinary locates an installed headless Chromium/Chrome/Edge/Brave executable across Linux, macOS, and Windows,
 // enabling a ~8 MB desktop binary download to render JavaScript (`browser-v1` + `interact-v1`) using pre-installed OS browsers.
+// EDGEFETCH_CHROME_BIN (a path) wins, then the EDGEFETCH_BROWSER / --browser choice (see SelectBrowser), then the
+// auto search below.
 func FindChromeBinary() string {
-	if custom := strings.TrimSpace(os.Getenv("EDGEFETCH_CHROME_BIN")); custom != "" {
-		if p, err := exec.LookPath(custom); err == nil {
-			return p
-		}
-		if st, err := os.Stat(custom); err == nil && !st.IsDir() {
-			return custom
-		}
-	}
+	return SelectBrowser().Path
+}
+
+// findAnyBrowser is the auto search: the first installed Chromium-based browser in a fixed order per OS.
+func findAnyBrowser() string {
 	var snapFallback string
 	for _, candidate := range []string{
 		"chromium-browser",

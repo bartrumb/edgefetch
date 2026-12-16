@@ -3,192 +3,262 @@
 id: federal-register
 name: Federal Register
 category: public-records
-description: "Upgrades federalregister.gov/documents/<yyyy>/<mm>/<dd>/<doc_number>/* pages to the official /api/v1/documents/<doc_number>.json twin (strictly excluding disallowed /documents/current)."
+description: "Upgrades federalregister.gov/documents/<yyyy>/<mm>/<dd>/<doc_number>/* pages to the official /api/v1/documents/<doc_number>.json twin (strictly excluding disallowed /documents/current), and lists /api/v1/documents.json search results."
 domains:
   - www.federalregister.gov
   - federalregister.gov
 exampleUrls:
   - "https://www.federalregister.gov/documents/2024/05/07/2024-09171/non-compete-clause-rule"
+  - "https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3"
 
-match:
-  exactSegments: false
-  pathSegments:
-    - documents
-    - param: yyyy
-      charset: digits
-      minLen: 4
-      maxLen: 4
-    - param: mm
-      charset: digits
-      minLen: 2
-      maxLen: 2
-    - param: dd
-      charset: digits
-      minLen: 2
-      maxLen: 2
-    - param: docNumber
-      charset: alnum_dash
-      minLen: 3
-      maxLen: 64
+routes:
+  - match:
+      exactSegments: false
+      pathSegments:
+        - documents
+        - param: yyyy
+          charset: digits
+          minLen: 4
+          maxLen: 4
+        - param: mm
+          charset: digits
+          minLen: 2
+          maxLen: 2
+        - param: dd
+          charset: digits
+          minLen: 2
+          maxLen: 2
+        - param: docNumber
+          charset: alnum_dash
+          minLen: 3
+          maxLen: 64
 
-twin:
-  fetchUrl: "https://www.federalregister.gov/api/v1/documents/{docNumber}.json"
-  kind: json
-  accept: application/json
-  maxBytes: 4194304
+    twin:
+      fetchUrl: "https://www.federalregister.gov/api/v1/documents/{docNumber}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
 
-extract:
-  requireFields:
-    - title
-    - document_number
-  vars:
-    title:
-      paths:
+    extract:
+      requireFields:
         - title
-      trim: true
-    docNumber:
-      paths:
         - document_number
-    docType:
-      paths:
-        - type
-    citation:
-      paths:
-        - citation
-    pubDate:
-      paths:
-        - publication_date
-    # The URL date segments are cosmetic to federalregister.gov routing (the document number alone
-    # resolves), so a mismatch means the link points at a different document than it claims.
-    urlDate:
-      template: "{yyyy}-{mm}-{dd}"
-    pubDateMatchesUrl:
-      paths:
-        - publication_date
-      equalsVar: urlDate
-    effectiveOn:
-      paths:
-        - effective_on
-    dates:
-      paths:
-        - dates
-      trim: true
-    action:
-      paths:
-        - action
-      trim: true
-    agencies:
-      paths:
-        - agencies
-      subField: name
-      join: ", "
-      limit: 12
-    cfrRefs:
-      paths:
-        - cfr_references
-      subFieldsJoin:
-        fields:
-          - title
-          - part
-        sep: " CFR Part "
-        fallbackField: title
-      join: "; "
-      limit: 20
-    dockets:
-      paths:
-        - docket_ids
-      join: ", "
-      limit: 12
-    abstract:
-      paths:
-        - abstract
-      trim: true
-    abstractShort:
-      paths:
-        - abstract
-      trim: true
-      sliceMax: 260
-    pdfUrl:
-      paths:
-        - pdf_url
-      requireHttps: true
-    bodyHtmlUrl:
-      paths:
-        - body_html_url
-      requireHttps: true
-    xmlUrl:
-      paths:
-        - full_text_xml_url
-      requireHttps: true
-    htmlUrl:
-      paths:
-        - html_url
-      requireHttps: true
-  titleTemplate: "{title}"
-  descriptionVar: abstractShort
-  authorVar: agencies
-  publishedTimeVar: pubDate
-  bullets:
-    - label: Document Number
-      template: "`{docNumber}`"
-    - label: Type
-      template: "{docType}"
-      whenVar: docType
-    - label: Citation
-      template: "{citation}"
-      whenVar: citation
-    - label: Agencies
-      template: "{agencies}"
-      whenVar: agencies
-    - label: Published
-      template: "{pubDate}"
-      whenVar: pubDate
-    - label: Warning
-      template: "Publication date {pubDate} does not match the URL date {urlDate}; the URL may point to a different document than its date suggests."
-      whenVar: pubDate
-      unlessVar: pubDateMatchesUrl
-    - label: Effective On
-      template: "{effectiveOn}"
-      whenVar: effectiveOn
-    - label: Dates
-      template: "{dates}"
-      whenVar: dates
-    - label: Action
-      template: "{action}"
-      whenVar: action
-    - label: CFR References
-      template: "{cfrRefs}"
-      whenVar: cfrRefs
-    - label: Docket IDs
-      template: "{dockets}"
-      whenVar: dockets
-    - label: PDF
-      template: "{pdfUrl}"
-      whenVar: pdfUrl
-    - label: Body HTML
-      template: "{bodyHtmlUrl}"
-      whenVar: bodyHtmlUrl
-    - label: Full Text XML
-      template: "{xmlUrl}"
-      whenVar: xmlUrl
-  sections:
-    - heading: Abstract
-      textVar: abstract
-    - heading: CFR References
-      arrayPath: cfr_references
-      limit: 25
-      columns:
-        - header: Title
+      vars:
+        title:
           paths:
             - title
-        - header: Part
+          trim: true
+        docNumber:
           paths:
-            - part
-        - header: Chapter
+            - document_number
+        docType:
           paths:
-            - chapter
-  linksVars:
-    - pdfUrl
-    - htmlUrl
-    - bodyHtmlUrl
-    - xmlUrl
+            - type
+        citation:
+          paths:
+            - citation
+        pubDate:
+          paths:
+            - publication_date
+        # The URL date segments are cosmetic to federalregister.gov routing (the document number alone
+        # resolves), so a mismatch means the link points at a different document than it claims.
+        urlDate:
+          template: "{yyyy}-{mm}-{dd}"
+        pubDateMatchesUrl:
+          paths:
+            - publication_date
+          equalsVar: urlDate
+        effectiveOn:
+          paths:
+            - effective_on
+        dates:
+          paths:
+            - dates
+          trim: true
+        action:
+          paths:
+            - action
+          trim: true
+        agencies:
+          paths:
+            - agencies
+          subField: name
+          join: ", "
+          limit: 12
+        cfrRefs:
+          paths:
+            - cfr_references
+          subFieldsJoin:
+            fields:
+              - title
+              - part
+            sep: " CFR Part "
+            fallbackField: title
+          join: "; "
+          limit: 20
+        dockets:
+          paths:
+            - docket_ids
+          join: ", "
+          limit: 12
+        abstract:
+          paths:
+            - abstract
+          trim: true
+        abstractShort:
+          paths:
+            - abstract
+          trim: true
+          sliceMax: 260
+        pdfUrl:
+          paths:
+            - pdf_url
+          requireHttps: true
+        bodyHtmlUrl:
+          paths:
+            - body_html_url
+          requireHttps: true
+        xmlUrl:
+          paths:
+            - full_text_xml_url
+          requireHttps: true
+        htmlUrl:
+          paths:
+            - html_url
+          requireHttps: true
+      titleTemplate: "{title}"
+      descriptionVar: abstractShort
+      authorVar: agencies
+      publishedTimeVar: pubDate
+      bullets:
+        - label: Document Number
+          template: "`{docNumber}`"
+        - label: Type
+          template: "{docType}"
+          whenVar: docType
+        - label: Citation
+          template: "{citation}"
+          whenVar: citation
+        - label: Agencies
+          template: "{agencies}"
+          whenVar: agencies
+        - label: Published
+          template: "{pubDate}"
+          whenVar: pubDate
+        - label: Warning
+          template: "Publication date {pubDate} does not match the URL date {urlDate}; the URL may point to a different document than its date suggests."
+          whenVar: pubDate
+          unlessVar: pubDateMatchesUrl
+        - label: Effective On
+          template: "{effectiveOn}"
+          whenVar: effectiveOn
+        - label: Dates
+          template: "{dates}"
+          whenVar: dates
+        - label: Action
+          template: "{action}"
+          whenVar: action
+        - label: CFR References
+          template: "{cfrRefs}"
+          whenVar: cfrRefs
+        - label: Docket IDs
+          template: "{dockets}"
+          whenVar: dockets
+        - label: PDF
+          template: "{pdfUrl}"
+          whenVar: pdfUrl
+        - label: Body HTML
+          template: "{bodyHtmlUrl}"
+          whenVar: bodyHtmlUrl
+        - label: Full Text XML
+          template: "{xmlUrl}"
+          whenVar: xmlUrl
+      sections:
+        - heading: Abstract
+          textVar: abstract
+        - heading: CFR References
+          arrayPath: cfr_references
+          limit: 25
+          columns:
+            - header: Title
+              paths:
+                - title
+            - header: Part
+              paths:
+                - part
+            - header: Chapter
+              paths:
+                - chapter
+      linksVars:
+        - pdfUrl
+        - htmlUrl
+        - bodyHtmlUrl
+        - xmlUrl
+  # A search (/api/v1/documents.json?conditions[term]=...) answers with a result list. It came back as raw JSON
+  # before: list the documents with their type, date, agencies and links.
+  - match:
+      hosts:
+        - www.federalregister.gov
+        - federalregister.gov
+      exactSegments: true
+      pathSegments:
+        - api
+        - v1
+        - documents.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireWhen:
+          - { field: results, op: lenGte, num: 1, fieldTypes: [ array ] }
+      vars:
+        searchDesc: { paths: [ description ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
+        descTitle: { template: "Federal Register: {searchDesc}", whenVars: [ searchDesc ] }
+        plainTitle: { template: "Federal Register search" }
+        title: { coalesceVars: [ descTitle, plainTitle ] }
+        matchCount: { paths: [ count ], pathTypes: [ number, string ], steps: [ { op: plainField, maxChars: 12 } ] }
+        nextPage: { paths: [ next_page_url ], pathTypes: [ string ], requireHttps: true }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Matching documents, template: "{matchCount}", whenVar: matchCount }
+          - { label: Next page, template: "{nextPage}", whenVar: nextPage }
+        sections:
+          - heading: Documents
+            arrayPath: results
+            limit: 50
+            requireItemVar: docTitle
+            collectLinkVars: [ docUrl ]
+            itemVars:
+              docTitle: { paths: [ title ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 300 } ] }
+              docNum: { paths: [ document_number ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 40 } ] }
+              docType: { paths: [ type ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 60 } ] }
+              pubDate: { paths: [ publication_date ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 20 } ] }
+              agencies:
+                paths: [ agencies ]
+                pathTypes: [ array ]
+                each: { paths: [ name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+                join: ", "
+                limit: 4
+              docUrl: { paths: [ html_url ], pathTypes: [ string ], requireHttps: true }
+            columns:
+              - { header: Published, template: "{pubDate}" }
+              - { header: Type, template: "{docType}" }
+              - { header: Title, template: "{docTitle}" }
+              - { header: Agencies, template: "{agencies}" }
+              - { header: Document, template: "{docNum}", code: true }
+            recordFields:
+              source: federal-register
+              title: "{docTitle}"
+              documentNumber: "{docNum}"
+              type: "{docType}"
+              publicationDate: "{pubDate}"
+              agencies: "{agencies}"
+              url: "{docUrl}"
+        pagination:
+          totalPath: count

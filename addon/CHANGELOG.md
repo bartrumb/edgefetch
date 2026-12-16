@@ -5,6 +5,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- **Federal Register searches list their documents.** A `federalregister.gov/api/v1/documents.json` search came back
+  as raw JSON. A new route lists each result's date, type, title, agencies and document number, with the match count
+  and the next-page link.
 - **College Scorecard school profiles name the school and point to its data.** A `collegescorecard.ed.gov/school/`
   page is a script shell: its figures load from the keyed College Scorecard API, so the page HTML holds only the
   government banner. The new `/school/` route reads the IPEDS unit ID and school name from the URL and links the API

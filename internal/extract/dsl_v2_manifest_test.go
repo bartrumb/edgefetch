@@ -48,9 +48,10 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	}
 
 	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8)
-	// + ecfr's /current/ section and part routes.
-	if twinRoutes != 698 {
-		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
+	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
+	// (v2.8.68 production check: searches came back as raw JSON).
+	if twinRoutes != 699 {
+		t.Fatalf("expected 699 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
 	// + college-scorecard's /school/ profile route (the page is a script shell; v2.8.68 production check).
@@ -123,6 +124,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		"https://www.governmentjobs.com/SearchEngine/JobsFeed?agency=seattle": "neogov", // /careers/{agency}/rss was retired upstream
 		"https://www.governmentjobs.com/careers/lacounty":                     "neogov", // the careers page loads its jobs by script
 		"https://www.schooljobs.com/careers/lausd":                            "neogov",
+		// v2.8.68 production check: a Federal Register search came back as raw JSON; the new search route lists it.
+		"https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3": "federal-register",
 	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.

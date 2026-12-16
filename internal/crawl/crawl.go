@@ -28,6 +28,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -484,6 +485,13 @@ type Crawler struct {
 	robotsBypassHosts []string
 	globalMu          sync.Mutex
 	globalNext        time.Time
+
+	// Opt-in anti-bot evasion (off by default; see SetEvasion). When enabled, the renderer injects
+	// stealth browser hardening and 403/429/challenge render results rotate identity and retry with
+	// exponential backoff. Never weakens robots.txt/Content-Signal/SSRF/402 invariants.
+	evasion            bool
+	identities         *identity.Pool
+	evasionMaxAttempts int
 }
 
 // NewCrawler constructs a `Crawler` whose HTTP redirects are handled hop-by-hop (re-checking URL rules, per-host locks,
@@ -579,6 +587,31 @@ func (c *Crawler) SetOtelExporter(exp *otel.Exporter) {
 	c.otelExp = exp
 	if c.renderer != nil {
 		c.renderer.SetOtelExporter(exp)
+	}
+}
+
+// SetEvasion enables opt-in anti-bot evasion: stealth browser hardening plus identity rotation and
+// exponential backoff on 403/429/challenge render results, and (when proxies are configured) egress
+// rotation. Off by default. cfg.MaxAttempts bounds total render attempts per URL (clamped to [1, 8]);
+// a nil cfg.Pool enables stealth hardening without rotation. Evasion never weakens robots.txt,
+// Content-Signal, HTTP 402 non-payment, or SSRF target validation (egress dials sit upstream of the
+// SSRF target check, never around it).
+func (c *Crawler) SetEvasion(cfg identity.EvasionConfig) {
+	if c == nil || !cfg.Enabled {
+		return
+	}
+	c.evasion = true
+	c.identities = cfg.Pool
+	c.evasionMaxAttempts = cfg.MaxAttempts
+	if c.evasionMaxAttempts < 1 {
+		c.evasionMaxAttempts = 4
+	}
+	if c.evasionMaxAttempts > 8 {
+		c.evasionMaxAttempts = 8
+	}
+	if c.renderer != nil {
+		c.renderer.SetEvasion(true)
+		c.renderer.SetEgress(cfg.ProxyPool)
 	}
 }
 

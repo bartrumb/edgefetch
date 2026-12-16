@@ -29,6 +29,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -219,6 +220,12 @@ type Task struct {
 	KeepSession              bool   // Retain tab open for follow-up `interact` calls
 	CloseSession             bool   // Close `SessionID` immediately after or without running actions
 	IncludeActionScreenshots bool   // Capture & forward action screenshots (including ref-annotated JPEG on `observe`)
+
+	// Evasion identity hints (opt-in, ignored unless the Renderer has evasion enabled). CanvasSeed is
+	// the deterministic seed for canvas/font noise; Platform is the spoofed navigator.platform. Both
+	// default to empty, in which case the renderer derives a stable seed from the User-Agent.
+	CanvasSeed string
+	Platform   string
 }
 
 // Output holds the rendered DOM, HTTP metadata, screenshot, action outputs, and optional session handle.
@@ -1848,6 +1855,8 @@ type Renderer struct {
 	sem            chan struct{}
 	requireSandbox bool
 	allowNoSandbox bool
+	evasion        bool
+	egress         *identity.ProxyPool
 
 	// Optional hooks allowing unit/E2E tests to attach a mock CDP WebSocket URL or custom proxy dialer.
 	dialOverrideWS string
@@ -2204,6 +2213,46 @@ func (r *Renderer) SetAllowNoSandbox(allow bool) {
 		r.disabledByPolicy = false
 	}
 	r.mu.Unlock()
+}
+
+// SetEvasion enables or disables opt-in anti-bot browser hardening. When enabled, the renderer adds
+// `--disable-blink-features=AutomationControlled` at launch and injects a deterministic stealth script
+// (see StealthScript) into every new page before any page script runs. It never weakens SSRF target
+// validation, robots.txt, Content-Signal, or 402 non-payment. Off by default.
+func (r *Renderer) SetEvasion(enabled bool) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.evasion = enabled
+	r.mu.Unlock()
+}
+
+// EvasionEnabled reports whether opt-in anti-bot hardening is enabled.
+func (r *Renderer) EvasionEnabled() bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.evasion
+}
+
+// SetEgress attaches the opt-in egress proxy pool used to rotate the network exit for browser
+// subresource dials. Egress routing happens inside the SSRF guard: the target is still validated
+// against the allowlist and resolved to public IPs before any egress proxy is dialed, so this never
+// weakens SSRF protection. A nil pool disables egress rotation.
+func (r *Renderer) SetEgress(pool *identity.ProxyPool) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.egress = pool
+	proxy := r.proxy
+	r.mu.Unlock()
+	if proxy != nil {
+		proxy.SetEgress(pool)
+	}
 }
 
 // SetOtelExporter attaches an optional non-blocking OpenTelemetry OTLP/HTTP span exporter.
@@ -2639,6 +2688,24 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 				"userAgent":      ua,
 				"acceptLanguage": acceptLang,
 			}, nil)
+		}
+		// Opt-in browser hardening: inject the deterministic stealth script before any page script
+		// (including WAF challenge scripts) can run. Off unless the operator has enabled evasion.
+		if r.EvasionEnabled() {
+			evasionID := identity.Identity{
+				Name:           ua,
+				UserAgent:      ua,
+				AcceptLanguage: acceptLang,
+				Platform:       strings.TrimSpace(task.Platform),
+				ViewportWidth:  vpWidth,
+				ViewportHeight: vpHeight,
+				CanvasSeed:     strings.TrimSpace(task.CanvasSeed),
+			}
+			if script := StealthScript(evasionID); script != "" {
+				_ = cdp.call(ctx, sess.cdpSessionID, "Page.addScriptToEvaluateOnNewDocument", map[string]any{
+					"source": script,
+				}, nil)
+			}
 		}
 		if len(clonedInitHeaders) > 0 {
 			if err := sess.enableOriginScopedHeaders(ctx, cdp, clonedInitHeaders); err != nil {
@@ -5272,6 +5339,12 @@ func (r *Renderer) launchAndDialLocked(ctx context.Context, proxyAddr string, us
 		args = append(append([]string(nil), args[:len(args)-1]...), r.extraFlags...)
 		args = append(args, tail)
 	}
+	if r.evasion {
+		// Hide the WebDriver automation marker at the browser level (opt-in anti-bot hardening).
+		tail := args[len(args)-1]
+		args = append(append([]string(nil), args[:len(args)-1]...), "--disable-blink-features=AutomationControlled")
+		args = append(args, tail)
+	}
 	return r.launchAndDialPipeLocked(ctx, userDir, args, startupWait)
 }
 
@@ -5409,6 +5482,7 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 	vcancel()
 
 	r.proxy = proxy
+	r.proxy.SetEgress(r.egress)
 	r.cmd = cmd
 	r.userDataDir = userDir
 	r.cdp = conn

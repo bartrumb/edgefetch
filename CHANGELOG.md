@@ -4,11 +4,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
-### Fixed
-- **NCUA pages keep each heading with its text and link.** On pages such as Call Report Data, the paragraphs came
-  first and the section headings later in a separate list, without their links. The article body is now read in
-  order, so each heading sits over its description, and a Links list gives each section's dataset or tool URL.
-
 ### Added
 - **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
   Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`

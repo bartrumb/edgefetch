@@ -32,8 +32,8 @@ func TestLiveSolverAgainst2Captcha(t *testing.T) {
 	}
 }
 
-// TestLiveSolverAgainstCapSolver validates the client against the real CapSolver API using the same
-// public demo reCAPTCHA v2 sitekey. Skipped unless CAPTCHA_CAPSOLVER_API_KEY is set.
+// TestLiveSolverAgainstCapSolver validates the client against the real CapSolver API using Google's
+// canonical demo reCAPTCHA v2 sitekey. Skipped unless CAPTCHA_CAPSOLVER_API_KEY is set.
 func TestLiveSolverAgainstCapSolver(t *testing.T) {
 	key := os.Getenv("CAPTCHA_CAPSOLVER_API_KEY")
 	if key == "" {
@@ -45,8 +45,8 @@ func TestLiveSolverAgainstCapSolver(t *testing.T) {
 	})
 	res, err := solver.Solve(context.Background(), Task{
 		Type:       RecaptchaV2,
-		WebsiteURL: "https://2captcha.com/demo/recaptcha-v2",
-		WebsiteKey: "6LfD3PIbAAAAAJs_eEHvoOl75_83eXSqpPSRFJ_u",
+		WebsiteURL: "https://www.google.com/recaptcha/api2/demo",
+		WebsiteKey: "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI",
 	})
 	if err != nil {
 		t.Fatalf("live capsolver solve failed: %v", err)

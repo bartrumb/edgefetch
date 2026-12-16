@@ -135,6 +135,7 @@ func appendBoundedActionScreenshot(dst *[]string, shot string) {
 var (
 	idleReaperInterval       = 30 * time.Second
 	navLoadTimeout           = 15 * time.Second
+	challengeResolveWait     = 12 * time.Second
 	actionNavWatchWindow     = 400 * time.Millisecond
 	actionNavLoadTimeout     = 10 * time.Second
 	enterSubmitFallbackDelay = 50 * time.Millisecond
@@ -2815,8 +2816,12 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 				return Output{}, vErr
 			}
 			if why := extract.DetectRenderedChallenge(preHTML); why != "" {
-				st, hClone := sess.snapshotResponseMeta()
-				return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+				// Opt-in evasion: let a silent proof-of-work challenge (AWS WAF, Cloudflare
+				// non-interactive) resolve before giving up. The resolved DOM is re-read below.
+				if _, _, ok := r.waitForChallengeResolve(ctx, cdp, sess); !ok {
+					st, hClone := sess.snapshotResponseMeta()
+					return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+				}
 			}
 		}
 	}
@@ -2857,7 +2862,14 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	}
 	st, hClone := sess.snapshotResponseMeta()
 	if why := extract.DetectRenderedChallenge(htmlStr); why != "" {
-		return Output{Status: st, Headers: hClone, FinalURL: finalURL, ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+		if resolvedHTML, resolvedURL, ok := r.waitForChallengeResolve(ctx, cdp, sess); ok {
+			htmlStr, finalURL = resolvedHTML, resolvedURL
+			if vErr := r.validateFinalURL(ctx, sess, finalURL, task.URL); vErr != nil {
+				return Output{ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, vErr
+			}
+		} else {
+			return Output{Status: st, Headers: hClone, FinalURL: finalURL, ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+		}
 	}
 
 	stopAndDrainHarvester()
@@ -2901,6 +2913,32 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		out.SessionID = sess.id
 	}
 	return out, nil
+}
+
+// waitForChallengeResolve waits (bounded) for a silent anti-bot challenge to resolve itself — e.g.
+// AWS WAF proof-of-work or Cloudflare's non-interactive interstitial — by polling the rendered DOM
+// until the challenge marker disappears. It returns the resolved HTML and final URL, or ok=false when
+// the challenge does not resolve within challengeResolveWait (interactive CAPTCHAs do not self-resolve)
+// or when evasion is disabled (in which case challenges always halt immediately).
+func (r *Renderer) waitForChallengeResolve(ctx context.Context, cdp *cdpConn, sess *retainedSession) (string, string, bool) {
+	if !r.EvasionEnabled() {
+		return "", "", false
+	}
+	deadline := time.Now().Add(challengeResolveWait)
+	for {
+		html, finalURL, err := readDocumentHTML(ctx, cdp, sess.cdpSessionID)
+		if err == nil && extract.DetectRenderedChallenge(html) == "" {
+			return html, finalURL, true
+		}
+		if time.Now().After(deadline) {
+			return "", "", false
+		}
+		select {
+		case <-ctx.Done():
+			return "", "", false
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func navigateAndWait(

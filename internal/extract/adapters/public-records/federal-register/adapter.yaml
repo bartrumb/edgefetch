@@ -204,7 +204,9 @@ routes:
       pathSegments:
         - api
         - v1
-        - documents.json
+        # The API's own next_page_url drops the .json suffix (/api/v1/documents?...&format=json).
+        - param: endpoint
+          allowValues: [ documents.json, documents ]
     twin:
       fetchUrl: "{requestUrl}"
       kind: json

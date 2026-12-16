@@ -5336,6 +5336,16 @@ func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string
 			return true
 		}
 
+		// The table of contents is a <nav> (skipped above) under its own "Table of Contents" heading; skip
+		// the whole <div id="toc"> so the heading does not print with nothing under it.
+		if !tag.isClosing && t == "div" && !isSelf && indexFoldASCIIExtract(tag.attrs, "toc") >= 0 {
+			if id, ok := getAttrValueLinearDeclHTML(tag.attrs, "id"); ok && strings.EqualFold(strings.TrimSpace(id), "toc") {
+				skipTag = "div"
+				skipDepth = 1
+				return true
+			}
+		}
+
 		if !tag.isClosing && t == "table" && !isSelf && indexFoldASCIIExtract(tag.attrs, "ears") >= 0 && hasClassTokenFullDocGo(tag.attrs, "ears") {
 			skipTag = "table"
 			skipDepth = 1

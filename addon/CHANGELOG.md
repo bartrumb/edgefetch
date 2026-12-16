@@ -5,6 +5,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- **Fed H.15 data packages link to their downloads.** The Data Download Program page lists its preformatted packages
+  as radio buttons, so the scrape showed only their names. A "Data Packages" list now links each package to its
+  `Output.aspx` CSV (one record per package with `label` and `url`), and the "download all as ZIP" link joins the
+  download links.
+
+### Fixed
 - **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
   API's root URL, the first link the service lists. It now carries the collection's own `self` link.
 - **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the

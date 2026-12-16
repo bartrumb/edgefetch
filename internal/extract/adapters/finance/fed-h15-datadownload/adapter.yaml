@@ -413,6 +413,22 @@ dslV2:
               h:
                 cssAttr:
                   attr: href
+          # Preformatted packages are radio inputs whose value is the Output.aspx query, each followed by its
+          # <label>; the two lists are zipped by position in the pkgs collection.
+          pkgIns:
+            css: "#FreqRequest input[type=radio]"
+            maxItems: 40
+            fields:
+              q:
+                cssAttr:
+                  attr: value
+          pkgLbls:
+            css: "#FreqRequest label"
+            maxItems: 40
+            fields:
+              t:
+                cssText:
+                  - :scope
     collections:
       chosenTbl:
         arrayPaths:
@@ -424,13 +440,28 @@ dslV2:
           all:
             - field: lbl
               op: truthy
+      pkgs:
+        parallelArrays:
+          fields:
+            i: pkgIns
+            l: pkgLbls
+          maxItems: 40
+        filter:
+          all:
+            - var: _pkgAligned
+              op: truthy
+            - field: i.q
+              op: matches
+              value: ^rel=[A-Za-z0-9]
+            - field: l.t
+              op: truthy
       dlLinks:
         arrayPath: anchors
         filter:
           all:
             - field: h
               op: matches
-              value: /datadownload/|/releases/h15
+              value: /datadownload/|/releases/h15|^Output\.aspx\?
               ignoreCase: true
         dedupeBy:
           keyPaths:
@@ -592,6 +623,20 @@ dslV2:
             args:
               - .
               - "25"
+      _nPkgIns:
+        lenOf: pkgIns
+      _nPkgLbls:
+        lenOf: pkgLbls
+      # Zip inputs and labels only when the counts match, so a label never names another package's file.
+      _pkgAligned:
+        template: "{_nPkgIns}"
+        steps:
+          - op: when
+            when:
+              op: equals
+              valueVar: _nPkgLbls
+            then: "1"
+            else: ""
       _h15Marker:
         regexExtract:
           source: raw
@@ -688,6 +733,33 @@ dslV2:
         linksVars:
           - allDlUrls
         sections:
+          - heading: Data Packages
+            arrayPath: pkgs
+            limit: 25
+            listStyle: bullet
+            itemVars:
+              _pl:
+                paths:
+                  - l.t
+                sliceMax: 160
+                steps:
+                  - op: regex
+                    mode: replace
+                    pattern: \s+\]
+                    to: "]"
+              _pq:
+                paths:
+                  - i.q
+                sliceMax: 400
+              _pu:
+                template: https://www.federalreserve.gov/datadownload/Output.aspx?{_pq}
+                whenVars:
+                  - _pq
+            requireItemVar: _pu
+            itemTemplate: "[{_pl}]({_pu})"
+            recordFields:
+              label: "{_pl}"
+              url: "{_pu}"
           - heading: Data Download Links
             textVar: dlLinksList
             whenVar: dlLinksList

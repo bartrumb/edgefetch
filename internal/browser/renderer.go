@@ -2818,7 +2818,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 			if why := extract.DetectRenderedChallenge(preHTML); why != "" {
 				// Opt-in evasion: let a silent proof-of-work challenge (AWS WAF, Cloudflare
 				// non-interactive) resolve before giving up. The resolved DOM is re-read below.
-				if _, _, ok := r.waitForChallengeResolve(ctx, cdp, sess); !ok {
+				if _, _, ok := r.waitForChallengeResolve(ctx, cdp, sess, preHTML); !ok {
 					st, hClone := sess.snapshotResponseMeta()
 					return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
 				}
@@ -2862,7 +2862,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	}
 	st, hClone := sess.snapshotResponseMeta()
 	if why := extract.DetectRenderedChallenge(htmlStr); why != "" {
-		if resolvedHTML, resolvedURL, ok := r.waitForChallengeResolve(ctx, cdp, sess); ok {
+		if resolvedHTML, resolvedURL, ok := r.waitForChallengeResolve(ctx, cdp, sess, htmlStr); ok {
 			htmlStr, finalURL = resolvedHTML, resolvedURL
 			if vErr := r.validateFinalURL(ctx, sess, finalURL, task.URL); vErr != nil {
 				return Output{ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, vErr
@@ -2918,10 +2918,11 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 // waitForChallengeResolve waits (bounded) for a silent anti-bot challenge to resolve itself — e.g.
 // AWS WAF proof-of-work or Cloudflare's non-interactive interstitial — by polling the rendered DOM
 // until the challenge marker disappears. It returns the resolved HTML and final URL, or ok=false when
-// the challenge does not resolve within challengeResolveWait (interactive CAPTCHAs do not self-resolve)
-// or when evasion is disabled (in which case challenges always halt immediately).
-func (r *Renderer) waitForChallengeResolve(ctx context.Context, cdp *cdpConn, sess *retainedSession) (string, string, bool) {
-	if !r.EvasionEnabled() {
+// the challenge does not resolve within challengeResolveWait, when evasion is disabled, or when the
+// challenge is an interactive CAPTCHA (which does not self-resolve). Interactive CAPTCHAs always halt
+// immediately with ErrChallengeDetected (and may be routed to a solver by a higher layer).
+func (r *Renderer) waitForChallengeResolve(ctx context.Context, cdp *cdpConn, sess *retainedSession, challengeHTML string) (string, string, bool) {
+	if !r.EvasionEnabled() || !extract.IsSilentlyResolvableChallenge(challengeHTML) {
 		return "", "", false
 	}
 	deadline := time.Now().Add(challengeResolveWait)

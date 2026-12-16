@@ -39,6 +39,9 @@ type PreFetchTwinDoc struct {
 type twinCandidate struct {
 	id, fetchURL, fallbackURL, accept string
 	kind                              classify.Kind
+	// request carries the manifest's twin request fields (method, POST body, content type, headers such as Range,
+	// UA profile, minimum interval) that the Worker hub also sends to the node.
+	request crawl.Request
 	// companion* describe the optional text document spliced into a twin body that lacks companionField
 	// (see extract.TwinNeedsCompanion and extract.MergeTwinCompanion).
 	companionURL, companionField, companionAccept string
@@ -62,6 +65,14 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 			fetchURL:       twin.FetchURL,
 			fallbackURL:    twin.FallbackFetchURL,
 			accept:         twin.Accept,
+			request: crawl.Request{
+				Method:           twin.Method,
+				RequestBody:      twin.RequestBody,
+				ContentType:      twin.ContentType,
+				Headers:          cloneStringMap(twin.Headers),
+				UserAgentProfile: twin.UserAgentProfile,
+				MinIntervalMs:    twin.MinIntervalMs,
+			},
 
 			companionURL:      twin.CompanionURL,
 			companionField:    twin.CompanionField,
@@ -145,7 +156,11 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		"edgefetch.twin.candidate": cand.id,
 		"url.full":                 otel.SanitizeURL(fetchURL),
 	})
-	req := crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept}
+	req := cand.request
+	req.ID, req.URL, req.Kind, req.Accept = "twin-1", fetchURL, cand.kind, cand.accept
+	if fetchURL != cand.fetchURL { // the fallback URL is a plain GET of another document
+		req = crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept, UserAgentProfile: cand.request.UserAgentProfile, MinIntervalMs: cand.request.MinIntervalMs}
+	}
 	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
 		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL}
 		req.StoreLarge = true
@@ -175,12 +190,16 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
 	}
 	usablePrefix := cand.allowPrefix && tRes.Truncated && tRes.Outcome == classify.OutcomeTooLarge
-	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || tRes.Status != http.StatusOK || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
+	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || !twinStatusOK(tRes.Status, req.Headers) || (tRes.Outcome != classify.OutcomeOK && !usablePrefix) {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_non_200")
 		return nil, false
 	}
 	body := decodeReplyBodyString(tRes)
+	if text, ok := extract.DecodeBoundedGzipText([]byte(body), extract.MaxGzipTwinTextBytes); ok {
+		body = text // a gzip twin (IMDb datasets): its Range prefix decodes to whole rows
+		twinSpan.SetAttribute("edgefetch.twin.gunzip", true)
+	}
 	if usablePrefix {
 		body = strings.ToValidUTF8(body, "") // the cut can split a rune
 		twinSpan.SetAttribute("edgefetch.twin.truncated", true)
@@ -217,6 +236,33 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		Links:         nonNilStrings(links),
 		Result:        tRes,
 	}, true
+}
+
+// twinStatusOK accepts 200, and 206 for a twin that asked for a byte range.
+func twinStatusOK(status int, headers map[string]string) bool {
+	if status == http.StatusOK {
+		return true
+	}
+	if status != http.StatusPartialContent {
+		return false
+	}
+	for k := range headers {
+		if strings.EqualFold(k, "Range") {
+			return true
+		}
+	}
+	return false
+}
+
+func cloneStringMap(m map[string]string) map[string]string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
 }
 
 // formatTwinReply formats a twin reply. A feed over the byte cap arrives already formatted by the node (SiteDoc), and

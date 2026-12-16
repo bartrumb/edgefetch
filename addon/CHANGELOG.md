@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **College Scorecard school profiles name the school and point to its data.** A `collegescorecard.ed.gov/school/`
+  page is a script shell: its figures load from the keyed College Scorecard API, so the page HTML holds only the
+  government banner. The new `/school/` route reads the IPEDS unit ID and school name from the URL and links the API
+  document (`api.data.gov`, key from the `api-data-gov` Vault provider) that has cost, admission and earnings data.
+
 ## [2.8.68] - 2026-12-15
 
 ### Fixed

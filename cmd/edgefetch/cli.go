@@ -218,6 +218,12 @@ Environment Variables (Agent & MCP Modes):
   EDGEFETCH_PROXY_URL     Optional SOCKS5 egress proxy for crawl fetches: socks5://[user:pass@]host:port
                           (local DNS, SSRF-checked) or socks5h://... (proxy resolves DNS). Also --proxy=<url>.
 
+Rendering (any mode):
+  --browser=<name>        Installed browser that renders JavaScript pages: auto (default), chrome, chromium, edge,
+                          brave, opera or vivaldi. Also EDGEFETCH_BROWSER. A chosen browser that is not installed
+                          falls back to auto with a warning. EDGEFETCH_CHROME_BIN=<path> overrides both. Firefox is
+                          not supported: rendering uses the Chrome DevTools Protocol.
+
 Diagnostics (any mode):
   --adapter-diagnostics   Log when a site adapter refuses a page or returns no records (JSON lines on stderr).
                           Also EDGEFETCH_ADAPTER_DIAGNOSTICS=1. Default: off.
@@ -314,11 +320,15 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 	}
 
 	// 3. Optional headless Chromium binary check.
-	if chrome := browser.FindChromeBinary(); chrome != "" {
+	if sel := browser.SelectBrowser(); sel.Path != "" {
+		detail := sel.Path + " (browser-v1 + interact-v1 enabled)"
+		if sel.PreferredMissing {
+			detail += "; the chosen browser " + sel.Preferred + " is not installed"
+		}
 		checks = append(checks, doctorCheck{
 			Name:   "chromium",
 			Status: "ok",
-			Detail: chrome + " (browser-v1 + interact-v1 enabled)",
+			Detail: detail,
 		})
 	} else {
 		checks = append(checks, doctorCheck{

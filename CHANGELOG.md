@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.8.68] - 2026-12-15
+
 ### Fixed
 - **An unknown NEOGOV agency is reported as not found, not as the site's home page.** NEOGOV answers an invalid
   agency key (or a disabled feed) with a short HTTP 200 `<Error>` document. The feed spec read nothing, and the

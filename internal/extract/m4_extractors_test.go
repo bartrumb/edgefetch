@@ -87,10 +87,14 @@ func TestIcimsSingleJobNoSS1AndExplicitZeroText(t *testing.T) {
 }
 
 func TestM4UkgPaylocityDoverExtractors(t *testing.T) {
+	// A Paylocity board page has no twin: its guid is not the feed's key, and the page embeds every job.
+	if boardTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900"); ok {
+		t.Fatalf("expected no twin for a Paylocity board page, got %q", boardTwin.ID)
+	}
 	// Paylocity JSON feed
-	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900")
+	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/api/feed/jobs/aa11bb22-cc33-44dd-ee55-ff6677889900")
 	if !ok || plcTwin == nil || plcTwin.ID != "ukg-paylocity-dover" {
-		t.Fatalf("expected ukg-paylocity-dover match for Paylocity board, got ok=%v twin=%+v", ok, plcTwin)
+		t.Fatalf("expected ukg-paylocity-dover match for the Paylocity feed, got ok=%v twin=%+v", ok, plcTwin)
 	}
 	plcJSON := `{"Jobs":[{"JobId":901,"Title":"Staff Controls Engineer","LocationName":"Remote, US","PublishedDate":"2026-11-01T00:00:00Z","JobUrl":"https://recruiting.paylocity.com/Recruiting/Jobs/Details/901"}]}`
 	plcDoc, ok := plcTwin.Format(plcJSON)
@@ -494,7 +498,7 @@ func TestM4Iteration5UkgPaylocityDoverSanitizationGo(t *testing.T) {
 	}
 
 	// 1. paylocity_feed: id, postedAt, description (entity-encoded &lt;script&gt; and raw <img ...>)
-	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900")
+	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/api/feed/jobs/aa11bb22-cc33-44dd-ee55-ff6677889900")
 	if !ok || plcTwin == nil {
 		t.Fatal("expected paylocity_feed twin")
 	}
@@ -558,7 +562,7 @@ func TestM4Iteration6DotSegmentURLHygieneGo(t *testing.T) {
 	}
 
 	// 1. paylocity_feed: "." / ".." JobId must not synthesize /Details/. or /Details/..
-	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900")
+	plcTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/api/feed/jobs/aa11bb22-cc33-44dd-ee55-ff6677889900")
 	if !ok || plcTwin == nil {
 		t.Fatal("expected paylocity_feed twin")
 	}

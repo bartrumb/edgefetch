@@ -50,8 +50,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8)
 	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
 	// (v2.8.68 production check: searches came back as raw JSON).
-	if twinRoutes != 699 {
-		t.Fatalf("expected 699 twin routes in compiled.json, got %d", twinRoutes)
+	// 698 = - ukg-paylocity-dover's board-to-feed upgrade (the feed is not keyed by the board's guid).
+	if twinRoutes != 698 {
+		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
 	// + college-scorecard's /school/ profile route (the page is a script shell; v2.8.68 production check).
@@ -127,6 +128,12 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		// v2.8.68 production check: a Federal Register search came back as raw JSON; the new search route lists it.
 		"https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3": "federal-register",
 	}
+	// Reviewed twin removals since v2.8.42: these example URLs must now resolve to no twin; the rest of the match is
+	// unchanged.
+	intendedNoTwin := map[string]bool{
+		// v2.8.69 production check: the board's guid is not the feed's key (HTTP 500), and the page lists every job.
+		"https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f": true,
+	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.
 	intendedHTMLChainPrefix := map[string][]string{
@@ -192,6 +199,12 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 			}
 		}
 
+		if intendedNoTwin[exURL] {
+			if twinCur != "" {
+				changed = append(changed, exURL+": intended no winningTwin, got "+twinCur)
+			}
+			twinV42 = twinCur
+		}
 		if want, ok := intendedHostCandidates[exURL]; ok {
 			if !slices.Equal(hostsCur, want) || twinV42 != twinCur {
 				changed = append(changed, exURL+": intended hostCandidates "+strings.Join(want, "->")+" not resolved: "+strings.Join(hostsCur, "->"))

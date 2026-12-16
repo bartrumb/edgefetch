@@ -12,9 +12,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
 
 ### Fixed
-- **Avature job pages list each field once.** The labelled fields (Location, Business Area, and so on) and the job
-  title were printed again as plain paragraphs under the field list. The body now leaves out labelled field pairs
-  and a first line that repeats the title; the description, including its links, stays.
+- **Treasury Fiscal Data tables show the figures.** Tables take six columns from the dataset's labels in key order,
+  so the record date's parts (calendar day, month, quarter, fiscal year) and the source line number filled them, and
+  Debt to the Penny lost its Total Public Debt Outstanding column. Those metadata columns are now left out.
 - **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
   API's root URL, the first link the service lists. It now carries the collection's own `self` link.
 - **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the

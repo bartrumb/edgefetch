@@ -70,6 +70,16 @@ routes:
                 from: _
                 to: " "
               - op: trim
+          storeOrigin:
+            queryParams:
+              - domain
+            trim: true
+            steps:
+              - op: urlDecode
+              - op: regex
+                pattern: ^(https://[^/?#\s]+)
+                mode: capture
+                group: 1
           pageHost:
             template: "{requestUrl}"
             steps:
@@ -191,11 +201,30 @@ routes:
                     - brand
                   sliceMax: 120
                   trim: true
-                url:
+                # Result URLs are paths on the store, not on the API host. Resolve a path against the store origin
+                # from Searchspring's `domain` request parameter; without it, keep only absolute URLs.
+                urlRaw:
                   paths:
                     - url
+                  trim: true
+                urlAbs:
+                  template: "{urlRaw}"
                   steps:
+                    - op: regex
+                      pattern: ^https://
                     - op: resolveUrl
+                urlRel:
+                  template: "{storeOrigin}{urlRaw}"
+                  whenVars:
+                    - storeOrigin
+                  steps:
+                    - op: regex
+                      pattern: ^https://[^/]+/[^/]
+                    - op: resolveUrl
+                url:
+                  coalesceVars:
+                    - urlAbs
+                    - urlRel
                 priceRaw:
                   paths:
                     - price

@@ -79,6 +79,26 @@ type Result struct {
 // ErrUnconfigured is returned when no provider is configured.
 var ErrUnconfigured = errors.New("captcha solver not configured")
 
+// ConfigFromEnv builds a Config from the CAPTCHA solver API-key environment variables, in failover
+// order (2captcha then CapSolver). It returns nil when neither key is set — the solver is off by
+// default. getenv is typically os.Getenv (on the hub it may also surface admin-overridden secrets).
+func ConfigFromEnv(getenv func(string) string) *Config {
+	if getenv == nil {
+		return nil
+	}
+	var providers []ProviderConfig
+	if k := strings.TrimSpace(getenv("CAPTCHA_TWOCAPTCHA_API_KEY")); k != "" {
+		providers = append(providers, ProviderConfig{Provider: TwoCaptcha, APIKey: k})
+	}
+	if k := strings.TrimSpace(getenv("CAPTCHA_CAPSOLVER_API_KEY")); k != "" {
+		providers = append(providers, ProviderConfig{Provider: CapSolver, APIKey: k})
+	}
+	if len(providers) == 0 {
+		return nil
+	}
+	return &Config{Providers: providers}
+}
+
 type providerClient struct {
 	cfg      ProviderConfig
 	endpoint string

@@ -137,6 +137,33 @@ func TestUnconfigured(t *testing.T) {
 	}
 }
 
+func TestConfigFromEnv(t *testing.T) {
+	getenv := func(m map[string]string) func(string) string {
+		return func(k string) string { return m[k] }
+	}
+	if ConfigFromEnv(nil) != nil {
+		t.Fatal("nil getenv must return nil config")
+	}
+	if ConfigFromEnv(getenv(map[string]string{})) != nil {
+		t.Fatal("no keys must return nil config")
+	}
+	cfg := ConfigFromEnv(getenv(map[string]string{
+		"CAPTCHA_TWOCAPTCHA_API_KEY": "tk",
+		"CAPTCHA_CAPSOLVER_API_KEY":  "cs",
+	}))
+	if cfg == nil || len(cfg.Providers) != 2 {
+		t.Fatalf("expected 2 providers, got %+v", cfg)
+	}
+	if cfg.Providers[0].Provider != TwoCaptcha || cfg.Providers[1].Provider != CapSolver {
+		t.Fatalf("expected 2captcha then capsolver order, got %+v", cfg.Providers)
+	}
+	// A single key yields a single-provider config.
+	one := ConfigFromEnv(getenv(map[string]string{"CAPTCHA_CAPSOLVER_API_KEY": "cs"}))
+	if one == nil || len(one.Providers) != 1 || one.Providers[0].Provider != CapSolver {
+		t.Fatalf("expected single capsolver provider, got %+v", one)
+	}
+}
+
 func TestNativeTaskType(t *testing.T) {
 	cases := []struct {
 		p    Provider

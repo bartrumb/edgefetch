@@ -56,6 +56,10 @@ type SanitizerHooks struct {
 	SanitizeMeta func(s string) string
 	// SanitizeMarkdown cleans emitted Markdown outside fenced code blocks.
 	SanitizeMarkdown func(md string) string
+	// ConvertMarkdownHTML converts raw HTML embedded in a Markdown document body (`yaml_frontmatter_card` and the
+	// Markdown paths of `code_or_markdown_by_path`) to Markdown, leaving code untouched. It runs before
+	// SanitizeMarkdown, which still escapes whatever HTML is left. Nil leaves the body as is.
+	ConvertMarkdownHTML func(md string) string
 	// IsSafePublicHTTPSURL validates candidate URLs for `Links[]` and public feed URL checks.
 	IsSafePublicHTTPSURL func(rawURL string) bool
 	// SanitizeUntrustedMarkdown is the full scraped-Markdown sanitizer used by the P17 `sanitizeUntrusted` step,

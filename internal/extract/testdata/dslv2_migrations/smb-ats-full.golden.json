@@ -5,7 +5,11 @@
     "ok": true,
     "doc": {
       "title": "Manatal — Open Roles",
-      "markdown": "# Manatal — Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| Senior Backend Engineer | Manatal | Bangkok, Thailand (Remote) | Full-time | 2026-11-15 |\n| Product Designer | Manatal | Remote, Global (Remote) | Full-time | 2026-11-16 |",
+      "markdown": "# Manatal — Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Senior Backend Engineer](https://jobs.manatal.com/manatal/jobs/L9Y69V66) | Manatal | Bangkok, Thailand (Remote) | Full-time | 2026-11-15 |\n| [Product Designer](https://jobs.manatal.com/manatal/jobs/K4P19Z11) | Manatal | Remote, Global (Remote) | Full-time | 2026-11-16 |",
+      "links": [
+        "https://jobs.manatal.com/manatal/jobs/L9Y69V66",
+        "https://jobs.manatal.com/manatal/jobs/K4P19Z11"
+      ],
       "records": [
         {
           "company": "Manatal",
@@ -13,7 +17,8 @@
           "employmentType": "Full-time",
           "id": "2883259",
           "location": "Bangkok, Thailand (Remote)",
-          "title": "Senior Backend Engineer"
+          "title": "Senior Backend Engineer",
+          "url": "https://jobs.manatal.com/manatal/jobs/L9Y69V66"
         },
         {
           "company": "Manatal",
@@ -21,7 +26,8 @@
           "employmentType": "Full-time",
           "id": "2883260",
           "location": "Remote, Global (Remote)",
-          "title": "Product Designer"
+          "title": "Product Designer",
+          "url": "https://jobs.manatal.com/manatal/jobs/K4P19Z11"
         }
       ],
       "total": 2,
@@ -261,6 +267,42 @@
     "fixture": "manatal-board-slug.json",
     "case": "negative:empty-results-json",
     "ok": false
+  },
+  {
+    "fixture": "manatal-board-team-orgs.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "manatal — Open Roles",
+      "markdown": "# manatal — Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [AI Content Marketing Internship](https://jobs.manatal.com/manatal/jobs/L9Y69V66) | Marketing | Bangkok, Thailand (Remote) | Full-time | 2026-11-15 |\n| [Finance Operations Manager](https://jobs.manatal.com/manatal/jobs/K4P19Z11) | Finance | Remote, Global (Remote) | Full-time | 2026-11-16 |",
+      "links": [
+        "https://jobs.manatal.com/manatal/jobs/L9Y69V66",
+        "https://jobs.manatal.com/manatal/jobs/K4P19Z11"
+      ],
+      "records": [
+        {
+          "company": "Marketing",
+          "datePosted": "2026-11-15",
+          "employmentType": "Full-time",
+          "id": "2883259",
+          "location": "Bangkok, Thailand (Remote)",
+          "title": "AI Content Marketing Internship",
+          "url": "https://jobs.manatal.com/manatal/jobs/L9Y69V66"
+        },
+        {
+          "company": "Finance",
+          "datePosted": "2026-11-16",
+          "employmentType": "Full-time",
+          "id": "2883260",
+          "location": "Remote, Global (Remote)",
+          "title": "Finance Operations Manager",
+          "url": "https://jobs.manatal.com/manatal/jobs/K4P19Z11"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
   },
   {
     "fixture": "manatal-detail.json",

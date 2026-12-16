@@ -5,6 +5,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ## [Unreleased]
 
 ### Fixed
+- **Manatal boards are named after the board, not the first job's team.** The title used the first job's
+  `organization_name`, which on boards that tag jobs by team is a department ("Marketing — Open Roles"). It is used
+  only when every job shares it; otherwise the board's slug names it. Boards read from the `api.manatal.com` URL now
+  also get each job's link.
+
+### Fixed
 - **The self-hosted Go hub sends a twin's full request.** It passed only the twin URL, kind and Accept to the node, so
   twins that need a method, POST body, content type, headers, UA profile or minimum interval did not work there. IMDb
   dataset files got no `Range` header, and a `206` reply was rejected. The Go hub now sends the same request fields as

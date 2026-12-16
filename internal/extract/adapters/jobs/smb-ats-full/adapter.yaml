@@ -149,6 +149,14 @@ dslV2:
       arrayPaths:
         - results
       caseInsensitive: true
+    # One entry per organization. A company board lists one; an agency's or a company's team-tagged board lists several.
+    orgsDistinct:
+      arrayPaths:
+        - results
+      caseInsensitive: true
+      dedupeBy:
+        keyPaths:
+          - organization_name
   vars:
     rawCount:
       paths:
@@ -194,12 +202,36 @@ dslV2:
         - op: regex
           pattern: ^(?:https://|/)
         - op: resolveUrl
+    orgCount:
+      paths:
+        - orgsDistinct
+      steps:
+        - op: count
+    # The first job's organization names the board only when every job shares it; otherwise the board is the slug's.
+    soleOrg:
+      template: "{firstOrg}"
+      steps:
+        - op: when
+          when:
+            var: orgCount
+            op: equals
+            value: "1"
+          else: ""
+    urlSlug:
+      template: "{requestUrl}"
+      steps:
+        - op: regex
+          mode: capture
+          pattern: /career-page/([A-Za-z0-9_-]{1,120})/
+          group: 1
     slugV:
-      template: "{slug}"
+      coalesceVars:
+        - slug
+        - urlSlug
       trim: true
     headName:
       coalesceVars:
-        - firstOrg
+        - soleOrg
         - slugV
   emit:
     titleTemplate: "{headName} — Open Roles"

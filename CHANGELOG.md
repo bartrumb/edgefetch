@@ -4,6 +4,12 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Fixed
+- **The self-hosted Go hub sends a twin's full request.** It passed only the twin URL, kind and Accept to the node, so
+  twins that need a method, POST body, content type, headers, UA profile or minimum interval did not work there. IMDb
+  dataset files got no `Range` header, and a `206` reply was rejected. The Go hub now sends the same request fields as
+  the Worker hub, accepts `206` when the twin asked for a byte range, and gunzips a gzip twin body to whole rows.
+
 ## [2.8.69] - 2026-12-15
 
 ### Fixed

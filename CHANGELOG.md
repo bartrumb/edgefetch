@@ -4,6 +4,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+### Added
+- **Choose the browser a node renders with.** `--browser=<name>` or `EDGEFETCH_BROWSER` picks an installed
+  Chromium-based browser: `auto` (default, the existing search order), `chrome`, `chromium`, `edge`, `brave`, `opera`
+  or `vivaldi`. A chosen browser that is not installed falls back to `auto` with a `render_browser_missing` warning,
+  and `edgefetch doctor` reports it. `EDGEFETCH_CHROME_BIN=<path>` still overrides both. Firefox is not supported: the
+  renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
+
 ### Fixed
 - **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
   API's root URL, the first link the service lists. It now carries the collection's own `self` link.

@@ -11,7 +11,7 @@ import (
 )
 
 // captchaSolveTimeout bounds the whole detect -> solve -> inject -> re-harvest cycle.
-const captchaSolveTimeout = 60 * time.Second
+const captchaSolveTimeout = 120 * time.Second
 
 // detectedCaptcha describes an interactive CAPTCHA found in the DOM.
 type detectedCaptcha struct {

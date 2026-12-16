@@ -26,6 +26,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
+	"github.com/bartrumb/edgefetch/v2/internal/captcha"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/identity"
@@ -623,6 +624,15 @@ func (c *Crawler) SetEvasion(cfg identity.EvasionConfig) {
 		c.renderer.SetEvasion(true)
 		c.renderer.SetEgress(cfg.ProxyPool)
 	}
+}
+
+// SetCaptchaSolver attaches the opt-in interactive-CAPTCHA solver to the renderer. A nil solver
+// disables solving. Off by default — only set when the operator configures a solver API key.
+func (c *Crawler) SetCaptchaSolver(s *captcha.Solver) {
+	if c == nil || c.renderer == nil {
+		return
+	}
+	c.renderer.SetCaptchaSolver(s)
 }
 
 // applyTLSProfile installs a browser-profiled ClientHello on the crawler's HTTP transport. It is a

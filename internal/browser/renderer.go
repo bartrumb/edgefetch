@@ -28,6 +28,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/captcha"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/identity"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -1858,6 +1859,7 @@ type Renderer struct {
 	allowNoSandbox bool
 	evasion        bool
 	egress         *identity.ProxyPool
+	captcha        *captcha.Solver
 
 	// Optional hooks allowing unit/E2E tests to attach a mock CDP WebSocket URL or custom proxy dialer.
 	dialOverrideWS string
@@ -2819,8 +2821,11 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 				// Opt-in evasion: let a silent proof-of-work challenge (AWS WAF, Cloudflare
 				// non-interactive) resolve before giving up. The resolved DOM is re-read below.
 				if _, _, ok := r.waitForChallengeResolve(ctx, cdp, sess, preHTML); !ok {
-					st, hClone := sess.snapshotResponseMeta()
-					return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+					// Interactive CAPTCHA (or a silent challenge that didn't resolve): try the solver.
+					if _, _, solved := r.solveCaptchaIfConfigured(ctx, cdp, sess, task.URL); !solved {
+						st, hClone := sess.snapshotResponseMeta()
+						return Output{Status: st, Headers: hClone, BlockedTrackers: sess.snapshotBlockedTrackers()}, fmt.Errorf("%w: %s", ErrChallengeDetected, why)
+					}
 				}
 			}
 		}
@@ -2862,8 +2867,13 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	}
 	st, hClone := sess.snapshotResponseMeta()
 	if why := extract.DetectRenderedChallenge(htmlStr); why != "" {
-		if resolvedHTML, resolvedURL, ok := r.waitForChallengeResolve(ctx, cdp, sess, htmlStr); ok {
-			htmlStr, finalURL = resolvedHTML, resolvedURL
+		resolved := false
+		if h, u, ok := r.waitForChallengeResolve(ctx, cdp, sess, htmlStr); ok {
+			htmlStr, finalURL, resolved = h, u, true
+		} else if h, u, ok := r.solveCaptchaIfConfigured(ctx, cdp, sess, task.URL); ok {
+			htmlStr, finalURL, resolved = h, u, true
+		}
+		if resolved {
 			if vErr := r.validateFinalURL(ctx, sess, finalURL, task.URL); vErr != nil {
 				return Output{ActionResults: actionResults, BlockedTrackers: sess.snapshotBlockedTrackers()}, vErr
 			}

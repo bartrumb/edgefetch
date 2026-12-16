@@ -34,6 +34,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
+	"github.com/bartrumb/edgefetch/v2/internal/captcha"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
@@ -1294,14 +1295,18 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	return exitCode
 }
 
-// applyEvasion enables opt-in anti-bot evasion on a crawler when EDGEFETCH_EVASION is truthy. Off by
-// default; never weakens robots.txt, Content-Signal, HTTP 402, or SSRF target validation.
+// applyEvasion enables opt-in anti-bot evasion and, independently, the opt-in CAPTCHA solver on a
+// crawler when configured. Both are off by default; never weakens robots.txt, Content-Signal,
+// HTTP 402, or SSRF target validation.
 func applyEvasion(c *crawl.Crawler, getenv func(string) string) {
 	if c == nil || getenv == nil {
 		return
 	}
 	if evasion := identity.LoadEvasionConfig(getenv); evasion.Enabled {
 		c.SetEvasion(evasion)
+	}
+	if cfg := captcha.ConfigFromEnv(getenv); cfg != nil {
+		c.SetCaptchaSolver(captcha.New(*cfg))
 	}
 }
 

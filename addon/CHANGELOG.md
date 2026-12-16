@@ -12,10 +12,9 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   renderer uses the Chrome DevTools Protocol, which Firefox no longer provides.
 
 ### Fixed
-- **HTML in model READMEs renders as Markdown instead of escaped text.** Hugging Face model cards showed badge rows
-  and tables as `&lt;a ...` / `&lt;table>`. Known HTML tags in a card's Markdown body (outside code) are now converted
-  to Markdown after scripts, styles and hidden blocks are removed; other `<...>` text stays escaped. Plain fields
-  (such as a Replicate model description) strip markup that arrives entity-encoded instead of showing it.
+- **Treasury Fiscal Data tables show the figures.** Tables take six columns from the dataset's labels in key order,
+  so the record date's parts (calendar day, month, quarter, fiscal year) and the source line number filled them, and
+  Debt to the Penny lost its Total Public Debt Outstanding column. Those metadata columns are now left out.
 - **USGS Water collection records link to their collection.** Each record from the OGC collections list carried the
   API's root URL, the first link the service lists. It now carries the collection's own `self` link.
 - **A bad TLS certificate is no longer reported as "retry shortly".** When a site's certificate does not verify, the

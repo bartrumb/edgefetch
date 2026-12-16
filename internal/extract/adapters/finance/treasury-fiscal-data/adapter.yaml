@@ -66,7 +66,10 @@ dslV2:
                 from: labels
                 labelsPath: meta.labels
                 pinFirst: [ record_date ]
-                fallback: { from: firstRowKeys }
+                # Every dataset repeats the record date's parts and a source line number. Labels are a map read in
+                # key order, so those columns sorted ahead of the figures (debt_to_penny lost its total).
+                exclude: { prefixes: [ record_calendar_, record_fiscal_ ], keys: [ src_line_nbr ] }
+                fallback: { from: firstRowKeys, exclude: { prefixes: [ record_calendar_, record_fiscal_ ], keys: [ src_line_nbr ] } }
                 maxCols: 6
                 headerMaxChars: 64
                 cellMaxChars: 160
